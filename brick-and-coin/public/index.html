@@ -1431,7 +1431,8 @@ const WHATS_NEW = [
   { v: 'v0.28', title: 'Clearer companies', items: [
     '<b>Your companies</b> starts with a short <b>How your companies work</b>, and each company says what it’s doing right now: you’re here, or its manager’s speed and orders.',
     '<b>Your wallet</b> (it was “your own money”) and one <b>Move money</b> form: from, to, how much. Money goes straight from one of your companies to another in one step.',
-    'Managers’ orders say what they do: <b>Run it</b>, <b>Grow it</b>, <b>Send profit to you</b>. A new company starts on Grow it, so it builds while you’re away.',
+    '<b>Every company runs at full speed</b>, the one you’re in or not. No more 60%, and no training managers.',
+    '<b>Managers are optional</b>: for a company you’re not in, hire one to <b>Grow it</b> or <b>Send profit to you</b>, for 10% of its profit. Without one, it runs as you left it, for free. A new company starts with a Grow it manager.',
   ] },
   { v: 'v0.27', title: 'Easier orders', items: [
     '<b>Orders fill themselves</b>: take one and your companies send it what they make, every second, until it’s done. You’re paid as it goes. No more delivering by hand, and no pile in your warehouse.',
@@ -3469,8 +3470,10 @@ const clockReady = (async () => {
      one company has no grp at all, so it is exactly what it was before, and a game from before keeps a grp it doesn't know.
    - ROOT.grp = { wallet: your own money, active: which one you're in, cos: the others }. It's made the first time it's
      needed (a second company, or taking dividends from a public one).
-   - The company you're in runs at full speed. The others run under a manager (c.mgr): slower until trained, for 10% of
-     their profit, with an order: hold, grow (it spends the company's own cash) or home (its cash goes to your wallet).
+   - v0.28: every company runs at full speed, the one you're in or not. A manager (c.mgr) is optional automation for a company
+     you're not in: order 'hold' is no manager at all (it runs as you left it, no fee); 'grow' spends its cash on room,
+     products and buildings; 'home' sends its spare cash to your wallet (or its owner). A manager takes 10% of the profit.
+     (Before v0.28 a company you weren't in ran at 60%, and you paid to train its manager up to 100%.)
    - Money moves freely between you and a company that's all yours. Money you put in doesn't count toward its levels
      (c.put); what it makes with it does, and what you take out still counts. A public company pays you dividends instead.
    - A public company can found companies with its own money, and owns them: c.subOf is its owner's gid. Their value and
@@ -3478,8 +3481,8 @@ const clockReady = (async () => {
    ========================================================================== */
 const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companies, the level it takes to found one, and the least to put in
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
-const MGR_SPEED = [.6, .75, .9, 1], MGR_TRAIN = [25000, 100000, 400000], MGR_FEE = .1, MGR_EVERY = 10;
-const MGR_ORDERS = { hold: 'Run it', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
+const MGR_FEE = .1, MGR_EVERY = 10;   // a hired manager's share of the profit, and how often it acts (seconds)
+const MGR_ORDERS = { hold: 'No manager', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -3493,7 +3496,8 @@ function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }); }
-function mgrSpeed(c) { return Math.max(mgrFloor(), MGR_SPEED[clamp(mgrOf(c).tr | 0, 0, MGR_SPEED.length - 1)]); }   // v0.23: the Railway
+function mgrSpeed(c) { return 1; }   // v0.28: no slowdown for a company you're not in (MANAGED stays the flag for "being run for you")
+function mgrHired(c) { return mgrOf(c).order !== 'hold'; }
 // do something as another company: every rule in the game works on S
 function withCo(c, fn) {
   if (c === S) return fn();
@@ -3605,17 +3609,12 @@ function goCo(c) {
 }
 
 /* ---------- managers: a company you're not in ---------- */
-function trainMgr(c) {
-  const m = mgrOf(c), cost = MGR_TRAIN[m.tr]; if (cost == null) return 'Fully trained';
-  if (c.cash < cost) return `${c.company} doesn’t have ${money(cost, false)}`;
-  c.cash -= cost; m.tr++; return '';
-}
 // v0.19: is this a tick a managed company's buildings work in? A manager at 90% sits out one tick in ten. (Slower ticks came out
 // slower than they said: a batch that ends partway through a tick loses the rest of it.)
 function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 - 1e-9; m.a = clamp(go ? a - 1 : a, 0, 1); return go; }
 // each second (from coStep, S is the managed company): the fee on this second's profit, and every 10 s, its order
 function mgrSecond() {
-  const m = mgrOf(S), p = S.prof[S.profI]; if (p > 0) { const f = p * MGR_FEE; S.cash -= f; S.prof[S.profI] -= f; m.paid = (m.paid || 0) + f; }
+  const m = mgrOf(S), p = S.prof[S.profI]; if (p > 0 && m.order !== 'hold') { const f = p * MGR_FEE; S.cash -= f; S.prof[S.profI] -= f; m.paid = (m.paid || 0) + f; }   // v0.28: no manager, no fee
   m.t = (m.t || 0) + 1; if (m.t < MGR_EVERY || AWAY_RATE < 1) return; m.t = 0;   // left idle, managers keep things running but don't spend
   if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
   else if (m.order === 'grow') mgrGrow();
@@ -4129,7 +4128,7 @@ function setMusicArea(b) {
 const TOP_LEVEL = 10;
 const LEVEL_PERKS = {
   5:  { name: 'Harbour',        perk: 'Export orders: one more order at a time, half as big again, paying 10% more' },
-  6:  { name: 'Railway',        perk: 'Bulk runs half as big again, and companies under a manager run at 90% or more' },
+  6:  { name: 'Railway',        perk: 'Bulk for your own factories runs half as big again' },
   7:  { name: 'Bank Street',    perk: 'The Bank: borrow against your company, at 3% an hour' },
   8:  { name: 'Research Lab',   perk: 'Mastery comes twice as fast and gives 3% a level (not 2%)' },
   9:  { name: 'Grand Exchange', perk: 'Your goods go to buyers far away: your selling moves Millbrook’s prices half as much' },
@@ -4151,7 +4150,6 @@ function ordMultUp() { return (topPerk(5) ? .1 : 0) + .06 * lmStage('hall'); }
 function mastBoost() { return topPerk(8) ? 1.5 : 1; }
 function mastRate() { return topPerk(8) ? 2 : 1; }
 function crowdOwnShare() { return S && S.level >= 9 ? .5 : 1; }
-function mgrFloor() { return topPerk(6) ? .9 : 0; }
 
 /* ---------- the Bank ---------- */
 function loanOf(c = S) { return Math.max(0, c.loan || 0); }
@@ -4875,8 +4873,8 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
-    'Tell a manager to <b>run it</b>, <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet). <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not.',
+    'For one you’re not in, hire a <b>manager</b> to <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet), for a tenth of its profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
@@ -5492,10 +5490,10 @@ function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
   return o === 'grow' ? 'spends the company’s cash on room, products and buildings, and upgrades them'
     : o === 'home' ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}`
-    : 'keeps it running as you left it; its cash piles up';
+    : 'it isn’t there';
 }
 // what each row says a company is doing right now
-function coStatus(c) { return c === S ? 'You’re here · full speed' : `Manager · ${Math.round(mgrSpeed(c) * 100)}% speed · ${mgrLabel(c, mgrOf(c).order)}`; }
+function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `Manager: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'Runs as you left it'; }
 
 /* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
@@ -5504,11 +5502,11 @@ function grpCosTab(sel) {
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
   const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr]) + '' + (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><h3>How your companies work</h3>
       <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}.</p>
-      <p>The one you’re in runs at <b>full speed</b>. The others run under a <b>manager</b>: slower until you train them, for ${MGR_FEE * 100}% of the profit. You tell each manager what to do while you’re away.</p>
+      <p>All of them run at <b>full speed</b> all the time. For one you’re not in, you can hire a <b>manager</b> to grow it or send you its profit, for ${MGR_FEE * 100}% of the profit. Without one, it just runs as you left it.</p>
       <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
       <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
     <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
@@ -5538,14 +5536,13 @@ function moveCard() {
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }
 function coDetail(c, i, conf) {
-  const multi = allCos().length > 1, m = mgrOf(c), next = MGR_TRAIN[m.tr], P = parentOf(c), me = c === S;
+  const multi = allCos().length > 1, m = mgrOf(c), P = parentOf(c), me = c === S;
   return `<section class="card codetail">
     <div class="corow"><h3>${esc(c.company)} <span class="muted">Level ${c.level} · ${LEVELS[c.level].name}</span></h3>${me ? '<span class="chip gold">YOU’RE HERE</span>' : `<button class="btn small gold" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
     <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
-    ${multi ? `<h4>${me ? 'When you leave it, its manager will' : 'While you’re away, its manager'}</h4>
-    <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">It ${mgrSays(c)}. ${me ? 'Away' : 'It runs'} at <b>${Math.round(mgrSpeed(c) * 100)}% speed</b>, for ${MGR_FEE * 100}% of the profit.</p>
-    ${next != null ? `<button class="btn ghost small" style="align-self:flex-start" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train the manager: ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% speed for ${money(next, false)}</button>` : '<span class="chip olive" style="align-self:flex-start">Manager fully trained: 100% speed</span>'}` : ''}
+    ${multi ? `<h4>Manager</h4>
+    <div class="seg wrap" role="group" aria-label="Its manager">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">${mgrHired(c) ? `While you’re in another company, a manager ${mgrSays(c)}, for ${MGR_FEE * 100}% of its profit.${me ? ' While you’re here, you run it yourself and pay nothing.' : ''}` : `It keeps running at full speed as you left it, and its cash piles up. No fee. Hire a manager to grow it or send you its profit while you’re in another company.`}</p>` : ''}
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}
@@ -5733,7 +5730,7 @@ function updateCoach() {
   // v0.19: when a second company can be founded, and again once you're in it
   if (grpTutActive()) {
     const two = allCos().length > 1, sig = two ? 'grp2' : 'grp1';
-    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> carries on under a manager. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
+    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> keeps running at full speed. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(two ? '#cobar' : '.tb-co'); return;
   }
@@ -6185,7 +6182,6 @@ function act(el) {
     case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
-    case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
