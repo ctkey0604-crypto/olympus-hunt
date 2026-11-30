@@ -95,6 +95,12 @@ p{margin:0}
 .corow2 .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}.corow2 .nm small{flex-basis:100%;font-size:12px;color:var(--bone-dim)}
 .corow2 .fig{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;white-space:nowrap}.corow2 .fig small{font-size:12px;color:var(--bone-dim)}
 .codetail h4{margin:6px 0 0;font-size:13px;color:var(--gold);font-weight:600}
+/* v0.29: managers with stars */
+.mgrlist{display:flex;flex-direction:column;gap:6px}
+.mgrrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;padding:7px 10px;border-radius:var(--rad);background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line)}
+.mgrrow .nm{display:flex;flex-direction:column;gap:2px;min-width:0}.mgrrow .nm>span{font-size:12px;color:var(--bone-dim)}
+.mgrrow .stars{font-size:15px}
+.mgrbtns{display:flex;flex-wrap:wrap;gap:8px}
 .howto p{font-size:13px;color:var(--bone-dim)}.howto b{color:var(--bone)}
 .linkbtn{background:none;border:0;padding:0;color:var(--gold);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .mvform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mvform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--bone-dim);min-width:0}
@@ -639,7 +645,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.28';
+const VERSION = 'v0.29';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1428,6 +1434,13 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.29', title: 'Hire your managers', items: [
+    '<b>Managers have stars, and you hire them.</b> A <b>★ Assistant</b> upgrades and builds what a company already makes. A <b>★★ Manager</b> also researches new products and buys property. A <b>★★★ Director</b> also saves up for the best buys and swaps out weak buildings.',
+    'You <b>pay once</b>, from that company’s cash: 2%, 10% or 30% of what it’s worth (at least $5,000, $25,000 or $250,000). <b>Promote</b> one later by paying the difference. There’s no cut of the profit any more.',
+    'A new company starts with <b>no manager</b>, and runs as you left it until you hire one: <b>Your companies</b>, tap the company.',
+    'Managers you already had stay on as <b>★★ Managers</b>, free.',
+    'A Director doesn’t spend every dollar the moment it has it, so it reaches the best buildings: a new company it runs ends up several times bigger than under the old manager.',
+  ] },
   { v: 'v0.28', title: 'Clearer companies', items: [
     '<b>Your companies</b> starts with a short <b>How your companies work</b>, and each company says what it’s doing right now: you’re here, or its manager’s speed and orders.',
     '<b>Your wallet</b> (it was “your own money”) and one <b>Move money</b> form: from, to, how much. Money goes straight from one of your companies to another in one step.',
@@ -2766,7 +2779,7 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0); }   // v0.23: and what's gone into landmarks counts in full, like research   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0) + (S.spent.mgr || 0); }   // v0.23: and what's gone into landmarks counts in full, like research (v0.29: and hiring managers)   // v0.19: nor does your own money put in (and what you've taken out still counts)
 // v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
 // company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
 function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
@@ -2928,6 +2941,10 @@ function adoptCo() {   // bring one company (S) up to date
   if (S.divAcc == null) S.divAcc = 0;
   if (S.pub === undefined) S.pub = null;            // v0.08
   if (!S.pubHold) S.pubHold = {};
+  if (S.mgr && S.mgr.star == null) {   // v0.29: managers have stars. One working before (on Grow it or Send profit home) stays, as a ★★ Manager, free
+    S.mgr.star = S.mgr.order === 'grow' || S.mgr.order === 'home' ? 2 : 0;
+    if (!MGR_ORDERS[S.mgr.order]) S.mgr.order = 'grow'; S.mgr.paid = 0; delete S.mgr.tr; delete S.mgr.a;   // (paid was its 10% cut)
+  }
   S.v = SAVE_V;
 }
 function encodeSave() { return btoa(unescape(encodeURIComponent(serialize()))); }
@@ -3470,10 +3487,13 @@ const clockReady = (async () => {
      one company has no grp at all, so it is exactly what it was before, and a game from before keeps a grp it doesn't know.
    - ROOT.grp = { wallet: your own money, active: which one you're in, cos: the others }. It's made the first time it's
      needed (a second company, or taking dividends from a public one).
-   - v0.28: every company runs at full speed, the one you're in or not. A manager (c.mgr) is optional automation for a company
-     you're not in: order 'hold' is no manager at all (it runs as you left it, no fee); 'grow' spends its cash on room,
-     products and buildings; 'home' sends its spare cash to your wallet (or its owner). A manager takes 10% of the profit.
-     (Before v0.28 a company you weren't in ran at 60%, and you paid to train its manager up to 100%.)
+   - v0.28: every company runs at full speed, the one you're in or not. (Before v0.28 a company you weren't in ran at 60%, and
+     you paid to train its manager up to 100%.)
+   - v0.29: managers are hired, once, with the company's own cash, and have stars (c.mgr.star: 0 = none, 1..3). The price is a
+     share of what the company is worth (MGR_STARS); promoting pays the difference; letting one go refunds nothing. There's no
+     cut of the profit any more. A manager acts only for a company you're not in: order 'grow' spends its cash as well as its
+     stars allow (mgrGrow), 'home' sends its spare cash to your wallet (or its owner). What a manager costs counts toward the
+     company's levels like research does, so hiring one neither opens a level nor sets one back.
    - Money moves freely between you and a company that's all yours. Money you put in doesn't count toward its levels
      (c.put); what it makes with it does, and what you take out still counts. A public company pays you dividends instead.
    - A public company can found companies with its own money, and owns them: c.subOf is its owner's gid. Their value and
@@ -3481,8 +3501,14 @@ const clockReady = (async () => {
    ========================================================================== */
 const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companies, the level it takes to found one, and the least to put in
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
-const MGR_FEE = .1, MGR_EVERY = 10;   // a hired manager's share of the profit, and how often it acts (seconds)
-const MGR_ORDERS = { hold: 'No manager', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
+const MGR_EVERY = 10;   // how often a manager acts (seconds)
+const MGR_ORDERS = { grow: 'Grow it', home: 'Send profit home' };   // what a hired manager does (v0.28 had 'hold' for no manager: saves keep it)
+// v0.29: what each star costs (a share of the company's worth, at least min) and does
+const MGR_STARS = [null,
+  { name: 'Assistant', share: .02, min: 5000,   does: 'Upgrades, and builds what the company already makes' },
+  { name: 'Manager',   share: .10, min: 25000,  does: 'Also researches new products and buys property' },
+  { name: 'Director',  share: .30, min: 250000, does: 'Also saves up for the best buys and swaps out weak buildings' }];
+const MGR_PLAN = 10, MGR_WAIT = 60;   // a Director saves up to 10 minutes of profit for a better buy, and never waits more than 60 turns (10 min)
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -3495,9 +3521,10 @@ function allCos() {   // every company, the first one first (a test that swaps S
 function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
-function mgrOf(c) { return c.mgr || (c.mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }); }
+function mgrOf(c) { return c.mgr || (c.mgr = { star: 0, order: 'grow', paid: 0, t: 0 }); }
 function mgrSpeed(c) { return 1; }   // v0.28: no slowdown for a company you're not in (MANAGED stays the flag for "being run for you")
-function mgrHired(c) { return mgrOf(c).order !== 'hold'; }
+function mgrStar(c) { return clamp(mgrOf(c).star | 0, 0, MGR_STARS.length - 1); }
+function mgrHired(c) { return mgrStar(c) > 0; }
 // do something as another company: every rule in the game works on S
 function withCo(c, fn) {
   if (c === S) return fn();
@@ -3587,7 +3614,7 @@ function foundCo(name, start, amt, by, lv = 1) {
   if (owned) { S.cash -= amt; S.gid = S.gid || 'g' + Math.floor(nowMs()).toString(36); }   // its value is still the company's: nothing to take off its levels
   else if (amt > mine) { S.cash -= amt - mine; S.put = (S.put || 0) - (amt - mine); }
   const c = blankCo(name, start); Object.assign(c, { cash: amt, put: amt, tut: TUT_DONE, goal: GOALS.length, pubTut: 1 }); if (owned) c.subOf = S.gid;   // goals and the tutorials are yours, not the company's
-  c.mgr = { tr: 0, order: 'grow', paid: 0, t: 0 };   // v0.28: a new company's manager builds with its money while you're away (on Hold it just sat on it)
+  c.mgr = { star: 0, order: 'grow', paid: 0, t: 0 };   // v0.29: no manager until you hire one (v0.28 gave every new company one, free)
   if (lv > 1) { c.level = lv; c.boostLeft = 0; }   // v0.20: no startup boost for one that starts further along
   G.cos.push(c); pushNews(`${(owned ? S : mainCo()).company} founds ${name}`, 'you');
   return '';
@@ -3612,34 +3639,58 @@ function goCo(c) {
 // v0.19: is this a tick a managed company's buildings work in? A manager at 90% sits out one tick in ten. (Slower ticks came out
 // slower than they said: a batch that ends partway through a tick loses the rest of it.)
 function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 - 1e-9; m.a = clamp(go ? a - 1 : a, 0, 1); return go; }
-// each second (from coStep, S is the managed company): the fee on this second's profit, and every 10 s, its order
+// each second (from coStep, S is the managed company): every 10 s, its order. v0.29: no cut of the profit any more
 function mgrSecond() {
-  const m = mgrOf(S), p = S.prof[S.profI]; if (p > 0 && m.order !== 'hold') { const f = p * MGR_FEE; S.cash -= f; S.prof[S.profI] -= f; m.paid = (m.paid || 0) + f; }   // v0.28: no manager, no fee
+  const m = mgrOf(S), k = mgrStar(S); if (!k) return;   // no manager: it runs as you left it
   m.t = (m.t || 0) + 1; if (m.t < MGR_EVERY || AWAY_RATE < 1) return; m.t = 0;   // left idle, managers keep things running but don't spend
   if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
-  else if (m.order === 'grow') mgrGrow();
+  else if (m.order !== 'home') mgrGrow(k);
 }
+/* ---------- hiring (v0.29) ---------- */
+function mgrCost(c, k) { const T = MGR_STARS[k]; return T ? Math.max(T.min, T.share * Math.max(0, withCo(c, townValue))) : 0; }
+function mgrPrice(c, k) { return Math.max(0, mgrCost(c, k) - mgrCost(c, mgrStar(c))); }   // promoting pays the difference
+function canHire(c, k) {
+  if (!c || !allCos().includes(c)) return 'No such company';
+  if (!(k >= 1 && k < MGR_STARS.length)) return 'No such manager';
+  if (k <= mgrStar(c)) return `${c.company} already has a ${'★'.repeat(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}`;
+  if (c.cash < mgrPrice(c, k)) return `Not enough cash in ${c.company} for a ${MGR_STARS[k].name} yet: move money in, or let it grow`;
+  return '';
+}
+function hireMgr(c, k) {
+  const e = canHire(c, k); if (e) return e;
+  const p = mgrPrice(c, k), m = mgrOf(c);
+  c.cash -= p; c.spent = c.spent || {}; c.spent.mgr = (c.spent.mgr || 0) + p;   // counts toward its levels, like research
+  m.star = k; m.paid = (m.paid || 0) + p; m.t = 0; m.w = 0; if (!MGR_ORDERS[m.order] || (m.order === 'home' && c.pub)) m.order = 'grow';
+  return '';
+}
+function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} has no manager`; m.star = 0; m.w = 0; return ''; }
 // v0.20: the grow manager weighs everything it could do by what it adds to the company's long-run profit for what it costs (the
 // HQ room it takes included): build Best pick, upgrade, research a better product, or replace a building that drags. It used
 // to put the same product on every lot, and a company given millions sat at Level 2 with its money unspent.
-function mgrGrow() {
-  const free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return;   // what it keeps back: factories buy their materials with it
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; } }
-  const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0;
-  const consider = (r, f) => { if (r > br) { br = r; best = f; } };
+// v0.29: by its stars. ★ builds only what the company already has and upgrades; ★★ also researches, and buys property once
+// there's nothing left to build; ★★★ also replaces what drags, and saves up for a better buy instead of spending on the first
+// one it can afford. (Spending at once filled a $100k company with bread and pasta: $6M after 3 hours, against $40M saving up.)
+function mgrGrow(k = 2) {
+  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return;   // what it keeps back: factories buy their materials with it
+  const plan = k >= 3 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN * Math.max(0, profitSteady()) : free;
+  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return; } }
+  const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0, bc = 0;
+  const consider = (r, f, c) => { if (r > br) { br = r; best = f; bc = c; } };
   if (room && lot >= 0) for (const p of PIDS) {
-    if (!S.unlocked[p] && !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q]))) continue;
+    if (!S.unlocked[p] && (k < 2 || !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q])))) continue;
     if (!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) continue;
-    const res = S.unlocked[p] ? 0 : researchCost(p), c = buildCost(p) + res; if (c > free) continue;
-    const g = steadyGain(lot, p, 1); consider(g / (buildCost(p) + slot + res / 3), () => { if (res) unlock(p); build(lot, p); });
+    const res = S.unlocked[p] ? 0 : researchCost(p), c = buildCost(p) + res; if (c > reach) continue;
+    const g = steadyGain(lot, p, 1); consider(g / (buildCost(p) + slot + res / 3), () => { if (res) unlock(p); build(lot, p); }, c);
   }
-  if (room) S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV && upgradeCost(l) <= free) consider(steadyGain(i, l.b, l.lv + 1) / (upgradeCost(l) + slot), () => upgrade(i)); });
-  if (lot < 0 || !room) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays
+  if (room) S.lots.forEach((l, i) => { const c = l && l.b !== 'hq' && l.lv < MAX_BLD_LV ? upgradeCost(l) : Infinity; if (c <= reach) consider(steadyGain(i, l.b, l.lv + 1) / (c + slot), () => upgrade(i), c); });
+  if (k >= 3 && (lot < 0 || !room)) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays
     if (!l || l.b === 'hq') return;
-    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= free) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p)); }
+    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
   });
-  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; }
-  if (best) { best(); STEADY_MEMO = null; return; }
+  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return; }
+  if (best && bc > free) { m.w = (m.w | 0) + 1; return; }   // a Director waits for the better buy
+  if (best) { best(); STEADY_MEMO = null; m.w = 0; return; }
+  if (k < 2) return;
   // v0.24: a town with nothing left worth building puts its spare cash into property (rent), best return first
   let pk = -1, pr = 0, reno = false;
   for (let k = 0; k < S.props.length; k++) {
@@ -4394,7 +4445,7 @@ function homeView() {
     <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
-    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here it runs at full speed, and the others run under their managers.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
+    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it. The others keep running at full speed, and their managers (if you’ve hired them) look after them.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
       ${g ? `<p>${g.text}</p><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
@@ -4874,7 +4925,7 @@ const HELP = [
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not.',
-    'For one you’re not in, hire a <b>manager</b> to <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet), for a tenth of its profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You pay once, from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
@@ -5452,6 +5503,7 @@ Object.assign(LIVE, {
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
   mvhave: () => { const { from } = mvPick(); return from ? money(moneyIn(from), false) : ''; },   // v0.28
+  mgrp: a => { const [i, k] = a.split(':'), c = allCos()[+i]; return c ? money(mgrPrice(c, +k), false) : ''; },   // v0.29: a manager's price, as the company's worth moves
   // v0.21: supply lines
   lnr: k => { const L = lines()[+k]; return L ? rateTxt((L.rate || 0) * 60) : ''; },
   lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused: different owners', cls: lineOk(L) ? 'olive' : 'red' }; },
@@ -5484,16 +5536,18 @@ Object.assign(MODAL, {
 const pcTxt = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
 function ownTxt(c) { const P = parentOf(c); return P ? `owned by ${esc(P.company)}` : c.pub ? `public · ${pcTxt(c)} yours` : 'all yours'; }
 
-function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o]; }
+function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o] || MGR_ORDERS.grow; }
 function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || !c.pub); }   // a public company pays dividends instead
 function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
-  return o === 'grow' ? 'spends the company’s cash on room, products and buildings, and upgrades them'
-    : o === 'home' ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}`
-    : 'it isn’t there';
+  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}` : MGR_SAYS[mgrStar(c)];
 }
+const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already makes',
+  'upgrades, builds and researches new products; with nothing left to build, it buys property',
+  'plans ahead: saves up for the best buys, researches, and swaps out weak buildings'];
+const mgrStarTxt = k => '★'.repeat(k);
 // what each row says a company is doing right now
-function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `Manager: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'Runs as you left it'; }
+function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `${mgrStarTxt(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'No manager: runs as you left it'; }
 
 /* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
@@ -5502,17 +5556,18 @@ function grpCosTab(sel) {
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
   const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
+  const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><h3>How your companies work</h3>
-      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}.</p>
-      <p>All of them run at <b>full speed</b> all the time. For one you’re not in, you can hire a <b>manager</b> to grow it or send you its profit, for ${MGR_FEE * 100}% of the profit. Without one, it just runs as you left it.</p>
+      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}. All of them run at <b>full speed</b> all the time.</p>
+      <p>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from that company’s cash. Without one, it runs as you left it.</p>
       <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
       <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
     <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
     <div class="colist">${rows}</div>
-    ${mv.html}
-    ${c ? coDetail(c, sel, conf) : ''}` };
+    ${c ? coDetail(c, sel, conf) : ''}
+    ${mv.html}` };
 }
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
@@ -5540,14 +5595,27 @@ function coDetail(c, i, conf) {
   return `<section class="card codetail">
     <div class="corow"><h3>${esc(c.company)} <span class="muted">Level ${c.level} · ${LEVELS[c.level].name}</span></h3>${me ? '<span class="chip gold">YOU’RE HERE</span>' : `<button class="btn small gold" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
     <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
-    ${multi ? `<h4>Manager</h4>
-    <div class="seg wrap" role="group" aria-label="Its manager">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">${mgrHired(c) ? `While you’re in another company, a manager ${mgrSays(c)}, for ${MGR_FEE * 100}% of its profit.${me ? ' While you’re here, you run it yourself and pay nothing.' : ''}` : `It keeps running at full speed as you left it, and its cash piles up. No fee. Hire a manager to grow it or send you its profit while you’re in another company.`}</p>` : ''}
+    ${multi ? mgrPart(c, i, conf) : ''}
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}
     ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${P ? esc(P.company) : 'your wallet'}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
   </section>`;
+}
+
+// v0.29: hire a manager (★ to ★★★, paid once from the company's cash), or for one that has one: its orders, promote, let go
+function mgrPart(c, i, conf) {
+  const k = mgrStar(c), m = mgrOf(c), me = c === S, stars = n => `<span class="stars">${mgrStarTxt(n)}</span>`;
+  const buy = (n, txt, cls) => { const e = canHire(c, n); return `<button class="btn small ${cls}" type="button" data-act="mhire" data-i="${i}" data-v="${n}" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>${txt}<b data-live="mgrp:${i}:${n}"></b></button>`; };
+  if (!k) return `<h4>Manager</h4>
+    <p class="muted" style="font-size:12px">None: it runs as you left it, and its cash piles up. A manager runs it while you’re in another company. You pay once, from ${esc(c.company)}’s cash, and the better ones cost a bigger share of what it’s worth.</p>
+    <div class="mgrlist">${MGR_STARS.map((T, n) => T ? `<div class="mgrrow"><div class="nm"><b>${stars(n)} ${T.name}</b><span>${T.does}</span></div>${buy(n, 'Hire ', n === 3 ? 'gold' : '')}</div>` : '').join('')}</div>`;
+  const T = MGR_STARS[k], N = MGR_STARS[k + 1], sure = conf === 'mfire' + i;
+  return `<h4>Manager</h4>
+    <div class="mgrrow"><div class="nm"><b>${stars(k)} ${T.name}</b><span>${N ? `A ${N.name} ${N.does.charAt(0).toLowerCase() + N.does.slice(1)}` : 'The best manager there is'}</span></div></div>
+    <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o || (o === 'grow' && !(m.order === 'home' && !c.pub))}">${mgrLabel(c, o)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">While you’re in another company, it ${mgrSays(c)}.${me ? ' While you’re here, you run it yourself.' : ''}</p>
+    <div class="mgrbtns">${N ? buy(k + 1, `Promote to ${mgrStarTxt(k + 1)} ${N.name} · `, 'gold') : ''}<button class="btn ${sure ? 'danger' : 'ghost'} small" type="button" data-act="mfire" data-i="${i}">${sure ? 'Tap again: let them go (no refund)' : 'Let go'}</button></div>`;
 }
 
 /* ---------- Supply lines ---------- */
@@ -5730,7 +5798,7 @@ function updateCoach() {
   // v0.19: when a second company can be founded, and again once you're in it
   if (grpTutActive()) {
     const two = allCos().length > 1, sig = two ? 'grp2' : 'grp1';
-    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> keeps running at full speed. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
+    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> keeps running at full speed. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch. A company you’re not in runs as you left it, unless you <b>hire it a manager</b> (☰ Your companies).` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(two ? '#cobar' : '.tb-co'); return;
   }
@@ -6142,7 +6210,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -6182,6 +6250,8 @@ function act(el) {
     case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
+    case 'mhire': { const c = allCos()[+el.dataset.i], k = +el.dataset.v, was = mgrStar(c); err = hireMgr(c, k); if (!err) { toast(`${c.company} ${was ? 'promotes its manager to' : 'hires a'} ${mgrStarTxt(k)} ${MGR_STARS[k].name}`, 'good'); sfx('upgrade'); saveLocal(); } break; }   // v0.29
+    case 'mfire': { const k = 'mfire' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i]; err = fireMgr(c); if (!err) { toast(`${c.company} lets its manager go`, 'good'); saveLocal(); } break; }
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
