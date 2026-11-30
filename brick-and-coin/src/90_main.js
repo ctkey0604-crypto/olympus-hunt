@@ -270,6 +270,8 @@ function act(el) {
     case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
+    case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
+    case 'mvgo': { const { from, to } = mvPick(), have = from ? moneyIn(from) : 0, w = from === 'wallet' ? 'your wallet' : from && from.company, t = to === 'wallet' ? 'your wallet' : to && to.company; err = moveMoney(from, to, have * +el.dataset.v); if (!err) toast(`${money(have * +el.dataset.v, false)} moved from ${w} to ${t}`, 'good'); break; }
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
@@ -381,6 +383,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
+  if (el.dataset.pick && el.dataset.pick.startsWith('mv.')) { const { f } = mvPick(); f[el.dataset.pick.slice(3)] = el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.28
   if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
   if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
   if (el.dataset.act === 'lmhold') { lmPart(el.dataset.k).hold = el.checked; UI.sideSig = ''; sfx('tap'); saveLocal(); return; }   // v0.23

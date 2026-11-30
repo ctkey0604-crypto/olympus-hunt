@@ -15,7 +15,7 @@
 const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companies, the level it takes to found one, and the least to put in
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
 const MGR_SPEED = [.6, .75, .9, 1], MGR_TRAIN = [25000, 100000, 400000], MGR_FEE = .1, MGR_EVERY = 10;
-const MGR_ORDERS = { hold: 'Hold', grow: 'Grow', home: 'Send home' };
+const MGR_ORDERS = { hold: 'Run it', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -64,9 +64,33 @@ function takeMoney(c, amt) {   // company -> you (or the company that owns it)
 }
 function putMoney(c, amt) {    // you (or the company that owns it) -> company
   const P = parentOf(c); if (P) { amt = Math.min(amt, P.cash); if (!(amt >= 1)) return `${P.company} has no cash`; P.cash -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return ''; }
-  if (!allYours(c)) return `${c.company} is public: your own money can’t go into it`;
-  amt = Math.min(amt, wallet()); if (!(amt >= 1)) return 'You have no money of your own yet';
+  if (!allYours(c)) return `${c.company} is public: money from your wallet can’t go into it`;
+  amt = Math.min(amt, wallet()); if (!(amt >= 1)) return 'Your wallet is empty';
   grp().wallet -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return '';
+}
+
+// v0.28: one move between any two places money can be: your wallet, or a company. It goes through takeMoney / putMoney, so
+// it never changes a net worth or a level. Allowed: your wallet and companies that are all yours, in any direction; and a
+// company a public one owns, to and from its owner (its money stays with that company's shareholders).
+function canMoveMoney(from, to) {
+  if (!from || !to || from === to) return 'Pick two different places';
+  const yours = c => c === 'wallet' || allYours(c);
+  if (from !== 'wallet' && to !== 'wallet' && (parentOf(from) === to || parentOf(to) === from)) return '';   // a company and the one that owns it
+  if (from !== 'wallet' && from.pub) return `${from.company} is public: money leaves it as dividends (Invest → Your company)`;
+  if (to !== 'wallet' && to.pub) return `${to.company} is public: money from your wallet can’t go into it`;
+  if (from !== 'wallet' && parentOf(from)) return `${from.company} belongs to ${parentOf(from).company}: its money can only go there`;
+  if (to !== 'wallet' && parentOf(to)) return `${to.company} belongs to ${parentOf(to).company}: only it can put money in`;
+  return yours(from) && yours(to) ? '' : 'Money can’t move between those two';
+}
+function moneyIn(p) { return p === 'wallet' ? wallet() : Math.max(0, p.cash); }
+function moveMoney(from, to, amt) {
+  const e = canMoveMoney(from, to); if (e) return e;
+  amt = Math.min(amt, moneyIn(from)); if (!(amt >= 1)) return from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`;
+  if (from === 'wallet') return putMoney(to, amt);
+  if (to === 'wallet' || parentOf(from) === to) return takeMoney(from, amt);
+  if (parentOf(to) === from) return putMoney(to, amt);
+  const w = wallet(), e2 = takeMoney(from, amt); if (e2) return e2;   // company to company: through your wallet, which ends as it was
+  return putMoney(to, wallet() - w);
 }
 
 /* ---------- founding and closing ---------- */
@@ -86,7 +110,7 @@ function canFound(name, start, amt, by, lv = 1) {
   if (allCos().some(c => c.company.toLowerCase() === name.toLowerCase())) return 'You have a company called that';
   if (!PRODUCTS[start] || !PRODUCTS[start].raw) return 'Pick what it starts with';
   if (!(amt >= GRP_MIN)) return `It takes at least ${money(GRP_MIN, false)}`;
-  if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'You don’t have that much of your own' : 'Not enough cash';
+  if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'Your wallet doesn’t have that much' : 'Not enough cash';
   return '';
 }
 function foundCo(name, start, amt, by, lv = 1) {
@@ -95,6 +119,7 @@ function foundCo(name, start, amt, by, lv = 1) {
   if (owned) { S.cash -= amt; S.gid = S.gid || 'g' + Math.floor(nowMs()).toString(36); }   // its value is still the company's: nothing to take off its levels
   else if (amt > mine) { S.cash -= amt - mine; S.put = (S.put || 0) - (amt - mine); }
   const c = blankCo(name, start); Object.assign(c, { cash: amt, put: amt, tut: TUT_DONE, goal: GOALS.length, pubTut: 1 }); if (owned) c.subOf = S.gid;   // goals and the tutorials are yours, not the company's
+  c.mgr = { tr: 0, order: 'grow', paid: 0, t: 0 };   // v0.28: a new company's manager builds with its money while you're away (on Hold it just sat on it)
   if (lv > 1) { c.level = lv; c.boostLeft = 0; }   // v0.20: no startup boost for one that starts further along
   G.cos.push(c); pushNews(`${(owned ? S : mainCo()).company} founds ${name}`, 'you');
   return '';
