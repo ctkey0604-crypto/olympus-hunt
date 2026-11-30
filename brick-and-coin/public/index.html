@@ -615,7 +615,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.19';
+const VERSION = 'v0.20';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1393,6 +1393,14 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.20', title: 'Straight answers', items: [
+    '<b>Best pick tells the truth in big towns</b>: it now counts how your own selling lowers a price and your buying raises your materials, so it spreads across products instead of putting one thing on every lot. Build cards show what a building <b>adds</b> to your profit in the long run.',
+    '<b>Upgrade all</b> and <b>Build Best pick on every empty lot</b>, on your HQ: one tap does what took dozens.',
+    '<b>Replace all</b>: swap every building of one kind for another in one go.',
+    '<b>Start a new company further along</b>: at Level 2 (from $150,000) or Level 3 (from $1.5M), never above your own level.',
+    'Money put into a company and spent on buildings <b>no longer sets it back</b> toward its next level.',
+    'The <b>grow</b> manager weighs everything it could do by what it adds, and replaces buildings that drag.',
+  ] },
   { v: 'v0.19', title: 'More than one company', items: [
     '<b>Found a second company</b> at Level 3, a third at Level 4, and up to five: tap the ▾ at the top left. Each has its own town, HQ and five products.',
     '<b>Switch in one tap.</b> The one you’re in runs at full speed; the others run under a <b>manager</b> at 60%, trained up to 100%, for a tenth of their profit. Tell each to hold, grow, or send its money home.',
@@ -2318,10 +2326,72 @@ function usualProfit(p, act = activeProducts()) {
   return v * 60 / P.sec * boostMult() - UPKEEP[tierOf(p)];
 }
 function slotPrice() { if (S.hqLv >= HQ_COST.length) return HQ_UNITS[HQ_COST.length - 1].slice(-1)[0][1]; const Q = hqQuote(1); return Q.cost / Q.slots; }
+/* v0.20: the long run. What a company makes once its own selling and buying have moved prices as far as they go: how much of
+   each good it sells and buys a second, priced the way the market really prices it (this company's own pressure, plus what
+   all your companies and the other players do to the shared price), at usual prices otherwise. Best pick, the Upgrade
+   buttons and the grow manager use it. They used to look at usual prices only, so they piled one product onto every lot
+   until its price caved in (47 Gift Hampers made $50k a minute against $86k for five products spread out). */
+const HL_OWN = 120 / Math.LN2, HL_CROWD = CROWD_HALF / Math.LN2;   // how far a steady flow builds up your own and the crowd's pressure
+function coBoost(c) { return 1 + (STARTUP_BOOST - 1) * (c.level < 2 ? 1 : clamp((c.boostLeft || 0) / BOOST_FADE, 0, 1)); }
+// units a second each good is made and used, for a set of lots (the company's own by default), with every building running
+function coFlows(c = S, lots = c.lots) {
+  const made = {}, used = {}, k = coBoost(c);
+  for (const l of lots) { if (!l || l.b === 'hq') continue; const P = PRODUCTS[l.b], n = l.lv * k * bldSpeed(l.b, c) / P.sec;
+    made[l.b] = (made[l.b] || 0) + n * P.out; for (const q in P.rec) used[q] = (used[q] || 0) + n * P.rec[q]; }
+  return { made, used };
+}
+// what your other companies sell (+) and buy (−) a second, under their managers: they share the market with this one
+let OTHERS_MEMO = null;
+function othersFlows() {
+  const key = allCos().indexOf(S) + '|' + Math.floor(WT), M = OTHERS_MEMO;
+  if (M && M.key === key && M.s === S) return M.v;
+  const v = {};
+  for (const c of allCos()) if (c !== S) { const f = coFlows(c), m = mgrSpeed(c); for (const q of new Set([...Object.keys(f.made), ...Object.keys(f.used)])) v[q] = (v[q] || 0) + ((f.made[q] || 0) - (f.used[q] || 0)) * m; }
+  OTHERS_MEMO = { key, s: S, v }; return v;
+}
+// a good's long-run price for this company, given what it sells (s) and buys (b) a second, and what your other companies do (o)
+function steadyPrice(q, s, b, o = 0) {
+  const u = unitsPerMin(q), cr = crowdOthers(q), os = Math.max(0, o), ob = Math.max(0, -o);
+  const cm = crowdMove(cr[0] + (s + os) / u * HL_CROWD, cr[1] + (b + ob) / u * HL_CROWD);
+  const K = OWN_DEPTH * marketDepth(q), own = clamp(Math.sqrt((1 + b * HL_OWN / K) / (1 + s * HL_OWN / K)), OWN_MIN, OWN_MAX);
+  return PRODUCTS[q].base * cm * own;
+}
+// the company's profit a minute in the long run, for a set of lots: what it sells, less what it buys and the upkeep
+function steadyNet(lots = S.lots) {
+  const { made, used } = coFlows(S, lots), o = othersFlows(); let v = 0;
+  for (const q of new Set([...Object.keys(made), ...Object.keys(used)])) {
+    const net = (made[q] || 0) - (used[q] || 0); if (Math.abs(net) < 1e-12) continue;
+    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) : net * steadyPrice(q, 0, -net, o[q]) * FACTORY_MARKUP;
+  }
+  for (const l of lots) if (l && l.b !== 'hq') v -= UPKEEP[tierOf(l.b)] * l.lv / 60;
+  return v * 60;
+}
+let STEADY_MEMO = null;
+function steadyNow() { const key = S.lots.map(l => l ? l.b + l.lv : '').join() + '|' + Math.floor(WT) + '|' + S.level; if (!STEADY_MEMO || STEADY_MEMO.s !== S || STEADY_MEMO.key !== key) STEADY_MEMO = { s: S, key, v: steadyNet() }; return STEADY_MEMO.v; }
+// what putting this building (or nothing) on lot i would add to the company's long-run profit a minute
+function steadyGain(i, b, lv) { const lots = S.lots.slice(); lots[i] = b ? { b, lv } : null; return steadyNet(lots) - steadyNow(); }
+function freeLot() { for (let i = 0; i < S.lots.length; i++) if (!S.lots[i] && lotUnlocked(i)) return i; return -1; }
+function buildGain(p) { let i = freeLot(); if (i < 0) i = S.lots.length; const lots = S.lots.slice(); lots[i] = { b: p, lv: 1 }; return steadyNet(lots) - steadyNow(); }
 function bestPick(list, act = activeProducts()) {
   const slot = slotPrice(); let best = null, bs = 0;
-  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || S.cash < buildCost(p)) continue; const sc = usualProfit(p, act) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
+  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || S.cash < buildCost(p)) continue; const sc = buildGain(p) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
   return best;
+}
+// v0.20: one level more on every building that's worth it, best first, as far as the cash and the HQ's room go
+function upgradeAllPlan(cash = S.cash) {
+  const slot = slotPrice(), c = [];
+  S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV) { const g = steadyGain(i, l.b, l.lv + 1); if (g > 0) c.push({ i, cost: upgradeCost(l), r: g / (upgradeCost(l) + slot) }); } });
+  c.sort((a, b) => b.r - a.r);
+  const out = []; let room = capMax() - capUsed(), cost = 0;
+  for (const x of c) { if (room <= 0) break; if (cost + x.cost > cash) continue; out.push(x.i); cost += x.cost; room--; }
+  return { lots: out, cost };
+}
+function upgradeAll() { const P = upgradeAllPlan(); if (!P.lots.length) return !hqRoom() ? HQ_FULL : 'Nothing worth upgrading that you can afford'; let n = 0; for (const i of P.lots) if (!upgrade(i)) n++; return n ? '' : 'Not enough cash'; }
+// v0.20: Best pick on every empty lot, as far as the cash and the room go
+function fillAll() {
+  let n = 0;
+  for (let k = 0; k < LOTS; k++) { const i = freeLot(); if (i < 0 || !hqRoom()) break; const p = bestPick(PIDS.filter(q => S.unlocked[q])); if (!p || build(i, p)) break; n++; STEADY_MEMO = null; }
+  return n;
 }
 // does making p still pay if every input you don't make yourself is bought from the market?
 function buysPay(p) {
@@ -2373,6 +2443,8 @@ function keepBuffer(p) {
 }
 
 /* ---------------------------------------------------------------- production */
+// v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
+function bldSpeed(p, c = S) { return 1; }
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -2399,7 +2471,7 @@ function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // li
       for (const q in P.rec) { S.inv[q] -= P.rec[q]; if (S.inv[q] <= 1e-9) delete S.inv[q]; }
       l.running = true; l.prog = 0; l.stall = '';
     }
-    l.prog += dt * eff * l.lv * evSpeed(l.b) / P.sec;
+    l.prog += dt * eff * l.lv * evSpeed(l.b) * bldSpeed(l.b) / P.sec;
     if (l.prog >= 1) {
       const buf = keepBuffer(l.b), have = S.inv[l.b] || 0;
       let keep = Math.max(0, Math.min(P.out, buf - have));
@@ -2477,6 +2549,21 @@ function replaceBld(i, p) {
   S.cash -= replaceCost(i, p); S.lots[i] = { b: p, lv: 1, prog: 0, running: false, stall: '', autoBuy: false, spent: buildCost(p) };
   S.lots[i].autoBuy = buysPay(p); S.stats.built++; return '';
 }
+// v0.20: every building of one kind swapped for another in one go
+function lotsOf(b) { const out = []; S.lots.forEach((l, i) => { if (l && l.b === b) out.push(i); }); return out; }
+function replaceAllCost(from, to) { return lotsOf(from).reduce((a, i) => a + replaceCost(i, to), 0); }
+function canReplaceAll(from, to) {
+  if (from === to) return 'It makes that already';
+  if (!S.unlocked[to]) return 'Unlock it first';
+  const rest = activeProducts(); rest.delete(from); if (!rest.has(to) && rest.size >= MAX_ACTIVE_PRODUCTS) return `Product limit ${MAX_ACTIVE_PRODUCTS}/${MAX_ACTIVE_PRODUCTS}`;
+  if (S.cash < replaceAllCost(from, to)) return 'Not enough cash';
+  return '';
+}
+function replaceAll(from, to) {
+  const e = canReplaceAll(from, to); if (e) return e;
+  for (const i of lotsOf(from)) { S.cash -= replaceCost(i, to); S.lots[i] = { b: to, lv: 1, prog: 0, running: false, stall: '', autoBuy: buysPay(to), spent: buildCost(to) }; S.stats.built++; }
+  return '';
+}
 function upgradeHQ(n = 1) {
   if (S.hqLv >= HQ_COST.length) return 'HQ is maxed';
   const Q = hqQuote(n); if (S.cash < Q.cost) return 'Not enough cash';
@@ -2507,7 +2594,10 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0); }   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt(); }   // v0.19: nor does your own money put in (and what you've taken out still counts)
+// v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
+// company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
+function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
 // rank among the real players (v0.07: the leaderboard is players only)
 function playerRank(s = S) { const nw = netWorth(); let r = 1; for (const x of netOthers()) if (x.nw > nw) r++; return r; }
 function checkLevel() {
@@ -3046,6 +3136,9 @@ const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companie
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
 const MGR_SPEED = [.6, .75, .9, 1], MGR_TRAIN = [25000, 100000, 400000], MGR_FEE = .1, MGR_EVERY = 10;
 const MGR_ORDERS = { hold: 'Hold', grow: 'Grow', home: 'Send home' };
+// v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
+// the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
+const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
 
 function allCos() {   // every company, the first one first (a test that swaps S for its own copy gets just that)
   if (!ROOT) return S ? [S] : [];
@@ -3104,8 +3197,11 @@ function nextSlotWhy() {
 }
 function foundBy(by) { return S.pub && by !== 'me' ? 'co' : 'me'; }   // a public company founds with its own money and owns it, or you do with yours
 function foundMoney(by) { return foundBy(by) === 'co' ? Math.max(0, S.cash) : wallet() + (allYours(S) ? Math.max(0, S.cash) : 0); }   // yours, and what the company you're in has if it's all yours
-function canFound(name, start, amt, by) {
+function foundTop(by) { return Math.min(FOUND_MIN.length - 1, foundBy(by) === 'co' ? S.level : topLevel()); }   // the highest level it can start at
+function canFound(name, start, amt, by, lv = 1) {
   const why = nextSlotWhy(); if (why) return why;
+  if (!(lv >= 1 && lv <= foundTop(by))) return `It can start at Level ${foundTop(by)} at most`;
+  if (!(amt >= FOUND_MIN[lv])) return `Starting at Level ${lv} takes at least ${money(FOUND_MIN[lv], false)}`;
   if (!(typeof name === 'string' && name.length >= 2 && name.length <= 24)) return 'Give it a name (2–24 letters)';
   if (allCos().some(c => c.company.toLowerCase() === name.toLowerCase())) return 'You have a company called that';
   if (!PRODUCTS[start] || !PRODUCTS[start].raw) return 'Pick what it starts with';
@@ -3113,12 +3209,13 @@ function canFound(name, start, amt, by) {
   if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'You don’t have that much of your own' : 'Not enough cash';
   return '';
 }
-function foundCo(name, start, amt, by) {
-  const e = canFound(name, start, amt, by); if (e) return e;
+function foundCo(name, start, amt, by, lv = 1) {
+  const e = canFound(name, start, amt, by, lv); if (e) return e;
   const G = grp(), owned = foundBy(by) === 'co', mine = owned ? 0 : Math.min(amt, wallet()); G.wallet -= mine;
   if (owned) { S.cash -= amt; S.gid = S.gid || 'g' + Math.floor(nowMs()).toString(36); }   // its value is still the company's: nothing to take off its levels
   else if (amt > mine) { S.cash -= amt - mine; S.put = (S.put || 0) - (amt - mine); }
   const c = blankCo(name, start); Object.assign(c, { cash: amt, put: amt, tut: TUT_DONE, goal: GOALS.length, pubTut: 1 }); if (owned) c.subOf = S.gid;   // goals and the tutorials are yours, not the company's
+  if (lv > 1) { c.level = lv; c.boostLeft = 0; }   // v0.20: no startup boost for one that starts further along
   G.cos.push(c); pushNews(`${(owned ? S : mainCo()).company} founds ${name}`, 'you');
   return '';
 }
@@ -3152,19 +3249,27 @@ function mgrSecond() {
   if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
   else if (m.order === 'grow') mgrGrow();
 }
-function mgrGrow() {   // one careful step: room when it's full, a much better product, the best building, then upgrades
+// v0.20: the grow manager weighs everything it could do by what it adds to the company's long-run profit for what it costs (the
+// HQ room it takes included): build Best pick, upgrade, research a better product, or replace a building that drags. It used
+// to put the same product on every lot, and a company given millions sat at Level 2 with its money unspent.
+function mgrGrow() {
   const free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return;   // what it keeps back: factories buy their materials with it
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) upgradeHQ(1); return; }
-  const act = activeProducts(), list = PIDS.filter(p => S.unlocked[p]), bestNow = Math.max(0, ...list.map(p => usualProfit(p, act)));
-  if (act.size < MAX_ACTIVE_PRODUCTS) {
-    const next = PIDS.filter(p => !S.unlocked[p] && PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q]) && usualProfit(p, act) > 1.3 * bestNow).sort((a, b) => usualProfit(b, act) - usualProfit(a, act))[0];
-    if (next && free >= 1.5 * (researchCost(next) + buildCost(next))) { unlock(next); return; }
+  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; } }
+  const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0;
+  const consider = (r, f) => { if (r > br) { br = r; best = f; } };
+  if (room && lot >= 0) for (const p of PIDS) {
+    if (!S.unlocked[p] && !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q]))) continue;
+    if (!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) continue;
+    const res = S.unlocked[p] ? 0 : researchCost(p), c = buildCost(p) + res; if (c > free) continue;
+    const g = steadyGain(lot, p, 1); consider(g / (buildCost(p) + slot + res / 3), () => { if (res) unlock(p); build(lot, p); });
   }
-  let lot = -1; for (let i = 0; i < S.lots.length; i++) if (!S.lots[i] && lotUnlocked(i)) { lot = i; break; }
-  const pick = lot >= 0 ? bestPick(list, act) : null;
-  if (pick && free >= buildCost(pick)) { build(lot, pick); return; }
-  let up = -1, best = 0; S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV && free >= upgradeCost(l)) { const r = usualProfit(l.b, act) / upgradeCost(l); if (r > best) { best = r; up = i; } } });
-  if (up >= 0) upgrade(up);
+  if (room) S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV && upgradeCost(l) <= free) consider(steadyGain(i, l.b, l.lv + 1) / (upgradeCost(l) + slot), () => upgrade(i)); });
+  if (lot < 0 || !room) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays
+    if (!l || l.b === 'hq') return;
+    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= free) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p)); }
+  });
+  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; }
+  if (best) { best(); STEADY_MEMO = null; }
 }
 'use strict';
 /* ============================================================================
@@ -3572,6 +3677,10 @@ const LIVE = {
   inv: p => qty(S.inv[p]),
   price: p => money(price(p)),
   bprice: p => money(buyPrice(p)),
+  // v0.20: what a building would add to the company's long-run profit, its own effect on prices counted
+  gain(p) { const v = buildGain(p); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  rgain(arg) { const [i, p] = arg.split('|'), v = UI.repAll ? lotsOf(S.lots[+i].b).length && repAllGain(S.lots[+i].b, p) : steadyGain(+i, p, 1); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  upall() { const P = upgradeAllPlan(); return P.lots.length ? `${P.lots.length} building${P.lots.length === 1 ? '' : 's'} · ${money(P.cost, false)}` : 'nothing to afford yet'; },
   est(arg) { const [p, lv, own] = arg.split('|'); const v = estProfit(p, +lv, own ? lotMult() : boostMult()); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   prog(i, el) { const l = S.lots[i]; el.style.width = (l && l.running ? Math.min(100, l.prog * 100) : 0) + '%'; },
   status(i) {
@@ -3708,7 +3817,7 @@ function emptyView(i) {
     return `<div class="bcard"><img class="px" src="${buildingPreview(p)}" alt="">
       <div class="info"><b>${PRODUCTS[p].bld} ${p === best ? '<span class="chip gold">Best pick</span>' : ''}</b><span>${recipeText(p)}</span>
       <span>${rateTxt(cyclesPerMin(p, 1, boostMult()) * PRODUCTS[p].out)} · upkeep ${money(UPKEEP[tierOf(p)])}/min</span>
-      <span>Profit about <b data-live="est:${p}|1" data-base=""></b></span></div>
+      <span>Adds about <b data-live="gain:${p}" data-base=""></b> in the long run</span></div>
       <div class="act">${blocked ? `<span class="why">${LIMIT_TXT}</span>` : '<span></span>'}
       <button class="btn small" type="button" data-act="build" data-p="${p}" data-cost="${c}" ${blocked ? `data-block="${LIMIT_TXT}"` : full ? `data-block="${HQ_FULL}"` : ''}>Build ${money(c, false)}</button></div></div>`;
   }).join('');
@@ -3738,13 +3847,17 @@ function hqBtns() {
 }
 function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
-  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}`;
+  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}`;
   const whNext = S.whLv < WH_COST.length;
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview('hq', hqTier())}" alt=""><div><h2>${esc(S.company)} HQ</h2><span class="muted">Level ${S.level} · ${LEVELS[S.level].name}</span></div></div>
     <section class="card"><h3>Factory limit <span data-live="capt"></span></h3><div class="bar"><i data-live="capbar"></i></div>
       <p class="muted" style="font-size:13px">Every building level uses one slot. When it’s full, add room here, or open a building and <b>replace</b> it with a better one.${capUsed() > capMax() ? ' You’re over the limit, so <b>all</b> your factories run slower.' : ''}</p>
       ${hqBtns()}</section>
+    <section class="card"><h3>Build out <span class="muted">${countBuildings()} buildings</span></h3>
+      <p class="muted" style="font-size:13px">Do it all at once: Best pick on every empty lot, or one more level on every building worth it, best first, as far as your cash and room go.</p>
+      ${freeLot() >= 0 ? `<button class="btn ghost" type="button" data-act="fillall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Build Best pick on every empty lot</button>` : ''}
+      <button class="btn ghost" type="button" data-act="upall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Upgrade all: <span data-live="upall"></span></button></section>
     <section class="card"><h3>Storage <span data-live="wht"></span></h3><div class="bar"><i data-live="whbar"></i></div>
       <p class="muted" style="font-size:13px">Goods you keep wait here for your other factories. When it's full, Auto products sell their extra.</p>
       ${whNext ? `<button class="btn ghost" type="button" data-act="whup" data-cost="${whUpgradeCost()}">Bigger warehouse (${WH_CAP[S.whLv + 1]}) · ${money(whUpgradeCost(), false)}</button>` : '<span class="chip gold">Warehouse fully upgraded</span>'}</section>
@@ -3785,27 +3898,29 @@ function bldView(i, l) {
       ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((FACTORY_MARKUP - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
     ${full ? hqFullCard() : ''}
-    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = estProfit(l.b, l.lv + 1, lotMult()) - estProfit(l.b, l.lv, lotMult()); return g > 0 ? ` · +${money(g)}/min` : ''; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
+    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
     <button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="demolish">${conf ? `Tap again: tear down for ${money(l.spent * TEAR_DOWN, false)} back` : 'Tear down'}</button>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
-// v0.16: pick what to put here instead
+// v0.16: pick what to put here instead; v0.20: or instead of every building like it, and say what each choice adds in the long run
+function repAllGain(from, to) { const lots = S.lots.map(l => l && l.b === from ? { b: to, lv: 1 } : l); return steadyNet(lots) - steadyNow(); }
 function replaceView(i, l) {
-  const P = PRODUCTS[l.b], list = PIDS.filter(p => S.unlocked[p] && p !== l.b), now = usualProfit(l.b) * l.lv;
-  const act = new Set(); S.lots.forEach((x, j) => { if (x && x.b !== 'hq' && j !== i) act.add(x.b); });
-  let best = null, bs = now; for (const p of list) { const e = canReplace(i, p); if (e && e !== 'Not enough cash') continue; const v = usualProfit(p, act); if (v > bs) { bs = v; best = p; } }
+  const P = PRODUCTS[l.b], list = PIDS.filter(p => S.unlocked[p] && p !== l.b), n = lotsOf(l.b).length, all = !!UI.repAll && n > 1;
+  const why = p => all ? canReplaceAll(l.b, p) : canReplace(i, p), cost = p => all ? replaceAllCost(l.b, p) : replaceCost(i, p), gain = p => all ? repAllGain(l.b, p) : steadyGain(i, p, 1);
+  let best = null, bs = 0; for (const p of list) { const e = why(p); if (e && e !== 'Not enough cash') continue; const v = gain(p); if (v > bs) { bs = v; best = p; } }
   const cards = list.map(p => {
-    const e = canReplace(i, p), blocked = e && e !== 'Not enough cash', c = replaceCost(i, p), conf = UI.confirm === `rep${i}${p}`;
+    const e = why(p), blocked = e && e !== 'Not enough cash', c = cost(p), conf = UI.confirm === `rep${i}${p}${all ? 'all' : ''}`;
     return `<div class="bcard"><img class="px" src="${buildingPreview(p)}" alt="">
       <div class="info"><b>${PRODUCTS[p].bld} ${p === best ? '<span class="chip gold">Earns more</span>' : ''}</b><span>${recipeText(p)}</span>
-      <span>Profit about <b data-live="est:${p}|1" data-base=""></b></span></div>
+      <span>In the long run <b data-live="rgain:${i}|${p}" data-base=""></b></span></div>
       <div class="act">${blocked ? `<span class="why">${e}</span>` : '<span></span>'}
-      <button class="btn small ${conf ? 'danger' : ''}" type="button" data-act="replace" data-p="${p}" data-cost="${Math.max(0, c)}" ${blocked ? `data-block="${e}"` : ''}>${conf ? 'Tap again: ' : ''}${c >= 0 ? `Replace ${money(c, false)}` : `Replace, get ${money(-c, false)} back`}</button></div></div>`;
+      <button class="btn small ${conf ? 'danger' : ''}" type="button" data-act="replace" data-p="${p}" data-cost="${Math.max(0, c)}" ${blocked ? `data-block="${e}"` : ''}>${conf ? 'Tap again: ' : ''}${c >= 0 ? `Replace${all ? ' all' : ''} ${money(c, false)}` : `Replace${all ? ' all' : ''}, get ${money(-c, false)} back`}</button></div></div>`;
   }).join('');
-  return { sig: `rep|${i}|${l.b}|${l.lv}|${list.join()}|${[...act].join()}|${best}|${UI.confirm}`, html: `
+  return { sig: `rep|${i}|${l.b}|${l.lv}|${list.join()}|${[...activeProducts()].join()}|${best}|${UI.confirm}|${all}|${n}`, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview(l.b, l.lv)}" alt=""><div><h2>Replace ${P.bld}</h2><span class="muted">Level ${l.lv} · profit about <b data-live="est:${l.b}|${l.lv}|own" data-base=""></b></span></div></div>
-    <p class="muted" style="font-size:13px">The new building starts at level 1. What you spent on this one counts ${TRADE_IN * 100}% towards it; anything left over comes back at ${TEAR_DOWN * 100}%.</p>
+    ${n > 1 ? `<div class="seg" role="group" aria-label="Which to replace"><button type="button" data-act="repall" data-v="0" aria-pressed="${!all}">This one</button><button type="button" data-act="repall" data-v="1" aria-pressed="${all}">All ${n} of them</button></div>` : ''}
+    <p class="muted" style="font-size:13px">The new building${all ? 's start' : ' starts'} at level 1. What you spent on ${all ? 'the old ones' : 'this one'} counts ${TRADE_IN * 100}% towards ${all ? 'them' : 'it'}; anything left over comes back at ${TEAR_DOWN * 100}%. “In the long run” is what it adds to your profit once its selling has settled the price.</p>
     ${cards || '<p class="muted">Unlock another product first.</p>'}
     <button class="btn ghost wide" type="button" data-act="repclose">Back</button>` };
 }
@@ -4105,7 +4220,8 @@ const HELP = [
     '<b>Factories</b> turn goods into better goods: wood → planks → chairs → furniture → grand pianos.',
     'A factory short of materials can <b>buy them</b> from the market, at 15% more.'] },
   { art: () => bigArt(buildingPreview('hq', 4)), t: 'Grow', p: [
-    'Your <b>HQ</b> can run a limited number of building levels. Add room to it to grow, or <b>replace</b> a building with a better one.',
+    'Your <b>HQ</b> can run a limited number of building levels. Add room to it to grow, or <b>replace</b> a building with a better one (or all of one kind).',
+    'Your HQ can also <b>upgrade all</b> and fill every empty lot with <b>Best pick</b> in one tap. Best pick counts how your own selling lowers prices.',
     'You can make <b>5 different products</b> at once, so pick a direction.',
     'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },
   { art: () => icoArt('trophy'), t: 'Open the town', p: [
@@ -4117,7 +4233,7 @@ const HELP = [
     '<b>Invest</b> (S) in shares, the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
-    'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products.',
+    'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
     'Tell a manager to <b>hold</b>, <b>grow</b> (it spends the company’s own cash) or <b>send home</b> (spare cash becomes yours). <b>Your own money</b> can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
@@ -4673,7 +4789,7 @@ function portfolioView(tabs) {
 /* ============================================================================
    YOUR COMPANIES (v0.19): the screen behind your company's name, and the names on the map. The rules are in 36_group.js.
    ========================================================================== */
-function fndPick() { return UI.fnd || (UI.fnd = { name: '', start: 'wood', amt: GRP_MIN, by: 'co' }); }
+function fndPick() { return UI.fnd || (UI.fnd = { name: '', start: 'wood', amt: GRP_MIN, by: 'co', lv: 1 }); }
 Object.assign(LIVE, {
   wallet: () => money(wallet(), false),
   cow: i => { const c = allCos()[+i]; return c ? money(withCo(c, companyValue), false) : ''; },
@@ -4692,7 +4808,7 @@ function renderCobar() {
 Object.assign(MODAL, {
   group() {
     const l = allCos(), why = nextSlotWhy(), conf = UI.confirm, f = fndPick(), here = l.indexOf(S), most = Math.max(GRP_MIN, Math.floor(foundMoney(f.by))), hasW = !!(ROOT && ROOT.grp), mine = allYours(S), own = parentOf(S), byCo = foundBy(f.by) === 'co', pc = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
-    f.amt = clamp(f.amt, GRP_MIN, most);
+    const top = foundTop(f.by); f.lv = clamp(f.lv || 1, 1, top); const lo = FOUND_MIN[f.lv], hi = Math.max(lo, most); f.amt = clamp(f.amt, lo, hi);
     const card = (c, i) => {
       const m = mgrOf(c), me = c === S, P = parentOf(c), next = MGR_TRAIN[m.tr], sp = Math.round(MGR_SPEED[m.tr] * 100);
       return `<section class="card"><div class="corow"><h3>${esc(c.company)} ${me ? '<span class="chip gold">YOU’RE HERE</span>' : ''}</h3>${me ? '' : `<button class="btn small" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
@@ -4706,7 +4822,7 @@ Object.assign(MODAL, {
         <div class="trade">${next != null ? `<button class="btn ghost small" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train its manager to ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% · ${money(next, false)}</button>` : '<span class="chip olive">Manager fully trained</span>'}
           ${i > 0 && !c.pub ? `<button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}</div>` : ''}</section>`;
     };
-    const sig = `grp|${l.map(c => c.company + c.level + JSON.stringify(c.mgr || 0).replace(/"(paid|t)":[^,}]*/g, '') + (c.pub ? c.pub.own / c.pub.total : '') + (c.subOf || '') + (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr])).join()}|${here}|${why}|${conf}|${f.start}|${f.by}|${hasW}|${mine}|${Math.floor(most / 5000)}|${wallet() >= 1}`;
+    const sig = `grp|${l.map(c => c.company + c.level + JSON.stringify(c.mgr || 0).replace(/"(paid|t)":[^,}]*/g, '') + (c.pub ? c.pub.own / c.pub.total : '') + (c.subOf || '') + (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr])).join()}|${here}|${why}|${conf}|${f.start}|${f.by}|${hasW}|${mine}|${Math.floor(most / 5000)}|${wallet() >= 1}|${f.lv}|${top}`;
     return { sig, title: 'Your companies', html: `
       <p class="m-sub">Run more than one company. The one you’re in runs at full speed; the others carry on under a manager. Your net worth is your own money and your part of each.</p>
       ${hasW ? `<section class="card"><h3>Your own money <b class="gold" data-live="wallet"></b></h3><p class="muted" style="font-size:13px">It’s yours, not any company’s. Found companies with it, or put it into one that’s all yours.${mine ? '' : own ? ` ${esc(S.company)} belongs to ${esc(own.company)}, so its money goes there.` : ` ${esc(S.company)} is public, so money leaves it as dividends (Invest → Your company).`}</p>
@@ -4719,7 +4835,9 @@ Object.assign(MODAL, {
         <div class="seg" role="group" aria-label="Who pays"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)} pays</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}">I pay</button></div>` : ''}
         <label class="sld"><span>Name</span><b></b><input type="text" data-slide="fnd.name" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:none" value="${esc(f.name)}" aria-label="Company name"></label>
         <div class="seg" role="group" aria-label="What it starts with">${['wood', 'wheat', 'ore'].map(p => `<button type="button" data-act="fstart" data-p="${p}" aria-pressed="${f.start === p}">${iconImg(p, 18)} ${PRODUCTS[p].name}</button>`).join('')}</div>
-        <label class="sld"><span>Put in (you have <b data-live="fndhave"></b>)</span><b data-live="fndamt"></b><input type="range" data-slide="fnd.amt" min="${GRP_MIN}" max="${most}" step="${Math.max(1000, Math.round((most - GRP_MIN) / 40 / 1000) * 1000)}" value="${f.amt}" aria-label="How much to put in"></label>
+        ${top > 1 ? `<div class="seg" role="group" aria-label="Where it starts">${[1, 2, 3].filter(v => v <= top).map(v => `<button type="button" data-act="flv" data-v="${v}" aria-pressed="${f.lv === v}">Level ${v}</button>`).join('')}</div>
+        <p class="muted" style="font-size:12px">${f.lv === 1 ? 'It starts on Main Street, with the startup boost.' : `It starts with ${LEVELS[f.lv].name} open, and needs at least ${money(lo, false)} to make use of it.`} Money you put in doesn’t count toward its next level, and spending it on buildings doesn’t set it back.</p>` : ''}
+        <label class="sld"><span>Put in (you have <b data-live="fndhave"></b>)</span><b data-live="fndamt"></b><input type="range" data-slide="fnd.amt" min="${lo}" max="${hi}" step="${Math.max(1000, Math.round((hi - lo) / 40 / 1000) * 1000)}" value="${f.amt}" aria-label="How much to put in"></label>
         <button class="btn gold" type="button" data-act="found" style="align-self:flex-start">Found it</button>`}</section>` };
   },
 });
@@ -5186,7 +5304,7 @@ function toggleFullscreen() {
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
 
 // actions with their own sound (played once they succeed); every other button just clicks
-const ACT_SND = { build: 'build', replace: 'build', upgrade: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
+const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
   stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish' };
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
@@ -5217,9 +5335,10 @@ function act(el) {
     case 'group': mainCo().grpTut = 1; openModal('group'); return;
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
-    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
+    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
+    case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
     case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
     case 'cotake': { const P = parentOf(S), w = S.cash; err = takeMoney(S, w * +el.dataset.v); if (!err) toast(`${money(w - S.cash, false)} ${P ? 'sent to ' + P.company : 'is yours now'}`, 'good'); break; }
@@ -5253,8 +5372,11 @@ function act(el) {
     case 'build': err = build(UI.sel.i, p); if (!err) { toast(`${PRODUCTS[p].bld} built`, 'good'); } break;
     case 'upgrade': err = upgrade(UI.sel.i); break;
     case 'repopen': UI.rep = UI.sel.i; UI.confirm = ''; break;   // v0.16
-    case 'repclose': UI.rep = null; UI.confirm = ''; break;
-    case 'replace': { const k = `rep${UI.sel.i}${p}`, was = S.lots[UI.sel.i]; if (UI.confirm !== k) { UI.confirm = k; break; } err = replaceBld(UI.sel.i, p); UI.confirm = ''; if (!err) { UI.rep = null; toast(`${PRODUCTS[was.b].bld} replaced by ${PRODUCTS[p].bld}`, 'good'); } break; }
+    case 'repclose': UI.rep = null; UI.repAll = false; UI.confirm = ''; break;
+    case 'replace': { const was = S.lots[UI.sel.i], all = !!UI.repAll && lotsOf(was.b).length > 1, k = `rep${UI.sel.i}${p}${all ? 'all' : ''}`, n = lotsOf(was.b).length; if (UI.confirm !== k) { UI.confirm = k; break; } err = all ? replaceAll(was.b, p) : replaceBld(UI.sel.i, p); UI.confirm = ''; if (!err) { UI.rep = null; UI.repAll = false; toast(all ? `${n} ${PRODUCTS[was.b].bld}s replaced by ${PRODUCTS[p].bld}s` : `${PRODUCTS[was.b].bld} replaced by ${PRODUCTS[p].bld}`, 'good'); } break; }
+    case 'repall': UI.repAll = el.dataset.v === '1'; UI.confirm = ''; break;   // v0.20
+    case 'upall': { const n = upgradeAllPlan().lots.length; err = upgradeAll(); if (!err) toast(`${n} building${n === 1 ? '' : 's'} upgraded`, 'good'); break; }
+    case 'fillall': { const n = fillAll(); if (n) toast(`${n} building${n === 1 ? '' : 's'} built`, 'good'); else err = !hqRoom() ? HQ_FULL : 'Not enough cash for any of them'; break; }
     case 'demolish': if (UI.confirm === 'demo' + UI.sel.i) { err = demolish(UI.sel.i); UI.confirm = ''; } else UI.confirm = 'demo' + UI.sel.i; break;
     case 'flow': S.flow[p] = el.dataset.v; break;
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }
