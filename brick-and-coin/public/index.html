@@ -624,7 +624,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.22';
+const VERSION = 'v0.23';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1385,6 +1385,17 @@ const GOALS = [
   { text:'Climb into the top 5 richest players.', reward:20000, done:s => playerRank(s) <= 5 },
   { text:'Become the richest player in Millbrook.', reward:50000, done:s => playerRank(s) === 1 },
   { text:'Found a second company: tap the ▾ at the top left.', reward:50000, done:() => allCos().length >= 2 },   // v0.19 (at the end: saves keep their place)
+  // v0.23: the late game
+  { text:'Deliver 3 orders (O).', reward:100000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
+  { text:'Run a supply line between two of your companies (Your companies).', reward:150000, done:() => lines().length >= 1 },
+  { text:'Grow your company to $5,000,000 to reach the Harbour (Level 5).', reward:250000, done:() => topLevel() >= 5 },
+  { text:'Finish a stage of a landmark: tap the Clock Tower north of town.', reward:500000, done:() => lmStages() >= 1 },
+  { text:'Reach the Railway (Level 6, $25M).', reward:1000000, done:() => topLevel() >= 6 },
+  { text:'Reach Bank Street (Level 7, $100M).', reward:5000000, done:() => topLevel() >= 7 },
+  { text:'Finish a whole landmark.', reward:10000000, done:() => lmDone() >= 1 },
+  { text:'Reach the Research Lab (Level 8, $500M).', reward:25000000, done:() => topLevel() >= 8 },
+  { text:'Reach the Grand Exchange (Level 9, $2.5B).', reward:100000000, done:() => topLevel() >= 9 },
+  { text:'Become the Tycoon of Millbrook (Level 10, $10B).', reward:250000000, done:() => topLevel() >= 10 },
 ];
 
 /* ---------------------------------------------------------------- news events */
@@ -1402,6 +1413,12 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.23', title: 'Bigger goals', items: [
+    '<b>Six new levels</b> past Gold Hill, each opening something: the <b>Harbour</b> ($5M, export orders), the <b>Railway</b> ($25M, bigger bulk and better managers), <b>Bank Street</b> ($100M, loans), the <b>Research Lab</b> ($500M, faster mastery), the <b>Grand Exchange</b> ($2.5B) and <b>Tycoon Row</b> ($10B).',
+    '<b>Landmarks</b> north of town: the Clock Tower, Grand Station, Opera House, Exhibition Hall and Tycoon Tower. Each is built in three stages from cash and goods your own buildings made, rises in town as you go, and helps all your companies.',
+    '<b>The Bank</b> (Level 7): borrow against your company at 3% an hour.',
+    '<b>Ten new goals</b>, all the way to Tycoon of Millbrook.',
+  ] },
   { v: 'v0.22', title: 'Orders', items: [
     '<b>Orders</b> (O): from Level 2, customers ask for so many of something by a time, and pay 1.3 to 2.2 times the price. Take one and your companies keep what it needs in storage, so a <b>bigger warehouse</b> pays off. Deliver from all your companies at once.',
     'Delivering builds <b>reputation</b>: from local shops up to royal warrants, with bigger orders for more kinds of goods, and up to six at a time. The biggest need goods from more than one town.',
@@ -2241,6 +2258,101 @@ function drawParticles(P) {
 
 'use strict';
 /* ============================================================================
+   LANDMARK ART (v0.23): the five great buildings north of town, drawn like the rest of Millbrook (dark outlines, flat
+   pixel shading). A site gets a paved plaza when it opens; each stage raises a third of the building, with scaffolding
+   over the rest until it's done. 52 x 72 px each, ground along the bottom.
+   ========================================================================== */
+const LM_SPR = {};
+function lmBox(P, x, y, w, h, fill, hi, lo) { P.r(x, y, w, h, K); P.r(x + 1, y + 1, w - 2, h - 2, fill); if (hi) P.r(x + 1, y + 1, w - 2, 1, hi); if (lo) P.r(x + 1, y + h - 2, w - 2, 1, lo); }
+function lmWin(P, x, y, w, h, lit) { P.r(x, y, w, h, K); P.r(x + 1, y + 1, w - 2, h - 2, lit ? '#ffd463' : '#3a5a7a'); if (!lit && h > 3) P.r(x + 1, y + 1, 1, h - 3, '#6f9cc4'); }
+const LM_ART = {
+  clock(P) {   // a brick tower with a clock face, a slate spire and a gold tip
+    lmBox(P, 14, 58, 24, 14, '#a9a294', '#cfc8b8', '#7f7868');                    // stone base
+    P.r(23, 63, 6, 9, K); P.r(24, 64, 4, 8, '#5a3a22');                               // door
+    lmBox(P, 17, 18, 18, 41, '#b4553b', '#cf6a4c', '#8a3b29');                        // brick shaft
+    for (let y = 22; y < 56; y += 4) P.r(18, y, 16, 1, '#9a4532');
+    lmWin(P, 23, 44, 6, 8, false);
+    P.ell(26, 27, 7, 7, K); P.ell(26, 27, 6, 6, '#f0e4cc'); P.r(26, 22, 1, 5, K); P.r(26, 27, 4, 1, K);   // clock
+    for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2; P.p(26 + Math.round(Math.cos(a) * 5), 27 + Math.round(Math.sin(a) * 5), '#8a5a34'); }
+    lmBox(P, 15, 16, 22, 4, '#7f7868', '#a9a294');                                    // cornice
+    for (let y = 0; y < 15; y++) { const w = Math.max(2, Math.round(20 - y * 1.3)); P.r(26 - w / 2 - 1, 15 - y, w + 2, 1, K); P.r(26 - w / 2, 15 - y, w, 1, y < 2 ? '#3d4a5a' : '#4d5d70'); }   // spire
+    P.r(25, 0, 3, 3, K); P.r(26, 1, 1, 2, '#ebc152'); P.p(26, 0, '#ffd463');
+  },
+  station(P) {   // a long hall with an arched glass train shed and a clock over the entrance
+    lmBox(P, 2, 40, 48, 32, '#c9a77a', '#e0c49a', '#9a7a52');                         // front
+    for (let x = 6; x < 48; x += 8) lmWin(P, x, 46, 5, 10, false);
+    P.r(21, 56, 10, 16, K); P.r(22, 57, 8, 15, '#3a2a1e'); P.ell(26, 57, 5, 4, K); P.ell(26, 57, 4, 3, '#3a2a1e');   // arch door
+    for (let y = 0; y < 18; y++) { const w = Math.round(44 * Math.sqrt(1 - Math.pow((17 - y) / 18, 2))); P.r(26 - w / 2 - 1, 22 + y, w + 2, 1, K); P.r(26 - w / 2, 22 + y, w, 1, y % 4 === 0 ? '#8a93a0' : '#9fc3e0'); }   // glass shed
+    for (let x = 10; x < 44; x += 6) P.r(x, 24, 1, 16, '#6f7a88');
+    lmBox(P, 20, 14, 12, 12, '#c9a77a', '#e0c49a'); P.ell(26, 20, 4, 4, K); P.ell(26, 20, 3, 3, '#f0e4cc'); P.r(26, 18, 1, 2, K); P.r(26, 20, 2, 1, K);
+    P.r(25, 8, 3, 6, K); P.r(26, 9, 1, 5, '#8a93a0'); P.r(27, 9, 6, 4, K); P.r(28, 10, 4, 2, '#d9493b');   // flag
+  },
+  opera(P) {   // columns, a pediment and a green copper dome
+    lmBox(P, 2, 44, 48, 28, '#e8dcc4', '#f6eedc', '#bfb39a');
+    for (let x = 6; x < 48; x += 7) { P.r(x, 46, 3, 24, '#f6eedc'); P.r(x + 2, 46, 1, 24, '#bfb39a'); }
+    P.r(1, 68, 50, 4, K); P.r(2, 69, 48, 3, '#bfb39a');                                // steps
+    for (let y = 0; y < 10; y++) { const w = 50 - y * 5; P.r(26 - w / 2, 43 - y, w, 1, K); if (w > 2) P.r(26 - w / 2 + 1, 43 - y, w - 2, 1, y === 0 ? '#bfb39a' : '#f0e4cc'); }   // pediment
+    P.ell(26, 38, 2, 2, '#ebc152');
+    P.ell(26, 23, 11, 10, K); P.ell(26, 23, 10, 9, '#4f9a84'); P.ell(23, 19, 4, 4, '#6fbaa4');   // dome, then the drum cuts it in half
+    lmBox(P, 16, 22, 20, 12, '#e8dcc4', '#f6eedc'); lmWin(P, 20, 25, 4, 6, true); lmWin(P, 28, 25, 4, 6, true);
+    P.r(25, 9, 3, 5, K); P.r(26, 10, 1, 4, '#ebc152'); P.p(26, 9, '#ffd463');
+  },
+  hall(P) {   // a glass exhibition hall with an arched roof and flags
+    lmBox(P, 2, 36, 48, 36, '#cfe3f0', '#e8f3fa', '#8fb3cc');
+    for (let x = 3; x < 49; x += 5) P.r(x, 37, 1, 34, '#6f8ea6');
+    for (let y = 44; y < 70; y += 6) P.r(3, y, 46, 1, '#6f8ea6');
+    P.r(20, 58, 12, 14, K); P.r(21, 59, 10, 13, '#3a5a7a');
+    for (let y = 0; y < 14; y++) { const w = Math.round(48 * Math.sqrt(1 - Math.pow((13 - y) / 14, 2))); P.r(26 - w / 2 - 1, 22 + y, w + 2, 1, K); P.r(26 - w / 2, 22 + y, w, 1, y % 3 ? '#b7d6ea' : '#8fb3cc'); }
+    for (const [fx, col] of [[8, '#d9493b'], [26, '#ebc152'], [43, '#4f9a84']]) { P.r(fx, 10 + (fx === 26 ? -4 : 6), 1, 14 - (fx === 26 ? -4 : 6), K); P.r(fx + 1, 10 + (fx === 26 ? -4 : 6), 6, 4, K); P.r(fx + 2, 11 + (fx === 26 ? -4 : 6), 4, 2, col); }
+  },
+  tower(P) {   // a tall office tower, windows lit, a gold crown and a spire
+    lmBox(P, 12, 56, 28, 16, '#3d4a5a', '#56667a', '#2a3340');
+    P.r(22, 62, 8, 10, K); P.r(23, 63, 6, 9, '#ffd463');
+    lmBox(P, 15, 14, 22, 43, '#4d5d70', '#6a7d93', '#2a3340');
+    for (let y = 17; y < 54; y += 5) for (let x = 17; x < 35; x += 4) lmWin(P, x, y, 3, 3, (x * 7 + y * 3) % 5 !== 0);
+    lmBox(P, 13, 10, 26, 5, '#ebc152', '#ffd463', '#b8862b');                         // gold crown
+    for (let x = 14; x < 38; x += 4) P.r(x, 8, 2, 2, '#ebc152');
+    P.r(25, 0, 3, 10, K); P.r(26, 1, 1, 9, '#ebc152'); P.p(26, 0, '#ffd463');
+  },
+};
+// the sprite at a stage (0 = an open site, 3 = finished): the bottom part of the building, scaffolding over the rest
+function landmarkSprite(id, st) {
+  const key = id + st; if (LM_SPR[key]) return LM_SPR[key];
+  const full = document.createElement('canvas'); full.width = LM_W; full.height = LM_H; LM_ART[id](Painter(full.getContext('2d')));
+  const c = document.createElement('canvas'); c.width = LM_W; c.height = LM_H; const x = c.getContext('2d'), P = Painter(x);
+  if (st >= 3) x.drawImage(full, 0, 0);
+  else {
+    const h = Math.round(LM_H * st / 3); if (h > 0) x.drawImage(full, 0, LM_H - h, LM_W, h, 0, LM_H - h, LM_W, h);
+    const top = Math.round(LM_H * .12);   // scaffolding: poles, boards and a crane arm
+    for (const px of [8, 26, 44]) { P.r(px, top, 2, LM_H - top, K); P.r(px, top + 1, 1, LM_H - top - 1, '#a8834f'); }
+    for (let y = top + 4; y < LM_H - h - 2; y += 10) { P.r(6, y, 42, 2, K); P.r(7, y, 40, 1, '#c09a63'); }
+    for (let y = top + 4; y < LM_H - h - 8; y += 10) for (let k = 0; k < 9; k++) { P.p(9 + k * 2, y + 2 + k, '#7f6239'); P.p(27 + k * 2, y + 2 + k, '#7f6239'); }
+    P.r(25, 0, 2, top + 2, K); P.r(25, 0, 22, 2, K); P.r(26, 1, 20, 1, '#ebc152'); P.r(44, 2, 1, 10, K); P.r(42, 12, 5, 3, '#8a93a0');   // crane
+  }
+  return (LM_SPR[key] = c);
+}
+// a paved plaza under the site (drawn in town px with the map's own painter): covers the grass and trees there
+// the ground of a site: a lawn behind a low hedge (it clears the trees there), and a paved forecourt
+const LM_GROUND = {};
+function landmarkGround(id) {
+  if (LM_GROUND[id]) return LM_GROUND[id];
+  const W = LM_W + 12, H = LM_H + 18, c = document.createElement('canvas'); c.width = W; c.height = H; const P = Painter(c.getContext('2d')), R = rng(id.length * 131 + id.charCodeAt(0));
+  P.r(0, 0, W, H, K); P.r(1, 1, W - 2, H - 2, '#2e461b'); P.r(2, 2, W - 4, H - 4, '#395721');           // hedge
+  for (let x = 2; x < W - 2; x += 3) { P.p(x, 2, '#4a6028'); P.p(x + 1, H - 3, '#4a6028'); }
+  for (let y = 4; y < H - 4; y++) for (let x = 4; x < W - 4; x++) { const v = R(); P.p(x, y, v < .05 ? '#465b26' : v < .12 ? '#597631' : v < .135 ? '#68883a' : '#5b7832'); }   // lawn
+  P.r(3, H - 18, W - 6, 13, '#a39579'); P.r(4, H - 17, W - 8, 11, '#b9ab92');                          // forecourt
+  for (let x = 4; x < W - 4; x += 6) P.r(x, H - 17, 1, 11, '#a39579');
+  P.r(4, H - 12, W - 8, 1, '#a39579');
+  return (LM_GROUND[id] = c);
+}
+function drawLandmarkSite(P, L, st, t) {
+  const x = L.x, y = LM_Y;
+  P.ctx.drawImage(landmarkGround(L.id), P.ox + x - 6, P.oy + y - 4);
+  P.ctx.drawImage(landmarkSprite(L.id, st), P.ox + x, P.oy + y);
+  if (st < 3) { const sx = x + LM_W - 6, sy = y + LM_H - 2; P.r(sx, sy - 9, 1, 9, K); P.r(sx - 7, sy - 14, 14, 7, K); P.r(sx - 6, sy - 13, 12, 5, '#f0e4cc'); P.r(sx - 5, sy - 12, 10, 1, '#d9493b'); P.r(sx - 5, sy - 10, 6, 1, '#85735d'); }
+}
+'use strict';
+/* ============================================================================
    SIM — the economy. Runs in fixed steps; nothing here touches the page.
    ========================================================================== */
 let S = null;                     // the company you're in
@@ -2385,7 +2497,7 @@ function steadyNet(lots = S.lots) {
   const F = marketFlows(S, lots), o = othersFlows(), mk = factoryMarkup(), memo = {}; let v = 0;   // v0.21: after the feed and lines, quality paid
   for (const q in F.net) {
     const net = F.net[q]; if (Math.abs(net) < 1e-12) continue;
-    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) * (1 + QUAL_BONUS[tierOf(q)] * qualCalc(q, S, F.made, F.used, memo)) : net * steadyPrice(q, 0, -net, o[q]) * mk;
+    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) * (1 + QUAL_BONUS[tierOf(q)] * lmQual() * qualCalc(q, S, F.made, F.used, memo)) : net * steadyPrice(q, 0, -net, o[q]) * mk;
   }
   for (const l of lots) if (l && l.b !== 'hq') v -= UPKEEP[tierOf(l.b)] * l.lv / 60;
   return v * 60;
@@ -2463,13 +2575,13 @@ function keepBuffer(p) {
   let use = 0;
   for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
   const need = use > 0 ? Math.max(20, use * 2) : 0;   // two minutes of what your own factories eat
-  const o = ordHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
+  const o = ordHold(p) + lmHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
   return (autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need) + hold;   // v0.11: or all of it, while the price is low
 }
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p); }   // v0.21 speciality, v0.22 mastery
+function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p) * lvSpeed(c); }   // v0.21 speciality, v0.22 mastery, v0.23 Level 10 and landmarks
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -2611,6 +2723,7 @@ function manualBuy(p, q) {
 function companyValue() { return withSubs(townValue); }   // v0.19: and what it owns
 function townValue() {
   let nw = S.cash;
+  nw -= loanOf();   // v0.23: what it owes the Bank
   for (const l of S.lots) if (l && l.b !== 'hq') nw += l.spent * .6;
   nw += ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5;
   for (const p in S.inv) nw += S.inv[p] * price(p) * .9;
@@ -2621,7 +2734,7 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt(); }   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0); }   // v0.23: and what's gone into landmarks counts in full, like research   // v0.19: nor does your own money put in (and what you've taken out still counts)
 // v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
 // company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
 function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
@@ -2629,7 +2742,7 @@ function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.l
 function playerRank(s = S) { const nw = netWorth(); let r = 1; for (const x of netOthers()) if (x.nw > nw) r++; return r; }
 function checkLevel() {
   const nw = levelValue();   // areas of town open with the whole company (v0.08), investment included (v0.16)
-  while (S.level < MAX_LEVEL && nw >= LEVELS[S.level + 1].nw) {
+  while (S.level < TOP_LEVEL && nw >= LEVELS[S.level + 1].nw) {   // v0.23: players go past Level 4 (simulated companies don't)
     S.level++;
     if (S.level === 2) S.boostLeft = BOOST_FADE;
     pushNews(`${S.company} reaches Level ${S.level}: ${LEVELS[S.level].name} is open!`, 'you');
@@ -2680,6 +2793,7 @@ function coStep(dt, rate) {
   for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; }
   if (!MANAGED || mgrTick()) stepProduction(dt, AWAY_RATE, AWAY_RATE === 1);   // left idle, the company runs like it does while closed (v0.05)
   stepUpkeep(dt, rate);
+  payInterest(dt);   // v0.23: the Bank
   payRent(dt, RENT_RATE);
   S.divAcc += dt; if (S.divAcc >= 10) { if (AWAY_RATE === 1) payDividends(S.divAcc / 60); pubPayDividends(S.divAcc / 60); S.divAcc = 0; }
   S._sec = (S._sec || 0) + dt;
@@ -2714,7 +2828,7 @@ function coCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true;   // plain prices: no news, and no crowd (v0.07)
   PROFIT_OFF = true;                                              // v0.11: and none of it counts as this minute's profit
   for (let i = 0; i < stepN; i++) {
-    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payRent(dt);   // v0.17: rent in full
+    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt);   // v0.17: rent in full
     for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; }
     sellSurplus();
   }
@@ -2730,7 +2844,7 @@ function groupCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
   try {
     for (let i = 0; i < stepN; i++) {
-      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
+      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
       lineStep(dt);
     }
   } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
@@ -2789,7 +2903,7 @@ function decodeSave(str) { const o = JSON.parse(decodeURIComponent(escape(atob(s
 /* ---------------------------------------------------------------- real estate (the housing index comes from the shared world) */
 function propBase(k) { return PROPS[PLOTS[k].t].price; }
 function propValue(k) { const p = S.props[k]; return propBase(k) * S.house.i * (1 + RENO_VALUE * (p.reno - 1)); }
-function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)) * specRent(); }   // per minute
+function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)) * specRent() * lmRent(); }   // per minute
 function propertyValue() { let v = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) v += propValue(k); return v; }
 function rentPerMin() { let r = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) r += propRent(k); return r; }
 function payRent(dt, rate = 1) { const r = rentPerMin() / 60 * dt * rate; if (r > 0) { S.cash += r; addProfit(r); } }
@@ -2835,7 +2949,7 @@ const SPECS = {
 };
 const SPEC_SPEED = 1.25, SPEC_MARKUP = 1.05, SPEC_RENT = 1.3, SPEC_LEVEL = 3, SPEC_CHANGE = .05;   // a change after the first: 5% of what the company's worth
 
-function bulkMult(p, c = S) { const k = BULK_LEVEL[Math.min(c.level, BULK_LEVEL.length - 1)]; return 1 + (BULK[tierOf(p)] - 1) * k; }
+function bulkMult(p, c = S) { const k = BULK_LEVEL[Math.min(c.level, BULK_LEVEL.length - 1)]; return 1 + (BULK[tierOf(p)] - 1) * k * lmBulk(); }   // v0.23: the Railway and the Grand Station
 function factoryMarkup(c = S) { return c.spec === 'trade' ? SPEC_MARKUP : FACTORY_MARKUP; }
 function specSpeed(p, c = S) { return c.spec && c.spec === PRODUCTS[p].branch ? SPEC_SPEED : 1; }
 function specRent(c = S) { return c.spec === 'property' ? SPEC_RENT : 1; }
@@ -2898,7 +3012,7 @@ function quality(p, c = S) {
   const key = Math.floor(c.t || 0); let m = QUAL_C.get(c); if (!m || m.k !== key || m.n !== c.lots) { const f = coFlows(c); m = { k: key, n: c.lots, f, memo: {} }; QUAL_C.set(c, m); }
   return qualCalc(p, c, m.f.made, m.f.used, m.memo);
 }
-function qualBonus(p, c = S) { return QUAL_BONUS[tierOf(p)] * quality(p, c); }
+function qualBonus(p, c = S) { return QUAL_BONUS[tierOf(p)] * quality(p, c) * lmQual(); }   // v0.23: the Opera House
 function stars(p, c = S) { return PRODUCTS[p].raw || !QUAL_BONUS[tierOf(p)] ? -1 : Math.round(quality(p, c) * 5); }
 function starTxt(p, c = S) { const n = stars(p, c); return n < 0 ? '' : '★'.repeat(n) + '☆'.repeat(5 - n); }
 
@@ -3347,7 +3461,7 @@ function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }); }
-function mgrSpeed(c) { return MGR_SPEED[clamp(mgrOf(c).tr | 0, 0, MGR_SPEED.length - 1)]; }
+function mgrSpeed(c) { return Math.max(mgrFloor(), MGR_SPEED[clamp(mgrOf(c).tr | 0, 0, MGR_SPEED.length - 1)]); }   // v0.23: the Railway
 // do something as another company: every rule in the game works on S
 function withCo(c, fn) {
   if (c === S) return fn();
@@ -3512,7 +3626,7 @@ function crowdOthersMult(p) { const o = crowdOthers(p); return crowdMove(o[0], o
 // every sale and purchase (from sellGoods / buyGoods) counts towards the crowd, and goes in the next report to the server
 function crowdNote(p, sold, bought) {
   if (CROWD_OFF) return;
-  const u = unitsPerMin(p), s = sold / u, b = bought / u, o = crowdOwnNow(p);
+  const k = crowdOwnShare(), u = unitsPerMin(p), s = sold / u * k, b = bought / u * k, o = crowdOwnNow(p);   // v0.23: the Grand Exchange
   o[0] += s; o[1] += b;
   if (NET.token) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += s; f[1] += b; }
 }
@@ -3633,16 +3747,13 @@ function mastMade(p) { const R = mainCo(); return (R && R.mast && R.mast[p]) || 
 function mastLevel(p) { return Math.floor(Math.log2(1 + mastMade(p) / MAST_HOUR)); }
 function mastNext(p) { return MAST_HOUR * (Math.pow(2, mastLevel(p) + 1) - 1); }   // building-level minutes for the next level
 function mastSpeed(p) { return 1 + MAST_STEP * mastLevel(p) * mastBoost(); }
-function mastBoost() { return 1; }   // (v0.23 widens it)
 function mastNote(p, out) { if (S.level < MAST_LEVEL) return; const R = mainCo(); if (!R) return; if (!R.mast) R.mast = {}; R.mast[p] = (R.mast[p] || 0) + out / unitsPerMin(p) * mastRate(); }
-function mastRate() { return 1; }    // (v0.23: the Research Lab doubles it)
 
 /* ---------- orders ---------- */
 function ordersOf() { const R = mainCo(); if (!R.orders) R.orders = { list: [], rep: 0, next: 0, done: 0, n: 0 }; return R.orders; }
 function repTier(rep = ordersOf().rep) { let t = 0; for (let i = 0; i < REP_TIERS.length; i++) if (rep >= REP_TIERS[i].rep) t = i; return t; }
 function ordersOpen() { return topLevel() >= ORD_LEVEL; }
 function ordSlots() { return REP_TIERS[repTier()].slots + ordExtraSlots(); }
-function ordExtraSlots() { return 0; }   // (v0.23: the Docks add some)
 // what your companies make a minute of each good (their regular output, all of them)
 function groupMade() { const m = {}; for (const c of allCos()) { const f = coFlows(c); for (const q in f.made) m[q] = (m[q] || 0) + f.made[q] * 60; } return m; }
 function ordRand(o, k) { const x = Math.sin((o + 1) * 9301 + k * 49297) * 233280; return x - Math.floor(x); }   // steady for one order
@@ -3655,10 +3766,10 @@ function newOrder() {
   for (let k = 0; k < want; k++) {
     const left = pool.filter(p => !items[p]); if (!left.length) break;
     let tot = 0; for (const p of left) tot += w(p); let x = r(10 + k) * tot, pick = left[0]; for (const p of left) { x -= w(p); if (x <= 0) { pick = p; break; } }
-    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (4 + r(20 + k) * 6) * T.size / Math.sqrt(want);
+    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (4 + r(20 + k) * 6) * T.size * ordSize() / Math.sqrt(want);
     items[pick] = Math.max(5, nice(rate * mins));
   }
-  const mult = T.mult[0] + r(3) * (T.mult[1] - T.mult[0]); let worth = 0; for (const p in items) worth += items[p] * PRODUCTS[p].base;
+  const mult = T.mult[0] + r(3) * (T.mult[1] - T.mult[0]) + ordMultUp(); let worth = 0; for (const p in items) worth += items[p] * PRODUCTS[p].base;
   const n = Object.keys(items).length, life = (ORD_LIFE[0] + r(4) * (ORD_LIFE[1] - ORD_LIFE[0])) * Math.sqrt(n) * 60;
   return { id, who: ORD_WHO[Math.floor(r(5) * ORD_WHO.length)], items, got: {}, pay: Math.round(worth * mult), mult: +mult.toFixed(2), rep: n * (1 + repTier()), due: WT + life, life, took: false };
 }
@@ -3925,6 +4036,105 @@ function setMusicArea(b) {
 
 'use strict';
 /* ============================================================================
+   BIGGER GOALS (v0.23): Levels 5 to 10, the Bank, and landmarks.
+   - Each level past Gold Hill opens a thing, not just a bigger number (LEVEL_PERKS). Levels count for each company, as
+     before; the orders board and mastery go by your best company.
+   - Simulated companies and the shared world still stop at Level 4 (MAX_LEVEL): every player, on any version, has to
+     see the same Millbrook. Players go to TOP_LEVEL.
+   - The Bank (Level 7): a company can borrow against what it's worth and pays interest by the minute. A loan is a debt
+     in its value, so borrowing never opens a level or lifts a share price.
+   - Landmarks: great buildings north of town, built in three stages that take goods (made by your own buildings) as well
+     as cash. Each stage helps all your companies. Only money and goods from companies that are all yours go into them,
+     so a public company's shareholders never pay for something that helps your other companies.
+   ========================================================================== */
+const TOP_LEVEL = 10;
+const LEVEL_PERKS = {
+  5:  { name: 'Harbour',        perk: 'Export orders: one more order at a time, half as big again, paying 10% more' },
+  6:  { name: 'Railway',        perk: 'Bulk runs half as big again, and companies under a manager run at 90% or more' },
+  7:  { name: 'Bank Street',    perk: 'The Bank: borrow against your company, at 3% an hour' },
+  8:  { name: 'Research Lab',   perk: 'Mastery comes twice as fast and gives 3% a level (not 2%)' },
+  9:  { name: 'Grand Exchange', perk: 'Your goods go to buyers far away: your selling moves Millbrook’s prices half as much' },
+  10: { name: 'Tycoon Row',     perk: 'Every building runs 10% faster. You are the Tycoon of Millbrook' },
+};
+for (let L = 5; L <= TOP_LEVEL; L++) LEVELS[L] = { n: L, name: LEVEL_PERKS[L].name, nw: [0, 0, 0, 0, 0, 5e6, 25e6, 1e8, 5e8, 2.5e9, 1e10][L] };
+MARKET_SIZE.push(5.5, 7, 9, 11, 13.5, 16);   // NPC demand keeps growing with the company's level
+BULK_LEVEL.push(1, 1.5, 1.5, 1.5, 1.5, 1.5);  // the Railway: bulk half as big again from Level 6
+const LOAN_LEVEL = 7, LOAN_MAX = .3, LOAN_RATE = .03 / 60;   // the most a company can owe (of what it's worth), and interest a minute
+
+/* ---------- the perks ---------- */
+function lvPerk(L, c = S) { return c.level >= L; }
+function topPerk(L) { return topLevel() >= L; }
+function lvSpeed(c = S) { return (c.level >= 10 ? 1.1 : 1) * lmSpeed(); }
+// v0.23 hooks into the earlier rules
+function ordExtraSlots() { return (topPerk(5) ? 1 : 0) + (lmStage('hall') >= 3 ? 1 : 0); }
+function ordSize() { return topPerk(5) ? 1.5 : 1; }
+function ordMultUp() { return (topPerk(5) ? .1 : 0) + .06 * lmStage('hall'); }
+function mastBoost() { return topPerk(8) ? 1.5 : 1; }
+function mastRate() { return topPerk(8) ? 2 : 1; }
+function crowdOwnShare() { return S && S.level >= 9 ? .5 : 1; }
+function mgrFloor() { return topPerk(6) ? .9 : 0; }
+
+/* ---------- the Bank ---------- */
+function loanOf(c = S) { return Math.max(0, c.loan || 0); }
+function loanRoom() { return Math.max(0, townValue() * LOAN_MAX - loanOf()); }   // (its value already has the loan taken off)
+function borrow(amt) {
+  if (S.level < LOAN_LEVEL) return `The Bank opens at Level ${LOAN_LEVEL}`;
+  amt = Math.min(amt, loanRoom()); if (!(amt >= 1000)) return 'The Bank won’t lend more against this company';
+  S.loan = loanOf() + amt; S.cash += amt; return '';
+}
+function repay(amt) { amt = Math.min(amt, loanOf(), Math.max(0, S.cash)); if (!(amt >= 1)) return loanOf() ? 'Not enough cash' : 'You owe nothing'; S.loan = loanOf() - amt; S.cash -= amt; if (S.loan < 1) delete S.loan; return ''; }
+function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOAN_RATE * dt / 60; S.cash -= i; addProfit(-i); }
+
+/* ---------- landmarks ---------- */
+const LANDMARKS = [
+  { id: 'clock',   name: 'Clock Tower',      lvl: 4, x: 214, about: 'Millbrook keeps time by it. Every building in all your companies runs 3% faster for each stage.',
+    stages: [{ cash: 1e6, goods: { chair: 400, iron: 400, planks: 1500 } }, { cash: 4e6, goods: { sofa: 150, steel: 300, tools: 120 } }, { cash: 15e6, goods: { piano: 80, car: 60, tools: 400 } }] },
+  { id: 'station', name: 'Grand Station',    lvl: 5, x: 350, about: 'Trains to everywhere. What your buildings make for your own factories comes out 15% bigger in bulk for each stage.',
+    stages: [{ cash: 3e6, goods: { iron: 1500, steel: 300, nails: 3000 } }, { cash: 12e6, goods: { steel: 1200, tools: 400, charcoal: 6000 } }, { cash: 40e6, goods: { car: 250, steel: 3000, tools: 1200 } }] },
+  { id: 'opera',   name: 'Opera House',      lvl: 6, x: 20,  about: 'The finest seats in town. Goods made from your own goods fetch 10% more of their quality price for each stage.',
+    stages: [{ cash: 10e6, goods: { sofa: 400, books: 1500, paper: 8000 } }, { cash: 40e6, goods: { piano: 300, books: 4000, chair: 3000 } }, { cash: 120e6, goods: { piano: 1000, sofa: 1500, hamper: 600 } }] },
+  { id: 'hall',    name: 'Exhibition Hall',  lvl: 7, x: 420, about: 'Buyers from far away come to see. Orders pay 6% more for each stage, and the last stage brings one more order at a time.',
+    stages: [{ cash: 30e6, goods: { hamper: 400, canned: 1500, lunchbox: 1500 } }, { cash: 100e6, goods: { hamper: 1200, books: 5000, car: 300 } }, { cash: 300e6, goods: { hamper: 4000, car: 1200, piano: 1200 } }] },
+  { id: 'tower',   name: 'Tycoon Tower',     lvl: 9, x: 90,  about: 'The tallest thing for a hundred miles, with your name on top. Every building runs 4% faster and rent is 10% higher for each stage.',
+    stages: [{ cash: 500e6, goods: { steel: 20000, tools: 6000, car: 2000 } }, { cash: 1.5e9, goods: { piano: 4000, car: 4000, hamper: 6000 } }, { cash: 4e9, goods: { piano: 12000, car: 12000, hamper: 15000, sofa: 10000 } }] },
+];
+const LM_Y = -100, LM_W = 52, LM_H = 72;   // where they stand, north of town (town px): a 52 x 72 site each, x as above
+function lmOf() { const R = mainCo(); return (R && R.lm) || {}; }
+function lmStage(id) { return lmOf()[id] ? lmOf()[id].st || 0 : 0; }
+function lmStages() { let n = 0; for (const L of LANDMARKS) n += lmStage(L.id); return n; }
+function lmDone() { return LANDMARKS.filter(L => lmStage(L.id) >= 3).length; }
+function lmOpen(L) { return topLevel() >= L.lvl; }
+function lmSpeed() { return (1 + .03 * lmStage('clock')) * (1 + .04 * lmStage('tower')); }
+function lmBulk() { return 1 + .15 * lmStage('station'); }
+function lmQual() { return 1 + .1 * lmStage('opera'); }
+function lmRent() { return 1 + .1 * lmStage('tower'); }
+// what's been put into the stage being built: { cash, goods: {p: n} }
+function lmPart(id) { const R = mainCo(); if (!R.lm) R.lm = {}; return R.lm[id] || (R.lm[id] = { st: 0, cash: 0, goods: {} }); }
+function lmNeed(L) { const st = lmStage(L.id); return st >= 3 ? null : L.stages[st]; }
+function lmPayers() { return allCos().filter(c => allYours(c)); }   // money and goods only from companies that are all yours
+// put in what you can: cash from the company you're in (if it's all yours), goods your own buildings made from every company
+// that's all yours. Returns what went in; the stage finishes once it's all there.
+function lmGive(id) {
+  const L = LANDMARKS.find(x => x.id === id); if (!L) return { err: 'No such landmark' };
+  if (!lmOpen(L)) return { err: `Opens at Level ${L.lvl}` };
+  const need = lmNeed(L); if (!need) return { err: 'It’s finished' };
+  if (!allYours(S)) return { err: `${S.company} isn’t all yours: put money in from a company that is` };
+  const part = lmPart(id); let gave = 0, cash = 0;
+  const c = Math.min(need.cash - part.cash, Math.max(0, S.cash)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; }
+  for (const p in need.goods) for (const co of lmPayers()) {
+    const q = Math.min(need.goods[p] - (part.goods[p] || 0), Math.floor(ownStock(co, p))); if (q <= 0) continue;
+    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); });   // what they were worth still counts toward levels
+    part.goods[p] = (part.goods[p] || 0) + q; gave += q;
+  }
+  if (!gave && !cash) return { err: 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };
+  const done = part.cash >= need.cash - .5 && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p]);
+  if (done) { part.st++; part.cash = 0; part.goods = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
+  return { err: '', gave, cash, done, st: part.st };
+}
+// a taken landmark keeps goods back like a taken order does (ROOT.lm[id].hold)
+function lmHold(p) { let n = 0; for (const L of LANDMARKS) { const part = lmOf()[L.id], need = lmNeed(L); if (part && part.hold && need && need.goods[p]) n += Math.max(0, need.goods[p] - (part.goods[p] || 0)); } return n; }
+'use strict';
+/* ============================================================================
    UI — top bar, side panel, menus (production web, market, stocks, leaderboard),
    start screen, toasts and the news ticker.
    ========================================================================== */
@@ -3988,7 +4198,7 @@ const LIVE = {
   rate(i) { const l = S.lots[i]; if (!l) return ''; return rateTxt(cyclesPerMin(l.b, l.lv, lotMult()) * PRODUCTS[l.b].out) + ' ' + PRODUCTS[l.b].name; },
   uses(i) { const l = S.lots[i]; if (!l) return ''; const P = PRODUCTS[l.b]; if (P.raw) return 'no materials'; const c = cyclesPerMin(l.b, l.lv, lotMult()); return Object.keys(P.rec).map(q => rateTxt(c * P.rec[q]) + ' ' + PRODUCTS[q].name).join(', '); },
   lvv: () => money(levelValue(), false),
-  lvbar(_, el) { const L = S.level; if (L >= MAX_LEVEL) { el.style.width = '100%'; return; } const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; el.style.width = clamp((levelValue() - a) / (b - a), 0, 1) * 100 + '%'; },
+  lvbar(_, el) { const L = S.level; if (L >= TOP_LEVEL) { el.style.width = '100%'; return; } const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; el.style.width = clamp((levelValue() - a) / (b - a), 0, 1) * 100 + '%'; },
   nw: () => money(netWorth(), false),
   capt: () => `${capUsed()} / ${capMax()}`, wht: () => `${qty(whUsed())} / ${whMax()}`,
   capbar(_, el) { el.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; el.classList.toggle('over', capUsed() > capMax()); },
@@ -4018,6 +4228,10 @@ const LIVE = {
   pgain(k) { k = +k; const p = S.props[k]; if (!p.own) return ''; const v = propSellPrice(k) - p.paid; return { text: (v >= 0 ? '+' : '') + money(v, false), cls: v >= 0 ? 'olive' : 'red' }; },
   hchg(w) { const H = S.house; const c = w === '4h' ? changeOf(H.h60, 239) : w === '10m' ? changeOf(H.h10, 59) : changeOf(H.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   revalue: () => money(propertyValue(), false), rerent: () => money(rentPerMin()) + '/min',
+  loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
+  lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; let have = 0; for (const c of lmPayers()) have += ownStock(c, p); return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
+  lmbar(arg, el) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return; el.style.width = clamp((lmPart(id).goods[p] || 0) / need.goods[p], 0, 1) * 100 + '%'; },
+  lmcash: id => { const L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); return need ? `${money(lmPart(id).cash, false)} of ${money(need.cash, false)}` : ''; },
   goalbar(_, el) { el.style.width = '0%'; },
 };
 function updateLive(root) {
@@ -4052,8 +4266,8 @@ function updateTop() {
   const v = profitPerMin(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
   const nw = netWorth(); $('#nw').textContent = money(nw, false);
   const L = S.level, bar = $('#lvBar');
-  if (L < MAX_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; }
-  else { bar.style.width = '100%'; $('#lvNext').textContent = `Top level: all of Millbrook is open`; }
+  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; }
+  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
   $('#cap').textContent = `${capUsed()} / ${capMax()}`;
   { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on ? (mainCo().orders && mainCo().orders.fresh) || 0 : 0; ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
@@ -4073,6 +4287,7 @@ function updateTop() {
 function sideView() {
   if (!UI.sel) return homeView();
   const i = UI.sel.i;
+  if (i >= 200) return lmView(i - 200);   // v0.23
   if (i >= 100) return propView(i - 100);
   const l = S.lots[i];
   if (l && l.b === 'hq') return hqView();
@@ -4143,7 +4358,7 @@ function hqBtns() {
 }
 function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
-  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}`;
+  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
   const whNext = S.whLv < WH_COST.length;
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview('hq', hqTier())}" alt=""><div><h2>${esc(S.company)} HQ</h2><span class="muted">Level ${S.level} · ${LEVELS[S.level].name}</span></div></div>
@@ -4154,6 +4369,7 @@ function hqView() {
       <p class="muted" style="font-size:13px">Do it all at once: Best pick on every empty lot, or one more level on every building worth it, best first, as far as your cash and room go.</p>
       ${freeLot() >= 0 ? `<button class="btn ghost" type="button" data-act="fillall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Build Best pick on every empty lot</button>` : ''}
       <button class="btn ghost" type="button" data-act="upall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Upgrade all: <span data-live="upall"></span></button></section>
+    ${hqLevelCard()}
     <section class="card"><h3>Storage <span data-live="wht"></span></h3><div class="bar"><i data-live="whbar"></i></div>
       <p class="muted" style="font-size:13px">Goods you keep wait here for your other factories. When it's full, Auto products sell their extra.</p>
       ${whNext ? `<button class="btn ghost" type="button" data-act="whup" data-cost="${whUpgradeCost()}">Bigger warehouse (${WH_CAP[S.whLv + 1]}) · ${money(whUpgradeCost(), false)}</button>` : '<span class="chip gold">Warehouse fully upgraded</span>'}</section>
@@ -4222,6 +4438,33 @@ function replaceView(i, l) {
     <p class="muted" style="font-size:13px">The new building${all ? 's start' : ' starts'} at level 1. What you spent on ${all ? 'the old ones' : 'this one'} counts ${TRADE_IN * 100}% towards ${all ? 'them' : 'it'}; anything left over comes back at ${TEAR_DOWN * 100}%. “In the long run” is what it adds to your profit once its selling has settled the price.</p>
     ${cards || '<p class="muted">Unlock another product first.</p>'}
     <button class="btn ghost wide" type="button" data-act="repclose">Back</button>` };
+}
+// v0.23: what the next level opens, the Bank, and the landmarks
+function hqLevelCard() {
+  const L = S.level, nx = LEVEL_PERKS[L + 1], bank = S.level >= LOAN_LEVEL, open = LANDMARKS.filter(lmOpen);
+  return `<section class="card"><h3>Level ${L} · ${LEVELS[L].name}</h3>
+    ${L < TOP_LEVEL ? `<p class="muted" style="font-size:13px">Next, <b>Level ${L + 1}: ${LEVELS[L + 1].name}</b> at ${money(LEVELS[L + 1].nw, false)}${nx ? `: ${nx.perk}.` : '.'}</p>` : '<p class="muted" style="font-size:13px">You are the Tycoon of Millbrook.</p>'}
+    ${Object.keys(LEVEL_PERKS).filter(k => +k <= L).map(k => `<p class="tip"><b>${LEVEL_PERKS[k].name}:</b> ${LEVEL_PERKS[k].perk}.</p>`).join('')}</section>
+    ${bank ? `<section class="card"><h3>The Bank</h3><div class="kv"><span>You owe</span><b data-live="loan"></b><span>It will lend</span><b data-live="loanroom"></b></div>
+      <p class="muted" style="font-size:12px">Borrow up to ${LOAN_MAX * 100}% of what ${esc(S.company)} is worth, at 3% an hour, paid by the minute. A loan is a debt in its value, so it never opens a level by itself.</p>
+      <div class="trade"><button class="btn ghost small" type="button" data-act="borrow" data-v=".5">Borrow half of it</button><button class="btn ghost small" type="button" data-act="borrow" data-v="1">Borrow all of it</button>${loanOf() ? '<button class="btn small" type="button" data-act="repay">Pay back</button>' : ''}</div></section>` : ''}
+    ${open.length ? `<section class="card"><h3>Landmarks <span class="muted">${lmStages()} of ${LANDMARKS.length * 3} stages</span></h3>${open.map(x => `<div class="trade"><span style="flex:1"><b>${x.name}</b> <span class="muted">stage ${Math.min(3, lmStage(x.id) + (lmStage(x.id) < 3 ? 1 : 0))} of 3${lmStage(x.id) >= 3 ? ', finished' : ''}</span></span><button class="btn ghost small" type="button" data-act="lmgo" data-k="${x.id}">Show</button></div>`).join('')}</section>` : ''}`;
+}
+function lmView(k) {
+  const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S);
+  const sig = `lm|${k}|${st}|${!!part.hold}|${mine}|${JSON.stringify(part.goods)}|${Math.floor(part.cash)}`;
+  return { sig, html: `
+    <div class="side-head"><img class="px" src="${landmarkSprite(L.id, Math.max(st, need ? 0 : 3)).toDataURL()}" width="78" height="108" alt="" style="flex:none;image-rendering:pixelated"><div><h2>${L.name}</h2>
+      <span class="muted">${st >= 3 ? '<b class="gold">Finished</b>' : `Stage ${st + 1} of 3`} · a landmark of ${esc(mainCo().company)}</span></div></div>
+    <p class="muted" style="font-size:13px">${L.about}</p>
+    ${need ? `<section class="card"><h3>Stage ${st + 1} needs</h3>
+      <div class="kv"><span>Cash</span><b data-live="lmcash:${L.id}"></b></div>
+      ${Object.keys(need.goods).map(p => `<div class="orow">${iconImg(p, 28)}<div class="nm"><b>${qty(need.goods[p])} ${PRODUCTS[p].name}</b><span data-live="lmgoods:${L.id}|${p}" data-base=""></span><div class="bar olive"><i data-live="lmbar:${L.id}|${p}"></i></div></div></div>`).join('')}
+      <p class="muted" style="font-size:12px">Goods your own buildings made, from your companies that are all yours. Cash comes from the company you're in.${mine ? '' : ` ${esc(S.company)} isn’t all yours, so go to one that is.`}</p>
+      <div class="trade"><button class="btn gold" type="button" data-act="lmgive" data-k="${L.id}" ${mine ? '' : `data-cost="0" data-block="${esc(S.company)} isn’t all yours"`}>Put in what you have</button>
+        <label class="check"><input type="checkbox" data-act="lmhold" data-k="${L.id}" ${part.hold ? 'checked' : ''}> Keep goods for it</label></div></section>` : '<span class="chip gold">Finished: it helps all your companies</span>'}
+    <p class="muted" style="font-size:12px">What goes into a landmark counts toward the next level, like research.</p>
+    <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
 function propView(k) {
   const pl = PLOTS[k], P = PROPS[pl.t], pr = S.props[k], locked = P.lvl > S.level, conf = UI.confirm === 'psell' + k;
@@ -4402,7 +4645,7 @@ const MODAL = {
     const all = netOthers().concat([you]);
     all.sort((a, b) => b.nw - a.nw);
     const at = all.findIndex(x => x.you), show = all.map((x, k) => ({ x, k })).filter(({ k }) => k < 10 || Math.abs(k - at) <= 2);
-    const lvl = nw => { let L = 1; while (L < MAX_LEVEL && nw >= LEVELS[L + 1].nw) L++; return L; };
+    const lvl = nw => { let L = 1; while (L < TOP_LEVEL && nw >= LEVELS[L + 1].nw) L++; return L; };
     let last = -1;
     const rows = show.map(({ x, k }) => {
       const gap = k > last + 1 ? '<div class="lb-gap">···</div>' : ''; last = k;
@@ -4544,6 +4787,10 @@ const HELP = [
     'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies keep what it needs; deliver from all of them at once. Only goods your own buildings made count.',
     'Delivering builds <b>reputation</b>: bigger customers, bigger orders, more kinds of goods at once. Letting a taken order run out costs some.',
     'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
+  { art: () => icoArt('trophy'), t: 'Past Gold Hill', p: [
+    'Your company keeps growing past Gold Hill: <b>six more levels</b>, up to the Tycoon of Millbrook at $10B. Each one opens something new (your HQ lists them).',
+    '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
+    'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
     'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',
@@ -5504,7 +5751,7 @@ function stepCamera(dt) {
   const cx = CAM.vw >= WORLD_W ? CAM.x : clamp(tx, 0, WORLD_W - CAM.vw), cy = CAM.vh >= WORLD_H ? CAM.y : clamp(ty, 0, WORLD_H - CAM.vh);
   if (Math.abs(CAM.x - cx) < .5 && Math.abs(CAM.y - cy) < .5) { CAM.x = cx; CAM.y = cy; CAM.tx = CAM.ty = null; }
 }
-function spotXY(i) { return i >= 100 ? PLOTS[i - 100] : lotXY(i); }
+function spotXY(i) { return i >= 200 ? { x: LANDMARKS[i - 200].x, y: LM_Y } : i >= 100 ? PLOTS[i - 100] : lotXY(i); }
 function hqTier() { return Math.min(5, 1 + Math.round(S.hqLv * 4 / 7)); }   // v0.14: five looks, the last from the 160-slot HQ on
 function drawPlot(P, k, x, y, t) {
   const pr = S.props[k], type = PLOTS[k].t, locked = PROPS[type].lvl > S.level;
@@ -5526,6 +5773,7 @@ function render(t) {
   ctx.setTransform(1, 0, 0, 1, offX(), offY());
   ctx.drawImage(BG, -TX, -TY);
   const P = Painter(ctx);
+  for (const L of LANDMARKS) if (lmOpen(L)) drawLandmarkSite(P, L, lmStage(L.id), t);   // v0.23: north of town
   const order = []; for (let i = 0; i < LOTS; i++) order.push(i); for (let k = 0; k < PLOTS.length; k++) order.push(100 + k);
   order.sort((a, b) => spotXY(a).y - spotXY(b).y);
   let walkersDrawn = false;
@@ -5558,8 +5806,8 @@ function render(t) {
   const sel = UI.sel ? UI.sel.i : -1;
   for (const i of [sel, HOVER]) {
     if (i < 0) continue;
-    const { x, y } = spotXY(i), sz = i >= 100 ? PLOT : LOT, c = i === sel ? '#ffd463' : 'rgba(255,212,99,.6)', o = i === sel ? Math.round(Math.sin(t * 6)) : 0;
-    const x0 = x - 2 - o, y0 = y - 2 - o, x1 = x + sz + 1 + o, y1 = y + sz + 1 + o;
+    const { x, y } = spotXY(i), sz = i >= 200 ? LM_W : i >= 100 ? PLOT : LOT, sh = i >= 200 ? LM_H : sz, c = i === sel ? '#ffd463' : 'rgba(255,212,99,.6)', o = i === sel ? Math.round(Math.sin(t * 6)) : 0;
+    const x0 = x - 2 - o, y0 = y - 2 - o, x1 = x + sz + 1 + o, y1 = y + sh + 1 + o;
     for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { P.r(sx > 0 ? cx : cx - 4, cy, 5, 1, c); P.r(cx, sy > 0 ? cy : cy - 4, 1, 5, c); }
   }
   if (TUTLOT >= 0) {   // tutorial: a flashing lot and a bouncing arrow
@@ -5640,7 +5888,8 @@ LOG.onNews = () => { if (running) renderTicker(); };
 LOG.onToast = (text, kind) => toast(text, kind);
 LOG.onGoal = () => sfx('goal');
 LOG.onLevel = L => {
-  toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200); sfx('level'); drawBackground(L); renderZoneLabels(); UI.sideSig = ''; UI.modalSig = '';
+  toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200); if (LEVEL_PERKS[L]) setTimeout(() => toast(LEVEL_PERKS[L].perk, 'good', 6000), 900);   // v0.23
+  { const lm = LANDMARKS.find(x => x.lvl === L); if (lm) setTimeout(() => toast(`New landmark to build north of town: the ${lm.name}`, 'good', 6000), 2400); } sfx('level'); drawBackground(L); renderZoneLabels(); UI.sideSig = ''; UI.modalSig = '';
   if (L === 4 && running) { const [x, y] = zoneCenter(3); centerOn(TX + x, TY + y, true); }   // Gold Hill is out of sight to the south: go and look
 };
 
@@ -5650,6 +5899,7 @@ function lotAt(ev) {
   const r = canvas.getBoundingClientRect(), x = (ev.clientX - r.left) / CAM.s - offX(), y = (ev.clientY - r.top) / CAM.s - offY();
   for (let i = 0; i < LOTS; i++) { const p = lotXY(i); if (x >= p.x - 2 && x < p.x + LOT + 2 && y >= p.y - 2 && y < p.y + LOT + 2) return i; }
   for (let k = 0; k < PLOTS.length; k++) { const p = PLOTS[k]; if (x >= p.x - 2 && x < p.x + PLOT + 2 && y >= p.y - 6 && y < p.y + PLOT + 2) return 100 + k; }
+  for (let k = 0; k < LANDMARKS.length; k++) { const L = LANDMARKS[k]; if (lmOpen(L) && x >= L.x - 2 && x < L.x + LM_W + 2 && y >= LM_Y - 2 && y < LM_Y + LM_H + 8) return 200 + k; }   // v0.23
   return -1;
 }
 canvas.addEventListener('pointerdown', e => {
@@ -5748,6 +5998,10 @@ function act(el) {
     case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies will keep what it needs', 'good'); break;
     case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
     case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'level' : 'sell'); } break; }
+    case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); if (r.done) sfx('level'); } break; }   // v0.23
+    case 'lmgo': { const k = LANDMARKS.findIndex(x => x.id === el.dataset.k); closeModal(); const L = LANDMARKS[k]; centerOn(TX + L.x + LM_W / 2, TY + LM_Y + LM_H / 2, true); setTimeout(() => selectLot(200 + k), 350); return; }
+    case 'borrow': err = borrow(loanRoom() * +el.dataset.v); if (!err) toast('Borrowed: interest is 3% an hour', 'good'); break;
+    case 'repay': err = repay(Infinity); if (!err) toast(loanOf() ? 'Paid back what you could' : 'Loan paid off', 'good'); break;
     case 'ordtutdone': mainCo().ordTut = 1; updateCoach(); saveLocal(); return;
     case 'hq': closeModal(); selectLot(HQ_LOT); return;
     case 'tbfact': {   // v0.09: the top bar's Factories: a factory that's waiting for materials if any, else the HQ
@@ -5825,6 +6079,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
   if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
+  if (el.dataset.act === 'lmhold') { lmPart(el.dataset.k).hold = el.checked; UI.sideSig = ''; sfx('tap'); saveLocal(); return; }   // v0.23
   if (el.dataset.act === 'autobuy') { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = el.checked; UI.sideSig = ''; sfx('tap'); }
   if (el.dataset.set) { if (el.dataset.set === 'sfx') sfx('tap'); saveSound(); saveLocal(); }
 });
