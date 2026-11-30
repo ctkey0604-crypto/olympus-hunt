@@ -68,7 +68,7 @@ function offY() { return Math.round(TY - CAM.y); }
 
 /* ---------- drawing ---------- */
 function render(t) {
-  if (BG_LEVEL !== S.level || !BG) { drawBackground(S.level); renderZoneLabels(); }
+  if (BG_LEVEL !== S.level || BG_SITES !== lmSitesKey() || !BG) { drawBackground(S.level); renderZoneLabels(); }   // v0.24: and when a landmark plot opens
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0b0706'; ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.setTransform(1, 0, 0, 1, offX(), offY());

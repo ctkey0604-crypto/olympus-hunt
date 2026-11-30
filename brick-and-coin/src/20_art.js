@@ -565,7 +565,10 @@ const HOUSE_URL = {};
 function housePreview(type, r = 1) { const k = type + r; return HOUSE_URL[k] || (HOUSE_URL[k] = houseSprite(type, r).toDataURL()); }
 
 /* ---------- town background (drawn once per level, covers the whole world) ---------- */
-let BG = null, BG_LEVEL = -1;
+let BG = null, BG_LEVEL = -1, BG_SITES = '';
+// v0.24: the landmark plots that are open (their ground is drawn over the map): no tree may stand on one or poke into its edge
+function lmSiteRects() { if (!S || typeof LANDMARKS === 'undefined') return []; return LANDMARKS.filter(lmOpen).map(L => [L.x - 6, LM_Y - 4, L.x + LM_W + 6, LM_Y + LM_H + 14]); }
+function lmSitesKey() { return lmSiteRects().map(r => r[0]).join(); }
 function drawBackground(level) {
   const c = document.createElement('canvas'); c.width = WORLD_W; c.height = WORLD_H;
   const ctx = c.getContext('2d'), P = Painter(ctx, TX, TY), R = rng(7);
@@ -609,19 +612,23 @@ function drawBackground(level) {
     trees.push([x, y, R() < .4 ? 8 : 7, R() < .3]);
   }
   trees.sort((a, b) => a[1] - b[1]);
+  // v0.24: a tree that would touch an open landmark plot isn't drawn, but still takes its turn of the random numbers, so every
+  // other tree in Millbrook stays exactly as it was
+  const sites = lmSiteRects(), onSite = (x0, y0, x1, y1) => sites.some(([a, b, c, d]) => x1 >= a - 2 && x0 <= c + 2 && y1 >= b - 2 && y0 <= d + 2);
   const tree = (cx, cy, rr) => {
-    P.sh(cx - rr + 3, cy + rr - 2, rr * 2 - 1, 4, .3);
-    P.r(cx - 2, cy + 3, 4, rr - 1, K); P.r(cx - 1, cy + 3, 2, rr - 2, '#5a3a22');
+    const skip = onSite(cx - rr - 2, cy - rr - 2, cx + rr + 3, cy + rr + 3);
+    if (!skip) { P.sh(cx - rr + 3, cy + rr - 2, rr * 2 - 1, 4, .3);
+    P.r(cx - 2, cy + 3, 4, rr - 1, K); P.r(cx - 1, cy + 3, 2, rr - 2, '#5a3a22'); }
     for (let y = cy - rr - 1; y <= cy + rr + 1; y++) for (let x = cx - rr - 1; x <= cx + rr + 1; x++) {
       const dx = x - cx + .5, dy = y - cy + .5, dd = Math.hypot(dx, dy);
       if (dd > rr + .5) continue;
       let col = '#4a6028';
       if (dd > rr - .6) col = '#160f0d'; else if (dd > rr - 2.2 && dy > 0) col = '#2e461b'; else if (dx + dy > 2) col = '#395721'; else if (dx + dy < -5 && dd < rr - 1.5) col = '#5d7a32'; else if (R() < .12) col = '#4f672b';
-      P.p(x, y, col);
+      if (!skip) P.p(x, y, col);
     }
   };
   const bush = (cx, cy, rr) => { for (let y = cy - rr; y <= cy + rr; y++) for (let x = cx - rr; x <= cx + rr; x++) { const dx = x - cx + .5, dy = y - cy + .5, dd = Math.hypot(dx, dy); if (dd > rr) continue; P.p(x, y, dd > rr - .8 ? '#160f0d' : dx + dy < -2 && dd < rr - 1 ? '#4f672b' : dx + dy < 1 ? '#3a5422' : '#2e461b'); } };
-  for (const [x, y, rr, isBush] of trees) isBush ? bush(x, y + 4, rr - 2) : tree(x, y, rr);
+  for (const [x, y, rr, isBush] of trees) isBush ? (onSite(x - rr, y + 4 - rr, x + rr, y + 4 + rr) || bush(x, y + 4, rr - 2)) : tree(x, y, rr);
   // real-estate plots: a lawn and a little front path each
   for (const pl of PLOTS) {
     for (let yy = pl.y; yy < pl.y + PLOT; yy++) for (let xx = pl.x; xx < pl.x + PLOT; xx++) if (R() < .1) P.p(xx, yy, '#68883a');
@@ -640,7 +647,7 @@ function drawBackground(level) {
       for (let y = y0; y <= y1; y += 6) { P.r(x0, y - 1, 1, 3, K); P.p(x0, y - 1, '#8a5a34'); P.r(x1, y - 1, 1, 3, K); P.p(x1, y - 1, '#8a5a34'); }
     }
   }
-  BG = c; BG_LEVEL = level;
+  BG = c; BG_LEVEL = level; BG_SITES = sites.map(r => r[0]).join();
 }
 // Gold Hill (v0.04): a plateau of golden grass with a rocky, gold-veined face along its front and a gravel lane on top
 function drawHill(P, R) {
