@@ -624,7 +624,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.23';
+const VERSION = 'v0.24';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1413,6 +1413,10 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.24', title: 'Investors pay in parts', items: [
+    'Money from <b>going public</b> or selling new shares now comes <b>in parts</b>: a quarter at once, and the rest as your company earns. Each $1 of profit brings $2 more, and at least a little comes every minute.',
+    'Money still to come counts in your company’s value and share price all along, and Invest → Your company shows it. Going public is still how you grow fast. It no longer buys a finished town in one tap.',
+  ] },
   { v: 'v0.23', title: 'Bigger goals', items: [
     '<b>Six new levels</b> past Gold Hill, each opening something: the <b>Harbour</b> ($5M, export orders), the <b>Railway</b> ($25M, bigger bulk and better managers), <b>Bank Street</b> ($100M, loans), the <b>Research Lab</b> ($500M, faster mastery), the <b>Grand Exchange</b> ($2.5B) and <b>Tycoon Row</b> ($10B).',
     '<b>Landmarks</b> north of town: the Clock Tower, Grand Station, Opera House, Exhibition Hall and Tycoon Tower. Each is built in three stages from cash and goods your own buildings made, rises in town as you go, and helps all your companies.',
@@ -2724,6 +2728,7 @@ function companyValue() { return withSubs(townValue); }   // v0.19: and what it 
 function townValue() {
   let nw = S.cash;
   nw -= loanOf();   // v0.23: what it owes the Bank
+  nw += ipoHeld();  // v0.24: investors' money still to come through
   for (const l of S.lots) if (l && l.b !== 'hq') nw += l.spent * .6;
   nw += ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5;
   for (const p in S.inv) nw += S.inv[p] * price(p) * .9;
@@ -2810,6 +2815,7 @@ function coStep(dt, rate) {
       S.profLong = profitLong() + (now - profitLong()) * (1 - Math.exp(-1 / PROF_LONG));
     }
     if (MANAGED) mgrSecond();
+    ipoRelease(1);   // v0.24: investors' money comes through as the company earns
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
     checkLevel(); checkGoals();
   }
@@ -4085,6 +4091,21 @@ function borrow(amt) {
 function repay(amt) { amt = Math.min(amt, loanOf(), Math.max(0, S.cash)); if (!(amt >= 1)) return loanOf() ? 'Not enough cash' : 'You owe nothing'; S.loan = loanOf() - amt; S.cash -= amt; if (S.loan < 1) delete S.loan; return ''; }
 function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOAN_RATE * dt / 60; S.cash -= i; addProfit(-i); }
 
+/* ---------- investors pay in parts (v0.24) ----------
+   Selling 90% of a company used to drop about five times its worth into its cash at once, and a fresh Level 3 company could
+   buy a whole finished town the same minute. Now a quarter comes at once; the rest is held for the company (S.ipoHeld) and
+   comes through as it earns: each $1 of profit brings IPO_UNLOCK dollars more, and at least IPO_DRIP of what's left a minute.
+   Held money is the company's, so it counts in its value and share price exactly as before; the server's numbers don't change. */
+const IPO_NOW = .25, IPO_UNLOCK = 2, IPO_DRIP = .0025;
+function ipoPay(v) { if (!(v > 0)) return; S.cash += v * IPO_NOW; S.ipoHeld = (S.ipoHeld || 0) + v * (1 - IPO_NOW); }
+function ipoHeld(c = S) { return Math.max(0, c.ipoHeld || 0); }
+function ipoRelease(dt) {   // each second, from coStep: this second's profit, and the drip
+  const H = ipoHeld(); if (!H) return;
+  if (!S.pub) { S.cash += H; S.ipoHeld = 0; return; }   // private again: it's all the company's to use
+  const earned = Math.max(0, S.prof[S.profI] || 0), r = Math.min(H, earned * IPO_UNLOCK + H * IPO_DRIP * dt / 60);
+  S.cash += r; S.ipoHeld = H - r; if (S.ipoHeld < 1) { S.cash += S.ipoHeld; S.ipoHeld = 0; }
+}
+
 /* ---------- landmarks ---------- */
 const LANDMARKS = [
   { id: 'clock',   name: 'Clock Tower',      lvl: 4, x: 214, about: 'Millbrook keeps time by it. Every building in all your companies runs 3% faster for each stage.',
@@ -4793,7 +4814,7 @@ const HELP = [
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
-    'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',
+    'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out. Investors pay <b>a quarter at once</b> and the rest as your company earns.',
     'You always run it. The leaderboard counts <b>your part</b> of the company, and investors’ money doesn’t count toward the next level.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
     'Buy <b>other players’ shares</b> in Invest → Players. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
@@ -5117,20 +5138,20 @@ async function pubGoPublic() {
   if (!NET.lastSave) await netSync(true);   // the server needs the company before it can list it
   const d = await netCall('/ipo', { f: o.f / 100, m: o.m / 100, div: o.d / 100, ticker: t, company: S.company, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });
   NET.pubAt = Date.now();
-  S.cash += d.raised; S.pub = { ...d.mine, paid: 0 }; S.pubTut = 1;
+  S.pub = { ...d.mine, paid: 0 }; ipoPay(d.raised); S.pubTut = 1;   // v0.24: a quarter now, the rest as it earns
   const sold = Math.round((1 - ownFrac()) * 1000) / 10;
   pushNews(`${S.company} goes public as ${d.ticker}: ${sold}% sold to investors for ${money(d.raised, false)}`, 'up');
   saveLocal(); netSaveNow();
-  return `${S.company} is public as ${d.ticker}! ${sold}% sold, +${money(d.raised, false)}`;
+  return `${S.company} is public as ${d.ticker}! ${sold}% sold: +${money(d.raised * IPO_NOW, false)} now, ${money(d.raised * (1 - IPO_NOW), false)} more as you earn`;
 }
 async function pubFloat(target) {
   const q = floatQuote(target); if (!q) throw new Error(`${S.company} isn’t public`);
   if (q.cash < 0 && S.cash < -q.cash) throw new Error(`Not enough cash: buying back costs about ${money(-q.cash, false)}`);
   const d = await netCall('/float', { f: target, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });
   NET.pubAt = Date.now();
-  S.cash += d.cash + (d.refund || 0); const paid = S.pub.paid || 0; S.pub = d.mine ? { ...d.mine, paid } : null; UI.flt = null;
+  if (d.cash > 0) { ipoPay(d.cash); S.cash += d.refund || 0; } else S.cash += d.cash + (d.refund || 0); const paid = S.pub.paid || 0; S.pub = d.mine ? { ...d.mine, paid } : null; UI.flt = null;   // v0.24
   saveLocal(); netSaveNow();
-  return d.cash >= 0 ? `Sold new shares: +${money(d.cash, false)}` : d.mine ? `Bought shares back for ${money(-d.cash, false)}` : `${S.company} is private again`;
+  return d.cash >= 0 ? `Sold new shares: +${money(d.cash * IPO_NOW, false)} now, ${money(d.cash * (1 - IPO_NOW), false)} as you earn` : d.mine ? `Bought shares back for ${money(-d.cash, false)}` : `${S.company} is private again`;
 }
 // v0.18: the dividend, and offers to buy shares from the players who hold them
 async function pubDividend(rate) {
@@ -5208,7 +5229,8 @@ Object.assign(LIVE, {
   mytrend: () => trendTxt(growthAll()), pubtrend: t => { const L = pubListing(t); return L ? trendTxt(L.growth) : '—'; },
   myprem() { const L = pubMineL(); if (!L) return '—'; const v = pubPrice(L) * L.total / Math.max(1, companyValue()) - 1; return (v >= 0 ? '+' : '−') + Math.round(Math.abs(v) * 100) + '%'; },
   ipoval: () => money(ipoQuote().fair, false),
-  iporaise: () => '+' + money(ipoQuote().raised, false),
+  iporaise: () => { const r = ipoQuote().raised; return `+${money(r, false)}: ${money(r * IPO_NOW, false)} now, the rest as you earn`; },
+  ipoheld: () => money(ipoHeld(), false),   // v0.24
   iponw: () => money(ipoQuote().nwAfter, false),
   // v0.18: the Go public screen's sliders, and what they come to
   ipof: () => ipoPick().f + '%', ipom: () => { const m = ipoPick().m - 100; return m === 0 ? 'at what they think it’s worth' : Math.abs(m) + '% ' + (m < 0 ? 'under' : 'over'); }, ipod: () => ipoPick().d + '% of profit',
@@ -5294,7 +5316,8 @@ function pubMineView(tabs) {
     <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(S.company)}</h2><span class="muted">public as <b>${t}</b> since ${new Date(S.pub.listed).toLocaleDateString()}</span></div>
       <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="mypx"></b><br><span class="muted" style="font-size:12px">a share</span></div></div>
     <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Market value', '', 'mycap')}${pubStat('Market vs company', '', 'myprem')}${pubStat('Profit trend', '', 'mytrend')}
-      ${pubStat('You own', Math.round(ownFrac() * 1000) / 10 + '%')}${pubStat('Your net worth', '', 'mynw')}${pubStat('Dividends paid', money(S.pub.paid || 0, false))}</div>
+      ${pubStat('You own', Math.round(ownFrac() * 1000) / 10 + '%')}${pubStat('Your net worth', '', 'mynw')}${pubStat('Dividends paid', money(S.pub.paid || 0, false))}${ipoHeld() >= 1 ? pubStat('Investors’ money still to come', '', 'ipoheld') : ''}</div>
+    ${ipoHeld() >= 1 ? `<p class="muted" style="font-size:12px;margin:0">Investors pay in parts: a quarter when they buy, the rest as ${esc(S.company)} earns. Each $1 of profit brings $${IPO_UNLOCK} more, and at least ${IPO_DRIP * 100}% of what’s left comes every minute. It counts in the company’s value all along.</p>` : ''}
     <p class="muted" style="font-size:12px;margin:8px 0 12px">A share is priced at the company value plus up to ${PUB_PREMIUM} minutes of steady profit (more while profit climbs and for a higher dividend; at most ${PUB_PREM_CAP * 100}% more), split over all ${qty(S.pub.total)} shares (you hold ${qty(S.pub.own)}), then moved by the market’s mood and players’ trading. Your net worth, and the leaderboard, count your ${Math.round(ownFrac() * 1000) / 10}% of the company value. You run the company however much you sell.</p>
     <section class="card"><h3>Shares outside</h3><p class="muted" style="font-size:13px">Outside shareholders own ${Math.round(out * 1000) / 10}%: Millbrook’s investors, and players (${qty(held)} shares, ${L.holders || 0} player${(L.holders || 0) === 1 ? '' : 's'}). Slide up to sell new shares (5% fee, once an hour), down to buy back from investors (players keep theirs).</p>
       ${slide('flt', 'Owned by others', 'fltv', 0, PUB_MAX * 100, 1, fltPick())}
