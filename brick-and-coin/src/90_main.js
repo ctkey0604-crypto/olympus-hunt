@@ -235,7 +235,7 @@ function toggleFullscreen() {
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
 
 // actions with their own sound (played once they succeed); every other button just clicks
-const ACT_SND = { build: 'build', replace: 'build', upgrade: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
+const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
   stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish' };
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
@@ -266,9 +266,10 @@ function act(el) {
     case 'group': mainCo().grpTut = 1; openModal('group'); return;
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
-    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
+    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
+    case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
     case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
     case 'cotake': { const P = parentOf(S), w = S.cash; err = takeMoney(S, w * +el.dataset.v); if (!err) toast(`${money(w - S.cash, false)} ${P ? 'sent to ' + P.company : 'is yours now'}`, 'good'); break; }
@@ -302,8 +303,11 @@ function act(el) {
     case 'build': err = build(UI.sel.i, p); if (!err) { toast(`${PRODUCTS[p].bld} built`, 'good'); } break;
     case 'upgrade': err = upgrade(UI.sel.i); break;
     case 'repopen': UI.rep = UI.sel.i; UI.confirm = ''; break;   // v0.16
-    case 'repclose': UI.rep = null; UI.confirm = ''; break;
-    case 'replace': { const k = `rep${UI.sel.i}${p}`, was = S.lots[UI.sel.i]; if (UI.confirm !== k) { UI.confirm = k; break; } err = replaceBld(UI.sel.i, p); UI.confirm = ''; if (!err) { UI.rep = null; toast(`${PRODUCTS[was.b].bld} replaced by ${PRODUCTS[p].bld}`, 'good'); } break; }
+    case 'repclose': UI.rep = null; UI.repAll = false; UI.confirm = ''; break;
+    case 'replace': { const was = S.lots[UI.sel.i], all = !!UI.repAll && lotsOf(was.b).length > 1, k = `rep${UI.sel.i}${p}${all ? 'all' : ''}`, n = lotsOf(was.b).length; if (UI.confirm !== k) { UI.confirm = k; break; } err = all ? replaceAll(was.b, p) : replaceBld(UI.sel.i, p); UI.confirm = ''; if (!err) { UI.rep = null; UI.repAll = false; toast(all ? `${n} ${PRODUCTS[was.b].bld}s replaced by ${PRODUCTS[p].bld}s` : `${PRODUCTS[was.b].bld} replaced by ${PRODUCTS[p].bld}`, 'good'); } break; }
+    case 'repall': UI.repAll = el.dataset.v === '1'; UI.confirm = ''; break;   // v0.20
+    case 'upall': { const n = upgradeAllPlan().lots.length; err = upgradeAll(); if (!err) toast(`${n} building${n === 1 ? '' : 's'} upgraded`, 'good'); break; }
+    case 'fillall': { const n = fillAll(); if (n) toast(`${n} building${n === 1 ? '' : 's'} built`, 'good'); else err = !hqRoom() ? HQ_FULL : 'Not enough cash for any of them'; break; }
     case 'demolish': if (UI.confirm === 'demo' + UI.sel.i) { err = demolish(UI.sel.i); UI.confirm = ''; } else UI.confirm = 'demo' + UI.sel.i; break;
     case 'flow': S.flow[p] = el.dataset.v; break;
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }

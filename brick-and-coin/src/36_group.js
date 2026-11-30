@@ -16,6 +16,9 @@ const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companie
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
 const MGR_SPEED = [.6, .75, .9, 1], MGR_TRAIN = [25000, 100000, 400000], MGR_FEE = .1, MGR_EVERY = 10;
 const MGR_ORDERS = { hold: 'Hold', grow: 'Grow', home: 'Send home' };
+// v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
+// the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
+const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
 
 function allCos() {   // every company, the first one first (a test that swaps S for its own copy gets just that)
   if (!ROOT) return S ? [S] : [];
@@ -74,8 +77,11 @@ function nextSlotWhy() {
 }
 function foundBy(by) { return S.pub && by !== 'me' ? 'co' : 'me'; }   // a public company founds with its own money and owns it, or you do with yours
 function foundMoney(by) { return foundBy(by) === 'co' ? Math.max(0, S.cash) : wallet() + (allYours(S) ? Math.max(0, S.cash) : 0); }   // yours, and what the company you're in has if it's all yours
-function canFound(name, start, amt, by) {
+function foundTop(by) { return Math.min(FOUND_MIN.length - 1, foundBy(by) === 'co' ? S.level : topLevel()); }   // the highest level it can start at
+function canFound(name, start, amt, by, lv = 1) {
   const why = nextSlotWhy(); if (why) return why;
+  if (!(lv >= 1 && lv <= foundTop(by))) return `It can start at Level ${foundTop(by)} at most`;
+  if (!(amt >= FOUND_MIN[lv])) return `Starting at Level ${lv} takes at least ${money(FOUND_MIN[lv], false)}`;
   if (!(typeof name === 'string' && name.length >= 2 && name.length <= 24)) return 'Give it a name (2–24 letters)';
   if (allCos().some(c => c.company.toLowerCase() === name.toLowerCase())) return 'You have a company called that';
   if (!PRODUCTS[start] || !PRODUCTS[start].raw) return 'Pick what it starts with';
@@ -83,12 +89,13 @@ function canFound(name, start, amt, by) {
   if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'You don’t have that much of your own' : 'Not enough cash';
   return '';
 }
-function foundCo(name, start, amt, by) {
-  const e = canFound(name, start, amt, by); if (e) return e;
+function foundCo(name, start, amt, by, lv = 1) {
+  const e = canFound(name, start, amt, by, lv); if (e) return e;
   const G = grp(), owned = foundBy(by) === 'co', mine = owned ? 0 : Math.min(amt, wallet()); G.wallet -= mine;
   if (owned) { S.cash -= amt; S.gid = S.gid || 'g' + Math.floor(nowMs()).toString(36); }   // its value is still the company's: nothing to take off its levels
   else if (amt > mine) { S.cash -= amt - mine; S.put = (S.put || 0) - (amt - mine); }
   const c = blankCo(name, start); Object.assign(c, { cash: amt, put: amt, tut: TUT_DONE, goal: GOALS.length, pubTut: 1 }); if (owned) c.subOf = S.gid;   // goals and the tutorials are yours, not the company's
+  if (lv > 1) { c.level = lv; c.boostLeft = 0; }   // v0.20: no startup boost for one that starts further along
   G.cos.push(c); pushNews(`${(owned ? S : mainCo()).company} founds ${name}`, 'you');
   return '';
 }
@@ -122,17 +129,25 @@ function mgrSecond() {
   if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
   else if (m.order === 'grow') mgrGrow();
 }
-function mgrGrow() {   // one careful step: room when it's full, a much better product, the best building, then upgrades
+// v0.20: the grow manager weighs everything it could do by what it adds to the company's long-run profit for what it costs (the
+// HQ room it takes included): build Best pick, upgrade, research a better product, or replace a building that drags. It used
+// to put the same product on every lot, and a company given millions sat at Level 2 with its money unspent.
+function mgrGrow() {
   const free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return;   // what it keeps back: factories buy their materials with it
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) upgradeHQ(1); return; }
-  const act = activeProducts(), list = PIDS.filter(p => S.unlocked[p]), bestNow = Math.max(0, ...list.map(p => usualProfit(p, act)));
-  if (act.size < MAX_ACTIVE_PRODUCTS) {
-    const next = PIDS.filter(p => !S.unlocked[p] && PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q]) && usualProfit(p, act) > 1.3 * bestNow).sort((a, b) => usualProfit(b, act) - usualProfit(a, act))[0];
-    if (next && free >= 1.5 * (researchCost(next) + buildCost(next))) { unlock(next); return; }
+  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; } }
+  const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0;
+  const consider = (r, f) => { if (r > br) { br = r; best = f; } };
+  if (room && lot >= 0) for (const p of PIDS) {
+    if (!S.unlocked[p] && !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q]))) continue;
+    if (!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) continue;
+    const res = S.unlocked[p] ? 0 : researchCost(p), c = buildCost(p) + res; if (c > free) continue;
+    const g = steadyGain(lot, p, 1); consider(g / (buildCost(p) + slot + res / 3), () => { if (res) unlock(p); build(lot, p); });
   }
-  let lot = -1; for (let i = 0; i < S.lots.length; i++) if (!S.lots[i] && lotUnlocked(i)) { lot = i; break; }
-  const pick = lot >= 0 ? bestPick(list, act) : null;
-  if (pick && free >= buildCost(pick)) { build(lot, pick); return; }
-  let up = -1, best = 0; S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV && free >= upgradeCost(l)) { const r = usualProfit(l.b, act) / upgradeCost(l); if (r > best) { best = r; up = i; } } });
-  if (up >= 0) upgrade(up);
+  if (room) S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV && upgradeCost(l) <= free) consider(steadyGain(i, l.b, l.lv + 1) / (upgradeCost(l) + slot), () => upgrade(i)); });
+  if (lot < 0 || !room) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays
+    if (!l || l.b === 'hq') return;
+    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= free) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p)); }
+  });
+  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; }
+  if (best) { best(); STEADY_MEMO = null; }
 }

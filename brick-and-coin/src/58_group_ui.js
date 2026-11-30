@@ -2,7 +2,7 @@
 /* ============================================================================
    YOUR COMPANIES (v0.19): the screen behind your company's name, and the names on the map. The rules are in 36_group.js.
    ========================================================================== */
-function fndPick() { return UI.fnd || (UI.fnd = { name: '', start: 'wood', amt: GRP_MIN, by: 'co' }); }
+function fndPick() { return UI.fnd || (UI.fnd = { name: '', start: 'wood', amt: GRP_MIN, by: 'co', lv: 1 }); }
 Object.assign(LIVE, {
   wallet: () => money(wallet(), false),
   cow: i => { const c = allCos()[+i]; return c ? money(withCo(c, companyValue), false) : ''; },
@@ -21,7 +21,7 @@ function renderCobar() {
 Object.assign(MODAL, {
   group() {
     const l = allCos(), why = nextSlotWhy(), conf = UI.confirm, f = fndPick(), here = l.indexOf(S), most = Math.max(GRP_MIN, Math.floor(foundMoney(f.by))), hasW = !!(ROOT && ROOT.grp), mine = allYours(S), own = parentOf(S), byCo = foundBy(f.by) === 'co', pc = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
-    f.amt = clamp(f.amt, GRP_MIN, most);
+    const top = foundTop(f.by); f.lv = clamp(f.lv || 1, 1, top); const lo = FOUND_MIN[f.lv], hi = Math.max(lo, most); f.amt = clamp(f.amt, lo, hi);
     const card = (c, i) => {
       const m = mgrOf(c), me = c === S, P = parentOf(c), next = MGR_TRAIN[m.tr], sp = Math.round(MGR_SPEED[m.tr] * 100);
       return `<section class="card"><div class="corow"><h3>${esc(c.company)} ${me ? '<span class="chip gold">YOU’RE HERE</span>' : ''}</h3>${me ? '' : `<button class="btn small" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
@@ -35,7 +35,7 @@ Object.assign(MODAL, {
         <div class="trade">${next != null ? `<button class="btn ghost small" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train its manager to ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% · ${money(next, false)}</button>` : '<span class="chip olive">Manager fully trained</span>'}
           ${i > 0 && !c.pub ? `<button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}</div>` : ''}</section>`;
     };
-    const sig = `grp|${l.map(c => c.company + c.level + JSON.stringify(c.mgr || 0).replace(/"(paid|t)":[^,}]*/g, '') + (c.pub ? c.pub.own / c.pub.total : '') + (c.subOf || '') + (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr])).join()}|${here}|${why}|${conf}|${f.start}|${f.by}|${hasW}|${mine}|${Math.floor(most / 5000)}|${wallet() >= 1}`;
+    const sig = `grp|${l.map(c => c.company + c.level + JSON.stringify(c.mgr || 0).replace(/"(paid|t)":[^,}]*/g, '') + (c.pub ? c.pub.own / c.pub.total : '') + (c.subOf || '') + (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr])).join()}|${here}|${why}|${conf}|${f.start}|${f.by}|${hasW}|${mine}|${Math.floor(most / 5000)}|${wallet() >= 1}|${f.lv}|${top}`;
     return { sig, title: 'Your companies', html: `
       <p class="m-sub">Run more than one company. The one you’re in runs at full speed; the others carry on under a manager. Your net worth is your own money and your part of each.</p>
       ${hasW ? `<section class="card"><h3>Your own money <b class="gold" data-live="wallet"></b></h3><p class="muted" style="font-size:13px">It’s yours, not any company’s. Found companies with it, or put it into one that’s all yours.${mine ? '' : own ? ` ${esc(S.company)} belongs to ${esc(own.company)}, so its money goes there.` : ` ${esc(S.company)} is public, so money leaves it as dividends (Invest → Your company).`}</p>
@@ -48,7 +48,9 @@ Object.assign(MODAL, {
         <div class="seg" role="group" aria-label="Who pays"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)} pays</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}">I pay</button></div>` : ''}
         <label class="sld"><span>Name</span><b></b><input type="text" data-slide="fnd.name" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:none" value="${esc(f.name)}" aria-label="Company name"></label>
         <div class="seg" role="group" aria-label="What it starts with">${['wood', 'wheat', 'ore'].map(p => `<button type="button" data-act="fstart" data-p="${p}" aria-pressed="${f.start === p}">${iconImg(p, 18)} ${PRODUCTS[p].name}</button>`).join('')}</div>
-        <label class="sld"><span>Put in (you have <b data-live="fndhave"></b>)</span><b data-live="fndamt"></b><input type="range" data-slide="fnd.amt" min="${GRP_MIN}" max="${most}" step="${Math.max(1000, Math.round((most - GRP_MIN) / 40 / 1000) * 1000)}" value="${f.amt}" aria-label="How much to put in"></label>
+        ${top > 1 ? `<div class="seg" role="group" aria-label="Where it starts">${[1, 2, 3].filter(v => v <= top).map(v => `<button type="button" data-act="flv" data-v="${v}" aria-pressed="${f.lv === v}">Level ${v}</button>`).join('')}</div>
+        <p class="muted" style="font-size:12px">${f.lv === 1 ? 'It starts on Main Street, with the startup boost.' : `It starts with ${LEVELS[f.lv].name} open, and needs at least ${money(lo, false)} to make use of it.`} Money you put in doesn’t count toward its next level, and spending it on buildings doesn’t set it back.</p>` : ''}
+        <label class="sld"><span>Put in (you have <b data-live="fndhave"></b>)</span><b data-live="fndamt"></b><input type="range" data-slide="fnd.amt" min="${lo}" max="${hi}" step="${Math.max(1000, Math.round((hi - lo) / 40 / 1000) * 1000)}" value="${f.amt}" aria-label="How much to put in"></label>
         <button class="btn gold" type="button" data-act="found" style="align-self:flex-start">Found it</button>`}</section>` };
   },
 });

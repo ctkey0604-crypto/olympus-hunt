@@ -44,6 +44,10 @@ const LIVE = {
   inv: p => qty(S.inv[p]),
   price: p => money(price(p)),
   bprice: p => money(buyPrice(p)),
+  // v0.20: what a building would add to the company's long-run profit, its own effect on prices counted
+  gain(p) { const v = buildGain(p); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  rgain(arg) { const [i, p] = arg.split('|'), v = UI.repAll ? lotsOf(S.lots[+i].b).length && repAllGain(S.lots[+i].b, p) : steadyGain(+i, p, 1); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  upall() { const P = upgradeAllPlan(); return P.lots.length ? `${P.lots.length} building${P.lots.length === 1 ? '' : 's'} · ${money(P.cost, false)}` : 'nothing to afford yet'; },
   est(arg) { const [p, lv, own] = arg.split('|'); const v = estProfit(p, +lv, own ? lotMult() : boostMult()); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   prog(i, el) { const l = S.lots[i]; el.style.width = (l && l.running ? Math.min(100, l.prog * 100) : 0) + '%'; },
   status(i) {
@@ -180,7 +184,7 @@ function emptyView(i) {
     return `<div class="bcard"><img class="px" src="${buildingPreview(p)}" alt="">
       <div class="info"><b>${PRODUCTS[p].bld} ${p === best ? '<span class="chip gold">Best pick</span>' : ''}</b><span>${recipeText(p)}</span>
       <span>${rateTxt(cyclesPerMin(p, 1, boostMult()) * PRODUCTS[p].out)} · upkeep ${money(UPKEEP[tierOf(p)])}/min</span>
-      <span>Profit about <b data-live="est:${p}|1" data-base=""></b></span></div>
+      <span>Adds about <b data-live="gain:${p}" data-base=""></b> in the long run</span></div>
       <div class="act">${blocked ? `<span class="why">${LIMIT_TXT}</span>` : '<span></span>'}
       <button class="btn small" type="button" data-act="build" data-p="${p}" data-cost="${c}" ${blocked ? `data-block="${LIMIT_TXT}"` : full ? `data-block="${HQ_FULL}"` : ''}>Build ${money(c, false)}</button></div></div>`;
   }).join('');
@@ -210,13 +214,17 @@ function hqBtns() {
 }
 function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
-  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}`;
+  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}`;
   const whNext = S.whLv < WH_COST.length;
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview('hq', hqTier())}" alt=""><div><h2>${esc(S.company)} HQ</h2><span class="muted">Level ${S.level} · ${LEVELS[S.level].name}</span></div></div>
     <section class="card"><h3>Factory limit <span data-live="capt"></span></h3><div class="bar"><i data-live="capbar"></i></div>
       <p class="muted" style="font-size:13px">Every building level uses one slot. When it’s full, add room here, or open a building and <b>replace</b> it with a better one.${capUsed() > capMax() ? ' You’re over the limit, so <b>all</b> your factories run slower.' : ''}</p>
       ${hqBtns()}</section>
+    <section class="card"><h3>Build out <span class="muted">${countBuildings()} buildings</span></h3>
+      <p class="muted" style="font-size:13px">Do it all at once: Best pick on every empty lot, or one more level on every building worth it, best first, as far as your cash and room go.</p>
+      ${freeLot() >= 0 ? `<button class="btn ghost" type="button" data-act="fillall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Build Best pick on every empty lot</button>` : ''}
+      <button class="btn ghost" type="button" data-act="upall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Upgrade all: <span data-live="upall"></span></button></section>
     <section class="card"><h3>Storage <span data-live="wht"></span></h3><div class="bar"><i data-live="whbar"></i></div>
       <p class="muted" style="font-size:13px">Goods you keep wait here for your other factories. When it's full, Auto products sell their extra.</p>
       ${whNext ? `<button class="btn ghost" type="button" data-act="whup" data-cost="${whUpgradeCost()}">Bigger warehouse (${WH_CAP[S.whLv + 1]}) · ${money(whUpgradeCost(), false)}</button>` : '<span class="chip gold">Warehouse fully upgraded</span>'}</section>
@@ -257,27 +265,29 @@ function bldView(i, l) {
       ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((FACTORY_MARKUP - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
     ${full ? hqFullCard() : ''}
-    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = estProfit(l.b, l.lv + 1, lotMult()) - estProfit(l.b, l.lv, lotMult()); return g > 0 ? ` · +${money(g)}/min` : ''; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
+    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
     <button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="demolish">${conf ? `Tap again: tear down for ${money(l.spent * TEAR_DOWN, false)} back` : 'Tear down'}</button>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
-// v0.16: pick what to put here instead
+// v0.16: pick what to put here instead; v0.20: or instead of every building like it, and say what each choice adds in the long run
+function repAllGain(from, to) { const lots = S.lots.map(l => l && l.b === from ? { b: to, lv: 1 } : l); return steadyNet(lots) - steadyNow(); }
 function replaceView(i, l) {
-  const P = PRODUCTS[l.b], list = PIDS.filter(p => S.unlocked[p] && p !== l.b), now = usualProfit(l.b) * l.lv;
-  const act = new Set(); S.lots.forEach((x, j) => { if (x && x.b !== 'hq' && j !== i) act.add(x.b); });
-  let best = null, bs = now; for (const p of list) { const e = canReplace(i, p); if (e && e !== 'Not enough cash') continue; const v = usualProfit(p, act); if (v > bs) { bs = v; best = p; } }
+  const P = PRODUCTS[l.b], list = PIDS.filter(p => S.unlocked[p] && p !== l.b), n = lotsOf(l.b).length, all = !!UI.repAll && n > 1;
+  const why = p => all ? canReplaceAll(l.b, p) : canReplace(i, p), cost = p => all ? replaceAllCost(l.b, p) : replaceCost(i, p), gain = p => all ? repAllGain(l.b, p) : steadyGain(i, p, 1);
+  let best = null, bs = 0; for (const p of list) { const e = why(p); if (e && e !== 'Not enough cash') continue; const v = gain(p); if (v > bs) { bs = v; best = p; } }
   const cards = list.map(p => {
-    const e = canReplace(i, p), blocked = e && e !== 'Not enough cash', c = replaceCost(i, p), conf = UI.confirm === `rep${i}${p}`;
+    const e = why(p), blocked = e && e !== 'Not enough cash', c = cost(p), conf = UI.confirm === `rep${i}${p}${all ? 'all' : ''}`;
     return `<div class="bcard"><img class="px" src="${buildingPreview(p)}" alt="">
       <div class="info"><b>${PRODUCTS[p].bld} ${p === best ? '<span class="chip gold">Earns more</span>' : ''}</b><span>${recipeText(p)}</span>
-      <span>Profit about <b data-live="est:${p}|1" data-base=""></b></span></div>
+      <span>In the long run <b data-live="rgain:${i}|${p}" data-base=""></b></span></div>
       <div class="act">${blocked ? `<span class="why">${e}</span>` : '<span></span>'}
-      <button class="btn small ${conf ? 'danger' : ''}" type="button" data-act="replace" data-p="${p}" data-cost="${Math.max(0, c)}" ${blocked ? `data-block="${e}"` : ''}>${conf ? 'Tap again: ' : ''}${c >= 0 ? `Replace ${money(c, false)}` : `Replace, get ${money(-c, false)} back`}</button></div></div>`;
+      <button class="btn small ${conf ? 'danger' : ''}" type="button" data-act="replace" data-p="${p}" data-cost="${Math.max(0, c)}" ${blocked ? `data-block="${e}"` : ''}>${conf ? 'Tap again: ' : ''}${c >= 0 ? `Replace${all ? ' all' : ''} ${money(c, false)}` : `Replace${all ? ' all' : ''}, get ${money(-c, false)} back`}</button></div></div>`;
   }).join('');
-  return { sig: `rep|${i}|${l.b}|${l.lv}|${list.join()}|${[...act].join()}|${best}|${UI.confirm}`, html: `
+  return { sig: `rep|${i}|${l.b}|${l.lv}|${list.join()}|${[...activeProducts()].join()}|${best}|${UI.confirm}|${all}|${n}`, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview(l.b, l.lv)}" alt=""><div><h2>Replace ${P.bld}</h2><span class="muted">Level ${l.lv} · profit about <b data-live="est:${l.b}|${l.lv}|own" data-base=""></b></span></div></div>
-    <p class="muted" style="font-size:13px">The new building starts at level 1. What you spent on this one counts ${TRADE_IN * 100}% towards it; anything left over comes back at ${TEAR_DOWN * 100}%.</p>
+    ${n > 1 ? `<div class="seg" role="group" aria-label="Which to replace"><button type="button" data-act="repall" data-v="0" aria-pressed="${!all}">This one</button><button type="button" data-act="repall" data-v="1" aria-pressed="${all}">All ${n} of them</button></div>` : ''}
+    <p class="muted" style="font-size:13px">The new building${all ? 's start' : ' starts'} at level 1. What you spent on ${all ? 'the old ones' : 'this one'} counts ${TRADE_IN * 100}% towards ${all ? 'them' : 'it'}; anything left over comes back at ${TEAR_DOWN * 100}%. “In the long run” is what it adds to your profit once its selling has settled the price.</p>
     ${cards || '<p class="muted">Unlock another product first.</p>'}
     <button class="btn ghost wide" type="button" data-act="repclose">Back</button>` };
 }
@@ -577,7 +587,8 @@ const HELP = [
     '<b>Factories</b> turn goods into better goods: wood → planks → chairs → furniture → grand pianos.',
     'A factory short of materials can <b>buy them</b> from the market, at 15% more.'] },
   { art: () => bigArt(buildingPreview('hq', 4)), t: 'Grow', p: [
-    'Your <b>HQ</b> can run a limited number of building levels. Add room to it to grow, or <b>replace</b> a building with a better one.',
+    'Your <b>HQ</b> can run a limited number of building levels. Add room to it to grow, or <b>replace</b> a building with a better one (or all of one kind).',
+    'Your HQ can also <b>upgrade all</b> and fill every empty lot with <b>Best pick</b> in one tap. Best pick counts how your own selling lowers prices.',
     'You can make <b>5 different products</b> at once, so pick a direction.',
     'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },
   { art: () => icoArt('trophy'), t: 'Open the town', p: [
@@ -589,7 +600,7 @@ const HELP = [
     '<b>Invest</b> (S) in shares, the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
-    'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products.',
+    'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
     'Tell a manager to <b>hold</b>, <b>grow</b> (it spends the company’s own cash) or <b>send home</b> (spare cash becomes yours). <b>Your own money</b> can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },

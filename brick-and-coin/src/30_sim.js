@@ -106,10 +106,72 @@ function usualProfit(p, act = activeProducts()) {
   return v * 60 / P.sec * boostMult() - UPKEEP[tierOf(p)];
 }
 function slotPrice() { if (S.hqLv >= HQ_COST.length) return HQ_UNITS[HQ_COST.length - 1].slice(-1)[0][1]; const Q = hqQuote(1); return Q.cost / Q.slots; }
+/* v0.20: the long run. What a company makes once its own selling and buying have moved prices as far as they go: how much of
+   each good it sells and buys a second, priced the way the market really prices it (this company's own pressure, plus what
+   all your companies and the other players do to the shared price), at usual prices otherwise. Best pick, the Upgrade
+   buttons and the grow manager use it. They used to look at usual prices only, so they piled one product onto every lot
+   until its price caved in (47 Gift Hampers made $50k a minute against $86k for five products spread out). */
+const HL_OWN = 120 / Math.LN2, HL_CROWD = CROWD_HALF / Math.LN2;   // how far a steady flow builds up your own and the crowd's pressure
+function coBoost(c) { return 1 + (STARTUP_BOOST - 1) * (c.level < 2 ? 1 : clamp((c.boostLeft || 0) / BOOST_FADE, 0, 1)); }
+// units a second each good is made and used, for a set of lots (the company's own by default), with every building running
+function coFlows(c = S, lots = c.lots) {
+  const made = {}, used = {}, k = coBoost(c);
+  for (const l of lots) { if (!l || l.b === 'hq') continue; const P = PRODUCTS[l.b], n = l.lv * k * bldSpeed(l.b, c) / P.sec;
+    made[l.b] = (made[l.b] || 0) + n * P.out; for (const q in P.rec) used[q] = (used[q] || 0) + n * P.rec[q]; }
+  return { made, used };
+}
+// what your other companies sell (+) and buy (−) a second, under their managers: they share the market with this one
+let OTHERS_MEMO = null;
+function othersFlows() {
+  const key = allCos().indexOf(S) + '|' + Math.floor(WT), M = OTHERS_MEMO;
+  if (M && M.key === key && M.s === S) return M.v;
+  const v = {};
+  for (const c of allCos()) if (c !== S) { const f = coFlows(c), m = mgrSpeed(c); for (const q of new Set([...Object.keys(f.made), ...Object.keys(f.used)])) v[q] = (v[q] || 0) + ((f.made[q] || 0) - (f.used[q] || 0)) * m; }
+  OTHERS_MEMO = { key, s: S, v }; return v;
+}
+// a good's long-run price for this company, given what it sells (s) and buys (b) a second, and what your other companies do (o)
+function steadyPrice(q, s, b, o = 0) {
+  const u = unitsPerMin(q), cr = crowdOthers(q), os = Math.max(0, o), ob = Math.max(0, -o);
+  const cm = crowdMove(cr[0] + (s + os) / u * HL_CROWD, cr[1] + (b + ob) / u * HL_CROWD);
+  const K = OWN_DEPTH * marketDepth(q), own = clamp(Math.sqrt((1 + b * HL_OWN / K) / (1 + s * HL_OWN / K)), OWN_MIN, OWN_MAX);
+  return PRODUCTS[q].base * cm * own;
+}
+// the company's profit a minute in the long run, for a set of lots: what it sells, less what it buys and the upkeep
+function steadyNet(lots = S.lots) {
+  const { made, used } = coFlows(S, lots), o = othersFlows(); let v = 0;
+  for (const q of new Set([...Object.keys(made), ...Object.keys(used)])) {
+    const net = (made[q] || 0) - (used[q] || 0); if (Math.abs(net) < 1e-12) continue;
+    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) : net * steadyPrice(q, 0, -net, o[q]) * FACTORY_MARKUP;
+  }
+  for (const l of lots) if (l && l.b !== 'hq') v -= UPKEEP[tierOf(l.b)] * l.lv / 60;
+  return v * 60;
+}
+let STEADY_MEMO = null;
+function steadyNow() { const key = S.lots.map(l => l ? l.b + l.lv : '').join() + '|' + Math.floor(WT) + '|' + S.level; if (!STEADY_MEMO || STEADY_MEMO.s !== S || STEADY_MEMO.key !== key) STEADY_MEMO = { s: S, key, v: steadyNet() }; return STEADY_MEMO.v; }
+// what putting this building (or nothing) on lot i would add to the company's long-run profit a minute
+function steadyGain(i, b, lv) { const lots = S.lots.slice(); lots[i] = b ? { b, lv } : null; return steadyNet(lots) - steadyNow(); }
+function freeLot() { for (let i = 0; i < S.lots.length; i++) if (!S.lots[i] && lotUnlocked(i)) return i; return -1; }
+function buildGain(p) { let i = freeLot(); if (i < 0) i = S.lots.length; const lots = S.lots.slice(); lots[i] = { b: p, lv: 1 }; return steadyNet(lots) - steadyNow(); }
 function bestPick(list, act = activeProducts()) {
   const slot = slotPrice(); let best = null, bs = 0;
-  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || S.cash < buildCost(p)) continue; const sc = usualProfit(p, act) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
+  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || S.cash < buildCost(p)) continue; const sc = buildGain(p) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
   return best;
+}
+// v0.20: one level more on every building that's worth it, best first, as far as the cash and the HQ's room go
+function upgradeAllPlan(cash = S.cash) {
+  const slot = slotPrice(), c = [];
+  S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV) { const g = steadyGain(i, l.b, l.lv + 1); if (g > 0) c.push({ i, cost: upgradeCost(l), r: g / (upgradeCost(l) + slot) }); } });
+  c.sort((a, b) => b.r - a.r);
+  const out = []; let room = capMax() - capUsed(), cost = 0;
+  for (const x of c) { if (room <= 0) break; if (cost + x.cost > cash) continue; out.push(x.i); cost += x.cost; room--; }
+  return { lots: out, cost };
+}
+function upgradeAll() { const P = upgradeAllPlan(); if (!P.lots.length) return !hqRoom() ? HQ_FULL : 'Nothing worth upgrading that you can afford'; let n = 0; for (const i of P.lots) if (!upgrade(i)) n++; return n ? '' : 'Not enough cash'; }
+// v0.20: Best pick on every empty lot, as far as the cash and the room go
+function fillAll() {
+  let n = 0;
+  for (let k = 0; k < LOTS; k++) { const i = freeLot(); if (i < 0 || !hqRoom()) break; const p = bestPick(PIDS.filter(q => S.unlocked[q])); if (!p || build(i, p)) break; n++; STEADY_MEMO = null; }
+  return n;
 }
 // does making p still pay if every input you don't make yourself is bought from the market?
 function buysPay(p) {
@@ -161,6 +223,8 @@ function keepBuffer(p) {
 }
 
 /* ---------------------------------------------------------------- production */
+// v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
+function bldSpeed(p, c = S) { return 1; }
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -187,7 +251,7 @@ function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // li
       for (const q in P.rec) { S.inv[q] -= P.rec[q]; if (S.inv[q] <= 1e-9) delete S.inv[q]; }
       l.running = true; l.prog = 0; l.stall = '';
     }
-    l.prog += dt * eff * l.lv * evSpeed(l.b) / P.sec;
+    l.prog += dt * eff * l.lv * evSpeed(l.b) * bldSpeed(l.b) / P.sec;
     if (l.prog >= 1) {
       const buf = keepBuffer(l.b), have = S.inv[l.b] || 0;
       let keep = Math.max(0, Math.min(P.out, buf - have));
@@ -265,6 +329,21 @@ function replaceBld(i, p) {
   S.cash -= replaceCost(i, p); S.lots[i] = { b: p, lv: 1, prog: 0, running: false, stall: '', autoBuy: false, spent: buildCost(p) };
   S.lots[i].autoBuy = buysPay(p); S.stats.built++; return '';
 }
+// v0.20: every building of one kind swapped for another in one go
+function lotsOf(b) { const out = []; S.lots.forEach((l, i) => { if (l && l.b === b) out.push(i); }); return out; }
+function replaceAllCost(from, to) { return lotsOf(from).reduce((a, i) => a + replaceCost(i, to), 0); }
+function canReplaceAll(from, to) {
+  if (from === to) return 'It makes that already';
+  if (!S.unlocked[to]) return 'Unlock it first';
+  const rest = activeProducts(); rest.delete(from); if (!rest.has(to) && rest.size >= MAX_ACTIVE_PRODUCTS) return `Product limit ${MAX_ACTIVE_PRODUCTS}/${MAX_ACTIVE_PRODUCTS}`;
+  if (S.cash < replaceAllCost(from, to)) return 'Not enough cash';
+  return '';
+}
+function replaceAll(from, to) {
+  const e = canReplaceAll(from, to); if (e) return e;
+  for (const i of lotsOf(from)) { S.cash -= replaceCost(i, to); S.lots[i] = { b: to, lv: 1, prog: 0, running: false, stall: '', autoBuy: buysPay(to), spent: buildCost(to) }; S.stats.built++; }
+  return '';
+}
 function upgradeHQ(n = 1) {
   if (S.hqLv >= HQ_COST.length) return 'HQ is maxed';
   const Q = hqQuote(n); if (S.cash < Q.cost) return 'Not enough cash';
@@ -295,7 +374,10 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0); }   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt(); }   // v0.19: nor does your own money put in (and what you've taken out still counts)
+// v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
+// company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
+function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
 // rank among the real players (v0.07: the leaderboard is players only)
 function playerRank(s = S) { const nw = netWorth(); let r = 1; for (const x of netOthers()) if (x.nw > nw) r++; return r; }
 function checkLevel() {

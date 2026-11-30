@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.19';
+const VERSION = 'v0.20';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -782,6 +782,14 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.20', title: 'Straight answers', items: [
+    '<b>Best pick tells the truth in big towns</b>: it now counts how your own selling lowers a price and your buying raises your materials, so it spreads across products instead of putting one thing on every lot. Build cards show what a building <b>adds</b> to your profit in the long run.',
+    '<b>Upgrade all</b> and <b>Build Best pick on every empty lot</b>, on your HQ: one tap does what took dozens.',
+    '<b>Replace all</b>: swap every building of one kind for another in one go.',
+    '<b>Start a new company further along</b>: at Level 2 (from $150,000) or Level 3 (from $1.5M), never above your own level.',
+    'Money put into a company and spent on buildings <b>no longer sets it back</b> toward its next level.',
+    'The <b>grow</b> manager weighs everything it could do by what it adds, and replaces buildings that drag.',
+  ] },
   { v: 'v0.19', title: 'More than one company', items: [
     '<b>Found a second company</b> at Level 3, a third at Level 4, and up to five: tap the ▾ at the top left. Each has its own town, HQ and five products.',
     '<b>Switch in one tap.</b> The one you’re in runs at full speed; the others run under a <b>manager</b> at 60%, trained up to 100%, for a tenth of their profit. Tell each to hold, grow, or send its money home.',
