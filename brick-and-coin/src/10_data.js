@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.25';
+const VERSION = 'v0.26';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -793,6 +793,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.26', title: 'Landmarks redrawn', items: [
+    'The five <b>landmarks</b> are drawn like the rest of Millbrook now: roofs seen from above, front walls and shadows, standing on the grass. An open plot has corner posts, a sign and a pile of materials until work starts.',
+  ] },
   { v: 'v0.25', title: 'Tidied up', items: [
     '<b>Your companies</b> is now three tabs: <b>Companies</b> (a short list; tap one for its manager, speciality and money), <b>Supply lines</b> and <b>New company</b>.',
     '<b>Supply lines</b> suggests the lines worth adding, with one tap, and says plainly when a line carries something the other company doesn’t use.',
