@@ -83,15 +83,18 @@ function prefillGoodsHist() {
     for (let k = 59; k >= 0; k--) { const g = goodsAt(now - 5 * k, WS.evs); M.hist.push(+(PRODUCTS[p].base * (g.mult[p] || 1) * Math.exp(g.noise[p]) * own).toFixed(2)); }
   }
 }
-function sellGoods(p, q, auto) {
+function sellGoods(p, q, auto, ownQ = 0) {   // ownQ (v0.21): how many of them your own buildings made, which fetch the quality price
   if (q <= 0) return 0;
   const M = S.market[p], D = marketDepth(p), chunk = Math.max(1, D / 25);
   let left = q, rev = 0;
   while (left > 0) { const c = Math.min(left, chunk); rev += c * price(p); M.sat += c; left -= c; }
+  if (ownQ > 0) { const b = qualBonus(p); if (b > 0) rev *= 1 + b * Math.min(1, ownQ / q); }
   crowdNote(p, q, 0);
   S.cash += rev; S.stats.sales += rev; addProfit(rev);
   return rev;
 }
+// v0.21: sell q from storage: the own-made ones in it fetch the quality price
+function sellStock(p, q) { const own = Math.min(q, (S.qinv && S.qinv[p]) || 0); S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; if (own > 0) S.qinv[p] -= own; qinvFit(p); return sellGoods(p, q, true, own); }
 function buyGoods(p, q, markup) {
   const M = S.market[p], D = marketDepth(p), chunk = Math.max(1, D / 25);
   let left = q, cost = 0;
@@ -102,7 +105,7 @@ function buyGoods(p, q, markup) {
 // v0.16: what to build next: the most profit for its price and for the HQ room it takes (what a slot costs at the next HQ
 // upgrade), at usual prices, so a passing boom doesn't decide it. By price alone the cheapest raw material always won.
 function usualProfit(p, act = activeProducts()) {
-  const P = PRODUCTS[p]; let v = P.out * P.base; for (const q in P.rec) v -= P.rec[q] * PRODUCTS[q].base * (act.has(q) ? 1 : FACTORY_MARKUP);
+  const P = PRODUCTS[p]; let v = P.out * P.base; for (const q in P.rec) v -= P.rec[q] * PRODUCTS[q].base * (act.has(q) ? 1 : factoryMarkup());
   return v * 60 / P.sec * boostMult() - UPKEEP[tierOf(p)];
 }
 function slotPrice() { if (S.hqLv >= HQ_COST.length) return HQ_UNITS[HQ_COST.length - 1].slice(-1)[0][1]; const Q = hqQuote(1); return Q.cost / Q.slots; }
@@ -126,7 +129,7 @@ function othersFlows() {
   const key = allCos().indexOf(S) + '|' + Math.floor(WT), M = OTHERS_MEMO;
   if (M && M.key === key && M.s === S) return M.v;
   const v = {};
-  for (const c of allCos()) if (c !== S) { const f = coFlows(c), m = mgrSpeed(c); for (const q of new Set([...Object.keys(f.made), ...Object.keys(f.used)])) v[q] = (v[q] || 0) + ((f.made[q] || 0) - (f.used[q] || 0)) * m; }
+  for (const c of allCos()) if (c !== S) { const f = marketFlows(c).net, m = mgrSpeed(c); for (const q in f) v[q] = (v[q] || 0) + f[q] * m; }
   OTHERS_MEMO = { key, s: S, v }; return v;
 }
 // a good's long-run price for this company, given what it sells (s) and buys (b) a second, and what your other companies do (o)
@@ -138,10 +141,10 @@ function steadyPrice(q, s, b, o = 0) {
 }
 // the company's profit a minute in the long run, for a set of lots: what it sells, less what it buys and the upkeep
 function steadyNet(lots = S.lots) {
-  const { made, used } = coFlows(S, lots), o = othersFlows(); let v = 0;
-  for (const q of new Set([...Object.keys(made), ...Object.keys(used)])) {
-    const net = (made[q] || 0) - (used[q] || 0); if (Math.abs(net) < 1e-12) continue;
-    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) : net * steadyPrice(q, 0, -net, o[q]) * FACTORY_MARKUP;
+  const F = marketFlows(S, lots), o = othersFlows(), mk = factoryMarkup(), memo = {}; let v = 0;   // v0.21: after the feed and lines, quality paid
+  for (const q in F.net) {
+    const net = F.net[q]; if (Math.abs(net) < 1e-12) continue;
+    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) * (1 + QUAL_BONUS[tierOf(q)] * qualCalc(q, S, F.made, F.used, memo)) : net * steadyPrice(q, 0, -net, o[q]) * mk;
   }
   for (const l of lots) if (l && l.b !== 'hq') v -= UPKEEP[tierOf(l.b)] * l.lv / 60;
   return v * 60;
@@ -176,7 +179,7 @@ function fillAll() {
 // does making p still pay if every input you don't make yourself is bought from the market?
 function buysPay(p) {
   const P = PRODUCTS[p]; if (P.raw) return false;
-  const act = activeProducts(); let cost = 0; for (const q in P.rec) cost += P.rec[q] * (act.has(q) ? price(q) : buyPrice(q, FACTORY_MARKUP));
+  const act = activeProducts(); let cost = 0; for (const q in P.rec) cost += P.rec[q] * (act.has(q) ? price(q) : buyPrice(q, factoryMarkup()));
   return P.out * price(p) - cost > upkeepPerMin({ b: p, lv: 1 }) * P.sec / 60;
 }
 // v0.09: sell everything in storage except what your own factories need (two minutes of it), Keep products included
@@ -185,7 +188,7 @@ function sellAllSpare() {
   for (const p in S.inv) {
     let use = 0; for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
     const q = Math.floor(S.inv[p] - (use > 0 ? Math.max(20, use * 2) : 0));
-    if (q >= 1) { S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; got += sellGoods(p, q); n += q; }
+    if (q >= 1) { got += sellStock(p, q); n += q; }
   }
   return { got, n };
 }
@@ -224,7 +227,7 @@ function keepBuffer(p) {
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return 1; }
+function bldSpeed(p, c = S) { return specSpeed(p, c); }
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -234,33 +237,34 @@ function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // li
     if (!l.running) {
       // gather inputs for the next cycle
       let ok = true; const miss = [];
-      for (const q in P.rec) if ((S.inv[q] || 0) < P.rec[q]) { ok = false; miss.push(q); }
+      for (const q in P.rec) if (hasInput(q) < P.rec[q]) { ok = false; miss.push(q); }
       if (!ok && l.autoBuy) {
         // v0.11: wait out a price spike if buying now would lose money; stock up when an input is cheap and there's room
         const spike = live && miss.find(q => priceRatio(q) > BUY_WAIT);
         if (spike && !buysPay(l.b)) { l.stall = `${PRODUCTS[spike].name} costs ${Math.round((priceRatio(spike) - 1) * 100)}% more than usual: it waits for the price to come down`; continue; }
         const amt = {}; let cost = 0, extra = 0;
         for (const q of miss) {
-          const need = P.rec[q] - (S.inv[q] || 0), cheap = live && priceRatio(q) < BUY_CHEAP && whUsed() + extra + P.rec[q] * BUY_STOCK < whMax() * HOLD_ROOM;
-          amt[q] = need + (cheap ? P.rec[q] * (BUY_STOCK - 1) : 0); extra += amt[q]; cost += quoteBuy(q, amt[q], FACTORY_MARKUP);
+          const need = P.rec[q] - hasInput(q), cheap = live && priceRatio(q) < BUY_CHEAP && whUsed() + extra + P.rec[q] * BUY_STOCK < whMax() * HOLD_ROOM;
+          amt[q] = need + (cheap ? P.rec[q] * (BUY_STOCK - 1) : 0); extra += amt[q]; cost += quoteBuy(q, amt[q], factoryMarkup());
         }
-        if (S.cash < cost * 3) { cost = 0; for (const q of miss) { amt[q] = P.rec[q] - (S.inv[q] || 0); cost += quoteBuy(q, amt[q], FACTORY_MARKUP); } }   // short of cash: just this cycle
-        if (S.cash >= cost) { for (const q of miss) { const c = buyGoods(q, amt[q], FACTORY_MARKUP); S.cash -= c; addProfit(-c); S.inv[q] = (S.inv[q] || 0) + amt[q]; } ok = true; }
+        if (S.cash < cost * 3) { cost = 0; for (const q of miss) { amt[q] = P.rec[q] - hasInput(q); cost += quoteBuy(q, amt[q], factoryMarkup()); } }   // short of cash: just this cycle
+        if (S.cash >= cost) { for (const q of miss) { const c = buyGoods(q, amt[q], factoryMarkup()); S.cash -= c; addProfit(-c); S.inv[q] = (S.inv[q] || 0) + amt[q]; } ok = true; }
       }
       if (!ok) { l.stall = 'needs ' + miss.map(q => PRODUCTS[q].name).join(' + '); continue; }
-      for (const q in P.rec) { S.inv[q] -= P.rec[q]; if (S.inv[q] <= 1e-9) delete S.inv[q]; }
+      for (const q in P.rec) takeInput(q, P.rec[q]);   // v0.21: the feed first, then storage
       l.running = true; l.prog = 0; l.stall = '';
     }
     l.prog += dt * eff * l.lv * evSpeed(l.b) * bldSpeed(l.b) / P.sec;
     if (l.prog >= 1) {
+      const out = bulkSplit(l.b, P.out);   // v0.21: what your own factories and lines need goes to the feed, in bulk
       const buf = keepBuffer(l.b), have = S.inv[l.b] || 0;
-      let keep = Math.max(0, Math.min(P.out, buf - have));
+      let keep = Math.max(0, Math.min(out, buf - have));
       const room = whMax() - whUsed();
       if (keep > room) keep = Math.max(0, room);
-      const sell = P.out - keep;
-      if (flowOf(l.b) === 'keep' && sell > 0) { l.prog = 1; l.stall = 'storage full'; continue; }
-      if (keep > 0) S.inv[l.b] = have + keep;
-      let rev = 0; if (sell > 0) rev = sellGoods(l.b, sell, true);
+      const sell = out - keep;
+      if (flowOf(l.b) === 'keep' && sell > 1e-9) { l.prog = 1; l.stall = 'storage full'; continue; }
+      if (keep > 0) { S.inv[l.b] = have + keep; qinvAdd(l.b, keep); }
+      let rev = 0; if (sell > 1e-9) rev = sellGoods(l.b, sell, true, sell);
       if (LOG.onPop && live && !MANAGED) LOG.onPop(i, l.b, rev);
       l.running = false; l.prog = 0; l.stall = '';
     }
@@ -279,7 +283,7 @@ function sellSurplus() {
     // v0.11: an Auto product sells a pile it held back a little at a time (about a minute's worth of the market a second), so
     // it doesn't knock its own price straight back down
     const step = f === 'auto' ? Math.max(5, marketDepth(p) / 20) : Infinity;
-    if (extra >= 1) { const q = Math.floor(Math.min(extra, step)); S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; sellGoods(p, q, true); }
+    if (extra >= 1) { const q = Math.floor(Math.min(extra, step)); sellStock(p, q); }
   }
 }
 
@@ -352,7 +356,7 @@ function upgradeHQ(n = 1) {
   S.hqLv = lv; S.hqPart = i > 0 ? { lv, n: i } : null; return '';
 }
 function upgradeWH() { if (S.whLv >= WH_COST.length) return 'Storage is maxed'; const c = whUpgradeCost(); if (S.cash < c) return 'Not enough cash'; S.cash -= c; S.whLv++; S.spent.wh = (S.spent.wh || 0) + c; return ''; }
-function manualSell(p, q) { q = Math.min(q, Math.floor(S.inv[p] || 0)); if (q <= 0) return 'Nothing to sell'; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; sellGoods(p, q); return ''; }
+function manualSell(p, q) { q = Math.min(q, Math.floor(S.inv[p] || 0)); if (q <= 0) return 'Nothing to sell'; sellStock(p, q); return ''; }
 function manualBuy(p, q) {
   if (whUsed() + q > whMax()) return 'Storage full';
   const est = quoteBuy(p, q); if (S.cash < est) return 'Not enough cash';
@@ -423,6 +427,7 @@ function step(dt) {
   worldTick();   // the shared world, once a world second
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
+  if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
 }
 // one company's step (S), at a rate: 1 while you're in it
 function coStep(dt, rate) {
@@ -453,6 +458,7 @@ function coStep(dt, rate) {
 // Production while the game was closed: a quarter speed, for up to 2 hours, at plain prices. Booms, slumps and weather
 // are left out (v0.05): the world's news is public and timed, so a return could otherwise be timed to a boom.
 function offlineCatchUp(sec) {   // v0.19: every company, each at a quarter speed
+  if (lines().length) return groupCatchUp(sec);   // v0.21: with supply lines they run side by side
   const r = coCatchUp(sec); if (!r) return r;
   for (const c of allCos()) if (c !== S) { const o = withCo(c, () => coCatchUp(sec)); if (o) { r.earned += o.earned; r.rent += o.rent; if (o.rent > 0) r.sec = Math.max(r.sec, o.sec); r.cos = (r.cos || 1) + 1; } }
   return r;
@@ -472,6 +478,21 @@ function coCatchUp(sec) {
   PROFIT_OFF = false;
   const rent = rentPerMin() / 60 * rentSec;
   return { sec: rent > 0 ? rentSec : sec, earned: S.cash - cash0, rent };
+}
+function groupCatchUp(sec) {
+  const gone = sec; sec = Math.min(sec, OFFLINE_MAX); if (!(sec >= 30)) return null;
+  const cos = allCos(), cash0 = cos.map(c => c.cash), stepN = Math.ceil(sec / 5), dt = sec / stepN, keep = [WS.mult, WS.speed, WS.noise];
+  WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
+  try {
+    for (let i = 0; i < stepN; i++) {
+      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
+      lineStep(dt);
+    }
+  } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
+  const rentSec = Math.min(gone, RENT_MAX); let rent = 0;
+  for (const c of cos) withCo(c, () => { payRent(rentSec - sec); rent += rentPerMin() / 60 * rentSec; });
+  PROFIT_OFF = false;
+  return { sec: rent > 0 ? rentSec : sec, earned: cos.reduce((a, c, i) => a + c.cash - cash0[i], 0), rent, cos: cos.length > 1 ? cos.length : undefined };
 }
 function awayText(r) { const m = r.sec / 60; return `While you were away (${m < 120 ? Math.round(m) + ' min' : Math.round(m / 6) / 10 + ' h'}): ${r.earned >= 0 ? '+' : ''}${money(r.earned, false)}${r.cos ? ` from ${r.cos} companies` : ''}${r.rent > 0 ? `, ${money(r.rent, false)} of it rent` : ''}`; }
 
@@ -523,7 +544,7 @@ function decodeSave(str) { const o = JSON.parse(decodeURIComponent(escape(atob(s
 /* ---------------------------------------------------------------- real estate (the housing index comes from the shared world) */
 function propBase(k) { return PROPS[PLOTS[k].t].price; }
 function propValue(k) { const p = S.props[k]; return propBase(k) * S.house.i * (1 + RENO_VALUE * (p.reno - 1)); }
-function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)); }   // per minute
+function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)) * specRent(); }   // per minute
 function propertyValue() { let v = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) v += propValue(k); return v; }
 function rentPerMin() { let r = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) r += propRent(k); return r; }
 function payRent(dt, rate = 1) { const r = rentPerMin() / 60 * dt * rate; if (r > 0) { S.cash += r; addProfit(r); } }

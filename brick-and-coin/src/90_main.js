@@ -262,6 +262,7 @@ function act(el) {
     case 'pubtend': if (UI.confirm !== 'tend') { UI.confirm = 'tend'; break; } UI.confirm = ''; pubAct(pubTenderEnd(), 'float'); return;
     case 'pubtsell': pubAct(pubTenderSell(UI.pubSel, +el.dataset.v), 'sell'); return;
     case 'pubtutdone': mainCo().pubTut = 1; updateCoach(); saveLocal(); return;
+    case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
     case 'group': mainCo().grpTut = 1; openModal('group'); return;
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
@@ -270,6 +271,9 @@ function act(el) {
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
     case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
+    case 'spec': { const c = allCos()[+el.dataset.i]; err = setSpec(c, el.dataset.v); if (!err) toast(`${c.company}: ${SPECS[el.dataset.v].name} speciality`, 'good'); break; }   // v0.21
+    case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
+    case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
     case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
     case 'cotake': { const P = parentOf(S), w = S.cash; err = takeMoney(S, w * +el.dataset.v); if (!err) toast(`${money(w - S.cash, false)} ${P ? 'sent to ' + P.company : 'is yours now'}`, 'good'); break; }
@@ -362,6 +366,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
+  if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
   if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
   if (el.dataset.act === 'autobuy') { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = el.checked; UI.sideSig = ''; sfx('tap'); }
   if (el.dataset.set) { if (el.dataset.set === 'sfx') sfx('tap'); saveSound(); saveLocal(); }

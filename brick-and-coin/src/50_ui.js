@@ -25,7 +25,7 @@ function rateTxt(x) { return (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10)
 function cyclesPerMin(p, lv, mult) { return 60 / PRODUCTS[p].sec * lv * mult; }
 // Inputs you make yourself count at the market's sell price (what they'd fetch). Inputs you don't make count at the
 // buy price, since the building has to buy them (v0.04: before, a factory buying everything could show a profit while losing money).
-function inputPrice(q, act = activeProducts()) { return act.has(q) ? price(q) : buyPrice(q, FACTORY_MARKUP); }
+function inputPrice(q, act = activeProducts()) { return act.has(q) ? price(q) : buyPrice(q, factoryMarkup()); }
 function estProfit(p, lv = 1, mult = 1) {
   const P = PRODUCTS[p], c = cyclesPerMin(p, lv, mult), act = activeProducts();
   let v = c * P.out * price(p); for (const q in P.rec) v -= c * P.rec[q] * inputPrice(q, act);
@@ -45,6 +45,9 @@ const LIVE = {
   price: p => money(price(p)),
   bprice: p => money(buyPrice(p)),
   // v0.20: what a building would add to the company's long-run profit, its own effect on prices counted
+  stars: p => starTxt(p),   // v0.21: quality, and what a building makes in bulk for your own factories
+  qual: p => stars(p) < 0 ? 'no quality price for this good' : `${starTxt(p)} · sells for ${pctTxt(qualBonus(p))}`,
+  feed: p => { const B = bulkMult(p); return B > 1 ? `×${Math.round(B * 10) / 10} in bulk · ${qty(feedOf(p))} ready` : lineOutRate(p) > 0 ? `${qty(feedOf(p))} ready for your lines` : 'from Level 3, in bulk'; },
   gain(p) { const v = buildGain(p); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   rgain(arg) { const [i, p] = arg.split('|'), v = UI.repAll ? lotsOf(S.lots[+i].b).length && repAllGain(S.lots[+i].b, p) : steadyGain(+i, p, 1); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   upall() { const P = upgradeAllPlan(); return P.lots.length ? `${P.lots.length} building${P.lots.length === 1 ? '' : 's'} · ${money(P.cost, false)}` : 'nothing to afford yet'; },
@@ -155,7 +158,7 @@ function homeView() {
   const g = GOALS[S.goal], act = activeProducts(), sub = S !== mainCo();   // v0.19: goals are your first company's
   const sig = `home|${S.company}|${S.goal}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${JSON.stringify(S.flow)}`;
   const prods = PIDS.filter(p => S.unlocked[p]).map(p => `
-    <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
+    <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
     ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here it runs at full speed, and the others run under their managers.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
@@ -258,11 +261,13 @@ function bldView(i, l) {
       <span>Upkeep</span><b data-live="bupkeep:${i}"></b>
       <span>Profit</span><b data-live="est:${l.b}|${l.lv}|own" data-base=""></b>
       <span>${P.name} sells for</span><b data-live="price:${l.b}"></b>
+      ${stars(l.b) >= 0 ? `<span>Quality</span><b class="gold" data-live="qual:${l.b}"></b>` : ''}
+      ${consumersOf(l.b).length ? `<span>For your factories</span><b data-live="feed:${l.b}"></b>` : ''}
       <span>In storage</span><b data-live="inv:${l.b}"></b></div>
       <div style="font-size:13px">${recipeHTML(l.b, true)}</div></section>
     <section class="card"><h3>Output</h3>${flowSeg(l.b)}
       <p class="muted" style="font-size:12px">${flowOf(l.b) === 'auto' ? 'Keeps what your own factories need, sells the rest.' : flowOf(l.b) === 'sell' ? 'Sells everything as it is made.' : 'Stores everything. The factory stops when storage is full.'}</p>
-      ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((FACTORY_MARKUP - 1) * 100)}% more than making them)</label>`}</section>
+      ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((factoryMarkup() - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
     ${full ? hqFullCard() : ''}
     ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
@@ -401,7 +406,7 @@ const MODAL = {
         <span class="acts"><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="10">Sell 10</button><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="all">Sell all</button><button class="btn small" type="button" data-act="buy" data-p="${p}" data-q="10">Buy 10</button></span></div>`;
     }).join('');
     return { sig, title: 'Market', html: `
-      <p class="m-sub">Prices move with the news and the market, the same for every player in Millbrook. Millbrook is a big market: your steady selling barely moves a price, but dumping a huge pile at once pushes it down for a couple of minutes. When many players sell the same good, it drops for everyone (shown as “players”). Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; a factory buying its own materials pays ${Math.round((FACTORY_MARKUP - 1) * 100)}% more.</p>
+      <p class="m-sub">Prices move with the news and the market, the same for every player in Millbrook. Millbrook is a big market: your steady selling barely moves a price, but dumping a huge pile at once pushes it down for a couple of minutes. When many players sell the same good, it drops for everyone (shown as “players”). Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; a factory buying its own materials pays ${Math.round((factoryMarkup() - 1) * 100)}% more.</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
         <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
@@ -604,6 +609,10 @@ const HELP = [
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
     'Tell a manager to <b>hold</b>, <b>grow</b> (it spends the company’s own cash) or <b>send home</b> (spare cash becomes yours). <b>Your own money</b> can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
+  { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
+    'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
+    'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
+    'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
     'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',

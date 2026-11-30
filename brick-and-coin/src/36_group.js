@@ -105,7 +105,9 @@ function closeCo(c) {
   if (c.pub) return 'Buy all its shares back first';
   if (subsOf(c).length) return `Close the companies ${c.company} owns first`;
   const v = closeValue(c), G = grp(), P = parentOf(c); if (S === c) goCo(P || mainCo());
-  G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else G.wallet += v; G.active = allCos().indexOf(S); return '';
+  G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else G.wallet += v; G.active = allCos().indexOf(S);
+  if (G.lines && c.cid) G.lines = G.lines.filter(L => L.a !== c.cid && L.b !== c.cid);   // v0.21: its supply lines go with it
+  return '';
 }
 // step into another company
 function goCo(c) {
