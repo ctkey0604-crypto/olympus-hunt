@@ -39,7 +39,7 @@ function crowdOthersMult(p) { const o = crowdOthers(p); return crowdMove(o[0], o
 // every sale and purchase (from sellGoods / buyGoods) counts towards the crowd, and goes in the next report to the server
 function crowdNote(p, sold, bought) {
   if (CROWD_OFF) return;
-  const u = unitsPerMin(p), s = sold / u, b = bought / u, o = crowdOwnNow(p);
+  const k = crowdOwnShare(), u = unitsPerMin(p), s = sold / u * k, b = bought / u * k, o = crowdOwnNow(p);   // v0.23: the Grand Exchange
   o[0] += s; o[1] += b;
   if (NET.token) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += s; f[1] += b; }
 }

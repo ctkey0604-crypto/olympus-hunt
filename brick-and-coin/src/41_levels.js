@@ -1,0 +1,99 @@
+'use strict';
+/* ============================================================================
+   BIGGER GOALS (v0.23): Levels 5 to 10, the Bank, and landmarks.
+   - Each level past Gold Hill opens a thing, not just a bigger number (LEVEL_PERKS). Levels count for each company, as
+     before; the orders board and mastery go by your best company.
+   - Simulated companies and the shared world still stop at Level 4 (MAX_LEVEL): every player, on any version, has to
+     see the same Millbrook. Players go to TOP_LEVEL.
+   - The Bank (Level 7): a company can borrow against what it's worth and pays interest by the minute. A loan is a debt
+     in its value, so borrowing never opens a level or lifts a share price.
+   - Landmarks: great buildings north of town, built in three stages that take goods (made by your own buildings) as well
+     as cash. Each stage helps all your companies. Only money and goods from companies that are all yours go into them,
+     so a public company's shareholders never pay for something that helps your other companies.
+   ========================================================================== */
+const TOP_LEVEL = 10;
+const LEVEL_PERKS = {
+  5:  { name: 'Harbour',        perk: 'Export orders: one more order at a time, half as big again, paying 10% more' },
+  6:  { name: 'Railway',        perk: 'Bulk runs half as big again, and companies under a manager run at 90% or more' },
+  7:  { name: 'Bank Street',    perk: 'The Bank: borrow against your company, at 3% an hour' },
+  8:  { name: 'Research Lab',   perk: 'Mastery comes twice as fast and gives 3% a level (not 2%)' },
+  9:  { name: 'Grand Exchange', perk: 'Your goods go to buyers far away: your selling moves Millbrook’s prices half as much' },
+  10: { name: 'Tycoon Row',     perk: 'Every building runs 10% faster. You are the Tycoon of Millbrook' },
+};
+for (let L = 5; L <= TOP_LEVEL; L++) LEVELS[L] = { n: L, name: LEVEL_PERKS[L].name, nw: [0, 0, 0, 0, 0, 5e6, 25e6, 1e8, 5e8, 2.5e9, 1e10][L] };
+MARKET_SIZE.push(5.5, 7, 9, 11, 13.5, 16);   // NPC demand keeps growing with the company's level
+BULK_LEVEL.push(1, 1.5, 1.5, 1.5, 1.5, 1.5);  // the Railway: bulk half as big again from Level 6
+const LOAN_LEVEL = 7, LOAN_MAX = .3, LOAN_RATE = .03 / 60;   // the most a company can owe (of what it's worth), and interest a minute
+
+/* ---------- the perks ---------- */
+function lvPerk(L, c = S) { return c.level >= L; }
+function topPerk(L) { return topLevel() >= L; }
+function lvSpeed(c = S) { return (c.level >= 10 ? 1.1 : 1) * lmSpeed(); }
+// v0.23 hooks into the earlier rules
+function ordExtraSlots() { return (topPerk(5) ? 1 : 0) + (lmStage('hall') >= 3 ? 1 : 0); }
+function ordSize() { return topPerk(5) ? 1.5 : 1; }
+function ordMultUp() { return (topPerk(5) ? .1 : 0) + .06 * lmStage('hall'); }
+function mastBoost() { return topPerk(8) ? 1.5 : 1; }
+function mastRate() { return topPerk(8) ? 2 : 1; }
+function crowdOwnShare() { return S && S.level >= 9 ? .5 : 1; }
+function mgrFloor() { return topPerk(6) ? .9 : 0; }
+
+/* ---------- the Bank ---------- */
+function loanOf(c = S) { return Math.max(0, c.loan || 0); }
+function loanRoom() { return Math.max(0, townValue() * LOAN_MAX - loanOf()); }   // (its value already has the loan taken off)
+function borrow(amt) {
+  if (S.level < LOAN_LEVEL) return `The Bank opens at Level ${LOAN_LEVEL}`;
+  amt = Math.min(amt, loanRoom()); if (!(amt >= 1000)) return 'The Bank won’t lend more against this company';
+  S.loan = loanOf() + amt; S.cash += amt; return '';
+}
+function repay(amt) { amt = Math.min(amt, loanOf(), Math.max(0, S.cash)); if (!(amt >= 1)) return loanOf() ? 'Not enough cash' : 'You owe nothing'; S.loan = loanOf() - amt; S.cash -= amt; if (S.loan < 1) delete S.loan; return ''; }
+function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOAN_RATE * dt / 60; S.cash -= i; addProfit(-i); }
+
+/* ---------- landmarks ---------- */
+const LANDMARKS = [
+  { id: 'clock',   name: 'Clock Tower',      lvl: 4, x: 214, about: 'Millbrook keeps time by it. Every building in all your companies runs 3% faster for each stage.',
+    stages: [{ cash: 1e6, goods: { chair: 400, iron: 400, planks: 1500 } }, { cash: 4e6, goods: { sofa: 150, steel: 300, tools: 120 } }, { cash: 15e6, goods: { piano: 80, car: 60, tools: 400 } }] },
+  { id: 'station', name: 'Grand Station',    lvl: 5, x: 350, about: 'Trains to everywhere. What your buildings make for your own factories comes out 15% bigger in bulk for each stage.',
+    stages: [{ cash: 3e6, goods: { iron: 1500, steel: 300, nails: 3000 } }, { cash: 12e6, goods: { steel: 1200, tools: 400, charcoal: 6000 } }, { cash: 40e6, goods: { car: 250, steel: 3000, tools: 1200 } }] },
+  { id: 'opera',   name: 'Opera House',      lvl: 6, x: 20,  about: 'The finest seats in town. Goods made from your own goods fetch 10% more of their quality price for each stage.',
+    stages: [{ cash: 10e6, goods: { sofa: 400, books: 1500, paper: 8000 } }, { cash: 40e6, goods: { piano: 300, books: 4000, chair: 3000 } }, { cash: 120e6, goods: { piano: 1000, sofa: 1500, hamper: 600 } }] },
+  { id: 'hall',    name: 'Exhibition Hall',  lvl: 7, x: 420, about: 'Buyers from far away come to see. Orders pay 6% more for each stage, and the last stage brings one more order at a time.',
+    stages: [{ cash: 30e6, goods: { hamper: 400, canned: 1500, lunchbox: 1500 } }, { cash: 100e6, goods: { hamper: 1200, books: 5000, car: 300 } }, { cash: 300e6, goods: { hamper: 4000, car: 1200, piano: 1200 } }] },
+  { id: 'tower',   name: 'Tycoon Tower',     lvl: 9, x: 90,  about: 'The tallest thing for a hundred miles, with your name on top. Every building runs 4% faster and rent is 10% higher for each stage.',
+    stages: [{ cash: 500e6, goods: { steel: 20000, tools: 6000, car: 2000 } }, { cash: 1.5e9, goods: { piano: 4000, car: 4000, hamper: 6000 } }, { cash: 4e9, goods: { piano: 12000, car: 12000, hamper: 15000, sofa: 10000 } }] },
+];
+const LM_Y = -100, LM_W = 52, LM_H = 72;   // where they stand, north of town (town px): a 52 x 72 site each, x as above
+function lmOf() { const R = mainCo(); return (R && R.lm) || {}; }
+function lmStage(id) { return lmOf()[id] ? lmOf()[id].st || 0 : 0; }
+function lmStages() { let n = 0; for (const L of LANDMARKS) n += lmStage(L.id); return n; }
+function lmDone() { return LANDMARKS.filter(L => lmStage(L.id) >= 3).length; }
+function lmOpen(L) { return topLevel() >= L.lvl; }
+function lmSpeed() { return (1 + .03 * lmStage('clock')) * (1 + .04 * lmStage('tower')); }
+function lmBulk() { return 1 + .15 * lmStage('station'); }
+function lmQual() { return 1 + .1 * lmStage('opera'); }
+function lmRent() { return 1 + .1 * lmStage('tower'); }
+// what's been put into the stage being built: { cash, goods: {p: n} }
+function lmPart(id) { const R = mainCo(); if (!R.lm) R.lm = {}; return R.lm[id] || (R.lm[id] = { st: 0, cash: 0, goods: {} }); }
+function lmNeed(L) { const st = lmStage(L.id); return st >= 3 ? null : L.stages[st]; }
+function lmPayers() { return allCos().filter(c => allYours(c)); }   // money and goods only from companies that are all yours
+// put in what you can: cash from the company you're in (if it's all yours), goods your own buildings made from every company
+// that's all yours. Returns what went in; the stage finishes once it's all there.
+function lmGive(id) {
+  const L = LANDMARKS.find(x => x.id === id); if (!L) return { err: 'No such landmark' };
+  if (!lmOpen(L)) return { err: `Opens at Level ${L.lvl}` };
+  const need = lmNeed(L); if (!need) return { err: 'It’s finished' };
+  if (!allYours(S)) return { err: `${S.company} isn’t all yours: put money in from a company that is` };
+  const part = lmPart(id); let gave = 0, cash = 0;
+  const c = Math.min(need.cash - part.cash, Math.max(0, S.cash)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; }
+  for (const p in need.goods) for (const co of lmPayers()) {
+    const q = Math.min(need.goods[p] - (part.goods[p] || 0), Math.floor(ownStock(co, p))); if (q <= 0) continue;
+    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); });   // what they were worth still counts toward levels
+    part.goods[p] = (part.goods[p] || 0) + q; gave += q;
+  }
+  if (!gave && !cash) return { err: 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };
+  const done = part.cash >= need.cash - .5 && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p]);
+  if (done) { part.st++; part.cash = 0; part.goods = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
+  return { err: '', gave, cash, done, st: part.st };
+}
+// a taken landmark keeps goods back like a taken order does (ROOT.lm[id].hold)
+function lmHold(p) { let n = 0; for (const L of LANDMARKS) { const part = lmOf()[L.id], need = lmNeed(L); if (part && part.hold && need && need.goods[p]) n += Math.max(0, need.goods[p] - (part.goods[p] || 0)); } return n; }

@@ -29,7 +29,7 @@ function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }); }
-function mgrSpeed(c) { return MGR_SPEED[clamp(mgrOf(c).tr | 0, 0, MGR_SPEED.length - 1)]; }
+function mgrSpeed(c) { return Math.max(mgrFloor(), MGR_SPEED[clamp(mgrOf(c).tr | 0, 0, MGR_SPEED.length - 1)]); }   // v0.23: the Railway
 // do something as another company: every rule in the game works on S
 function withCo(c, fn) {
   if (c === S) return fn();

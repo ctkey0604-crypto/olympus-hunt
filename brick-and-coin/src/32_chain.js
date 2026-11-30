@@ -26,7 +26,7 @@ const SPECS = {
 };
 const SPEC_SPEED = 1.25, SPEC_MARKUP = 1.05, SPEC_RENT = 1.3, SPEC_LEVEL = 3, SPEC_CHANGE = .05;   // a change after the first: 5% of what the company's worth
 
-function bulkMult(p, c = S) { const k = BULK_LEVEL[Math.min(c.level, BULK_LEVEL.length - 1)]; return 1 + (BULK[tierOf(p)] - 1) * k; }
+function bulkMult(p, c = S) { const k = BULK_LEVEL[Math.min(c.level, BULK_LEVEL.length - 1)]; return 1 + (BULK[tierOf(p)] - 1) * k * lmBulk(); }   // v0.23: the Railway and the Grand Station
 function factoryMarkup(c = S) { return c.spec === 'trade' ? SPEC_MARKUP : FACTORY_MARKUP; }
 function specSpeed(p, c = S) { return c.spec && c.spec === PRODUCTS[p].branch ? SPEC_SPEED : 1; }
 function specRent(c = S) { return c.spec === 'property' ? SPEC_RENT : 1; }
@@ -89,7 +89,7 @@ function quality(p, c = S) {
   const key = Math.floor(c.t || 0); let m = QUAL_C.get(c); if (!m || m.k !== key || m.n !== c.lots) { const f = coFlows(c); m = { k: key, n: c.lots, f, memo: {} }; QUAL_C.set(c, m); }
   return qualCalc(p, c, m.f.made, m.f.used, m.memo);
 }
-function qualBonus(p, c = S) { return QUAL_BONUS[tierOf(p)] * quality(p, c); }
+function qualBonus(p, c = S) { return QUAL_BONUS[tierOf(p)] * quality(p, c) * lmQual(); }   // v0.23: the Opera House
 function stars(p, c = S) { return PRODUCTS[p].raw || !QUAL_BONUS[tierOf(p)] ? -1 : Math.round(quality(p, c) * 5); }
 function starTxt(p, c = S) { const n = stars(p, c); return n < 0 ? '' : '★'.repeat(n) + '☆'.repeat(5 - n); }
 

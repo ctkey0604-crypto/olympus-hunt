@@ -52,7 +52,7 @@ function stepCamera(dt) {
   const cx = CAM.vw >= WORLD_W ? CAM.x : clamp(tx, 0, WORLD_W - CAM.vw), cy = CAM.vh >= WORLD_H ? CAM.y : clamp(ty, 0, WORLD_H - CAM.vh);
   if (Math.abs(CAM.x - cx) < .5 && Math.abs(CAM.y - cy) < .5) { CAM.x = cx; CAM.y = cy; CAM.tx = CAM.ty = null; }
 }
-function spotXY(i) { return i >= 100 ? PLOTS[i - 100] : lotXY(i); }
+function spotXY(i) { return i >= 200 ? { x: LANDMARKS[i - 200].x, y: LM_Y } : i >= 100 ? PLOTS[i - 100] : lotXY(i); }
 function hqTier() { return Math.min(5, 1 + Math.round(S.hqLv * 4 / 7)); }   // v0.14: five looks, the last from the 160-slot HQ on
 function drawPlot(P, k, x, y, t) {
   const pr = S.props[k], type = PLOTS[k].t, locked = PROPS[type].lvl > S.level;
@@ -74,6 +74,7 @@ function render(t) {
   ctx.setTransform(1, 0, 0, 1, offX(), offY());
   ctx.drawImage(BG, -TX, -TY);
   const P = Painter(ctx);
+  for (const L of LANDMARKS) if (lmOpen(L)) drawLandmarkSite(P, L, lmStage(L.id), t);   // v0.23: north of town
   const order = []; for (let i = 0; i < LOTS; i++) order.push(i); for (let k = 0; k < PLOTS.length; k++) order.push(100 + k);
   order.sort((a, b) => spotXY(a).y - spotXY(b).y);
   let walkersDrawn = false;
@@ -106,8 +107,8 @@ function render(t) {
   const sel = UI.sel ? UI.sel.i : -1;
   for (const i of [sel, HOVER]) {
     if (i < 0) continue;
-    const { x, y } = spotXY(i), sz = i >= 100 ? PLOT : LOT, c = i === sel ? '#ffd463' : 'rgba(255,212,99,.6)', o = i === sel ? Math.round(Math.sin(t * 6)) : 0;
-    const x0 = x - 2 - o, y0 = y - 2 - o, x1 = x + sz + 1 + o, y1 = y + sz + 1 + o;
+    const { x, y } = spotXY(i), sz = i >= 200 ? LM_W : i >= 100 ? PLOT : LOT, sh = i >= 200 ? LM_H : sz, c = i === sel ? '#ffd463' : 'rgba(255,212,99,.6)', o = i === sel ? Math.round(Math.sin(t * 6)) : 0;
+    const x0 = x - 2 - o, y0 = y - 2 - o, x1 = x + sz + 1 + o, y1 = y + sh + 1 + o;
     for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { P.r(sx > 0 ? cx : cx - 4, cy, 5, 1, c); P.r(cx, sy > 0 ? cy : cy - 4, 1, 5, c); }
   }
   if (TUTLOT >= 0) {   // tutorial: a flashing lot and a bouncing arrow
@@ -188,7 +189,8 @@ LOG.onNews = () => { if (running) renderTicker(); };
 LOG.onToast = (text, kind) => toast(text, kind);
 LOG.onGoal = () => sfx('goal');
 LOG.onLevel = L => {
-  toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200); sfx('level'); drawBackground(L); renderZoneLabels(); UI.sideSig = ''; UI.modalSig = '';
+  toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200); if (LEVEL_PERKS[L]) setTimeout(() => toast(LEVEL_PERKS[L].perk, 'good', 6000), 900);   // v0.23
+  { const lm = LANDMARKS.find(x => x.lvl === L); if (lm) setTimeout(() => toast(`New landmark to build north of town: the ${lm.name}`, 'good', 6000), 2400); } sfx('level'); drawBackground(L); renderZoneLabels(); UI.sideSig = ''; UI.modalSig = '';
   if (L === 4 && running) { const [x, y] = zoneCenter(3); centerOn(TX + x, TY + y, true); }   // Gold Hill is out of sight to the south: go and look
 };
 
@@ -198,6 +200,7 @@ function lotAt(ev) {
   const r = canvas.getBoundingClientRect(), x = (ev.clientX - r.left) / CAM.s - offX(), y = (ev.clientY - r.top) / CAM.s - offY();
   for (let i = 0; i < LOTS; i++) { const p = lotXY(i); if (x >= p.x - 2 && x < p.x + LOT + 2 && y >= p.y - 2 && y < p.y + LOT + 2) return i; }
   for (let k = 0; k < PLOTS.length; k++) { const p = PLOTS[k]; if (x >= p.x - 2 && x < p.x + PLOT + 2 && y >= p.y - 6 && y < p.y + PLOT + 2) return 100 + k; }
+  for (let k = 0; k < LANDMARKS.length; k++) { const L = LANDMARKS[k]; if (lmOpen(L) && x >= L.x - 2 && x < L.x + LM_W + 2 && y >= LM_Y - 2 && y < LM_Y + LM_H + 8) return 200 + k; }   // v0.23
   return -1;
 }
 canvas.addEventListener('pointerdown', e => {
@@ -296,6 +299,10 @@ function act(el) {
     case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies will keep what it needs', 'good'); break;
     case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
     case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'level' : 'sell'); } break; }
+    case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); if (r.done) sfx('level'); } break; }   // v0.23
+    case 'lmgo': { const k = LANDMARKS.findIndex(x => x.id === el.dataset.k); closeModal(); const L = LANDMARKS[k]; centerOn(TX + L.x + LM_W / 2, TY + LM_Y + LM_H / 2, true); setTimeout(() => selectLot(200 + k), 350); return; }
+    case 'borrow': err = borrow(loanRoom() * +el.dataset.v); if (!err) toast('Borrowed: interest is 3% an hour', 'good'); break;
+    case 'repay': err = repay(Infinity); if (!err) toast(loanOf() ? 'Paid back what you could' : 'Loan paid off', 'good'); break;
     case 'ordtutdone': mainCo().ordTut = 1; updateCoach(); saveLocal(); return;
     case 'hq': closeModal(); selectLot(HQ_LOT); return;
     case 'tbfact': {   // v0.09: the top bar's Factories: a factory that's waiting for materials if any, else the HQ
@@ -373,6 +380,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
   if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
+  if (el.dataset.act === 'lmhold') { lmPart(el.dataset.k).hold = el.checked; UI.sideSig = ''; sfx('tap'); saveLocal(); return; }   // v0.23
   if (el.dataset.act === 'autobuy') { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = el.checked; UI.sideSig = ''; sfx('tap'); }
   if (el.dataset.set) { if (el.dataset.set === 'sfx') sfx('tap'); saveSound(); saveLocal(); }
 });

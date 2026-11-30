@@ -144,7 +144,7 @@ function steadyNet(lots = S.lots) {
   const F = marketFlows(S, lots), o = othersFlows(), mk = factoryMarkup(), memo = {}; let v = 0;   // v0.21: after the feed and lines, quality paid
   for (const q in F.net) {
     const net = F.net[q]; if (Math.abs(net) < 1e-12) continue;
-    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) * (1 + QUAL_BONUS[tierOf(q)] * qualCalc(q, S, F.made, F.used, memo)) : net * steadyPrice(q, 0, -net, o[q]) * mk;
+    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) * (1 + QUAL_BONUS[tierOf(q)] * lmQual() * qualCalc(q, S, F.made, F.used, memo)) : net * steadyPrice(q, 0, -net, o[q]) * mk;
   }
   for (const l of lots) if (l && l.b !== 'hq') v -= UPKEEP[tierOf(l.b)] * l.lv / 60;
   return v * 60;
@@ -222,13 +222,13 @@ function keepBuffer(p) {
   let use = 0;
   for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
   const need = use > 0 ? Math.max(20, use * 2) : 0;   // two minutes of what your own factories eat
-  const o = ordHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
+  const o = ordHold(p) + lmHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
   return (autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need) + hold;   // v0.11: or all of it, while the price is low
 }
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p); }   // v0.21 speciality, v0.22 mastery
+function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p) * lvSpeed(c); }   // v0.21 speciality, v0.22 mastery, v0.23 Level 10 and landmarks
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -370,6 +370,7 @@ function manualBuy(p, q) {
 function companyValue() { return withSubs(townValue); }   // v0.19: and what it owns
 function townValue() {
   let nw = S.cash;
+  nw -= loanOf();   // v0.23: what it owes the Bank
   for (const l of S.lots) if (l && l.b !== 'hq') nw += l.spent * .6;
   nw += ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5;
   for (const p in S.inv) nw += S.inv[p] * price(p) * .9;
@@ -380,7 +381,7 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt(); }   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0); }   // v0.23: and what's gone into landmarks counts in full, like research   // v0.19: nor does your own money put in (and what you've taken out still counts)
 // v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
 // company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
 function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
@@ -388,7 +389,7 @@ function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.l
 function playerRank(s = S) { const nw = netWorth(); let r = 1; for (const x of netOthers()) if (x.nw > nw) r++; return r; }
 function checkLevel() {
   const nw = levelValue();   // areas of town open with the whole company (v0.08), investment included (v0.16)
-  while (S.level < MAX_LEVEL && nw >= LEVELS[S.level + 1].nw) {
+  while (S.level < TOP_LEVEL && nw >= LEVELS[S.level + 1].nw) {   // v0.23: players go past Level 4 (simulated companies don't)
     S.level++;
     if (S.level === 2) S.boostLeft = BOOST_FADE;
     pushNews(`${S.company} reaches Level ${S.level}: ${LEVELS[S.level].name} is open!`, 'you');
@@ -439,6 +440,7 @@ function coStep(dt, rate) {
   for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; }
   if (!MANAGED || mgrTick()) stepProduction(dt, AWAY_RATE, AWAY_RATE === 1);   // left idle, the company runs like it does while closed (v0.05)
   stepUpkeep(dt, rate);
+  payInterest(dt);   // v0.23: the Bank
   payRent(dt, RENT_RATE);
   S.divAcc += dt; if (S.divAcc >= 10) { if (AWAY_RATE === 1) payDividends(S.divAcc / 60); pubPayDividends(S.divAcc / 60); S.divAcc = 0; }
   S._sec = (S._sec || 0) + dt;
@@ -473,7 +475,7 @@ function coCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true;   // plain prices: no news, and no crowd (v0.07)
   PROFIT_OFF = true;                                              // v0.11: and none of it counts as this minute's profit
   for (let i = 0; i < stepN; i++) {
-    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payRent(dt);   // v0.17: rent in full
+    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt);   // v0.17: rent in full
     for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; }
     sellSurplus();
   }
@@ -489,7 +491,7 @@ function groupCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
   try {
     for (let i = 0; i < stepN; i++) {
-      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
+      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
       lineStep(dt);
     }
   } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
@@ -548,7 +550,7 @@ function decodeSave(str) { const o = JSON.parse(decodeURIComponent(escape(atob(s
 /* ---------------------------------------------------------------- real estate (the housing index comes from the shared world) */
 function propBase(k) { return PROPS[PLOTS[k].t].price; }
 function propValue(k) { const p = S.props[k]; return propBase(k) * S.house.i * (1 + RENO_VALUE * (p.reno - 1)); }
-function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)) * specRent(); }   // per minute
+function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)) * specRent() * lmRent(); }   // per minute
 function propertyValue() { let v = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) v += propValue(k); return v; }
 function rentPerMin() { let r = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) r += propRent(k); return r; }
 function payRent(dt, rate = 1) { const r = rentPerMin() / 60 * dt * rate; if (r > 0) { S.cash += r; addProfit(r); } }

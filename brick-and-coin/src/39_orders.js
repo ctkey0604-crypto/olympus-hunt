@@ -27,16 +27,13 @@ function mastMade(p) { const R = mainCo(); return (R && R.mast && R.mast[p]) || 
 function mastLevel(p) { return Math.floor(Math.log2(1 + mastMade(p) / MAST_HOUR)); }
 function mastNext(p) { return MAST_HOUR * (Math.pow(2, mastLevel(p) + 1) - 1); }   // building-level minutes for the next level
 function mastSpeed(p) { return 1 + MAST_STEP * mastLevel(p) * mastBoost(); }
-function mastBoost() { return 1; }   // (v0.23 widens it)
 function mastNote(p, out) { if (S.level < MAST_LEVEL) return; const R = mainCo(); if (!R) return; if (!R.mast) R.mast = {}; R.mast[p] = (R.mast[p] || 0) + out / unitsPerMin(p) * mastRate(); }
-function mastRate() { return 1; }    // (v0.23: the Research Lab doubles it)
 
 /* ---------- orders ---------- */
 function ordersOf() { const R = mainCo(); if (!R.orders) R.orders = { list: [], rep: 0, next: 0, done: 0, n: 0 }; return R.orders; }
 function repTier(rep = ordersOf().rep) { let t = 0; for (let i = 0; i < REP_TIERS.length; i++) if (rep >= REP_TIERS[i].rep) t = i; return t; }
 function ordersOpen() { return topLevel() >= ORD_LEVEL; }
 function ordSlots() { return REP_TIERS[repTier()].slots + ordExtraSlots(); }
-function ordExtraSlots() { return 0; }   // (v0.23: the Docks add some)
 // what your companies make a minute of each good (their regular output, all of them)
 function groupMade() { const m = {}; for (const c of allCos()) { const f = coFlows(c); for (const q in f.made) m[q] = (m[q] || 0) + f.made[q] * 60; } return m; }
 function ordRand(o, k) { const x = Math.sin((o + 1) * 9301 + k * 49297) * 233280; return x - Math.floor(x); }   // steady for one order
@@ -49,10 +46,10 @@ function newOrder() {
   for (let k = 0; k < want; k++) {
     const left = pool.filter(p => !items[p]); if (!left.length) break;
     let tot = 0; for (const p of left) tot += w(p); let x = r(10 + k) * tot, pick = left[0]; for (const p of left) { x -= w(p); if (x <= 0) { pick = p; break; } }
-    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (4 + r(20 + k) * 6) * T.size / Math.sqrt(want);
+    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (4 + r(20 + k) * 6) * T.size * ordSize() / Math.sqrt(want);
     items[pick] = Math.max(5, nice(rate * mins));
   }
-  const mult = T.mult[0] + r(3) * (T.mult[1] - T.mult[0]); let worth = 0; for (const p in items) worth += items[p] * PRODUCTS[p].base;
+  const mult = T.mult[0] + r(3) * (T.mult[1] - T.mult[0]) + ordMultUp(); let worth = 0; for (const p in items) worth += items[p] * PRODUCTS[p].base;
   const n = Object.keys(items).length, life = (ORD_LIFE[0] + r(4) * (ORD_LIFE[1] - ORD_LIFE[0])) * Math.sqrt(n) * 60;
   return { id, who: ORD_WHO[Math.floor(r(5) * ORD_WHO.length)], items, got: {}, pay: Math.round(worth * mult), mult: +mult.toFixed(2), rep: n * (1 + repTier()), due: WT + life, life, took: false };
 }

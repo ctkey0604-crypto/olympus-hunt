@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.22';
+const VERSION = 'v0.23';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -765,6 +765,17 @@ const GOALS = [
   { text:'Climb into the top 5 richest players.', reward:20000, done:s => playerRank(s) <= 5 },
   { text:'Become the richest player in Millbrook.', reward:50000, done:s => playerRank(s) === 1 },
   { text:'Found a second company: tap the ▾ at the top left.', reward:50000, done:() => allCos().length >= 2 },   // v0.19 (at the end: saves keep their place)
+  // v0.23: the late game
+  { text:'Deliver 3 orders (O).', reward:100000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
+  { text:'Run a supply line between two of your companies (Your companies).', reward:150000, done:() => lines().length >= 1 },
+  { text:'Grow your company to $5,000,000 to reach the Harbour (Level 5).', reward:250000, done:() => topLevel() >= 5 },
+  { text:'Finish a stage of a landmark: tap the Clock Tower north of town.', reward:500000, done:() => lmStages() >= 1 },
+  { text:'Reach the Railway (Level 6, $25M).', reward:1000000, done:() => topLevel() >= 6 },
+  { text:'Reach Bank Street (Level 7, $100M).', reward:5000000, done:() => topLevel() >= 7 },
+  { text:'Finish a whole landmark.', reward:10000000, done:() => lmDone() >= 1 },
+  { text:'Reach the Research Lab (Level 8, $500M).', reward:25000000, done:() => topLevel() >= 8 },
+  { text:'Reach the Grand Exchange (Level 9, $2.5B).', reward:100000000, done:() => topLevel() >= 9 },
+  { text:'Become the Tycoon of Millbrook (Level 10, $10B).', reward:250000000, done:() => topLevel() >= 10 },
 ];
 
 /* ---------------------------------------------------------------- news events */
@@ -782,6 +793,12 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.23', title: 'Bigger goals', items: [
+    '<b>Six new levels</b> past Gold Hill, each opening something: the <b>Harbour</b> ($5M, export orders), the <b>Railway</b> ($25M, bigger bulk and better managers), <b>Bank Street</b> ($100M, loans), the <b>Research Lab</b> ($500M, faster mastery), the <b>Grand Exchange</b> ($2.5B) and <b>Tycoon Row</b> ($10B).',
+    '<b>Landmarks</b> north of town: the Clock Tower, Grand Station, Opera House, Exhibition Hall and Tycoon Tower. Each is built in three stages from cash and goods your own buildings made, rises in town as you go, and helps all your companies.',
+    '<b>The Bank</b> (Level 7): borrow against your company at 3% an hour.',
+    '<b>Ten new goals</b>, all the way to Tycoon of Millbrook.',
+  ] },
   { v: 'v0.22', title: 'Orders', items: [
     '<b>Orders</b> (O): from Level 2, customers ask for so many of something by a time, and pay 1.3 to 2.2 times the price. Take one and your companies keep what it needs in storage, so a <b>bigger warehouse</b> pays off. Deliver from all your companies at once.',
     'Delivering builds <b>reputation</b>: from local shops up to royal warrants, with bigger orders for more kinds of goods, and up to six at a time. The biggest need goods from more than one town.',

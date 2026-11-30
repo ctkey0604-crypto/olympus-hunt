@@ -63,7 +63,7 @@ const LIVE = {
   rate(i) { const l = S.lots[i]; if (!l) return ''; return rateTxt(cyclesPerMin(l.b, l.lv, lotMult()) * PRODUCTS[l.b].out) + ' ' + PRODUCTS[l.b].name; },
   uses(i) { const l = S.lots[i]; if (!l) return ''; const P = PRODUCTS[l.b]; if (P.raw) return 'no materials'; const c = cyclesPerMin(l.b, l.lv, lotMult()); return Object.keys(P.rec).map(q => rateTxt(c * P.rec[q]) + ' ' + PRODUCTS[q].name).join(', '); },
   lvv: () => money(levelValue(), false),
-  lvbar(_, el) { const L = S.level; if (L >= MAX_LEVEL) { el.style.width = '100%'; return; } const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; el.style.width = clamp((levelValue() - a) / (b - a), 0, 1) * 100 + '%'; },
+  lvbar(_, el) { const L = S.level; if (L >= TOP_LEVEL) { el.style.width = '100%'; return; } const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; el.style.width = clamp((levelValue() - a) / (b - a), 0, 1) * 100 + '%'; },
   nw: () => money(netWorth(), false),
   capt: () => `${capUsed()} / ${capMax()}`, wht: () => `${qty(whUsed())} / ${whMax()}`,
   capbar(_, el) { el.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; el.classList.toggle('over', capUsed() > capMax()); },
@@ -93,6 +93,10 @@ const LIVE = {
   pgain(k) { k = +k; const p = S.props[k]; if (!p.own) return ''; const v = propSellPrice(k) - p.paid; return { text: (v >= 0 ? '+' : '') + money(v, false), cls: v >= 0 ? 'olive' : 'red' }; },
   hchg(w) { const H = S.house; const c = w === '4h' ? changeOf(H.h60, 239) : w === '10m' ? changeOf(H.h10, 59) : changeOf(H.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   revalue: () => money(propertyValue(), false), rerent: () => money(rentPerMin()) + '/min',
+  loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
+  lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; let have = 0; for (const c of lmPayers()) have += ownStock(c, p); return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
+  lmbar(arg, el) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return; el.style.width = clamp((lmPart(id).goods[p] || 0) / need.goods[p], 0, 1) * 100 + '%'; },
+  lmcash: id => { const L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); return need ? `${money(lmPart(id).cash, false)} of ${money(need.cash, false)}` : ''; },
   goalbar(_, el) { el.style.width = '0%'; },
 };
 function updateLive(root) {
@@ -127,8 +131,8 @@ function updateTop() {
   const v = profitPerMin(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
   const nw = netWorth(); $('#nw').textContent = money(nw, false);
   const L = S.level, bar = $('#lvBar');
-  if (L < MAX_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; }
-  else { bar.style.width = '100%'; $('#lvNext').textContent = `Top level: all of Millbrook is open`; }
+  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; }
+  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
   $('#cap').textContent = `${capUsed()} / ${capMax()}`;
   { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on ? (mainCo().orders && mainCo().orders.fresh) || 0 : 0; ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
@@ -148,6 +152,7 @@ function updateTop() {
 function sideView() {
   if (!UI.sel) return homeView();
   const i = UI.sel.i;
+  if (i >= 200) return lmView(i - 200);   // v0.23
   if (i >= 100) return propView(i - 100);
   const l = S.lots[i];
   if (l && l.b === 'hq') return hqView();
@@ -218,7 +223,7 @@ function hqBtns() {
 }
 function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
-  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}`;
+  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
   const whNext = S.whLv < WH_COST.length;
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview('hq', hqTier())}" alt=""><div><h2>${esc(S.company)} HQ</h2><span class="muted">Level ${S.level} · ${LEVELS[S.level].name}</span></div></div>
@@ -229,6 +234,7 @@ function hqView() {
       <p class="muted" style="font-size:13px">Do it all at once: Best pick on every empty lot, or one more level on every building worth it, best first, as far as your cash and room go.</p>
       ${freeLot() >= 0 ? `<button class="btn ghost" type="button" data-act="fillall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Build Best pick on every empty lot</button>` : ''}
       <button class="btn ghost" type="button" data-act="upall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Upgrade all: <span data-live="upall"></span></button></section>
+    ${hqLevelCard()}
     <section class="card"><h3>Storage <span data-live="wht"></span></h3><div class="bar"><i data-live="whbar"></i></div>
       <p class="muted" style="font-size:13px">Goods you keep wait here for your other factories. When it's full, Auto products sell their extra.</p>
       ${whNext ? `<button class="btn ghost" type="button" data-act="whup" data-cost="${whUpgradeCost()}">Bigger warehouse (${WH_CAP[S.whLv + 1]}) · ${money(whUpgradeCost(), false)}</button>` : '<span class="chip gold">Warehouse fully upgraded</span>'}</section>
@@ -297,6 +303,33 @@ function replaceView(i, l) {
     <p class="muted" style="font-size:13px">The new building${all ? 's start' : ' starts'} at level 1. What you spent on ${all ? 'the old ones' : 'this one'} counts ${TRADE_IN * 100}% towards ${all ? 'them' : 'it'}; anything left over comes back at ${TEAR_DOWN * 100}%. “In the long run” is what it adds to your profit once its selling has settled the price.</p>
     ${cards || '<p class="muted">Unlock another product first.</p>'}
     <button class="btn ghost wide" type="button" data-act="repclose">Back</button>` };
+}
+// v0.23: what the next level opens, the Bank, and the landmarks
+function hqLevelCard() {
+  const L = S.level, nx = LEVEL_PERKS[L + 1], bank = S.level >= LOAN_LEVEL, open = LANDMARKS.filter(lmOpen);
+  return `<section class="card"><h3>Level ${L} · ${LEVELS[L].name}</h3>
+    ${L < TOP_LEVEL ? `<p class="muted" style="font-size:13px">Next, <b>Level ${L + 1}: ${LEVELS[L + 1].name}</b> at ${money(LEVELS[L + 1].nw, false)}${nx ? `: ${nx.perk}.` : '.'}</p>` : '<p class="muted" style="font-size:13px">You are the Tycoon of Millbrook.</p>'}
+    ${Object.keys(LEVEL_PERKS).filter(k => +k <= L).map(k => `<p class="tip"><b>${LEVEL_PERKS[k].name}:</b> ${LEVEL_PERKS[k].perk}.</p>`).join('')}</section>
+    ${bank ? `<section class="card"><h3>The Bank</h3><div class="kv"><span>You owe</span><b data-live="loan"></b><span>It will lend</span><b data-live="loanroom"></b></div>
+      <p class="muted" style="font-size:12px">Borrow up to ${LOAN_MAX * 100}% of what ${esc(S.company)} is worth, at 3% an hour, paid by the minute. A loan is a debt in its value, so it never opens a level by itself.</p>
+      <div class="trade"><button class="btn ghost small" type="button" data-act="borrow" data-v=".5">Borrow half of it</button><button class="btn ghost small" type="button" data-act="borrow" data-v="1">Borrow all of it</button>${loanOf() ? '<button class="btn small" type="button" data-act="repay">Pay back</button>' : ''}</div></section>` : ''}
+    ${open.length ? `<section class="card"><h3>Landmarks <span class="muted">${lmStages()} of ${LANDMARKS.length * 3} stages</span></h3>${open.map(x => `<div class="trade"><span style="flex:1"><b>${x.name}</b> <span class="muted">stage ${Math.min(3, lmStage(x.id) + (lmStage(x.id) < 3 ? 1 : 0))} of 3${lmStage(x.id) >= 3 ? ', finished' : ''}</span></span><button class="btn ghost small" type="button" data-act="lmgo" data-k="${x.id}">Show</button></div>`).join('')}</section>` : ''}`;
+}
+function lmView(k) {
+  const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S);
+  const sig = `lm|${k}|${st}|${!!part.hold}|${mine}|${JSON.stringify(part.goods)}|${Math.floor(part.cash)}`;
+  return { sig, html: `
+    <div class="side-head"><img class="px" src="${landmarkSprite(L.id, Math.max(st, need ? 0 : 3)).toDataURL()}" width="78" height="108" alt="" style="flex:none;image-rendering:pixelated"><div><h2>${L.name}</h2>
+      <span class="muted">${st >= 3 ? '<b class="gold">Finished</b>' : `Stage ${st + 1} of 3`} · a landmark of ${esc(mainCo().company)}</span></div></div>
+    <p class="muted" style="font-size:13px">${L.about}</p>
+    ${need ? `<section class="card"><h3>Stage ${st + 1} needs</h3>
+      <div class="kv"><span>Cash</span><b data-live="lmcash:${L.id}"></b></div>
+      ${Object.keys(need.goods).map(p => `<div class="orow">${iconImg(p, 28)}<div class="nm"><b>${qty(need.goods[p])} ${PRODUCTS[p].name}</b><span data-live="lmgoods:${L.id}|${p}" data-base=""></span><div class="bar olive"><i data-live="lmbar:${L.id}|${p}"></i></div></div></div>`).join('')}
+      <p class="muted" style="font-size:12px">Goods your own buildings made, from your companies that are all yours. Cash comes from the company you're in.${mine ? '' : ` ${esc(S.company)} isn’t all yours, so go to one that is.`}</p>
+      <div class="trade"><button class="btn gold" type="button" data-act="lmgive" data-k="${L.id}" ${mine ? '' : `data-cost="0" data-block="${esc(S.company)} isn’t all yours"`}>Put in what you have</button>
+        <label class="check"><input type="checkbox" data-act="lmhold" data-k="${L.id}" ${part.hold ? 'checked' : ''}> Keep goods for it</label></div></section>` : '<span class="chip gold">Finished: it helps all your companies</span>'}
+    <p class="muted" style="font-size:12px">What goes into a landmark counts toward the next level, like research.</p>
+    <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
 function propView(k) {
   const pl = PLOTS[k], P = PROPS[pl.t], pr = S.props[k], locked = P.lvl > S.level, conf = UI.confirm === 'psell' + k;
@@ -477,7 +510,7 @@ const MODAL = {
     const all = netOthers().concat([you]);
     all.sort((a, b) => b.nw - a.nw);
     const at = all.findIndex(x => x.you), show = all.map((x, k) => ({ x, k })).filter(({ k }) => k < 10 || Math.abs(k - at) <= 2);
-    const lvl = nw => { let L = 1; while (L < MAX_LEVEL && nw >= LEVELS[L + 1].nw) L++; return L; };
+    const lvl = nw => { let L = 1; while (L < TOP_LEVEL && nw >= LEVELS[L + 1].nw) L++; return L; };
     let last = -1;
     const rows = show.map(({ x, k }) => {
       const gap = k > last + 1 ? '<div class="lb-gap">···</div>' : ''; last = k;
@@ -619,6 +652,10 @@ const HELP = [
     'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies keep what it needs; deliver from all of them at once. Only goods your own buildings made count.',
     'Delivering builds <b>reputation</b>: bigger customers, bigger orders, more kinds of goods at once. Letting a taken order run out costs some.',
     'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
+  { art: () => icoArt('trophy'), t: 'Past Gold Hill', p: [
+    'Your company keeps growing past Gold Hill: <b>six more levels</b>, up to the Tycoon of Millbrook at $10B. Each one opens something new (your HQ lists them).',
+    '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
+    'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
     'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',
