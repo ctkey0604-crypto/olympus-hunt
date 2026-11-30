@@ -57,6 +57,8 @@ function setCoachHi(target) {
 // v0.18: once, when the company can go public: where to find it (the screen itself explains it). S.pubTut is 1 once seen
 function pubTutActive() { return !!S && !tutActive() && S.level >= PUB_LEVEL && !listedCo() && !mainCo().pubTut && S === mainCo() && companyValue() >= LEVELS[PUB_LEVEL].nw; }
 // v0.21: once, at Level 3 (after the other Level 3 notes): bulk, supply lines, quality and specialities
+// v0.22: once, when the first orders come in
+function ordTutActive() { return !!S && !tutActive() && S === mainCo() && ordersOpen() && !mainCo().ordTut && !!mainCo().orders && mainCo().orders.list.length > 0 && !pubTutActive() && !grpTutActive(); }
 function chainTutActive() { return !!S && !tutActive() && !pubTutActive() && !grpTutActive() && S === mainCo() && S.level >= SPEC_LEVEL && !mainCo().chainTut; }
 function grpTutActive() { return !!S && !tutActive() && !pubTutActive() && (allCos().length > 1 ? S !== mainCo() && (mainCo().grpTut || 0) < 2 : !nextSlotWhy() && !mainCo().grpTut); }
 function updateCoach() {
@@ -73,6 +75,12 @@ function updateCoach() {
     if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> carries on under a manager. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(two ? '#cobar' : '.tb-co'); return;
+  }
+  if (ordTutActive()) {
+    if (UI.modal === 'orders') { mainCo().ordTut = 1; saveLocal(); return updateCoach(); }
+    if (el.dataset.sig !== 'ord') { el.dataset.sig = 'ord'; el.innerHTML = '<p class="c-txt">Customers are sending <b>orders</b>: big ones, for well over the price. Open <b>Orders</b> to take one.</p><div class="c-row"><span class="c-step">New at Level 2</span><button type="button" class="btn small gold" data-act="ordtutdone">Got it</button></div>'; }
+    if (el.hidden) { el.hidden = false; renderGoalPill(); }
+    TUTLOT = -1; setCoachHi('#nav [data-act=orders]'); return;
   }
   if (chainTutActive()) {
     if (el.dataset.sig !== 'chain') { el.dataset.sig = 'chain'; el.innerHTML = '<p class="c-txt">From Level 3, what your buildings make <b>for your own factories</b> comes out <b>in bulk</b>, and goods made from your own goods all the way down sell for more (<b>★</b>). Pick a <b>speciality</b> under your company’s name.</p><div class="c-row"><span class="c-step">New at Level 3</span><button type="button" class="btn small gold" data-act="chaintutdone">Got it</button></div>'; }

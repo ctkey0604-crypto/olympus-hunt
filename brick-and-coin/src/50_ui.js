@@ -131,6 +131,7 @@ function updateTop() {
   else { bar.style.width = '100%'; $('#lvNext').textContent = `Top level: all of Millbrook is open`; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
   $('#cap').textContent = `${capUsed()} / ${capMax()}`;
+  { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on ? (mainCo().orders && mainCo().orders.fresh) || 0 : 0; ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
   const cb = $('#capBar'); cb.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; cb.classList.toggle('over', capUsed() > capMax());
   // v0.09: say what needs doing: over the limit, factories waiting for materials, or an HQ that's full
   const waiting = S.lots.filter(l => l && l.b !== 'hq' && l.stall && l.stall !== 'storage full').length, note = $('#capNote');
@@ -263,6 +264,7 @@ function bldView(i, l) {
       <span>${P.name} sells for</span><b data-live="price:${l.b}"></b>
       ${stars(l.b) >= 0 ? `<span>Quality</span><b class="gold" data-live="qual:${l.b}"></b>` : ''}
       ${consumersOf(l.b).length ? `<span>For your factories</span><b data-live="feed:${l.b}"></b>` : ''}
+      <span>Mastery</span><b data-live="mast:${l.b}"></b>
       <span>In storage</span><b data-live="inv:${l.b}"></b></div>
       <div style="font-size:13px">${recipeHTML(l.b, true)}</div></section>
     <section class="card"><h3>Output</h3>${flowSeg(l.b)}
@@ -569,7 +571,7 @@ function renderTicker() {   // the world's headlines and the company's own news,
 }
 function renderNav() {
   const b = (act, icon, label, short, key) => `<button class="btn ghost" type="button" data-act="${act}" aria-label="${label}" title="${label}">${iconImg(icon, 36)}<span class="lg">${label}</span><span class="sm">${short}</span> <kbd>${key}</kbd></button>`;
-  $('#nav').innerHTML = b('prod', 'gear', 'Production', 'Produce', 'P') + b('market', 'crate', 'Market', 'Market', 'M') + b('stocks', 'bars', 'Invest', 'Invest', 'S') + b('board', 'trophy', 'Leaderboard', 'Ranks', 'L') + b('hq', 'house', 'HQ', 'HQ', 'H');
+  $('#nav').innerHTML = b('prod', 'gear', 'Production', 'Produce', 'P') + b('market', 'crate', 'Market', 'Market', 'M') + b('stocks', 'bars', 'Invest', 'Invest', 'S') + b('orders', 'hamper', 'Orders', 'Orders', 'O') + b('board', 'trophy', 'Leaderboard', 'Ranks', 'L') + b('hq', 'house', 'HQ', 'HQ', 'H');
   $('#coinIcon').innerHTML = iconImg('coin', 36, 'Cash');
   $('#fullIcon').innerHTML = iconImg('full', 27);
   renderSoundBtn();
@@ -613,6 +615,10 @@ const HELP = [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
     'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
     'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
+  { art: () => icoArt('hamper'), t: 'Orders and mastery', p: [
+    'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies keep what it needs; deliver from all of them at once. Only goods your own buildings made count.',
+    'Delivering builds <b>reputation</b>: bigger customers, bigger orders, more kinds of goods at once. Letting a taken order run out costs some.',
+    'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
     'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',

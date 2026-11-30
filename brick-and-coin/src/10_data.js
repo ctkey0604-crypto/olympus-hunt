@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.21';
+const VERSION = 'v0.22';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -782,6 +782,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.22', title: 'Orders', items: [
+    '<b>Orders</b> (O): from Level 2, customers ask for so many of something by a time, and pay 1.3 to 2.2 times the price. Take one and your companies keep what it needs in storage, so a <b>bigger warehouse</b> pays off. Deliver from all your companies at once.',
+    'Delivering builds <b>reputation</b>: from local shops up to royal warrants, with bigger orders for more kinds of goods, and up to six at a time. The biggest need goods from more than one town.',
+    '<b>Mastery</b>: from Level 3, every good you make builds mastery. Each level makes its buildings 2% faster in all your companies, and there is no top.',
+  ] },
   { v: 'v0.21', title: 'Working together', items: [
     '<b>Bulk for your own factories</b>: from Level 3, what a building makes for your own factories comes out in bulk (up to 30 times as much for raw goods, 20 for planks, flour and charcoal, 10 for Level 2 goods, 5 for Level 3). A few feeders now supply a whole row of factories. What you sell is made as before.',
     '<b>Supply lines</b> (Your companies): send a good from one of your companies to another, free, as fast as its factories use it. Each line shows what’s moving and what’s short.',

@@ -123,6 +123,9 @@ p{margin:0}
 #ticker .tk-old{color:var(--bone-mute);overflow:hidden;text-overflow:ellipsis}
 #nav{display:flex;flex-wrap:wrap;gap:8px}
 #nav .btn img{margin:-6px 0}
+#nav .btn{position:relative}#nav .btn.dim{opacity:.55}#nav .badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--pink);color:#fff;font:700 11px/18px var(--font-ui);font-style:normal;text-align:center;box-shadow:0 0 0 2px #000}
+.orow{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center}.orow .nm{display:flex;flex-direction:column;gap:2px;min-width:0}.orow .nm span{font-size:12px}
+.card.ord.took{box-shadow:inset 0 0 0 2px var(--gold)}
 
 /* side panel */
 .card{background:var(--glaze);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -328,7 +331,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   #bottom{gap:6px;padding-top:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
   #ticker{flex-basis:100%;font-size:12px}
   #ticker .chip{font-size:10px;padding:3px 4px}
-  #nav{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  #nav{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
   #nav .btn{flex-direction:column;gap:2px;padding:4px 2px 6px;font-size:11px;min-height:0}
   #nav .btn img{margin:0;width:30px;height:30px}
   #nav kbd,#nav .lg{display:none}

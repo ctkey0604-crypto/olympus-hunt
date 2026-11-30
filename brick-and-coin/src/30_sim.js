@@ -222,12 +222,13 @@ function keepBuffer(p) {
   let use = 0;
   for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
   const need = use > 0 ? Math.max(20, use * 2) : 0;   // two minutes of what your own factories eat
-  return autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need;   // v0.11: or all of it, while the price is low
+  const o = ordHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
+  return (autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need) + hold;   // v0.11: or all of it, while the price is low
 }
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return specSpeed(p, c); }
+function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p); }   // v0.21 speciality, v0.22 mastery
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -265,6 +266,7 @@ function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // li
       if (flowOf(l.b) === 'keep' && sell > 1e-9) { l.prog = 1; l.stall = 'storage full'; continue; }
       if (keep > 0) { S.inv[l.b] = have + keep; qinvAdd(l.b, keep); }
       let rev = 0; if (sell > 1e-9) rev = sellGoods(l.b, sell, true, sell);
+      mastNote(l.b, P.out);   // v0.22
       if (LOG.onPop && live && !MANAGED) LOG.onPop(i, l.b, rev);
       l.running = false; l.prog = 0; l.stall = '';
     }
@@ -428,7 +430,9 @@ function step(dt) {
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
+  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) ordersTick(); }                           // v0.22: the orders board
 }
+let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
 function coStep(dt, rate) {
   S.t += dt;

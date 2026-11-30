@@ -584,10 +584,11 @@ let URL;
   const put = await page.evaluate(() => { running = false; const a = netWorth(), l = levelValue(); const e = [takeMoney(S, 20000), putMoney(S, 5000), putMoney(S, 1e9), takeMoney(S, -5), takeMoney(S, NaN)]; return { e: e.join('|'), nw: netWorth() - a, lv: levelValue() - l, w: wallet() }; });
   check(Math.abs(put.nw) < .01 && Math.abs(put.lv) < .01 && put.w === 0, 'your own money goes in and out without changing your net worth or the next level');
   const speed = await page.evaluate(() => {   // a manager trained to 90% keeps 90% of the pace, less a tenth of the profit
-    const c = S; goCo(ROOT); const run = (min, tr) => { c.mgr = { tr, order: 'hold', paid: 0, t: 0 }; WT = 1e6; worldReset(); for (const k in CROWD_OWN) delete CROWD_OWN[k];
+    const c = S; goCo(ROOT); const run = (min, tr) => { c.mgr = { tr, order: 'hold', paid: 0, t: 0 }; ROOT.mast = {}; WT = 1e6; worldReset(); for (const k in CROWD_OWN) delete CROWD_OWN[k];
       withCo(c, () => { S.level = 3; S.hqLv = 4; S.inv = {}; S.flow = { ore: 'sell' }; S.lots = S.lots.map(l => l && l.b === 'hq' ? l : null); let n = 0; for (let i = 0; i < LOTS && n < 10; i++) if (lotUnlocked(i) && !S.lots[i]) { S.lots[i] = { b: 'ore', lv: 3, prog: 0, running: false, stall: '', autoBuy: false, spent: 250 }; n++; } for (const q of PIDS) Object.assign(S.market[q], { sat: 0, bp: 0, hold: false }); S.prof.fill(0); });
       const x = c.cash; for (let k = 0; k < min * 300; k++) step(.2); return (c.cash - x) / min; };
-    const full = run(6, 3), part = run(6, 2); return part / full; });
+    const note = mastNote; mastNote = () => {};   // v0.22: mastery would speed up the faster run more: this checks the manager alone
+    try { const full = run(6, 3), part = run(6, 2); return part / full; } finally { mastNote = note; } });
   check(Math.abs(speed - .9) < .03, `a manager trained to 90% makes ${Math.round(speed * 100)}% of one at full speed`);
   const kept = await page.evaluate(() => { goCo(allCos()[1]); const was = serialize(); adopt(JSON.parse(was)); return { here: S.company, first: ROOT.company, n: allCos().length, top: JSON.parse(was).company, same: Math.abs(netWorth() - (adopt(JSON.parse(was)), netWorth())) < .01 }; });
   check(kept.here === 'Second Co' && kept.first === 'First Co' && kept.top === 'First Co' && kept.n === 2 && kept.same, 'a save keeps both, with the first one on top');
