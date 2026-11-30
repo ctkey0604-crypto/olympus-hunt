@@ -1,4 +1,4 @@
-# Brick & Coin: next session — managers worth hiring, and a finished-feeling game
+# Brick & Coin: next session — managers worth hiring, buyouts, and a finished-feeling game
 
 Written 30 Nov 2026, when **v0.28** went live at brickncoin.com. Read this whole file before changing anything. It's
 self-contained; `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works, and its "The late
@@ -30,8 +30,13 @@ So:
    as well as the best player (they use the same long-run profit model as Best pick), for a flat 10% of profit.
 2. **Make the game feel finished**: find the rough edges a player hits (play it, on a phone size too) and fix them.
 
+3. **Buyouts: buying other companies outright** (he asked, 30 Nov: *"I want there to be a system where you can buy out
+   other people's companies, I don't see it so far in my gameplay"*). See §3b. Design it together with managers: a company
+   you buy needs running.
+
 **Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
-costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks.
+costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then
+the same for buyouts.
 
 ## 3. How managers work now (v0.28) — the code to change
 
@@ -67,6 +72,31 @@ Keep it readable on a phone: one card per company, one or two decisions.
 - Old saves must load and keep working (`adopt()`, `adoptCo()` in `30_sim.js`; fixtures in `test/fixtures/`).
 - The first 15 minutes don't change: the playtest bot reaches Level 2 at about minute 14 (prices depend on the real clock,
   so compare versions run at the same moment: `--bot-only --page`).
+
+## 3b. Buyouts (not built yet)
+
+**What exists:** in Invest → Players you can buy *shares* of a real player's company once its owner has taken it public
+(`55_pub.js`, server routes `/api/shares`, `/api/tender`, `/api/tender/sell`), and an owner can offer to buy back shares
+from the players who hold them. There is no way to take a whole company over. It was designed on 23 Nov as steps 3 and 4 of
+a companies plan (simulated companies to buy; player offers and takeovers) and never built.
+
+**Two kinds of target:**
+1. **Simulated companies** (`35_world.js`, "simulated companies (v0.07)", `simOf`, `simLevel`): the made-up tycoons in the
+   shared world's news (e.g. Ashford Timber, Granger Farms). They're always there, which matters because there are few
+   real players yet, so build this first. It can be client-only: pay its value plus a premium and it becomes one of your
+   companies (the 5-company limit, `GRP_MAX`, applies), with a town and products to match what it made. **Watch the shared
+   world:** every player computes the same simulated companies from the clock, so you can't remove one for everybody without
+   the server. Decide how a bought one shows up (e.g. it carries on in others' news, and in yours it's marked as yours).
+   Price it from the world's own numbers for that company, so nobody gets one cheap by timing a slump.
+2. **Real players' companies:** needs new server routes and database columns in `server/index.js` (an offer, the owner's
+   accept or refuse, handing over control and its save), so **ask him before touching the server or the live database**,
+   and test with `server_check.js` and `online_check.js` against a local `wrangler dev`. Fairness rules he cared about:
+   nobody loses their last company; a hostile takeover only of a company that sold enough shares that it can be outvoted
+   (or only with the owner's yes); the owner is paid fairly; no money loop that lets two friends pump each other.
+
+**Rules that must still hold:** a bought company's price is real money leaving you (no free value); it doesn't open a level
+or lift a share price by itself (as with money moved between companies); a public company buying one uses its own money and
+owns it (`famOf`, `subOf`), so outside shareholders never pay for something that only helps your other companies.
 
 ## 4. Where the game is (v0.19 → v0.28, all live)
 
