@@ -49,6 +49,21 @@ function borrow(amt) {
 function repay(amt) { amt = Math.min(amt, loanOf(), Math.max(0, S.cash)); if (!(amt >= 1)) return loanOf() ? 'Not enough cash' : 'You owe nothing'; S.loan = loanOf() - amt; S.cash -= amt; if (S.loan < 1) delete S.loan; return ''; }
 function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOAN_RATE * dt / 60; S.cash -= i; addProfit(-i); }
 
+/* ---------- investors pay in parts (v0.24) ----------
+   Selling 90% of a company used to drop about five times its worth into its cash at once, and a fresh Level 3 company could
+   buy a whole finished town the same minute. Now a quarter comes at once; the rest is held for the company (S.ipoHeld) and
+   comes through as it earns: each $1 of profit brings IPO_UNLOCK dollars more, and at least IPO_DRIP of what's left a minute.
+   Held money is the company's, so it counts in its value and share price exactly as before; the server's numbers don't change. */
+const IPO_NOW = .25, IPO_UNLOCK = 2, IPO_DRIP = .0025;
+function ipoPay(v) { if (!(v > 0)) return; S.cash += v * IPO_NOW; S.ipoHeld = (S.ipoHeld || 0) + v * (1 - IPO_NOW); }
+function ipoHeld(c = S) { return Math.max(0, c.ipoHeld || 0); }
+function ipoRelease(dt) {   // each second, from coStep: this second's profit, and the drip
+  const H = ipoHeld(); if (!H) return;
+  if (!S.pub) { S.cash += H; S.ipoHeld = 0; return; }   // private again: it's all the company's to use
+  const earned = Math.max(0, S.prof[S.profI] || 0), r = Math.min(H, earned * IPO_UNLOCK + H * IPO_DRIP * dt / 60);
+  S.cash += r; S.ipoHeld = H - r; if (S.ipoHeld < 1) { S.cash += S.ipoHeld; S.ipoHeld = 0; }
+}
+
 /* ---------- landmarks ---------- */
 const LANDMARKS = [
   { id: 'clock',   name: 'Clock Tower',      lvl: 4, x: 214, about: 'Millbrook keeps time by it. Every building in all your companies runs 3% faster for each stage.',

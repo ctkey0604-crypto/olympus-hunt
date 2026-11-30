@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+/* Brick & Coin v0.23 Levels 5 to 10, the Bank and landmarks: the shared world still stops at 4, perks, loans never open a level,
+   landmark stages, bought goods and public companies kept out, saves, the map and the panels.
+
+     python3 brick-and-coin/build.py && node brick-and-coin/test/levels_check.js [page]
+
+   It plays the built page in a headless browser. Screenshots, if any, go to test/out/. */
+const PAGE = require('path').resolve(process.argv[2] || require('path').join(__dirname, '..', 'public', 'index.html')), OUT = require('path').join(__dirname, 'out'); require('fs').mkdirSync(OUT, { recursive: true });
+const { chromium } = require('playwright'); const path = require('path');
+let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') + m); if (!c) fails++; };
+const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursive: true });
+(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1280, height: 800 } }); p.on('pageerror', e => { console.log('PAGEERROR', e.message); fails++; });
+  await p.goto(require('url').pathToFileURL(PAGE).href + '?nosplash'); await p.waitForSelector('#start .title');
+  const r = await p.evaluate(() => { const o = {}; running = false; WT = 1e6; worldReset();
+    newGame('Tycoon Co', 'wood'); S.tut = TUT_DONE; S.goal = GOALS.length; S.level = 4; S.cash = 3e6;
+    o.simStill4 = MAX_LEVEL === 4 && simLevel(1e12) === 4;
+    // levels past 4 open with the company's value
+    S.cash = 6e6; checkLevel(); o.l5 = S.level; S.cash = 2e8; checkLevel(); o.l7 = S.level;
+    o.perks = [ordExtraSlots(), ordSize(), mgrFloor(), crowdOwnShare(), +mastBoost().toFixed(1)];
+    // the Bank: borrowing doesn't move value or levels; interest costs
+    const v0 = townValue(), lv0 = levelValue(), room = loanRoom(); o.borrowErr = borrow(room); o.owe = Math.round(loanOf());
+    o.borrowNeutral = Math.abs(townValue() - v0) < 1 && Math.abs(levelValue() - lv0) < 1; o.cappedAt30 = Math.abs(room - .3 * v0) < 1;
+    const c0 = S.cash; payInterest(60); o.interestMin = Math.round(c0 - S.cash); o.expect = Math.round(o.owe * LOAN_RATE);
+    o.again = borrow(1e6); repay(Infinity); o.paidOff = !loanOf();
+    // landmarks: the Clock Tower
+    const L = LANDMARKS[0], need = L.stages[0]; o.open = lmOpen(L);
+    S.inv = {}; S.qinv = {}; S.whLv = WH_COST.length;
+    for (const q in need.goods) { S.inv[q] = need.goods[q]; S.qinv[q] = need.goods[q]; }
+    S.cash = 2e6; const sp0 = bldSpeed('wood'), lvv = levelValue();
+    o.give = lmGive('clock'); o.stage = lmStage('clock'); o.speedUp = +(bldSpeed('wood') / sp0).toFixed(3); o.lvKeeps = Math.abs(levelValue() - lvv) < 50; o.lvDiff = Math.round(levelValue() - lvv);
+    // bought goods don't count
+    S.inv.sofa = 150; S.qinv.sofa = 0; S.cash = 1e5; const g2 = lmGive('clock'); o.boughtGoods = (lmPart('clock').goods.sofa || 0) === 0;
+    // a public company can't pay for one
+    S.cash = 5e6; foundCo('Second Co', 'wood', 1e6); const pubCo = allCos()[1]; pubCo.pub = { ticker: 'SC', own: 50000, total: 100000 }; goCo(pubCo); o.pubRefused = lmGive('clock').err; goCo(ROOT); pubCo.pub = null;
+    // save and load
+    const sv = JSON.parse(serialize()); adopt(sv); o.saved = lmStage('clock') === 1 && ROOT.level === 7;
+    // ten levels' worth of goals, at the end
+    o.goals = GOALS.length; o.lastGoal = GOALS[GOALS.length - 1].text;
+    return o; });
+  console.log(JSON.stringify(r));
+  ok(r.simStill4, 'the shared world (simulated companies) still stops at Level 4');
+  ok(r.l5 === 5 && r.l7 === 7, `levels go past Gold Hill ($6M → ${r.l5}, $200M → ${r.l7})`);
+  ok(r.perks.join() === '1,1.5,0.9,1,1', `the Harbour and Railway perks apply (${r.perks})`);
+  ok(r.borrowErr === '' && r.cappedAt30 && r.borrowNeutral, `the Bank lends 30% of what it's worth (${r.owe}), and borrowing doesn't change value or levels`);
+  ok(Math.abs(r.interestMin - r.expect) <= 1, `interest is 3% an hour, by the minute (${r.interestMin}/min)`);
+  ok(/won’t lend/.test(r.again) && r.paidOff, 'no lending past 30%, and a loan can be paid off');
+  ok(r.open && r.give.done && r.stage === 1, 'a landmark stage finishes with its cash and goods');
+  ok(Math.abs(r.speedUp - 1.03) < .001 && r.lvKeeps, `the Clock Tower's first stage makes every building 3% faster (${r.speedUp}), and what went in still counts toward levels`);
+  ok(r.boughtGoods, 'bought goods can’t go into a landmark');
+  ok(/isn’t all yours/.test(r.pubRefused || ''), 'a public company can’t pay for one');
+  ok(r.saved, 'landmarks and levels past 4 are saved');
+  // the map: landmarks north of town
+  await p.evaluate(() => { const L = LANDMARKS; ROOT.level = 9; for (const x of L) lmPart(x.id); lmPart('clock').st = 3; lmPart('station').st = 2; lmPart('opera').st = 1; lmPart('hall').st = 0; lmPart('tower').st = 3; S = ROOT; for (const c of allCos()) if (c !== S) closeCo(c); begin(true); });
+  await p.waitForTimeout(800);
+  await p.evaluate(() => { centerOn(TX + 240, TY - 60); CAM.s = Math.max(CAM.s, 2); resize && resize(); centerOn(TX + 240, TY - 60); });
+  await p.waitForTimeout(500); await p.screenshot({ path: path.join(dir, 'shot_landmarks.png') });
+  await p.evaluate(() => selectLot(201)); await p.waitForTimeout(500); await p.screenshot({ path: path.join(dir, 'shot_landmark_panel.png') });
+  ok(await p.$('[data-act=lmgive]') !== null, 'tapping a landmark opens its panel');
+  await p.evaluate(() => selectLot(HQ_LOT)); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => /Grand Exchange/.test($('#side').textContent) && /The Bank/.test($('#side').textContent)), 'the HQ lists the level perks and the Bank');
+  console.log(fails ? `\n${fails} failed` : '\nAll good.'); await b.close(); process.exit(fails ? 1 : 0);
+})().catch(e => { console.log('STOPPED', e.message.slice(0, 800)); process.exit(1); });

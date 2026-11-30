@@ -658,7 +658,7 @@ const HELP = [
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
-    'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',
+    'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out. Investors pay <b>a quarter at once</b> and the rest as your company earns.',
     'You always run it. The leaderboard counts <b>your part</b> of the company, and investors’ money doesn’t count toward the next level.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
     'Buy <b>other players’ shares</b> in Invest → Players. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',

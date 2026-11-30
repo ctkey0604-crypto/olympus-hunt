@@ -371,6 +371,7 @@ function companyValue() { return withSubs(townValue); }   // v0.19: and what it 
 function townValue() {
   let nw = S.cash;
   nw -= loanOf();   // v0.23: what it owes the Bank
+  nw += ipoHeld();  // v0.24: investors' money still to come through
   for (const l of S.lots) if (l && l.b !== 'hq') nw += l.spent * .6;
   nw += ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5;
   for (const p in S.inv) nw += S.inv[p] * price(p) * .9;
@@ -457,6 +458,7 @@ function coStep(dt, rate) {
       S.profLong = profitLong() + (now - profitLong()) * (1 - Math.exp(-1 / PROF_LONG));
     }
     if (MANAGED) mgrSecond();
+    ipoRelease(1);   // v0.24: investors' money comes through as the company earns
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
     checkLevel(); checkGoals();
   }

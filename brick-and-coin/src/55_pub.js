@@ -170,20 +170,20 @@ async function pubGoPublic() {
   if (!NET.lastSave) await netSync(true);   // the server needs the company before it can list it
   const d = await netCall('/ipo', { f: o.f / 100, m: o.m / 100, div: o.d / 100, ticker: t, company: S.company, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });
   NET.pubAt = Date.now();
-  S.cash += d.raised; S.pub = { ...d.mine, paid: 0 }; S.pubTut = 1;
+  S.pub = { ...d.mine, paid: 0 }; ipoPay(d.raised); S.pubTut = 1;   // v0.24: a quarter now, the rest as it earns
   const sold = Math.round((1 - ownFrac()) * 1000) / 10;
   pushNews(`${S.company} goes public as ${d.ticker}: ${sold}% sold to investors for ${money(d.raised, false)}`, 'up');
   saveLocal(); netSaveNow();
-  return `${S.company} is public as ${d.ticker}! ${sold}% sold, +${money(d.raised, false)}`;
+  return `${S.company} is public as ${d.ticker}! ${sold}% sold: +${money(d.raised * IPO_NOW, false)} now, ${money(d.raised * (1 - IPO_NOW), false)} more as you earn`;
 }
 async function pubFloat(target) {
   const q = floatQuote(target); if (!q) throw new Error(`${S.company} isn’t public`);
   if (q.cash < 0 && S.cash < -q.cash) throw new Error(`Not enough cash: buying back costs about ${money(-q.cash, false)}`);
   const d = await netCall('/float', { f: target, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });
   NET.pubAt = Date.now();
-  S.cash += d.cash + (d.refund || 0); const paid = S.pub.paid || 0; S.pub = d.mine ? { ...d.mine, paid } : null; UI.flt = null;
+  if (d.cash > 0) { ipoPay(d.cash); S.cash += d.refund || 0; } else S.cash += d.cash + (d.refund || 0); const paid = S.pub.paid || 0; S.pub = d.mine ? { ...d.mine, paid } : null; UI.flt = null;   // v0.24
   saveLocal(); netSaveNow();
-  return d.cash >= 0 ? `Sold new shares: +${money(d.cash, false)}` : d.mine ? `Bought shares back for ${money(-d.cash, false)}` : `${S.company} is private again`;
+  return d.cash >= 0 ? `Sold new shares: +${money(d.cash * IPO_NOW, false)} now, ${money(d.cash * (1 - IPO_NOW), false)} as you earn` : d.mine ? `Bought shares back for ${money(-d.cash, false)}` : `${S.company} is private again`;
 }
 // v0.18: the dividend, and offers to buy shares from the players who hold them
 async function pubDividend(rate) {
@@ -261,7 +261,8 @@ Object.assign(LIVE, {
   mytrend: () => trendTxt(growthAll()), pubtrend: t => { const L = pubListing(t); return L ? trendTxt(L.growth) : '—'; },
   myprem() { const L = pubMineL(); if (!L) return '—'; const v = pubPrice(L) * L.total / Math.max(1, companyValue()) - 1; return (v >= 0 ? '+' : '−') + Math.round(Math.abs(v) * 100) + '%'; },
   ipoval: () => money(ipoQuote().fair, false),
-  iporaise: () => '+' + money(ipoQuote().raised, false),
+  iporaise: () => { const r = ipoQuote().raised; return `+${money(r, false)}: ${money(r * IPO_NOW, false)} now, the rest as you earn`; },
+  ipoheld: () => money(ipoHeld(), false),   // v0.24
   iponw: () => money(ipoQuote().nwAfter, false),
   // v0.18: the Go public screen's sliders, and what they come to
   ipof: () => ipoPick().f + '%', ipom: () => { const m = ipoPick().m - 100; return m === 0 ? 'at what they think it’s worth' : Math.abs(m) + '% ' + (m < 0 ? 'under' : 'over'); }, ipod: () => ipoPick().d + '% of profit',
@@ -347,7 +348,8 @@ function pubMineView(tabs) {
     <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(S.company)}</h2><span class="muted">public as <b>${t}</b> since ${new Date(S.pub.listed).toLocaleDateString()}</span></div>
       <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="mypx"></b><br><span class="muted" style="font-size:12px">a share</span></div></div>
     <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Market value', '', 'mycap')}${pubStat('Market vs company', '', 'myprem')}${pubStat('Profit trend', '', 'mytrend')}
-      ${pubStat('You own', Math.round(ownFrac() * 1000) / 10 + '%')}${pubStat('Your net worth', '', 'mynw')}${pubStat('Dividends paid', money(S.pub.paid || 0, false))}</div>
+      ${pubStat('You own', Math.round(ownFrac() * 1000) / 10 + '%')}${pubStat('Your net worth', '', 'mynw')}${pubStat('Dividends paid', money(S.pub.paid || 0, false))}${ipoHeld() >= 1 ? pubStat('Investors’ money still to come', '', 'ipoheld') : ''}</div>
+    ${ipoHeld() >= 1 ? `<p class="muted" style="font-size:12px;margin:0">Investors pay in parts: a quarter when they buy, the rest as ${esc(S.company)} earns. Each $1 of profit brings $${IPO_UNLOCK} more, and at least ${IPO_DRIP * 100}% of what’s left comes every minute. It counts in the company’s value all along.</p>` : ''}
     <p class="muted" style="font-size:12px;margin:8px 0 12px">A share is priced at the company value plus up to ${PUB_PREMIUM} minutes of steady profit (more while profit climbs and for a higher dividend; at most ${PUB_PREM_CAP * 100}% more), split over all ${qty(S.pub.total)} shares (you hold ${qty(S.pub.own)}), then moved by the market’s mood and players’ trading. Your net worth, and the leaderboard, count your ${Math.round(ownFrac() * 1000) / 10}% of the company value. You run the company however much you sell.</p>
     <section class="card"><h3>Shares outside</h3><p class="muted" style="font-size:13px">Outside shareholders own ${Math.round(out * 1000) / 10}%: Millbrook’s investors, and players (${qty(held)} shares, ${L.holders || 0} player${(L.holders || 0) === 1 ? '' : 's'}). Slide up to sell new shares (5% fee, once an hour), down to buy back from investors (players keep theirs).</p>
       ${slide('flt', 'Owned by others', 'fltv', 0, PUB_MAX * 100, 1, fltPick())}

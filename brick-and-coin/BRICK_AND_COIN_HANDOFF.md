@@ -1,6 +1,6 @@
 # Brick & Coin: how to keep building it
 
-An Inspirapixel business tycoon, currently **v0.08 (test version)**, made for **brickncoin.com**. You run a company in the pixel town of Millbrook: build producers on lots, turn raw goods into better goods, trade on a live market, invest in stocks, PixCoin and real estate, and climb a leaderboard of tycoons. The whole game is one self-contained web page. Art is drawn in code, music and sound are synthesized in code, and saves live in the browser, and on the server for players who log in (v0.07).
+An Inspirapixel business tycoon, currently **v0.24**, made for **brickncoin.com**. You run a company in the pixel town of Millbrook: build producers on lots, turn raw goods into better goods, trade on a live market, invest in stocks, PixCoin and real estate, and climb a leaderboard of tycoons. The whole game is one self-contained web page. Art is drawn in code, music and sound are synthesized in code, and saves live in the browser, and on the server for players who log in (v0.07).
 
 Since v0.05 the **market is one shared world**:
 - Stock prices, PixCoin, the index fund, home prices, rival fortunes, every news headline, booms, slumps and weather are the same for every player at the same moment, live.
@@ -233,6 +233,42 @@ The page and icons are static files, so visits use none of the free plan's daily
 
 If Brick & Coin moves to its own GitHub repository later, copy the `brick-and-coin/` folder to the new repo's top level, and set the root directory to `/` instead.
 
+## The late game (v0.20 to v0.24)
+
+On 24 Nov 2026 the owner found the game "falls on its face once you get to the millions": nothing new opened after $1M,
+going 90% public paid about 5x the company's worth at once, and companies worked against each other (a full chain earned
+0.07x of a building that bought its inputs; a third copy of a town made less than one). v0.20 to v0.24 rebuilt the economy
+from Level 3 up and left the first hour alone (Level 2 still at about minute 14 for the playtest bot).
+
+- **The long-run model** (`30_sim.js`: `steadyNet`, `steadyGain`, `marketFlows`, `othersFlows`): what a company makes once its
+  own selling and buying have moved prices as far as they go (own pressure `HL_OWN`, the crowd `HL_CROWD`, your other
+  companies' flows), after the feed and supply lines, with quality paid. Best pick, the Upgrade buttons, Upgrade all,
+  Replace and the grow manager all use it. Usual-price guesses (`usualProfit`) piled one product on every lot.
+- **Founding further along** (`36_group.js`: `FOUND_MIN`, `foundTop`): Level 2 from $150k, Level 3 from $1.5M, never above
+  the founder. `putBuilt()`: money put in and spent on buildings doesn't set a company back.
+- **Bulk and the feed** (`32_chain.js`): from Level 3 (`BULK_LEVEL`), a batch splits: the part your own factories and lines
+  need goes to `S.feed` at `BULK` times the output (30 raw, 20 Level 1 goods, 10 Level 2, 5 Level 3), the rest is stored or
+  sold as before. The feed is never sold, valued or counted as storage; factories draw from it first (`takeInput`).
+- **Supply lines** (`ROOT.grp.lines`, `lineStep`): free, into the other company's feed, only between companies with the same
+  owners (`famOf`: all yours, or a public company and the ones it owns), so value never slips past shareholders.
+- **Quality** (`qualCalc`): 0..1, how much of a good's making is your own all the way down; pays up to `QUAL_BONUS`
+  (10/25/55% by tier) on units your own buildings made (`S.qinv`), never on bought ones.
+- **Specialities** (`SPECS`), **orders** and **mastery** (`39_orders.js`): orders from Level 2 (`ROOT.orders`, reputation
+  tiers `REP_TIERS`), filled only with own-made units from any company, each paid for its own goods; mastery from Level 3
+  (`ROOT.mast`, +2% a level, each level twice the making).
+- **Levels 5 to 10** (`41_levels.js`): `TOP_LEVEL` for players; the shared world and simulated companies keep `MAX_LEVEL`
+  = 4, because every player on every version must see the same Millbrook. `LEVEL_PERKS` lists what each opens. The Bank
+  (Level 7) lends 30% of a company's value at 3% an hour; a loan is a debt in `townValue`, so it never opens a level.
+- **Landmarks** (`LANDMARKS`, art in `22_landmark_art.js`): five, north of town (`LM_Y`), three stages of cash and own-made
+  goods each, only from companies that are all yours; what goes in counts toward levels like research.
+- **Investors pay in parts** (`ipoPay`, `ipoRelease`): a quarter of IPO and new-share money at once, the rest held in
+  `S.ipoHeld` and released at $2 per $1 of profit plus 0.25% a minute; it counts in company value all along. Client only:
+  the server's numbers didn't change.
+- **Checks:** `test/chain_check.js`, `orders_check.js`, `levels_check.js`, `investors_check.js` pass or fail;
+  `late_numbers.js`, `bestpick_numbers.js`, `copies_numbers.js` print the late-game numbers against the targets.
+- **Rule for later changes:** money moved between your own companies must never count as profit, raise a share price or open
+  a level, and nothing that helps all your companies may be paid for by a public company's shareholders.
+
 ## Known loose ends
 
 - **The future can be read from the code.** Because the world is a pure function of time and a seed that's in the page, someone reading the code could work out tomorrow's prices and news. The fix is for the server to hand out seeds bit by bit; but a seed for a whole day still lets a cheater see that day's news, so it needs short blocks (a few minutes, sent with the sync) plus hour keys for the past, which changes every hash in `35_world.js` and the shared-world tests.
@@ -244,6 +280,23 @@ If Brick & Coin moves to its own GitHub repository later, copy the `brick-and-co
 - **Phones held sideways:** the closed side panel sits off-screen to the right, so code can scroll `#app` sideways. Real taps don't. The playtest uses plain click events there for that reason.
 
 ## Version history
+
+**v0.24: Investors pay in parts** - a quarter of IPO and new-share money now, the rest as the company earns (see The late game).
+
+**v0.23: Bigger goals** - Levels 5 to 10 with perks, the Bank, five landmarks north of town, ten new goals at the end of `GOALS`.
+
+**v0.22: Orders** - the orders board (O) from Level 2, reputation, mastery from Level 3; a sixth nav button.
+
+**v0.21: Working together** - bulk and the feed, supply lines, quality stars, specialities.
+
+**v0.20: Straight answers** - the long-run model behind Best pick and the grow manager, Upgrade all, Build Best pick on every
+empty lot, Replace all, founding at Level 2 or 3.
+
+**v0.19: More than one company** - up to five, managers, your own money, companies a public one owns (`36_group.js`).
+
+**v0.12 to v0.18** - share charts (v0.12, v0.13), two more HQ upgrades (v0.14), idling keeps your trend and factories pay 15%
+over for inputs (v0.15), HQ room slot by slot, Replace, a fading start boost (v0.16), rents x4 and fairer share trading
+(v0.17), going public on your terms, dividends and offers to players (v0.18).
 
 **v0.11: Smarter Millbrook**
 - **Automation** (`30_sim.js`): an Auto product waits in storage while its price is under 90% of normal (`autoHold`, `HOLD_*`; until 96%, while storage is under 75% full) and sells the pile a little at a time; a factory that buys inputs waits out a 15%+ spike when buying would lose money and buys 3 cycles' worth when an input is 10%+ cheap (`BUY_*`).
