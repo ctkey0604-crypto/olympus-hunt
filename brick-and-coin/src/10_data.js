@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.24';
+const VERSION = 'v0.25';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -793,6 +793,14 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.25', title: 'Tidied up', items: [
+    '<b>Your companies</b> is now three tabs: <b>Companies</b> (a short list; tap one for its manager, speciality and money), <b>Supply lines</b> and <b>New company</b>.',
+    '<b>Supply lines</b> suggests the lines worth adding, with one tap, and says plainly when a line carries something the other company doesn’t use.',
+    '<b>Orders</b> only ask for goods your companies make.',
+    'Founding a company says whose money pays, shows what each starting level costs, and tells you why you can’t before you tap.',
+    'A <b>2</b> that no longer looks like an 8. Trees no longer poke into the landmark plots.',
+    'Clearer building panel (quality says how to earn it), a shorter level card on your HQ, and one note when a level opens instead of three.',
+  ] },
   { v: 'v0.24', title: 'Investors pay in parts', items: [
     'Money from <b>going public</b> or selling new shares now comes <b>in parts</b>: a quarter at once, and the rest as your company earns. Each $1 of profit brings $2 more, and at least a little comes every minute.',
     'Money still to come counts in your company’s value and share price all along, and Invest → Your company shows it. Going public is still how you grow fast. It no longer buys a finished town in one tap.',

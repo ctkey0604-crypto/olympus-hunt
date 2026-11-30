@@ -39,10 +39,11 @@ function groupMade() { const m = {}; for (const c of allCos()) { const f = coFlo
 function ordRand(o, k) { const x = Math.sin((o + 1) * 9301 + k * 49297) * 233280; return x - Math.floor(x); }   // steady for one order
 function newOrder() {
   const O = ordersOf(), T = REP_TIERS[repTier()], id = ++O.n, r = k => ordRand(id + Math.floor(WT), k);
-  const made = groupMade(), can = new Set(); for (const c of allCos()) for (const p in c.unlocked) if (c.unlocked[p] && PRODUCTS[p]) can.add(p);
-  let pool = [...can].filter(p => !PRODUCTS[p].raw || can.size < 4); if (!pool.length) pool = [...can]; if (!pool.length) return null;
+  const made = groupMade(), can = new Set(), mk = new Set(); for (const c of allCos()) { for (const p in c.unlocked) if (c.unlocked[p] && PRODUCTS[p]) can.add(p); for (const p of activeProducts(c)) mk.add(p); }
+  // v0.24: only what your companies make (an order for something none of them builds was a dead end)
+  const src = mk.size >= 2 ? mk : can; let pool = [...src].filter(p => !PRODUCTS[p].raw || src.size < 4); if (!pool.length) pool = [...src]; if (!pool.length) return null;
   const want = Math.min(pool.length, T.items[0] + Math.floor(r(1) * (T.items[1] - T.items[0] + 1)));
-  const w = p => Math.pow(1 + PRODUCTS[p].ring, 1.5) * (made[p] ? 2 : 1), items = {};
+  const w = p => Math.pow(1 + PRODUCTS[p].ring, 1.5), items = {};
   for (let k = 0; k < want; k++) {
     const left = pool.filter(p => !items[p]); if (!left.length) break;
     let tot = 0; for (const p of left) tot += w(p); let x = r(10 + k) * tot, pick = left[0]; for (const p of left) { x -= w(p); if (x <= 0) { pick = p; break; } }

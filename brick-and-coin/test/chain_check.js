@@ -46,9 +46,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') 
   ok(r.closeDrops, 'closing a company drops its lines');
   ok(r.specChange[0] && r.specChange[1], 'changing speciality later costs money');
   await p.evaluate(() => { S = ROOT; for (const c of allCos()) if (c !== S) closeCo(c); S.level = 4; S.cash = 5e8; foundCo('Timber Co', 'wood', 2e6, 'me', 3); const [A, T] = allCos(); withCo(T, () => { for (const q of ['wood', 'planks', 'charcoal']) S.unlocked[q] = true; S.lots[13] = { b: 'planks', lv: 2, prog: 0, running: false, stall: '', autoBuy: true, spent: 600 }; S.lots[14] = { b: 'wood', lv: 3, prog: 0, running: false, stall: '', autoBuy: true, spent: 600 }; }); A.lots[13] = { b: 'chair', lv: 2, prog: 0, running: false, stall: '', autoBuy: true, spent: 600 }; A.unlocked.chair = true; addLine(T, A, 'planks'); setSpec(A, 'wood'); });
-  await p.evaluate(() => { $('#start').hidden = true; openModal('group'); }); await p.waitForTimeout(600);
+  await p.evaluate(() => { $('#start').hidden = true; UI.gtab = 'lines'; openModal('group'); }); await p.waitForTimeout(600);
   const sh = await p.$('#modal .sheet'); await sh.evaluate(e => { e.scrollTop = e.scrollHeight; }); await p.waitForTimeout(200); await p.screenshot({ path: path.join(OUT, 'shot_group.png') });
   ok(await p.$('.lnrow') !== null, 'Your companies shows the supply line');
+  await p.evaluate(() => { UI.gtab = 'cos'; renderModal(true); }); await p.waitForTimeout(200);
   ok((await p.$$('[data-act=spec]')).length >= 5, 'and the speciality buttons');
   console.log(fails ? `\n${fails} failed` : '\nAll good.'); await b.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('STOPPED', e.message.slice(0, 800)); process.exit(1); });

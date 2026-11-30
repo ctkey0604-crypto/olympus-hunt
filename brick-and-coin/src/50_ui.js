@@ -46,8 +46,8 @@ const LIVE = {
   bprice: p => money(buyPrice(p)),
   // v0.20: what a building would add to the company's long-run profit, its own effect on prices counted
   stars: p => starTxt(p),   // v0.21: quality, and what a building makes in bulk for your own factories
-  qual: p => stars(p) < 0 ? 'no quality price for this good' : `${starTxt(p)} · sells for ${pctTxt(qualBonus(p))}`,
-  feed: p => { const B = bulkMult(p); return B > 1 ? `×${Math.round(B * 10) / 10} in bulk · ${qty(feedOf(p))} ready` : lineOutRate(p) > 0 ? `${qty(feedOf(p))} ready for your lines` : 'from Level 3, in bulk'; },
+  qual: p => quality(p) < .05 ? `none yet: up to +${Math.round(QUAL_BONUS[tierOf(p)] * lmQual() * 100)}% when its materials are your own` : `${starTxt(p)} +${Math.round(qualBonus(p) * 100)}% on its price`,
+  feed: p => { const B = bulkMult(p); return B > 1 ? `×${Math.round(B * 10) / 10} · ${qty(feedOf(p))} ready` : lineOutRate(p) > 0 ? `${qty(feedOf(p))} ready for your lines` : `from Level ${BULK_LEVEL.findIndex(x => x > 0)}`; },
   gain(p) { const v = buildGain(p); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   rgain(arg) { const [i, p] = arg.split('|'), v = UI.repAll ? lotsOf(S.lots[+i].b).length && repAllGain(S.lots[+i].b, p) : steadyGain(+i, p, 1); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   upall() { const P = upgradeAllPlan(); return P.lots.length ? `${P.lots.length} building${P.lots.length === 1 ? '' : 's'} · ${money(P.cost, false)}` : 'nothing to afford yet'; },
@@ -267,9 +267,9 @@ function bldView(i, l) {
       <span>Uses</span><b data-live="uses:${i}"></b>
       <span>Upkeep</span><b data-live="bupkeep:${i}"></b>
       <span>Profit</span><b data-live="est:${l.b}|${l.lv}|own" data-base=""></b>
-      <span>${P.name} sells for</span><b data-live="price:${l.b}"></b>
+      <span>Sells for</span><b data-live="price:${l.b}"></b>
       ${stars(l.b) >= 0 ? `<span>Quality</span><b class="gold" data-live="qual:${l.b}"></b>` : ''}
-      ${consumersOf(l.b).length ? `<span>For your factories</span><b data-live="feed:${l.b}"></b>` : ''}
+      ${consumersOf(l.b).length ? `<span>Bulk, for your own factories</span><b data-live="feed:${l.b}"></b>` : ''}
       <span>Mastery</span><b data-live="mast:${l.b}"></b>
       <span>In storage</span><b data-live="inv:${l.b}"></b></div>
       <div style="font-size:13px">${recipeHTML(l.b, true)}</div></section>
@@ -307,9 +307,10 @@ function replaceView(i, l) {
 // v0.23: what the next level opens, the Bank, and the landmarks
 function hqLevelCard() {
   const L = S.level, nx = LEVEL_PERKS[L + 1], bank = S.level >= LOAN_LEVEL, open = LANDMARKS.filter(lmOpen);
-  return `<section class="card"><h3>Level ${L} · ${LEVELS[L].name}</h3>
-    ${L < TOP_LEVEL ? `<p class="muted" style="font-size:13px">Next, <b>Level ${L + 1}: ${LEVELS[L + 1].name}</b> at ${money(LEVELS[L + 1].nw, false)}${nx ? `: ${nx.perk}.` : '.'}</p>` : '<p class="muted" style="font-size:13px">You are the Tycoon of Millbrook.</p>'}
-    ${Object.keys(LEVEL_PERKS).filter(k => +k <= L).map(k => `<p class="tip"><b>${LEVEL_PERKS[k].name}:</b> ${LEVEL_PERKS[k].perk}.</p>`).join('')}</section>
+  const got = Object.keys(LEVEL_PERKS).filter(k => +k <= L);
+  return `<section class="card"><h3>Next level <span class="muted">now ${L} · ${LEVELS[L].name}</span></h3>
+    ${L < TOP_LEVEL ? `<p style="font-size:13px"><b>${LEVELS[L + 1].name}</b> at <b class="gold">${money(LEVELS[L + 1].nw, false)}</b>${nx ? `<br><span class="muted">${nx.perk}.</span>` : ''}</p><div class="bar"><i data-live="lvbar"></i></div>` : '<p class="muted" style="font-size:13px">You are the Tycoon of Millbrook.</p>'}
+    ${got.length ? `<details><summary class="muted" style="font-size:12px;cursor:pointer">What your levels give you (${got.length})</summary>${got.map(k => `<p class="tip"><b>${LEVEL_PERKS[k].name}:</b> ${LEVEL_PERKS[k].perk}.</p>`).join('')}</details>` : ''}</section>
     ${bank ? `<section class="card"><h3>The Bank</h3><div class="kv"><span>You owe</span><b data-live="loan"></b><span>It will lend</span><b data-live="loanroom"></b></div>
       <p class="muted" style="font-size:12px">Borrow up to ${LOAN_MAX * 100}% of what ${esc(S.company)} is worth, at 3% an hour, paid by the minute. A loan is a debt in its value, so it never opens a level by itself.</p>
       <div class="trade"><button class="btn ghost small" type="button" data-act="borrow" data-v=".5">Borrow half of it</button><button class="btn ghost small" type="button" data-act="borrow" data-v="1">Borrow all of it</button>${loanOf() ? '<button class="btn small" type="button" data-act="repay">Pay back</button>' : ''}</div></section>` : ''}

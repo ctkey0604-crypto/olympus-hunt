@@ -189,8 +189,8 @@ LOG.onNews = () => { if (running) renderTicker(); };
 LOG.onToast = (text, kind) => toast(text, kind);
 LOG.onGoal = () => sfx('goal');
 LOG.onLevel = L => {
-  toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200); if (LEVEL_PERKS[L]) setTimeout(() => toast(LEVEL_PERKS[L].perk, 'good', 6000), 900);   // v0.23
-  { const lm = LANDMARKS.find(x => x.lvl === L); if (lm) setTimeout(() => toast(`New landmark to build north of town: the ${lm.name}`, 'good', 6000), 2400); } sfx('level'); drawBackground(L); renderZoneLabels(); UI.sideSig = ''; UI.modalSig = '';
+  toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200);   // v0.23: and one note on what it opens
+  { const lm = LANDMARKS.find(x => x.lvl === L), say = [LEVEL_PERKS[L] && LEVEL_PERKS[L].perk, lm && `New landmark north of town: the ${lm.name}`].filter(Boolean).join('. '); if (say) setTimeout(() => toast(say, 'good', 5000), 900); } sfx('level'); drawBackground(L); renderZoneLabels(); UI.sideSig = ''; UI.modalSig = '';
   if (L === 4 && running) { const [x, y] = zoneCenter(3); centerOn(TX + x, TY + y, true); }   // Gold Hill is out of sight to the south: go and look
 };
 
@@ -267,10 +267,13 @@ function act(el) {
     case 'pubtutdone': mainCo().pubTut = 1; updateCoach(); saveLocal(); return;
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
-    case 'group': mainCo().grpTut = 1; openModal('group'); return;
+    case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
+    case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
+    case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
+    case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
-    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
+    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
     case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
@@ -279,8 +282,8 @@ function act(el) {
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
     case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
-    case 'cotake': { const P = parentOf(S), w = S.cash; err = takeMoney(S, w * +el.dataset.v); if (!err) toast(`${money(w - S.cash, false)} ${P ? 'sent to ' + P.company : 'is yours now'}`, 'good'); break; }
-    case 'coput': { const P = parentOf(S), w = S.cash; err = putMoney(S, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(S.cash - w, false)} put into ${S.company}`, 'good'); break; }
+    case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
+    case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
     case 'pubbuy': pubAct(pubTrade(UI.pubSel, 'buy', +el.dataset.v), 'buy'); return;
     case 'pubsell': pubAct(pubTrade(UI.pubSel, 'sell', +el.dataset.v), 'sell'); return;
