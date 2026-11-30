@@ -382,7 +382,7 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0); }   // v0.23: and what's gone into landmarks counts in full, like research   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0) + (S.spent.mgr || 0); }   // v0.23: and what's gone into landmarks counts in full, like research (v0.29: and hiring managers)   // v0.19: nor does your own money put in (and what you've taken out still counts)
 // v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
 // company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
 function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
@@ -544,6 +544,10 @@ function adoptCo() {   // bring one company (S) up to date
   if (S.divAcc == null) S.divAcc = 0;
   if (S.pub === undefined) S.pub = null;            // v0.08
   if (!S.pubHold) S.pubHold = {};
+  if (S.mgr && S.mgr.star == null) {   // v0.29: managers have stars. One working before (on Grow it or Send profit home) stays, as a ★★ Manager, free
+    S.mgr.star = S.mgr.order === 'grow' || S.mgr.order === 'home' ? 2 : 0;
+    if (!MGR_ORDERS[S.mgr.order]) S.mgr.order = 'grow'; S.mgr.paid = 0; delete S.mgr.tr; delete S.mgr.a;   // (paid was its 10% cut)
+  }
   S.v = SAVE_V;
 }
 function encodeSave() { return btoa(unescape(encodeURIComponent(serialize()))); }

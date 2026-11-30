@@ -243,7 +243,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -283,6 +283,8 @@ function act(el) {
     case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
+    case 'mhire': { const c = allCos()[+el.dataset.i], k = +el.dataset.v, was = mgrStar(c); err = hireMgr(c, k); if (!err) { toast(`${c.company} ${was ? 'promotes its manager to' : 'hires a'} ${mgrStarTxt(k)} ${MGR_STARS[k].name}`, 'good'); sfx('upgrade'); saveLocal(); } break; }   // v0.29
+    case 'mfire': { const k = 'mfire' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i]; err = fireMgr(c); if (!err) { toast(`${c.company} lets its manager go`, 'good'); saveLocal(); } break; }
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }

@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.28';
+const VERSION = 'v0.29';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -793,6 +793,13 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.29', title: 'Hire your managers', items: [
+    '<b>Managers have stars, and you hire them.</b> A <b>★ Assistant</b> upgrades and builds what a company already makes. A <b>★★ Manager</b> also researches new products and buys property. A <b>★★★ Director</b> also saves up for the best buys and swaps out weak buildings.',
+    'You <b>pay once</b>, from that company’s cash: 2%, 10% or 30% of what it’s worth (at least $5,000, $25,000 or $250,000). <b>Promote</b> one later by paying the difference. There’s no cut of the profit any more.',
+    'A new company starts with <b>no manager</b>, and runs as you left it until you hire one: <b>Your companies</b>, tap the company.',
+    'Managers you already had stay on as <b>★★ Managers</b>, free.',
+    'A Director doesn’t spend every dollar the moment it has it, so it reaches the best buildings: a new company it runs ends up several times bigger than under the old manager.',
+  ] },
   { v: 'v0.28', title: 'Clearer companies', items: [
     '<b>Your companies</b> starts with a short <b>How your companies work</b>, and each company says what it’s doing right now: you’re here, or its manager’s speed and orders.',
     '<b>Your wallet</b> (it was “your own money”) and one <b>Move money</b> form: from, to, how much. Money goes straight from one of your companies to another in one step.',

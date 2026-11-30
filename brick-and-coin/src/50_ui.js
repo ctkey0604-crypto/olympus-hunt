@@ -167,7 +167,7 @@ function homeView() {
     <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
-    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here it runs at full speed, and the others run under their managers.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
+    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it. The others keep running at full speed, and their managers (if you’ve hired them) look after them.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
       ${g ? `<p>${g.text}</p><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
@@ -647,7 +647,7 @@ const HELP = [
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not.',
-    'For one you’re not in, hire a <b>manager</b> to <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet), for a tenth of its profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You pay once, from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',

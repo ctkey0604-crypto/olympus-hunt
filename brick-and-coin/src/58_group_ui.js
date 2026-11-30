@@ -12,6 +12,7 @@ Object.assign(LIVE, {
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
   mvhave: () => { const { from } = mvPick(); return from ? money(moneyIn(from), false) : ''; },   // v0.28
+  mgrp: a => { const [i, k] = a.split(':'), c = allCos()[+i]; return c ? money(mgrPrice(c, +k), false) : ''; },   // v0.29: a manager's price, as the company's worth moves
   // v0.21: supply lines
   lnr: k => { const L = lines()[+k]; return L ? rateTxt((L.rate || 0) * 60) : ''; },
   lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused: different owners', cls: lineOk(L) ? 'olive' : 'red' }; },
@@ -44,16 +45,18 @@ Object.assign(MODAL, {
 const pcTxt = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
 function ownTxt(c) { const P = parentOf(c); return P ? `owned by ${esc(P.company)}` : c.pub ? `public · ${pcTxt(c)} yours` : 'all yours'; }
 
-function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o]; }
+function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o] || MGR_ORDERS.grow; }
 function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || !c.pub); }   // a public company pays dividends instead
 function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
-  return o === 'grow' ? 'spends the company’s cash on room, products and buildings, and upgrades them'
-    : o === 'home' ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}`
-    : 'it isn’t there';
+  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}` : MGR_SAYS[mgrStar(c)];
 }
+const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already makes',
+  'upgrades, builds and researches new products; with nothing left to build, it buys property',
+  'plans ahead: saves up for the best buys, researches, and swaps out weak buildings'];
+const mgrStarTxt = k => '★'.repeat(k);
 // what each row says a company is doing right now
-function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `Manager: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'Runs as you left it'; }
+function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `${mgrStarTxt(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'No manager: runs as you left it'; }
 
 /* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
@@ -62,17 +65,18 @@ function grpCosTab(sel) {
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
   const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
+  const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><h3>How your companies work</h3>
-      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}.</p>
-      <p>All of them run at <b>full speed</b> all the time. For one you’re not in, you can hire a <b>manager</b> to grow it or send you its profit, for ${MGR_FEE * 100}% of the profit. Without one, it just runs as you left it.</p>
+      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}. All of them run at <b>full speed</b> all the time.</p>
+      <p>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from that company’s cash. Without one, it runs as you left it.</p>
       <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
       <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
     <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
     <div class="colist">${rows}</div>
-    ${mv.html}
-    ${c ? coDetail(c, sel, conf) : ''}` };
+    ${c ? coDetail(c, sel, conf) : ''}
+    ${mv.html}` };
 }
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
@@ -100,14 +104,27 @@ function coDetail(c, i, conf) {
   return `<section class="card codetail">
     <div class="corow"><h3>${esc(c.company)} <span class="muted">Level ${c.level} · ${LEVELS[c.level].name}</span></h3>${me ? '<span class="chip gold">YOU’RE HERE</span>' : `<button class="btn small gold" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
     <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
-    ${multi ? `<h4>Manager</h4>
-    <div class="seg wrap" role="group" aria-label="Its manager">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">${mgrHired(c) ? `While you’re in another company, a manager ${mgrSays(c)}, for ${MGR_FEE * 100}% of its profit.${me ? ' While you’re here, you run it yourself and pay nothing.' : ''}` : `It keeps running at full speed as you left it, and its cash piles up. No fee. Hire a manager to grow it or send you its profit while you’re in another company.`}</p>` : ''}
+    ${multi ? mgrPart(c, i, conf) : ''}
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}
     ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${P ? esc(P.company) : 'your wallet'}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
   </section>`;
+}
+
+// v0.29: hire a manager (★ to ★★★, paid once from the company's cash), or for one that has one: its orders, promote, let go
+function mgrPart(c, i, conf) {
+  const k = mgrStar(c), m = mgrOf(c), me = c === S, stars = n => `<span class="stars">${mgrStarTxt(n)}</span>`;
+  const buy = (n, txt, cls) => { const e = canHire(c, n); return `<button class="btn small ${cls}" type="button" data-act="mhire" data-i="${i}" data-v="${n}" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>${txt}<b data-live="mgrp:${i}:${n}"></b></button>`; };
+  if (!k) return `<h4>Manager</h4>
+    <p class="muted" style="font-size:12px">None: it runs as you left it, and its cash piles up. A manager runs it while you’re in another company. You pay once, from ${esc(c.company)}’s cash, and the better ones cost a bigger share of what it’s worth.</p>
+    <div class="mgrlist">${MGR_STARS.map((T, n) => T ? `<div class="mgrrow"><div class="nm"><b>${stars(n)} ${T.name}</b><span>${T.does}</span></div>${buy(n, 'Hire ', n === 3 ? 'gold' : '')}</div>` : '').join('')}</div>`;
+  const T = MGR_STARS[k], N = MGR_STARS[k + 1], sure = conf === 'mfire' + i;
+  return `<h4>Manager</h4>
+    <div class="mgrrow"><div class="nm"><b>${stars(k)} ${T.name}</b><span>${N ? `A ${N.name} ${N.does.charAt(0).toLowerCase() + N.does.slice(1)}` : 'The best manager there is'}</span></div></div>
+    <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o || (o === 'grow' && !(m.order === 'home' && !c.pub))}">${mgrLabel(c, o)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">While you’re in another company, it ${mgrSays(c)}.${me ? ' While you’re here, you run it yourself.' : ''}</p>
+    <div class="mgrbtns">${N ? buy(k + 1, `Promote to ${mgrStarTxt(k + 1)} ${N.name} · `, 'gold') : ''}<button class="btn ${sure ? 'danger' : 'ghost'} small" type="button" data-act="mfire" data-i="${i}">${sure ? 'Tap again: let them go (no refund)' : 'Let go'}</button></div>`;
 }
 
 /* ---------- Supply lines ---------- */
