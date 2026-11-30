@@ -1,0 +1,118 @@
+# Brick & Coin: next session — managers worth hiring, and a finished-feeling game
+
+Written 30 Nov 2026, when **v0.28** went live at brickncoin.com. Read this whole file before changing anything. It's
+self-contained; `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works, and its "The late
+game" section covers v0.20 to v0.24.
+
+## 1. Rules from the owner (still in force)
+
+- **Ask before every upload to `main`.** A push to `main` goes live on brickncoin.com within about two minutes
+  (Cloudflare Workers Builds, Worker `brickncoin`, root directory `brick-and-coin`, rebuilds when `brick-and-coin/*` changes).
+  Pushing to any other branch also needs a yes. Show what you'll upload and wait.
+- **Anything visual: screenshot first, then his OK.** Keep the existing pixel style (`Painter.box` buildings, dark outlines,
+  shadows down-right). Gold Hill stays as drawn.
+- **Update the tutorial, How to Play and What's New with every change** (he asked for this).
+- Never touch Olympus Hunt (repo root `public/`, `src/`, `wrangler.jsonc`, `game-src/`), its database, or the server and
+  database unless he says yes. Never ask him for passwords or tokens.
+- He plays on a phone a lot, is cost-conscious, and prefers short messages: lead with what changed and what he should do.
+- Commits: use Claude's identity (`git config user.email noreply@anthropic.com`, `user.name Claude`) so GitHub shows them as
+  Verified. One commit for `src/` (+ tests), one for the built `public/index.html`.
+
+## 2. The job
+
+The owner, in his words: *"I would like there to be a hire manager system that's balanced, cuz right now it's just like
+autopilot and you don't even have to do anything ... it just seems unfinished."* Earlier: *"the management system and what
+each manager does is a little weird"*, *"this update is so unfinished and unintuitive"*, and the late game *"falls on its
+face once you get to the millions"* (largely fixed in v0.20–v0.24, see §4).
+
+So:
+1. **Design a manager system with real choices and trade-offs**, and balance it. Today's managers are free robots that play
+   as well as the best player (they use the same long-run profit model as Best pick), for a flat 10% of profit.
+2. **Make the game feel finished**: find the rough edges a player hits (play it, on a phone size too) and fix them.
+
+**Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
+costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks.
+
+## 3. How managers work now (v0.28) — the code to change
+
+All in `src/36_group.js` (rules) and `src/58_group_ui.js` (the Your companies screen, Companies tab, `coDetail`).
+- Every company runs at **full speed**, the one you're in or not (`mgrSpeed()` returns 1; `MANAGED` is still the flag for
+  "this company is being run for you" inside `withCo`). Up to v0.27 a company you weren't in ran at 60%, and managers were
+  trained to 100%; that was removed because it felt like a punishment.
+- `c.mgr.order`: `'hold'` = **No manager** (runs as you left it, no fee); `'grow'` = **Grow it**; `'home'` = **Send profit
+  to you** (to your wallet, or to the owning company). Keys kept for old saves. Labels in `MGR_ORDERS`, `mgrLabel()`.
+- A hired manager acts **only while you're in another company** and the game isn't idle (`mgrSecond()`, every
+  `MGR_EVERY` = 10 s) and takes `MGR_FEE` = 10% of that company's profit.
+- **Grow it** (`mgrGrow()`): keeps back max($2,500, 10% of town value), then makes the single best move by long-run profit
+  per dollar (`steadyGain`): HQ room when full, Best pick on an empty lot, an upgrade, research, or (full town) a replace;
+  with nothing left, buys and renovates property.
+- **Send profit to you**: keeps max($2,000, 5% of town value), sends the rest home.
+- New companies start on Grow it (`foundCo`).
+
+**Why it feels like autopilot:** a manager is costless to get, never wrong, needs no input, and a Grow it manager will take
+a new company with $3M from Level 1 to Level 6 in two hours on its own (`test/bestpick_numbers.js`). Some directions to weigh
+(yours to judge, not decisions): hire from a small pool of candidates with different skills and salaries ($/min, paid even
+when profit is low); skill that shows in decisions (a cheap manager picks worse builds or wastes money; a good one is close
+to optimal); manager focus or traits (builder, trader who sells nearer the top of a swing, foreman for speed, accountant
+for upkeep); experience that grows with time; budgets or goals you set (spend up to $X, reach Level N, keep $Y);
+managers that can quit or ask for raises. Keep the player better than an average manager, so doing it yourself pays.
+Keep it readable on a phone: one card per company, one or two decisions.
+
+**Balance rules that must hold** (there are tests for most):
+- Money moved between your own companies never counts as profit, raises a share price or opens a level
+  (`takeMoney`/`putMoney`/`moveMoney`, `c.put`, `putBuilt()`).
+- Nothing that helps all your companies may be paid for by a public company's shareholders (see `famOf`, `allYours`).
+- The shared world must stay identical for every player on every version: simulated companies and world maths stop at
+  `MAX_LEVEL` = 4 (`35_world.js`); players go to `TOP_LEVEL` = 10. Don't change anything the world is computed from.
+- Old saves must load and keep working (`adopt()`, `adoptCo()` in `30_sim.js`; fixtures in `test/fixtures/`).
+- The first 15 minutes don't change: the playtest bot reaches Level 2 at about minute 14 (prices depend on the real clock,
+  so compare versions run at the same moment: `--bot-only --page`).
+
+## 4. Where the game is (v0.19 → v0.28, all live)
+
+- v0.19 several companies (up to 5) · v0.20 Best pick and the grow manager use a long-run profit model; Upgrade all,
+  Replace all, founding at Level 2/3 · v0.21 bulk for your own factories (`S.feed`), supply lines, quality stars,
+  specialities (`32_chain.js`) · v0.22 orders board and mastery (`39_orders.js`) · v0.23 Levels 5–10 with perks, the Bank,
+  five landmarks north of town (`41_levels.js`, art in `22_landmark_art.js`) · v0.24 IPO money paid in parts · v0.25
+  Your companies in tabs, supply-line suggestions, orders only for goods you make · v0.26 landmarks redrawn in the town's
+  style · v0.27 orders fill themselves (paid as you go) with a time estimate; typing a company name no longer loses focus ·
+  v0.28 a How-it-works card, your **wallet**, one **Move money** form, every company at full speed, managers optional.
+- Measured late game (v0.24, `test/late_numbers.js`): an own supply chain earns 1.33–1.49× a building that buys its inputs;
+  a second town that supplies the first adds +160%; a third adds about $876k/min.
+
+## 5. Other unfinished things he has hit or will (pick what matters with him)
+
+- Plain browser dropdowns (Move money, Supply lines) don't match the pixel style; Your companies is still text-heavy.
+- On a sideways phone the companies screen is a long scroll; the Market needs sideways scrolling on small phones.
+- Share charts have gaps when nobody plays and freeze for a moment when opened.
+- Landmarks aren't on the leaderboard; buying simulated companies and player offers/takeovers were designed but never built
+  (they need server and database changes: ask).
+- Levels 5–10 pacing ($5M … $10B) hasn't been checked by playing; the orders board's sizes and rewards were tuned by script.
+- No sounds for the new features (orders, landmarks, moving money).
+
+## 6. Build, test, ship
+
+```
+python3 brick-and-coin/build.py                      # joins src/ into public/index.html (+ dist/artifact.html, not uploaded)
+node brick-and-coin/test/playtest.js                 # the full playtest, ~5 min; screenshots in test/out/
+node brick-and-coin/test/companies_check.js          # v0.28 companies, wallet, Move money, managers
+node brick-and-coin/test/chain_check.js              # bulk, supply lines, quality, specialities
+node brick-and-coin/test/orders_check.js             # orders and mastery
+node brick-and-coin/test/levels_check.js             # Levels 5–10, the Bank, landmarks
+node brick-and-coin/test/investors_check.js          # IPO money in parts
+node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
+node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
+```
+- Playwright and Chromium are preinstalled in Claude's cloud sessions (`require('playwright')`). Pages open as files and
+  play offline; `?nosplash` skips the splash. The game's functions are globals: drive it with `page.evaluate`.
+- **Known flaky check:** the playtest's "Grand Piano ... makes money doing it" depends on live world prices at that minute.
+  If it fails, run the previous build at the same moment (`--page`); identical numbers mean it's the market, not you.
+- The server tests (`server_check.js`, `online_check.js`) need a local `wrangler dev` (see their headers). Only needed if
+  you touch `server/` or the save format.
+- **Shipping, after his yes:** check `origin/main` hasn't moved, push, then watch
+  `gh api repos/ctkey0604-crypto/olympus-hunt/commits/<sha>/check-runs` until `Workers Builds: brickncoin` succeeds, and
+  `curl -s https://brickncoin.com/ | cmp - brick-and-coin/public/index.html` to prove the live page is what you tested.
+  Check `https://olympushunt.com/` still matches the repo's `public/index.html`.
+- Bump `VERSION` in `src/10_data.js` and add a `WHATS_NEW` entry (same file) for every release.
+- Write file edits with the editing tools or small scripts written to a file; inline heredocs containing JavaScript have
+  tripped the session's command safety check before.
