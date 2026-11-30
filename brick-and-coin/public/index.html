@@ -3589,7 +3589,15 @@ function mgrGrow() {
     for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= free) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p)); }
   });
   if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); return; }
-  if (best) { best(); STEADY_MEMO = null; }
+  if (best) { best(); STEADY_MEMO = null; return; }
+  // v0.24: a town with nothing left worth building puts its spare cash into property (rent), best return first
+  let pk = -1, pr = 0, reno = false;
+  for (let k = 0; k < S.props.length; k++) {
+    const p = S.props[k];
+    if (!p.own && !canBuyProp(k) && propBuyPrice(k) <= free) { const r = propRent(k) / propBuyPrice(k); if (r > pr) { pr = r; pk = k; reno = false; } }
+    else if (p.own && p.reno < PROP_MAX_RENO && renoCost(k) <= free) { const r = propRent(k) * RENO_RENT / (1 + RENO_RENT * (p.reno - 1)) / renoCost(k); if (r > pr) { pr = r; pk = k; reno = true; } }
+  }
+  if (pk >= 0) { if (reno) renovate(pk); else buyProp(pk); }
 }
 'use strict';
 /* ============================================================================
