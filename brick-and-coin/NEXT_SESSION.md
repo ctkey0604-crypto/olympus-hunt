@@ -34,6 +34,15 @@ So:
    other people's companies, I don't see it so far in my gameplay"*). See §3b. Design it together with managers: a company
    you buy needs running.
 
+**Done in v0.29 (30 Nov):** the owner picked a simple version of 1: managers are **hired once with stars**, paid from the
+company's own cash (★ Assistant 2% of its worth, min $5k: upgrades and builds what it already makes; ★★ Manager 10%, min
+$25k: also researches and buys property; ★★★ Director 30%, min $250k: also saves up for the best buys and replaces weak
+buildings). Promote = pay the difference; Let go = no refund; no cut of the profit; the cost counts toward levels like
+research (`S.spent.mgr`); old managers became ★★ free. `test/managers_check.js` checks it (a $100k company after 3 game
+hours: none $0.1M, ★ $0.35M, ★★ $3.3M, ★★★ $50M). The old grow manager was short-sighted (spent every 10 s, so it never
+reached Gold Hill goods); the Director's saving up (`MGR_PLAN`) fixes that. §3 below describes v0.28. Still to do: buyouts
+(§3b) and the rough edges in §5 (plus: a newly founded company's "opens for business" banner covers the cash in the top bar).
+
 **Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
 costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then
 the same for buyouts.
