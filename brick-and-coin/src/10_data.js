@@ -796,7 +796,8 @@ const WHATS_NEW = [
   { v: 'v0.28', title: 'Clearer companies', items: [
     '<b>Your companies</b> starts with a short <b>How your companies work</b>, and each company says what it’s doing right now: you’re here, or its manager’s speed and orders.',
     '<b>Your wallet</b> (it was “your own money”) and one <b>Move money</b> form: from, to, how much. Money goes straight from one of your companies to another in one step.',
-    'Managers’ orders say what they do: <b>Run it</b>, <b>Grow it</b>, <b>Send profit to you</b>. A new company starts on Grow it, so it builds while you’re away.',
+    '<b>Every company runs at full speed</b>, the one you’re in or not. No more 60%, and no training managers.',
+    '<b>Managers are optional</b>: for a company you’re not in, hire one to <b>Grow it</b> or <b>Send profit to you</b>, for 10% of its profit. Without one, it runs as you left it, for free. A new company starts with a Grow it manager.',
   ] },
   { v: 'v0.27', title: 'Easier orders', items: [
     '<b>Orders fill themselves</b>: take one and your companies send it what they make, every second, until it’s done. You’re paid as it goes. No more delivering by hand, and no pile in your warehouse.',

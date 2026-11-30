@@ -283,7 +283,6 @@ function act(el) {
     case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
-    case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }

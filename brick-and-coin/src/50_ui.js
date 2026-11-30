@@ -646,8 +646,8 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
-    'Tell a manager to <b>run it</b>, <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet). <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not.',
+    'For one you’re not in, hire a <b>manager</b> to <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet), for a tenth of its profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',

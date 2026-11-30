@@ -14,7 +14,7 @@
 const TOP_LEVEL = 10;
 const LEVEL_PERKS = {
   5:  { name: 'Harbour',        perk: 'Export orders: one more order at a time, half as big again, paying 10% more' },
-  6:  { name: 'Railway',        perk: 'Bulk runs half as big again, and companies under a manager run at 90% or more' },
+  6:  { name: 'Railway',        perk: 'Bulk for your own factories runs half as big again' },
   7:  { name: 'Bank Street',    perk: 'The Bank: borrow against your company, at 3% an hour' },
   8:  { name: 'Research Lab',   perk: 'Mastery comes twice as fast and gives 3% a level (not 2%)' },
   9:  { name: 'Grand Exchange', perk: 'Your goods go to buyers far away: your selling moves Millbrook’s prices half as much' },
@@ -36,7 +36,6 @@ function ordMultUp() { return (topPerk(5) ? .1 : 0) + .06 * lmStage('hall'); }
 function mastBoost() { return topPerk(8) ? 1.5 : 1; }
 function mastRate() { return topPerk(8) ? 2 : 1; }
 function crowdOwnShare() { return S && S.level >= 9 ? .5 : 1; }
-function mgrFloor() { return topPerk(6) ? .9 : 0; }
 
 /* ---------- the Bank ---------- */
 function loanOf(c = S) { return Math.max(0, c.loan || 0); }

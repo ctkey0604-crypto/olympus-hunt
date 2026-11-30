@@ -16,7 +16,7 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
     o.simStill4 = MAX_LEVEL === 4 && simLevel(1e12) === 4;
     // levels past 4 open with the company's value
     S.cash = 6e6; checkLevel(); o.l5 = S.level; S.cash = 2e8; checkLevel(); o.l7 = S.level;
-    o.perks = [ordExtraSlots(), ordSize(), mgrFloor(), crowdOwnShare(), +mastBoost().toFixed(1)];
+    o.perks = [ordExtraSlots(), ordSize(), crowdOwnShare(), +mastBoost().toFixed(1)];
     // the Bank: borrowing doesn't move value or levels; interest costs
     const v0 = townValue(), lv0 = levelValue(), room = loanRoom(); o.borrowErr = borrow(room); o.owe = Math.round(loanOf());
     o.borrowNeutral = Math.abs(townValue() - v0) < 1 && Math.abs(levelValue() - lv0) < 1; o.cappedAt30 = Math.abs(room - .3 * v0) < 1;
@@ -40,7 +40,7 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
   console.log(JSON.stringify(r));
   ok(r.simStill4, 'the shared world (simulated companies) still stops at Level 4');
   ok(r.l5 === 5 && r.l7 === 7, `levels go past Gold Hill ($6M → ${r.l5}, $200M → ${r.l7})`);
-  ok(r.perks.join() === '1,1.5,0.9,1,1', `the Harbour and Railway perks apply (${r.perks})`);
+  ok(r.perks.join() === '1,1.5,1,1', `the Harbour perks apply (${r.perks})`);
   ok(r.borrowErr === '' && r.cappedAt30 && r.borrowNeutral, `the Bank lends 30% of what it's worth (${r.owe}), and borrowing doesn't change value or levels`);
   ok(Math.abs(r.interestMin - r.expect) <= 1, `interest is 3% an hour, by the minute (${r.interestMin}/min)`);
   ok(/won’t lend/.test(r.again) && r.paidOff, 'no lending past 30%, and a loan can be paid off');

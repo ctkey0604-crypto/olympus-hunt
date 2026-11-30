@@ -50,10 +50,10 @@ function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
   return o === 'grow' ? 'spends the company’s cash on room, products and buildings, and upgrades them'
     : o === 'home' ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}`
-    : 'keeps it running as you left it; its cash piles up';
+    : 'it isn’t there';
 }
 // what each row says a company is doing right now
-function coStatus(c) { return c === S ? 'You’re here · full speed' : `Manager · ${Math.round(mgrSpeed(c) * 100)}% speed · ${mgrLabel(c, mgrOf(c).order)}`; }
+function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `Manager: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'Runs as you left it'; }
 
 /* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
@@ -62,11 +62,11 @@ function grpCosTab(sel) {
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
   const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr]) + '' + (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><h3>How your companies work</h3>
       <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}.</p>
-      <p>The one you’re in runs at <b>full speed</b>. The others run under a <b>manager</b>: slower until you train them, for ${MGR_FEE * 100}% of the profit. You tell each manager what to do while you’re away.</p>
+      <p>All of them run at <b>full speed</b> all the time. For one you’re not in, you can hire a <b>manager</b> to grow it or send you its profit, for ${MGR_FEE * 100}% of the profit. Without one, it just runs as you left it.</p>
       <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
       <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
     <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
@@ -96,14 +96,13 @@ function moveCard() {
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }
 function coDetail(c, i, conf) {
-  const multi = allCos().length > 1, m = mgrOf(c), next = MGR_TRAIN[m.tr], P = parentOf(c), me = c === S;
+  const multi = allCos().length > 1, m = mgrOf(c), P = parentOf(c), me = c === S;
   return `<section class="card codetail">
     <div class="corow"><h3>${esc(c.company)} <span class="muted">Level ${c.level} · ${LEVELS[c.level].name}</span></h3>${me ? '<span class="chip gold">YOU’RE HERE</span>' : `<button class="btn small gold" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
     <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
-    ${multi ? `<h4>${me ? 'When you leave it, its manager will' : 'While you’re away, its manager'}</h4>
-    <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">It ${mgrSays(c)}. ${me ? 'Away' : 'It runs'} at <b>${Math.round(mgrSpeed(c) * 100)}% speed</b>, for ${MGR_FEE * 100}% of the profit.</p>
-    ${next != null ? `<button class="btn ghost small" style="align-self:flex-start" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train the manager: ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% speed for ${money(next, false)}</button>` : '<span class="chip olive" style="align-self:flex-start">Manager fully trained: 100% speed</span>'}` : ''}
+    ${multi ? `<h4>Manager</h4>
+    <div class="seg wrap" role="group" aria-label="Its manager">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">${mgrHired(c) ? `While you’re in another company, a manager ${mgrSays(c)}, for ${MGR_FEE * 100}% of its profit.${me ? ' While you’re here, you run it yourself and pay nothing.' : ''}` : `It keeps running at full speed as you left it, and its cash piles up. No fee. Hire a manager to grow it or send you its profit while you’re in another company.`}</p>` : ''}
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}

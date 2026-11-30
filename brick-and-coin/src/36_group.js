@@ -5,8 +5,10 @@
      one company has no grp at all, so it is exactly what it was before, and a game from before keeps a grp it doesn't know.
    - ROOT.grp = { wallet: your own money, active: which one you're in, cos: the others }. It's made the first time it's
      needed (a second company, or taking dividends from a public one).
-   - The company you're in runs at full speed. The others run under a manager (c.mgr): slower until trained, for 10% of
-     their profit, with an order: hold, grow (it spends the company's own cash) or home (its cash goes to your wallet).
+   - v0.28: every company runs at full speed, the one you're in or not. A manager (c.mgr) is optional automation for a company
+     you're not in: order 'hold' is no manager at all (it runs as you left it, no fee); 'grow' spends its cash on room,
+     products and buildings; 'home' sends its spare cash to your wallet (or its owner). A manager takes 10% of the profit.
+     (Before v0.28 a company you weren't in ran at 60%, and you paid to train its manager up to 100%.)
    - Money moves freely between you and a company that's all yours. Money you put in doesn't count toward its levels
      (c.put); what it makes with it does, and what you take out still counts. A public company pays you dividends instead.
    - A public company can found companies with its own money, and owns them: c.subOf is its owner's gid. Their value and
@@ -14,8 +16,8 @@
    ========================================================================== */
 const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companies, the level it takes to found one, and the least to put in
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
-const MGR_SPEED = [.6, .75, .9, 1], MGR_TRAIN = [25000, 100000, 400000], MGR_FEE = .1, MGR_EVERY = 10;
-const MGR_ORDERS = { hold: 'Run it', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
+const MGR_FEE = .1, MGR_EVERY = 10;   // a hired manager's share of the profit, and how often it acts (seconds)
+const MGR_ORDERS = { hold: 'No manager', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -29,7 +31,8 @@ function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }); }
-function mgrSpeed(c) { return Math.max(mgrFloor(), MGR_SPEED[clamp(mgrOf(c).tr | 0, 0, MGR_SPEED.length - 1)]); }   // v0.23: the Railway
+function mgrSpeed(c) { return 1; }   // v0.28: no slowdown for a company you're not in (MANAGED stays the flag for "being run for you")
+function mgrHired(c) { return mgrOf(c).order !== 'hold'; }
 // do something as another company: every rule in the game works on S
 function withCo(c, fn) {
   if (c === S) return fn();
@@ -141,17 +144,12 @@ function goCo(c) {
 }
 
 /* ---------- managers: a company you're not in ---------- */
-function trainMgr(c) {
-  const m = mgrOf(c), cost = MGR_TRAIN[m.tr]; if (cost == null) return 'Fully trained';
-  if (c.cash < cost) return `${c.company} doesn’t have ${money(cost, false)}`;
-  c.cash -= cost; m.tr++; return '';
-}
 // v0.19: is this a tick a managed company's buildings work in? A manager at 90% sits out one tick in ten. (Slower ticks came out
 // slower than they said: a batch that ends partway through a tick loses the rest of it.)
 function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 - 1e-9; m.a = clamp(go ? a - 1 : a, 0, 1); return go; }
 // each second (from coStep, S is the managed company): the fee on this second's profit, and every 10 s, its order
 function mgrSecond() {
-  const m = mgrOf(S), p = S.prof[S.profI]; if (p > 0) { const f = p * MGR_FEE; S.cash -= f; S.prof[S.profI] -= f; m.paid = (m.paid || 0) + f; }
+  const m = mgrOf(S), p = S.prof[S.profI]; if (p > 0 && m.order !== 'hold') { const f = p * MGR_FEE; S.cash -= f; S.prof[S.profI] -= f; m.paid = (m.paid || 0) + f; }   // v0.28: no manager, no fee
   m.t = (m.t || 0) + 1; if (m.t < MGR_EVERY || AWAY_RATE < 1) return; m.t = 0;   // left idle, managers keep things running but don't spend
   if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
   else if (m.order === 'grow') mgrGrow();
