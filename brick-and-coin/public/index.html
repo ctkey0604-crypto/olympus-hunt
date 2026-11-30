@@ -154,6 +154,12 @@ p{margin:0}
 .side-head{display:flex;gap:12px;align-items:center}
 .side-head h2{font-family:var(--font-display);font-weight:400;font-size:32px;line-height:.85}
 .prow{display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:8px}
+.stars{color:var(--gold);font-size:12px;letter-spacing:1px;font-weight:400}
+.seg.wrap{display:flex;flex-wrap:wrap}
+.lnrow{display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;gap:8px}.lnrow .nm{display:flex;flex-direction:column;min-width:0}.lnrow .nm span{font-size:12px;color:var(--bone-dim)}
+.lnform{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) auto;gap:6px;align-items:end}.lnform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--bone-dim);min-width:0}
+.lnform select{width:100%;min-width:0;background:#000;color:var(--bone);border:0;box-shadow:inset 0 0 0 2px var(--line);border-radius:var(--rad-sm);padding:6px;font:600 13px var(--font-ui)}
+@media (max-width:560px){.lnform{grid-template-columns:1fr 1fr}.lnform label:nth-child(3){grid-column:1/-1}}
 .prow .nm{display:flex;flex-direction:column;min-width:0}
 .prow .nm span:last-child{font-size:12px;color:var(--bone-dim)}
 .bcard{display:grid;grid-template-columns:52px minmax(0,1fr);gap:10px;align-items:center;padding:10px;background:var(--glaze);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line)}
@@ -615,7 +621,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.20';
+const VERSION = 'v0.21';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1393,6 +1399,13 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.21', title: 'Working together', items: [
+    '<b>Bulk for your own factories</b>: from Level 3, what a building makes for your own factories comes out in bulk (up to 30 times as much for raw goods, 20 for planks, flour and charcoal, 10 for Level 2 goods, 5 for Level 3). A few feeders now supply a whole row of factories. What you sell is made as before.',
+    '<b>Supply lines</b> (Your companies): send a good from one of your companies to another, free, as fast as its factories use it. Each line shows what’s moving and what’s short.',
+    '<b>Quality</b>: goods made from your own goods all the way down sell for more, up to +10% (Level 2 goods), +25% (Level 3) and +55% (Level 4), with stars on each product. Goods you buy and resell don’t count.',
+    '<b>Specialities</b>: from Level 3 each company picks one: Wood, Food or Metal goods made 25% faster, Trade (materials at 5% over the price, not 15%) or Property (30% more rent). The first pick is free.',
+    'Best pick and the grow manager count all of it.',
+  ] },
   { v: 'v0.20', title: 'Straight answers', items: [
     '<b>Best pick tells the truth in big towns</b>: it now counts how your own selling lowers a price and your buying raises your materials, so it spreads across products instead of putting one thing on every lot. Build cards show what a building <b>adds</b> to your profit in the long run.',
     '<b>Upgrade all</b> and <b>Build Best pick on every empty lot</b>, on your HQ: one tap does what took dozens.',
@@ -2303,15 +2316,18 @@ function prefillGoodsHist() {
     for (let k = 59; k >= 0; k--) { const g = goodsAt(now - 5 * k, WS.evs); M.hist.push(+(PRODUCTS[p].base * (g.mult[p] || 1) * Math.exp(g.noise[p]) * own).toFixed(2)); }
   }
 }
-function sellGoods(p, q, auto) {
+function sellGoods(p, q, auto, ownQ = 0) {   // ownQ (v0.21): how many of them your own buildings made, which fetch the quality price
   if (q <= 0) return 0;
   const M = S.market[p], D = marketDepth(p), chunk = Math.max(1, D / 25);
   let left = q, rev = 0;
   while (left > 0) { const c = Math.min(left, chunk); rev += c * price(p); M.sat += c; left -= c; }
+  if (ownQ > 0) { const b = qualBonus(p); if (b > 0) rev *= 1 + b * Math.min(1, ownQ / q); }
   crowdNote(p, q, 0);
   S.cash += rev; S.stats.sales += rev; addProfit(rev);
   return rev;
 }
+// v0.21: sell q from storage: the own-made ones in it fetch the quality price
+function sellStock(p, q) { const own = Math.min(q, (S.qinv && S.qinv[p]) || 0); S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; if (own > 0) S.qinv[p] -= own; qinvFit(p); return sellGoods(p, q, true, own); }
 function buyGoods(p, q, markup) {
   const M = S.market[p], D = marketDepth(p), chunk = Math.max(1, D / 25);
   let left = q, cost = 0;
@@ -2322,7 +2338,7 @@ function buyGoods(p, q, markup) {
 // v0.16: what to build next: the most profit for its price and for the HQ room it takes (what a slot costs at the next HQ
 // upgrade), at usual prices, so a passing boom doesn't decide it. By price alone the cheapest raw material always won.
 function usualProfit(p, act = activeProducts()) {
-  const P = PRODUCTS[p]; let v = P.out * P.base; for (const q in P.rec) v -= P.rec[q] * PRODUCTS[q].base * (act.has(q) ? 1 : FACTORY_MARKUP);
+  const P = PRODUCTS[p]; let v = P.out * P.base; for (const q in P.rec) v -= P.rec[q] * PRODUCTS[q].base * (act.has(q) ? 1 : factoryMarkup());
   return v * 60 / P.sec * boostMult() - UPKEEP[tierOf(p)];
 }
 function slotPrice() { if (S.hqLv >= HQ_COST.length) return HQ_UNITS[HQ_COST.length - 1].slice(-1)[0][1]; const Q = hqQuote(1); return Q.cost / Q.slots; }
@@ -2346,7 +2362,7 @@ function othersFlows() {
   const key = allCos().indexOf(S) + '|' + Math.floor(WT), M = OTHERS_MEMO;
   if (M && M.key === key && M.s === S) return M.v;
   const v = {};
-  for (const c of allCos()) if (c !== S) { const f = coFlows(c), m = mgrSpeed(c); for (const q of new Set([...Object.keys(f.made), ...Object.keys(f.used)])) v[q] = (v[q] || 0) + ((f.made[q] || 0) - (f.used[q] || 0)) * m; }
+  for (const c of allCos()) if (c !== S) { const f = marketFlows(c).net, m = mgrSpeed(c); for (const q in f) v[q] = (v[q] || 0) + f[q] * m; }
   OTHERS_MEMO = { key, s: S, v }; return v;
 }
 // a good's long-run price for this company, given what it sells (s) and buys (b) a second, and what your other companies do (o)
@@ -2358,10 +2374,10 @@ function steadyPrice(q, s, b, o = 0) {
 }
 // the company's profit a minute in the long run, for a set of lots: what it sells, less what it buys and the upkeep
 function steadyNet(lots = S.lots) {
-  const { made, used } = coFlows(S, lots), o = othersFlows(); let v = 0;
-  for (const q of new Set([...Object.keys(made), ...Object.keys(used)])) {
-    const net = (made[q] || 0) - (used[q] || 0); if (Math.abs(net) < 1e-12) continue;
-    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) : net * steadyPrice(q, 0, -net, o[q]) * FACTORY_MARKUP;
+  const F = marketFlows(S, lots), o = othersFlows(), mk = factoryMarkup(), memo = {}; let v = 0;   // v0.21: after the feed and lines, quality paid
+  for (const q in F.net) {
+    const net = F.net[q]; if (Math.abs(net) < 1e-12) continue;
+    v += net > 0 ? net * steadyPrice(q, net, 0, o[q]) * (1 + QUAL_BONUS[tierOf(q)] * qualCalc(q, S, F.made, F.used, memo)) : net * steadyPrice(q, 0, -net, o[q]) * mk;
   }
   for (const l of lots) if (l && l.b !== 'hq') v -= UPKEEP[tierOf(l.b)] * l.lv / 60;
   return v * 60;
@@ -2396,7 +2412,7 @@ function fillAll() {
 // does making p still pay if every input you don't make yourself is bought from the market?
 function buysPay(p) {
   const P = PRODUCTS[p]; if (P.raw) return false;
-  const act = activeProducts(); let cost = 0; for (const q in P.rec) cost += P.rec[q] * (act.has(q) ? price(q) : buyPrice(q, FACTORY_MARKUP));
+  const act = activeProducts(); let cost = 0; for (const q in P.rec) cost += P.rec[q] * (act.has(q) ? price(q) : buyPrice(q, factoryMarkup()));
   return P.out * price(p) - cost > upkeepPerMin({ b: p, lv: 1 }) * P.sec / 60;
 }
 // v0.09: sell everything in storage except what your own factories need (two minutes of it), Keep products included
@@ -2405,7 +2421,7 @@ function sellAllSpare() {
   for (const p in S.inv) {
     let use = 0; for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
     const q = Math.floor(S.inv[p] - (use > 0 ? Math.max(20, use * 2) : 0));
-    if (q >= 1) { S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; got += sellGoods(p, q); n += q; }
+    if (q >= 1) { got += sellStock(p, q); n += q; }
   }
   return { got, n };
 }
@@ -2444,7 +2460,7 @@ function keepBuffer(p) {
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return 1; }
+function bldSpeed(p, c = S) { return specSpeed(p, c); }
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -2454,33 +2470,34 @@ function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // li
     if (!l.running) {
       // gather inputs for the next cycle
       let ok = true; const miss = [];
-      for (const q in P.rec) if ((S.inv[q] || 0) < P.rec[q]) { ok = false; miss.push(q); }
+      for (const q in P.rec) if (hasInput(q) < P.rec[q]) { ok = false; miss.push(q); }
       if (!ok && l.autoBuy) {
         // v0.11: wait out a price spike if buying now would lose money; stock up when an input is cheap and there's room
         const spike = live && miss.find(q => priceRatio(q) > BUY_WAIT);
         if (spike && !buysPay(l.b)) { l.stall = `${PRODUCTS[spike].name} costs ${Math.round((priceRatio(spike) - 1) * 100)}% more than usual: it waits for the price to come down`; continue; }
         const amt = {}; let cost = 0, extra = 0;
         for (const q of miss) {
-          const need = P.rec[q] - (S.inv[q] || 0), cheap = live && priceRatio(q) < BUY_CHEAP && whUsed() + extra + P.rec[q] * BUY_STOCK < whMax() * HOLD_ROOM;
-          amt[q] = need + (cheap ? P.rec[q] * (BUY_STOCK - 1) : 0); extra += amt[q]; cost += quoteBuy(q, amt[q], FACTORY_MARKUP);
+          const need = P.rec[q] - hasInput(q), cheap = live && priceRatio(q) < BUY_CHEAP && whUsed() + extra + P.rec[q] * BUY_STOCK < whMax() * HOLD_ROOM;
+          amt[q] = need + (cheap ? P.rec[q] * (BUY_STOCK - 1) : 0); extra += amt[q]; cost += quoteBuy(q, amt[q], factoryMarkup());
         }
-        if (S.cash < cost * 3) { cost = 0; for (const q of miss) { amt[q] = P.rec[q] - (S.inv[q] || 0); cost += quoteBuy(q, amt[q], FACTORY_MARKUP); } }   // short of cash: just this cycle
-        if (S.cash >= cost) { for (const q of miss) { const c = buyGoods(q, amt[q], FACTORY_MARKUP); S.cash -= c; addProfit(-c); S.inv[q] = (S.inv[q] || 0) + amt[q]; } ok = true; }
+        if (S.cash < cost * 3) { cost = 0; for (const q of miss) { amt[q] = P.rec[q] - hasInput(q); cost += quoteBuy(q, amt[q], factoryMarkup()); } }   // short of cash: just this cycle
+        if (S.cash >= cost) { for (const q of miss) { const c = buyGoods(q, amt[q], factoryMarkup()); S.cash -= c; addProfit(-c); S.inv[q] = (S.inv[q] || 0) + amt[q]; } ok = true; }
       }
       if (!ok) { l.stall = 'needs ' + miss.map(q => PRODUCTS[q].name).join(' + '); continue; }
-      for (const q in P.rec) { S.inv[q] -= P.rec[q]; if (S.inv[q] <= 1e-9) delete S.inv[q]; }
+      for (const q in P.rec) takeInput(q, P.rec[q]);   // v0.21: the feed first, then storage
       l.running = true; l.prog = 0; l.stall = '';
     }
     l.prog += dt * eff * l.lv * evSpeed(l.b) * bldSpeed(l.b) / P.sec;
     if (l.prog >= 1) {
+      const out = bulkSplit(l.b, P.out);   // v0.21: what your own factories and lines need goes to the feed, in bulk
       const buf = keepBuffer(l.b), have = S.inv[l.b] || 0;
-      let keep = Math.max(0, Math.min(P.out, buf - have));
+      let keep = Math.max(0, Math.min(out, buf - have));
       const room = whMax() - whUsed();
       if (keep > room) keep = Math.max(0, room);
-      const sell = P.out - keep;
-      if (flowOf(l.b) === 'keep' && sell > 0) { l.prog = 1; l.stall = 'storage full'; continue; }
-      if (keep > 0) S.inv[l.b] = have + keep;
-      let rev = 0; if (sell > 0) rev = sellGoods(l.b, sell, true);
+      const sell = out - keep;
+      if (flowOf(l.b) === 'keep' && sell > 1e-9) { l.prog = 1; l.stall = 'storage full'; continue; }
+      if (keep > 0) { S.inv[l.b] = have + keep; qinvAdd(l.b, keep); }
+      let rev = 0; if (sell > 1e-9) rev = sellGoods(l.b, sell, true, sell);
       if (LOG.onPop && live && !MANAGED) LOG.onPop(i, l.b, rev);
       l.running = false; l.prog = 0; l.stall = '';
     }
@@ -2499,7 +2516,7 @@ function sellSurplus() {
     // v0.11: an Auto product sells a pile it held back a little at a time (about a minute's worth of the market a second), so
     // it doesn't knock its own price straight back down
     const step = f === 'auto' ? Math.max(5, marketDepth(p) / 20) : Infinity;
-    if (extra >= 1) { const q = Math.floor(Math.min(extra, step)); S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; sellGoods(p, q, true); }
+    if (extra >= 1) { const q = Math.floor(Math.min(extra, step)); sellStock(p, q); }
   }
 }
 
@@ -2572,7 +2589,7 @@ function upgradeHQ(n = 1) {
   S.hqLv = lv; S.hqPart = i > 0 ? { lv, n: i } : null; return '';
 }
 function upgradeWH() { if (S.whLv >= WH_COST.length) return 'Storage is maxed'; const c = whUpgradeCost(); if (S.cash < c) return 'Not enough cash'; S.cash -= c; S.whLv++; S.spent.wh = (S.spent.wh || 0) + c; return ''; }
-function manualSell(p, q) { q = Math.min(q, Math.floor(S.inv[p] || 0)); if (q <= 0) return 'Nothing to sell'; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; sellGoods(p, q); return ''; }
+function manualSell(p, q) { q = Math.min(q, Math.floor(S.inv[p] || 0)); if (q <= 0) return 'Nothing to sell'; sellStock(p, q); return ''; }
 function manualBuy(p, q) {
   if (whUsed() + q > whMax()) return 'Storage full';
   const est = quoteBuy(p, q); if (S.cash < est) return 'Not enough cash';
@@ -2643,6 +2660,7 @@ function step(dt) {
   worldTick();   // the shared world, once a world second
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
+  if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
 }
 // one company's step (S), at a rate: 1 while you're in it
 function coStep(dt, rate) {
@@ -2673,6 +2691,7 @@ function coStep(dt, rate) {
 // Production while the game was closed: a quarter speed, for up to 2 hours, at plain prices. Booms, slumps and weather
 // are left out (v0.05): the world's news is public and timed, so a return could otherwise be timed to a boom.
 function offlineCatchUp(sec) {   // v0.19: every company, each at a quarter speed
+  if (lines().length) return groupCatchUp(sec);   // v0.21: with supply lines they run side by side
   const r = coCatchUp(sec); if (!r) return r;
   for (const c of allCos()) if (c !== S) { const o = withCo(c, () => coCatchUp(sec)); if (o) { r.earned += o.earned; r.rent += o.rent; if (o.rent > 0) r.sec = Math.max(r.sec, o.sec); r.cos = (r.cos || 1) + 1; } }
   return r;
@@ -2692,6 +2711,21 @@ function coCatchUp(sec) {
   PROFIT_OFF = false;
   const rent = rentPerMin() / 60 * rentSec;
   return { sec: rent > 0 ? rentSec : sec, earned: S.cash - cash0, rent };
+}
+function groupCatchUp(sec) {
+  const gone = sec; sec = Math.min(sec, OFFLINE_MAX); if (!(sec >= 30)) return null;
+  const cos = allCos(), cash0 = cos.map(c => c.cash), stepN = Math.ceil(sec / 5), dt = sec / stepN, keep = [WS.mult, WS.speed, WS.noise];
+  WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
+  try {
+    for (let i = 0; i < stepN; i++) {
+      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
+      lineStep(dt);
+    }
+  } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
+  const rentSec = Math.min(gone, RENT_MAX); let rent = 0;
+  for (const c of cos) withCo(c, () => { payRent(rentSec - sec); rent += rentPerMin() / 60 * rentSec; });
+  PROFIT_OFF = false;
+  return { sec: rent > 0 ? rentSec : sec, earned: cos.reduce((a, c, i) => a + c.cash - cash0[i], 0), rent, cos: cos.length > 1 ? cos.length : undefined };
 }
 function awayText(r) { const m = r.sec / 60; return `While you were away (${m < 120 ? Math.round(m) + ' min' : Math.round(m / 6) / 10 + ' h'}): ${r.earned >= 0 ? '+' : ''}${money(r.earned, false)}${r.cos ? ` from ${r.cos} companies` : ''}${r.rent > 0 ? `, ${money(r.rent, false)} of it rent` : ''}`; }
 
@@ -2743,7 +2777,7 @@ function decodeSave(str) { const o = JSON.parse(decodeURIComponent(escape(atob(s
 /* ---------------------------------------------------------------- real estate (the housing index comes from the shared world) */
 function propBase(k) { return PROPS[PLOTS[k].t].price; }
 function propValue(k) { const p = S.props[k]; return propBase(k) * S.house.i * (1 + RENO_VALUE * (p.reno - 1)); }
-function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)); }   // per minute
+function propRent(k) { const p = S.props[k], P = PROPS[PLOTS[k].t]; return P.price * P.yld * (1 + RENO_RENT * (p.reno - 1)) * specRent(); }   // per minute
 function propertyValue() { let v = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) v += propValue(k); return v; }
 function rentPerMin() { let r = 0; if (!S.props) return 0; for (let k = 0; k < S.props.length; k++) if (S.props[k].own) r += propRent(k); return r; }
 function payRent(dt, rate = 1) { const r = rentPerMin() / 60 * dt * rate; if (r > 0) { S.cash += r; addProfit(r); } }
@@ -2761,6 +2795,158 @@ function buyProp(k) { const e = canBuyProp(k); if (e) return e; const c = propBu
 function sellProp(k) { const p = S.props[k]; if (!p.own) return 'You don’t own it'; S.cash += propSellPrice(k); Object.assign(p, { own: false, reno: 1, paid: 0 }); return ''; }
 function renovate(k) { const p = S.props[k]; if (!p.own) return 'Buy it first'; if (p.reno >= PROP_MAX_RENO) return 'Fully renovated'; const c = renoCost(k); if (S.cash < c) return 'Not enough cash'; S.cash -= c; p.paid += c; p.reno++; return ''; }
 
+'use strict';
+/* ============================================================================
+   CHAINS (v0.21): making things together.
+   - Bulk: from Level 3 up, what a building makes for your OWN factories comes out in bulk (BULK, by how deep the good is,
+     growing with the company's level), so one Lumber Camp can feed a row of sawmills. It goes into the company's feed
+     (S.feed): a store only your factories and supply lines draw from. It can't be sold, so the market and the early game are
+     as they were. A building's cycle splits: the part that fills the feed runs in bulk, the rest is sold as before.
+   - Supply lines: one of your companies sends a good to another (ROOT.grp.lines), free, into its feed. Only between
+     companies with the same owners (all yours, or a public company and the ones it owns), so no value slips past
+     shareholders. Each line shows what's moving and what's short.
+   - Quality: a good made from your own goods all the way down (in this company or sent by a line) sells for more, up to
+     QUAL_BONUS for its level, with a star rating. Only what your buildings made gets it: bought goods resell at the price.
+   - Specialities: each company picks one from Level 3 (SPECS): a branch it runs faster, cheaper materials, or higher rent.
+   ========================================================================== */
+const BULK = [30, 20, 10, 5, 1];               // by tier: raw, Level 1, 2, 3, 4 goods
+const BULK_LEVEL = [0, 0, 0, .5, 1];           // how much of it a company gets, by its level (full from Level 4)
+const FEED_MIN = 2;                            // minutes of use the feed tries to hold
+const QUAL_BONUS = [0, 0, .1, .25, .55];       // the most a good sells over the price, by tier
+const LINE_MAX = 12, LINE_EVERY = 1;           // the most supply lines, and how often they move goods (seconds)
+const SPECS = {
+  wood:  { name: 'Wood',     icon: 'wood',  about: 'Wood goods are made 25% faster' },
+  food:  { name: 'Food',     icon: 'wheat', about: 'Food goods are made 25% faster' },
+  metal: { name: 'Metal',    icon: 'ore',   about: 'Metal goods are made 25% faster' },
+  trade: { name: 'Trade',    icon: 'coin',  about: 'Factories buy materials at 5% over the price (not 15%)' },
+  property: { name: 'Property', icon: 'house', about: 'Rent from its property is 30% higher' },
+};
+const SPEC_SPEED = 1.25, SPEC_MARKUP = 1.05, SPEC_RENT = 1.3, SPEC_LEVEL = 3, SPEC_CHANGE = .05;   // a change after the first: 5% of what the company's worth
+
+function bulkMult(p, c = S) { const k = BULK_LEVEL[Math.min(c.level, BULK_LEVEL.length - 1)]; return 1 + (BULK[tierOf(p)] - 1) * k; }
+function factoryMarkup(c = S) { return c.spec === 'trade' ? SPEC_MARKUP : FACTORY_MARKUP; }
+function specSpeed(p, c = S) { return c.spec && c.spec === PRODUCTS[p].branch ? SPEC_SPEED : 1; }
+function specRent(c = S) { return c.spec === 'property' ? SPEC_RENT : 1; }
+function canSpec(c, k) {
+  if (!SPECS[k] && k !== '') return 'Pick one';
+  if (c.level < SPEC_LEVEL) return `Specialities open at Level ${SPEC_LEVEL}`;
+  if ((c.spec || '') === k) return 'It has that already';
+  if (c.specSet && c.cash < specCost(c)) return `${c.company} needs ${money(specCost(c), false)}`;
+  return '';
+}
+function specCost(c) { return c.specSet ? Math.round(withCo(c, townValue) * SPEC_CHANGE / 1000) * 1000 : 0; }
+function setSpec(c, k) { const e = canSpec(c, k); if (e) return e; c.cash -= specCost(c); c.spec = k || null; c.specSet = 1; if (c === S) STEADY_MEMO = null; return ''; }
+
+/* ---------- what a company's factories use, a minute (cached each second) ---------- */
+const USE_C = new WeakMap(), QUAL_C = new WeakMap();
+function useRates(c = S) {
+  const key = Math.floor(c.t || 0), m = USE_C.get(c); if (m && m.k === key && m.n === c.lots) return m.v;
+  const u = {}, f = coFlows(c); for (const q in f.used) u[q] = f.used[q] * 60;
+  USE_C.set(c, { k: key, n: c.lots, v: u }); return u;
+}
+// how much of a good the feed should hold: two minutes of what your own factories use (once it runs in bulk) and of what
+// your supply lines carry away
+function feedWant(p, c = S) { return FEED_MIN * ((bulkMult(p, c) > 1 ? useRates(c)[p] || 0 : 0) + lineOutRate(p, c)); }
+function feedOf(p, c = S) { return (c.feed && c.feed[p]) || 0; }
+function feedAdd(p, q, c = S) { if (!(q > 0)) return; if (!c.feed) c.feed = {}; c.feed[p] = (c.feed[p] || 0) + q; }
+// take up to q of a good for a factory: from the feed first, then storage. Returns what it got.
+function takeInput(p, q) {
+  const f = Math.min(feedOf(p), q); if (f > 0) { S.feed[p] -= f; if (S.feed[p] <= 1e-9) delete S.feed[p]; }
+  const r = q - f; if (r > 0) { S.inv[p] -= r; if (S.inv[p] <= 1e-9) delete S.inv[p]; qinvFit(p); }
+  return q;
+}
+function hasInput(p) { return (S.inv[p] || 0) + feedOf(p); }
+// a finished batch: how much of it goes to the feed (in bulk), and what's left of it to store or sell as before
+function bulkSplit(p, out) {
+  const B = bulkMult(p), want = feedWant(p) - feedOf(p); if (!(want > 0)) return out;
+  const f = Math.min(out * B, want); feedAdd(p, f); return out * (1 - f / (out * B));
+}
+
+/* ---------- quality ---------- */
+// own-made units in storage (only they fetch the quality price)
+function qinvFit(p, c = S) { if (c.qinv && c.qinv[p] > (c.inv[p] || 0)) { c.qinv[p] = c.inv[p] || 0; if (!c.qinv[p]) delete c.qinv[p]; } }
+function qinvAdd(p, q) { if (!(q > 0)) return; if (!S.qinv) S.qinv = {}; S.qinv[p] = (S.qinv[p] || 0) + q; qinvFit(p); }
+// 0..1: how much of a good's making, all the way down, is your own (this company's buildings, or your supply lines). made and
+// used are units a second (from coFlows), so the long-run model can ask it about lots that aren't built yet.
+function lineInRate(p, c = S) { let r = 0; for (const L of linesInto(c, p)) r += Math.max(0, L.rate || 0); return r; }
+function qualCalc(p, c, made, used, memo) {
+  if (PRODUCTS[p].raw) return 1; if (memo[p] != null) return memo[p]; memo[p] = 0;   // (recipes only point down: the 0 just guards)
+  const P = PRODUCTS[p]; let w = 0, v = 0;
+  for (const r in P.rec) {
+    const wr = P.rec[r] * PRODUCTS[r].base, need = used[r] || 0, cap = (made[r] || 0) * bulkMult(r, c);
+    let lin = 0, lq = 0; for (const L of linesInto(c, r)) { const A = coById(L.a), m = Math.max(0, L.rate || 0); lin += m; lq += m * (A ? quality(r, A) : 0); }
+    const own = Math.min(cap, need), from = Math.min(lin, Math.max(0, need - own)), cov = need > 0 ? (own + from) / need : 0;
+    const qr = own + from > 0 ? (own * qualCalc(r, c, made, used, memo) + (lin > 0 ? from * lq / lin : 0)) / (own + from) : 0;
+    w += wr; v += wr * cov * qr;
+  }
+  return (memo[p] = w > 0 ? clamp(v / w, 0, 1) : 0);
+}
+function quality(p, c = S) {
+  if (PRODUCTS[p].raw) return 1;
+  const key = Math.floor(c.t || 0); let m = QUAL_C.get(c); if (!m || m.k !== key || m.n !== c.lots) { const f = coFlows(c); m = { k: key, n: c.lots, f, memo: {} }; QUAL_C.set(c, m); }
+  return qualCalc(p, c, m.f.made, m.f.used, m.memo);
+}
+function qualBonus(p, c = S) { return QUAL_BONUS[tierOf(p)] * quality(p, c); }
+function stars(p, c = S) { return PRODUCTS[p].raw || !QUAL_BONUS[tierOf(p)] ? -1 : Math.round(quality(p, c) * 5); }
+function starTxt(p, c = S) { const n = stars(p, c); return n < 0 ? '' : '★'.repeat(n) + '☆'.repeat(5 - n); }
+
+/* ---------- supply lines ---------- */
+function coId(c) { if (!c.cid) c.cid = 'c' + Math.floor(nowMs()).toString(36) + Math.floor(Math.random() * 1296).toString(36); return c.cid; }
+function coById(id) { return allCos().find(c => c.cid === id) || null; }
+function lines() { return (ROOT && ROOT.grp && ROOT.grp.lines) || []; }
+function famOf(c) { return c.pub ? c : parentOf(c) || null; }   // who owns it: you (null), or a public company and its shareholders
+function lineOk(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && A !== B && famOf(A) === famOf(B); }
+function linesInto(c, p) { return lines().filter(L => L.b === c.cid && L.p === p && lineOk(L)); }
+function lineOutRate(p, c = S) {   // units a minute your lines from this company carry away of a good (what the other end uses)
+  if (!c.cid) return 0; let r = 0;
+  for (const L of lines()) if (L.a === c.cid && L.p === p && lineOk(L)) { const B = coById(L.b); r += B ? (useRates(B)[p] || 0) / Math.max(1, linesInto(B, p).length) : 0; }
+  return r;
+}
+function canLine(a, b, p) {
+  if (!a || !b) return 'Pick both companies';
+  if (a === b) return 'Pick two different companies';
+  if (famOf(a) !== famOf(b)) return 'Lines only run between companies with the same owners';
+  if (!PRODUCTS[p]) return 'Pick what it carries';
+  if (lines().length >= LINE_MAX) return `${LINE_MAX} lines at most`;
+  if (lines().some(L => L.a === a.cid && L.b === b.cid && L.p === p)) return 'That line runs already';
+  if (lines().some(L => L.a === b.cid && L.b === a.cid && L.p === p)) return 'A line runs the other way';
+  return '';
+}
+function addLine(a, b, p) { const e = canLine(a, b, p); if (e) return e; const G = grp(); if (!G.lines) G.lines = []; G.lines.push({ a: coId(a), b: coId(b), p, rate: 0, short: 0 }); return ''; }
+function dropLine(k) { const G = grp(); if (!G.lines || !G.lines[k]) return 'No such line'; G.lines.splice(k, 1); return ''; }
+// each second: every line moves what the other end needs (two minutes of its use, less what it has) out of what this end has
+// to spare (its feed, then what's in storage beyond its own two minutes)
+let LINE_T = 0;
+function lineStep(dt) {
+  LINE_T += dt; if (LINE_T < LINE_EVERY) return; const T = LINE_T; LINE_T = 0;
+  const k = 1 - Math.exp(-T / 30);   // what's moving and what's short, averaged over about half a minute
+  for (const L of lines()) {
+    if (!lineOk(L)) { L.rate = L.short = 0; continue; }
+    const A = coById(L.a), B = coById(L.b), p = L.p, use = (useRates(B)[p] || 0) / Math.max(1, linesInto(B, p).length);
+    const want = Math.max(0, FEED_MIN * use - feedOf(p, B));
+    const keepA = FEED_MIN * (useRates(A)[p] || 0), spare = feedOf(p, A) + Math.max(0, (A.inv[p] || 0) - keepA);
+    const q = Math.min(want, spare);
+    if (q > 0) {
+      const f = Math.min(feedOf(p, A), q); if (f > 0) { A.feed[p] -= f; if (A.feed[p] <= 1e-9) delete A.feed[p]; }
+      const r = q - f; if (r > 0) { A.inv[p] -= r; if (A.inv[p] <= 1e-9) delete A.inv[p]; qinvFit(p, A); }
+      feedAdd(p, q, B);
+    }
+    L.rate = (L.rate || 0) + (q / T - (L.rate || 0)) * k;                                   // units a second
+    L.short = Math.max(0, use / 60 - L.rate) * (feedOf(p, B) < use * .5 ? 1 : 0);             // what the other end still lacks (only while its feed runs low)
+  }
+}
+
+/* ---------- the long-run model's view of a company: what reaches the market ---------- */
+// units a second each good goes to the market (+ sold, − bought), once the feed (in bulk) and the supply lines have taken theirs
+function marketFlows(c = S, lots = c.lots) {
+  const { made, used } = coFlows(c, lots), net = {};
+  for (const q of new Set([...Object.keys(made), ...Object.keys(used)])) {
+    const m = made[q] || 0, u = used[q] || 0, B = bulkMult(q, c), lo = lineOutRate(q, c) / 60, li = lineInRate(q, c);
+    const own = Math.max(0, u - li), R = (B > 1 ? own : 0) + lo, served = Math.min(R, m * B), rest = m > 0 ? m * (1 - served / (m * B)) : 0;
+    net[q] = rest - (own - (B > 1 ? Math.min(own, served) : 0));
+  }
+  return { net, made, used };
+}
 'use strict';
 /* ============================================================================
    WORLD (v0.05): the shared market. Every copy of the game works out the same
@@ -3225,7 +3411,9 @@ function closeCo(c) {
   if (c.pub) return 'Buy all its shares back first';
   if (subsOf(c).length) return `Close the companies ${c.company} owns first`;
   const v = closeValue(c), G = grp(), P = parentOf(c); if (S === c) goCo(P || mainCo());
-  G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else G.wallet += v; G.active = allCos().indexOf(S); return '';
+  G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else G.wallet += v; G.active = allCos().indexOf(S);
+  if (G.lines && c.cid) G.lines = G.lines.filter(L => L.a !== c.cid && L.b !== c.cid);   // v0.21: its supply lines go with it
+  return '';
 }
 // step into another company
 function goCo(c) {
@@ -3658,7 +3846,7 @@ function rateTxt(x) { return (x >= 10 ? Math.round(x) : Math.round(x * 10) / 10)
 function cyclesPerMin(p, lv, mult) { return 60 / PRODUCTS[p].sec * lv * mult; }
 // Inputs you make yourself count at the market's sell price (what they'd fetch). Inputs you don't make count at the
 // buy price, since the building has to buy them (v0.04: before, a factory buying everything could show a profit while losing money).
-function inputPrice(q, act = activeProducts()) { return act.has(q) ? price(q) : buyPrice(q, FACTORY_MARKUP); }
+function inputPrice(q, act = activeProducts()) { return act.has(q) ? price(q) : buyPrice(q, factoryMarkup()); }
 function estProfit(p, lv = 1, mult = 1) {
   const P = PRODUCTS[p], c = cyclesPerMin(p, lv, mult), act = activeProducts();
   let v = c * P.out * price(p); for (const q in P.rec) v -= c * P.rec[q] * inputPrice(q, act);
@@ -3678,6 +3866,9 @@ const LIVE = {
   price: p => money(price(p)),
   bprice: p => money(buyPrice(p)),
   // v0.20: what a building would add to the company's long-run profit, its own effect on prices counted
+  stars: p => starTxt(p),   // v0.21: quality, and what a building makes in bulk for your own factories
+  qual: p => stars(p) < 0 ? 'no quality price for this good' : `${starTxt(p)} · sells for ${pctTxt(qualBonus(p))}`,
+  feed: p => { const B = bulkMult(p); return B > 1 ? `×${Math.round(B * 10) / 10} in bulk · ${qty(feedOf(p))} ready` : lineOutRate(p) > 0 ? `${qty(feedOf(p))} ready for your lines` : 'from Level 3, in bulk'; },
   gain(p) { const v = buildGain(p); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   rgain(arg) { const [i, p] = arg.split('|'), v = UI.repAll ? lotsOf(S.lots[+i].b).length && repAllGain(S.lots[+i].b, p) : steadyGain(+i, p, 1); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   upall() { const P = upgradeAllPlan(); return P.lots.length ? `${P.lots.length} building${P.lots.length === 1 ? '' : 's'} · ${money(P.cost, false)}` : 'nothing to afford yet'; },
@@ -3788,7 +3979,7 @@ function homeView() {
   const g = GOALS[S.goal], act = activeProducts(), sub = S !== mainCo();   // v0.19: goals are your first company's
   const sig = `home|${S.company}|${S.goal}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${JSON.stringify(S.flow)}`;
   const prods = PIDS.filter(p => S.unlocked[p]).map(p => `
-    <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
+    <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
     ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here it runs at full speed, and the others run under their managers.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
@@ -3891,11 +4082,13 @@ function bldView(i, l) {
       <span>Upkeep</span><b data-live="bupkeep:${i}"></b>
       <span>Profit</span><b data-live="est:${l.b}|${l.lv}|own" data-base=""></b>
       <span>${P.name} sells for</span><b data-live="price:${l.b}"></b>
+      ${stars(l.b) >= 0 ? `<span>Quality</span><b class="gold" data-live="qual:${l.b}"></b>` : ''}
+      ${consumersOf(l.b).length ? `<span>For your factories</span><b data-live="feed:${l.b}"></b>` : ''}
       <span>In storage</span><b data-live="inv:${l.b}"></b></div>
       <div style="font-size:13px">${recipeHTML(l.b, true)}</div></section>
     <section class="card"><h3>Output</h3>${flowSeg(l.b)}
       <p class="muted" style="font-size:12px">${flowOf(l.b) === 'auto' ? 'Keeps what your own factories need, sells the rest.' : flowOf(l.b) === 'sell' ? 'Sells everything as it is made.' : 'Stores everything. The factory stops when storage is full.'}</p>
-      ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((FACTORY_MARKUP - 1) * 100)}% more than making them)</label>`}</section>
+      ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((factoryMarkup() - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
     ${full ? hqFullCard() : ''}
     ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
@@ -4034,7 +4227,7 @@ const MODAL = {
         <span class="acts"><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="10">Sell 10</button><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="all">Sell all</button><button class="btn small" type="button" data-act="buy" data-p="${p}" data-q="10">Buy 10</button></span></div>`;
     }).join('');
     return { sig, title: 'Market', html: `
-      <p class="m-sub">Prices move with the news and the market, the same for every player in Millbrook. Millbrook is a big market: your steady selling barely moves a price, but dumping a huge pile at once pushes it down for a couple of minutes. When many players sell the same good, it drops for everyone (shown as “players”). Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; a factory buying its own materials pays ${Math.round((FACTORY_MARKUP - 1) * 100)}% more.</p>
+      <p class="m-sub">Prices move with the news and the market, the same for every player in Millbrook. Millbrook is a big market: your steady selling barely moves a price, but dumping a huge pile at once pushes it down for a couple of minutes. When many players sell the same good, it drops for everyone (shown as “players”). Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; a factory buying its own materials pays ${Math.round((factoryMarkup() - 1) * 100)}% more.</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
         <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
@@ -4237,6 +4430,10 @@ const HELP = [
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
     'Tell a manager to <b>hold</b>, <b>grow</b> (it spends the company’s own cash) or <b>send home</b> (spare cash becomes yours). <b>Your own money</b> can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
+  { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
+    'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
+    'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
+    'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
     'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',
@@ -4797,7 +4994,34 @@ Object.assign(LIVE, {
   cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitPerMin); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
+  // v0.21: supply lines
+  lnr: k => { const L = lines()[+k]; return L ? rateTxt((L.rate || 0) * 60) : ''; },
+  lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused: different owners', cls: lineOk(L) ? 'olive' : 'red' }; },
 });
+function lnPick() { const l = allCos(), f = UI.ln || (UI.ln = { a: Math.min(1, l.length - 1), b: 0, p: '' }); f.a = clamp(f.a | 0, 0, l.length - 1); f.b = clamp(f.b | 0, 0, l.length - 1); return f; }
+function lineGoods(a, b) {   // what a can send b: what a makes, the goods b's factories use first
+  if (!a) return []; const made = [...activeProducts(a)], use = b ? useRates(b) : {};
+  return made.sort((x, y) => (use[y] ? 1 : 0) - (use[x] ? 1 : 0) || PRODUCTS[x].ring - PRODUCTS[y].ring);
+}
+function linesCard() {
+  const l = allCos(); if (l.length < 2) return '';
+  const f = lnPick(), A = l[f.a], B = l[f.b], goods = lineGoods(A, B); if (!goods.includes(f.p)) f.p = goods[0] || '';
+  const opt = (v, sel) => l.map((c, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(c.company)}</option>`).join('');
+  const e = f.p ? canLine(A, B, f.p) : 'Pick what it carries';
+  const rows = lines().map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${esc(a.company)} → ${esc(b.company)}</b><span>${PRODUCTS[L.p].name} · moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b></span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
+  return `<section class="card"><h3>Supply lines <span class="muted">${lines().length} of ${LINE_MAX}</span></h3>
+    <p class="muted" style="font-size:13px">A line sends a good from one of your companies to another, free, as fast as the other one’s factories use it. From Level 3, what a company makes for its own factories and its lines comes out <b>in bulk</b>, so a few feeders supply a whole row of factories. Goods made from your own goods all the way down sell for more (★).</p>
+    ${rows || '<p class="muted" style="font-size:13px">No lines yet.</p>'}
+    <div class="lnform"><label><span>From</span><select data-pick="ln.a" aria-label="From">${opt('a', f.a)}</select></label><label><span>To</span><select data-pick="ln.b" aria-label="To">${opt('b', f.b)}</select></label>
+      <label><span>Good</span><select data-pick="ln.p" aria-label="Good">${goods.map(p => `<option value="${p}" ${p === f.p ? 'selected' : ''}>${PRODUCTS[p].name}${B && useRates(B)[p] ? ' (used there)' : ''}</option>`).join('') || '<option value="">nothing made yet</option>'}</select></label>
+      <button class="btn small" type="button" data-act="lnadd" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>Add line</button></div></section>`;
+}
+function specRow(c, i) {
+  if (c.level < SPEC_LEVEL) return `<p class="muted" style="font-size:12px">At Level ${SPEC_LEVEL} it can pick a speciality.</p>`;
+  const cost = specCost(c);
+  return `<div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}" title="${SPECS[k].about}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">${c.spec ? `<b>${SPECS[c.spec].name}:</b> ${SPECS[c.spec].about}.` : 'Pick a speciality: the first is free.'}${c.specSet ? ` Changing costs ${money(cost, false)}.` : ''}</p>`;
+}
 // the names on the map: one tap to switch. Only with two or more companies
 function renderCobar() {
   const el = $('#cobar'); if (!el) return;
@@ -4815,6 +5039,7 @@ Object.assign(MODAL, {
         <div class="kv"><span>Level</span><b>${c.level} · ${LEVELS[c.level].name}</b><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b>
           <span>Yours</span><b>${P ? `${pc(P)} · owned by ${esc(P.company)}` : c.pub ? `${pc(c)} · public as ${c.pub.ticker}` : 'all of it'}</b>
           ${l.length > 1 ? `<span>Speed</span><b>${me ? 'full' : sp + '% under its manager'}</b>` : ''}</div>
+        ${specRow(c, i)}
         ${P && me ? `<div class="trade"><span class="muted" style="font-size:13px">Send ${esc(P.company)}</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="cotake" data-v="${v}">${t}</button>`).join('')}</div>
         <div class="trade"><span class="muted" style="font-size:13px">${esc(P.company)} puts in</span>${[[.1, '10%'], [.25, '25%'], [.5, '50%']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="coput" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         ${l.length > 1 ? `<div class="corow"><div class="seg" role="group" aria-label="What its manager does">${Object.keys(MGR_ORDERS).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${MGR_ORDERS[o]}</button>`).join('')}</div></div>
@@ -4822,7 +5047,7 @@ Object.assign(MODAL, {
         <div class="trade">${next != null ? `<button class="btn ghost small" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train its manager to ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% · ${money(next, false)}</button>` : '<span class="chip olive">Manager fully trained</span>'}
           ${i > 0 && !c.pub ? `<button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}</div>` : ''}</section>`;
     };
-    const sig = `grp|${l.map(c => c.company + c.level + JSON.stringify(c.mgr || 0).replace(/"(paid|t)":[^,}]*/g, '') + (c.pub ? c.pub.own / c.pub.total : '') + (c.subOf || '') + (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr])).join()}|${here}|${why}|${conf}|${f.start}|${f.by}|${hasW}|${mine}|${Math.floor(most / 5000)}|${wallet() >= 1}|${f.lv}|${top}`;
+    const sig = `grp|${l.map(c => c.company + c.level + JSON.stringify(c.mgr || 0).replace(/"(paid|t)":[^,}]*/g, '') + (c.pub ? c.pub.own / c.pub.total : '') + (c.subOf || '') + (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr])).join()}|${here}|${why}|${conf}|${f.start}|${f.by}|${hasW}|${mine}|${Math.floor(most / 5000)}|${wallet() >= 1}|${f.lv}|${top}|${l.map(c => (c.spec || '') + c.level + (c.specSet ? specCost(c) : '')).join()}|${JSON.stringify(UI.ln || 0)}|${lines().map(L => L.a + L.b + L.p).join()}|${l.map(c => [...activeProducts(c)].join('')).join()}`;
     return { sig, title: 'Your companies', html: `
       <p class="m-sub">Run more than one company. The one you’re in runs at full speed; the others carry on under a manager. Your net worth is your own money and your part of each.</p>
       ${hasW ? `<section class="card"><h3>Your own money <b class="gold" data-live="wallet"></b></h3><p class="muted" style="font-size:13px">It’s yours, not any company’s. Found companies with it, or put it into one that’s all yours.${mine ? '' : own ? ` ${esc(S.company)} belongs to ${esc(own.company)}, so its money goes there.` : ` ${esc(S.company)} is public, so money leaves it as dividends (Invest → Your company).`}</p>
@@ -4830,6 +5055,7 @@ Object.assign(MODAL, {
         ${wallet() >= 1 ? `<div class="trade"><span class="muted" style="font-size:13px">Put in</span>${[[.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="coput" data-v="${v}">${t}</button>`).join('')}</div>` : ''}
         <p class="muted" style="font-size:12px">Money you put in doesn’t count toward a company’s next level. What it makes with it does, and money you take out still counts.</p>` : ''}</section>` : ''}
       ${l.map(card).join('')}
+      ${linesCard()}
       <section class="card"><h3>Found a company</h3>${why ? `<p class="muted" style="font-size:13px">${why}</p>`
         : `<p class="muted" style="font-size:13px">A new town, from the start: its own HQ, five products and levels. You’ll go straight there.${byCo ? ` ${esc(S.company)} pays and owns it, so you have ${pc(S)} of it, the same as of ${esc(S.company)}.` : mine ? '' : own ? ` Go to ${esc(own.company)} to use its money.` : ' It’s all yours.'}</p>${S.pub ? `
         <div class="seg" role="group" aria-label="Who pays"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)} pays</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}">I pay</button></div>` : ''}
@@ -4899,6 +5125,8 @@ function setCoachHi(target) {
 }
 // v0.18: once, when the company can go public: where to find it (the screen itself explains it). S.pubTut is 1 once seen
 function pubTutActive() { return !!S && !tutActive() && S.level >= PUB_LEVEL && !listedCo() && !mainCo().pubTut && S === mainCo() && companyValue() >= LEVELS[PUB_LEVEL].nw; }
+// v0.21: once, at Level 3 (after the other Level 3 notes): bulk, supply lines, quality and specialities
+function chainTutActive() { return !!S && !tutActive() && !pubTutActive() && !grpTutActive() && S === mainCo() && S.level >= SPEC_LEVEL && !mainCo().chainTut; }
 function grpTutActive() { return !!S && !tutActive() && !pubTutActive() && (allCos().length > 1 ? S !== mainCo() && (mainCo().grpTut || 0) < 2 : !nextSlotWhy() && !mainCo().grpTut); }
 function updateCoach() {
   const el = $('#coach');
@@ -4914,6 +5142,11 @@ function updateCoach() {
     if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> carries on under a manager. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(two ? '#cobar' : '.tb-co'); return;
+  }
+  if (chainTutActive()) {
+    if (el.dataset.sig !== 'chain') { el.dataset.sig = 'chain'; el.innerHTML = '<p class="c-txt">From Level 3, what your buildings make <b>for your own factories</b> comes out <b>in bulk</b>, and goods made from your own goods all the way down sell for more (<b>★</b>). Pick a <b>speciality</b> under your company’s name.</p><div class="c-row"><span class="c-step">New at Level 3</span><button type="button" class="btn small gold" data-act="chaintutdone">Got it</button></div>'; }
+    if (el.hidden) { el.hidden = false; renderGoalPill(); }
+    TUTLOT = -1; setCoachHi('.tb-co'); return;
   }
   if (!tutActive()) {
     if (!el.hidden) { el.hidden = true; renderGoalPill(); }
@@ -5331,6 +5564,7 @@ function act(el) {
     case 'pubtend': if (UI.confirm !== 'tend') { UI.confirm = 'tend'; break; } UI.confirm = ''; pubAct(pubTenderEnd(), 'float'); return;
     case 'pubtsell': pubAct(pubTenderSell(UI.pubSel, +el.dataset.v), 'sell'); return;
     case 'pubtutdone': mainCo().pubTut = 1; updateCoach(); saveLocal(); return;
+    case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
     case 'group': mainCo().grpTut = 1; openModal('group'); return;
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
@@ -5339,6 +5573,9 @@ function act(el) {
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
     case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
+    case 'spec': { const c = allCos()[+el.dataset.i]; err = setSpec(c, el.dataset.v); if (!err) toast(`${c.company}: ${SPECS[el.dataset.v].name} speciality`, 'good'); break; }   // v0.21
+    case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
+    case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
     case 'mtrain': err = trainMgr(allCos()[+el.dataset.i]); if (!err) toast('Manager trained', 'good'); break;
     case 'cotake': { const P = parentOf(S), w = S.cash; err = takeMoney(S, w * +el.dataset.v); if (!err) toast(`${money(w - S.cash, false)} ${P ? 'sent to ' + P.company : 'is yours now'}`, 'good'); break; }
@@ -5431,6 +5668,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
+  if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
   if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
   if (el.dataset.act === 'autobuy') { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = el.checked; UI.sideSig = ''; sfx('tap'); }
   if (el.dataset.set) { if (el.dataset.set === 'sfx') sfx('tap'); saveSound(); saveLocal(); }
