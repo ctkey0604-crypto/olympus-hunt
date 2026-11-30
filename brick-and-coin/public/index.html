@@ -95,6 +95,10 @@ p{margin:0}
 .corow2 .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}.corow2 .nm small{flex-basis:100%;font-size:12px;color:var(--bone-dim)}
 .corow2 .fig{display:flex;flex-direction:column;align-items:flex-end;font-size:13px;white-space:nowrap}.corow2 .fig small{font-size:12px;color:var(--bone-dim)}
 .codetail h4{margin:6px 0 0;font-size:13px;color:var(--gold);font-weight:600}
+.howto p{font-size:13px;color:var(--bone-dim)}.howto b{color:var(--bone)}
+.linkbtn{background:none;border:0;padding:0;color:var(--gold);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.mvform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mvform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--bone-dim);min-width:0}
+.mvform select{width:100%;min-width:0;background:#000;color:var(--bone);border:0;box-shadow:inset 0 0 0 2px var(--line);border-radius:var(--rad-sm);padding:6px;font:600 13px var(--font-ui)}
 .lab{font-size:12px;color:var(--bone-dim);min-width:0}
 details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>summary::-webkit-details-marker{display:none}details.card>summary::before{content:'▸ ';color:var(--bone-dim)}details.card[open]>summary::before{content:'▾ '}
 
@@ -635,7 +639,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.27';
+const VERSION = 'v0.28';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1424,6 +1428,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.28', title: 'Clearer companies', items: [
+    '<b>Your companies</b> starts with a short <b>How your companies work</b>, and each company says what it’s doing right now: you’re here, or its manager’s speed and orders.',
+    '<b>Your wallet</b> (it was “your own money”) and one <b>Move money</b> form: from, to, how much. Money goes straight from one of your companies to another in one step.',
+    'Managers’ orders say what they do: <b>Run it</b>, <b>Grow it</b>, <b>Send profit to you</b>. A new company starts on Grow it, so it builds while you’re away.',
+  ] },
   { v: 'v0.27', title: 'Easier orders', items: [
     '<b>Orders fill themselves</b>: take one and your companies send it what they make, every second, until it’s done. You’re paid as it goes. No more delivering by hand, and no pile in your warehouse.',
     'Each order says <b>how fast you make</b> what it wants and <b>about how long</b> it will take, and warns you before you take one you can’t finish in time.',
@@ -3470,7 +3479,7 @@ const clockReady = (async () => {
 const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companies, the level it takes to found one, and the least to put in
 const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
 const MGR_SPEED = [.6, .75, .9, 1], MGR_TRAIN = [25000, 100000, 400000], MGR_FEE = .1, MGR_EVERY = 10;
-const MGR_ORDERS = { hold: 'Hold', grow: 'Grow', home: 'Send home' };
+const MGR_ORDERS = { hold: 'Run it', grow: 'Grow it', home: 'Send profit home' };   // v0.28: say what they do (the keys stay, for saves)
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -3519,9 +3528,33 @@ function takeMoney(c, amt) {   // company -> you (or the company that owns it)
 }
 function putMoney(c, amt) {    // you (or the company that owns it) -> company
   const P = parentOf(c); if (P) { amt = Math.min(amt, P.cash); if (!(amt >= 1)) return `${P.company} has no cash`; P.cash -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return ''; }
-  if (!allYours(c)) return `${c.company} is public: your own money can’t go into it`;
-  amt = Math.min(amt, wallet()); if (!(amt >= 1)) return 'You have no money of your own yet';
+  if (!allYours(c)) return `${c.company} is public: money from your wallet can’t go into it`;
+  amt = Math.min(amt, wallet()); if (!(amt >= 1)) return 'Your wallet is empty';
   grp().wallet -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return '';
+}
+
+// v0.28: one move between any two places money can be: your wallet, or a company. It goes through takeMoney / putMoney, so
+// it never changes a net worth or a level. Allowed: your wallet and companies that are all yours, in any direction; and a
+// company a public one owns, to and from its owner (its money stays with that company's shareholders).
+function canMoveMoney(from, to) {
+  if (!from || !to || from === to) return 'Pick two different places';
+  const yours = c => c === 'wallet' || allYours(c);
+  if (from !== 'wallet' && to !== 'wallet' && (parentOf(from) === to || parentOf(to) === from)) return '';   // a company and the one that owns it
+  if (from !== 'wallet' && from.pub) return `${from.company} is public: money leaves it as dividends (Invest → Your company)`;
+  if (to !== 'wallet' && to.pub) return `${to.company} is public: money from your wallet can’t go into it`;
+  if (from !== 'wallet' && parentOf(from)) return `${from.company} belongs to ${parentOf(from).company}: its money can only go there`;
+  if (to !== 'wallet' && parentOf(to)) return `${to.company} belongs to ${parentOf(to).company}: only it can put money in`;
+  return yours(from) && yours(to) ? '' : 'Money can’t move between those two';
+}
+function moneyIn(p) { return p === 'wallet' ? wallet() : Math.max(0, p.cash); }
+function moveMoney(from, to, amt) {
+  const e = canMoveMoney(from, to); if (e) return e;
+  amt = Math.min(amt, moneyIn(from)); if (!(amt >= 1)) return from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`;
+  if (from === 'wallet') return putMoney(to, amt);
+  if (to === 'wallet' || parentOf(from) === to) return takeMoney(from, amt);
+  if (parentOf(to) === from) return putMoney(to, amt);
+  const w = wallet(), e2 = takeMoney(from, amt); if (e2) return e2;   // company to company: through your wallet, which ends as it was
+  return putMoney(to, wallet() - w);
 }
 
 /* ---------- founding and closing ---------- */
@@ -3541,7 +3574,7 @@ function canFound(name, start, amt, by, lv = 1) {
   if (allCos().some(c => c.company.toLowerCase() === name.toLowerCase())) return 'You have a company called that';
   if (!PRODUCTS[start] || !PRODUCTS[start].raw) return 'Pick what it starts with';
   if (!(amt >= GRP_MIN)) return `It takes at least ${money(GRP_MIN, false)}`;
-  if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'You don’t have that much of your own' : 'Not enough cash';
+  if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'Your wallet doesn’t have that much' : 'Not enough cash';
   return '';
 }
 function foundCo(name, start, amt, by, lv = 1) {
@@ -3550,6 +3583,7 @@ function foundCo(name, start, amt, by, lv = 1) {
   if (owned) { S.cash -= amt; S.gid = S.gid || 'g' + Math.floor(nowMs()).toString(36); }   // its value is still the company's: nothing to take off its levels
   else if (amt > mine) { S.cash -= amt - mine; S.put = (S.put || 0) - (amt - mine); }
   const c = blankCo(name, start); Object.assign(c, { cash: amt, put: amt, tut: TUT_DONE, goal: GOALS.length, pubTut: 1 }); if (owned) c.subOf = S.gid;   // goals and the tutorials are yours, not the company's
+  c.mgr = { tr: 0, order: 'grow', paid: 0, t: 0 };   // v0.28: a new company's manager builds with its money while you're away (on Hold it just sat on it)
   if (lv > 1) { c.level = lv; c.boostLeft = 0; }   // v0.20: no startup boost for one that starts further along
   G.cos.push(c); pushNews(`${(owned ? S : mainCo()).company} founds ${name}`, 'you');
   return '';
@@ -4842,7 +4876,7 @@ const HELP = [
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at full speed. The others run under a <b>manager</b>: 60% speed, trained up to 100%, for a tenth of their profit.',
-    'Tell a manager to <b>hold</b>, <b>grow</b> (it spends the company’s own cash) or <b>send home</b> (spare cash becomes yours). <b>Your own money</b> can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tell a manager to <b>run it</b>, <b>grow it</b> (it spends the company’s own cash) or <b>send profit home</b> (to your wallet). <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
@@ -5368,7 +5402,7 @@ function pubMineView(tabs) {
       <div class="trade"><button class="btn ${conf === 'float' ? 'danger' : 'ghost'} small" type="button" data-act="pubfloat">${conf === 'float' ? 'Tap again: ' : ''}Change it <b data-live="fltq" data-base=""></b></button>${wait > 0 ? `<span class="muted" style="font-size:12px">More can be sold in ${leftMin(wait)}.</span>` : ''}</div></section>
     <section class="card"><h3>Dividend</h3><p class="muted" style="font-size:13px">You pay out ${Math.round(divRate(S.pub) * 100)}% of profit: outside shareholders get ${Math.round(divRate(S.pub) * out * 1000) / 10}% of it all. Investors pay more for a higher one, once they believe it (about half a day).</p>
       ${slide('divp', 'Pay out', 'divv', 0, DIV_MAX * 100, 5, divPick())}
-      <label class="check"><input type="checkbox" data-act="takediv" ${S.takeDiv ? 'checked' : ''}> Take my own part too (${Math.round(divRate(S.pub) * (1 - out) * 1000) / 10}% of profit), as my own money${S.takeDiv ? '' : '. Off: it stays in the company'}</label>
+      <label class="check"><input type="checkbox" data-act="takediv" ${S.takeDiv ? 'checked' : ''}> Take my own part too (${Math.round(divRate(S.pub) * (1 - out) * 1000) / 10}% of profit), into my wallet${S.takeDiv ? '' : '. Off: it stays in the company'}</label>
       <div class="trade"><button class="btn ghost small" type="button" data-act="pubdiv" ${dwait > 0 ? `data-cost="0" data-block="You can change it again in ${leftMin(dwait)}"` : ''}>Set the dividend</button></div></section>
     ${offer ? `<section class="card"><h3>Your offer to players</h3><p style="font-size:13px"><b class="gold">${money(S.pub.tp)}</b> a share. <span class="muted" data-live="tleft:mine"></span></p><p class="muted" style="font-size:12px">What isn’t used comes back to you when it ends.</p>
       <div class="trade"><button class="btn ${conf === 'tend' ? 'danger' : 'ghost'} small" type="button" data-act="pubtend">${conf === 'tend' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`
@@ -5419,6 +5453,7 @@ Object.assign(LIVE, {
   cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitPerMin); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
+  mvhave: () => { const { from } = mvPick(); return from ? money(moneyIn(from), false) : ''; },   // v0.28
   // v0.21: supply lines
   lnr: k => { const L = lines()[+k]; return L ? rateTxt((L.rate || 0) * 60) : ''; },
   lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused: different owners', cls: lineOk(L) ? 'olive' : 'red' }; },
@@ -5451,39 +5486,70 @@ Object.assign(MODAL, {
 const pcTxt = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
 function ownTxt(c) { const P = parentOf(c); return P ? `owned by ${esc(P.company)}` : c.pub ? `public · ${pcTxt(c)} yours` : 'all yours'; }
 
-/* ---------- Companies: the list, then the one picked ---------- */
+function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o]; }
+function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || !c.pub); }   // a public company pays dividends instead
+function mgrSays(c) {
+  const o = mgrOf(c).order, P = parentOf(c);
+  return o === 'grow' ? 'spends the company’s cash on room, products and buildings, and upgrades them'
+    : o === 'home' ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}`
+    : 'keeps it running as you left it; its cash piles up';
+}
+// what each row says a company is doing right now
+function coStatus(c) { return c === S ? 'You’re here · full speed' : `Manager · ${Math.round(mgrSpeed(c) * 100)}% speed · ${mgrLabel(c, mgrOf(c).order)}`; }
+
+/* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
-  const l = allCos(), c = l[sel], conf = UI.confirm, hasW = !!(ROOT && ROOT.grp);
-  const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}">
-      <span class="nm"><b>${esc(x.company)}</b>${x === S ? '<span class="chip gold">HERE</span>' : ''}<small>Level ${x.level} · ${ownTxt(x)}${x === S ? '' : ` · ${Math.round(mgrSpeed(x) * 100)}% speed`}</small></span>
-      <span class="fig"><b data-live="cop:${i}" data-base=""></b><small data-live="cow:${i}"></small></span></button>`).join('');
-  const sig = `cos|${sel}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? 1 : 0) + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${hasW}|${wallet() >= 1}|${c ? (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr]) + '' + (c.specSet ? specCost(c) : '') + (c.cash >= 1) : ''}|${nextSlotWhy()}`;
+  const l = allCos(), c = l[sel], conf = UI.confirm, how = !mainCo().grpHow;
+  const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
+      <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
+      <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
+  const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a)":[^,}]*/g, '')).join()}|${conf}|${c ? (MGR_TRAIN[mgrOf(c).tr] != null && c.cash >= MGR_TRAIN[mgrOf(c).tr]) + '' + (c.specSet ? specCost(c) : '') : ''}|${mv.sig}`;
   return { sig, html: `
-    <div class="gsum"><span>Your net worth <b data-live="nw"></b></span>${hasW ? `<span>Your own money <b class="gold" data-live="wallet"></b></span>` : ''}<span class="muted">${l.length < GRP_MAX ? (nextSlotWhy() || 'You can found another: New company.') : `${GRP_MAX} companies, the most there can be.`}</span></div>
+    ${how ? `<section class="card howto"><h3>How your companies work</h3>
+      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}.</p>
+      <p>The one you’re in runs at <b>full speed</b>. The others run under a <b>manager</b>: slower until you train them, for ${MGR_FEE * 100}% of the profit. You tell each manager what to do while you’re away.</p>
+      <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
+      <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
+    <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
     <div class="colist">${rows}</div>
+    ${mv.html}
     ${c ? coDetail(c, sel, conf) : ''}` };
+}
+// one form for every money move: from, to, and how much of what's there
+function mvPick() {
+  const l = allCos(), f = UI.mv || (UI.mv = { from: allYours(S) && l.length > 1 ? String(l.indexOf(S)) : 'w', to: '' });
+  const at = k => k === 'w' ? 'wallet' : l[+k] || null;
+  if (!at(f.from)) f.from = 'w';
+  const fromP = at(f.from), tos = ['w', ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
+  if (!tos.includes(f.to)) f.to = tos[0] || '';
+  return { f, from: fromP, to: at(f.to), tos, at };
+}
+function moveCard() {
+  const l = allCos(), { f, from, to, tos } = mvPick();
+  const name = k => k === 'w' ? `Your wallet` : esc(l[+k].company);
+  const froms = ['w', ...l.map((_, i) => String(i))].filter(k => k === 'w' ? wallet() >= 1 || true : true);
+  const why = !to ? (from === 'wallet' ? 'Nothing your wallet can go into' : canMoveMoney(from, 'wallet') || 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`) : '';
+  const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
+  return { sig, html: `<section class="card"><h3>Move money</h3>
+    <div class="mvform"><label><span>From</span><select data-pick="mv.from" aria-label="From">${froms.map(k => `<option value="${k}" ${k === f.from ? 'selected' : ''}>${name(k)}</option>`).join('')}</select></label>
+      <label><span>To</span><select data-pick="mv.to" aria-label="To" ${tos.length ? '' : 'disabled'}>${tos.map(k => `<option value="${k}" ${k === f.to ? 'selected' : ''}>${name(k)}</option>`).join('') || '<option>nowhere</option>'}</select></label></div>
+    <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
+    <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }
 function coDetail(c, i, conf) {
   const multi = allCos().length > 1, m = mgrOf(c), next = MGR_TRAIN[m.tr], P = parentOf(c), me = c === S;
-  const say = m.order === 'grow' ? 'It spends the company’s own cash on room, products and buildings' : m.order === 'home' ? (c.pub ? 'It’s public, so its cash stays in it: it pays dividends instead' : P ? `It sends the spare cash to ${esc(P.company)}` : 'It sends the spare cash to your own money') : 'It keeps things running, and the cash piles up';
-  // money between you (or its owner) and it: only for a company that's all yours, or one another company owns
-  const from = P ? P.company : 'you', canMove = !c.pub;
-  const money1 = !canMove ? `<p class="muted" style="font-size:12px">It’s public: money leaves it as dividends (Invest → Your company).</p>` : `
-    <div class="trade"><span class="lab">To ${P ? esc(P.company) : 'your own money'}</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="cotake" data-i="${i}" data-v="${v}">${t}</button>`).join('')}</div>
-    <div class="trade"><span class="lab">In from ${P ? esc(P.company) : 'your own money'}</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="coput" data-i="${i}" data-v="${v}">${t}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">Money put in doesn’t count toward its next level; what it makes with it does.</p>`;
   return `<section class="card codetail">
     <div class="corow"><h3>${esc(c.company)} <span class="muted">Level ${c.level} · ${LEVELS[c.level].name}</span></h3>${me ? '<span class="chip gold">YOU’RE HERE</span>' : `<button class="btn small gold" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
-    <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, owned by ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
-    ${multi ? `<h4>When you’re not in it</h4>
-    <div class="seg" role="group" aria-label="What its manager does">${Object.keys(MGR_ORDERS).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${MGR_ORDERS[o]}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">A manager runs it at <b>${Math.round(mgrSpeed(c) * 100)}% speed</b> for ${MGR_FEE * 100}% of its profit. ${say}.</p>
-    ${next != null ? `<button class="btn ghost small" style="align-self:flex-start" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train the manager to ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% · ${money(next, false)}</button>` : '<span class="chip olive" style="align-self:flex-start">Manager fully trained</span>'}` : ''}
+    <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
+    ${multi ? `<h4>${me ? 'When you leave it, its manager will' : 'While you’re away, its manager'}</h4>
+    <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o}">${mgrLabel(c, o)}</button>`).join('')}</div>
+    <p class="muted" style="font-size:12px">It ${mgrSays(c)}. ${me ? 'Away' : 'It runs'} at <b>${Math.round(mgrSpeed(c) * 100)}% speed</b>, for ${MGR_FEE * 100}% of the profit.</p>
+    ${next != null ? `<button class="btn ghost small" style="align-self:flex-start" type="button" data-act="mtrain" data-i="${i}" ${c.cash < next ? `data-cost="0" data-block="${esc(c.company)} needs ${money(next, false)}"` : ''}>Train the manager: ${Math.round(MGR_SPEED[m.tr + 1] * 100)}% speed for ${money(next, false)}</button>` : '<span class="chip olive" style="align-self:flex-start">Manager fully trained: 100% speed</span>'}` : ''}
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}
-    ${multi || ROOT.grp ? `<h4>Money</h4>${money1}` : ''}
-    ${i > 0 && !c.pub ? `<button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
+    ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${P ? esc(P.company) : 'your wallet'}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
   </section>`;
 }
 
@@ -5532,13 +5598,13 @@ function grpNewTab() {
   const goOwner = !byCo && !mine && own && !canMe;
   const sig = `new|${why}|${f.start}|${f.by}|${f.lv}|${top}|${canMe}|${cantE}|${Math.round(Math.log10(most) * 8)}|${mine}|${own ? own.company : ''}`;
   if (why) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${why}</p></section>` };
-  if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and you have no money of your own to found one with. ${esc(own.company)} can found one with its money.</p>
+  if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and your wallet is empty. ${esc(own.company)} can found one with its money.</p>
     <button class="btn gold" type="button" data-act="gogo" data-i="${l.indexOf(own)}" style="align-self:flex-start">Go to ${esc(own.company)}</button></section>` };
   return { sig, html: `<section class="card"><h3>Found a company</h3>
     <p class="muted" style="font-size:13px">A new town of its own: its own HQ, five products and levels. You’ll go straight there.</p>
-    ${S.pub ? `<div class="seg" role="group" aria-label="Whose money pays for it"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)}’s money</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}" ${canMe ? '' : `data-cost="0" data-block="You have ${money(wallet(), false)} of your own. Tick “Take my own part too” in Invest → Your company, and your part of the dividends becomes your own money."`}>Your own money</button></div>
-    <p class="muted" style="font-size:12px">${byCo ? `${esc(S.company)} pays and owns it, so its shareholders share it with you: you have ${pcTxt(S)} of it.` : `You pay from your own money (${money(wallet(), false)}), and it’s all yours.`}</p>`
-    : own && !mine ? `<p class="muted" style="font-size:12px">You pay from your own money (${money(wallet(), false)}), and it’s all yours. To found one with ${esc(own.company)}’s money, go there.</p>` : ''}
+    ${S.pub ? `<div class="seg" role="group" aria-label="Whose money pays for it"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)}’s money</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}" ${canMe ? '' : `data-cost="0" data-block="Your wallet has ${money(wallet(), false)}. Tick “Take my own part too” in Invest → Your company, and your part of its dividends goes into your wallet."`}>Your wallet</button></div>
+    <p class="muted" style="font-size:12px">${byCo ? `${esc(S.company)} pays and owns it, so its shareholders share it with you: you have ${pcTxt(S)} of it.` : `You pay from your wallet (${money(wallet(), false)}), and it’s all yours.`}</p>`
+    : own && !mine ? `<p class="muted" style="font-size:12px">You pay from your wallet (${money(wallet(), false)}), and it’s all yours. To found one with ${esc(own.company)}’s money, go there.</p>` : ''}
     <label class="sld"><span>Name</span><b></b><input type="text" data-slide="fnd.name" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:none" value="${esc(f.name)}" placeholder="e.g. Hilltop Timber" aria-label="Company name"></label>
     <span class="lab">It starts with</span><div class="seg" role="group" aria-label="What it starts with">${['wood', 'wheat', 'ore'].map(p => `<button type="button" data-act="fstart" data-p="${p}" aria-pressed="${f.start === p}">${iconImg(p, 18)} ${PRODUCTS[p].name}</button>`).join('')}</div>
     ${top > 1 ? `<span class="lab">It starts at</span><div class="seg wrap" role="group" aria-label="Where it starts">${[1, 2, 3].filter(v => v <= top).map(v => `<button type="button" data-act="flv" data-v="${v}" aria-pressed="${f.lv === v}" ${afford(v) ? '' : `data-cost="0" data-block="Starting at Level ${v} takes ${money(FOUND_MIN[v], false)}: there's ${money(have, false)} to found with"`}>Level ${v}${v > 1 ? ` · ${money(FOUND_MIN[v], false)}` : ''}</button>`).join('')}</div>
@@ -6106,6 +6172,8 @@ function act(el) {
     case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
+    case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
+    case 'mvgo': { const { from, to } = mvPick(), have = from ? moneyIn(from) : 0, w = from === 'wallet' ? 'your wallet' : from && from.company, t = to === 'wallet' ? 'your wallet' : to && to.company; err = moveMoney(from, to, have * +el.dataset.v); if (!err) toast(`${money(have * +el.dataset.v, false)} moved from ${w} to ${t}`, 'good'); break; }
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
@@ -6217,6 +6285,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
+  if (el.dataset.pick && el.dataset.pick.startsWith('mv.')) { const { f } = mvPick(); f[el.dataset.pick.slice(3)] = el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.28
   if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
   if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
   if (el.dataset.act === 'lmhold') { lmPart(el.dataset.k).hold = el.checked; UI.sideSig = ''; sfx('tap'); saveLocal(); return; }   // v0.23
