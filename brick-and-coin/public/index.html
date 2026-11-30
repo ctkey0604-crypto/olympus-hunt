@@ -146,6 +146,9 @@ p{margin:0}
 #ticker .tk-old{color:var(--bone-mute);overflow:hidden;text-overflow:ellipsis}
 #nav{display:flex;flex-wrap:wrap;gap:8px}
 #nav .btn img{margin:-6px 0}
+#nav .btn{position:relative}#nav .btn.dim{opacity:.55}#nav .badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--pink);color:#fff;font:700 11px/18px var(--font-ui);font-style:normal;text-align:center;box-shadow:0 0 0 2px #000}
+.orow{display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;align-items:center}.orow .nm{display:flex;flex-direction:column;gap:2px;min-width:0}.orow .nm span{font-size:12px}
+.card.ord.took{box-shadow:inset 0 0 0 2px var(--gold)}
 
 /* side panel */
 .card{background:var(--glaze);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);padding:12px;display:flex;flex-direction:column;gap:8px}
@@ -351,7 +354,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   #bottom{gap:6px;padding-top:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
   #ticker{flex-basis:100%;font-size:12px}
   #ticker .chip{font-size:10px;padding:3px 4px}
-  #nav{width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+  #nav{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
   #nav .btn{flex-direction:column;gap:2px;padding:4px 2px 6px;font-size:11px;min-height:0}
   #nav .btn img{margin:0;width:30px;height:30px}
   #nav kbd,#nav .lg{display:none}
@@ -621,7 +624,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.21';
+const VERSION = 'v0.22';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1399,6 +1402,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.22', title: 'Orders', items: [
+    '<b>Orders</b> (O): from Level 2, customers ask for so many of something by a time, and pay 1.3 to 2.2 times the price. Take one and your companies keep what it needs in storage, so a <b>bigger warehouse</b> pays off. Deliver from all your companies at once.',
+    'Delivering builds <b>reputation</b>: from local shops up to royal warrants, with bigger orders for more kinds of goods, and up to six at a time. The biggest need goods from more than one town.',
+    '<b>Mastery</b>: from Level 3, every good you make builds mastery. Each level makes its buildings 2% faster in all your companies, and there is no top.',
+  ] },
   { v: 'v0.21', title: 'Working together', items: [
     '<b>Bulk for your own factories</b>: from Level 3, what a building makes for your own factories comes out in bulk (up to 30 times as much for raw goods, 20 for planks, flour and charcoal, 10 for Level 2 goods, 5 for Level 3). A few feeders now supply a whole row of factories. What you sell is made as before.',
     '<b>Supply lines</b> (Your companies): send a good from one of your companies to another, free, as fast as its factories use it. Each line shows what’s moving and what’s short.',
@@ -2455,12 +2463,13 @@ function keepBuffer(p) {
   let use = 0;
   for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
   const need = use > 0 ? Math.max(20, use * 2) : 0;   // two minutes of what your own factories eat
-  return autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need;   // v0.11: or all of it, while the price is low
+  const o = ordHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
+  return (autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need) + hold;   // v0.11: or all of it, while the price is low
 }
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return specSpeed(p, c); }
+function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p); }   // v0.21 speciality, v0.22 mastery
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -2498,6 +2507,7 @@ function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // li
       if (flowOf(l.b) === 'keep' && sell > 1e-9) { l.prog = 1; l.stall = 'storage full'; continue; }
       if (keep > 0) { S.inv[l.b] = have + keep; qinvAdd(l.b, keep); }
       let rev = 0; if (sell > 1e-9) rev = sellGoods(l.b, sell, true, sell);
+      mastNote(l.b, P.out);   // v0.22
       if (LOG.onPop && live && !MANAGED) LOG.onPop(i, l.b, rev);
       l.running = false; l.prog = 0; l.stall = '';
     }
@@ -2661,7 +2671,9 @@ function step(dt) {
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
+  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) ordersTick(); }                           // v0.22: the orders board
 }
+let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
 function coStep(dt, rate) {
   S.t += dt;
@@ -3594,6 +3606,98 @@ function pickSave(local, cloud) {
 }
 'use strict';
 /* ============================================================================
+   ORDERS AND MASTERY (v0.22): something to do, forever.
+   - Orders: from Level 2, customers ask for so many of something by a time, for well over the price, and for reputation.
+     They're yours, not one company's (ROOT.orders). Take one and your companies hold back what it needs (in storage: the
+     warehouse matters). Deliver from all your companies at once; each is paid for what it sends. Only goods your own
+     buildings made count, so an order can't be filled by buying. Reputation brings bigger customers with bigger orders
+     for more kinds of goods (late ones need several towns), up to six at a time.
+   - Mastery: from Level 3, every good your companies make teaches you to make it better: each mastery level makes its
+     buildings MAST_STEP faster, everywhere. Each level takes twice the making of the one before, with no top.
+   ========================================================================== */
+const ORD_LEVEL = 2, ORD_EVERY = 150, ORD_LIFE = [25, 50];   // the level they start at, seconds between new ones, minutes they last
+const REP_TIERS = [
+  { rep: 0,   name: 'Local shops',    slots: 3, size: 1,   items: [1, 1], mult: [1.3, 1.6] },
+  { rep: 12,  name: 'Town stores',    slots: 4, size: 1.6, items: [1, 2], mult: [1.35, 1.7] },
+  { rep: 40,  name: 'City buyers',    slots: 5, size: 2.5, items: [2, 3], mult: [1.4, 1.85] },
+  { rep: 120, name: 'Export houses',  slots: 6, size: 4,   items: [2, 4], mult: [1.5, 2] },
+  { rep: 300, name: 'Royal warrants', slots: 6, size: 7,   items: [3, 4], mult: [1.6, 2.2] },
+];
+const ORD_WHO = ['Millbrook Grocers', 'The Corner Shop', 'Hartley’s Store', 'Penny Market', 'Bramble & Sons', 'Riverside Hotel', 'Station Café',
+  'Ironbridge Works', 'Northgate School', 'The Grand Hotel', 'City Furnishers', 'Harbour Traders', 'Royal Household', 'Eastport Exports',
+  'Summit Department Store', 'Lakeside Railway', 'Copperfield & Co.', 'Old Mill Bakery', 'Westwood Builders', 'Pemberton’s'];
+const MAST_STEP = .02, MAST_LEVEL = 3, MAST_HOUR = 60;   // +2% a level; counted from Level 3; level 1 takes an hour of one building level's making
+
+/* ---------- mastery (ROOT.mast: building-level minutes made of each good, all your companies together) ---------- */
+function mastMade(p) { const R = mainCo(); return (R && R.mast && R.mast[p]) || 0; }
+function mastLevel(p) { return Math.floor(Math.log2(1 + mastMade(p) / MAST_HOUR)); }
+function mastNext(p) { return MAST_HOUR * (Math.pow(2, mastLevel(p) + 1) - 1); }   // building-level minutes for the next level
+function mastSpeed(p) { return 1 + MAST_STEP * mastLevel(p) * mastBoost(); }
+function mastBoost() { return 1; }   // (v0.23 widens it)
+function mastNote(p, out) { if (S.level < MAST_LEVEL) return; const R = mainCo(); if (!R) return; if (!R.mast) R.mast = {}; R.mast[p] = (R.mast[p] || 0) + out / unitsPerMin(p) * mastRate(); }
+function mastRate() { return 1; }    // (v0.23: the Research Lab doubles it)
+
+/* ---------- orders ---------- */
+function ordersOf() { const R = mainCo(); if (!R.orders) R.orders = { list: [], rep: 0, next: 0, done: 0, n: 0 }; return R.orders; }
+function repTier(rep = ordersOf().rep) { let t = 0; for (let i = 0; i < REP_TIERS.length; i++) if (rep >= REP_TIERS[i].rep) t = i; return t; }
+function ordersOpen() { return topLevel() >= ORD_LEVEL; }
+function ordSlots() { return REP_TIERS[repTier()].slots + ordExtraSlots(); }
+function ordExtraSlots() { return 0; }   // (v0.23: the Docks add some)
+// what your companies make a minute of each good (their regular output, all of them)
+function groupMade() { const m = {}; for (const c of allCos()) { const f = coFlows(c); for (const q in f.made) m[q] = (m[q] || 0) + f.made[q] * 60; } return m; }
+function ordRand(o, k) { const x = Math.sin((o + 1) * 9301 + k * 49297) * 233280; return x - Math.floor(x); }   // steady for one order
+function newOrder() {
+  const O = ordersOf(), T = REP_TIERS[repTier()], id = ++O.n, r = k => ordRand(id + Math.floor(WT), k);
+  const made = groupMade(), can = new Set(); for (const c of allCos()) for (const p in c.unlocked) if (c.unlocked[p] && PRODUCTS[p]) can.add(p);
+  let pool = [...can].filter(p => !PRODUCTS[p].raw || can.size < 4); if (!pool.length) pool = [...can]; if (!pool.length) return null;
+  const want = Math.min(pool.length, T.items[0] + Math.floor(r(1) * (T.items[1] - T.items[0] + 1)));
+  const w = p => Math.pow(1 + PRODUCTS[p].ring, 1.5) * (made[p] ? 2 : 1), items = {};
+  for (let k = 0; k < want; k++) {
+    const left = pool.filter(p => !items[p]); if (!left.length) break;
+    let tot = 0; for (const p of left) tot += w(p); let x = r(10 + k) * tot, pick = left[0]; for (const p of left) { x -= w(p); if (x <= 0) { pick = p; break; } }
+    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (4 + r(20 + k) * 6) * T.size / Math.sqrt(want);
+    items[pick] = Math.max(5, nice(rate * mins));
+  }
+  const mult = T.mult[0] + r(3) * (T.mult[1] - T.mult[0]); let worth = 0; for (const p in items) worth += items[p] * PRODUCTS[p].base;
+  const n = Object.keys(items).length, life = (ORD_LIFE[0] + r(4) * (ORD_LIFE[1] - ORD_LIFE[0])) * Math.sqrt(n) * 60;
+  return { id, who: ORD_WHO[Math.floor(r(5) * ORD_WHO.length)], items, got: {}, pay: Math.round(worth * mult), mult: +mult.toFixed(2), rep: n * (1 + repTier()), due: WT + life, life, took: false };
+}
+function nice(x) { if (x < 20) return Math.round(x); const m = Math.pow(10, Math.floor(Math.log10(x)) - 1); return Math.round(x / m / 5) * 5 * m; }
+function ordLeft(o, p) { return Math.max(0, o.items[p] - (o.got[p] || 0)); }
+function ordUnits(o) { let n = 0; for (const p in o.items) n += o.items[p]; return n; }
+function ordPayUnit(o, p) { return o.pay * (o.items[p] * PRODUCTS[p].base) / Object.keys(o.items).reduce((a, q) => a + o.items[q] * PRODUCTS[q].base, 0) / o.items[p]; }
+// what the taken orders still need of a good: your companies keep that much in storage instead of selling it
+function ordHold(p) { if (!S || !mainCo() || !mainCo().orders) return 0; let n = 0; for (const o of ordersOf().list) if (o.took && o.items[p]) n += ordLeft(o, p); return n; }
+// own-made units of a good in a company's storage (what an order can take)
+function ownStock(c, p) { return Math.min((c.qinv && c.qinv[p]) || 0, c.inv[p] || 0); }
+function ordHave(o, p) { let n = 0; for (const c of allCos()) n += ownStock(c, p); return n; }
+function takeOrder(id) { const o = ordersOf().list.find(x => x.id === id); if (!o) return 'That order is gone'; if (o.took) return 'You’ve taken it'; if (ordersOf().list.filter(x => x.took).length >= 3 + Math.floor(repTier() / 2)) return 'You have as many orders on as you can hold'; o.took = true; return ''; }
+function dropOrder(id) { const O = ordersOf(), o = O.list.find(x => x.id === id); if (!o) return 'That order is gone'; if (o.took && Object.keys(o.got).length) O.rep = Math.max(0, O.rep - 1); O.list = O.list.filter(x => x !== o); return ''; }
+// deliver what your companies have of it (the company you're in first); each company is paid for its own goods
+function deliver(id) {
+  const O = ordersOf(), o = O.list.find(x => x.id === id); if (!o) return { err: 'That order is gone' };
+  let sent = 0, paid = 0; const cos = [S, ...allCos().filter(c => c !== S)];
+  for (const p in o.items) {
+    for (const c of cos) {
+      const q = Math.min(ordLeft(o, p), Math.floor(ownStock(c, p))); if (q <= 0) continue;
+      const v = q * ordPayUnit(o, p);
+      withCo(c, () => { S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); S.cash += v; S.stats.sales += v; addProfit(v); });
+      o.got[p] = (o.got[p] || 0) + q; sent += q; paid += v;
+    }
+  }
+  if (!sent) return { err: 'None of it is in your storage yet (only goods your own buildings made count)' };
+  const done = Object.keys(o.items).every(p => ordLeft(o, p) <= 0);
+  if (done) { O.rep += o.rep; O.done++; O.list = O.list.filter(x => x !== o); pushNews(`${mainCo().company} delivers a big order to ${o.who}.`, 'you'); }
+  return { err: '', sent, paid, done, rep: done ? o.rep : 0 };
+}
+// each second: orders that ran out of time go (a taken one costs a little reputation), and new ones come in
+function ordersTick() {
+  if (!ordersOpen()) return; const O = ordersOf();
+  for (const o of O.list.slice()) if (WT > o.due) { if (o.took) O.rep = Math.max(0, O.rep - 2); O.list = O.list.filter(x => x !== o); if (o.took && LOG.onToast) LOG.onToast(`${o.who}’s order ran out of time`, 'bad'); }
+  if (O.list.length < ordSlots() && WT >= (O.next || 0)) { const o = newOrder(); if (o) { O.list.push(o); O.fresh = (O.fresh || 0) + 1; } O.next = WT + ORD_EVERY * (.6 + .8 * ordRand(O.n, 7)) / (O.list.length < 2 ? 3 : 1); }
+}
+'use strict';
+/* ============================================================================
    AUDIO — every sound effect and all the music are synthesized here with
    WebAudio, so the game stays one self-contained page. Nothing plays until the
    first tap (browsers block autoplay), and it all pauses while the tab is hidden.
@@ -3952,6 +4056,7 @@ function updateTop() {
   else { bar.style.width = '100%'; $('#lvNext').textContent = `Top level: all of Millbrook is open`; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
   $('#cap').textContent = `${capUsed()} / ${capMax()}`;
+  { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on ? (mainCo().orders && mainCo().orders.fresh) || 0 : 0; ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
   const cb = $('#capBar'); cb.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; cb.classList.toggle('over', capUsed() > capMax());
   // v0.09: say what needs doing: over the limit, factories waiting for materials, or an HQ that's full
   const waiting = S.lots.filter(l => l && l.b !== 'hq' && l.stall && l.stall !== 'storage full').length, note = $('#capNote');
@@ -4084,6 +4189,7 @@ function bldView(i, l) {
       <span>${P.name} sells for</span><b data-live="price:${l.b}"></b>
       ${stars(l.b) >= 0 ? `<span>Quality</span><b class="gold" data-live="qual:${l.b}"></b>` : ''}
       ${consumersOf(l.b).length ? `<span>For your factories</span><b data-live="feed:${l.b}"></b>` : ''}
+      <span>Mastery</span><b data-live="mast:${l.b}"></b>
       <span>In storage</span><b data-live="inv:${l.b}"></b></div>
       <div style="font-size:13px">${recipeHTML(l.b, true)}</div></section>
     <section class="card"><h3>Output</h3>${flowSeg(l.b)}
@@ -4390,7 +4496,7 @@ function renderTicker() {   // the world's headlines and the company's own news,
 }
 function renderNav() {
   const b = (act, icon, label, short, key) => `<button class="btn ghost" type="button" data-act="${act}" aria-label="${label}" title="${label}">${iconImg(icon, 36)}<span class="lg">${label}</span><span class="sm">${short}</span> <kbd>${key}</kbd></button>`;
-  $('#nav').innerHTML = b('prod', 'gear', 'Production', 'Produce', 'P') + b('market', 'crate', 'Market', 'Market', 'M') + b('stocks', 'bars', 'Invest', 'Invest', 'S') + b('board', 'trophy', 'Leaderboard', 'Ranks', 'L') + b('hq', 'house', 'HQ', 'HQ', 'H');
+  $('#nav').innerHTML = b('prod', 'gear', 'Production', 'Produce', 'P') + b('market', 'crate', 'Market', 'Market', 'M') + b('stocks', 'bars', 'Invest', 'Invest', 'S') + b('orders', 'hamper', 'Orders', 'Orders', 'O') + b('board', 'trophy', 'Leaderboard', 'Ranks', 'L') + b('hq', 'house', 'HQ', 'HQ', 'H');
   $('#coinIcon').innerHTML = iconImg('coin', 36, 'Cash');
   $('#fullIcon').innerHTML = iconImg('full', 27);
   renderSoundBtn();
@@ -4434,6 +4540,10 @@ const HELP = [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
     'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
     'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
+  { art: () => icoArt('hamper'), t: 'Orders and mastery', p: [
+    'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies keep what it needs; deliver from all of them at once. Only goods your own buildings made count.',
+    'Delivering builds <b>reputation</b>: bigger customers, bigger orders, more kinds of goods at once. Letting a taken order run out costs some.',
+    'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
     'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out.',
@@ -5069,6 +5179,38 @@ Object.assign(MODAL, {
 });
 'use strict';
 /* ============================================================================
+   ORDERS SCREEN (v0.22): the orders board, and mastery on a building. The rules are in 39_orders.js.
+   ========================================================================== */
+function timeLeft(s) { s = Math.max(0, s); if (s >= 3600) return Math.floor(s / 3600) + ' h ' + Math.floor(s % 3600 / 60) + ' min'; if (s >= 60) return Math.floor(s / 60) + ' min'; return Math.floor(s) + ' s'; }
+Object.assign(LIVE, {
+  ordhave(arg) { const [id, p] = arg.split('|'), o = ordersOf().list.find(x => x.id === +id); if (!o) return ''; const left = ordLeft(o, p), h = ordHave(o, p); return { text: left <= 0 ? "done" : `${qty(Math.floor(Math.min(h, left)))} of ${qty(left)} ready`, cls: left <= 0 ? 'olive' : h >= left ? 'olive' : h > 0 ? 'gold' : 'muted' }; },
+  ordbar(arg, el) { const [id, p] = arg.split('|'), o = ordersOf().list.find(x => x.id === +id); if (!o) return; el.style.width = clamp(((o.got[p] || 0) + ordHave(o, p)) / o.items[p], 0, 1) * 100 + '%'; },
+  orddue(id) { const o = ordersOf().list.find(x => x.id === +id); if (!o) return ''; const s = o.due - WT; return { text: timeLeft(s) + ' left', cls: s < 300 ? 'red' : 'muted' }; },
+  mast(p) { const L = mastLevel(p), m = mastMade(p); if (S.level < MAST_LEVEL && !m) return `from Level ${MAST_LEVEL}`; return `Lv ${L} · +${Math.round((mastSpeed(p) - 1) * 100)}% speed · ${Math.floor(m / mastNext(p) * 100)}% to Lv ${L + 1}`; },
+});
+Object.assign(MODAL, {
+  orders() {
+    const O = ordersOf(), t = repTier(), T = REP_TIERS[t], N = REP_TIERS[t + 1], open = ordersOpen(); O.fresh = 0;
+    const card = o => {
+      const conf = UI.confirm === 'odrop' + o.id, any = Object.keys(o.items).some(p => ordLeft(o, p) > 0 && ordHave(o, p) >= 1);
+      return `<section class="card ord${o.took ? ' took' : ''}"><div class="corow"><h3>${esc(o.who)} ${o.took ? '<span class="chip gold">TAKEN</span>' : ''}</h3><span data-live="orddue:${o.id}" data-base=""></span></div>
+        ${Object.keys(o.items).map(p => `<div class="orow">${iconImg(p, 28)}<div class="nm"><b>${qty(o.items[p])} ${PRODUCTS[p].name}</b><span data-live="ordhave:${o.id}|${p}" data-base=""></span><div class="bar olive"><i data-live="ordbar:${o.id}|${p}"></i></div></div></div>`).join('')}
+        <div class="kv"><span>Pays</span><b class="gold">${money(o.pay, false)} <span class="muted">(${o.mult}× the usual price)</span></b><span>Reputation</span><b>+${o.rep}</b></div>
+        <div class="trade">${o.took ? `<button class="btn small gold" type="button" data-act="odeliver" data-k="${o.id}" ${any ? '' : 'data-cost="0" data-block="None of it is in your storage yet: only goods your own buildings made count"'}>Deliver what’s ready</button>
+          <button class="btn ${conf ? 'danger' : 'ghost'} small" type="button" data-act="odrop" data-k="${o.id}">${conf ? 'Tap again to drop it' : 'Drop'}</button>`
+          : `<button class="btn small" type="button" data-act="otake" data-k="${o.id}">Take it</button><span class="muted" style="font-size:12px">Your companies then keep what it needs in storage.</span>`}</div></section>`;
+    };
+    const list = O.list.slice().sort((a, b) => (b.took - a.took) || a.due - b.due);
+    const sig = `ord|${list.map(o => o.id + (o.took ? 't' : '') + JSON.stringify(o.got)).join()}|${t}|${UI.confirm}|${open}|${Math.floor(WT / 5)}`;
+    return { sig, title: 'Orders', html: !open ? `<p class="m-sub">Customers start sending orders once you reach Level ${ORD_LEVEL} (${LEVELS[ORD_LEVEL].name}).</p>` : `
+      <p class="m-sub">Customers pay well over the price for big orders. <b>Take</b> one and your companies keep what it needs in storage; <b>deliver</b> from all of them at once. Only goods your own buildings made count. Late ones cost reputation.</p>
+      <section class="card"><div class="kv"><span>Reputation</span><b class="gold">${O.rep} · ${T.name}</b><span>Delivered</span><b>${O.done} order${O.done === 1 ? '' : 's'}</b>
+        <span>Next</span><b>${N ? `${N.name} at ${N.rep}: bigger orders, more kinds of goods, up to ${N.slots} at a time` : 'the most trusted name in Millbrook'}</b></div></section>
+      ${list.map(card).join('') || '<p class="muted">No orders right now. New ones come in every few minutes.</p>'}` };
+  },
+});
+'use strict';
+/* ============================================================================
    TUTORIAL — a few guided steps for a brand-new company: build, watch it sell,
    upgrade, then a look at Production. Shown in the coach card on the map, with
    an arrow on the lot to tap and a glow on the button to press. Skippable, and
@@ -5126,6 +5268,8 @@ function setCoachHi(target) {
 // v0.18: once, when the company can go public: where to find it (the screen itself explains it). S.pubTut is 1 once seen
 function pubTutActive() { return !!S && !tutActive() && S.level >= PUB_LEVEL && !listedCo() && !mainCo().pubTut && S === mainCo() && companyValue() >= LEVELS[PUB_LEVEL].nw; }
 // v0.21: once, at Level 3 (after the other Level 3 notes): bulk, supply lines, quality and specialities
+// v0.22: once, when the first orders come in
+function ordTutActive() { return !!S && !tutActive() && S === mainCo() && ordersOpen() && !mainCo().ordTut && !!mainCo().orders && mainCo().orders.list.length > 0 && !pubTutActive() && !grpTutActive(); }
 function chainTutActive() { return !!S && !tutActive() && !pubTutActive() && !grpTutActive() && S === mainCo() && S.level >= SPEC_LEVEL && !mainCo().chainTut; }
 function grpTutActive() { return !!S && !tutActive() && !pubTutActive() && (allCos().length > 1 ? S !== mainCo() && (mainCo().grpTut || 0) < 2 : !nextSlotWhy() && !mainCo().grpTut); }
 function updateCoach() {
@@ -5142,6 +5286,12 @@ function updateCoach() {
     if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> carries on under a manager. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(two ? '#cobar' : '.tb-co'); return;
+  }
+  if (ordTutActive()) {
+    if (UI.modal === 'orders') { mainCo().ordTut = 1; saveLocal(); return updateCoach(); }
+    if (el.dataset.sig !== 'ord') { el.dataset.sig = 'ord'; el.innerHTML = '<p class="c-txt">Customers are sending <b>orders</b>: big ones, for well over the price. Open <b>Orders</b> to take one.</p><div class="c-row"><span class="c-step">New at Level 2</span><button type="button" class="btn small gold" data-act="ordtutdone">Got it</button></div>'; }
+    if (el.hidden) { el.hidden = false; renderGoalPill(); }
+    TUTLOT = -1; setCoachHi('#nav [data-act=orders]'); return;
   }
   if (chainTutActive()) {
     if (el.dataset.sig !== 'chain') { el.dataset.sig = 'chain'; el.innerHTML = '<p class="c-txt">From Level 3, what your buildings make <b>for your own factories</b> comes out <b>in bulk</b>, and goods made from your own goods all the way down sell for more (<b>★</b>). Pick a <b>speciality</b> under your company’s name.</p><div class="c-row"><span class="c-step">New at Level 3</span><button type="button" class="btn small gold" data-act="chaintutdone">Got it</button></div>'; }
@@ -5542,7 +5692,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -5594,6 +5744,11 @@ function act(el) {
     case 'market': openModal('market'); return;
     case 'stocks': openInvest(); return;
     case 'board': openModal('board'); return;
+    case 'orders': openModal('orders'); return;   // v0.22
+    case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies will keep what it needs', 'good'); break;
+    case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
+    case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'level' : 'sell'); } break; }
+    case 'ordtutdone': mainCo().ordTut = 1; updateCoach(); saveLocal(); return;
     case 'hq': closeModal(); selectLot(HQ_LOT); return;
     case 'tbfact': {   // v0.09: the top bar's Factories: a factory that's waiting for materials if any, else the HQ
       closeModal(); const k = S.lots.findIndex(l => l && l.b !== 'hq' && l.stall && l.stall !== 'storage full');
@@ -5694,7 +5849,7 @@ document.addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
   if (k === 'escape') { if (UI.modal) closeModal(); else if (UI.sel || UI.sheet) selectLot(-1); else { sfx('tap'); openModal('menu'); } return; }   // nothing open: Esc opens the menu
-  const map = { p: 'prod', m: 'market', s: 'stocks', l: 'board' };
+  const map = { p: 'prod', m: 'market', s: 'stocks', l: 'board', o: 'orders' };
   if (map[k]) { sfx('tap'); if (UI.modal === map[k]) closeModal(); else { if (k === 'p') UI.webSel = UI.webSel || S.start; if (k === 's') openInvest(); else openModal(map[k]); } }
   if (k === 'h') { sfx('tap'); closeModal(); selectLot(HQ_LOT); }
   if (k === 'f') toggleFullscreen();
