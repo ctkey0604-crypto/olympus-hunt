@@ -12,7 +12,7 @@ const page = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } }); p.on('pageerror', e => errs.push(e.message));
   await p.goto(require('url').pathToFileURL(path.resolve(page)).href + '?nosplash'); await p.waitForSelector('#start .title');
   const r = await p.evaluate(() => { const o = {}; WT = 1e6; worldReset(); newGame('Hartley Works', 'wood'); S.tut = TUT_DONE; S.goal = GOALS.length; S.pubTut = 1; S.grpTut = 2; S.chainTut = 1; S.ordTut = 1; S.level = 4; S.cash = 9e6;
-    o.found = foundCo('Timber Co', 'wood', 2e6, 'me', 3); const [A, T] = allCos(); o.newOrder = mgrOf(T).order;
+    o.found = foundCo('Timber Co', 'wood', 2e6, 'me', 3); const [A, T] = allCos(); o.newStar = mgrStar(T);
     const nw0 = netWorth(), lv = () => allCos().map(c => withCo(c, levelValue));
     const lv0 = lv(); o.m1 = moveMoney(A, T, 1e6); o.m2 = moveMoney(T, 'wallet', 5e5); o.m3 = moveMoney('wallet', A, 2e5);
     o.cash = allCos().map(c => Math.round(c.cash)); o.wallet = Math.round(wallet());
@@ -26,13 +26,13 @@ const page = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html
     o.labels = [mgrLabel(T, 'home'), mgrLabel(O, 'home'), mgrOrders(A).join('/')];
     A.pub = null; goCo(A); begin(true); return o; });
   console.log(JSON.stringify(r));
-  ok(r.found === '' && r.newOrder === 'grow', 'a new company starts on Grow it');
+  ok(r.found === '' && r.newStar === 0, 'a new company starts with no manager (v0.29: you hire one)');
   ok(r.m1 === '' && r.m2 === '' && r.m3 === '', 'money moves company → company, company → wallet, wallet → company');
   ok(r.neutral, 'moving money never changes your net worth or any company’s level progress');
   ok(/different/.test(r.same) && r.empty === 'moved', 'a move needs two places; asking for more than there is moves what there is');
   ok(/public/.test(r.pubOut) && /public/.test(r.pubIn), 'a public company’s money doesn’t move to or from your wallet');
   ok(r.subToParent === '' && r.parentToSub === '' && /belongs to/.test(r.subToWallet) && /belongs to/.test(r.subToOther), 'a company a public one owns moves money only with its owner');
-  ok(r.labels[0] === 'Send profit to you' && /Send profit to Hartley/.test(r.labels[1]) && r.labels[2] === 'hold/grow', `orders read plainly (${r.labels.join(' | ')})`);
+  ok(r.labels[0] === 'Send profit to you' && /Send profit to Hartley/.test(r.labels[1]) && r.labels[2] === 'grow', `orders read plainly (${r.labels.join(' | ')})`);
   await p.waitForTimeout(800);
   await p.evaluate(() => { for (const t of document.querySelectorAll('#toasts > *')) t.remove(); mainCo().grpHow = 0; UI.gtab = 'cos'; UI.gsel = 1; openModal('group'); });
   await p.waitForTimeout(400); await p.screenshot({ path: path.join(out, 'mgmt-laptop-0.png') });
