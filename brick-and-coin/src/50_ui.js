@@ -366,9 +366,13 @@ function renderSide(force) {
 /* ---------- modals ---------- */
 function openModal(kind) { UI.modal = kind; UI.modalSig = ''; UI.confirm = ''; $('#modal').hidden = false; renderModal(true); const b = $('#modal .m-head .btn'); if (b) b.focus({ preventScroll: true }); }
 function closeModal() { UI.modal = null; $('#modal').hidden = true; }
+// v0.27: someone typing in a box on this screen (a company name, a ticker, a save code): it isn't redrawn under them, which
+// lost the box's focus, and closed the keyboard on a phone, every time the money on the screen changed
+function typingIn(root) { const a = document.activeElement; return !!a && !!root && root.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|password|email|)$/.test(a.type))); }
 function renderModal(force) {
   if (!UI.modal) return;
   const v = MODAL[UI.modal]();
+  if (!force && v.sig !== UI.modalSig && typingIn($('#mBody'))) { updateLive($('#mBody')); return; }
   if (force || v.sig !== UI.modalSig) {
     const sh = $('#modal .sheet'), top = sh.scrollTop, box = $('#loadBox'), typed = box ? box.value : '';   // v0.04: a pasted save code survives the redraw
     $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; updateLive($('#mBody')); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
@@ -650,7 +654,7 @@ const HELP = [
     'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
     'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
   { art: () => icoArt('hamper'), t: 'Orders and mastery', p: [
-    'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies keep what it needs; deliver from all of them at once. Only goods your own buildings made count.',
+    'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies send it what they make until it’s filled, and you’re paid as it goes. Only goods your own buildings made count.',
     'Delivering builds <b>reputation</b>: bigger customers, bigger orders, more kinds of goods at once. Letting a taken order run out costs some.',
     'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
   { art: () => icoArt('trophy'), t: 'Past Gold Hill', p: [

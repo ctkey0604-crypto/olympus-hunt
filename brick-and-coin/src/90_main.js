@@ -299,7 +299,7 @@ function act(el) {
     case 'stocks': openInvest(); return;
     case 'board': openModal('board'); return;
     case 'orders': openModal('orders'); return;   // v0.22
-    case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies will keep what it needs', 'good'); break;
+    case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies send it what they make until it’s filled', 'good'); break;
     case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
     case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'level' : 'sell'); } break; }
     case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); if (r.done) sfx('level'); } break; }   // v0.23
@@ -404,6 +404,7 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 document.addEventListener('keydown', e => {
   if (!running) { if (e.key === 'Escape' && !$('#start').hidden && UI.tpage !== 'home') renderTitle('home'); return; }   // starting menu: Esc goes back
   if (e.key === 'Enter' && e.target.closest('.tb-co')) { mainCo().grpTut = 1; openModal('group'); return; }   // v0.19
+  if (e.key === 'Enter' && e.target.dataset && e.target.dataset.slide === 'fnd.name') { e.preventDefault(); e.target.blur(); const b = $('#mBody [data-act=found]'); if (b) b.click(); return; }   // v0.27: Enter founds it
   if (e.target.closest('input,textarea')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();

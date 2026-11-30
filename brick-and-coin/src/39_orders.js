@@ -2,9 +2,9 @@
 /* ============================================================================
    ORDERS AND MASTERY (v0.22): something to do, forever.
    - Orders: from Level 2, customers ask for so many of something by a time, for well over the price, and for reputation.
-     They're yours, not one company's (ROOT.orders). Take one and your companies hold back what it needs (in storage: the
-     warehouse matters). Deliver from all your companies at once; each is paid for what it sends. Only goods your own
-     buildings made count, so an order can't be filled by buying. Reputation brings bigger customers with bigger orders
+     They're yours, not one company's (ROOT.orders). v0.27: take one and your companies send it what they make, every
+     second, until it's filled (each is paid for what it sends, as it goes). Only goods your own buildings made count, so
+     an order can't be filled by buying. Each order says how fast you make what it wants, and about how long it will take. Reputation brings bigger customers with bigger orders
      for more kinds of goods (late ones need several towns), up to six at a time.
    - Mastery: from Level 3, every good your companies make teaches you to make it better: each mastery level makes its
      buildings MAST_STEP faster, everywhere. Each level takes twice the making of the one before, with no top.
@@ -47,7 +47,7 @@ function newOrder() {
   for (let k = 0; k < want; k++) {
     const left = pool.filter(p => !items[p]); if (!left.length) break;
     let tot = 0; for (const p of left) tot += w(p); let x = r(10 + k) * tot, pick = left[0]; for (const p of left) { x -= w(p); if (x <= 0) { pick = p; break; } }
-    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (4 + r(20 + k) * 6) * T.size * ordSize() / Math.sqrt(want);
+    const rate = Math.max(unitsPerMin(pick), made[pick] || 0), mins = (3 + r(20 + k) * 5) * T.size * ordSize() / Math.sqrt(want);
     items[pick] = Math.max(5, nice(rate * mins));
   }
   const mult = T.mult[0] + r(3) * (T.mult[1] - T.mult[0]) + ordMultUp(); let worth = 0; for (const p in items) worth += items[p] * PRODUCTS[p].base;
@@ -66,7 +66,7 @@ function ordHave(o, p) { let n = 0; for (const c of allCos()) n += ownStock(c, p
 function takeOrder(id) { const o = ordersOf().list.find(x => x.id === id); if (!o) return 'That order is gone'; if (o.took) return 'You’ve taken it'; if (ordersOf().list.filter(x => x.took).length >= 3 + Math.floor(repTier() / 2)) return 'You have as many orders on as you can hold'; o.took = true; return ''; }
 function dropOrder(id) { const O = ordersOf(), o = O.list.find(x => x.id === id); if (!o) return 'That order is gone'; if (o.took && Object.keys(o.got).length) O.rep = Math.max(0, O.rep - 1); O.list = O.list.filter(x => x !== o); return ''; }
 // deliver what your companies have of it (the company you're in first); each company is paid for its own goods
-function deliver(id) {
+function deliver(id, auto) {   // auto (v0.27): from ordersTick, every second, for a taken order
   const O = ordersOf(), o = O.list.find(x => x.id === id); if (!o) return { err: 'That order is gone' };
   let sent = 0, paid = 0; const cos = [S, ...allCos().filter(c => c !== S)];
   for (const p in o.items) {
@@ -77,7 +77,7 @@ function deliver(id) {
       o.got[p] = (o.got[p] || 0) + q; sent += q; paid += v;
     }
   }
-  if (!sent) return { err: 'None of it is in your storage yet (only goods your own buildings made count)' };
+  if (!sent) return auto ? { err: '', sent: 0 } : { err: 'None of it is in your storage yet (only goods your own buildings made count)' };
   const done = Object.keys(o.items).every(p => ordLeft(o, p) <= 0);
   if (done) { O.rep += o.rep; O.done++; O.list = O.list.filter(x => x !== o); pushNews(`${mainCo().company} delivers a big order to ${o.who}.`, 'you'); }
   return { err: '', sent, paid, done, rep: done ? o.rep : 0 };
@@ -85,6 +85,19 @@ function deliver(id) {
 // each second: orders that ran out of time go (a taken one costs a little reputation), and new ones come in
 function ordersTick() {
   if (!ordersOpen()) return; const O = ordersOf();
+  for (const o of O.list.slice()) if (o.took && WT <= o.due) {   // v0.27: taken orders fill themselves as your companies make the goods
+    const r = deliver(o.id, true);
+    if (r.done && LOG.onToast) LOG.onToast(`Order for ${o.who} delivered: ${money(o.pay, false)} in all, +${o.rep} reputation`, 'big');
+  }
   for (const o of O.list.slice()) if (WT > o.due) { if (o.took) O.rep = Math.max(0, O.rep - 2); O.list = O.list.filter(x => x !== o); if (o.took && LOG.onToast) LOG.onToast(`${o.who}’s order ran out of time`, 'bad'); }
   if (O.list.length < ordSlots() && WT >= (O.next || 0)) { const o = newOrder(); if (o) { O.list.push(o); O.fresh = (O.fresh || 0) + 1; } O.next = WT + ORD_EVERY * (.6 + .8 * ordRand(O.n, 7)) / (O.list.length < 2 ? 3 : 1); }
 }
+
+/* ---------- how long an order will take (v0.27) ---------- */
+let ORD_RATE = null;
+function ordRate(p) {   // what all your companies make of a good, a minute (cached each second)
+  const k = Math.floor(WT); if (!ORD_RATE || ORD_RATE.k !== k) ORD_RATE = { k, m: groupMade() };
+  return ORD_RATE.m[p] || 0;
+}
+// minutes to fill what's left at today's rate, after what's already in storage (Infinity if something isn't made at all)
+function ordEta(o) { let m = 0; for (const p in o.items) { const left = Math.max(0, ordLeft(o, p) - ordHave(o, p)); if (left <= 0) continue; const r = ordRate(p); m = Math.max(m, r > 0 ? left / r : Infinity); } return m; }

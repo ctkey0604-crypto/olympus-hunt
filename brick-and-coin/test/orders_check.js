@@ -23,8 +23,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') 
     O.list.push(ord); o.take = takeOrder(999); o.holdChair = keepBuffer('chair') >= 60;
     // bought chairs don't count
     S.inv.chair = 0; S.qinv = {}; manualBuy('chair', 30); o.boughtRefused = deliver(999).err;
-    for (let t = 0; t < 8 * 300; t++) step(.2);
-    o.ownChairs = Math.floor(ownStock(S, 'chair')); const cash0 = S.cash; const d = deliver(999); o.deliver = d; o.paidRight = Math.abs((S.cash - cash0) - d.paid) < 1e-3 && Math.abs(d.paid - d.sent * 180) < 1;
+    // v0.27: a taken order fills itself as the company makes chairs, paid as it goes (the 30 bought ones never count)
+    const msgs = [], said = LOG.onToast; LOG.onToast = m => msgs.push(m); let paid = 0; const pay0 = ordPayUnit(ord, 'chair');
+    for (let t = 0; t < 8 * 300; t++) { const g = (ord.got.chair || 0); step(.2); paid += ((ord.got.chair || 0) - g) * pay0; }
+    LOG.onToast = said;
+    o.deliver = { done: !O.list.some(x => x.id === 999), sent: ord.got.chair, paid: Math.round(paid), said: msgs.find(m => /Test Shop/.test(m)) || '' };
+    o.paidRight = ord.got.chair === 60 && Math.abs(paid - 60 * 180) < 1 && /10,800 in all/.test(o.deliver.said);
     o.rep = O.rep; o.done = O.done; o.goneWhenDone = !O.list.some(x => x.id === 999);
     // a taken order that runs out costs reputation
     O.rep = 10; O.list.push({ id: 1000, who: 'Late Shop', items: { chair: 5000 }, got: {}, pay: 1, mult: 1.5, rep: 2, due: WT + 2, life: 2, took: true });
@@ -42,7 +46,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') 
   ok(r.orders >= 1 && r.orders <= r.slots, `orders come in at Level 2+ (${r.orders} of ${r.slots}: ${r.firstItems.join(' | ')})`);
   ok(r.take === '' && r.holdChair, 'taking an order makes the company keep what it needs');
   ok(/own buildings/.test(r.boughtRefused || ''), 'bought goods can’t fill an order');
-  ok(r.deliver && r.deliver.done && r.paidRight, `delivering pays the order’s price for each unit (${JSON.stringify(r.deliver)})`);
+  ok(r.deliver && r.deliver.done && r.paidRight, `a taken order fills itself from what the company makes, at the order’s price (${JSON.stringify(r.deliver)})`);
   ok(r.rep === 2 && r.done === 1 && r.goneWhenDone, 'a finished order gives reputation and leaves the board');
   ok(r.lateRep === 8 && r.lateGone, 'a taken order that runs out costs 2 reputation');
   ok(r.mast.made > 0 && r.mast6[0] === 6 && Math.abs(r.mast6[1] - 1.12) < .001, `mastery counts from Level 3 and speeds buildings (${JSON.stringify(r.mast)}, Lv ${r.mast6[0]} → ×${r.mast6[1]})`);

@@ -218,7 +218,7 @@ function flowOf(p) { return S.flow[p] || 'auto'; }
 function keepBuffer(p) {
   const f = flowOf(p);
   if (f === 'keep') return Infinity;
-  if (f === 'sell') return 0;
+  if (f === 'sell') { const o = ordHold(p) + lmHold(p); return o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0; }   // v0.27: a taken order still gets its goods
   let use = 0;
   for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
   const need = use > 0 ? Math.max(20, use * 2) : 0;   // two minutes of what your own factories eat

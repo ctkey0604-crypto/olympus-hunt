@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.26';
+const VERSION = 'v0.27';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -793,6 +793,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.27', title: 'Easier orders', items: [
+    '<b>Orders fill themselves</b>: take one and your companies send it what they make, every second, until it’s done. You’re paid as it goes. No more delivering by hand, and no pile in your warehouse.',
+    'Each order says <b>how fast you make</b> what it wants and <b>about how long</b> it will take, and warns you before you take one you can’t finish in time.',
+    'A taken order gets its goods even if the product is set to Sell, and orders start a little smaller.',
+  ] },
   { v: 'v0.26', title: 'Landmarks redrawn', items: [
     'The five <b>landmarks</b> are drawn like the rest of Millbrook now: roofs seen from above, front walls and shadows, standing on the grass. An open plot has corner posts, a sign and a pile of materials until work starts.',
   ] },
