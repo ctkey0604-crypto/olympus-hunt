@@ -683,7 +683,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.36';
+const VERSION = 'v0.38';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1508,6 +1508,16 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.38', title: 'Every company can go public, and no more wallet', items: [
+    '<b>Any of your companies can go public</b>, not just one: the first from Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). That includes a company another of your companies owns: the owner keeps the part you don’t sell.',
+    '<b>Invest → Your companies</b> lists every company you own, public or not, and what each can do. Pick one to take it public, sell more shares, buy shares back, set its dividend or take an offer, without going there.',
+    '<b>Go private:</b> buy back every share outside at today’s price plus 10%. Millbrook’s investors are paid at once, and players who hold its shares at their next sync. It can list again after a day.',
+    '<b>The wallet is gone.</b> Money that comes to you now goes straight into your <b>home company</b>, your first company that’s all yours: the price of a company you sell, a company you close, profit a manager sends home, your own part of your public company’s dividends, and an offer that ends. You see it at once in the cash at the top.',
+    'Whatever was in your wallet has gone into your home company. Your net worth is the same, and as before, money that arrives this way doesn’t count toward that company’s next level.',
+    '<b>Founding a company or making an offer</b> is paid by the company you’re in if it’s all yours, or else by your home company.',
+    '<b>Move money</b> is now simply from one company to another.',
+    'A public company never receives your own money (its shareholders would get part of it). If every company you have is public, money waits for you until one isn’t, and Move money shows it as “Your money”.',
+    'Money doesn’t move between a public company and one it owns once that one is public too: each has its own shareholders.'] },
   { v: 'v0.36', title: 'Easier tearing down, smoother charts', items: [
     '<b>Tear down, made easy:</b> tap the <b>hammer</b> at the bottom right of the map (or press <b>D</b>), then tap buildings to tear them down, one tap each. Tap <b>Done</b> when you’re finished. Your HQ always stays.',
     '<b>Undo:</b> for a few seconds after you tear something down, the banner has an <b>Undo</b> button that puts it back exactly as it was (you give back the money you got for it).',
@@ -3037,7 +3047,7 @@ function step(dt) {
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
-  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) ordersTick(); }                           // v0.22: the orders board
+  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) walletSweep(); } }   // v0.22: the orders board (v0.37: and no money left outside a company)
 }
 let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
@@ -3130,6 +3140,7 @@ function adopt(obj) {
   adoptSubs([ROOT, ...(ROOT.grp ? ROOT.grp.cos : [])]);
   for (const c of [ROOT, ...(ROOT.grp ? ROOT.grp.cos : [])]) { S = c; adoptCo(); }
   S = ROOT; S = allCos()[ROOT.grp ? ROOT.grp.active | 0 : 0] || ROOT;
+  if (ROOT.grp) walletSweep();   // v0.37: the wallet goes into your home company
   if (!WS.ready) WT = worldNow();
   attachWorld(); prefillGoodsHist();
 }
@@ -3702,14 +3713,14 @@ const clockReady = (async () => {
    GROUP (v0.19): your own money, and more than one company.
    - ROOT is your first company, and it is the save. S is the company you're in: ROOT, or one of ROOT.grp.cos. A save with
      one company has no grp at all, so it is exactly what it was before, and a game from before keeps a grp it doesn't know.
-   - ROOT.grp = { wallet: your own money, active: which one you're in, cos: the others }. It's made the first time it's
+   - ROOT.grp = { wallet: your own money (v0.37: only when no company is all yours; see homeCo), active: which one you're in, cos: the others }. It's made the first time it's
      needed (a second company, or taking dividends from a public one).
    - v0.28: every company runs at full speed, the one you're in or not. (Before v0.28 a company you weren't in ran at 60%, and
      you paid to train its manager up to 100%.) v0.34: a company you're not in runs as fast as its manager: MGR_SPEED.
    - v0.29: managers are hired, once, with the company's own cash, and have stars (c.mgr.star: 0 = none, 1..3). The price is a
      share of what the company is worth (MGR_STARS); promoting pays the difference; letting one go refunds nothing. There's no
      cut of the profit any more. A manager acts only for a company you're not in: order 'grow' spends its cash as well as its
-     stars allow (mgrGrow), 'home' sends its spare cash to your wallet (or its owner). What a manager costs counts toward the
+     stars allow (mgrGrow), 'home' sends its spare cash to your home company (v0.37; it was your wallet) or its owner. What a manager costs counts toward the
      company's levels like research does, so hiring one neither opens a level nor sets one back.
    - Money moves freely between you and a company that's all yours. Money you put in doesn't count toward its levels
      (c.put); what it makes with it does, and what you take out still counts. A public company pays you dividends instead.
@@ -3754,7 +3765,6 @@ function allCos() {   // every company, the first one first (a test that swaps S
 }
 function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
-function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { star: 0, order: 'grow', paid: 0, t: 0 }); }
 function mgrSpeed(c) { return MGR_SPEED[mgrStar(c)]; }   // v0.34: how fast a company you're not in runs (never 0: MANAGED is also the flag for "being run for you")
 function mgrStar(c) { return clamp(mgrOf(c).star | 0, 0, MGR_STARS.length - 1); }
@@ -3765,12 +3775,21 @@ function withCo(c, fn) {
   const was = S, m = MANAGED; S = c; MANAGED = mgrSpeed(c); attachWorld();
   try { return fn(); } finally { c.assets = c.house = c.rivals = undefined; S = was; MANAGED = m; attachWorld(); }
 }
-function listedCo() { return allCos().find(c => c.pub) || null; }   // the server keeps one listing a player, so one company can be public
+function listedCo() { return allCos().find(c => c.pub) || null; }   // the first public one (v0.38: any of them can be)
+// v0.38: any of your companies can go public, more of them as your best company's level rises (the server checks the same):
+// the 1st at Level 3, a 2nd at 5, a 3rd at 6, a 4th at 7, a 5th at 8. One that goes private waits a day to list again.
+const PUB_SLOT_LV = [0, 3, 5, 6, 7, 8], PRIV_WAIT = 24 * 3600e3, PRIVATE_PREM = .1;
+function pubCos() { return allCos().filter(c => c.pub); }
+function pubSlotWhy(c = S) {
+  if (c.pub) return '';
+  const n = pubCos().length; if (n >= PUB_SLOT_LV.length - 1) return `You have ${n} public companies, the most there can be`;
+  const need = PUB_SLOT_LV[n + 1]; return n && topLevel() < need ? `A ${GRP_NTH[n + 1]} public company takes Level ${need}: your best company is Level ${topLevel()}` : '';
+}
 function coWorth() { return companyValue() * ownFrac(); }
 // companies a public company owns
 function parentOf(c) { return (c && c.subOf && allCos().find(x => x.gid === c.subOf)) || null; }
 function subsOf(c) { return c && c.gid ? allCos().filter(x => x.subOf === c.gid) : []; }
-function withSubs(fn) { let v = fn(); for (const c of subsOf(S)) v += withCo(c, fn); return v; }   // S and what it owns
+function withSubs(fn) { let v = fn(); for (const c of subsOf(S)) v += withCo(c, fn) * ownFrac(c); return v; }   // S and what it owns (v0.38: its part, if that one is public too)
 function steadyAll() { return withSubs(profitSteady); }
 function growthAll() { const a = steadyAll(), b = withSubs(profitLong); return a > 0 && b > 0 ? clamp(a / b, GROWTH_MIN, GROWTH_MAX) : 1; }
 function adoptSubs(l) {   // a company that's owned owns none, and its owner has to be there
@@ -3785,17 +3804,38 @@ function topLevel() { return Math.max(...allCos().map(c => c.level)); }
 
 /* ---------- money between you and your companies ---------- */
 const allYours = c => !c.pub && !parentOf(c);
-function takeMoney(c, amt) {   // company -> you (or the company that owns it)
-  const P = parentOf(c); if (P) { amt = Math.min(amt, c.cash); if (!(amt >= 1)) return 'Not enough cash'; c.cash -= amt; c.put = (c.put || 0) - amt; P.cash += amt; return ''; }
-  if (!allYours(c)) return `${c.company} is public: it pays you dividends instead`;
-  amt = Math.min(amt, c.cash); if (!(amt >= 1)) return 'Not enough cash';
-  c.cash -= amt; c.put = (c.put || 0) - amt; grp().wallet += amt; return '';
+/* v0.37: no wallet. Money that comes to you (a company sold or closed, a manager sending profit home, your own part of a public
+   company's dividends, an offer that ends) goes into your home company: your first company that's all yours. Money you pay
+   (founding, an offer) comes from the company you're in if it's all yours, or else your home company. As before, it never
+   counts as profit or toward a level (c.put), so moving it changes no net worth. grp.wallet is kept only for when none of
+   your companies is all yours (all of them public, say); it goes into a home company as soon as there is one. */
+function homeCo() { return allCos().find(allYours) || null; }
+function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? Math.max(0, ROOT.grp.wallet || 0) : 0; }
+function toYou(amt) { if (!(amt > 0)) return null; const H = homeCo(); if (H) { H.cash += amt; H.put = (H.put || 0) + amt; return H; } grp().wallet += amt; return null; }
+function youWhere() { const H = homeCo(); return H ? H.company : 'your own money'; }   // where money sent to you lands, for the screens
+function youPayer() { return allYours(S) ? S : homeCo(); }
+function youHave() { const P = youPayer(); return wallet() + (P ? Math.max(0, P.cash) : 0); }
+function youPay(amt) { const w = Math.min(amt, wallet()); if (w > 0) grp().wallet -= w; const r = amt - w, P = youPayer(); if (r > 0 && P) { P.cash -= r; P.put = (P.put || 0) - r; } }
+function walletSweep() {   // a wallet from before v0.37 (or from when nothing was all yours) goes into the home company
+  const H = homeCo(); if (!H) return;
+  if (H.mgr && H.mgr.order === 'home') H.mgr.order = 'grow';   // it is home: nowhere to send to
+  const w = wallet(); if (w > 0) { ROOT.grp.wallet = 0; toYou(w); }
 }
-function putMoney(c, amt) {    // you (or the company that owns it) -> company
+function takeMoney(c, amt) {   // company -> your home company (or the company that owns it)
+  if (c.pub) return `${c.company} is public: it pays you dividends instead`;
+  const P = parentOf(c); if (P) { amt = Math.min(amt, c.cash); if (!(amt >= 1)) return 'Not enough cash'; c.cash -= amt; c.put = (c.put || 0) - amt; P.cash += amt; return ''; }
+  if (c === homeCo()) return `${c.company} is your home company: money sent to you comes here`;
+  amt = Math.min(amt, c.cash); if (!(amt >= 1)) return 'Not enough cash';
+  c.cash -= amt; c.put = (c.put || 0) - amt; toYou(amt); return '';
+}
+function putMoney(c, amt) {    // your home company (or the company that owns it) -> company
+  if (c.pub) return `${c.company} is public: your own money can’t go into it`;
   const P = parentOf(c); if (P) { amt = Math.min(amt, P.cash); if (!(amt >= 1)) return `${P.company} has no cash`; P.cash -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return ''; }
-  if (!allYours(c)) return `${c.company} is public: money from your wallet can’t go into it`;
-  amt = Math.min(amt, wallet()); if (!(amt >= 1)) return 'Your wallet is empty';
-  grp().wallet -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return '';
+  const H = homeCo(), fromH = H && H !== c ? Math.max(0, H.cash) : 0;
+  amt = Math.min(amt, wallet() + fromH); if (!(amt >= 1)) return H && H !== c ? `${H.company} has no cash` : 'Nothing to put in';
+  const w = Math.min(amt, wallet()); if (w > 0) grp().wallet -= w;
+  if (amt > w) { H.cash -= amt - w; H.put = (H.put || 0) - (amt - w); }
+  c.cash += amt; c.put = (c.put || 0) + amt; return '';
 }
 
 // v0.28: one move between any two places money can be: your wallet, or a company. It goes through takeMoney / putMoney, so
@@ -3804,9 +3844,9 @@ function putMoney(c, amt) {    // you (or the company that owns it) -> company
 function canMoveMoney(from, to) {
   if (!from || !to || from === to) return 'Pick two different places';
   const yours = c => c === 'wallet' || allYours(c);
+  if (from !== 'wallet' && from.pub && !(parentOf(to) === from && !to.pub)) return `${from.company} is public: money leaves it as dividends (Invest → Your companies)`;
+  if (to !== 'wallet' && to.pub && !(parentOf(from) === to && !from.pub)) return `${to.company} is public: your own money can’t go into it`;
   if (from !== 'wallet' && to !== 'wallet' && (parentOf(from) === to || parentOf(to) === from)) return '';   // a company and the one that owns it
-  if (from !== 'wallet' && from.pub) return `${from.company} is public: money leaves it as dividends (Invest → Your company)`;
-  if (to !== 'wallet' && to.pub) return `${to.company} is public: money from your wallet can’t go into it`;
   if (from !== 'wallet' && parentOf(from)) return `${from.company} belongs to ${parentOf(from).company}: its money can only go there`;
   if (to !== 'wallet' && parentOf(to)) return `${to.company} belongs to ${parentOf(to).company}: only it can put money in`;
   return yours(from) && yours(to) ? '' : 'Money can’t move between those two';
@@ -3815,11 +3855,12 @@ function moneyIn(p) { return p === 'wallet' ? wallet() : Math.max(0, p.cash); }
 function moveMoney(from, to, amt) {
   const e = canMoveMoney(from, to); if (e) return e;
   amt = Math.min(amt, moneyIn(from)); if (!(amt >= 1)) return from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`;
-  if (from === 'wallet') return putMoney(to, amt);
-  if (to === 'wallet' || parentOf(from) === to) return takeMoney(from, amt);
+  if (from === 'wallet') { if (parentOf(to)) return putMoney(to, amt); grp().wallet -= amt; to.cash += amt; to.put = (to.put || 0) + amt; return ''; }
+  if (parentOf(from) === to) return takeMoney(from, amt);
   if (parentOf(to) === from) return putMoney(to, amt);
-  const w = wallet(), e2 = takeMoney(from, amt); if (e2) return e2;   // company to company: through your wallet, which ends as it was
-  return putMoney(to, wallet() - w);
+  from.cash -= amt; from.put = (from.put || 0) - amt;   // company to company: out of one, into the other, neither a profit nor a loss
+  if (to === 'wallet') grp().wallet += amt; else { to.cash += amt; to.put = (to.put || 0) + amt; }
+  return '';
 }
 
 /* ---------- founding and closing ---------- */
@@ -3829,7 +3870,7 @@ function nextSlotWhy() {
   return n >= GRP_MAX ? `You have ${GRP_MAX} companies, the most there can be.` : n === 1 ? `Reach Level ${GRP_LEVEL} to found a second company.` : `Reach Level ${GRP_SLOT_LV[n + 1]} for a ${GRP_NTH[n + 1]}.`;
 }
 function foundBy(by) { return S.pub && by !== 'me' ? 'co' : 'me'; }   // a public company founds with its own money and owns it, or you do with yours
-function foundMoney(by) { return foundBy(by) === 'co' ? Math.max(0, S.cash) : wallet() + (allYours(S) ? Math.max(0, S.cash) : 0); }   // yours, and what the company you're in has if it's all yours
+function foundMoney(by) { return foundBy(by) === 'co' ? Math.max(0, S.cash) : youHave(); }   // v0.37: the company you're in if it's all yours, or your home company
 function foundTop(by) { return Math.min(FOUND_MIN.length - 1, foundBy(by) === 'co' ? S.level : topLevel()); }   // the highest level it can start at
 function canFound(name, start, amt, by, lv = 1) {
   const why = nextSlotWhy(); if (why) return why;
@@ -3840,14 +3881,14 @@ function canFound(name, start, amt, by, lv = 1) {
   if (allCos().some(c => c.company.toLowerCase() === name.toLowerCase())) return 'You have a company called that';
   if (!PRODUCTS[start] || !PRODUCTS[start].raw) return 'Pick what it starts with';
   if (!(amt >= GRP_MIN)) return `It takes at least ${money(GRP_MIN, false)}`;
-  if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? 'Your wallet doesn’t have that much' : 'Not enough cash';
+  if (foundMoney(by) < amt) return foundBy(by) === 'me' && !allYours(S) ? (homeCo() ? `${homeCo().company} doesn’t have that much` : 'You don’t have that much') : 'Not enough cash';
   return '';
 }
 function foundCo(name, start, amt, by, lv = 1) {
   const e = canFound(name, start, amt, by, lv); if (e) return e;
-  const G = grp(), owned = foundBy(by) === 'co', mine = owned ? 0 : Math.min(amt, wallet()); G.wallet -= mine;
+  const G = grp(), owned = foundBy(by) === 'co';
   if (owned) { S.cash -= amt; S.gid = S.gid || 'g' + Math.floor(nowMs()).toString(36); }   // its value is still the company's: nothing to take off its levels
-  else if (amt > mine) { S.cash -= amt - mine; S.put = (S.put || 0) - (amt - mine); }
+  else youPay(amt);
   const c = blankCo(name, start); Object.assign(c, { cash: amt, put: amt, tut: TUT_DONE, goal: GOALS.length, pubTut: 1 }); if (owned) c.subOf = S.gid;   // goals and the tutorials are yours, not the company's
   c.mgr = { star: 0, order: 'grow', paid: 0, t: 0 };   // v0.29: no manager until you hire one (v0.28 gave every new company one, free)
   if (lv > 1) { c.level = lv; c.boostLeft = 0; }   // v0.20: no startup boost for one that starts further along
@@ -3860,7 +3901,7 @@ function closeCo(c) {
   if (c.pub) return 'Buy all its shares back first';
   if (subsOf(c).length) return `Close the companies ${c.company} owns first`;
   const v = closeValue(c), G = grp(), P = parentOf(c); if (S === c) goCo(P || mainCo());
-  G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else G.wallet += v; G.active = allCos().indexOf(S);
+  G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else toYou(v); G.active = allCos().indexOf(S);
   if (G.lines && c.cid) G.lines = G.lines.filter(L => L.a !== c.cid && L.b !== c.cid);   // v0.21: its supply lines go with it
   return '';
 }
@@ -3878,7 +3919,7 @@ function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 
 function mgrSecond() {
   const m = mgrOf(S), k = mgrStar(S); if (!k) return;   // no manager: it runs as you left it
   if (AWAY_RATE < 1) return;   // left idle, managers keep things running but don't spend
-  const home = m.order === 'home' && !S.pub;
+  const home = m.order === 'home' && !S.pub && S !== homeCo();
   m.t = (m.t || 0) + 1;
   if (m.t >= MGR_EVERY) {
     m.t = 0;
@@ -3973,7 +4014,7 @@ const NET_API = /^https?:$/.test(location.protocol) ? '/api' : '';   // a page o
 const SYNC_EVERY = 60, SAVE_EVERY = 180, GUEST_EVERY = 120;            // seconds
 const NET = { name: null, token: null, crowd: {}, crowdWT: 0, online: 0, players: 0, board: [], flow: {},
   lastSync: 0, lastSave: 0, busy: false, down: 0, cloud: undefined, said: {},
-  listings: [], div: 0,   // v0.08: the public companies, and dividends this company has paid since the last sync
+  listings: [], div: 0, divs: {},   // v0.08: the public companies, and dividends this company has paid since the last sync
   away: 0, tab: (Math.random().toString(36).slice(2, 12) + '00000000').slice(0, 10), base: undefined, cloudAt: undefined, clash: null };   // v0.34
 let CROWD_OFF = false;   // true while working out time away (plain prices)
 
@@ -4043,7 +4084,8 @@ function netClashed(c) {
   if (running) { running = false; closeModal(); selectLot(-1); for (const t of document.querySelectorAll('#toasts > *')) t.remove(); showTitle('clash'); }   // (banners off: they'd cover it)
 }
 // v0.19: your net worth is everything you own; the value and profit are the public company's, if one of yours is (else your first)
-function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length }; }   // v0.30: how many companies, for the leaderboard
+function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length,
+  pubs: pubCos().map(c => withCo(c, () => ({ ticker: c.pub.ticker, company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 }))) }; }   // v0.38: every public company   // v0.30: how many companies, for the leaderboard
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
 function netSaveNow(leaving, force) {
   if (!NET.token || !S || !NET_API || (NET.clash && !force)) return Promise.resolve(false);   // v0.34: a copy that's behind doesn't save
@@ -4063,12 +4105,14 @@ function netClearSave() { if (NET.token) netCall('/save', { clear: true }).catch
 async function netSync(withSave) {
   if (!NET.token || NET.busy || !S || NET.clash) return;
   NET.busy = true; const t0 = Date.now();
-  const flow = NET.flow, div = NET.div; NET.flow = {}; NET.div = 0;
-  const body = { ...netBody(), flow, div, inflow: true, debit: true, list: netList() };   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
+  const flow = NET.flow, divs = NET.divs; NET.flow = {}; NET.divs = {};
+  const body = { ...netBody(), flow, inflow: true, debit: true, list: netList() };
+  for (const e of body.pubs) e.div = divs[e.ticker] || 0;   // v0.38: what each paid since the last sync
+  body.div = listedCo() ? divs[listedCo().pub.ticker] || 0 : 0;   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
   try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {
-    if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } NET.div += div; }   // goes in the next report
+    if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } for (const t in divs) NET.divs[t] = (NET.divs[t] || 0) + divs[t]; }   // goes in the next report
     if (e.status === 409 && e.data && e.data.clash) { NET.busy = false; netClashed(e.data.clash); return; }
     NET.down++;
   }
@@ -4967,17 +5011,19 @@ function closeModal() { UI.modal = null; $('#modal').hidden = true; }
 // v0.27: someone typing in a box on this screen (a company name, a ticker, a save code): it isn't redrawn under them, which
 // lost the box's focus, and closed the keyboard on a phone, every time the money on the screen changed
 function typingIn(root) { const a = document.activeElement; return !!a && !!root && root.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|password|email|)$/.test(a.type))); }
+// v0.38: Invest → Your companies shows the company picked there, which needn't be the one you're in
+function modalLive() { if (UI.modal === 'stocks' && UI.investTab === 'mine') withCo(pubPick(), () => updateLive($('#mBody'))); else updateLive($('#mBody')); }
 function renderModal(force) {
   if (!UI.modal) return;
   const v = MODAL[UI.modal]();
-  if (!force && v.sig !== UI.modalSig && typingIn($('#mBody'))) { updateLive($('#mBody')); return; }
+  if (!force && v.sig !== UI.modalSig && typingIn($('#mBody'))) { modalLive(); return; }
   if (force || v.sig !== UI.modalSig) {
     const sh = $('#modal .sheet'), top = sh.scrollTop, box = $('#loadBox'), typed = box ? box.value : '';   // v0.04: a pasted save code survives the redraw
-    $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; updateLive($('#mBody')); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
+    $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
     if (typed && $('#loadBox')) $('#loadBox').value = typed;
     if (v.after) v.after();
   }
-  updateLive($('#mBody'));
+  modalLive();
   if (UI.modal === 'stocks') drawStockChart();
 }
 const WEBPOS = { wood: [-110, 72], wheat: [10, 72], ore: [130, 72], planks: [-135, 128], charcoal: [185, 128], flour: [10, 128],
@@ -5052,7 +5098,7 @@ const MODAL = {
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
   stocks() {
-    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['mine', 'Your company']]
+    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['mine', 'Your companies']]
       .map(([v, l]) => `<button type="button" data-act="itab" data-v="${v}" aria-pressed="${it === v}">${l}</button>`).join('')}</div>`;
     if (it === 'portfolio') return portfolioView(tabs);  // v0.09 (55_pub.js)
     if (it === 'players') return pubPlayersView(tabs);   // v0.08 (55_pub.js)
@@ -5130,7 +5176,7 @@ const MODAL = {
         <span class="nw">${money(x.nw, false)}</span><span class="lb-tag">${tag}</span></div>`;
     }).join('');
     const sub = !NET_API ? 'Real players only. This copy of the game was opened as a file: open it at brickncoin.com to see the other players.'
-      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · <b class="olive">${NET.online} playing now</b>${NET.away ? ` · ${NET.away} away` : ''}. Away: the game is open, but nobody has touched it for 5 minutes. Not played for ${INACTIVE_DAYS} days: inactive.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
+      : `Real players only, by <b>net worth</b>: your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · <b class="olive">${NET.online} playing now</b>${NET.away ? ` · ${NET.away} away` : ''}. Away: the game is open, but nobody has touched it for 5 minutes. Not played for ${INACTIVE_DAYS} days: inactive.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
     return { sig: `board|${show.map(({ x, k }) => k + x.name + (x.st || '') + (x.mins || '')).join()}|${NET.token ? 1 : 0}|${NET.players}|${NET.online}|${NET.away}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
   },
   menu() {   // v0.06: sections down the side
@@ -5320,8 +5366,8 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your part of each.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. Money that comes to you (a company sold or closed, profit sent home, your own dividends) goes into your <b>home company</b>: your first one that’s all yours. <b>Move money</b> from one company to another; money moved in doesn’t count toward a company’s levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.',
     'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
@@ -5337,14 +5383,14 @@ const HELP = [
     '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
-    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>.',
+    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your companies): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>. <b>Any</b> of your companies can go public, including one another company owns: the first at Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). <b>Go private</b> buys every share back at today’s price plus 10%.',
     '<b>Investors set the price</b>: 10% under what it’s worth, and the bank keeps 5%. You pick the <b>ticker</b> and the <b>dividend</b>: how much of the profit you pay out.',
     'What you sold belongs to the shareholders, with their share of the profit. You keep more than half, so you always run it. The leaderboard counts <b>your part</b>, and investors’ money doesn’t count toward the next level.',
-    'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Your company: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
+    'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Invest → Your companies: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
     'Buy <b>other players’ shares</b> in Invest → Players: they’re <b>new shares</b>, so your money goes to that company. The owner always keeps 51%; you can own up to <b>10%</b> of a company, all players together 20%. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
-    '<b>Buy a whole company:</b> any of a player’s companies, public or not (Invest → Players), paid by your wallet or your public company. Offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
-    'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
+    '<b>Buy a whole company:</b> any of a player’s companies, public or not (Invest → Players), paid by the company you’re in (or your home company) or by your public company. Offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
+    'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your companies: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
     'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.',
@@ -5657,20 +5703,25 @@ function pubPayDividends(dtMin) {
   const L = S.pub ? S : parentOf(S); if (!L || !L.pub) return;   // v0.19: a company that a public one owns pays its shareholders too
   const out = 1 - ownFrac(L), p = profitPerMin(); if (out <= 0 || p <= 0) return;
   const d = divRate(L.pub) * p * dtMin * out; if (d <= 0) return;
-  if (L.takeDiv && ROOT && ROOT.grp) { const mine = d / out * (1 - out); S.cash -= mine; ROOT.grp.wallet += mine; L.pubMine = (L.pubMine || 0) + mine; }   // v0.19: your own part, if you take it
-  S.cash -= d; L.pub.paid = (L.pub.paid || 0) + d; if (NET.token) NET.div += d;
+  if (L.takeDiv && ROOT && ROOT.grp) { const mine = d / out * (1 - out), P = parentOf(L); S.cash -= mine; if (P) P.cash += mine; else toYou(mine); L.pubMine = (L.pubMine || 0) + mine; }   // v0.38: into your home company, or (a public company another owns) its owner   // v0.19: your own part, if you take it
+  S.cash -= d; L.pub.paid = (L.pub.paid || 0) + d; if (NET.token) NET.divs[L.pub.ticker] = (NET.divs[L.pub.ticker] || 0) + d;   // v0.38: for each listing
 }
 // what the server says about this company's listing and holdings, dividends received and buyouts (from netTake)
 function pubTake(d) {
   // v0.33: money players paid for your new shares: the server sends it once, so it's taken before anything that skips a reply
-  if (d.inflow > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash += d.inflow; pushNews(`Players bought new ${d.mine ? d.mine.ticker : ''} shares: +${money(d.inflow, false)} into ${c.company}`, 'up'); }   // (not profit: like money from investors)
+  if (d.inflows) for (const t in d.inflows) { const c = allCos().find(x => x.pub && x.pub.ticker === t) || mainCo(), v = +d.inflows[t] || 0; if (v > 0) { c.cash += v; pushNews(`Players bought new ${t} shares: +${money(v, false)} into ${c.company}`, 'up'); } }   // v0.38: each listing's
+  if (d.refunds) for (const t in d.refunds) { const c = allCos().find(x => x.pub && x.pub.ticker === t) || mainCo(), v = +d.refunds[t] || 0; if (v > 0) { c.cash += v; pushNews(`${c.company}’s offer to buy shares ended: ${money(v, false)} wasn’t used and is back`, 'info'); } }
+  if (!d.inflows && d.inflow > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash += d.inflow; pushNews(`Players bought new ${d.mine ? d.mine.ticker : ''} shares: +${money(d.inflow, false)} into ${c.company}`, 'up'); }   // (not profit: like money from investors)
   // v0.34: a charge the server holds for this game (once): paid by the public company, like a buyback (not a loss of profit)
   if (d.debit > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash -= d.debit; pushNews(`${c.company} paid ${money(d.debit, false)} for the shares it bought back (Take back control)`, 'info'); }
   if (!('mine' in d) || (d._t0 || 0) < (NET.pubAt || 0)) return;   // not a sync, or one that started before a trade
   // v0.19: the listing is whichever company of yours is public; the shares you hold, and what they pay, are your first company's
   const c = d.mine ? allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker) || listedCo() || mainCo() : null, H = mainCo();
-  if (c) c.pub = { ...d.mine, paid: Math.max(c.pub && c.pub.ticker === d.mine.ticker ? c.pub.paid || 0 : 0, d.mine.paid || 0) }; else for (const x of allCos()) x.pub = null;
-  if (d.refund > 0) { (c || H).cash += d.refund; pushNews(`Your offer to buy shares ended: ${money(d.refund, false)} wasn’t used and is back`, 'info'); }   // v0.18
+  if (Array.isArray(d.mines)) {   // v0.38: every listing of yours; a company whose listing has gone is private again
+    for (const m of d.mines) { const x = allCos().find(y => y.pub && y.pub.ticker === m.ticker) || (m.cid && coById(m.cid)) || null; if (x) x.pub = { ...m, paid: Math.max(x.pub && x.pub.ticker === m.ticker ? x.pub.paid || 0 : 0, m.paid || 0) }; }
+    for (const x of allCos()) if (x.pub && !d.mines.some(m => m.ticker === x.pub.ticker)) x.pub = null;
+  } else if (c) c.pub = { ...d.mine, paid: Math.max(c.pub && c.pub.ticker === d.mine.ticker ? c.pub.paid || 0 : 0, d.mine.paid || 0) }; else for (const x of allCos()) x.pub = null;
+  if (!d.refunds && d.refund > 0) { (c || H).cash += d.refund; pushNews(`Your offer to buy shares ended: ${money(d.refund, false)} wasn’t used and is back`, 'info'); }   // v0.18
   if (Array.isArray(d.holdings)) {
     const old = H.pubHold || {}; H.pubHold = {};
     for (const [t, q, cost] of d.holdings) { const L = pubListing(t); H.pubHold[t] = { q, cost, p: L ? pubPrice(L) : old[t] ? old[t].p : 0 }; }
@@ -5702,34 +5753,56 @@ function tenderQuote() {
   return { price, n, cost: n * price * (1 + BUYBACK_FEE), capped: (L.held || 0) * o.q / 100 > most };
 }
 const leftMin = ms => { const m = Math.max(0, Math.ceil(ms / 60e3)); return m < 90 ? m + ' min' : Math.round(m / 60) + ' h'; };
-async function pubGoPublic() {
-  const other = listedCo(); if (other && other !== S) throw new Error(`${other.company} is public already: one of your companies can be, for now`);
-  if (S.pub) throw new Error(`${S.company} is already public`);
-  if (parentOf(S)) throw new Error(`${S.company} belongs to ${parentOf(S).company}`);
-  if (S.level < PUB_LEVEL) throw new Error(`Reach Level ${PUB_LEVEL} (${LEVELS[PUB_LEVEL].name}) first`);
-  if (companyValue() < LEVELS[PUB_LEVEL].nw) throw new Error(`The company needs to be worth ${money(LEVELS[PUB_LEVEL].nw, false)} to go public`);   // v0.16: Level 3 can come sooner; the server asks for this
-  if (!NET.token) throw new Error('Log in first (Menu → Online): going public needs the server');
-  const o = ipoPick(), t = (o.t || '').trim().toUpperCase();
-  if (t && !/^[A-Z][A-Z0-9]{1,4}$/.test(t)) throw new Error('A ticker is 2 to 5 letters or numbers, starting with a letter');
-  if (!NET.lastSave) await netSync(true);   // the server needs the company before it can list it
-  const d = await netCall('/ipo', { f: clamp(o.f, PUB_MIN * 100, PUB_MAX * 100) / 100, div: o.d / 100, ticker: t, company: S.company, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });   // v0.30: no price: investors set it
-  NET.pubAt = Date.now();
-  S.pub = { ...d.mine, paid: 0 }; ipoPay(d.raised); S.pubTut = 1;   // v0.30: all at once
-  const sold = Math.round((1 - ownFrac()) * 1000) / 10;
-  pushNews(`${S.company} goes public as ${d.ticker}: ${sold}% sold to investors for ${money(d.raised, false)}`, 'up');
-  saveLocal(); netSaveNow();
-  return `${S.company} is public as ${d.ticker}! ${sold}% sold: +${money(d.raised, false)} into the company`;
+// v0.38: the company picked in Invest → Your companies (the one you're in, until you pick another)
+function pubPick() { return allCos()[UI.pubCo] || S; }
+const NTH_PUB = n => ['', 'first', 'second', 'third', 'fourth', 'fifth'][n] || '';
+// what stops a company going public now ('' if nothing), and what it needs
+function pubWhyNot(c = S) {
+  return withCo(c, () => {
+    if (S.pub) return `${S.company} is already public`;
+    const slot = pubSlotWhy(S); if (slot) return slot;
+    if (S.privAt && nowMs() - S.privAt < PRIV_WAIT) return `${S.company} went private: investors want a day before it lists again (${leftMin(S.privAt + PRIV_WAIT - nowMs())})`;
+    if (S.level < PUB_LEVEL) return `Reach Level ${PUB_LEVEL} (${LEVELS[PUB_LEVEL].name}) with ${S.company} first`;
+    if (companyValue() < LEVELS[PUB_LEVEL].nw) return `${S.company} needs to be worth ${money(LEVELS[PUB_LEVEL].nw, false)} to go public`;   // v0.16: Level 3 can come sooner; the server asks for this
+    return '';
+  });
 }
-async function pubFloat(target) {
-  const q = floatQuote(target); if (!q) throw new Error(`${S.company} isn’t public`);
-  if (target > 1 - ownFrac() + 1e-9 && target > PUB_MAX + 1e-9) throw new Error(`Outside shareholders can own at most ${PUB_MAX * 100}%: you always keep more than half`);   // v0.30
-  if (target > 1 - ownFrac() + 1e-9 && S.pub.locked) throw new Error('You took back control: the company can’t sell new shares any more');   // v0.33
-  if (q.cash < 0 && S.cash < -q.cash) throw new Error(`Not enough cash: buying back costs about ${money(-q.cash, false)}`);
-  const d = await netCall('/float', { f: target, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });
+async function pubGoPublic(c = S) {
+  const body = withCo(c, () => {
+    const why = pubWhyNot(S); if (why) throw new Error(why);
+    if (!NET.token) throw new Error('Log in first (Menu → Online): going public needs the server');
+    const o = ipoPick(), t = (o.t || '').trim().toUpperCase();
+    if (t && !/^[A-Z][A-Z0-9]{1,4}$/.test(t)) throw new Error('A ticker is 2 to 5 letters or numbers, starting with a letter');
+    return { f: clamp(o.f, PUB_MIN * 100, PUB_MAX * 100) / 100, div: o.d / 100, ticker: t, cid: coId(S), level: topLevel(), company: S.company, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() };   // v0.30: no price: investors set it
+  });
+  if (!NET.lastSave) await netSync(true);   // the server needs the company before it can list it
+  const d = await netCall('/ipo', body);
   NET.pubAt = Date.now();
-  if (d.cash > 0) { ipoPay(d.cash); S.cash += d.refund || 0; } else S.cash += d.cash + (d.refund || 0); const paid = S.pub.paid || 0; S.pub = d.mine ? { ...d.mine, paid } : null; UI.flt = null;   // v0.24
-  saveLocal(); netSaveNow();
-  return d.cash >= 0 ? `Sold new shares: +${money(d.cash, false)} into the company` : d.mine ? `Bought shares back for ${money(-d.cash, false)}` : `${S.company} is private again`;
+  return withCo(c, () => {
+    S.pub = { ...d.mine, paid: 0 }; ipoPay(d.raised); mainCo().pubTut = 1; delete S.privAt;   // v0.30: all at once
+    const sold = Math.round((1 - ownFrac()) * 1000) / 10;
+    pushNews(`${S.company} goes public as ${d.ticker}: ${sold}% sold to investors for ${money(d.raised, false)}`, 'up');
+    saveLocal(); netSaveNow();
+    return `${S.company} is public as ${d.ticker}! ${sold}% sold: +${money(d.raised, false)} into the company`;
+  });
+}
+const pubBody = () => ({ ticker: S.pub.ticker, book: Math.round(companyValue()), profit: steadyAll(), growth: growthAll() });
+async function pubFloat(target, c = S) {
+  const body = withCo(c, () => {
+    const q = floatQuote(target); if (!q) throw new Error(`${S.company} isn’t public`);
+    if (target > 1 - ownFrac() + 1e-9 && target > PUB_MAX + 1e-9) throw new Error(`Outside shareholders can own at most ${PUB_MAX * 100}%: you always keep more than half`);   // v0.30
+    if (target > 1 - ownFrac() + 1e-9 && S.pub.locked) throw new Error('You took back control: the company can’t sell new shares any more');   // v0.33
+    if (q.cash < 0 && S.cash < -q.cash) throw new Error(`Not enough cash: buying back costs about ${money(-q.cash, false)}`);
+    return { ...pubBody(), f: target };
+  });
+  const d = await netCall('/float', body);
+  NET.pubAt = Date.now();
+  return withCo(c, () => {
+    if (d.cash > 0) { ipoPay(d.cash); S.cash += d.refund || 0; } else S.cash += d.cash + (d.refund || 0); const paid = S.pub.paid || 0; S.pub = d.mine ? { ...d.mine, paid } : null; UI.flt = null;   // v0.24
+    if (!S.pub) S.takeDiv = false;
+    saveLocal(); netSaveNow();
+    return d.cash >= 0 ? `Sold new shares: +${money(d.cash, false)} into ${S.company}` : d.mine ? `Bought shares back for ${money(-d.cash, false)}` : `${S.company} is private again`;
+  });
 }
 // v0.33: take back control. A company sold past 49% under the old rules (up to v0.29) buys Millbrook's investors' shares back
 // at what it got for each share outside on average, until you own 51% again. Players keep theirs. Once only: after it the
@@ -5741,33 +5814,59 @@ function reclaimQuote() {
   const px = (S.pub.raised || 0) > 0 ? S.pub.raised / out : pubFair(L);
   return { n, px, cost: n * px * (1 + BUYBACK_FEE), now: pubPrice(L) };
 }
-async function pubReclaim() {
-  const q = reclaimQuote(); if (!q) throw new Error('There’s nothing to take back');
-  if (S.cash < q.cost) throw new Error(`Not enough cash: taking back control costs about ${money(q.cost, false)}`);
-  const d = await netCall('/reclaim', {}); NET.pubAt = Date.now();
-  S.cash += d.cash; S.pub = { ...d.mine, paid: S.pub.paid || 0 }; UI.flt = null;
-  pushNews(`${S.company} takes back control: ${qty(d.shares)} shares bought back from investors for ${money(-d.cash, false)}`, 'up');
-  saveLocal(); netSaveNow();
-  return `You own ${Math.round(ownFrac() * 1000) / 10}% of ${S.company} again`;
+async function pubReclaim(c = S) {
+  const t = withCo(c, () => { const q = reclaimQuote(); if (!q) throw new Error('There’s nothing to take back');
+    if (S.cash < q.cost) throw new Error(`Not enough cash: taking back control costs about ${money(q.cost, false)}`); return S.pub.ticker; });
+  const d = await netCall('/reclaim', { ticker: t }); NET.pubAt = Date.now();
+  return withCo(c, () => {
+    S.cash += d.cash; S.pub = { ...d.mine, paid: S.pub.paid || 0 }; UI.flt = null;
+    pushNews(`${S.company} takes back control: ${qty(d.shares)} shares bought back from investors for ${money(-d.cash, false)}`, 'up');
+    saveLocal(); netSaveNow();
+    return `You own ${Math.round(ownFrac() * 1000) / 10}% of ${S.company} again`;
+  });
+}
+// v0.38: go private: every share outside bought back at today's price (never one players have pushed down) plus 10%. Millbrook's
+// investors are paid now, players at their next sync. The server works it out; this is what the screen shows.
+function privateQuote() {
+  if (!S || !S.pub) return null;
+  const L = pubMineL(), out = S.pub.total - S.pub.own, px = pubFair(L) * Math.max(1, pubImpact(L)) * (1 + PRIVATE_PREM);
+  return { n: out, px, cost: out * px * (1 + BUYBACK_FEE), held: L.held || 0 };
+}
+async function pubPrivate(c = S) {
+  const body = withCo(c, () => { const q = privateQuote(); if (!q) throw new Error(`${S.company} isn’t public`);
+    if (S.cash < q.cost) throw new Error(`Not enough cash: going private costs about ${money(q.cost, false)} (${esc(S.company)} has ${money(S.cash, false)})`);
+    return { ...pubBody(), most: Math.min(S.cash, q.cost * 1.03) }; });
+  const d = await netCall('/private', body); NET.pubAt = Date.now();
+  return withCo(c, () => {
+    const t = S.pub.ticker; S.cash += (d.refund || 0) - d.cost; S.pub = null; S.takeDiv = false; S.privAt = nowMs(); UI.flt = UI.divp = null;
+    pushNews(`${S.company} goes private: ${qty(d.shares)} ${t} shares bought back for ${money(d.cost, false)}`, 'up');
+    saveLocal(); netSaveNow();
+    return `${S.company} is private again: ${money(d.cost, false)} paid for every share outside`;
+  });
 }
 // v0.18: the dividend, and offers to buy shares from the players who hold them
-async function pubDividend(rate) {
-  const d = await netCall('/dividend', { rate }); NET.pubAt = Date.now();
-  S.pub = { ...d.mine, paid: S.pub.paid || 0 }; UI.divp = null; saveLocal();
-  pushNews(`${S.company} now pays ${Math.round(rate * 100)}% of its profit as dividends`, 'info');
-  return `Dividend set to ${Math.round(rate * 100)}% of profit`;
+async function pubDividend(rate, c = S) {
+  const t = withCo(c, () => S.pub.ticker);
+  const d = await netCall('/dividend', { rate, ticker: t }); NET.pubAt = Date.now();
+  return withCo(c, () => {
+    S.pub = { ...d.mine, paid: S.pub.paid || 0 }; UI.divp = null; saveLocal();
+    pushNews(`${S.company} now pays ${Math.round(rate * 100)}% of its profit as dividends`, 'info');
+    return `Dividend set to ${Math.round(rate * 100)}% of profit`;
+  });
 }
-async function pubTender() {
-  const L = pubMineL(), q = tenderQuote(); if (!q || q.n < 1e-3) throw new Error('No player holds your shares');
-  if (S.cash < q.cost) throw new Error(`Not enough cash: the offer costs ${money(q.cost, false)} up front`);
-  const d = await netCall('/tender', { prem: 1 + UI.tnd.p / 100, price: pubPrice(L), shares: q.n }); NET.pubAt = Date.now();
-  S.cash += (d.refund || 0) - d.cost; S.pub = { ...d.mine, paid: S.pub.paid || 0 }; saveLocal(); netSaveNow();
-  return `Offer made: ${money(d.mine.tp)} a share for up to ${qty(d.mine.tn)} shares`;
+async function pubTender(c = S) {
+  const body = withCo(c, () => { const L = pubMineL(), q = tenderQuote(); if (!q || q.n < 1e-3) throw new Error('No player holds your shares');
+    if (S.cash < q.cost) throw new Error(`Not enough cash: the offer costs ${money(q.cost, false)} up front`);
+    return { ticker: S.pub.ticker, prem: 1 + UI.tnd.p / 100, price: pubPrice(L), shares: q.n }; });
+  const d = await netCall('/tender', body); NET.pubAt = Date.now();
+  return withCo(c, () => { S.cash += (d.refund || 0) - d.cost; S.pub = { ...d.mine, paid: S.pub.paid || 0 }; saveLocal(); netSaveNow();
+    return `Offer made: ${money(d.mine.tp)} a share for up to ${qty(d.mine.tn)} shares`; });
 }
-async function pubTenderEnd() {
-  const d = await netCall('/tender', { cancel: true }); NET.pubAt = Date.now();
-  S.cash += d.refund || 0; S.pub = { ...d.mine, paid: S.pub.paid || 0 }; saveLocal(); netSaveNow();
-  return `Offer called off: ${money(d.refund || 0, false)} is back`;
+async function pubTenderEnd(c = S) {
+  const t = withCo(c, () => S.pub.ticker);
+  const d = await netCall('/tender', { cancel: true, ticker: t }); NET.pubAt = Date.now();
+  return withCo(c, () => { S.cash += d.refund || 0; S.pub = { ...d.mine, paid: S.pub.paid || 0 }; saveLocal(); netSaveNow();
+    return `Offer called off: ${money(d.refund || 0, false)} is back`; });
 }
 async function pubTenderSell(t, part) {
   const H = mainCo(), L = pubListing(t), h = H.pubHold[t]; if (!L || !h || !(h.q > 0)) throw new Error('You own none');
@@ -5860,20 +5959,20 @@ function trendTxt(g) { return { text: Math.abs(g - 1) < .05 ? 'steady' : (g > 1 
 function pubStat(k, v, live) { return `<div class="stat"><span>${k}</span><b${live ? ` data-live="${live}"` : ''}>${v || ''}</b></div>`; }
 function pubPlayersView(tabs) {
   // v0.11: your own company is in the list too, marked YOU, just as other players see it (the server's copy: up to a minute old)
-  const mine = listedCo() ? listedCo().pub.ticker : null, list = NET.listings.slice(), H = mainCo(), priv = privCos();   // v0.35: and companies that aren't public
-  if (!list.find(L => L.ticker === UI.pubSel) && !priv.find(x => x.key === UI.pubSel)) UI.pubSel = (list.find(L => L.ticker !== mine) || list[0] || priv[0] || {}).ticker || (priv[0] ? priv[0].key : null);
+  const mines = pubCos().map(c => c.pub.ticker), mine = mines.includes(UI.pubSel) ? UI.pubSel : mines[0] || null, list = NET.listings.slice(), H = mainCo(), priv = privCos();   // v0.38: any of yours   // v0.35: and companies that aren't public
+  if (!list.find(L => L.ticker === UI.pubSel) && !priv.find(x => x.key === UI.pubSel)) UI.pubSel = (list.find(L => !mines.includes(L.ticker)) || list[0] || priv[0] || {}).ticker || (priv[0] ? priv[0].key : null);
   const L = pubListing(UI.pubSel), PV = priv.find(x => x.key === UI.pubSel), out = offState().out, sig = `pub|${list.map(x => x.ticker + x.held).join()}|${priv.map(x => x.key + x.level).join()}|${offerBy()}|${UI.pubSel}|${NET.token ? 1 : 0}|${Object.keys(H.pubHold).join()}|${mine}|${UI.pubTF}|${L && L.tn > 0 && H.pubHold[L.ticker] ? L.tp : ''}|${H === S}|${out ? out.id : ''}|${UI.confirm}|${L && NET.token && !out ? offerWhyNot(L) : ''}|${offerBy()}|${cashBand(H.cash)}|${L ? L.locked : ''}`;   // v0.30: and the offer card (v0.33: and the buy buttons)
   const intro = `<p class="m-sub">Real players’ companies that have gone public (yours too, marked YOU, as other players see it). A share’s price follows its company’s value and profit, the market’s mood, and players buying and selling it. Each company pays part of its profit as dividends (its owner sets how much), and you get your part while you hold its shares, even while you’re away.${NET_API ? '' : ' Open the game at brickncoin.com to see them.'}</p>`;
   const privRows = priv.length ? `<div class="st-sub">Not public: offers only</div>` + priv.map(x => `<button type="button" class="st-row ${x.key === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${esc(x.key)}">${iconImg('house', 36)}
       <span class="nm"><b>${esc(x.co)}</b><small>by ${esc(x.owner)} · Lv ${x.level} · ${presenceTxt(x.pres)}</small></span>
       <span class="px2"><b>${money(x.value, false)}</b><small>${money(x.profit)}/min</small></span></button>`).join('') : '';
-  if (PV) return { sig, title: 'Invest', html: tabs + intro + `<div class="st-wrap"><div class="st-list">${list.map(x => pubRowHTML(x, mine)).join('')}${privRows}</div><div class="st-detail">
+  if (PV) return { sig, title: 'Invest', html: tabs + intro + `<div class="st-wrap"><div class="st-list">${list.map(x => pubRowHTML(x, mines.includes(x.ticker) ? x.ticker : null)).join('')}${privRows}</div><div class="st-detail">
       <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(PV.co)}</h2><span class="muted">one of <b>${esc(PV.owner)}</b>’s companies · not public · ${presenceTxt(PV.pres)}</span></div></div>
       <div class="stat-grid">${pubStat('Worth', money(PV.value, false))}${pubStat('Profit', money(PV.profit) + '/min')}${pubStat('Level', PV.level)}</div>
       <p class="muted" style="font-size:12px;margin:4px 0 8px">What its owner’s game said at its last sync. It isn’t public, so there are no shares to buy: you can offer for the whole company.</p>
       ${NET.token ? offerCard(PV) : '<p class="muted" style="font-size:13px">Log in (Menu → Online) to make an offer.</p>'}</div></div>` };
-  if (!L) return { sig, title: 'Invest', html: tabs + intro + lockCard('bars', 'No player companies yet', `When a player takes their company public, it shows up here. ${mainCo().level >= PUB_LEVEL ? 'Yours could be the first: see Your company.' : `From Level ${PUB_LEVEL} yours could be the first.`}`) };   // v0.31
-  const rows = list.map(x => pubRowHTML(x, mine)).join('') + privRows;
+  if (!L) return { sig, title: 'Invest', html: tabs + intro + lockCard('bars', 'No player companies yet', `When a player takes their company public, it shows up here. ${mainCo().level >= PUB_LEVEL ? 'Yours could be the first: see Your companies.' : `From Level ${PUB_LEVEL} yours could be the first.`}`) };   // v0.31
+  const rows = list.map(x => pubRowHTML(x, mines.includes(x.ticker) ? x.ticker : null)).join('') + privRows;
   const t = L.ticker, buy = buyAmts(H.cash).map(v => `<button class="btn small" type="button" data-act="pubbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')
     + '<button class="btn small" type="button" data-act="pubbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="pubbuy" data-v="all" title="As many as you can buy">All</button>';   // v0.33
   const sell = [[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="pubsell" data-v="${v}">${l}</button>`).join('');
@@ -5888,8 +5987,8 @@ function pubPlayersView(tabs) {
         ${t === mine ? '' : pubStat('You own', '', 'pubhq:' + t) + pubStat('Worth', '', 'pubhv:' + t) + pubStat('Profit / loss', '', 'pubhpl:' + t) + pubStat('You can buy', '', 'pubroom:' + t)}</div>
       ${t !== mine && L.tn > 0 && H.pubHold[t] && L.tt > nowMs() ? `<section class="card"><h3>An offer for your shares</h3><p style="font-size:13px"><b>${esc(L.co)}</b> offers <b class="gold">${money(L.tp)}</b> a share for shares players hold (today’s price is <b data-live="pubp:${t}"></b>). <span class="muted" data-live="tleft:${t}"></span></p>
         <div class="trade"><span class="muted" style="font-size:13px">Sell into it</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="pubtsell" data-v="${v}">${l}</button>`).join('')}</div></section>` : ''}
-      ${t === mine ? `<section class="card"><h3>This is your company</h3><p class="muted" style="font-size:13px">This is how ${esc(L.co)} looks to other players: what investors see, from the server, up to a minute old. You can’t trade your own shares here. To sell more of the company or buy shares back, go to Your company.</p>
-        <div class="trade"><button class="btn small" type="button" data-act="itab" data-v="mine">Your company</button></div></section>`
+      ${t === mine ? `<section class="card"><h3>This is your company</h3><p class="muted" style="font-size:13px">This is how ${esc(L.co)} looks to other players: what investors see, from the server, up to a minute old. You can’t trade your own shares here. To sell more of the company or buy shares back, go to Your companies.</p>
+        <div class="trade"><button class="btn small" type="button" data-act="pubgo" data-t="${t}">Your companies</button></div></section>`
       : `<section class="card"><h3>Trade <span class="muted">${H === S ? 'cash <b data-live="cash"></b>' : `with ${esc(H.company)}’s cash <b data-live="hcash"></b>`} · ${FEE.stock * 100}% fee</span></h3>
         ${NET.token ? `<div class="trade"><span class="muted" style="font-size:13px">Buy</span>${buy}</div><div class="trade"><span class="muted" style="font-size:13px">Sell</span>${sell}</div>`
           : '<p class="muted" style="font-size:13px">Log in (Menu → Online) to buy and sell players’ shares.</p>'}<p class="muted" style="font-size:12px">You buy <b>new shares</b> from the company, so your money goes to it; you sell to Millbrook’s investors. A big order moves the price as it goes through, so you pay (or get) the average along the way. The owner always keeps 51%, one player can own at most ${STAKE_MAX * 100}% and all players together ${PLAYERS_MAX * 100}%.</p></section>
@@ -5912,17 +6011,33 @@ const PUB_HOW = `<details class="how"><summary>How going public works</summary><
   <li><b>Investors set the price</b>: 10% under what the company’s worth, as new listings usually are. The bank keeps 5%.</li>
   <li>You can sell <b>at most ${PUB_MAX * 100}%</b>, so you always own more than half and nobody can take it from you.</li>
   <li><b>Dividend:</b> the part of the profit you pay out. Shareholders get their share, and investors pay more for a company that pays more.</li>
+  <li>Any of your companies can be public: one from Level 3, a 2nd at Level 5, a 3rd at 6, a 4th at 7 and a 5th at 8. <b>Go private</b> buys every share back at today’s price plus 10%.</li>
   <li><b>Players</b> buy <b>new shares</b> from your company, and their money goes into it, while you keep 51%: up to ${STAKE_MAX * 100}% each, ${PLAYERS_MAX * 100}% all together. They can also <b>offer to buy the whole company</b>: you say yes or no. The leaderboard counts your part.</li></ol></details>`;
+// v0.38: Invest → Your companies: every company you own, public or not, and what you can do with the one you pick
+function pubStatusTxt(c) {
+  if (c.pub) return `public as ${c.pub.ticker} · you own ${Math.round(withCo(c, ownFrac) * 1000) / 10}%${parentOf(c) ? ` through ${esc(parentOf(c).company)}` : ''}`;
+  const why = pubWhyNot(c); return `private${parentOf(c) ? ` · owned by ${esc(parentOf(c).company)}` : ''} · ${why ? 'not yet' : '<b class="olive">can go public</b>'}`;
+}
+function pubCoList() {
+  const l = allCos(), k = pubPick(); if (l.length < 2) return '';
+  return `<div class="colist pubcos" role="group" aria-label="Your companies">${l.map((c, i) => `<button type="button" class="corow2${c === k ? ' sel' : ''}" data-act="pubco" data-i="${i}" aria-pressed="${c === k}">
+      <span class="nm"><b>${esc(c.company)}</b><span class="chip">Lv ${c.level}</span>${c.pub ? `<span class="chip blue">${esc(c.pub.ticker)}</span>` : ''}${c === S ? '<span class="chip gold">HERE</span>' : ''}<small>${pubStatusTxt(c)}</small></span></button>`).join('')}</div>
+    <p class="muted" style="font-size:12px;margin:-4px 0 10px">${pubCos().length} of ${PUB_SLOT_LV.filter((v, i) => i && topLevel() >= v).length} public so far: one at Level ${PUB_SLOT_LV[1]}, a 2nd at ${PUB_SLOT_LV[2]}, a 3rd at ${PUB_SLOT_LV[3]}, a 4th at ${PUB_SLOT_LV[4]} and a 5th at ${PUB_SLOT_LV[5]} (your best company’s level).</p>`;
+}
 function pubMineView(tabs) {
+  const c = pubPick(), list = pubCoList(), v = withCo(c, () => pubOneView()), lsig = allCos().map(x => x.company + x.level + (x.pub ? x.pub.ticker + Math.round(x.pub.own / x.pub.total * 1000) : pubWhyNot(x) ? 0 : 1) + (x === S)).join();
+  return { sig: v.sig + '|' + lsig + '|' + UI.pubCo, title: 'Invest', html: tabs + offersCard() + list + v.html };
+}
+function pubOneView() {
   const conf = UI.confirm;
   if (!S.pub) {
-    const o = ipoPick(), ok = S.level >= PUB_LEVEL && companyValue() >= LEVELS[PUB_LEVEL].nw;
-    const other = listedCo(), why = parentOf(S) ? `${esc(S.company)} belongs to ${esc(parentOf(S).company)}, so it can’t go public itself.` : other ? `${esc(other.company)} is public already: one of your companies can be, for now.` : S.level < PUB_LEVEL ? `Reach Level ${PUB_LEVEL} (${LEVELS[PUB_LEVEL].name}) to go public.`
-      : !ok ? `Going public needs a company value of ${money(LEVELS[PUB_LEVEL].nw, false)} (above): HQ and storage count half there, and research doesn’t.`
+    const o = ipoPick(), ok = S.level >= PUB_LEVEL && companyValue() >= LEVELS[PUB_LEVEL].nw, P = parentOf(S);
+    const w = pubWhyNot(S), why = w ? esc(w) + '.' + (!ok && S.level >= PUB_LEVEL ? ` Going public needs a company value of ${money(LEVELS[PUB_LEVEL].nw, false)} (above): HQ and storage count half there, and research doesn’t.` : '')
       : !NET_API ? 'Open the game at brickncoin.com to go public.' : !NET.token ? 'Log in (Menu → Online) to go public: the server keeps the share register.' : '';
+    const other = 0;
     const steps = PUB_STEPS.map(x => `<button type="button" data-act="ipof" data-v="${x}">${Math.round(x * 100)}%</button>`).join('');
-    return { sig: `mine|ipo|${S.company}|${other ? 1 : 0}|${ok}|${NET.token ? 1 : 0}|${conf}|${offersFor().map(o => o.id + canSellFor(o)).join()}`, title: 'Invest', html: tabs + offersCard() + `
-      <p class="m-sub">Going public sells part of ${esc(S.company)} to investors in new shares. The money goes into the company to grow with. You keep more than half, so you keep running it.</p>
+    return { sig: `mine|ipo|${S.company}|${why}|${ok}|${NET.token ? 1 : 0}|${conf}|${offersFor().map(o => o.id + canSellFor(o)).join()}`, html: `
+      <p class="m-sub">Going public sells part of ${esc(S.company)} to investors in new shares. The money goes into the company to grow with. You keep more than half, so you keep running it.${P ? ` ${esc(P.company)} owns ${esc(S.company)}, so ${esc(P.company)} keeps the part you don’t sell, and its shareholders share in that part.` : ''}</p>
       <section class="card"><h3>Go public</h3>
         <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Investors value it at', '', 'ipoval')}</div>
         ${slide('ipo.f', 'How much to sell', 'ipof', PUB_MIN * 100, PUB_MAX * 100, 1, Math.min(o.f, PUB_MAX * 100))}<div class="seg" role="group" aria-label="Quick picks">${steps}</div>
@@ -5938,7 +6053,8 @@ function pubMineView(tabs) {
   }
   const L = pubMineL(), out = 1 - ownFrac(), t = S.pub.ticker, held = L.held || 0, now = nowMs(), rq = reclaimQuote(), lk = !!S.pub.locked;   // v0.33
   const wait = (S.pub.issuet || 0) + ISSUE_WAIT - now, dwait = (S.pub.divt || 0) + DIV_WAIT - now, offer = S.pub.tn > 0 && S.pub.tt > now, twait = (S.pub.tt || 0) - now, o = UI.tnd || (UI.tnd = { p: 10, q: 100 });
-  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, title: 'Invest', html: tabs + offersCard() + `
+  const pq = privateQuote(), P = parentOf(S);
+  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, html: `
     <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(S.company)}</h2><span class="muted">public as <b>${t}</b> since ${new Date(S.pub.listed).toLocaleDateString()}</span></div>
       <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="mypx"></b><br><span class="muted" style="font-size:12px">a share</span></div></div>
     <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Market value', '', 'mycap')}${pubStat('Market vs company', '', 'myprem')}${pubStat('Profit trend', '', 'mytrend')}
@@ -5954,13 +6070,16 @@ function pubMineView(tabs) {
       <div class="trade"><button class="btn ${conf === 'float' ? 'danger' : 'ghost'} small" type="button" data-act="pubfloat">${conf === 'float' ? 'Tap again: ' : ''}Change it <b data-live="fltq" data-base=""></b></button>${wait > 0 && !lk ? `<span class="muted" style="font-size:12px">More can be sold in ${leftMin(wait)}.</span>` : ''}</div></section>
     <section class="card"><h3>Dividend</h3><p class="muted" style="font-size:13px">You pay out ${Math.round(divRate(S.pub) * 100)}% of profit: outside shareholders get ${Math.round(divRate(S.pub) * out * 1000) / 10}% of it all. Investors pay more for a higher one, once they believe it (about half a day).</p>
       ${slide('divp', 'Pay out', 'divv', 0, DIV_MAX * 100, 5, divPick())}
-      <label class="check"><input type="checkbox" data-act="takediv" ${S.takeDiv ? 'checked' : ''}> Take my own part too (${Math.round(divRate(S.pub) * (1 - out) * 1000) / 10}% of profit), into my wallet${S.takeDiv ? '' : '. Off: it stays in the company'}</label>
+      <label class="check"><input type="checkbox" data-act="takediv" ${S.takeDiv ? 'checked' : ''}> Take my own part too (${Math.round(divRate(S.pub) * (1 - out) * 1000) / 10}% of profit), into ${esc(P ? P.company : youWhere())}${S.takeDiv ? '' : '. Off: it stays in the company'}</label>
       <div class="trade"><button class="btn ghost small" type="button" data-act="pubdiv" ${dwait > 0 ? `data-cost="0" data-block="You can change it again in ${leftMin(dwait)}"` : ''}>Set the dividend</button></div></section>
     ${offer ? `<section class="card"><h3>Your offer to players</h3><p style="font-size:13px"><b class="gold">${money(S.pub.tp)}</b> a share. <span class="muted" data-live="tleft:mine"></span></p><p class="muted" style="font-size:12px">What isn’t used comes back to you when it ends.</p>
       <div class="trade"><button class="btn ${conf === 'tend' ? 'danger' : 'ghost'} small" type="button" data-act="pubtend">${conf === 'tend' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`
     : held > 1e-3 ? `<section class="card"><h3>Buy shares from players</h3><p class="muted" style="font-size:13px">Offer the players who hold ${t} a price for a day. Shares you buy are cancelled, so you own more. You pay for all of it up front, and what isn’t used comes back.</p>
       ${slide('tnd.p', 'Offer', 'tndp', 0, 25, 1, o.p)}<div class="kv"><span data-live="tndq"></span><b data-live="tndc"></b></div>
       <div class="trade"><button class="btn ${conf === 'tender' ? 'danger' : 'ghost'} small" type="button" data-act="pubtender" ${twait > 0 ? `data-cost="0" data-block="One offer a day: the next in ${leftMin(twait)}"` : ''}>${conf === 'tender' ? 'Tap again: make the offer' : 'Make the offer'}</button></div></section>` : ''}
+    ${pq ? `<section class="card"><h3>Go private</h3><p class="muted" style="font-size:13px">Buy back every share outside, ${qty(pq.n)} of them, at today’s price plus ${PRIVATE_PREM * 100}%: Millbrook’s investors are paid now, and players who hold ${t} (${qty(pq.held)} shares) at their next sync. ${esc(S.company)} pays, and is all ${P ? esc(P.company) + '’s' : 'yours'} again. It can go public again after a day.</p>
+      <div class="kv"><span>Price</span><b>about ${money(pq.px)} a share</b><span>Cost, with the 0.5% fee</span><b class="gold">${money(pq.cost, false)}</b><span>${esc(S.company)} has</span><b data-live="cash"></b></div>
+      <div class="trade"><button class="btn ${conf === 'priv' ? 'danger' : 'ghost'} small" type="button" data-act="pubpriv" ${S.cash < pq.cost ? `data-cost="${Math.ceil(pq.cost)}" data-block="Not enough cash: going private costs about ${money(pq.cost, false)}"` : ''}>${conf === 'priv' ? 'Tap again: go private' : 'Go private'}</button></div></section>` : ''}
     ${PUB_HOW}` };
 }
 
@@ -5996,17 +6115,17 @@ function portfolioView(tabs) {
 /* ============================================================================
    OFFERS (v0.30): buying another player's whole public company, and selling yours. The server's side is in server/index.js.
    - From Invest → Players: offer 10% to 100% over a company's market value (every share at today's price), open for a day.
-     The money is set aside at once: from your wallet and the company you're in if that one is all yours (what you buy is then
+     The money is set aside at once: from the company you're in if that one is all yours, else your home company (v0.37; it was your wallet) (what you buy is then
      all yours), or from the company you're in if it's public (it then owns what it buys, as when it founds one).
    - The owner says yes or no in Invest → Your company. They always own more than half (49% at most is ever sold), so it's
      never a hostile takeover. Nobody can sell their only company, or one that owns others.
-   - Yes: the owner's game sends the company (only the company: goals, landmarks, the orders board, your wallet and the shares
-     you hold stay with you), the owner's part of the price goes into their wallet, the players who hold shares get the same
+   - Yes: the owner's game sends the company (only the company: goals, landmarks, the orders board and the shares
+     you hold stay with you), the owner's part of the price goes into their home company (v0.37), the players who hold shares get the same
      price for theirs, and the buyer's game picks the company up at its next sync. No, ended or called off: the money comes back.
    - mainCo().offers = { out: your open offer { id, ticker, co, amount, by, payer, until }, done: ids this game has settled }.
    - v0.35: an offer can be for ANY of a player's companies, not only their public one (pick it in Invest → Players: "Not
      public"). Each game's sync sends a short list of its companies (netList); a private company's price is its value, and the
-     whole of it goes to its owner. You pick who pays: your wallet, or your public company (which then owns what it buys).
+     whole of it goes to its owner. You pick who pays: you, or your public company (which then owns what it buys).
      A target is a listing (its ticker), or '@owner:cid' for a company that isn't public (offerTarget).
    ========================================================================== */
 const OFFER_KEEP = ['grp', 'orders', 'mast', 'lm', 'goal', 'gdone', 'gskip', 'gsince', 'tut', 'pubTut', 'chainTut', 'ordTut', 'grpTut', 'grpHow', 'settings', 'pubHold', 'pubDivIn', 'offers'];   // yours, not the company's
@@ -6016,10 +6135,11 @@ function offMark(id) { const d = offState().done; if (!d.includes(id)) d.push(id
 function offAck(id) { netCall('/offer/done', { id }).catch(() => {}); }
 
 /* ---------- making one ---------- */
-// v0.35: who pays. 'co': your public company, which owns what it buys; 'me': your wallet (and the company you're in, if it's all yours)
-function offerBy() { const P = listedCo(); return P && (UI.ofrBy === 'co' || (UI.ofrBy == null && S === P)) ? 'co' : 'me'; }
-function offerPayer() { return offerBy() === 'co' ? listedCo() : null; }
-function offerMoney() { const P = offerPayer(); return P ? Math.max(0, P.cash) : wallet() + (allYours(S) ? Math.max(0, S.cash) : 0); }
+// v0.35: who pays. 'co': your public company, which owns what it buys; 'me': you (the company you're in if it's all yours, or your home company: v0.37)
+function offerPubCo() { return S.pub ? S : listedCo(); }   // v0.38: the public company you're in, or your first
+function offerBy() { const P = offerPubCo(); return P && (UI.ofrBy === 'co' || (UI.ofrBy == null && S === P)) ? 'co' : 'me'; }
+function offerPayer() { return offerBy() === 'co' ? offerPubCo() : null; }
+function offerMoney() { const P = offerPayer(); return P ? Math.max(0, P.cash) : youHave(); }   // v0.37: or the company you're in if it's all yours, else your home company
 function offerPrem() { return clamp(UI.ofrp == null ? 20 : UI.ofrp, OFFER_PREM[0] * 100, OFFER_PREM[1] * 100) / 100; }
 // v0.35: the other players' companies that aren't public, from the leaderboard (each player's game sends its list)
 function privCos() {
@@ -6032,11 +6152,11 @@ function privCos() {
 }
 function offerTarget(k) { return typeof k === 'string' && k[0] === '@' ? privCos().find(x => x.key === k) || null : pubListing(k); }
 function offerQuote(T) { if (T && T.priv) return { px: 0, value: T.value, amount: T.value * (1 + offerPrem()) }; const px = pubPrice(T), value = px * T.total; return { px, value, amount: value * (1 + offerPrem()) }; }
-function canOffer(L) { return offerWhyNot(L) || (offerMoney() < offerQuote(L).amount ? (offerBy() === 'co' ? `${S.company} doesn’t have that much cash` : `Not enough: your wallet${allYours(S) ? ` and ${S.company}’s cash` : ''} have ${money(offerMoney(), false)}`) : ''); }
+function canOffer(L) { return offerWhyNot(L) || (offerMoney() < offerQuote(L).amount ? (offerBy() === 'co' ? `${S.company} doesn’t have that much cash` : `Not enough: ${youPayer() ? youPayer().company : 'you'} has ${money(offerMoney(), false)}`) : ''); }
 function offerWhyNot(L) {   // everything but the money (that's checked on the tap, so the screen doesn't redraw while you slide)
   if (!NET.token) return 'Log in first (Menu → Online)';
   if (!L) return 'Pick a company';
-  if (L.priv ? L.owner.toLowerCase() === (NET.name || '').toLowerCase() : listedCo() && listedCo().pub.ticker === L.ticker) return 'That’s your own company';
+  if (L.priv ? L.owner.toLowerCase() === (NET.name || '').toLowerCase() : pubCos().some(c => c.pub.ticker === L.ticker)) return 'That’s your own company';
   if (offState().out) return 'You have an offer out already: one at a time';
   const why = nextSlotWhy(); if (why) return why.replace('to found a second company', 'to own a second company').replace('for another', 'to own another');
   return '';
@@ -6048,7 +6168,7 @@ async function offerMake(t) {
   catch (er) { if (L.priv && er.status === 409 && er.data && er.data.value) { L.value = er.data.value; body.value = er.data.value; if (offerMoney() < offerQuote(L).amount) throw new Error('Its value went up: you don’t have enough now'); d = await netCall('/offer', body); } else throw er; }
   const amt = d.amount, by = offerBy(), P = offerPayer();
   if (P) P.cash -= amt;
-  else { const w = Math.min(amt, wallet()); grp().wallet -= w; if (amt - w > 0) { S.cash -= amt - w; S.put = (S.put || 0) - (amt - w); } }   // taken out to you, as when founding (it doesn't move a level)
+  else youPay(amt);   // taken out to you, as when founding (it doesn't move a level)
   offState().out = { id: d.id, ticker: L.priv ? '' : t, cid: L.cid, co: L.co, owner: L.owner, amount: amt, by, payer: P ? coId(P) : null, until: d.until };
   pushNews(`${mainCo().company} offers ${money(amt, false)} for all of ${L.co}`, 'you'); saveLocal(); netSaveNow();
   return `Offer made: ${money(amt, false)} for ${L.co}. ${L.owner} has a day to say yes`;
@@ -6082,7 +6202,7 @@ async function offerAnswer(id, yes) {
   const c = offerCo(o), e = canSellFor(o); if (e) throw new Error(e);
   const d = await netCall('/offer/answer', { id, accept: true, co: offerPack(c) }); NET.pubAt = Date.now();
   offerSold({ ...o, status: 'sold', gets: d.gets }); offAck(id); NET.offers = NET.offers.filter(x => x !== o);
-  return o.ticker ? `Sold ${o.company} to ${o.buyer} for ${money(o.amount, false)}: ${money(d.gets, false)} of it, for your shares, is in your wallet` : `Sold ${o.company} to ${o.buyer}: ${money(d.gets, false)} is in your wallet`;
+  const to = homeCo() ? homeCo().company : 'your money'; return o.ticker ? `Sold ${o.company} to ${o.buyer} for ${money(o.amount, false)}: ${money(d.gets, false)} of it, for your shares, went into ${to}` : `Sold ${o.company} to ${o.buyer}: ${money(d.gets, false)} went into ${to}`;
 }
 // the company alone, as the buyer will get it: nothing of yours goes with it
 function offerPack(c) {
@@ -6095,10 +6215,10 @@ function offerPack(c) {
 function offerSold(o) {
   if (offDone(o.id)) return;
   const c = offerCo(o); if (c) coLeave(c);
-  grp().wallet += Math.max(0, o.gets || 0); offMark(o.id);
+  const H = toYou(Math.max(0, o.gets || 0)); o.to = H ? H.company : ''; offMark(o.id);   // v0.37: into your home company
   pushNews(`You sold ${o.company} to ${o.buyer} for ${money(o.amount, false)}`, 'you'); saveLocal(); netSaveNow();
 }
-// a company leaves your hands. If it was your first one, the next one takes over what's yours (goals, wallet, landmarks...)
+// a company leaves your hands. If it was your first one, the next one takes over what's yours (goals, landmarks...)
 function coLeave(c) {
   const G = ROOT.grp; if (!G) return;
   if (c === ROOT) {
@@ -6132,9 +6252,9 @@ function offerRefund(o) {   // turned down, ended or called off: the money comes
   const out = offState().out;
   if (out && out.id === o.id) {
     const P = out.by === 'co' ? allCos().find(x => x.cid === out.payer) : null;
-    if (P) P.cash += out.amount; else grp().wallet += out.amount;
+    const H = P ? null : toYou(out.amount); if (P) P.cash += out.amount;
     offState().out = null;
-    pushNews(`Your offer for ${out.co} ${o.status === 'refused' ? 'was turned down' : o.status === 'expired' ? 'ran out' : 'ended'}: ${money(out.amount, false)} is back${P ? ` in ${P.company}` : ' in your wallet'}`, 'info');
+    pushNews(`Your offer for ${out.co} ${o.status === 'refused' ? 'was turned down' : o.status === 'expired' ? 'ran out' : 'ended'}: ${money(out.amount, false)} is back${P ? ` in ${P.company}` : H ? ` in ${H.company}` : ''}`, 'info');
   }
   offMark(o.id); saveLocal();
 }
@@ -6147,7 +6267,7 @@ function offersTake(list) {
       if (o.status === 'sold' && o.co) { if (offerArrive(o)) offAck(o.id); }
       else if (o.status !== 'open' && o.status !== 'sold') { offerRefund(o); offAck(o.id); }
     } else if (o.status === 'sold') { offerSold(o); offAck(o.id); }
-    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your company`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good', 'letter'); }
+    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your companies`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good', 'letter'); }
   }
   if (S !== was && running) afterSwitch();
 }
@@ -6165,13 +6285,13 @@ function offerCard(L) {
   if (out) return `<section class="card"><h3>Your offer</h3><p style="font-size:13px"><b class="gold">${money(out.amount, false)}</b> for all of <b>${esc(out.co)}</b>. ${esc(out.owner || 'Its owner')} decides. <span class="muted" data-live="ofrleft"></span></p>
     <p class="muted" style="font-size:12px">The money is set aside. It comes back if they say no, or when the day is up.${(L.priv ? out.cid !== L.cid : out.ticker !== L.ticker) ? ' One offer at a time.' : ''}</p>
     <div class="trade"><button class="btn ${conf === 'ofrx' ? 'danger' : 'ghost'} small" type="button" data-act="ofrcancel">${conf === 'ofrx' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`;
-  const e = offerWhyNot(L), by = offerBy(), P = offerPayer(), k = L.priv ? L.key : L.ticker, pubCo = listedCo();
+  const e = offerWhyNot(L), by = offerBy(), P = offerPayer(), k = L.priv ? L.key : L.ticker, pubCo = offerPubCo();
   return `<section class="card"><h3>Buy the whole company</h3>
     <p class="muted" style="font-size:13px">${L.priv ? `Offer to buy ${esc(L.co)}, one of ${esc(L.owner)}’s companies.` : `Offer to buy every share of ${esc(L.co)}.`} ${esc(L.owner)} decides within a day. On a yes it becomes one of your companies${P ? `, owned by ${esc(P.company)}` : ''}${L.priv ? ', with its buildings, cash and goods' : ', and everyone who holds its shares gets your price too'}.</p>
     ${slide('ofrp', 'Offer', 'ofrp', OFFER_PREM[0] * 100, OFFER_PREM[1] * 100, 5, Math.round(offerPrem() * 100))}
-    ${pubCo ? `<div class="pickrow"><span class="lab">Who pays</span><div class="seg" role="group" aria-label="Who pays"><button type="button" data-act="ofrby" data-v="me" aria-pressed="${by === 'me'}">Your wallet</button><button type="button" data-act="ofrby" data-v="co" aria-pressed="${by === 'co'}">${esc(pubCo.company)}</button></div></div>` : ''}
+    ${pubCo ? `<div class="pickrow"><span class="lab">Who pays</span><div class="seg" role="group" aria-label="Who pays"><button type="button" data-act="ofrby" data-v="me" aria-pressed="${by === 'me'}">${esc(youPayer() ? youPayer().company : 'You')}</button><button type="button" data-act="ofrby" data-v="co" aria-pressed="${by === 'co'}">${esc(pubCo.company)}</button></div></div>` : ''}
     <div class="kv"><span>${L.priv ? 'What it’s worth (its owner’s game, last sync)' : 'Market value (every share at today’s price)'}</span><b data-live="${L.priv ? 'ofrval:' + k : 'pubcap:' + k}"></b><span>You offer</span><b class="gold" data-live="oframt:${k}"></b>
-      <span>Paid now from</span><b>${P ? `${esc(P.company)} (it will own it)` : allYours(S) ? `your wallet, then ${esc(S.company)}` : 'your wallet'}</b></div>
+      <span>Paid now from</span><b>${P ? `${esc(P.company)} (it will own it)` : youPayer() ? esc(youPayer().company) : 'your money'}</b></div>
     <div class="trade"><button class="btn ${conf === 'ofr' ? 'danger' : 'gold'} small" type="button" data-act="ofrmake" ${e && conf !== 'ofr' ? `data-cost="0" data-block="${esc(e)}"` : ''}>${conf === 'ofr' ? 'Tap again: make the offer' : 'Make an offer'}</button></div>
     <p class="muted" style="font-size:12px">The money is set aside now, and comes back if they say no or don’t answer in a day.</p></section>`;
 }
@@ -6184,7 +6304,7 @@ function offersCard() {   // v0.35: offers for any of your companies
       <span>${o.ticker ? `for all of it · you’d get ${money(o.amount * own, false)} for your ${Math.round(own * 1000) / 10}%` : 'it isn’t public: all of it comes to you'} · ${leftMin(o.until - Date.now())} left${e ? ` · <b class="red">${esc(e)}</b>` : ''}</span></div>
       <div class="mgrbtns"><button class="btn ${conf === 'ofry' + o.id ? 'danger' : 'gold'} small" type="button" data-act="ofryes" data-k="${o.id}" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>${conf === 'ofry' + o.id ? 'Tap again: sell it' : 'Accept'}</button>
         <button class="btn ghost small" type="button" data-act="ofrno" data-k="${o.id}">Turn down</button></div></div>`; }).join('')}
-    <p class="muted" style="font-size:12px">If you accept, the company goes to them with its buildings, cash and goods. Your goals, landmarks, wallet and shares in other companies stay with you, and your part of the price goes into your wallet.</p></section>`;
+    <p class="muted" style="font-size:12px">If you accept, the company goes to them with its buildings, cash and goods. Your goals, landmarks and shares in other companies stay with you, and your part of the price goes into ${esc(youWhere())}${homeCo() && offersFor().some(o => offerCo(o) === homeCo()) ? ' (or your next company that’s all yours, if you sell that one)' : ''}.</p></section>`;
 }
 'use strict';
 /* ============================================================================
@@ -6293,11 +6413,11 @@ Object.assign(MODAL, {
 const pcTxt = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
 function ownTxt(c) { const P = parentOf(c); return P ? `owned by ${esc(P.company)}` : c.pub ? `public · ${pcTxt(c)} yours` : 'all yours'; }
 
-function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o] || MGR_ORDERS.grow; }
-function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || !c.pub); }   // a public company pays dividends instead
+function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? `Send profit to ${P ? P.company : youWhere()}` : MGR_ORDERS[o] || MGR_ORDERS.grow; }
+function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || (!c.pub && c !== homeCo())); }   // a public company pays dividends instead; your home company is where it would send to
 function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
-  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}` : MGR_SAYS[mgrStar(c)];
+  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${esc(P ? P.company : youWhere())}` : MGR_SAYS[mgrStar(c)];
 }
 const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already makes',
   'upgrades, builds and researches new products; with nothing left to build, it buys property',
@@ -6313,26 +6433,26 @@ function grpCosTab(sel) {
   const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
-  const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
+  const mv = l.length > 1 ? moveCard() : { html: '', sig: '' };
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
   const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
       <ul><li>Each company is <b>its own town</b>. The one you’re in runs at <b>full speed</b>; the others as fast as their manager: <b>half speed</b> with none. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
       <li>For one you’re not in, <b>hire a manager</b>: ★ runs it at 70%, ★★ at 85%, ★★★ at 100%, and grows it or sends you its profit. You hire from its cash, and it takes a salary from the profit.</li>
-      <li>Your <b>wallet</b> is your own money. <b>Move money</b> between it and your companies, or from one company to another.</li></ul></section>` : ''}
+      <li>Money that comes to you (a company sold or closed, profit a manager sends home) goes into your <b>home company</b>${homeCo() ? `, ${esc(homeCo().company)}` : ''}: your first one that’s all yours. <b>Move money</b> from one company to another.</li></ul></section>` : ''}
     <div class="cogrid"><div class="coside">
-      <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
+      <div class="gsum"><span>Your net worth <b data-live="nw"></b></span>${wallet() >= 1 ? '<span>Your money <b class="gold" data-live="wallet"></b></span>' : homeCo() && l.length > 1 ? `<span>Home company <b class="gold">${esc(homeCo().company)}</b></span>` : ''}${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
       <div class="colist">${rows}</div>
       ${mv.html}</div>
     <div class="comain">${c ? coDetail(c, sel, conf) : ''}</div></div>` };   // v0.31: the list (and Move money) beside the one picked, on a wide screen
 }
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
-  const l = allCos(), f = UI.mv || (UI.mv = { from: allYours(S) && l.length > 1 ? String(l.indexOf(S)) : 'w', to: '' });
+  const l = allCos(), f = UI.mv || (UI.mv = { from: String(Math.max(0, l.indexOf(allYours(S) ? S : homeCo() || S))), to: '' }), w = wallet() >= 1;   // v0.37: no wallet (only money left over when no company was all yours)
   const at = k => k === 'w' ? 'wallet' : l[+k] || null;
-  if (!at(f.from)) f.from = 'w';
-  const fromP = at(f.from), tos = ['w', ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
+  if (!at(f.from) || (f.from === 'w' && !w)) f.from = '0';
+  const fromP = at(f.from), tos = [...(w ? ['w'] : []), ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
   if (!tos.includes(f.to)) f.to = tos[0] || '';
   return { f, from: fromP, to: at(f.to), tos, at };
 }
@@ -6340,9 +6460,9 @@ function mvPick() {
 function chips(key, opts, cur, label) { return `<div class="seg wrap chips" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-act="chpick" data-pick="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`; }
 function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
-  const name = k => k === 'w' ? `Your wallet` : esc(l[+k].company);
-  const froms = ['w', ...l.map((_, i) => String(i))].filter(k => k === 'w' ? wallet() >= 1 || true : true);
-  const why = !to ? (from === 'wallet' ? 'Nothing your wallet can go into' : canMoveMoney(from, 'wallet') || 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`) : '';
+  const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
+  const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: money leaves it as dividends (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
@@ -6359,7 +6479,7 @@ function coDetail(c, i, conf) {
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}
-    ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${P ? esc(P.company) : 'your wallet'}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
+    ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${esc(P ? P.company : (allCos().filter(x => x !== c).find(allYours) || { company: 'your money' }).company)}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
   </section>`;
 }
 
@@ -6420,17 +6540,17 @@ function grpNewTab() {
   const top = foundTop(f.by), have = foundMoney(f.by), afford = v => FOUND_MIN[v] <= have;
   f.lv = clamp(f.lv || 1, 1, top); while (f.lv > 1 && !afford(f.lv)) f.lv--;   // never left on a level the money can't reach
   const lo = FOUND_MIN[f.lv], hi = Math.max(lo, most); f.amt = clamp(f.amt, lo, hi);
-  const canMe = wallet() >= GRP_MIN, cantE = canFound('Name', f.start, f.amt, f.by, f.lv);   // (the name is checked when you tap)
+  const canMe = youHave() >= GRP_MIN, cantE = canFound('Name', f.start, f.amt, f.by, f.lv);   // (the name is checked when you tap)
   const goOwner = !byCo && !mine && own && !canMe;
   const sig = `new|${why}|${f.start}|${f.by}|${f.lv}|${top}|${canMe}|${cantE}|${Math.round(Math.log10(most) * 8)}|${mine}|${own ? own.company : ''}`;
   if (why) return { sig, html: l.length === 1 && topLevel() < GRP_LEVEL ? lockCard('house', 'A second company', `A second company is a second town of its own, with its own HQ and products. It can supply your first one, or make something else entirely. ${why}`, GRP_LEVEL) : lockCard('house', 'Found a company', why) };   // v0.31
-  if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and your wallet is empty. ${esc(own.company)} can found one with its money.</p>
+  if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and ${esc(youWhere())} hasn’t the money. ${esc(own.company)} can found one with its money.</p>
     <button class="btn gold" type="button" data-act="gogo" data-i="${l.indexOf(own)}" style="align-self:flex-start">Go to ${esc(own.company)}</button></section>` };
   return { sig, html: `<section class="card"><h3>Found a company</h3>
     <p class="muted" style="font-size:13px">A new town of its own: its own HQ, five products and levels. You’ll go straight there.</p>
-    ${S.pub ? `<div class="seg" role="group" aria-label="Whose money pays for it"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)}’s money</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}" ${canMe ? '' : `data-cost="0" data-block="Your wallet has ${money(wallet(), false)}. Tick “Take my own part too” in Invest → Your company, and your part of its dividends goes into your wallet."`}>Your wallet</button></div>
-    <p class="muted" style="font-size:12px">${byCo ? `${esc(S.company)} pays and owns it, so its shareholders share it with you: you have ${pcTxt(S)} of it.` : `You pay from your wallet (${money(wallet(), false)}), and it’s all yours.`}</p>`
-    : own && !mine ? `<p class="muted" style="font-size:12px">You pay from your wallet (${money(wallet(), false)}), and it’s all yours. To found one with ${esc(own.company)}’s money, go there.</p>` : ''}
+    ${S.pub ? `<div class="seg" role="group" aria-label="Whose money pays for it"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)}’s money</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}" ${canMe ? '' : `data-cost="0" data-block="${esc(youWhere())} has ${money(youHave(), false)}"`}>${esc(youPayer() ? youPayer().company : 'Your money')}</button></div>
+    <p class="muted" style="font-size:12px">${byCo ? `${esc(S.company)} pays and owns it, so its shareholders share it with you: you have ${pcTxt(S)} of it.` : `${esc(youPayer() ? youPayer().company : 'You')} pays (${money(youHave(), false)}), and it’s all yours.`}</p>`
+    : own && !mine ? `<p class="muted" style="font-size:12px">${esc(youWhere())} pays (${money(youHave(), false)}), and it’s all yours. To found one with ${esc(own.company)}’s money, go there.</p>` : ''}
     <label class="sld"><span>Name</span><b></b><input type="text" data-slide="fnd.name" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:none" value="${esc(f.name)}" placeholder="e.g. Hilltop Timber" aria-label="Company name"></label>
     <span class="lab">It starts with</span><div class="seg" role="group" aria-label="What it starts with">${['wood', 'wheat', 'ore'].map(p => `<button type="button" data-act="fstart" data-p="${p}" aria-pressed="${f.start === p}">${iconImg(p, 18)} ${PRODUCTS[p].name}</button>`).join('')}</div>
     ${top > 1 ? `<span class="lab">It starts at</span><div class="seg wrap" role="group" aria-label="Where it starts">${[1, 2, 3].filter(v => v <= top).map(v => `<button type="button" data-act="flv" data-v="${v}" aria-pressed="${f.lv === v}" ${afford(v) ? '' : `data-cost="0" data-block="Starting at Level ${v} takes ${money(FOUND_MIN[v], false)}: there's ${money(have, false)} to found with"`}>Level ${v}${v > 1 ? ` · ${money(FOUND_MIN[v], false)}` : ''}</button>`).join('')}</div>
@@ -6552,7 +6672,7 @@ function updateCoach() {
   const el = $('#coach');
   if (pubTutActive()) {
     if (UI.modal === 'stocks' && UI.investTab === 'mine') { mainCo().pubTut = 1; saveLocal(); return updateCoach(); }
-    if (el.dataset.sig !== 'pub') { el.dataset.sig = 'pub'; el.innerHTML = '<p class="c-txt">Your company can <b>go public</b> now: sell up to 49% of it to investors for cash to grow with. You keep the rest, and run it. Open <b>Invest</b>, then <b>Your company</b>.</p><div class="c-row"><span class="c-step">New at Level 3</span><button type="button" class="btn small gold" data-act="pubtutdone">Got it</button></div>'; }
+    if (el.dataset.sig !== 'pub') { el.dataset.sig = 'pub'; el.innerHTML = '<p class="c-txt">Your company can <b>go public</b> now: sell up to 49% of it to investors for cash to grow with. You keep the rest, and run it. Open <b>Invest</b>, then <b>Your companies</b>.</p><div class="c-row"><span class="c-step">New at Level 3</span><button type="button" class="btn small gold" data-act="pubtutdone">Got it</button></div>'; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(UI.modal === 'stocks' ? '#modal [data-act=itab][data-v=mine]' : '#nav [data-act=stocks]'); return;
   }
@@ -6981,7 +7101,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -6996,11 +7116,14 @@ function act(el) {
     case 'lbtab': UI.lbTab = el.dataset.v; break;
     case 'pubsel': UI.pubSel = el.dataset.t; if (isPhone()) $('#modal .sheet').scrollTop = 0; break;   // v0.08: going public, players' shares
     case 'ipof': ipoPick().f = Math.round(+el.dataset.v * 100); UI.confirm = ''; break;
-    case 'ipo': if (UI.confirm !== 'ipo') { UI.confirm = 'ipo'; break; } UI.confirm = ''; pubAct(pubGoPublic(), 'ipo'); return;
-    case 'pubfloat': if (Math.abs(fltPick() / 100 - (1 - ownFrac())) < .0051) { toast('Slide it first', 'bad'); return; } if (UI.confirm !== 'float') { UI.confirm = 'float'; break; } UI.confirm = ''; pubAct(pubFloat(fltPick() / 100), 'float'); return;
-    case 'pubdiv': pubAct(pubDividend(divPick() / 100), 'div'); return;   // v0.18
-    case 'pubtender': if (UI.confirm !== 'tender') { UI.confirm = 'tender'; break; } UI.confirm = ''; pubAct(pubTender(), 'buy'); return;
-    case 'pubtend': if (UI.confirm !== 'tend') { UI.confirm = 'tend'; break; } UI.confirm = ''; pubAct(pubTenderEnd(), 'float'); return;
+    case 'ipo': if (UI.confirm !== 'ipo') { UI.confirm = 'ipo'; break; } UI.confirm = ''; pubAct(pubGoPublic(pubPick()), 'ipo'); return;
+    case 'pubco': UI.pubCo = +el.dataset.i; UI.confirm = ''; UI.ipo = UI.flt = UI.divp = UI.tnd = null; break;   // v0.38: pick a company in Invest → Your companies
+    case 'pubgo': { const c = allCos().find(x => x.pub && x.pub.ticker === el.dataset.t); UI.investTab = 'mine'; if (c) UI.pubCo = allCos().indexOf(c); UI.flt = UI.divp = UI.tnd = null; break; }
+    case 'pubpriv': if (UI.confirm !== 'priv') { UI.confirm = 'priv'; break; } UI.confirm = ''; pubAct(pubPrivate(pubPick()), 'ipo'); return;
+    case 'pubfloat': { const c = pubPick(), [v, now] = withCo(c, () => [fltPick() / 100, 1 - ownFrac()]); if (Math.abs(v - now) < .0051) { toast('Slide it first', 'bad'); return; } if (UI.confirm !== 'float') { UI.confirm = 'float'; break; } UI.confirm = ''; pubAct(pubFloat(v, c), 'float'); return; }
+    case 'pubdiv': { const c = pubPick(); pubAct(pubDividend(withCo(c, divPick) / 100, c), 'div'); return; }   // v0.18
+    case 'pubtender': if (UI.confirm !== 'tender') { UI.confirm = 'tender'; break; } UI.confirm = ''; pubAct(pubTender(pubPick()), 'buy'); return;
+    case 'pubtend': if (UI.confirm !== 'tend') { UI.confirm = 'tend'; break; } UI.confirm = ''; pubAct(pubTenderEnd(pubPick()), 'float'); return;
     case 'pubtsell': pubAct(pubTenderSell(UI.pubSel, +el.dataset.v), 'sell'); return;
     case 'pubtutdone': mainCo().pubTut = 1; updateCoach(); saveLocal(); return;
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
@@ -7010,7 +7133,7 @@ function act(el) {
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
     case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
-    case 'mvgo': { const { from, to } = mvPick(), have = from ? moneyIn(from) : 0, w = from === 'wallet' ? 'your wallet' : from && from.company, t = to === 'wallet' ? 'your wallet' : to && to.company; err = moveMoney(from, to, have * +el.dataset.v); if (!err) toast(`${money(have * +el.dataset.v, false)} moved from ${w} to ${t}`, 'good'); break; }
+    case 'mvgo': { const { from, to } = mvPick(), have = from ? moneyIn(from) : 0, w = from === 'wallet' ? 'your money' : from && from.company, t = to === 'wallet' ? 'your money' : to && to.company; err = moveMoney(from, to, have * +el.dataset.v); if (!err) toast(`${money(have * +el.dataset.v, false)} moved from ${w} to ${t}`, 'good'); break; }
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
@@ -7024,11 +7147,11 @@ function act(el) {
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
     case 'mhire': { const c = allCos()[+el.dataset.i], k = +el.dataset.v, was = mgrStar(c); err = hireMgr(c, k); if (!err) { toast(`${c.company} ${was ? 'promotes its manager to' : 'hires a'} ${mgrStarTxt(k)} ${MGR_STARS[k].name}`, 'good'); sfx('upgrade'); saveLocal(); } break; }   // v0.29
     case 'mfire': { const k = 'mfire' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i]; err = fireMgr(c); if (!err) { toast(`${c.company} lets its manager go`, 'good'); saveLocal(); } break; }
-    case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
-    case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
+    case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} sent to ${P ? P.company : youWhere()}`, 'good'); break; }
+    case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet() + (homeCo() && homeCo() !== c ? homeCo().cash : 0)) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
     case 'pubbuy': { const v = el.dataset.v, H = mainCo(); pubAct(pubTrade(UI.pubSel, 'buy', v === 'all' ? H.cash : v === 'half' ? H.cash / 2 : +v), 'buy'); return; }   // v0.33: half, all
-    case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(), 'float'); return;   // v0.33
+    case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(pubPick()), 'float'); return;   // v0.33
     // v0.30: offers for a whole company
     case 'ofrmake': if (UI.confirm !== 'ofr') { UI.confirm = 'ofr'; break; } UI.confirm = ''; pubAct(offerMake(UI.pubSel), 'buy'); return;
     case 'ofrcancel': if (UI.confirm !== 'ofrx') { UI.confirm = 'ofrx'; break; } UI.confirm = ''; pubAct(offerCancel(), 'sell'); return;
@@ -7147,7 +7270,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.pick && el.dataset.pick.startsWith('mv.')) { const { f } = mvPick(); f[el.dataset.pick.slice(3)] = el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.28
   if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
-  if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
+  if (el.dataset.act === 'takediv') { if (el.checked) grp(); pubPick().takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
   if (el.dataset.act === 'lmhold') { lmPart(el.dataset.k).hold = el.checked; UI.sideSig = ''; sfx('tap'); saveLocal(); return; }   // v0.23
   if (el.dataset.act === 'autobuy') { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = el.checked; UI.sideSig = ''; sfx('tap'); }
   if (el.dataset.set) { if (el.dataset.set === 'sfx') sfx('tap'); saveSound(); saveLocal(); }
@@ -7162,7 +7285,7 @@ document.addEventListener('input', e => {
   else if (k === 'tnd.p') (UI.tnd || (UI.tnd = { p: 10, q: 100 })).p = +e.target.value;
   else UI[k] = +e.target.value;
   if (UI.confirm) { UI.confirm = ''; UI.modalSig = ''; }
-  updateLive($('#mBody'));
+  modalLive();
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.set) { AUD.set[el.dataset.set] = clamp(+el.value / 10, 0, 1); audioLevels(); } });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
@@ -7230,6 +7353,7 @@ async function doLogin(create) {
 function openInvest() {
   const owns = Object.values(S.hold).some(h => h.q > 0) || Object.keys(mainCo().pubHold || {}).length > 0 || S.props.some(p => p.own);
   if (UI.investTab === 'portfolio' && !owns) UI.investTab = 'stocks';
+  UI.pubCo = allCos().indexOf(S); UI.ipo = UI.flt = UI.divp = UI.tnd = null;   // v0.38: Your companies opens on the one you're in
   openModal('stocks');
 }
 // v0.19: step into another of your companies
