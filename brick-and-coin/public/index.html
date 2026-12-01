@@ -42,7 +42,7 @@
   --rad:6px; --rad-sm:4px;
   color-scheme:dark;
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;font-variant-ligatures:none}   /* v0.31: Pixelify Sans draws "fi" as a broken glyph ("proAt") */
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow-x:hidden}
 body{background:var(--glaze);color:var(--bone);font:15px/1.35 var(--font-ui);overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
@@ -90,6 +90,10 @@ p{margin:0}
 .gtabs{display:flex;flex-wrap:wrap;margin:-4px 0 12px}.gtabs button{font-size:13px;padding:8px 12px}
 .gsum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--bone-dim);margin-bottom:10px}.gsum b{color:var(--bone)}
 .colist{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.cogrid{display:flex;flex-direction:column;gap:12px}.howto+.cogrid{margin-top:14px}.coside{display:flex;flex-direction:column;min-width:0}.comain{min-width:0}.coside>.colist{margin-bottom:12px}
+@media (min-width:760px){.cogrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.coside>.colist:last-child{margin-bottom:0}}   /* v0.31: list beside the one picked */
+.pickrow{display:flex;align-items:center;gap:8px;min-width:0}.pickrow>.lab{flex:none;width:42px;font-size:12px;color:var(--bone-dim)}.pickrow .seg{flex:1;min-width:0}
+.chips button{display:inline-flex;align-items:center;gap:4px}
 .corow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:var(--rad);padding:8px 10px;background:var(--glaze-2);color:var(--bone);cursor:pointer;box-shadow:inset 0 0 0 2px var(--line)}
 .corow2:hover{box-shadow:inset 0 0 0 2px var(--bone-mute)}.corow2.sel{box-shadow:inset 0 0 0 2px var(--gold);background:var(--glaze-3)}
 .corow2 .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}.corow2 .nm small{flex-basis:100%;font-size:12px;color:var(--bone-dim)}
@@ -101,7 +105,7 @@ p{margin:0}
 .mgrrow .nm{display:flex;flex-direction:column;gap:2px;min-width:0}.mgrrow .nm>span{font-size:12px;color:var(--bone-dim)}
 .mgrrow .stars{font-size:15px}
 .mgrbtns{display:flex;flex-wrap:wrap;gap:8px}
-.howto p{font-size:13px;color:var(--bone-dim)}.howto b{color:var(--bone)}
+.howto p,.howto li{font-size:13px;color:var(--bone-dim)}.howto ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}.howto b{color:var(--bone)}
 .linkbtn{background:none;border:0;padding:0;color:var(--gold);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .mvform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mvform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--bone-dim);min-width:0}
 .mvform select{width:100%;min-width:0;background:#000;color:var(--bone);border:0;box-shadow:inset 0 0 0 2px var(--line);border-radius:var(--rad-sm);padding:6px;font:600 13px var(--font-ui)}
@@ -140,6 +144,8 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .goal-pill{display:none;position:absolute;top:10px;left:10px;max-width:calc(100% - 20px);align-items:center;gap:8px;padding:5px 10px 5px 5px;border:0;border-radius:var(--rad);background:rgba(19,13,11,.94);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);font-size:13px;text-align:left;cursor:pointer;z-index:2;color:var(--bone)}
 .goal-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .goal-pill b{color:var(--gold)}
+.goal-pill .gp{display:flex;flex-direction:column;min-width:0;line-height:1.25}.goal-pill .ghint{font-size:.85em;color:var(--bone-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* v0.31 */
+.lbl.lvs{display:none}
 /* tutorial coach card, and the glow on the thing to press */
 .coach{position:absolute;top:10px;left:10px;z-index:3;width:max-content;max-width:min(340px,calc(100% - 20px));display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:rgba(19,13,11,.96);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--gold),0 6px 20px rgba(0,0,0,.5);font-size:14px;animation:tin .25s ease-out}
 .coach b{color:var(--gold);font-weight:600}
@@ -196,6 +202,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .bcard .info span{font-size:12px;color:var(--bone-dim)}
 .bcard .act{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .why{font-size:12px;color:var(--pink)}
+.lockcard{display:flex;flex-direction:row;gap:16px;align-items:center}.lockcard>img{flex:none}.lockcard>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.lockcard h3{margin:0}.lockcard p{margin:0;font-size:13px}.lockcard small{font-size:12px}   /* v0.31 */
 .kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px}
 .kv span:nth-child(odd){color:var(--bone-dim)}
 .status{font-size:13px;padding:6px 8px;border-radius:var(--rad-sm);background:var(--glaze-3)}
@@ -334,6 +341,7 @@ canvas.st-chart.smooth{image-rendering:auto}   /* v0.13: the players' share char
 .toast.good{box-shadow:0 0 0 2px #000,0 0 0 4px var(--olive)}
 .toast.bad{box-shadow:0 0 0 2px #000,0 0 0 4px var(--blood)}
 .toast.big{font:400 28px/1 var(--font-display);color:var(--gold);box-shadow:0 0 0 2px #000,0 0 0 4px var(--gold);padding:12px 20px}
+@media (orientation:landscape) and (max-height:540px){.toast{font-size:13px;padding:6px 12px}.toast.big{font-size:20px;padding:8px 14px}}   /* v0.31: smaller on a sideways phone */
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radius:var(--rad);box-shadow:inset 0 0 0 2px var(--line);padding:8px;font-size:12px;color:var(--bone-dim);resize:vertical}
 .help{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -341,7 +349,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 
 /* market rows */
 .mlist{display:flex;flex-direction:column}
-.mrow{display:grid;grid-template-columns:minmax(150px,1.4fr) 78px 78px 66px 92px 56px auto auto;grid-template-areas:"good sell buy chg trend have flow acts";gap:8px;align-items:center;padding:6px 4px;border-top:1px solid var(--glaze-3);font-size:14px}
+.mrow{display:grid;grid-template-columns:minmax(150px,1.4fr) 78px 78px 66px 92px 56px 142px 190px;grid-template-areas:"good sell buy chg trend have flow acts";gap:8px;align-items:center;padding:6px 4px;border-top:1px solid var(--glaze-3);font-size:14px}
 .mrow.mhead{font-size:11px;letter-spacing:.06em;color:var(--bone-dim);font-weight:600;border-top:0}
 .mrow .good{grid-area:good;display:flex;align-items:center;gap:8px;min-width:0}
 .mrow .good small{display:block;font-size:12px;color:var(--bone-dim)}
@@ -364,6 +372,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .tb-stat{min-width:0}
   .tb-stat .sub{display:none}
   .lbl{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lbl.nwl{display:none}.lbl.lvs{display:block}   /* v0.31: on a phone the bar's label says what levels count */
   .bar{min-width:0}
   .tb-actions{grid-area:act;margin:0}
   #main{position:relative}
@@ -430,6 +439,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .tb-stat{min-width:0;flex:1}
   .tb-stat .sub{display:none}
   .lbl{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lbl.nwl{display:none}.lbl.lvs{display:block}   /* v0.31: on a phone the bar's label says what levels count */
   .bar{min-width:0;height:7px}
   .tb-actions{margin:0}
   .tb-actions .btn{min-height:32px;padding:5px 9px}
@@ -448,7 +458,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   #side.open{transform:none;visibility:visible;transition:transform .22s ease-out,visibility 0s}
   .sheet-bar{display:flex}
   .sheet-bar .grab{display:none}
-  .goal-pill{display:flex;top:6px;left:6px;max-width:min(300px,calc(100% - 12px));font-size:11px;padding:2px 8px 2px 3px;opacity:.94}
+  .goal-pill{display:flex;top:6px;left:6px;max-width:min(370px,calc(100% - 12px));font-size:11px;padding:2px 8px 2px 3px;opacity:.94}
   .goal-pill img{width:22px;height:22px}
   .dist{display:none}
   .btn{min-height:38px}
@@ -462,6 +472,13 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .m-head h2{font-size:32px}
   .m-head kbd{display:none}
   .m-sub{font-size:12px;margin:-2px 0 10px}
+  /* v0.31: the Market fits a sideways phone without scrolling sideways: no buy column (it's 30% over), a shorter trend */
+  .mrow{grid-template-columns:minmax(110px,1fr) 62px 52px 62px 46px 132px 176px;grid-template-areas:"good sell chg trend have flow acts";gap:6px;font-size:13px}
+  .mrow .buyp{display:none}
+  .mrow .trend svg{width:62px;height:18px}
+  .mrow .good img{width:28px;height:28px}
+  .mrow .flow .seg button{padding:7px 8px}
+  .mrow .acts .btn.small{padding:6px 8px;min-height:32px}
   .st-chart{height:170px}
   .stat-grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
   .lb-row{padding:4px 8px}
@@ -602,7 +619,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
       <div><b id="cash" class="disp"></b><span id="ppm"></span></div>
     </div>
     <div class="tb-stats">
-      <div class="tb-stat" title="New areas of town open as your company grows: its value, plus all you’ve put into your HQ, storage and research"><span class="lbl">Net worth <b id="nw"></b></span><div class="bar" role="img" id="lvBarWrap"><i id="lvBar"></i></div><span class="sub" id="lvNext"></span></div>
+      <div class="tb-stat" title="New areas of town open as your company grows: its value, plus all you’ve put into your HQ, storage and research"><span class="lbl nwl">Net worth <b id="nw"></b></span><span class="lbl lvs" id="lvShort"></span><div class="bar" role="img" id="lvBarWrap"><i id="lvBar"></i></div><span class="sub" id="lvNext"></span></div>
       <button class="tb-stat tb-btn" data-act="tbfact" type="button"><span class="lbl">Factories <b id="cap"></b></span><div class="bar"><i id="capBar"></i></div><span class="sub" id="capNote"></span></button>
       <button class="tb-stat tb-btn" data-act="hq" type="button"><span class="lbl">Storage <b id="wh"></b></span><div class="bar"><i id="whBar"></i></div><span class="sub">items kept in your warehouse</span></button>
     </div>
@@ -645,7 +662,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.30';
+const VERSION = 'v0.31';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1391,38 +1408,48 @@ const SIM_SUR = ['Ashford', 'Bramble', 'Copperfield', 'Dunmore', 'Elmwood', 'Fai
 const SIM_KIND = { wood: ['Timber', 'Mills', 'Woodworks', 'Lumber Co.'], wheat: ['Bakery', 'Grain Co.', 'Foods', 'Farms'], ore: ['Mining', 'Ironworks', 'Metals', 'Forge'] };
 
 /* ---------------------------------------------------------------- goals */
+// v0.31: each goal has an id, and they come in the order the game opens things: orders at Level 2, a second company, supply
+// lines and specialities at Level 3, landmarks at Gold Hill. Until v0.30 those were at the end (saves kept goals by position),
+// so the two hours of Level 3 had one goal. A save keeps the ids done (S.gdone; S.goal is how many). A goal marked side (a
+// feature to try) never holds up the ones after it, and one left undone for 20 minutes steps aside for the next (S.gskip).
+// lv: a level goal, shown with how far the company has got, in the money levels count (levelValue()).
 const GOALS = [
-  { text:'Build your first producer. Click an empty lot in the middle of town.', reward:150, done:s => countBuildings(s) >= 1 },
-  { text:'Make $150 from sales. Your goods sell automatically.', reward:150, done:s => s.stats.sales >= 150 },
-  { text:'Own 3 buildings.', reward:300, done:s => countBuildings(s) >= 3 },
-  { text:'Unlock a new product in Production (P).', reward:300, done:s => Object.keys(s.unlocked).length >= 2 },
-  { text:'Build a factory that turns materials into a product.', reward:500, done:s => s.lots.some(l => l && l.b !== 'hq' && !PRODUCTS[l.b].raw) },
-  { text:'Upgrade your HQ so it can run more factories.', reward:500, done:s => s.hqLv >= 1 },
-  { text:'Grow your company to $10,000 to open Market Row.', reward:1000, done:s => s.level >= 2 },
-  { text:'Buy into a stock, the index fund or PixCoin (S).', reward:500, done:s => Object.values(s.hold).some(h => h.q > 0) },
-  { text:'Build a Level 2 product.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 2) },
-  { text:'Buy a property: homes are for sale west and east of town (Invest → Real estate).', reward:1000, done:s => (s.props || []).some(p => p.own) },
-  { text:'Upgrade any building to level 3.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && l.lv >= 3) },
-  { text:'Grow your company to $100,000 to open Industrial Park.', reward:5000, done:s => s.level >= 3 },
-  { text:'Build a Level 3 product.', reward:10000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 3) },
-  // v0.04: the two Gold Hill goals go before the ranking goals, whose rivals keep growing (adopt() moves older saves along)
-  { text:'Grow your company to $1,000,000 to open Gold Hill, south of town.', reward:25000, done:s => s.level >= 4 },
-  { text:'Build a Gold Hill product (Level 4).', reward:100000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 4) },
-  { text:'Climb into the top 5 richest players.', reward:20000, done:s => playerRank(s) <= 5 },
-  { text:'Become the richest player in Millbrook.', reward:50000, done:s => playerRank(s) === 1 },
-  { text:'Found a second company: tap the ▾ at the top left.', reward:50000, done:() => allCos().length >= 2 },   // v0.19 (at the end: saves keep their place)
-  // v0.23: the late game
-  { text:'Deliver 3 orders (O).', reward:100000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
-  { text:'Run a supply line between two of your companies (Your companies).', reward:150000, done:() => lines().length >= 1 },
-  { text:'Grow your company to $5,000,000 to reach the Harbour (Level 5).', reward:250000, done:() => topLevel() >= 5 },
-  { text:'Finish a stage of a landmark: tap the Clock Tower north of town.', reward:500000, done:() => lmStages() >= 1 },
-  { text:'Reach the Railway (Level 6, $25M).', reward:1000000, done:() => topLevel() >= 6 },
-  { text:'Reach Bank Street (Level 7, $100M).', reward:5000000, done:() => topLevel() >= 7 },
-  { text:'Finish a whole landmark.', reward:10000000, done:() => lmDone() >= 1 },
-  { text:'Reach the Research Lab (Level 8, $500M).', reward:25000000, done:() => topLevel() >= 8 },
-  { text:'Reach the Grand Exchange (Level 9, $2.5B).', reward:100000000, done:() => topLevel() >= 9 },
-  { text:'Become the Tycoon of Millbrook (Level 10, $10B).', reward:250000000, done:() => topLevel() >= 10 },
+  { id:'first', text:'Build your first producer. Click an empty lot in the middle of town.', reward:150, done:s => countBuildings(s) >= 1 },
+  { id:'sales', text:'Make $150 from sales. Your goods sell automatically.', reward:150, done:s => s.stats.sales >= 150 },
+  { id:'three', text:'Own 3 buildings.', reward:300, done:s => countBuildings(s) >= 3 },
+  { id:'unlock', text:'Unlock a new product in Production (P).', reward:300, done:s => Object.keys(s.unlocked).length >= 2 },
+  { id:'factory', text:'Build a factory that turns materials into a product.', reward:500, done:s => s.lots.some(l => l && l.b !== 'hq' && !PRODUCTS[l.b].raw) },
+  { id:'hq', text:'Upgrade your HQ so it can run more factories.', reward:500, done:s => s.hqLv >= 1 },
+  { id:'lv2', lv:2, text:'Grow your company to $10,000 to open Market Row.', reward:1000, done:s => s.level >= 2 },
+  { id:'stock', side:1, text:'Buy into a stock, the index fund or PixCoin (S).', reward:500, done:s => Object.values(s.hold).some(h => h.q > 0) },
+  { id:'lv2prod', text:'Build a Level 2 product.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 2) },
+  { id:'home', side:1, text:'Buy a property: homes are for sale west and east of town (Invest → Real estate).', reward:1000, done:s => (s.props || []).some(p => p.own) },
+  { id:'order1', side:1, text:'Take an order and fill it (O): shops pay well over the market price.', reward:3000, done:() => !!mainCo().orders && mainCo().orders.done >= 1 },
+  { id:'upg3', text:'Upgrade any building to level 3.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && l.lv >= 3) },
+  { id:'lv3', lv:3, text:'Grow your company to $100,000 to open Industrial Park.', reward:5000, done:s => s.level >= 3 },
+  { id:'lv3prod', text:'Build a Level 3 product.', reward:10000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 3) },
+  { id:'spec', side:1, text:'Pick a speciality for your company: tap ▾ at the top left, then Your companies. The first is free.', reward:5000, done:() => allCos().some(c => c.spec) },
+  { id:'cos2', side:1, text:'Found a second company: tap ▾ at the top left, then New company.', reward:25000, done:() => allCos().length >= 2 },
+  { id:'ord3', side:1, text:'Deliver 3 orders (O).', reward:25000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
+  { id:'line', side:1, text:'Run a supply line between two of your companies (Your companies).', reward:30000, done:() => lines().length >= 1 },
+  { id:'half', nw:4e5, text:'Grow your company to $400,000: on the way to Gold Hill.', reward:15000, done:s => s.level >= 4 || levelValue() >= 4e5 },
+  { id:'gold', lv:4, text:'Grow your company to $1,000,000 to open Gold Hill, south of town.', reward:25000, done:s => s.level >= 4 },
+  { id:'lv4prod', text:'Build a Gold Hill product (Level 4).', reward:100000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 4) },
+  { id:'lm1', side:1, text:'Finish a stage of a landmark: tap the Clock Tower north of town.', reward:500000, done:() => lmStages() >= 1 },
+  { id:'top5', side:1, text:'Climb into the top 5 richest players.', reward:20000, done:s => playerRank(s) <= 5 },
+  { id:'richest', side:1, text:'Become the richest player in Millbrook.', reward:50000, done:s => playerRank(s) === 1 },
+  { id:'lv5', lv:5, text:'Grow your company to $5,000,000 to reach the Harbour (Level 5).', reward:250000, done:() => topLevel() >= 5 },
+  { id:'lv6', lv:6, text:'Reach the Railway (Level 6, $25M).', reward:1000000, done:() => topLevel() >= 6 },
+  { id:'lv7', lv:7, text:'Reach Bank Street (Level 7, $100M).', reward:5000000, done:() => topLevel() >= 7 },
+  { id:'lmall', side:1, text:'Finish a whole landmark.', reward:10000000, done:() => lmDone() >= 1 },
+  { id:'lv8', lv:8, text:'Reach the Research Lab (Level 8, $500M).', reward:25000000, done:() => topLevel() >= 8 },
+  { id:'lv9', lv:9, text:'Reach the Grand Exchange (Level 9, $2.5B).', reward:100000000, done:() => topLevel() >= 9 },
+  { id:'lv10', lv:10, text:'Become the Tycoon of Millbrook (Level 10, $10B).', reward:250000000, done:() => topLevel() >= 10 },
 ];
+// the goals in their v0.04 to v0.30 order: a save from before v0.31 had done the first S.goal of these
+const GOAL_OLD_IDS = ['first', 'sales', 'three', 'unlock', 'factory', 'hq', 'lv2', 'stock', 'lv2prod', 'home', 'upg3', 'lv3', 'lv3prod', 'gold',
+  'lv4prod', 'top5', 'richest', 'cos2', 'ord3', 'line', 'lv5', 'lm1', 'lv6', 'lv7', 'lmall', 'lv8', 'lv9', 'lv10'];
+const GOAL_STEP_ASIDE = 20 * 60;   // seconds a side goal stays up, undone, before the next one takes its place
 
 /* ---------------------------------------------------------------- news events */
 const EV_UP = ['{P} craze sweeps Millbrook', 'Big city order for {P}', 'Shortage of {P}: buyers pay more', '{P} sells out at the market'];
@@ -1439,6 +1466,19 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.31', title: 'Polish', items: [
+    '<b>Goals that keep up:</b> orders, a speciality, a second company and supply lines now come up as soon as they open (Levels 2 and 3), not after Gold Hill. A goal you’d rather leave steps aside after 20 minutes, and it never holds up the level goals.',
+    '<b>Levels say what counts:</b> level goals, and the bar at the top on a phone, show how far you’ve got in the money levels use: what your company is worth plus all you’ve put into your HQ, storage, research and landmarks. That’s more than your net worth.',
+    '<b>Saving for:</b> when your next step costs more than you have, the goal says what you’re saving for and about how long it takes.',
+    '<b>The Orders badge</b> counts only orders waiting for you (it counted every one that came in, even ones long gone).',
+    '<b>Fixed broken letters:</b> the pixel font drew “fi” as a broken letter, so “profit” read “proAt” all over the game.',
+    '<b>Profit you can trust:</b> the profit at the top now counts goods your buildings make into storage, at their normal price. Holding goods back for a better price (Auto does this) used to show as a loss for minutes at a time, and so did factories stocking up on materials.',
+    '<b>Banners sit under the top bar</b>, so “Level 4!” and “… opens for business” never cover your cash.',
+    '<b>Your companies</b> on a wide screen: the list and Move money on the left, the company you picked on the right. Move money and Supply lines use pixel buttons instead of plain dropdowns.',
+    '<b>The Market fits a phone held sideways</b> with no sideways scrolling, and says what it needs to in two lines.',
+    '<b>Screens that aren’t open yet</b> (Orders, a second company) say what they’re for and how far off they are. A landmark you haven’t started shows what it will look like.',
+    '<b>New sounds</b> for moving money, taking and delivering orders, building landmarks, offers for your company, and an order running out.',
+  ] },
   { v: 'v0.30', title: 'Going public, for real', items: [
     '<b>Going public works like it does in real life.</b> You sell <b>at most 49%</b>, so you always own more than half and run it. Investors set the price (10% under what it’s worth) and pay <b>all at once</b>. Selling 90% used to raise about six times a company’s worth from thin air.',
     '<b>One player can own at most 25%</b> of another player’s company, so nobody can buy up every listing.',
@@ -2433,7 +2473,7 @@ function blankCo(company, start) {   // v0.19: a new company, yours or one of yo
   const c = {
     v: SAVE_V, company, start, cash: START_CASH, t: 0, level: 1, hqLv: 0, whLv: 0, tut: 0, settings: null,
     lots: new Array(LOTS).fill(null), inv: {}, unlocked: { [start]: true }, flow: {}, spent: {},
-    market: {}, news: [], goal: 0, stats: { sales: 0, built: 0 }, prof: new Array(60).fill(0), profI: 0, profN: 0,
+    market: {}, news: [], goal: 0, gdone: [], stats: { sales: 0, built: 0 }, prof: new Array(60).fill(0), profI: 0, profN: 0,
     hold: {}, divAcc: 0, savedAt: nowMs(), boostShown: false, props: PLOTS.map(() => ({ own: false, reno: 1, paid: 0 })),
     pub: null, pubHold: {},   // v0.08: this company's listing (if public), and shares it holds in other players' companies
   };
@@ -2566,11 +2606,37 @@ function steadyNow() { const key = S.lots.map(l => l ? l.b + l.lv : '').join() +
 function steadyGain(i, b, lv) { const lots = S.lots.slice(); lots[i] = b ? { b, lv } : null; return steadyNet(lots) - steadyNow(); }
 function freeLot() { for (let i = 0; i < S.lots.length; i++) if (!S.lots[i] && lotUnlocked(i)) return i; return -1; }
 function buildGain(p) { let i = freeLot(); if (i < 0) i = S.lots.length; const lots = S.lots.slice(); lots[i] = { b: p, lv: 1 }; return steadyNet(lots) - steadyNow(); }
-function bestPick(list, act = activeProducts()) {
+function bestPick(list, act = activeProducts(), anyCash = false) {   // anyCash (v0.31): what it would be, cash or not
   const slot = slotPrice(); let best = null, bs = 0;
-  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || S.cash < buildCost(p)) continue; const sc = buildGain(p) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
+  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || (!anyCash && S.cash < buildCost(p))) continue; const sc = buildGain(p) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
   return best;
 }
+// v0.31: with nothing worth buying in reach, what you're saving up for and about how long it takes at today's profit
+// ({ what, cost, min }), or null. At the start of a new area there used to be ten minutes and more with nothing to tap and
+// nothing saying why. Worked out at most every 2 game seconds.
+let HINT = null;
+function saveHint() {
+  const now = S.t; if (HINT && HINT.s === S && now >= HINT.at && now - HINT.at < 2) return HINT.v;   // game seconds
+  HINT = { s: S, at: now, v: null }; if (S.tut < TUT_DONE) return null;
+  const act = activeProducts(), room = hqRoom(), lot = freeLot() >= 0, opts = [];
+  const g = S === mainCo() ? curGoal(S) : null, ring = g && { lv2prod: 2, lv3prod: 3, lv4prod: 4 }[g.id];
+  const canGet = p => !S.unlocked[p] && /^$|^Not enough cash$/.test(canUnlock(p)) && (act.size < MAX_ACTIVE_PRODUCTS);
+  if (ring) {   // the goal asks for a new product: its research and its first building (said even when smaller buys are in reach)
+    const own = PIDS.find(p => PRODUCTS[p].ring === ring && S.unlocked[p] && !PRODUCTS[p].raw);
+    const list = own ? [own] : PIDS.filter(p => PRODUCTS[p].ring === ring && !PRODUCTS[p].raw && canGet(p)).sort((a, b) => researchCost(a) - researchCost(b));
+    if (list.length) { const p = list[0]; opts.push({ what: own ? `a ${PRODUCTS[p].bld}` : PRODUCTS[p].name, cost: buildCost(p) + (own ? 0 : researchCost(p)), goal: 1 }); }   // its research and first building
+  }
+  if (lot && room) { const p = bestPick(PIDS.filter(x => S.unlocked[x]), act, true); if (p) opts.push({ what: `a ${PRODUCTS[p].bld}`, cost: buildCost(p) }); }
+  if (room) { let c = Infinity; for (const l of S.lots) if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV) c = Math.min(c, upgradeCost(l)); if (c < Infinity) opts.push({ what: 'an upgrade', cost: c }); }
+  else if (S.hqLv < HQ_COST.length) opts.push({ what: 'more room in your HQ', cost: hqUpgradeCost() });
+  { const r = PIDS.filter(canGet).sort((a, b) => researchCost(a) - researchCost(b))[0]; if (r) opts.push({ what: `${PRODUCTS[r].name} research`, cost: researchCost(r) }); }
+  const goal = opts.find(x => x.goal && x.cost > S.cash);
+  if (!goal && (!opts.length || opts.some(o => o.cost <= S.cash))) return null;   // something worth buying is in reach
+  const o = goal || opts.sort((a, b) => a.cost - b.cost)[0], pm = profitMade();
+  HINT.v = { what: o.what, cost: o.cost, goal: !!o.goal, min: pm > 0 ? (o.cost - S.cash) / pm : null };
+  return HINT.v;
+}
+function hintTxt(h) { return h ? `Saving for ${h.what}: ${money(h.cost, false)}${h.min == null ? '' : h.min < 1 ? ' · under a minute' : ` · about ${Math.ceil(h.min)} min`}` : ''; }
 // v0.20: one level more on every building that's worth it, best first, as far as the cash and the HQ's room go
 function upgradeAllPlan(cash = S.cash) {
   const slot = slotPrice(), c = [];
@@ -2611,6 +2677,12 @@ function addProfit(x) { if (!PROFIT_OFF) S.prof[S.profI] += x; }
 function profitPerMin() { let s = 0; for (const v of S.prof) s += v; const n = Math.min(60, Math.max(1, S.profN)); return s * 60 / n; }
 // profit per minute averaged over about 10 minutes: what investors value a company on, so one big sale or a bulk buy of
 // inputs doesn't swing its share price (v0.10)
+// v0.31: what the top bar calls profit: money in and out, plus goods put into storage (or taken out) at their normal price.
+// Auto holds goods back while prices are low, and factories stock up on inputs: counted as cash alone, a busy late town read
+// -$60k/min for minutes at a time while its storage filled with goods worth millions. Over time it comes to the same.
+function stockValue() { let v = 0; for (const p in S.inv) if (PRODUCTS[p]) v += (S.inv[p] || 0) * PRODUCTS[p].base; return v; }
+function profitMade() { const V = S.profV; if (!V) return profitPerMin(); let s = 0; for (let k = 0; k < 60; k++) s += S.prof[k] + (V[k] || 0); const n = Math.min(60, Math.max(1, S.profN)); return s * 60 / n; }
+function stockTick() { const v = stockValue(); if (!S.profV || S.profV.length !== 60) S.profV = new Array(60).fill(0); S.profV[S.profI] = S._iv == null ? 0 : v - S._iv; S._iv = v; }
 function profitSteady() { return S.profAvg == null ? profitPerMin() : S.profAvg; }
 // v0.11: profit averaged over the last hour, and the trend investors see: steady profit against it (0.5 to 1.5)
 function profitLong() { return S.profLong == null ? profitSteady() : S.profLong; }
@@ -2808,13 +2880,42 @@ function checkLevel() {
     if (MANAGED) { if (LOG.onToast) LOG.onToast(`${S.company} reaches Level ${S.level}`, 'good'); } else if (LOG.onLevel) LOG.onLevel(S.level);
   }
 }
+// v0.31: the goal to show: the first not done, passing over side goals that have stepped aside while others are left
+function curGoal(c = S) {
+  if (!c || c.goal >= GOALS.length) return null;
+  const d = new Set(c.gdone || []), sk = new Set(c.gskip || []), left = GOALS.filter(g => !d.has(g.id));
+  return left.find(g => !sk.has(g.id)) || left[0] || null;
+}
 function checkGoals() {
-  if (S !== mainCo()) return;   // v0.19: goals are yours: your first company keeps them
-  while (S.goal < GOALS.length && GOALS[S.goal].done(S)) {
-    const g = GOALS[S.goal]; S.cash += g.reward; S.goal++;
-    if (LOG.onToast) LOG.onToast(`Goal complete: +$${g.reward.toLocaleString()}`, 'good');
-    if (LOG.onGoal) LOG.onGoal(g);
+  if (S !== mainCo() || S.goal >= GOALS.length) return;   // v0.19: goals are yours: your first company keeps them
+  if (!Array.isArray(S.gdone)) S.gdone = [];
+  const d = new Set(S.gdone);
+  if (!Array.isArray(S.gskip)) S.gskip = [];
+  for (const g of GOALS) {
+    if (d.has(g.id)) continue;
+    if (g.done(S)) {
+      S.gdone.push(g.id); d.add(g.id); S.cash += g.reward; S.goal = S.gdone.length;
+      S.gskip = S.gskip.filter(id => id !== g.id);
+      // a level reached: side goals before it that are still open step aside, so the next step on the main path shows now
+      if (g.lv) for (const x of GOALS.slice(0, GOALS.indexOf(g))) if (x.side && !d.has(x.id) && !S.gskip.includes(x.id)) S.gskip.push(x.id);
+      if (LOG.onToast) LOG.onToast(`Goal complete: +$${g.reward.toLocaleString()}`, 'good');
+      if (LOG.onGoal) LOG.onGoal(g);
+    } else if (!g.side) break;   // a goal on the main path that isn't done holds up the ones after it, as before
   }
+  // something new every 20 minutes: a side goal left undone steps aside for the next one; a main goal that's been up that
+  // long takes turns with a side goal that stepped aside earlier
+  const c = curGoal(S), k = S.gsince;
+  if (!c) return;
+  if (!k || k.id !== c.id) { S.gsince = { id: c.id, t: S.t }; return; }
+  if (S.t - k.t <= GOAL_STEP_ASIDE) return;
+  if (c.side && GOALS.some(g => !d.has(g.id) && g !== c && !S.gskip.includes(g.id))) { S.gskip.push(c.id); S.gsince = null; }
+  else if (!c.side && S.gskip.length) { S.gskip.shift(); S.gsince = null; }   // its turn: the oldest one that stepped aside shows again
+}
+// what a level goal has got to, in the money levels count: "$563,000 of $1,000,000"
+function goalProgress(g) {
+  if (!g || !(g.lv || g.nw)) return null;
+  const need = g.nw || LEVELS[g.lv].nw, have = g.lv > 4 ? Math.max(...allCos().map(c => withCo(c, levelValue))) : withCo(mainCo(), levelValue);
+  return { have, need };
 }
 
 /* ---------------------------------------------------------------- news */
@@ -2870,6 +2971,7 @@ function coStep(dt, rate) {
     }
     if (MANAGED) mgrSecond();
     ipoRelease(1);   // v0.24: investors' money comes through as the company earns
+    stockTick();   // v0.31
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
     checkLevel(); checkGoals();
   }
@@ -2894,7 +2996,7 @@ function coCatchUp(sec) {
   }
   [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false;
   const rentSec = Math.min(gone, RENT_MAX); payRent(rentSec - sec);   // and it goes on after the factories stop
-  PROFIT_OFF = false;
+  PROFIT_OFF = false; S._iv = null;   // v0.31: what came in while away isn't this minute's either
   const rent = rentPerMin() / 60 * rentSec;
   return { sec: rent > 0 ? rentSec : sec, earned: S.cash - cash0, rent };
 }
@@ -2909,7 +3011,7 @@ function groupCatchUp(sec) {
     }
   } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
   const rentSec = Math.min(gone, RENT_MAX); let rent = 0;
-  for (const c of cos) withCo(c, () => { payRent(rentSec - sec); rent += rentPerMin() / 60 * rentSec; });
+  for (const c of cos) withCo(c, () => { payRent(rentSec - sec); rent += rentPerMin() / 60 * rentSec; S._iv = null; });
   PROFIT_OFF = false;
   return { sec: rent > 0 ? rentSec : sec, earned: cos.reduce((a, c, i) => a + c.cash - cash0[i], 0), rent, cos: cos.length > 1 ? cos.length : undefined };
 }
@@ -2945,6 +3047,10 @@ function adoptCo() {   // bring one company (S) up to date
     // v0.04 put two Gold Hill goals (13, 14) before "top 5" and "richest". Saves that were past goal 12 go to the
     // Gold Hill goals first; any that had already won "top 5" or "richest" can earn those rewards once more later.
     S.goal = Math.min(S.goal, 13);
+  }
+  if (!Array.isArray(S.gdone)) {   // v0.31: goals by id. Before, the first S.goal goals (in their old order) were done
+    S.gdone = GOAL_OLD_IDS.slice(0, Math.max(0, Math.min(+S.goal || 0, GOAL_OLD_IDS.length)));
+    S.goal = S.gdone.length;
   }
   if (!(S.v >= 3)) {
     // v0.05: the market moved to the shared world. Drop the old private one (prices, charts, events, rivals) and old news.
@@ -3938,9 +4044,9 @@ function ordersTick() {
   if (!ordersOpen()) return; const O = ordersOf();
   for (const o of O.list.slice()) if (o.took && WT <= o.due) {   // v0.27: taken orders fill themselves as your companies make the goods
     const r = deliver(o.id, true);
-    if (r.done && LOG.onToast) LOG.onToast(`Order for ${o.who} delivered: ${money(o.pay, false)} in all, +${o.rep} reputation`, 'big');
+    if (r.done && LOG.onToast) LOG.onToast(`Order for ${o.who} delivered: ${money(o.pay, false)} in all, +${o.rep} reputation`, 'big', 'deliver');
   }
-  for (const o of O.list.slice()) if (WT > o.due) { if (o.took) O.rep = Math.max(0, O.rep - 2); O.list = O.list.filter(x => x !== o); if (o.took && LOG.onToast) LOG.onToast(`${o.who}’s order ran out of time`, 'bad'); }
+  for (const o of O.list.slice()) if (WT > o.due) { if (o.took) O.rep = Math.max(0, O.rep - 2); O.list = O.list.filter(x => x !== o); if (o.took && LOG.onToast) LOG.onToast(`${o.who}’s order ran out of time`, 'bad', 'error'); }
   if (O.list.length < ordSlots() && WT >= (O.next || 0)) { const o = newOrder(); if (o) { O.list.push(o); O.fresh = (O.fresh || 0) + 1; } O.next = WT + ORD_EVERY * (.6 + .8 * ordRand(O.n, 7)) / (O.list.length < 2 ? 3 : 1); }
 }
 
@@ -4089,6 +4195,13 @@ const SFX = {
   },
   error(t) { voice(t, 196, .08, { duty: .5, v: .09, lp: 1200 }); voice(t + .1, 147, .14, { duty: .5, v: .09, lp: 1200, sus: .5 }); },
   demolish(t) { noise(t, .45, { type: 'lowpass', f: 1600, sweep: 200, v: .28 }); voice(t, 90, .3, { duty: .5, v: .1, to: 40, lp: 600 }); },
+  // v0.31: moving money (coins changing hands), an order taken (a stamp and a ding), a delivery in, stone laid on a landmark,
+  // a letter come in (an offer)
+  coins(t) { [0, .06, .12].forEach((d, k) => { noise(t + d, .03, { type: 'bandpass', f: 6000 + k * 900, q: 3, v: .1 }); voice(t + d, nhz(['B5', 'E6', 'A6'][k]), .05, { duty: .25, v: .06 }); }); },
+  order(t) { noise(t, .05, { type: 'lowpass', f: 700, v: .25 }); voice(t, 98, .06, { duty: .5, v: .1, to: 60 }); voice(t + .09, nhz('A5'), .06, { type: 'triangle', v: .11 }); voice(t + .16, nhz('E6'), .14, { type: 'triangle', v: .1, sus: .3 }); },
+  deliver(t) { duckMusic(t, .9); noise(t, .04, { type: 'bandpass', f: 3000, q: 2, v: .15 }); [['E5', 0], ['A5', .08], ['C#6', .16], ['E6', .24]].forEach(([n, d]) => voice(t + .04 + d, nhz(n), .08, { duty: .25, v: .09 })); voice(t + .36, nhz('A6'), .3, { duty: .5, v: .045, sus: .3, rel: .2 }); },
+  lay(t) { noise(t, .08, { type: 'lowpass', f: 500, v: .3 }); voice(t, 82, .1, { type: 'triangle', v: .25, to: 55 }); noise(t + .14, .06, { type: 'lowpass', f: 600, v: .2 }); voice(t + .14, 98, .08, { type: 'triangle', v: .2, to: 60 }); voice(t + .26, nhz('G5'), .12, { type: 'triangle', v: .08, sus: .3 }); },
+  letter(t) { voice(t, nhz('C6'), .06, { type: 'triangle', v: .1 }); voice(t + .07, nhz('G6'), .06, { type: 'triangle', v: .09 }); voice(t + .14, nhz('C7'), .18, { type: 'triangle', v: .08, sus: .3, rel: .12 }); },
   coach(t) { voice(t, nhz('E6'), .07, { type: 'triangle', v: .13 }); voice(t + .08, nhz('A6'), .14, { type: 'triangle', v: .11, sus: .3 }); },
 };
 const SFX_GAP = { cash: .45, tap: .04 };
@@ -4295,7 +4408,7 @@ function lmGive(id) {
   const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
     const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
-    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); });   // what they were worth still counts toward levels
+    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
   if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };
@@ -4314,6 +4427,8 @@ const $ = s => document.querySelector(s);
 const UI = { investTab: 'portfolio', sel: null, sheet: false, modal: null, sideSig: '', modalSig: '', webSel: null, stockSel: 'MB10', stockTF: '1h', mktFilter: 'mine', confirm: '', startPick: 'wood', tpage: 'home', helpPg: 0, mtab: 'help', lbTab: 'all' };
 
 /* ---------- formatting ---------- */
+// v0.31: short money for tight spots ("$563k", "$1.2M")
+function moneyS(n) { const a = Math.abs(n); return a >= 1e6 ? money(n).replace(/\.?0+([MB])$/, '$1') : a >= 1e4 ? (n < 0 ? '−' : '') + '$' + Math.round(a / 1e3) + 'k' : a >= 1e3 ? (n < 0 ? '−' : '') + '$' + (a / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : money(n, false); }
 function money(n, cents) {
   const neg = n < 0; n = Math.abs(n); let s;
   if (n >= 1e9) s = (n / 1e9).toFixed(2) + 'B';
@@ -4375,7 +4490,7 @@ const LIVE = {
   capt: () => `${capUsed()} / ${capMax()}`, wht: () => `${qty(whUsed())} / ${whMax()}`,
   capbar(_, el) { el.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; el.classList.toggle('over', capUsed() > capMax()); },
   whbar(_, el) { el.style.width = Math.min(100, whUsed() / whMax() * 100) + '%'; el.classList.toggle('over', whUsed() >= whMax()); },
-  ppm() { const v = profitPerMin(); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  ppm() { const v = profitMade(); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   upkeep() { let u = 0; for (const l of S.lots) if (l && l.b !== 'hq' && !l.stall) u += upkeepPerMin(l); return money(u) + '/min'; },
   bupkeep(i) { const l = S.lots[i]; if (!l) return ''; return l.stall ? 'paused while it waits' : money(upkeepPerMin(l)) + '/min'; },
   spark(p, el) { el.setAttribute('d', sparkPath(S.market[p].hist, 90, 24)); },
@@ -4402,6 +4517,9 @@ const LIVE = {
   revalue: () => money(propertyValue(), false), rerent: () => money(rentPerMin()) + '/min',
   loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
   lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; let have = 0; for (const c of lmPayers()) have += ownStock(c, p); return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
+  gbar(a, el) { const P = goalProgress(curGoal(mainCo())); el.style.width = P ? clamp(P.have / P.need, 0, 1) * 100 + '%' : '0'; },   // v0.31
+  gprog() { const P = goalProgress(curGoal(mainCo())); return P ? `${money(P.have, false)} of ${money(P.need, false)}: what the company’s worth, plus all you’ve put into your HQ, storage, research and landmarks` : ''; },
+  ghint() { return hintTxt(saveHint()); },
   lmbar(arg, el) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return; el.style.width = clamp((lmPart(id).goods[p] || 0) / need.goods[p], 0, 1) * 100 + '%'; },
   lmcash: id => { const L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); return need ? `${money(lmPart(id).cash, false)} of ${money(need.cash, false)}` : ''; },
   goalbar(_, el) { el.style.width = '0%'; },
@@ -4435,14 +4553,14 @@ function updateTop() {
   $('#lvChip').textContent = `LV ${S.level} · ${LEVELS[S.level].name.toUpperCase()}`;
   const bc = $('#boostChip'), bp = boostPct(); bc.hidden = bp <= 0; if (bp > 0) bc.textContent = `Startup boost +${bp}%`;
   $('#cash').textContent = money(S.cash, false); $('#cash').style.color = S.cash < 0 ? 'var(--pink)' : '';   // red when in debt
-  const v = profitPerMin(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
+  const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
   const nw = netWorth(); $('#nw').textContent = money(nw, false);
   const L = S.level, bar = $('#lvBar');
-  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; }
-  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; }
+  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; }
+  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; $('#lvShort').textContent = `Level ${TOP_LEVEL}: Tycoon`; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
   $('#cap').textContent = `${capUsed()} / ${capMax()}`;
-  { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on ? (mainCo().orders && mainCo().orders.fresh) || 0 : 0; ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
+  { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on && mainCo().orders ? mainCo().orders.list.filter(o => !o.took && !o.seen && WT <= o.due).length : 0;   /* v0.31: open, not taken, not seen (it counted every one since you last looked) */ ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
   const cb = $('#capBar'); cb.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; cb.classList.toggle('over', capUsed() > capMax());
   // v0.09: say what needs doing: over the limit, factories waiting for materials, or an HQ that's full
   const waiting = S.lots.filter(l => l && l.b !== 'hq' && l.stall && l.stall !== 'storage full').length, note = $('#capNote');
@@ -4468,15 +4586,16 @@ function sideView() {
   return emptyView(i);
 }
 function homeView() {
-  const g = GOALS[S.goal], act = activeProducts(), sub = S !== mainCo();   // v0.19: goals are your first company's
-  const sig = `home|${S.company}|${S.goal}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${JSON.stringify(S.flow)}`;
+  const g = curGoal(mainCo()), act = activeProducts(), sub = S !== mainCo();   // v0.19: goals are your first company's
+  const sig = `home|${S.company}|${S.goal}|${g ? g.id : ''}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${JSON.stringify(S.flow)}`;
   const prods = PIDS.filter(p => S.unlocked[p]).map(p => `
     <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
     ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it. The others keep running at full speed, and their managers (if you’ve hired them) look after them.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
-      ${g ? `<p>${g.text}</p><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
+      ${g ? `<p>${g.text}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
+        <span class="muted" style="font-size:12px" data-live="ghint"></span><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
       <p class="muted" style="font-size:12px">Auto keeps what your own factories need and sells the rest, but holds it back while the price is well below normal and sells it once the price recovers. Sell sells everything. Keep stores it all.</p></section>
     <section class="card"><h3>How to play</h3>
@@ -4627,7 +4746,7 @@ function lmView(k) {
   const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S), share = mine ? 1 : lmShare(S);
   const sig = `lm|${k}|${st}|${!!part.hold}|${mine}|${Math.round(share * 100)}|${JSON.stringify(part.goods)}|${Math.floor(part.cash)}`;
   return { sig, html: `
-    <div class="side-head"><img class="px" src="${landmarkSprite(L.id, Math.max(st, need ? 0 : 3)).toDataURL()}" width="78" height="108" alt="" style="flex:none;image-rendering:pixelated"><div><h2>${L.name}</h2>
+    <div class="side-head"><img class="px" src="${landmarkSprite(L.id, st > 0 || !need ? Math.max(st, need ? 0 : 3) : 3).toDataURL()}" width="78" height="108" alt="" style="flex:none;image-rendering:pixelated${st > 0 || !need ? '' : ';opacity:.4;filter:grayscale(.7)'}" title="${st > 0 || !need ? '' : 'What it will look like'}"><div><h2>${L.name}</h2>
       <span class="muted">${st >= 3 ? '<b class="gold">Finished</b>' : `Stage ${st + 1} of 3`} · a landmark of ${esc(mainCo().company)}</span></div></div>
     <p class="muted" style="font-size:13px">${L.about}</p>
     ${need ? `<section class="card"><h3>Stage ${st + 1} needs</h3>
@@ -4753,7 +4872,7 @@ const MODAL = {
         <span class="acts"><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="10">Sell 10</button><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="all">Sell all</button><button class="btn small" type="button" data-act="buy" data-p="${p}" data-q="10">Buy 10</button></span></div>`;
     }).join('');
     return { sig, title: 'Market', html: `
-      <p class="m-sub">Prices move with the news and the market, the same for every player in Millbrook. Millbrook is a big market: your steady selling barely moves a price, but dumping a huge pile at once pushes it down for a couple of minutes. When many players sell the same good, it drops for everyone (shown as “players”). Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; a factory buying its own materials pays ${Math.round((factoryMarkup() - 1) * 100)}% more.</p>
+      <p class="m-sub">Prices move with the news, the same for every player. Dumping a big pile, or many players selling (“players”), pushes a price down for a few minutes. Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; your factories pay ${Math.round((factoryMarkup() - 1) * 100)}% more for their materials.</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
         <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
@@ -4905,7 +5024,9 @@ function drawStockChart() {
 /* ---------- toasts & ticker ---------- */
 function toast(text, kind = '', ms = 2600) {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
-  $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
+  // v0.31: just under the top bar, so a banner never covers your cash or net worth
+  const top = $('#top'), box = $('#toasts'); box.style.top = (top && !$('#app').hidden ? Math.round(top.getBoundingClientRect().bottom) + 10 : 12) + 'px';
+  box.appendChild(el); setTimeout(() => el.remove(), ms);
   while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
 }
 function renderTicker() {   // the world's headlines and the company's own news, newest first
@@ -4914,6 +5035,12 @@ function renderTicker() {   // the world's headlines and the company's own news,
   if (!n.length) return;
   const chip = k => k === 'up' ? '<span class="chip olive">UP</span>' : k === 'down' ? '<span class="chip red">DOWN</span>' : k === 'you' ? '<span class="chip gold">YOU</span>' : '<span class="chip blue">NEWS</span>';
   $('#ticker').innerHTML = `${chip(n[0].kind)}<span class="tk-new">${esc(n[0].text)}</span>${n[1] ? `<span class="tk-old">· ${esc(n[1].text)}</span>` : ''}`;
+}
+// v0.31: a screen that isn't open yet, or has nothing in it yet: a picture, what it's for, and (for a level) how far off it is
+function lockCard(icon, title, text, lv) {
+  const L = lv && LEVELS[lv], v = L ? Math.min(1, Math.max(0, levelValue() / L.nw)) : 0;
+  return `<section class="card lockcard">${iconImg(icon, 54)}<div><h3>${title}</h3><p class="muted">${text}</p>
+    ${L && S.level < lv ? `<div class="bar"><i style="width:calc(${(v * 100).toFixed(1)}% - 2px)"></i></div><small class="muted">${money(levelValue(), false)} of ${money(L.nw, false)} for Level ${lv} (${L.name})</small>` : ''}</div></section>`;
 }
 function renderNav() {
   const b = (act, icon, label, short, key) => `<button class="btn ghost" type="button" data-act="${act}" aria-label="${label}" title="${label}">${iconImg(icon, 36)}<span class="lg">${label}</span><span class="sm">${short}</span> <kbd>${key}</kbd></button>`;
@@ -4947,9 +5074,10 @@ const HELP = [
   { art: () => icoArt('trophy'), t: 'Open the town', p: [
     'Growing your <b>company</b> opens new parts of town: its value, plus all you put into your HQ, storage and research.',
     `<b>Market Row</b> at ${money(LEVELS[2].nw, false)}, <b>Industrial Park</b> at ${money(LEVELS[3].nw, false)}, <b>Gold Hill</b> at ${money(LEVELS[4].nw, false)}.`,
-    'Follow the <b>goals</b> for cash rewards.'] },
+    'Follow the <b>goals</b> for cash rewards: they point you to each new thing as it opens, show how far a level has got, and say what you’re saving for.'] },
   { art: () => icoArt('bars'), t: 'Markets', p: [
     'Sell a lot of one thing and its <b>price drops</b>, so spread out. Booms and slumps in the news move prices too.',
+    'Your <b>profit</b> counts goods made into storage at their normal price, so holding them back for a better price isn’t a loss.',
     '<b>Invest</b> (S) in shares, the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
@@ -5413,7 +5541,7 @@ function pubPlayersView(tabs) {
   if (!list.find(L => L.ticker === UI.pubSel)) UI.pubSel = (list.find(L => L.ticker !== mine) || list[0] || {}).ticker || null;
   const L = pubListing(UI.pubSel), out = offState().out, sig = `pub|${list.map(x => x.ticker + x.held).join()}|${UI.pubSel}|${NET.token ? 1 : 0}|${Object.keys(H.pubHold).join()}|${mine}|${UI.pubTF}|${L && L.tn > 0 && H.pubHold[L.ticker] ? L.tp : ''}|${H === S}|${out ? out.id : ''}|${UI.confirm}|${L && NET.token && !out ? offerWhyNot(L) : ''}|${offerBy()}`;   // v0.30: and the offer card
   const intro = `<p class="m-sub">Real players’ companies that have gone public (yours too, marked YOU, as other players see it). A share’s price follows its company’s value and profit, the market’s mood, and players buying and selling it. Each company pays part of its profit as dividends (its owner sets how much), and you get your part while you hold its shares, even while you’re away.${NET_API ? '' : ' Open the game at brickncoin.com to see them.'}</p>`;
-  if (!L) return { sig, title: 'Invest', html: tabs + intro + `<section class="card"><h3>No player companies yet</h3><p class="muted" style="font-size:13px">When a player takes their company public, it shows up here. Reach Level ${PUB_LEVEL} and yours could be the first: see Your company.</p></section>` };
+  if (!L) return { sig, title: 'Invest', html: tabs + intro + lockCard('bars', 'No player companies yet', `When a player takes their company public, it shows up here. ${mainCo().level >= PUB_LEVEL ? 'Yours could be the first: see Your company.' : `From Level ${PUB_LEVEL} yours could be the first.`}`) };   // v0.31
   const rows = list.map(x => `<button type="button" class="st-row ${x.ticker === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${x.ticker}">${iconImg('house', 36)}
       <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>${x.online ? '<i class="dot" title="online now"></i>' : ''}by ${esc(x.owner)} · ${x.ticker}</small></span>
       <span class="px2"><b data-live="pubp:${x.ticker}"></b><small data-live="pubimp:${x.ticker}" data-base=""></small></span></button>`).join('');
@@ -5538,7 +5666,7 @@ function portfolioView(tabs) {
      price for theirs, and the buyer's game picks the company up at its next sync. No, ended or called off: the money comes back.
    - mainCo().offers = { out: your open offer { id, ticker, co, amount, by, payer, until }, done: ids this game has settled }.
    ========================================================================== */
-const OFFER_KEEP = ['grp', 'orders', 'mast', 'lm', 'goal', 'tut', 'pubTut', 'chainTut', 'ordTut', 'grpTut', 'grpHow', 'settings', 'pubHold', 'pubDivIn', 'offers'];   // yours, not the company's
+const OFFER_KEEP = ['grp', 'orders', 'mast', 'lm', 'goal', 'gdone', 'gskip', 'gsince', 'tut', 'pubTut', 'chainTut', 'ordTut', 'grpTut', 'grpHow', 'settings', 'pubHold', 'pubDivIn', 'offers'];   // yours, not the company's
 function offState() { const R = mainCo(); return R.offers || (R.offers = { out: null, done: [] }); }
 function offDone(id) { return offState().done.includes(id); }
 function offMark(id) { const d = offState().done; if (!d.includes(id)) d.push(id); if (d.length > 40) d.splice(0, d.length - 40); }
@@ -5630,7 +5758,7 @@ function offerArrive(o) {   // the company you bought comes in (once)
   grp().cos.push(c); withCo(c, adoptCo);
   if (mine) offState().out = null; offMark(o.id);
   pushNews(`${mainCo().company} buys ${c.company} from ${o.seller} for ${money(o.amount, false)}`, 'you');
-  if (LOG.onToast) LOG.onToast(`${c.company} is yours! Find it in Your companies`, 'big');
+  if (LOG.onToast) LOG.onToast(`${c.company} is yours! Find it in Your companies`, 'big', 'level');
   saveLocal(); netSaveNow(); return true;
 }
 function offerRefund(o) {   // turned down, ended or called off: the money comes back (once)
@@ -5653,7 +5781,7 @@ function offersTake(list) {
       if (o.status === 'sold' && o.co) { if (offerArrive(o)) offAck(o.id); }
       else if (o.status !== 'open' && o.status !== 'sold') { offerRefund(o); offAck(o.id); }
     } else if (o.status === 'sold') { offerSold(o); offAck(o.id); }
-    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your company`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good'); }
+    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your company`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good', 'letter'); }
   }
   if (S !== was && running) afterSwitch();
 }
@@ -5699,7 +5827,7 @@ Object.assign(LIVE, {
   wallet: () => money(wallet(), false),
   cow: i => { const c = allCos()[+i]; return c ? money(withCo(c, companyValue), false) : ''; },
   coc: i => { const c = allCos()[+i]; return c ? money(c.cash, false) : ''; },
-  cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitPerMin); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitMade); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
   mvhave: () => { const { from } = mvPick(); return from ? money(moneyIn(from), false) : ''; },   // v0.28
@@ -5749,7 +5877,7 @@ const mgrStarTxt = k => '★'.repeat(k);
 // what each row says a company is doing right now
 function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `${mgrStarTxt(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'No manager: runs as you left it'; }
 
-/* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
+/* ---------- Companies: how it works (v0.31: three short lines), the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
   const l = allCos(), c = l[sel], conf = UI.confirm, how = !mainCo().grpHow;
   const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
@@ -5759,15 +5887,15 @@ function grpCosTab(sel) {
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
   const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
-    ${how ? `<section class="card howto"><h3>How your companies work</h3>
-      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}. All of them run at <b>full speed</b> all the time.</p>
-      <p>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from that company’s cash. Without one, it runs as you left it.</p>
-      <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
-      <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
-    <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
-    <div class="colist">${rows}</div>
-    ${c ? coDetail(c, sel, conf) : ''}
-    ${mv.html}` };
+    ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
+      <ul><li>Each company is <b>its own town</b>, and all of them run at <b>full speed</b>. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
+      <li>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from its cash.</li>
+      <li>Your <b>wallet</b> is your own money. <b>Move money</b> between it and your companies, or from one company to another.</li></ul></section>` : ''}
+    <div class="cogrid"><div class="coside">
+      <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
+      <div class="colist">${rows}</div>
+      ${mv.html}</div>
+    <div class="comain">${c ? coDetail(c, sel, conf) : ''}</div></div>` };   // v0.31: the list (and Move money) beside the one picked, on a wide screen
 }
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
@@ -5778,6 +5906,8 @@ function mvPick() {
   if (!tos.includes(f.to)) f.to = tos[0] || '';
   return { f, from: fromP, to: at(f.to), tos, at };
 }
+// v0.31: a row of pixel buttons in place of a browser dropdown
+function chips(key, opts, cur, label) { return `<div class="seg wrap chips" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-act="chpick" data-pick="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`; }
 function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your wallet` : esc(l[+k].company);
@@ -5785,8 +5915,8 @@ function moveCard() {
   const why = !to ? (from === 'wallet' ? 'Nothing your wallet can go into' : canMoveMoney(from, 'wallet') || 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
-    <div class="mvform"><label><span>From</span><select data-pick="mv.from" aria-label="From">${froms.map(k => `<option value="${k}" ${k === f.from ? 'selected' : ''}>${name(k)}</option>`).join('')}</select></label>
-      <label><span>To</span><select data-pick="mv.to" aria-label="To" ${tos.length ? '' : 'disabled'}>${tos.map(k => `<option value="${k}" ${k === f.to ? 'selected' : ''}>${name(k)}</option>`).join('') || '<option>nowhere</option>'}</select></label></div>
+    <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
+    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : '<span class="muted" style="font-size:12px">nowhere</span>'}</div>
     <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }
@@ -5839,7 +5969,7 @@ function lineState(L) {
 function grpLinesTab() {
   const l = allCos(), f = lnPick(), A = l[f.a], B = l[f.b], goods = lineGoods(A, B); if (!goods.includes(f.p)) f.p = goods[0] || '';
   const ideas = lineIdeas(), e = f.p ? canLine(A, B, f.p) : 'Pick what it carries';
-  const opt = sel => l.map((c, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(c.company)}</option>`).join('');
+  const opt = (k, sel, lab) => chips(k, l.map((c, i) => [i, esc(c.company)]), sel, lab);
   const rows = lines().map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; const st = lineState(L);
     return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${PRODUCTS[L.p].name}: ${esc(a.company)} → ${esc(b.company)}</b><span>${st ? `<b class="${st.c}">${esc(st.t)}</b>` : `moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b>`}</span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
   const sig = `lines|${lines().map(L => L.a + L.b + L.p + (lineState(L) ? lineState(L).t : '')).join()}|${ideas.map(x => x.A.company + x.B.company + x.p).join()}|${JSON.stringify(UI.ln || 0)}|${goods.join()}|${e}`;
@@ -5848,9 +5978,10 @@ function grpLinesTab() {
     ${ideas.length ? `<section class="card"><h3>Worth adding</h3>${ideas.map(x => `<div class="lnrow">${iconImg(x.p, 22)}<div class="nm"><b>${PRODUCTS[x.p].name}: ${esc(x.A.company)} → ${esc(x.B.company)}</b><span>${esc(x.B.company)} uses ${rateTxt(x.need)} more than it makes, and buys the rest</span></div><button class="btn small" type="button" data-act="lnidea" data-a="${allCos().indexOf(x.A)}" data-b="${allCos().indexOf(x.B)}" data-p="${x.p}">Add</button></div>`).join('')}</section>` : ''}
     <section class="card"><h3>Your lines <span class="muted">${lines().length} of ${LINE_MAX}</span></h3>${rows || `<p class="muted" style="font-size:13px">None yet.${ideas.length ? '' : ' A line helps once one company makes a good another one uses: build those first.'}</p>`}</section>
     <details class="card"><summary><b>Add a line by hand</b></summary>
-      <div class="lnform"><label><span>From</span><select data-pick="ln.a" aria-label="From">${opt(f.a)}</select></label><label><span>To</span><select data-pick="ln.b" aria-label="To">${opt(f.b)}</select></label>
-        <label><span>Good</span><select data-pick="ln.p" aria-label="Good">${goods.map(p => `<option value="${p}" ${p === f.p ? 'selected' : ''}>${PRODUCTS[p].name}${B && useRates(B)[p] ? ' (used there)' : ''}</option>`).join('') || '<option value="">it makes nothing yet</option>'}</select></label>
-        <button class="btn small" type="button" data-act="lnadd" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>Add line</button></div></details>` };
+      <div class="pickrow"><span class="lab">From</span>${opt('ln.a', f.a, 'From')}</div><div class="pickrow"><span class="lab">To</span>${opt('ln.b', f.b, 'To')}</div>
+      <div class="pickrow"><span class="lab">Good</span>${goods.length ? chips('ln.p', goods.map(p => [p, `${iconImg(p, 16)} ${PRODUCTS[p].name}${B && useRates(B)[p] ? ' ★' : ''}`]), f.p, 'Good') : '<span class="muted" style="font-size:12px">it makes nothing yet</span>'}</div>
+      ${goods.some(p => B && useRates(B)[p]) ? `<p class="muted" style="font-size:12px">★ ${esc(B.company)} uses it</p>` : ''}
+      <button class="btn small" type="button" data-act="lnadd" style="align-self:flex-start" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>Add line</button></details>` };
 }
 
 /* ---------- New company ---------- */
@@ -5862,7 +5993,7 @@ function grpNewTab() {
   const canMe = wallet() >= GRP_MIN, cantE = canFound('Name', f.start, f.amt, f.by, f.lv);   // (the name is checked when you tap)
   const goOwner = !byCo && !mine && own && !canMe;
   const sig = `new|${why}|${f.start}|${f.by}|${f.lv}|${top}|${canMe}|${cantE}|${Math.round(Math.log10(most) * 8)}|${mine}|${own ? own.company : ''}`;
-  if (why) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${why}</p></section>` };
+  if (why) return { sig, html: l.length === 1 && topLevel() < GRP_LEVEL ? lockCard('house', 'A second company', `A second company is a second town of its own, with its own HQ and products. It can supply your first one, or make something else entirely. ${why}`, GRP_LEVEL) : lockCard('house', 'Found a company', why) };   // v0.31
   if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and your wallet is empty. ${esc(own.company)} can found one with its money.</p>
     <button class="btn gold" type="button" data-act="gogo" data-i="${l.indexOf(own)}" style="align-self:flex-start">Go to ${esc(own.company)}</button></section>` };
   return { sig, html: `<section class="card"><h3>Found a company</h3>
@@ -5905,7 +6036,7 @@ Object.assign(LIVE, {
 });
 Object.assign(MODAL, {
   orders() {
-    const O = ordersOf(), t = repTier(), T = REP_TIERS[t], N = REP_TIERS[t + 1], open = ordersOpen(); O.fresh = 0;
+    const O = ordersOf(), t = repTier(), T = REP_TIERS[t], N = REP_TIERS[t + 1], open = ordersOpen(); O.fresh = 0; for (const o of O.list) o.seen = 1;   // v0.31: the badge counts the ones you haven't seen
     const card = o => {
       const conf = UI.confirm === 'odrop' + o.id;
       return `<section class="card ord${o.took ? ' took' : ''}"><div class="corow"><h3>${esc(o.who)} ${o.took ? '<span class="chip gold">TAKEN</span>' : ''}</h3><span data-live="orddue:${o.id}" data-base=""></span></div>
@@ -5917,7 +6048,7 @@ Object.assign(MODAL, {
     };
     const list = O.list.slice().sort((a, b) => (b.took - a.took) || a.due - b.due);
     const sig = `ord|${list.map(o => o.id + (o.took ? 't' : '')).join()}|${t}|${UI.confirm}|${open}|${Math.floor(WT / 5)}`;
-    return { sig, title: 'Orders', html: !open ? `<p class="m-sub">Customers start sending orders once you reach Level ${ORD_LEVEL} (${LEVELS[ORD_LEVEL].name}).</p>` : `
+    return { sig, title: 'Orders', html: !open ? lockCard('hamper', `Orders open at Level ${ORD_LEVEL}`, `Shops and stores will ask for batches of the goods you make, and pay well over the market price for them. Bigger customers come as your reputation grows.`, ORD_LEVEL) : `
       <p class="m-sub">Customers pay well over the price. <b>Take</b> an order and your companies send it what they make, every second, until it’s filled: you’re paid as it goes. Only goods your own buildings make count. If its time runs out, you lose a little reputation.</p>
       <section class="card"><div class="kv"><span>Reputation</span><b class="gold">${O.rep} · ${T.name}</b><span>Delivered</span><b>${O.done} order${O.done === 1 ? '' : 's'}</b>
         <span>Next</span><b>${N ? `${N.name} at ${N.rep}: bigger orders, more kinds of goods, up to ${N.slots} at a time` : 'the most trusted name in Millbrook'}</b></div></section>
@@ -5971,7 +6102,7 @@ const TUT = [
     el: () => '#nav [data-act=prod]',
     done: () => UI.modal === 'prod' },
   { // 5: off you go
-    text: () => 'That’s the basics. Follow the <b>goals</b> for cash rewards, and grow your company to open new parts of town. <b>How to Play</b> (Menu) has the rest.',
+    text: () => 'That’s the basics. Follow the <b>goals</b> for cash rewards: they show what’s next and how far you’ve got. Grow your company to open new parts of town. <b>How to Play</b> (Menu) has the rest.',
     btn: 'Got it', done: () => false },
 ];
 
@@ -6309,9 +6440,10 @@ function floatText(i, text) {
   $('#overlay').appendChild(el); setTimeout(() => el.remove(), 1150);
 }
 function renderGoalPill() {
-  const g = GOALS[S.goal], el = $('#goalPill');
-  const html = `${iconImg('trophy', 27)}<span>${g ? `<b>Goal:</b> ${esc(g.text)}` : '<b>All goals done!</b>'}</span>`;
-  if (el.dataset.g !== String(S.goal)) { el.innerHTML = html; el.dataset.g = S.goal; }
+  const g = curGoal(mainCo()), el = $('#goalPill'), P = goalProgress(g), h = S === mainCo() ? hintTxt(saveHint()) : '';   // v0.31: level goals say how far you've got, and what you're saving for
+  const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
+  const key = txt + '|' + h;
+  if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }
   el.hidden = (!!UI.sheet && isPhone()) || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
 }
 
@@ -6353,7 +6485,7 @@ LOG.onPop = (i, p, rev) => {
   else if (POPS.filter(x => x.i === i).length < 1) POPS.push({ i, icon: p, age: 0 });
 };
 LOG.onNews = () => { if (running) renderTicker(); };
-LOG.onToast = (text, kind) => toast(text, kind);
+LOG.onToast = (text, kind, snd) => { toast(text, kind); if (snd) sfx(snd); };   // v0.31: and a sound for the ones that need one
 LOG.onGoal = () => sfx('goal');
 LOG.onLevel = L => {
   toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200);   // v0.23: and one note on what it opens
@@ -6406,7 +6538,7 @@ function toggleFullscreen() {
 
 // actions with their own sound (played once they succeed); every other button just clicks
 const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
-  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish' };
+  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish', mvgo: 'coins', otake: 'order' };   // v0.31: moving money, taking an order
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
@@ -6435,6 +6567,7 @@ function act(el) {
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
     case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
+    case 'chpick': { const k = el.dataset.pick, v = el.dataset.v; if (k.startsWith('mv.')) mvPick().f[k.slice(3)] = v; else if (k.startsWith('ln.')) { const f = lnPick(), n = k.slice(3); f[n] = n === 'p' ? v : +v; } break; }   // v0.31: the pixel pickers
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
     case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
@@ -6476,8 +6609,8 @@ function act(el) {
     case 'orders': openModal('orders'); return;   // v0.22
     case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies send it what they make until it’s filled', 'good'); break;
     case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
-    case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'level' : 'sell'); } break; }
-    case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); if (r.done) sfx('level'); } break; }   // v0.23
+    case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'deliver' : 'sell'); } break; }
+    case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); sfx(r.done ? 'level' : 'lay'); } break; }   // v0.23 (v0.31: a sound for each part)
     case 'lmgo': { const k = LANDMARKS.findIndex(x => x.id === el.dataset.k); closeModal(); const L = LANDMARKS[k]; centerOn(TX + L.x + LM_W / 2, TY + LM_Y + LM_H / 2, true); setTimeout(() => selectLot(200 + k), 350); return; }
     case 'borrow': err = borrow(loanRoom() * +el.dataset.v); if (!err) toast('Borrowed: interest is 3% an hour', 'good'); break;
     case 'repay': err = repay(Infinity); if (!err) toast(loanOf() ? 'Paid back what you could' : 'Loan paid off', 'good'); break;
