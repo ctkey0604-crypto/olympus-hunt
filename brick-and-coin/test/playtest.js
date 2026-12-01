@@ -101,9 +101,9 @@ const BOT = () => {
   const buyPays = p => { const P = PRODUCTS[p]; let v = P.out * price(p); for (const q in P.rec) v -= P.rec[q] * buyPrice(q, FACTORY_MARKUP); return v > 0; };
   for (const l of S.lots) if (l && l.b !== 'hq' && !PRODUCTS[l.b].raw) l.autoBuy = buyPays(l.b);
   // goals that ask for something new: a stock, a home, a new product, a factory, a Level 2, 3 or 4 product
-  const G = S.goal, ring = { 3: 0, 4: 1, 8: 2, 12: 3, 14: 4 }[G];
-  if (G === 7 && cash >= 1000) return buyAsset('MB10', 500) || 'stock';
-  if (G === 9) { const k = S.props.findIndex((_, k) => canBuyProp(k) === ''); if (k >= 0 && cash >= propBuyPrice(k) + 1000) return buyProp(k) || 'home'; }
+  const G = (curGoal(S) || {}).id, ring = { unlock: 0, factory: 1, lv2prod: 2, lv3prod: 3, lv4prod: 4 }[G];   // v0.31: goals by id
+  if (G === 'stock' && cash >= 1000) return buyAsset('MB10', 500) || 'stock';
+  if (G === 'home') { const k = S.props.findIndex((_, k) => canBuyProp(k) === ''); if (k >= 0 && cash >= propBuyPrice(k) + 1000) return buyProp(k) || 'home'; }
   if (capUsed() >= capMax()) {   // out of slots: a bigger HQ, or swap the weakest building for a far better product if it pays back within 30 min
     if (S.hqLv < HQ_COST.length && cash >= hqUpgradeCost()) return upgradeHQ() || 'hq';
     const feeds = p => consumersOf(p).some(c => act.has(c));   // never pull down a building that supplies another
@@ -430,10 +430,10 @@ let URL;
   await page.reload({ waitUntil: 'load' });
   await page.click('[data-act=continue]');
   await page.waitForSelector('#app:not([hidden])');
-  const is = await page.evaluate(() => ({ company: S.company, level: S.level, lots: S.lots.length, bld: countBuildings(), goal: S.goal, v: S.v, goalText: GOALS[S.goal].text }));
+  const is = await page.evaluate(() => ({ company: S.company, level: S.level, lots: S.lots.length, bld: countBuildings(), goal: S.goal, v: S.v, gdone: S.gdone.slice() }));   // v0.31: goals by id
   check(is.company === was.company && is.level === was.level && is.bld === was.bld, `Continue brings back the v0.03 company whole (${is.company}, Level ${is.level}, ${is.bld} buildings)`);
   check(was.lots === 36 && is.lots === 48 && is.v === 4, 'it gets the 12 Gold Hill lots');
-  check(was.goal === 14 && /1,000,000/.test(is.goalText), 'a save that was past "top 5" moves on to the Gold Hill goals first');
+  check(was.goal === 14 && is.gdone.length === 13 && is.gdone.includes('lv3prod') && !is.gdone.includes('gold'), 'a save that was past "top 5" keeps the goals before Gold Hill, and Gold Hill’s are still to come');
   const oldBad = await page.evaluate(inv => { const I = eval('(' + inv + ')'); for (let k = 0; k < 1500; k++) step(.2); return I(); }, INVARIANTS.toString());
   check(!oldBad.length, 'and plays on for 5 game minutes' + (oldBad.length ? ': ' + oldBad.join(', ') : ''));
   await shot(page, '16-old-save');

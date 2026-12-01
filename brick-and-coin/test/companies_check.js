@@ -40,7 +40,7 @@ const page = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html
   // the form, by tapping: move half of Hartley Works' cash to Timber Co
   await p.evaluate(() => { $('#modal .sheet').scrollTop = 0; mainCo().grpHow = 1; UI.mv = null; renderModal(true); });
   const before = await p.evaluate(() => allCos().map(c => Math.round(c.cash)));
-  await p.selectOption('#mBody [data-pick="mv.from"]', '0'); await p.selectOption('#mBody [data-pick="mv.to"]', '1'); await p.click('#mBody [data-act=mvgo][data-v="0.5"]'); await p.waitForTimeout(300);
+  await p.click('#mBody [data-pick="mv.from"][data-v="0"]'); await p.click('#mBody [data-pick="mv.to"][data-v="1"]');  await p.click('#mBody [data-act=mvgo][data-v="0.5"]'); await p.waitForTimeout(300);   // v0.31: pixel pickers
   const after = await p.evaluate(() => allCos().map(c => Math.round(c.cash)));
   ok(after[1] - before[1] > 0 && Math.abs((before[0] - after[0]) - (after[1] - before[1])) < 2000, `the Move money form moves it in one tap (${before} → ${after})`);
   const ph = await b.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); ph.on('pageerror', e => errs.push(e.message));
