@@ -1,5 +1,24 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.36 (1 Dec, pushed without asking as he said): all four §0 items, plus one found by playing.**
+- Tear down: a hammer button at the map's bottom right (or D) turns on Tear down mode (`tearMode()`, `UI.tear`, red corners
+  on every building, a bar with Done); one tap tears a building down (`tearTap()` → `tearDown()` in `30_sim.js`). A banner
+  has **Undo** for 6 s (`TEAR.undo`, `undoTear()`: refused if the lot was built on, the money was spent, the company changed,
+  or it would go over 5 products), several undone one at a time. The HQ gets a Tear down card (all of one kind, two taps), and a
+  building's panel has one-tap Tear down + "All N of them". Never the HQ (`tearDown` skips it). Refund still `TEAR_DOWN`.
+- Banners: `placeToasts()` measures `#top` from layout (offsetTop/Height), again on resize/visualViewport; the founding
+  banner waits 250 ms and blurs the name box first (a phone's keyboard was the likely cause). Couldn't reproduce it in
+  Playwright either way, so this is defensive.
+- Share charts (`55_pub.js`): `pubHistLoad` keeps the server's raw prices (`PUBH[tk].raw`); `pubSeries` merges them with this
+  browser's, then fills any gap every 5 min with the company's part interpolated × the shared world's mood × wander (same for
+  everyone). The mood is cached per 5-minute mark (`MOODC`, `moodAtMs`) and worked out ~6 ms at a time between frames
+  (`moodPump`): a chart opening took 0.1 s on a laptop before, ~1 ms now; it fills in over a second or two.
+- `profitSteady()`/`profitLong()`: fed money + goods into storage (`stockTick()` now runs before the averages). Measurement
+  only. A test town holding goods after a build: old steady fell 283k → 172k/min while the top bar said 900k; new rises toward it.
+- Sideways phone: `selectLot` brings a lot into view vertically too (one picked from a list was off screen).
+- `test/qol_check.js` (new). All §6 game checks and the playtest passed; server untouched, so no wrangler run.
+- Left: the §0 "not this time" list; toasts can sit over a full-screen modal's intro text on a phone (minor).
+
 **If you're the session started on 1 Dec to do quality of life: your brief is §0 just below. Read it, then the rest of this file.**
 
 ## 0. The job now: quality of life, as v0.36 (the owner is away: push it without asking)
