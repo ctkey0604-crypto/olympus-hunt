@@ -1,4 +1,48 @@
-# Brick & Coin: next session — managers worth hiring, buyouts, and a finished-feeling game
+# Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
+
+**If you're the session started on 1 Dec to do quality of life: your brief is §0 just below. Read it, then the rest of this file.**
+
+## 0. The job now: quality of life, as v0.36 (the owner is away: push it without asking)
+
+The owner, 1 Dec, after v0.35: *"work on quality of life ... such as making it easier to delete structures along with other
+things we mentioned that you haven't finished and just push it without my permission on a new version because I won't be
+there"*. So for this job **the "ask before every upload" rule in §1 is lifted**: build, test, push to `main` as **v0.36**,
+check it went live (§6), and leave a short note at the top of this file saying what you did. Everything else in §1 holds
+(never touch Olympus Hunt; no passwords or tokens; update the tutorial, How to Play and What's New; keep the pixel style;
+take screenshots and look at them yourself, since he can't OK them). Don't change the server or database unless a QoL item
+truly needs it; if it does, test with `server_check.js`, `online_check.js` and `clash_check.js` against `wrangler dev` (§6).
+Don't rebalance anything (no prices, speeds, salaries or levels): that's his to decide. Keep each change small and safe.
+
+Do these, in this order (play the game in Playwright first, on a laptop size and a sideways phone, 844x390, to feel each one):
+1. **Tearing buildings down is fiddly.** Today: tap a building, scroll its side panel to *Tear down*, tap twice
+   (`demolish()` in `30_sim.js`, the button in `50_ui.js` ~line 291, act `demolish` in `90_main.js`). Make it easy: e.g. a
+   *Tear down* mode on the map (a toggle; then one tap on a building tears it down, with a small undo toast for a few seconds,
+   or a quick confirm), and/or *Tear down all of one kind* in the HQ (next to Replace all), and/or tear down from the Production
+   or building list. Refunds stay `TEAR_DOWN` of what was spent. Never the HQ. Works by touch.
+2. **The "opens for business" banner covers the cash** in the top bar when a company is founded (§2, v0.29 note). Move it.
+3. **Share charts** have gaps when nobody plays and freeze for a moment when opened (§5).
+4. **`profitSteady()`** reads hugely negative for 10+ minutes after a big build (§2, v0.31 "Spotted, not fixed"). It moves
+   share prices, so only fix the measurement (feed it `profitMade()`-style figures as v0.31 did for the top bar), and say so.
+5. Then whatever else you find that a player trips over: buttons that are hard to hit on a phone, screens that scroll the
+   wrong way, numbers that read wrong, things a new player can't find. List what you fixed in What's New.
+Not this time (they need his decisions): buying simulated companies (§3b.1), Levels 5-10 adding to the map, landmarks on the
+leaderboard (needs a server column), Gift Hampers' balance.
+
+**Done in v0.35 (1 Dec, pushed without asking as he said): offers for any company, a Business shop, Market amounts.**
+- Offers: Invest → Players also lists other players' companies that aren't public ("Not public: offers only", `privCos()` in
+  `56_offers.js`, from leaderboard rows [8]). Every sync sends `list` (`netList()` in `37_net.js`: [cid, name, level, value,
+  profit, public, tied]); the server keeps it in players `cos_list` and adds it to board rows. `offerMakePriv()` on the server:
+  price = that value × (1 + 10-100%), refused for a public one (offer for its shares), one owned by / owning another company,
+  or a player's only company; offers rows have `cid`, ticker ''. On a yes the whole price goes to the owner (no shareholders)
+  and other offers for it end. The game: `offerTarget('@owner:cid')`, `offerCo(o)`, `canSellFor(o)`; offers for any of your
+  companies show in Invest → Your company (`offersCard()`). Who pays: `UI.ofrBy` (your wallet, or your public company, which
+  then owns it). Start over cancels offers for your companies. Checks: `shop_check.js` (game side), `server_check.js`.
+- Business shop (`57_shop.js`, Your companies → Shop): sales team (+2/4/6% on sales, `sellGoods`), bulk buyer (factory markup
+  12/9/6% not 15%, never below the trade speciality's 5%, `factoryMarkup`), maintenance crew (−15/30/45% upkeep,
+  `upkeepPerMin`), automation (+3/6/9% speed, `bldSpeed`). Per company (`c.shop`), each pays from its own cash (2% / 5% / 10%
+  of its town value, at least $5k / $50k / $500k), counted in `S.spent.shop` toward levels. "All companies" buys the next
+  level in each that can pay.
+- Market: "At a time" 1 / 10 / 50 / 100 / 500 / 1,000 / 5,000 / Max for Buy and Sell (`MKT_QS`, `mainCo().mktQ`, `maxBuy()`).
 
 Written 30 Nov 2026, when **v0.28** went live at brickncoin.com; updated for v0.29, v0.30 and v0.31 (same day). Read this whole file before changing anything. It's
 self-contained; `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works, and its "The late
@@ -258,6 +302,8 @@ node brick-and-coin/test/orders_check.js             # orders and mastery
 node brick-and-coin/test/levels_check.js             # Levels 5–10, the Bank, landmarks
 node brick-and-coin/test/investors_check.js          # IPO money in parts
 node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
+node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
+node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
 node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
 ```
@@ -265,7 +311,11 @@ node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spre
   play offline; `?nosplash` skips the splash. The game's functions are globals: drive it with `page.evaluate`.
 - **Known flaky check:** the playtest's "Grand Piano ... makes money doing it" depends on live world prices at that minute.
   If it fails, run the previous build at the same moment (`--page`); identical numbers mean it's the market, not you.
-- The server tests (`server_check.js`, `online_check.js`) need a local `wrangler dev` (see their headers). Only needed if
+- The server tests (`server_check.js`, `online_check.js`) need a local `wrangler dev` (see their headers).
+  In a cloud session: `npm i wrangler@4.45.0` in a scratch folder, and a config like the repo's `wrangler.jsonc` for
+  brick-and-coin but with no `services`, `"main"` and `"assets"` pointing at this checkout, a D1 binding `DB` with any id, and
+  `"vars": { "DEV_LOGIN": "1", "DEV_FAST": "1" }`; then `npx wrangler dev -c that.jsonc --persist-to <fresh dir> --port 8787`.
+  Use a fresh `--persist-to` for each full run: test players pile up on the leaderboard and break `online_check.js`. Only needed if
   you touch `server/` or the save format.
 - **Shipping, after his yes:** check `origin/main` hasn't moved, push, then watch
   `gh api repos/ctkey0604-crypto/olympus-hunt/commits/<sha>/check-runs` until `Workers Builds: brickncoin` succeeds, and

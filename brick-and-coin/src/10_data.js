@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.34';
+const VERSION = 'v0.35';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -814,6 +814,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.35', title: 'Offers for any company, a Business shop', items: [
+    '<b>Offer for any company:</b> Invest → Players now lists every player’s companies that aren’t public too (“Not public: offers only”). Pick the one you want, offer 10% to 100% over what it’s worth, and its owner decides within a day; all the money goes to them. Offers for your own companies, public or not, show up in Invest → Your company.',
+    '<b>Who pays:</b> if you have a public company, pick whether an offer is paid from your wallet (it’s all yours) or by that company (it owns what it buys).',
+    '<b>Business shop</b> (Your companies → Shop): a <b>sales team</b> (sell for up to 6% more), a <b>bulk buyer</b> (factories pay as little as 6% over the price for materials, not 15%), a <b>maintenance crew</b> (up to 45% less upkeep) and <b>automation</b> (buildings up to 9% faster). Three levels each; each company pays for its own, and <b>All companies</b> buys the next level everywhere at once.',
+    '<b>Buy as many as you like:</b> the Market’s Buy and Sell buttons move 1, 10, 50, 100, 500, 1,000 or 5,000 at a time, or <b>Max</b>: as much as your storage and cash allow.'] },
   { v: 'v0.34', title: 'Managers that matter, one copy at a time', items: [
     '<b>Managers matter:</b> players’ real saves showed every company running at full speed with nobody in it, so a fourth company was just one more full town (one player made 93% of their profit that way), and one player in six had a manager. Now the company you’re in runs at full speed, and the others as fast as their manager: <b>half speed with none</b>, ★ Assistant 70%, ★★ Manager 85%, ★★★ Director 100%. Salaries stay 5%, 10% and 20% of the profit.',
     '<b>Managers keep up:</b> a manager made one move every 10 seconds, so a Director with millions to spend upgraded one building at a time and took over an hour to finish a town. Now a ★ makes up to 2 moves at once, a ★★ 5 and a ★★★ 10. A ★★ also saves up a little for a better buy, instead of the first thing it can pay for.',

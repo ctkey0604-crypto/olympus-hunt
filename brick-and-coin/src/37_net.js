@@ -80,6 +80,8 @@ async function netFetchSave() {
 }
 // v0.34: the server save a copy we're starting from was built on: the one just fetched, or (not fetched) the one a local copy knew
 function netBaseFor(o) { return NET.cloudAt !== undefined ? NET.cloudAt : o && typeof o.netBase === 'number' ? o.netBase : undefined; }
+// v0.35: this player's companies, for offers: [id, name, level, value, profit/min, public, tied to another (owned by or owning one)]
+function netList() { return allCos().map(c => [coId(c), c.company, c.level, Math.round(withCo(c, companyValue)), Math.round(withCo(c, profitSteady) * 100) / 100, c.pub ? 1 : 0, parentOf(c) || subsOf(c).length ? 1 : 0]); }
 // v0.34: who this copy is, which save it's built on, and how long the game has been left alone (seconds)
 function netWho() { return { tab: NET.tab, base: NET.base, idle: Math.round(Math.max(0, nowMs() - lastInput) / 1000) }; }
 // v0.34: another tab or device saved since this copy started: stop, and ask which to keep (the "clash" page on the title screen)
@@ -109,7 +111,7 @@ async function netSync(withSave) {
   if (!NET.token || NET.busy || !S || NET.clash) return;
   NET.busy = true; const t0 = Date.now();
   const flow = NET.flow, div = NET.div; NET.flow = {}; NET.div = 0;
-  const body = { ...netBody(), flow, div, inflow: true, debit: true };   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
+  const body = { ...netBody(), flow, div, inflow: true, debit: true, list: netList() };   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
   try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {

@@ -321,14 +321,20 @@ function trendTxt(g) { return { text: Math.abs(g - 1) < .05 ? 'steady' : (g > 1 
 function pubStat(k, v, live) { return `<div class="stat"><span>${k}</span><b${live ? ` data-live="${live}"` : ''}>${v || ''}</b></div>`; }
 function pubPlayersView(tabs) {
   // v0.11: your own company is in the list too, marked YOU, just as other players see it (the server's copy: up to a minute old)
-  const mine = listedCo() ? listedCo().pub.ticker : null, list = NET.listings.slice(), H = mainCo();
-  if (!list.find(L => L.ticker === UI.pubSel)) UI.pubSel = (list.find(L => L.ticker !== mine) || list[0] || {}).ticker || null;
-  const L = pubListing(UI.pubSel), out = offState().out, sig = `pub|${list.map(x => x.ticker + x.held).join()}|${UI.pubSel}|${NET.token ? 1 : 0}|${Object.keys(H.pubHold).join()}|${mine}|${UI.pubTF}|${L && L.tn > 0 && H.pubHold[L.ticker] ? L.tp : ''}|${H === S}|${out ? out.id : ''}|${UI.confirm}|${L && NET.token && !out ? offerWhyNot(L) : ''}|${offerBy()}|${cashBand(H.cash)}|${L ? L.locked : ''}`;   // v0.30: and the offer card (v0.33: and the buy buttons)
+  const mine = listedCo() ? listedCo().pub.ticker : null, list = NET.listings.slice(), H = mainCo(), priv = privCos();   // v0.35: and companies that aren't public
+  if (!list.find(L => L.ticker === UI.pubSel) && !priv.find(x => x.key === UI.pubSel)) UI.pubSel = (list.find(L => L.ticker !== mine) || list[0] || priv[0] || {}).ticker || (priv[0] ? priv[0].key : null);
+  const L = pubListing(UI.pubSel), PV = priv.find(x => x.key === UI.pubSel), out = offState().out, sig = `pub|${list.map(x => x.ticker + x.held).join()}|${priv.map(x => x.key + x.level).join()}|${offerBy()}|${UI.pubSel}|${NET.token ? 1 : 0}|${Object.keys(H.pubHold).join()}|${mine}|${UI.pubTF}|${L && L.tn > 0 && H.pubHold[L.ticker] ? L.tp : ''}|${H === S}|${out ? out.id : ''}|${UI.confirm}|${L && NET.token && !out ? offerWhyNot(L) : ''}|${offerBy()}|${cashBand(H.cash)}|${L ? L.locked : ''}`;   // v0.30: and the offer card (v0.33: and the buy buttons)
   const intro = `<p class="m-sub">Real players’ companies that have gone public (yours too, marked YOU, as other players see it). A share’s price follows its company’s value and profit, the market’s mood, and players buying and selling it. Each company pays part of its profit as dividends (its owner sets how much), and you get your part while you hold its shares, even while you’re away.${NET_API ? '' : ' Open the game at brickncoin.com to see them.'}</p>`;
+  const privRows = priv.length ? `<div class="st-sub">Not public: offers only</div>` + priv.map(x => `<button type="button" class="st-row ${x.key === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${esc(x.key)}">${iconImg('house', 36)}
+      <span class="nm"><b>${esc(x.co)}</b><small>by ${esc(x.owner)} · Lv ${x.level} · ${presenceTxt(x.pres)}</small></span>
+      <span class="px2"><b>${money(x.value, false)}</b><small>${money(x.profit)}/min</small></span></button>`).join('') : '';
+  if (PV) return { sig, title: 'Invest', html: tabs + intro + `<div class="st-wrap"><div class="st-list">${list.map(x => pubRowHTML(x, mine)).join('')}${privRows}</div><div class="st-detail">
+      <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(PV.co)}</h2><span class="muted">one of <b>${esc(PV.owner)}</b>’s companies · not public · ${presenceTxt(PV.pres)}</span></div></div>
+      <div class="stat-grid">${pubStat('Worth', money(PV.value, false))}${pubStat('Profit', money(PV.profit) + '/min')}${pubStat('Level', PV.level)}</div>
+      <p class="muted" style="font-size:12px;margin:4px 0 8px">What its owner’s game said at its last sync. It isn’t public, so there are no shares to buy: you can offer for the whole company.</p>
+      ${NET.token ? offerCard(PV) : '<p class="muted" style="font-size:13px">Log in (Menu → Online) to make an offer.</p>'}</div></div>` };
   if (!L) return { sig, title: 'Invest', html: tabs + intro + lockCard('bars', 'No player companies yet', `When a player takes their company public, it shows up here. ${mainCo().level >= PUB_LEVEL ? 'Yours could be the first: see Your company.' : `From Level ${PUB_LEVEL} yours could be the first.`}`) };   // v0.31
-  const rows = list.map(x => `<button type="button" class="st-row ${x.ticker === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${x.ticker}">${iconImg('house', 36)}
-      <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>by ${esc(x.owner)} · ${x.ticker} · ${presenceTxt(x.pres)}</small></span>
-      <span class="px2"><b data-live="pubp:${x.ticker}"></b><small data-live="pubimp:${x.ticker}" data-base=""></small></span></button>`).join('');
+  const rows = list.map(x => pubRowHTML(x, mine)).join('') + privRows;
   const t = L.ticker, buy = buyAmts(H.cash).map(v => `<button class="btn small" type="button" data-act="pubbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')
     + '<button class="btn small" type="button" data-act="pubbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="pubbuy" data-v="all" title="As many as you can buy">All</button>';   // v0.33
   const sell = [[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="pubsell" data-v="${v}">${l}</button>`).join('');
@@ -351,6 +357,11 @@ function pubPlayersView(tabs) {
       ${NET.token ? offerCard(L) : ''}`}
       <p class="muted" style="font-size:12px">Dividends you’ve had from players’ companies: ${money(H.pubDivIn || 0, false)}.</p></div></div>` };
 }
+function pubRowHTML(x, mine) {
+  return `<button type="button" class="st-row ${x.ticker === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${x.ticker}">${iconImg('house', 36)}
+      <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>by ${esc(x.owner)} · ${x.ticker} · ${presenceTxt(x.pres)}</small></span>
+      <span class="px2"><b data-live="pubp:${x.ticker}"></b><small data-live="pubimp:${x.ticker}" data-base=""></small></span></button>`;
+}
 // a slider with its value next to it: it keeps its place while the numbers round it change
 const slide = (k, label, live, min, max, step, v) => `<label class="sld"><span>${label}</span><b data-live="${live}"></b><input type="range" data-slide="${k}" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}"></label>`;
 function fltPick() { const now = Math.round((1 - ownFrac()) * 100); return UI.flt == null ? now : UI.flt; }
@@ -371,7 +382,7 @@ function pubMineView(tabs) {
       : !ok ? `Going public needs a company value of ${money(LEVELS[PUB_LEVEL].nw, false)} (above): HQ and storage count half there, and research doesn’t.`
       : !NET_API ? 'Open the game at brickncoin.com to go public.' : !NET.token ? 'Log in (Menu → Online) to go public: the server keeps the share register.' : '';
     const steps = PUB_STEPS.map(x => `<button type="button" data-act="ipof" data-v="${x}">${Math.round(x * 100)}%</button>`).join('');
-    return { sig: `mine|ipo|${S.company}|${other ? 1 : 0}|${ok}|${NET.token ? 1 : 0}|${conf}`, title: 'Invest', html: tabs + `
+    return { sig: `mine|ipo|${S.company}|${other ? 1 : 0}|${ok}|${NET.token ? 1 : 0}|${conf}|${offersFor().map(o => o.id + canSellFor(o)).join()}`, title: 'Invest', html: tabs + offersCard() + `
       <p class="m-sub">Going public sells part of ${esc(S.company)} to investors in new shares. The money goes into the company to grow with. You keep more than half, so you keep running it.</p>
       <section class="card"><h3>Go public</h3>
         <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Investors value it at', '', 'ipoval')}</div>
@@ -388,7 +399,7 @@ function pubMineView(tabs) {
   }
   const L = pubMineL(), out = 1 - ownFrac(), t = S.pub.ticker, held = L.held || 0, now = nowMs(), rq = reclaimQuote(), lk = !!S.pub.locked;   // v0.33
   const wait = (S.pub.issuet || 0) + ISSUE_WAIT - now, dwait = (S.pub.divt || 0) + DIV_WAIT - now, offer = S.pub.tn > 0 && S.pub.tt > now, twait = (S.pub.tt || 0) - now, o = UI.tnd || (UI.tnd = { p: 10, q: 100 });
-  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, title: 'Invest', html: tabs + offersCard() + `
+  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, title: 'Invest', html: tabs + offersCard() + `
     <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(S.company)}</h2><span class="muted">public as <b>${t}</b> since ${new Date(S.pub.listed).toLocaleDateString()}</span></div>
       <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="mypx"></b><br><span class="muted" style="font-size:12px">a share</span></div></div>
     <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Market value', '', 'mycap')}${pubStat('Market vs company', '', 'myprem')}${pubStat('Profit trend', '', 'mytrend')}

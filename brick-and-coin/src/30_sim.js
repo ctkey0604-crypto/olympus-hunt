@@ -57,7 +57,7 @@ function upgradeCost(l) { return Math.round(buildCost(l.b) * UPGRADE_MULT[l.lv -
 function researchCost(p) { return RESEARCH[tierOf(p)]; }
 function hqUpgradeCost() { return hqQuote(1).cost; }
 function whUpgradeCost() { return WH_COST[S.whLv]; }
-function upkeepPerMin(l) { return UPKEEP[tierOf(l.b)] * l.lv; }
+function upkeepPerMin(l) { return UPKEEP[tierOf(l.b)] * l.lv * shopUpkeep(); }   // v0.35: less with a maintenance crew
 function consumersOf(p) { const out = []; for (const id of PIDS) if (PRODUCTS[id].rec[p]) out.push(id); return out; }
 function lotUnlocked(i) { return ZONE_LEVEL[Math.floor(i / 12)] <= S.level; }
 function marketDepth(p) { const P = PRODUCTS[p]; return 60 * (60 / P.sec) * P.out * MARKET_SIZE[S.level]; }
@@ -89,6 +89,7 @@ function sellGoods(p, q, auto, ownQ = 0) {   // ownQ (v0.21): how many of them y
   let left = q, rev = 0;
   while (left > 0) { const c = Math.min(left, chunk); rev += c * price(p); M.sat += c; left -= c; }
   if (ownQ > 0) { const b = qualBonus(p); if (b > 0) rev *= 1 + b * Math.min(1, ownQ / q); }
+  rev *= shopSell();   // v0.35: the Business shop's sales team
   crowdNote(p, q, 0);
   S.cash += rev; S.stats.sales += rev; addProfit(rev);
   return rev;
@@ -260,7 +261,7 @@ function keepBuffer(p) {
 
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
-function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p) * lvSpeed(c); }   // v0.21 speciality, v0.22 mastery, v0.23 Level 10 and landmarks
+function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p) * lvSpeed(c) * shopSpeed(c); }   // (v0.35: and the Business shop's automation)   // v0.21 speciality, v0.22 mastery, v0.23 Level 10 and landmarks
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
   const eff = efficiency() * boostMult() * offlineRate;
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
@@ -391,6 +392,12 @@ function upgradeHQ(n = 1) {
 }
 function upgradeWH() { if (S.whLv >= WH_COST.length) return 'Storage is maxed'; const c = whUpgradeCost(); if (S.cash < c) return 'Not enough cash'; S.cash -= c; S.whLv++; S.spent.wh = (S.spent.wh || 0) + c; return ''; }
 function manualSell(p, q) { q = Math.min(q, Math.floor(S.inv[p] || 0)); if (q <= 0) return 'Nothing to sell'; sellStock(p, q); return ''; }
+function maxBuy(p) {   // v0.35: as many as storage and cash allow
+  let hi = Math.floor(whMax() - whUsed()); if (!(hi > 0)) return 0;
+  if (quoteBuy(p, hi) <= S.cash) return hi;
+  let lo = 0; while (hi - lo > 1) { const m = Math.floor((lo + hi) / 2); if (quoteBuy(p, m) <= S.cash) lo = m; else hi = m; }
+  return lo;
+}
 function manualBuy(p, q) {
   if (whUsed() + q > whMax()) return 'Storage full';
   const est = quoteBuy(p, q); if (S.cash < est) return 'Not enough cash';
@@ -414,7 +421,7 @@ function townValue() {
 // putting money into them pushed the next level further away.
 function researchSpent() { let v = 0; for (const p in S.unlocked) if (p !== S.start && PRODUCTS[p]) v += researchCost(p); return v; }
 // v0.18: money from investors doesn't count (selling most of a company would open the next level on the spot); what's made with it does
-function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0) + (S.spent.mgr || 0); }   // v0.23: and what's gone into landmarks counts in full, like research (v0.29: and hiring managers)   // v0.19: nor does your own money put in (and what you've taken out still counts)
+function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5 + researchSpent() - (S.pub ? Math.max(0, S.pub.raised || 0) : 0) - (S.put || 0) + putBuilt() + (S.spent.lm || 0) + (S.spent.mgr || 0) + (S.spent.shop || 0); }   // v0.23: and what's gone into landmarks counts in full, like research (v0.29: and hiring managers)   // v0.19: nor does your own money put in (and what you've taken out still counts)
 // v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
 // company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
 function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }

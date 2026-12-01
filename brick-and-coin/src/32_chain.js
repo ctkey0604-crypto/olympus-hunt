@@ -27,7 +27,7 @@ const SPECS = {
 const SPEC_SPEED = 1.25, SPEC_MARKUP = 1.05, SPEC_RENT = 1.3, SPEC_LEVEL = 3, SPEC_CHANGE = .05;   // a change after the first: 5% of what the company's worth
 
 function bulkMult(p, c = S) { const k = BULK_LEVEL[Math.min(c.level, BULK_LEVEL.length - 1)]; return 1 + (BULK[tierOf(p)] - 1) * k * lmBulk(); }   // v0.23: the Railway and the Grand Station
-function factoryMarkup(c = S) { return c.spec === 'trade' ? SPEC_MARKUP : FACTORY_MARKUP; }
+function factoryMarkup(c = S) { const m = c.spec === 'trade' ? SPEC_MARKUP : FACTORY_MARKUP, k = shopLv(c, 'supply'); return k ? Math.min(m, 1 + SHOP.supply.lv[k - 1]) : m; }   // v0.35: the Business shop's bulk buyer
 function specSpeed(p, c = S) { return c.spec && c.spec === PRODUCTS[p].branch ? SPEC_SPEED : 1; }
 function specRent(c = S) { return c.spec === 'property' ? SPEC_RENT : 1; }
 function canSpec(c, k) {

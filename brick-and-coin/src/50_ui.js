@@ -442,7 +442,7 @@ const MODAL = {
   },
   market() {
     const f = UI.mktFilter, list = PIDS.filter(p => f === 'all' || S.unlocked[p] || (S.inv[p] || 0) > 0);
-    const sig = `mkt|${f}|${list.join()}|${JSON.stringify(S.flow)}`;
+    const mq = mktQ(), ql = mq === 'max' ? 'max' : qty(mq), sig = `mkt|${f}|${list.join()}|${JSON.stringify(S.flow)}|${mq}`;   // v0.35: how many at a time
     const rows = list.map(p => {
       const P = PRODUCTS[p], own = S.unlocked[p];
       return `<div class="mrow"><div class="good">${iconImg(p, 36)}<div><b>${P.name}</b><small>LV ${P.ring} · ${BRANCH[P.branch].name}<span data-live="crowd:${p}"></span></small></div></div>
@@ -451,13 +451,14 @@ const MODAL = {
         <span class="trend"><svg width="90" height="24" viewBox="0 0 90 24" aria-hidden="true"><path data-live="spark:${p}" fill="none" stroke="#ebc152" stroke-width="1.5"/></svg></span>
         <span class="have" data-live="inv:${p}"></span>
         <span class="flow">${own ? flowSeg(p) : '<span class="muted" style="font-size:12px">not unlocked</span>'}</span>
-        <span class="acts"><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="10">Sell 10</button><button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="all">Sell all</button><button class="btn small" type="button" data-act="buy" data-p="${p}" data-q="10">Buy 10</button></span></div>`;
+        <span class="acts">${mq === 'max' ? '' : `<button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="${mq}">Sell ${ql}</button>`}<button class="btn ghost small" type="button" data-act="sell" data-p="${p}" data-q="all">Sell all</button><button class="btn small" type="button" data-act="buy" data-p="${p}" data-q="${mq}">Buy ${ql}</button></span></div>`;
     }).join('');
     return { sig, title: 'Market', html: `
       <p class="m-sub">Prices move with the news, the same for every player. Dumping a big pile, or many players selling (“players”), pushes a price down for a few minutes. Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; your factories pay ${Math.round((factoryMarkup() - 1) * 100)}% more for their materials.</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
         <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
+      <div class="pickrow"><span class="lab">At a time</span><div class="seg wrap" role="group" aria-label="How many to buy or sell at a time">${MKT_QS.map(v => `<button type="button" data-act="mktq" data-v="${v}" aria-pressed="${String(v) === String(mq)}">${v === 'max' ? 'Max' : qty(v)}</button>`).join('')}</div></div>
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
   stocks() {
@@ -644,6 +645,9 @@ function renderSoundBtn() {
 }
 
 /* ---------- shared by both menus: How to Play and settings ---------- */
+// v0.35: how many the Market's Buy and Sell buttons move (Max: as many as your storage and cash allow)
+const MKT_QS = [1, 10, 50, 100, 500, 1000, 5000, 'max'];
+function mktQ() { const v = mainCo().mktQ; return MKT_QS.includes(v) ? v : 10; }
 const HELP = [
   { art: () => bigArt(buildingPreview('wood', 2)), t: 'Build', p: [
     'Tap an <b>empty lot</b> in town and pick a building.',
@@ -663,7 +667,7 @@ const HELP = [
     `<b>Market Row</b> at ${money(LEVELS[2].nw, false)}, <b>Industrial Park</b> at ${money(LEVELS[3].nw, false)}, <b>Gold Hill</b> at ${money(LEVELS[4].nw, false)}.`,
     'Follow the <b>goals</b> for cash rewards: they point you to each new thing as it opens, show how far a level has got, and say what you’re saving for.'] },
   { art: () => icoArt('bars'), t: 'Markets', p: [
-    'Sell a lot of one thing and its <b>price drops</b>, so spread out. Booms and slumps in the news move prices too.',
+    'Sell a lot of one thing and its <b>price drops</b>, so spread out. Booms and slumps in the news move prices too. Pick how many the Market’s <b>Buy</b> and <b>Sell</b> move at a time, up to <b>Max</b> (all your storage and cash allow).',
     'Your <b>profit</b> counts goods made into storage at their normal price, so holding them back for a better price isn’t a loss.',
     '<b>Invest</b> (S) in Millbrook’s companies (dividends of 4% to 7% an hour), the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
     'The stock market and the news are <b>the same for every player</b>, live.'] },
@@ -671,7 +675,8 @@ const HELP = [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
     'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
-    'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
+    'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.',
+    'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
     'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
@@ -691,7 +696,7 @@ const HELP = [
     'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Your company: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
     'Buy <b>other players’ shares</b> in Invest → Players: they’re <b>new shares</b>, so your money goes to that company. The owner always keeps 51%; you can own up to <b>10%</b> of a company, all players together 20%. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
-    '<b>Buy a whole company:</b> offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
+    '<b>Buy a whole company:</b> any of a player’s companies, public or not (Invest → Players), paid by your wallet or your public company. Offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
     'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',

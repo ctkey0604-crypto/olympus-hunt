@@ -282,6 +282,23 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   check(rr[6] === 0 && rr[4] === 0 && rr[7] === 0, `Rae left: offline at once, last played just now (${JSON.stringify(rr.slice(4))})`);
   check(bd.online >= 1 && bd.away >= 1, `the counts: ${bd.online} playing, ${bd.away} away`);
 
+  // v0.35: an offer for a company that isn't public. Uma's game sends her two companies; Vic offers for the private one
+  const Um = (await call('/register', { name: 'Uma_' + tag, password: 'secret1' })).d, Vi = (await call('/register', { name: 'Vic_' + tag, password: 'secret1' })).d;
+  await call('/sync', { company: 'Uma Main', nw: 5e5, level: 4, flow: {}, list: [['cuma1', 'Uma Main', 4, 4e5, 50, 0, 0], ['cuma2', 'Uma Side', 2, 1e5, 10, 0, 0], ['bad id!', 'x', 1, 1, 1, 0, 0]] }, Um.token);
+  check((await call('/offer', { seller: 'Uma_' + tag, cid: 'cuma2', prem: .2, value: 50 }, Vi.token)).d.value === 1e5, 'v0.35: an offer at a stale value is refused, with the value now');
+  check((await call('/offer', { seller: 'Uma_' + tag, cid: 'nope', prem: .2, value: 1e5 }, Vi.token)).status === 404, 'a company she doesn’t have is refused');
+  check((await call('/offer', { seller: 'Vic_' + tag, cid: 'cuma2', prem: .2, value: 1e5 }, Vi.token)).status === 400, 'nobody can offer for their own company');
+  const vo = await call('/offer', { seller: 'Uma_' + tag, cid: 'cuma2', prem: .2, value: 1e5 }, Vi.token);
+  check(vo.status === 200 && vo.d.amount === 120000, `Vic offers 20% over Uma Side’s $100k: $${vo.d.amount}`);
+  const us = await call('/sync', { company: 'Uma Main', nw: 5e5, level: 4, flow: {} }, Um.token), uo = (us.d.offers || []).find(x => x.id === vo.d.id);
+  check(uo && uo.role === 'seller' && uo.cid === 'cuma2' && uo.ticker === '' && uo.company === 'Uma Side', `Uma’s game hears about it, and which company (${JSON.stringify(uo)})`);
+  const ua = await call('/offer/answer', { id: vo.d.id, accept: true, co: '{"company":"Uma Side","lots":[]}' }, Um.token);
+  check(ua.status === 200 && ua.d.gets === 120000, `Uma accepts: all $${ua.d.gets} is hers (no shareholders)`);
+  const vs = (await call('/sync', { company: 'Vic Vans', nw: 9e5, level: 4, flow: {} }, Vi.token)).d.offers.find(x => x.id === vo.d.id);
+  check(vs && vs.status === 'sold' && /Uma Side/.test(vs.co || ''), 'Vic’s game gets the company');
+  await call('/sync', { company: 'Uma Main', nw: 5e5, level: 4, flow: {}, list: [['cuma1', 'Uma Main', 4, 4e5, 50, 0, 0]] }, Um.token);
+  check((await call('/offer', { seller: 'Uma_' + tag, cid: 'cuma1', prem: .2, value: 4e5 }, Vi.token)).status === 400, 'and nobody can buy a player’s only company');
+
   // log out
   check((await call('/save', { clear: true }, A.token)).status === 200, 'starting over twice is fine');
   check((await call('/save', null, A.token)).d.save === null, 'her save is gone from the server');

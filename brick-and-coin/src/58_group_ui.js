@@ -37,8 +37,8 @@ Object.assign(MODAL, {
     if (!UI.gtab) UI.gtab = multi ? 'cos' : 'new';
     if (!multi && UI.gtab === 'lines') UI.gtab = 'cos';
     const sel = l[UI.gsel] && UI.gsel != null ? UI.gsel : l.indexOf(S); UI.gsel = sel;
-    const tabs = `<div class="seg gtabs" role="tablist" aria-label="Your companies">${[['cos', `Companies${multi ? ' · ' + l.length : ''}`], ...(multi ? [['lines', `Supply lines${lines().length ? ' · ' + lines().length : ''}`]] : []), ['new', 'New company']].map(([k, t]) => `<button type="button" role="tab" data-act="gtab" data-v="${k}" aria-pressed="${UI.gtab === k}">${t}</button>`).join('')}</div>`;
-    const body = UI.gtab === 'lines' ? grpLinesTab() : UI.gtab === 'new' ? grpNewTab() : grpCosTab(sel);
+    const tabs = `<div class="seg gtabs" role="tablist" aria-label="Your companies">${[['cos', `Companies${multi ? ' · ' + l.length : ''}`], ...(multi ? [['lines', `Supply lines${lines().length ? ' · ' + lines().length : ''}`]] : []), ['shop', 'Shop'], ['new', 'New company']].map(([k, t]) => `<button type="button" role="tab" data-act="gtab" data-v="${k}" aria-pressed="${UI.gtab === k}">${t}</button>`).join('')}</div>`;
+    const body = UI.gtab === 'lines' ? grpLinesTab() : UI.gtab === 'new' ? grpNewTab() : UI.gtab === 'shop' ? grpShopTab() : grpCosTab(sel);   // v0.35: the Business shop
     return { sig: `grp|${UI.gtab}|${body.sig}`, title: 'Your companies', html: tabs + body.html };
   },
 });

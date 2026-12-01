@@ -297,6 +297,10 @@ function act(el) {
     case 'ofrcancel': if (UI.confirm !== 'ofrx') { UI.confirm = 'ofrx'; break; } UI.confirm = ''; pubAct(offerCancel(), 'sell'); return;
     case 'ofryes': { const k = 'ofry' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; pubAct(offerAnswer(+el.dataset.k, true).then(m => { if (running) afterSwitch(); return m; }), 'ipo'); return; }
     case 'ofrno': pubAct(offerAnswer(+el.dataset.k, false), 'sell'); return;
+    case 'ofrby': UI.ofrBy = el.dataset.v; break;   // v0.35: who pays for an offer
+    case 'shopbuy': { const k = el.dataset.v; err = shopBuy(S, k); if (!err) { toast(`${SHOP[k].name} for ${S.company}: level ${shopLv(S, k)}`, 'good'); sfx('coins'); } break; }   // v0.35: the Business shop
+    case 'shopall': { const k = el.dataset.v, q = shopAllQuote(k); err = shopBuyAll(k); if (!err) { toast(`${SHOP[k].name}: ${q.n} compan${q.n === 1 ? 'y' : 'ies'} upgraded for ${money(q.cost, false)}`, 'good'); sfx('coins'); } break; }
+    case 'mktq': mainCo().mktQ = el.dataset.v === 'max' ? 'max' : +el.dataset.v; break;   // v0.35: how many the Market's Buy and Sell move
     case 'pubsell': pubAct(pubTrade(UI.pubSel, 'sell', +el.dataset.v), 'sell'); return;
     case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
     // v0.34: this copy was behind another tab or device (the "Saved somewhere else" page): load the newer one, or keep this one
@@ -349,8 +353,8 @@ function act(el) {
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }
     case 'unlock': err = unlock(p); if (!err) toast(`${PRODUCTS[p].name} unlocked`, 'good'); break;
     case 'webnode': UI.webSel = p; break;
-    case 'sell': err = manualSell(p, el.dataset.q === 'all' ? Infinity : +el.dataset.q); break;
-    case 'buy': err = manualBuy(p, +el.dataset.q); break;
+    case 'sell': err = manualSell(p, el.dataset.q === 'all' || el.dataset.q === 'max' ? Infinity : +el.dataset.q); break;
+    case 'buy': { const q = el.dataset.q === 'max' ? maxBuy(p) : +el.dataset.q; err = q > 0 ? manualBuy(p, q) : whUsed() >= whMax() ? 'Storage full' : 'Not enough cash'; if (!err && el.dataset.q === 'max') toast(`Bought ${qty(q)} ${PRODUCTS[p].name}`, 'good'); break; }   // v0.35: Max
     case 'mktf': UI.mktFilter = el.dataset.v; break;
     case 'stsel': UI.stockSel = el.dataset.t; if (isPhone()) $('#modal .sheet').scrollTop = 0; break;
     case 'sttf': UI.stockTF = el.dataset.v; break;
