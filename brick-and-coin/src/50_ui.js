@@ -80,6 +80,8 @@ const LIVE = {
     return { text: c + (held ? ' · holding for a better price' : ''), cls: held ? 'gold' : m < 0 ? 'red' : 'olive' };
   },
   aprice: t => money(S.assets[t].p),
+  acap: t => { const a = asset(t); return a.shares ? money(a.shares * S.assets[t].p, false) : '—'; },   // v0.33: what the company is worth
+  aprof: t => { const a = asset(t); return a.shares && a.yld ? money(a.shares * S.assets[t].p * a.yld / ASSET_PAYOUT) + '/min' : '—'; },
   achg(arg) { const [t, w] = arg.split('|'); const A = S.assets[t]; const c = w === '4h' ? changeOf(A.h60, 239) : w === '10m' ? changeOf(A.h10, 59) : changeOf(A.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   hq: t => { const h = S.hold[t]; return h && h.q > 0 ? (h.q < 1 ? h.q.toFixed(4) : qty(h.q)) : '0'; },
   hval: t => { const h = S.hold[t]; return money(h ? h.q * S.assets[t].p : 0); },
@@ -487,14 +489,14 @@ const MODAL = {
           </div></div>` };
     }
     const t = UI.stockSel, a = asset(t), tf = UI.stockTF;
-    const sig = `stk|${t}|${tf}`;
+    const sig = `stk|${t}|${tf}|${cashBand(S.cash)}`;   // v0.33: the buy buttons follow your cash
     const list = ASSETS.map(x => `<button type="button" class="st-row ${x.t === t ? 'sel' : ''}" data-act="stsel" data-t="${x.t}">${iconImg(x.icon, 36)}
       <span class="nm"><b>${x.name}</b><small>${x.owner ? 'by ' + x.owner : x.kind} · ${x.t}</small></span>
       <span class="px2"><b data-live="aprice:${x.t}"></b><small data-live="achg:${x.t}|1h" data-base=""></small></span></button>`).join('');
     const sub = a.owner ? `by <b>${a.owner}</b> · ${a.kind}` : a.kind;
     const fee = Math.round(feeOf(t) * 1000) / 10;
     return { sig, title: 'Invest', html: tabs + `
-      <p class="m-sub">Invest your spare cash in other players' companies, the index fund or PixCoin. Prices move every second, the same for everyone in Millbrook. Most companies pay dividends while you hold them.</p>
+      <p class="m-sub">Millbrook’s other companies, the index fund and PixCoin. Prices move every second, the same for everyone in Millbrook. Most companies pay part of their profit as dividends while you hold them, 4% to 7% of what you hold an hour. Players’ companies are under Players.</p>
       <div class="st-wrap"><div style="display:flex;flex-direction:column;gap:12px">
         <div class="st-list">${list}</div>
         <section class="card"><h3>Your portfolio <b class="gold" data-live="pval"></b></h3><div class="kv">
@@ -505,14 +507,17 @@ const MODAL = {
           <div style="display:flex;justify-content:flex-end"><div class="seg" role="group" aria-label="Chart range">${['10m', '1h', '4h'].map(v => `<button type="button" data-act="sttf" data-v="${v}" aria-pressed="${tf === v}">${v}</button>`).join('')}</div></div>
           <canvas id="stChart" class="st-chart" role="img" aria-label="${a.name} price chart"></canvas>
           <div class="stat-grid">
+            ${a.shares ? `<div class="stat"><span>Company value</span><b data-live="acap:${t}"></b></div>
+            <div class="stat"><span>Profit</span><b data-live="aprof:${t}">${a.yld ? '' : 'all reinvested'}</b></div>
+            <div class="stat"><span>Pays out</span><b>${a.yld ? Math.round(ASSET_PAYOUT * 100) + '% of profit' : 'nothing: it grows'}</b></div>` : ''}
             <div class="stat"><span>Risk</span><b class="${a.risk === 'Low' ? 'olive' : a.risk === 'Medium' ? 'gold' : 'red'}">${a.risk}</b></div>
-            <div class="stat"><span>Dividend</span><b>${a.yld ? (a.yld * 60 * 100).toFixed(1) + '% per hour' : 'None'}</b></div>
+            <div class="stat"><span>Dividend</span><b>${a.yld ? (a.yld * 60 * 100).toFixed(1) + '% an hour' : 'None'}</b></div>
             <div class="stat"><span>You own</span><b data-live="hq:${t}"></b></div>
             <div class="stat"><span>Worth</span><b data-live="hval:${t}"></b></div>
             <div class="stat"><span>Profit / loss</span><b data-live="hpl:${t}" data-base=""></b></div></div>
           <section class="card"><h3>Trade <span class="muted">cash <b data-live="cash"></b> · ${fee}% fee</span></h3>
-            <div class="trade"><span class="muted" style="font-size:13px">Buy</span>${[100, 1000, 10000].map(v => `<button class="btn small" type="button" data-act="stbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')}
-              <button class="btn small" type="button" data-act="stbuy" data-v="half">Half my cash</button></div>
+            <div class="trade"><span class="muted" style="font-size:13px">Buy</span>${buyAmts(S.cash).map(v => `<button class="btn small" type="button" data-act="stbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')}
+              <button class="btn small" type="button" data-act="stbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="stbuy" data-v="all">All</button></div>
             <div class="trade"><span class="muted" style="font-size:13px">Sell</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="stsell" data-v="${v}">${l}</button>`).join('')}</div></section>
           <p class="muted" style="font-size:13px">${a.about || `A company run by ${a.owner}. Its price follows the whole market, the ${a.sector === 'tech' ? 'tech' : a.sector} business and its own news.`}</p></div></div>` };
   },
@@ -658,12 +663,12 @@ const HELP = [
   { art: () => icoArt('bars'), t: 'Markets', p: [
     'Sell a lot of one thing and its <b>price drops</b>, so spread out. Booms and slumps in the news move prices too.',
     'Your <b>profit</b> counts goods made into storage at their normal price, so holding them back for a better price isn’t a loss.',
-    '<b>Invest</b> (S) in shares, the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
+    '<b>Invest</b> (S) in Millbrook’s companies (dividends of 4% to 7% an hour), the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
-    'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
+    'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You pay once, from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
@@ -680,9 +685,10 @@ const HELP = [
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>.',
     '<b>Investors set the price</b>: 10% under what it’s worth, and the bank keeps 5%. You pick the <b>ticker</b> and the <b>dividend</b>: how much of the profit you pay out.',
-    'What you sold belongs to the shareholders, with their share of the profit. You keep more than half, so you always run it. The leaderboard counts <b>your part</b>, and investors’ money doesn’t count toward the next level.'] },
+    'What you sold belongs to the shareholders, with their share of the profit. You keep more than half, so you always run it. The leaderboard counts <b>your part</b>, and investors’ money doesn’t count toward the next level.',
+    'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Your company: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
-    'Buy <b>other players’ shares</b> in Invest → Players, up to <b>25%</b> of a company each. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
+    'Buy <b>other players’ shares</b> in Invest → Players: they’re <b>new shares</b>, so your money goes to that company. The owner always keeps 51%; you can own up to <b>10%</b> of a company, all players together 20%. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
     '<b>Buy a whole company:</b> offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
     'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [

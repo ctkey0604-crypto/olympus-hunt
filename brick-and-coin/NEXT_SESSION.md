@@ -103,6 +103,37 @@ odd": selling 90% raised about 6x a company's worth from thin air, and the riche
   build it reads hugely negative for 10+ minutes (−$1.7M on a $1M/min town). Worth feeding it `profitMade()` too, but it moves
   share prices: check with him.
 
+**Done in v0.33 (1 Dec): fairer shares, fairer companies** (the owner: the stock system "isn't very well balanced", the
+made-up companies feel "unfinished and unbalanced compared to real players", and making companies is "just a race as to who
+can make the most of them and hire a director". He said to push v0.33 without asking.)
+- Measured first (live market, 1 Dec): a player's shares earned 35-240% an hour (dividends + the value the owner's retained
+  profit adds), the made-up stocks 1-2.4%. Buyers got rich on owners' work, and the money they paid went to nobody.
+- Players buy **new shares** from the company (server `trade()` buy branch, `buyRoom()`; game `buyRoomOf()`): what they pay goes
+  to it, as listings column `inflow`, paid to the owner's game at its next sync (`d.inflow` in `pubTake`, not profit) and
+  added to the listing's book at once. Sells still go to Millbrook's investors. Limits, counted after the new shares: the
+  owner keeps 51% (`PUB_MAX`), one player 10% (`STAKE_MAX`, was 25%), all players 20% (`PLAYERS_MAX`). Bigger stakes from
+  before stay. A two-account pump (buy new, sell to investors) is bounded by the 49% cap: at most a 49% IPO at market price.
+- **Take back control** (`/api/reclaim`, `reclaimQuote()`/`pubReclaim()`): a company sold past 49% under the old rules buys
+  investors' shares back at raised / shares outside, until the owner has 51%, once; then listings column `locked` = 1 and it
+  sells no new shares (float issue and players' buys refused). Market rows carry it at index 22.
+- Made-up stocks (`ASSETS`): dividends 4%/h (index), 5%/h (low risk), 7%/h (medium); NOVA and PixCoin none. Prices untouched
+  (shared world). The Stocks screen shows company value (shares x price), profit (dividends / `ASSET_PAYOUT` 0.4), payout.
+- Buy buttons grow with cash (`buyAmts()`: the three biggest round amounts you can pay) plus Half and All, on both screens.
+- Companies: managers take a salary (`MGR_PAY`: 5/10/20% of profit, from `mgrSecond()`, kept in `c.mgr.paid`); one Director
+  at a time (`canHire`); slots by level (`GRP_SLOT_LV`: 2nd L3, 3rd L5, 4th L6, 5th L8; was L3, L4, $10M, $50M). A $100k company
+  after 3 game hours: ★★ $3.3M -> $2.0M, ★★★ $50M -> $31M (salary alone isn't a big nerf; the one-Director rule and the slots
+  end the race). Tried and dropped: acting every 30 s (made ★★ stronger: $14.5M), saving 3 min not 10 ($22M).
+- Tests: server_check.js (new: inflow, 51%, 20%, 10%; old tests moved to the new rules), managers_check.js (salary, one
+  Director, slots), companies/playtest adjusted. Take back control was checked against a local server with the listing edited
+  to an old 90% sale (the script isn't in the repo). Note: server_check.js run again and again against the same local
+  database pushes Alice off the top-25 leaderboard (its test players pile up): use a fresh `--persist-to`.
+- Live database, by hand, 1 Dec (with the owner's say-so): Theowner's save was restored (a stale tab saved an old copy over
+  it at 8:06 AM CST); ICNS was set to 51% owned (`own` 502,895 of 986,069, `raised` lowered by the $4.58M it would have cost,
+  `issuet` set to year 2100 to stop new sales until v0.33's lock existed: after the deploy it's set back and `locked` = 1).
+  The $4.58M wasn't taken from Theowner's cash (it needs his game closed): ask the owner if he wants it.
+- Not done: the server still takes any save over a newer one (a stale tab can do it again). Fix: refuse a save older than
+  the one stored, or ask the game to reload first. Ask before changing the server.
+
 **Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
 costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then
 the same for buyouts.

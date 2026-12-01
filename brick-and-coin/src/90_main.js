@@ -244,7 +244,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -290,7 +290,8 @@ function act(el) {
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} ${P ? 'sent to ' + P.company : 'moved to your own money'}`, 'good'); break; }
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet()) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
-    case 'pubbuy': pubAct(pubTrade(UI.pubSel, 'buy', +el.dataset.v), 'buy'); return;
+    case 'pubbuy': { const v = el.dataset.v, H = mainCo(); pubAct(pubTrade(UI.pubSel, 'buy', v === 'all' ? H.cash : v === 'half' ? H.cash / 2 : +v), 'buy'); return; }   // v0.33: half, all
+    case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(), 'float'); return;   // v0.33
     // v0.30: offers for a whole company
     case 'ofrmake': if (UI.confirm !== 'ofr') { UI.confirm = 'ofr'; break; } UI.confirm = ''; pubAct(offerMake(UI.pubSel), 'buy'); return;
     case 'ofrcancel': if (UI.confirm !== 'ofrx') { UI.confirm = 'ofrx'; break; } UI.confirm = ''; pubAct(offerCancel(), 'sell'); return;
@@ -348,7 +349,7 @@ function act(el) {
     case 'stsel': UI.stockSel = el.dataset.t; if (isPhone()) $('#modal .sheet').scrollTop = 0; break;
     case 'sttf': UI.stockTF = el.dataset.v; break;
     case 'pubtf': UI.pubTF = el.dataset.v; break;   // v0.12: a player company's chart range
-    case 'stbuy': err = buyAsset(UI.stockSel, el.dataset.v === 'half' ? S.cash / 2 : +el.dataset.v); break;
+    case 'stbuy': err = buyAsset(UI.stockSel, el.dataset.v === 'half' ? S.cash / 2 : el.dataset.v === 'all' ? S.cash : +el.dataset.v); break;   // v0.33: all
     case 'stsell': err = sellAsset(UI.stockSel, +el.dataset.v); break;
     case 'pbuy': err = buyProp(+el.dataset.k); if (!err) toast('Property bought. Rent starts now.', 'good'); break;
     case 'psell': { const k = +el.dataset.k; if (UI.confirm === 'psell' + k) { err = sellProp(k); UI.confirm = ''; if (!err) toast('Property sold', 'good'); } else UI.confirm = 'psell' + k; break; }

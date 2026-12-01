@@ -329,7 +329,7 @@ let URL;
       const side = hex(getComputedStyle(document.querySelector('#side [data-act=build]')).backgroundColor);
       UI.investTab = 'stocks'; openModal('stocks');
       requestAnimationFrame(() => {
-        const win = hex(getComputedStyle(document.querySelector('#mBody [data-act=stbuy][data-v="10000"]')).backgroundColor);
+        const win = hex(getComputedStyle(document.querySelector('#mBody [data-act=stbuy][data-v="100"]')).backgroundColor);   // v0.33: with $50 the smallest, $100, is all it shows
         closeModal(); selectLot(-1); S.cash = cash; done({ side, win, grey });
       });
     });
@@ -590,7 +590,7 @@ let URL;
     const note = mastNote; mastNote = () => {};   // v0.22: mastery would speed up whichever run went first: this checks the manager alone
     try { const here = run(6, 'grow', true, 0), away = run(6, 'grow', false, 0), hired = run(6, 'home', false, 2); goCo(ROOT); return [here, away, hired]; } finally { mastNote = note; } });
   check(speed[0] > 0 && Math.abs(speed[1] / speed[0] - 1) < .03, `a company you’re not in runs at full speed (${Math.round(speed[1] / speed[0] * 100)}% of being in it)`);
-  check(Math.abs(speed[2] / speed[1] - 1) < .03, `a hired manager sending its profit home takes no cut (${Math.round(speed[2] / speed[1] * 100)}% of it arrives)`);
+  check(Math.abs(speed[2] / speed[1] - .9) < .03, `a hired ★★ manager sending its profit home keeps its 10% salary (v0.33: ${Math.round(speed[2] / speed[1] * 100)}% of it arrives)`);
   const kept = await page.evaluate(() => { goCo(allCos()[1]); const was = serialize(); adopt(JSON.parse(was)); return { here: S.company, first: ROOT.company, n: allCos().length, top: JSON.parse(was).company, same: Math.abs(netWorth() - (adopt(JSON.parse(was)), netWorth())) < .01 }; });
   check(kept.here === 'Second Co' && kept.first === 'First Co' && kept.top === 'First Co' && kept.n === 2 && kept.same, 'a save keeps both, with the first one on top');
   await page.evaluate(() => { running = true; });

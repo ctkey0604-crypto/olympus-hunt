@@ -89,7 +89,7 @@ async function netSync(withSave) {
   if (!NET.token || NET.busy || !S) return;
   NET.busy = true; const t0 = Date.now();
   const flow = NET.flow, div = NET.div; NET.flow = {}; NET.div = 0;
-  const body = { ...netBody(), flow, div };
+  const body = { ...netBody(), flow, div, inflow: true };   // v0.33: this game collects the money players pay for its new shares
   if (withSave) body.save = serialize();
   try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); } }
   catch (e) {

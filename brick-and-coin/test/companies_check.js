@@ -11,7 +11,8 @@ const page = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html
 (async () => { const b = await chromium.launch(); const errs = [];
   const p = await b.newPage({ viewport: { width: 1280, height: 900 } }); p.on('pageerror', e => errs.push(e.message));
   await p.goto(require('url').pathToFileURL(path.resolve(page)).href + '?nosplash'); await p.waitForSelector('#start .title');
-  const r = await p.evaluate(() => { const o = {}; WT = 1e6; worldReset(); newGame('Hartley Works', 'wood'); S.tut = TUT_DONE; S.goal = GOALS.length; S.pubTut = 1; S.grpTut = 2; S.chainTut = 1; S.ordTut = 1; S.level = 4; S.cash = 9e6;
+  const r = await p.evaluate(() => { const o = {}; WT = 1e6; worldReset(); newGame('Hartley Works', 'wood'); S.tut = TUT_DONE; S.goal = GOALS.length; S.pubTut = 1; S.grpTut = 2; S.chainTut = 1; S.ordTut = 1; S.level = 5; S.cash = 9e6;   // (v0.33: a third company takes Level 5)
+   
     o.found = foundCo('Timber Co', 'wood', 2e6, 'me', 3); const [A, T] = allCos(); o.newStar = mgrStar(T);
     const nw0 = netWorth(), lv = () => allCos().map(c => withCo(c, levelValue));
     const lv0 = lv(); o.m1 = moveMoney(A, T, 1e6); o.m2 = moveMoney(T, 'wallet', 5e5); o.m3 = moveMoney('wallet', A, 2e5);

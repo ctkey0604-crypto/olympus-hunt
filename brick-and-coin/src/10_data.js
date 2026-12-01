@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.31';
+const VERSION = 'v0.33';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -626,7 +626,9 @@ const PUB_LEVEL = 3;
 // raised about 6x a company's worth in cash), investors set the price (10% under what it's worth), and the money comes at once.
 // One player can own at most 25% of another player's company, and players can offer to buy a whole public company.
 const PUB_SHARES = 100000, PUB_MAX = 0.49, PUB_PREMIUM = 15, PUB_PREM_CAP = 0.25;
-const STAKE_MAX = 0.25;                                  // the most of a company one player can hold
+const STAKE_MAX = 0.10;                                  // the most of a company one player can hold (v0.30: 25%; v0.33: 10%)
+const PLAYERS_MAX = 0.20;                                // v0.33: the most of a company all players together can hold
+// v0.33: players buy NEW shares from the company (the money goes to it), only while the owner keeps 51%. Bigger stakes from before stay.
 const OFFER_PREM = [0.1, 1], OFFER_FOR = 24 * 3600e3;    // an offer for a whole company: 10% to 100% over its market value, open for a day
 const PROF_AVG = 600;   // seconds: "steady profit" is profit averaged over about 10 minutes (it values companies)
 // v0.11: investors weigh the profit trend too: steady profit against its average over the last hour. A company whose profit
@@ -707,15 +709,19 @@ const PLOT_WHERE = k => PLOTS[k].y > HILL.y ? 'on Gold Hill' : PLOTS[k].x < 0 ? 
 
 /* ---------------------------------------------------------------- stock market */
 // vol = company-specific volatility per hour; jump = chance per second of a sudden move; yld = dividend per minute (fraction of price)
+// v0.33: real dividends (they paid 1-2.4% an hour, against 20-40% for players' companies): the index fund 4% an hour, low risk 5%,
+// medium 7%; the growth stock and PixCoin none. Each company pays out ASSET_PAYOUT of its profit, so its profit is shown as
+// dividends ÷ that. Prices are untouched (they come from the shared world).
+const ASSET_PAYOUT = 0.4;
 const ASSETS = [
-  { t:'MB10', name:'Millbrook 10 Index', owner:null, kind:'Index fund', risk:'Low', icon:'index', p0:100, yld:0.0002, index:true,
+  { t:'MB10', name:'Millbrook 10 Index', owner:null, kind:'Index fund', risk:'Low', icon:'index', p0:100, yld:0.04 / 60, index:true,
     about:'Holds every listed company, weighted by size. Moves with the whole market: slow, steady, usually up over time.' },
-  { t:'TSW',  name:'Titan Steel Works', owner:'SteelQueen', kind:'Stock', risk:'Medium', icon:'steel', sector:'metal', p0:64, shares:3.0e6, beta:1.2, gamma:.8, vol:.025, jump:1/9000, jsize:.035, yld:.0003 },
-  { t:'FORG', name:'Forgeline Tools', owner:'TycoonTom', kind:'Stock', risk:'Medium', icon:'tools', sector:'metal', p0:88, shares:1.5e6, beta:1.3, gamma:.8, vol:.03, jump:1/8000, jsize:.04, yld:.00025 },
-  { t:'CRMB', name:'Crumb & Co.', owner:'BreadBaron', kind:'Stock', risk:'Low', icon:'bread', sector:'food', p0:38, shares:2.5e6, beta:.6, gamma:.7, vol:.015, jump:1/12000, jsize:.03, yld:.0004 },
-  { t:'RDLN', name:'Redline Paper', owner:'PaperPam', kind:'Stock', risk:'Medium', icon:'paper', sector:'wood', p0:27, shares:3.0e6, beta:.9, gamma:.7, vol:.028, jump:1/9000, jsize:.035, yld:.00035 },
-  { t:'SITW', name:'Sitwell Furniture', owner:'ChairMan', kind:'Stock', risk:'Medium', icon:'sofa', sector:'wood', p0:52, shares:2.0e6, beta:1.0, gamma:.8, vol:.022, jump:1/10000, jsize:.035, yld:.0003 },
-  { t:'GLDN', name:'Golden Grain Co.', owner:'GrainGary', kind:'Stock', risk:'Low', icon:'wheat', sector:'food', p0:45, shares:2.0e6, beta:.7, gamma:.8, vol:.018, jump:1/12000, jsize:.03, yld:.0004 },
+  { t:'TSW',  name:'Titan Steel Works', owner:'SteelQueen', kind:'Stock', risk:'Medium', icon:'steel', sector:'metal', p0:64, shares:3.0e6, beta:1.2, gamma:.8, vol:.025, jump:1/9000, jsize:.035, yld:.07 / 60 },
+  { t:'FORG', name:'Forgeline Tools', owner:'TycoonTom', kind:'Stock', risk:'Medium', icon:'tools', sector:'metal', p0:88, shares:1.5e6, beta:1.3, gamma:.8, vol:.03, jump:1/8000, jsize:.04, yld:.07 / 60 },
+  { t:'CRMB', name:'Crumb & Co.', owner:'BreadBaron', kind:'Stock', risk:'Low', icon:'bread', sector:'food', p0:38, shares:2.5e6, beta:.6, gamma:.7, vol:.015, jump:1/12000, jsize:.03, yld:.05 / 60 },
+  { t:'RDLN', name:'Redline Paper', owner:'PaperPam', kind:'Stock', risk:'Medium', icon:'paper', sector:'wood', p0:27, shares:3.0e6, beta:.9, gamma:.7, vol:.028, jump:1/9000, jsize:.035, yld:.07 / 60 },
+  { t:'SITW', name:'Sitwell Furniture', owner:'ChairMan', kind:'Stock', risk:'Medium', icon:'sofa', sector:'wood', p0:52, shares:2.0e6, beta:1.0, gamma:.8, vol:.022, jump:1/10000, jsize:.035, yld:.07 / 60 },
+  { t:'GLDN', name:'Golden Grain Co.', owner:'GrainGary', kind:'Stock', risk:'Low', icon:'wheat', sector:'food', p0:45, shares:2.0e6, beta:.7, gamma:.8, vol:.018, jump:1/12000, jsize:.03, yld:.05 / 60 },
   { t:'NOVA', name:'Nova Robotics', owner:'RoboRita', kind:'Growth stock', risk:'High', icon:'robot', sector:'tech', p0:140, shares:2.0e6, beta:1.8, gamma:1, vol:.07, jump:1/2400, jsize:.06, yld:0 },
   { t:'PXC',  name:'PixCoin', owner:null, kind:'Crypto', risk:'Extreme', icon:'pxc', p0:8400, crypto:true, yld:0,
     about:'A cryptocurrency. No company and no dividends behind it, just what people will pay. Huge swings both ways, sudden crashes and hype runs.' },
@@ -808,6 +814,15 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.33', title: 'Fairer shares, fairer companies', items: [
+    '<b>Managers take a salary:</b> while one runs a company it takes a share of that company’s profit: ★ Assistant 5%, ★★ Manager 10%, ★★★ Director 20%. A Director played about as well as you, for one payment, so the best way to play was five companies with a Director each.',
+    '<b>One ★★★ Director at a time.</b> If you have more than one already, they stay.',
+    '<b>More companies come with levels:</b> a second at Level 3, a third at Level 5, a fourth at Level 6 and a fifth at Level 8. Companies you have stay yours.',
+    '<b>Your money goes to the company:</b> buying a player’s shares now buys <b>new shares</b> from their company, so what you pay goes into it. Before, players bought from Millbrook’s investors and the money went nowhere, while they shared in the owner’s work.',
+    '<b>Smaller stakes:</b> one player can own at most <b>10%</b> of a company (it was 25%), all players together 20%, and the owner always keeps 51%. Bigger stakes bought before are kept, but can’t grow.',
+    '<b>Take back control:</b> a company that sold more than 49% under the old rules can buy its investors’ shares back <b>at what they paid</b>, until its owner has 51% again (Invest → Your company). Once only: after that it can’t sell new shares.',
+    '<b>Millbrook’s companies are real companies:</b> each stock shows the company’s value, its profit and how much of it it pays out, and their dividends are <b>4% to 7% an hour</b> (they were 1% to 2.4%). The growth stock and PixCoin still pay none.',
+    '<b>Bigger buy buttons:</b> the amounts grow with your cash, with Half and All, for Millbrook’s companies and players’ shares alike.'] },
   { v: 'v0.31', title: 'Polish', items: [
     '<b>Goals that keep up:</b> orders, a speciality, a second company and supply lines now come up as soon as they open (Levels 2 and 3), not after Gold Hill. A goal you’d rather leave steps aside after 20 minutes, and it never holds up the level goals.',
     '<b>Levels say what counts:</b> level goals, and the bar at the top on a phone, show how far you’ve got in the money levels use: what your company is worth plus all you’ve put into your HQ, storage, research and landmarks. That’s more than your net worth.',

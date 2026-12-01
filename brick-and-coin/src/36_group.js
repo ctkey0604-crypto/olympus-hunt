@@ -18,7 +18,11 @@
      profit are part of its own, they pay its shareholders their part, and their money goes to it and comes from it.
    ========================================================================== */
 const GRP_MAX = 5, GRP_LEVEL = 3, GRP_MIN = 25000;          // the most companies, the level it takes to found one, and the least to put in
-const GRP_WORTH = [0, 0, 0, 1e7, 5e7];                       // your net worth for a 4th and a 5th (a 3rd takes Level 4)
+// v0.33: each company more takes a level (your best company's): a 2nd at Level 3, a 3rd at 5, a 4th at 6, a 5th at 8. Until v0.33 a
+// 3rd came at Level 4 and a 4th and 5th at $10M and $50M of net worth, so the race was to found five and put a Director in each.
+// Companies you have are never taken away.
+const GRP_SLOT_LV = [0, 1, GRP_LEVEL, 5, 6, 8];
+const GRP_NTH = ['', 'first', 'second', 'third', 'fourth', 'fifth'];
 const MGR_EVERY = 10;   // how often a manager acts (seconds)
 const MGR_ORDERS = { grow: 'Grow it', home: 'Send profit home' };   // what a hired manager does (v0.28 had 'hold' for no manager: saves keep it)
 // v0.29: what each star costs (a share of the company's worth, at least min) and does
@@ -26,6 +30,10 @@ const MGR_STARS = [null,
   { name: 'Assistant', share: .02, min: 5000,   does: 'Upgrades, and builds what the company already makes' },
   { name: 'Manager',   share: .10, min: 25000,  does: 'Also researches new products and buys property' },
   { name: 'Director',  share: .30, min: 250000, does: 'Also saves up for the best buys and swaps out weak buildings' }];
+// v0.33: and each takes a salary, a share of its company's profit while it runs it (while you're in another company). A Director
+// played about as well as the best player, for one payment, so five companies with a Director each grew on their own. And only
+// one Director at a time: more than one from before stay, but no new one until there's none.
+const MGR_PAY = [0, .05, .10, .20];
 const MGR_PLAN = 10, MGR_WAIT = 60;   // a Director saves up to 10 minutes of profit for a better buy, and never waits more than 60 turns (10 min)
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
@@ -107,10 +115,10 @@ function moveMoney(from, to, amt) {
 }
 
 /* ---------- founding and closing ---------- */
-function coSlots() { let n = topLevel() >= 4 ? 3 : topLevel() >= GRP_LEVEL ? 2 : 1; const w = netWorth(); for (let k = 3; k < GRP_WORTH.length; k++) if (topLevel() >= 4 && w >= GRP_WORTH[k]) n = k + 1; return Math.min(GRP_MAX, n); }
+function coSlots() { let n = 1; for (let k = 2; k <= GRP_MAX; k++) if (topLevel() >= GRP_SLOT_LV[k]) n = k; return n; }   // v0.33: by level
 function nextSlotWhy() {
   const n = allCos().length; if (n < coSlots()) return '';
-  return n >= GRP_MAX ? `You have ${GRP_MAX} companies, the most there can be.` : n === 1 ? `Reach Level ${GRP_LEVEL} to found a second company.` : n === 2 ? 'Reach Level 4 for a third.' : `Be worth ${money(GRP_WORTH[n], false)} for another.`;
+  return n >= GRP_MAX ? `You have ${GRP_MAX} companies, the most there can be.` : n === 1 ? `Reach Level ${GRP_LEVEL} to found a second company.` : `Reach Level ${GRP_SLOT_LV[n + 1]} for a ${GRP_NTH[n + 1]}.`;
 }
 function foundBy(by) { return S.pub && by !== 'me' ? 'co' : 'me'; }   // a public company founds with its own money and owns it, or you do with yours
 function foundMoney(by) { return foundBy(by) === 'co' ? Math.max(0, S.cash) : wallet() + (allYours(S) ? Math.max(0, S.cash) : 0); }   // yours, and what the company you're in has if it's all yours
@@ -158,10 +166,12 @@ function goCo(c) {
 // v0.19: is this a tick a managed company's buildings work in? A manager at 90% sits out one tick in ten. (Slower ticks came out
 // slower than they said: a batch that ends partway through a tick loses the rest of it.)
 function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 - 1e-9; m.a = clamp(go ? a - 1 : a, 0, 1); return go; }
-// each second (from coStep, S is the managed company): every 10 s, its order. v0.29: no cut of the profit any more
+// each second (from coStep, S is the managed company): every 10 s, its salary (v0.33) and its order
 function mgrSecond() {
   const m = mgrOf(S), k = mgrStar(S); if (!k) return;   // no manager: it runs as you left it
   m.t = (m.t || 0) + 1; if (m.t < MGR_EVERY || AWAY_RATE < 1) return; m.t = 0;   // left idle, managers keep things running but don't spend
+  const pay = MGR_PAY[k] * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making
+  if (pay > 0) { S.cash -= pay; addProfit(-pay); m.paid = (m.paid || 0) + pay; }
   if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
   else if (m.order !== 'home') mgrGrow(k);
 }
@@ -172,6 +182,8 @@ function canHire(c, k) {
   if (!c || !allCos().includes(c)) return 'No such company';
   if (!(k >= 1 && k < MGR_STARS.length)) return 'No such manager';
   if (k <= mgrStar(c)) return `${c.company} already has a ${'★'.repeat(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}`;
+  const dir = k === 3 && allCos().find(x => x !== c && mgrStar(x) === 3);   // v0.33: one Director at a time
+  if (dir) return `${dir.company} has your ★★★ Director: you can have one at a time`;
   if (c.cash < mgrPrice(c, k)) return `Not enough cash in ${c.company} for a ${MGR_STARS[k].name} yet: move money in, or let it grow`;
   return '';
 }

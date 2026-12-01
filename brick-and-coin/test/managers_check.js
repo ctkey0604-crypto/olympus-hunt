@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Brick & Coin v0.29 managers: hired once, with the company's own cash, in stars (★ Assistant, ★★ Manager, ★★★ Director).
    The price is a share of what the company is worth (at least $5k / $25k / $250k); promoting pays the difference; letting one
-   go refunds nothing; there's no cut of the profit. Hiring never opens a level or sets one back. Each star does more, and a
+   go refunds nothing. v0.33: each takes a salary (5% / 10% / 20% of the company's profit while it runs it), one Director at a time, and each company more takes a level. Hiring never opens a level or sets one back. Each star does more, and a
    company grows faster for it. A manager only acts while you're in another company. Old managers become ★★, free. The
    hiring card works by tapping on a sideways phone.
 
@@ -59,14 +59,20 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); for (const k in C
   ok(grow[2].made > 1, 'a ★★ Manager researches new products');
   ok(grow[1].worth < grow[2].worth && grow[2].worth < grow[3].worth, 'each star grows it more');
   ok(grow[3].worth > 2 * grow[2].worth, `a ★★★ Director, saving up for the best buys, does far better than a ★★ (${(grow[3].worth / grow[2].worth).toFixed(1)}×)`);
-  ok([1, 2, 3].every(k => grow[k].paid === 0), 'no cut of the profit');
+  ok([1, 2, 3].every(k => grow[k].paid > 0), `v0.33: each takes its salary from the profit ($${[1, 2, 3].map(k => Math.round(grow[k].paid / 1e3) + 'k').join(', ')} in 3 hours)`);
+  const rules = await p.evaluate(() => { const o = {}; fresh(); S.cash = 1e8;
+    o.slots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(L => { S.level = L; return coSlots(); }).join('');
+    S.level = 6; o.f = foundCo('B Co', 'wood', 1e6, 'me', 1) + foundCo('C Co', 'ore', 1e6, 'me', 1); const [A, B, C] = allCos(); goCo(A);
+    o.d1 = hireMgr(B, 3); o.d2 = hireMgr(C, 3); o.m2 = hireMgr(C, 2); o.why = (S.level = 6, nextSlotWhy()); return o; });
+  ok(rules.slots === '1122344555', `v0.33: a 2nd company at Level 3, a 3rd at 5, a 4th at 6, a 5th at 8 (${rules.slots})`);
+  ok(rules.f === '' && rules.d1 === '' && /one at a time/.test(rules.d2) && rules.m2 === '', `v0.33: one ★★★ Director at a time (${rules.d2})`);
 
   const here = await p.evaluate(() => { fresh(); S.level = 3; S.cash = 2e5; foundCo('Second', 'wheat', 1e5, 'me', 1); const T = allCos()[1]; T.mgr = { star: 3, order: 'grow', paid: 0, t: 0 }; goCo(T);   // you're in it
     const was = S === T; for (let t = 0; t < 2 * 300; t++) step(.2); return { was, built: T.lots.filter(l => l && l.b !== 'hq').length }; });
   ok(here.was && here.built === 0, 'while you’re in a company, its manager leaves it to you');
 
   console.log('Old saves');
-  const old = await p.evaluate(() => { fresh(); S.level = 4; S.cash = 5e6; foundCo('Birch Co', 'wood', 1e5, 'me', 1); foundCo('Coal Co', 'ore', 1e5, 'me', 1); goCo(ROOT);
+  const old = await p.evaluate(() => { fresh(); S.level = 5; S.cash = 5e6; foundCo('Birch Co', 'wood', 1e5, 'me', 1); foundCo('Coal Co', 'ore', 1e5, 'me', 1); goCo(ROOT);   // (v0.33: a third takes Level 5)
     const o = JSON.parse(serialize()); o.grp.cos[0].mgr = { tr: 2, order: 'grow', paid: 9, t: 3 }; o.grp.cos[1].mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }; o.mgr = { tr: 1, order: 'home', paid: 0, t: 0 };
     adopt(o); const l = allCos(); return l.map(c => mgrStar(c) + ':' + c.mgr.order).join(' '); });
   ok(old === '2:home 2:grow 0:grow', `a manager from before stays, as a ★★, free; none stays none (${old})`);
