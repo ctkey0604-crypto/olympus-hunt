@@ -43,6 +43,24 @@ hours: none $0.1M, ★ $0.35M, ★★ $3.3M, ★★★ $50M). The old grow manag
 reached Gold Hill goods); the Director's saving up (`MGR_PLAN`) fixes that. §3 below describes v0.28. Still to do: buyouts
 (§3b) and the rough edges in §5 (plus: a newly founded company's "opens for business" banner covers the cash in the top bar).
 
+**Done in v0.30 (30 Nov): going public made realistic, and offers between players** (he found going public "unrealistic and
+odd": selling 90% raised about 6x a company's worth from thin air, and the richest player bought up every listing).
+- IPO: at most 49% (`PUB_MAX`, game and server), investors set the price (10% under fair value, bank 5%; the game no longer
+  sends `m`), all the money at once (`ipoPay`; `S.ipoHeld` from v0.24-v0.29 sales still drips out). A company sold past 49%
+  before keeps it: buyback only. One simple Go public screen.
+- One player holds at most 25% of a company (`STAKE_MAX`, checked in the server's `/api/shares`).
+- Landmarks: a public company pays up to its fair share (`lmShare`: its family's part of all your companies' value; all of
+  it if it's everything you own). Tracked per stage in `lm[id].by`.
+- Offers (`56_offers.js`, server `offerMake/Cancel/Answer/Done`, table `offers`): 10-100% over market value, open a day,
+  money set aside by the buyer's game, owner says yes/no (never hostile: owners keep 51%+), not your only company or one that
+  owns others. On a yes the seller's game sends the company alone (`offerPack` strips `OFFER_KEEP`), the listing dies at the
+  offer price per share (holders paid at sync), the buyer's game picks it up at sync and acks (`/offer/done`). Selling your
+  first company promotes the next one (`coLeave`). Checks: `offers_check.js` (game), `server_check.js` and `online_check.js`
+  (against `wrangler dev`; on Windows keep `--persist-to` short or SQLite can't open its file).
+- Leaderboard: every row is player name, then "Company and N more · best LV" (players column `cos`, sent with each sync and
+  save as `cos`; a game from before counts as 1). The header says what net worth counts.
+- Still to do: buying simulated companies (§3b.1); hostile takeovers stay off by design.
+
 **Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
 costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then
 the same for buyouts.
