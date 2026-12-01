@@ -34,10 +34,10 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); newGame('Hartley 
     offersTake([{ ...sold, id: 9 }]); const sub = allCos().find(c => c.company === 'Eve Eggs'); o.ownedBy = !!sub && parentOf(sub) === ROOT; ROOT.pub = null;
     // the seller: Hartley Works (public, its first company) is sold; the game only hears at sync
     fresh(); foundCo('Two Co', 'wheat', 1e5, 'me', 1); ROOT.pub = { ticker: 'HW', total: 1e5, own: 7e4 }; ROOT.lm = { clock: { st: 1 } }; ROOT.goal = 5; ROOT.pubHold = { ZZ: { q: 3, cost: 1, p: 1 } }; grp().wallet = 100;
-    o.onlyOk = canSell(ROOT) === ''; const two = allCos()[1];
+    o.onlyOk = canSell(ROOT) === ''; const two = allCos()[1], tc = two.cash;
     offersTake([{ id: 11, role: 'seller', status: 'sold', ticker: 'HW', gets: 3e5, company: 'Hartley Works', buyer: 'Finn', amount: 4.3e5 }]);
     offersTake([{ id: 11, role: 'seller', status: 'sold', ticker: 'HW', gets: 3e5, company: 'Hartley Works', buyer: 'Finn', amount: 4.3e5 }]);
-    o.handed = ROOT === two && S === two && allCos().length === 1 && wallet() === 300100 && lmStage('clock') === 1 && ROOT.goal === 5 && !!ROOT.pubHold.ZZ;
+    o.handed = ROOT === two && S === two && allCos().length === 1 && Math.round(two.cash - tc) === 3e5 && wallet() === 100 && lmStage('clock') === 1 && ROOT.goal === 5 && !!ROOT.pubHold.ZZ;
     o.saveOk = (() => { const s = JSON.parse(serialize()); return s.company === 'Two Co' && !!s.grp && s.grp.cos.length === 0; })();
     // you can't sell your only company, or one that owns others
     fresh(); ROOT.pub = { ticker: 'HW', total: 1e5, own: 7e4 }; o.only = canSell(ROOT);
@@ -49,7 +49,7 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); newGame('Hartley 
   ok(r.arrived, 'a bought company arrives once, all yours');
   ok(r.refund, 'a refused offer’s money goes back to what paid it, once');
   ok(r.ownedBy, 'a public company that buys one owns it');
-  ok(r.onlyOk && r.handed, 'a sale heard at sync hands the company over and pays you once; your next company takes over your goals, wallet, landmarks and shares');
+  ok(r.onlyOk && r.handed, 'a sale heard at sync hands the company over and pays you once, into your next company (v0.38: no wallet), which takes over your goals, landmarks and shares');
   ok(r.saveOk, 'and the save is the next company now');
   ok(/another one/.test(r.only) && /owns other companies/.test(r.owns), 'you can’t sell your only company, or one that owns others');
 

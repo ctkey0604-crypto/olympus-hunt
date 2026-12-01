@@ -33,7 +33,7 @@ const page = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html
   ok(/different/.test(r.same) && r.empty === 'moved', 'a move needs two places; asking for more than there is moves what there is');
   ok(/public/.test(r.pubOut) && /public/.test(r.pubIn), 'a public company’s money doesn’t move to or from your wallet');
   ok(r.subToParent === '' && r.parentToSub === '' && /belongs to/.test(r.subToWallet) && /belongs to/.test(r.subToOther), 'a company a public one owns moves money only with its owner');
-  ok(r.labels[0] === 'Send profit to you' && /Send profit to Hartley/.test(r.labels[1]) && r.labels[2] === 'grow', `orders read plainly (${r.labels.join(' | ')})`);
+  ok(/^Send profit to /.test(r.labels[0]) && /Send profit to Hartley/.test(r.labels[1]) && r.labels[2] === 'grow', `orders read plainly (${r.labels.join(' | ')})`);
   await p.waitForTimeout(800);
   await p.evaluate(() => { for (const t of document.querySelectorAll('#toasts > *')) t.remove(); mainCo().grpHow = 0; UI.gtab = 'cos'; UI.gsel = 1; openModal('group'); });
   await p.waitForTimeout(400); await p.screenshot({ path: path.join(out, 'mgmt-laptop-0.png') });

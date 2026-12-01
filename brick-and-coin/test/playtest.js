@@ -586,7 +586,7 @@ let URL;
   const speed = await page.evaluate(() => {   // v0.34: a company you're not in runs as fast as its manager (v0.28-v0.33: full speed)
     const c = S; const run = (min, order, inIt, star) => { goCo(inIt ? c : ROOT); c.mgr = { star, order, paid: 0, t: 0 }; ROOT.mast = {}; WT = 1e6; worldReset(); for (const k in CROWD_OWN) delete CROWD_OWN[k];
       withCo(c, () => { S.level = 3; S.hqLv = 4; S.inv = {}; S.flow = { ore: 'sell' }; S.lots = S.lots.map(l => l && l.b === 'hq' ? l : null); let n = 0; for (let i = 0; i < LOTS && n < 10; i++) if (lotUnlocked(i) && !S.lots[i]) { S.lots[i] = { b: 'ore', lv: 3, prog: 0, running: false, stall: '', autoBuy: false, spent: 250 }; n++; } for (const q of PIDS) Object.assign(S.market[q], { sat: 0, bp: 0, hold: false }); S.prof.fill(0); });
-      const x = c.cash, w = wallet(); for (let k = 0; k < min * 300; k++) step(.2); return (c.cash - x + wallet() - w) / min; };   // what it made, kept or sent home
+      const mine = () => wallet() + (ROOT.put || 0), x = c.cash, w = mine(); for (let k = 0; k < min * 300; k++) step(.2); return (c.cash - x + mine() - w) / min; };   // what it made, kept or sent home (v0.38: to the home company)
     const note = mastNote; mastNote = () => {};   // v0.22: mastery would speed up whichever run went first: this checks the manager alone
     try { const here = run(6, 'grow', true, 0), away = run(6, 'grow', false, 0), hired = run(6, 'home', false, 2); goCo(ROOT); return [here, away, hired]; } finally { mastNote = note; } });
   check(speed[0] > 0 && Math.abs(speed[1] / speed[0] - .5) < .03, `v0.34: a company you’re not in, with no manager, runs at half speed (${Math.round(speed[1] / speed[0] * 100)}% of being in it)`);
@@ -597,7 +597,7 @@ let URL;
   await page.click('#cobar [data-act=gogo][data-i="0"]'); await page.waitForFunction(() => S.company === 'First Co');
   await page.keyboard.press('2'); await page.waitForFunction(() => S.company === 'Second Co');
   check(true, 'the bar and the number keys switch companies');
-  const shut = await page.evaluate(() => { const c = S, v = closeValue(c), w = wallet(), worth = coWorth(); const e = closeCo(c); return { e, got: wallet() - w, v, worth, n: allCos().length, here: S.company, root: closeCo(ROOT) }; });
+  const shut = await page.evaluate(() => { const c = S, v = closeValue(c), mine = () => wallet() + (ROOT.put || 0), w = mine(), worth = coWorth(); const e = closeCo(c); return { e, got: mine() - w, v, worth, n: allCos().length, here: S.company, root: closeCo(ROOT) }; });
   check(shut.e === '' && Math.abs(shut.got - shut.v) < .01 && shut.got <= shut.worth + .01 && shut.n === 1 && shut.here === 'First Co' && shut.root !== '', 'closing one pays no more than it’s worth, and the first can’t be closed');
   await ctx.close();
   }

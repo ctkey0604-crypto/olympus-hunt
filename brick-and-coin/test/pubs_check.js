@@ -1,0 +1,76 @@
+#!/usr/bin/env node
+/* Brick & Coin v0.38: any of your companies can go public (more of them with levels), including one another company owns,
+   from Invest → Your companies; and Go private. Plays the game against a local server, like online_check.js:
+
+     npx wrangler dev -c <a config without "services", with "vars": { "DEV_LOGIN": "1", "DEV_FAST": "1" }> --persist-to <fresh dir>
+     node brick-and-coin/test/pubs_check.js [http://127.0.0.1:8787]
+
+   Screenshots go to test/out/ (pubs_*.png). */
+const { chromium } = require('playwright'); const path = require('path');
+const BASE = process.argv[2] || 'http://127.0.0.1:8787', OUT = path.join(__dirname, 'out'); require('fs').mkdirSync(OUT, { recursive: true });
+let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') + m); if (!c) fails++; };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function until(page, fn, ms = 20000) { const t = Date.now(); while (Date.now() - t < ms) { if (await page.evaluate(fn)) return true; await sleep(300); } return false; }
+(async () => {
+  const b = await chromium.launch(), errs = [], tag = Math.random().toString(36).slice(2, 6);
+  const page = await b.newPage({ viewport: { width: 1280, height: 800 } }); page.on('pageerror', e => errs.push(e.message));
+  await page.goto(BASE + '/?nosplash'); await page.waitForSelector('#start .title');
+  await page.evaluate(async name => {
+    await netLogin(name, 'secret1', true);
+    newGame('Pia Works', 'wood'); Object.assign(S, { tut: TUT_DONE, goal: GOALS.length, pubTut: 1, grpTut: 2, chainTut: 1, ordTut: 1, grpHow: 1 });
+    S.level = 5; S.cash = 8e6; for (const q of ['wood', 'planks', 'chair', 'wheat', 'flour']) S.unlocked[q] = true; fillAll();
+    foundCo('Pia Two', 'wheat', 2e6, 'me', 3); begin(false); await netSync(true);
+  }, 'Pia_' + tag);
+
+  console.log('Invest → Your companies');
+  await page.evaluate(() => { openInvest(); UI.investTab = 'mine'; UI.modalSig = ''; renderModal(true); });
+  ok(await page.locator('#mBody .pubcos [data-act=pubco]').count() === 2, 'it lists every company you own');
+  await page.click('#mBody [data-act=ipo]'); await page.click('#mBody [data-act=ipo]');
+  ok(await until(page, () => !!ROOT.pub), 'Pia Works goes public (two taps)');
+  await page.click('#mBody [data-act=pubco][data-i="1"]'); await sleep(300);
+  ok(/can go public/.test(await page.textContent('#mBody .pubcos')) && /Pia Two/.test(await page.textContent('#mBody h3, #mBody .m-sub')), 'pick Pia Two: it can go public too (Level 5)');
+  await page.screenshot({ path: path.join(OUT, 'pubs_list.png') });
+  await page.click('#mBody [data-act=ipo]'); await page.click('#mBody [data-act=ipo]');
+  ok(await until(page, () => !!allCos()[1].pub && allCos()[1].pub.ticker !== ROOT.pub.ticker), 'Pia Two goes public as well, from the company you’re not in');
+  const two = await page.evaluate(() => ({ cash: allCos()[1].cash, here: S === ROOT }));
+  ok(two.here && two.cash > 2e6, `the money went into Pia Two ($${Math.round(two.cash)}), and you never left Pia Works`);
+
+  console.log('A company another company owns');
+  const sub = await page.evaluate(() => { const e = foundCo('Pia Mill', 'ore', 3e5, 'co', 1); const m = allCos()[2]; return { e, owned: parentOf(m) === ROOT, why: pubWhyNot(m) }; });
+  ok(sub.e === '' && sub.owned && /third public company takes Level 6/.test(sub.why), `Pia Works founds Pia Mill; a third public company waits for Level 6 (“${sub.why}”)`);
+  await page.evaluate(() => { S.level = 6; UI.pubCo = 2; UI.modalSig = ''; renderModal(true); });
+  await page.evaluate(() => { const m = allCos()[2]; withCo(m, () => { S.cash = 3e5; S.level = 3; }); });
+  const v0 = await page.evaluate(() => companyValue());
+  await page.evaluate(() => { UI.modalSig = ''; renderModal(true); });
+  await page.click('#mBody [data-act=ipo]'); await page.click('#mBody [data-act=ipo]');
+  ok(await until(page, () => !!allCos()[2].pub), 'Pia Mill goes public too, though Pia Works owns it');
+  const sv = await page.evaluate(v0 => { const m = allCos()[2]; return { v: companyValue(), v0, part: withCo(m, () => companyValue()) * withCo(m, ownFrac), move: canMoveMoney(m, ROOT), move2: canMoveMoney(ROOT, m) }; }, v0);
+  ok(sv.v > sv.v0 * .98, `Pia Works counts its part of Pia Mill ($${Math.round(sv.part)}): its value stays about where it was`);
+  ok(/public/.test(sv.move) && /public/.test(sv.move2), 'money doesn’t move between Pia Works and Pia Mill now Pia Mill is public');
+  await page.screenshot({ path: path.join(OUT, 'pubs_sub.png') });
+
+  console.log('Go private');
+  await page.evaluate(() => { UI.pubCo = 1; UI.modalSig = ''; renderModal(true); });
+  const c0 = await page.evaluate(() => allCos()[1].cash), t2 = await page.evaluate(() => allCos()[1].pub.ticker);
+  await page.locator('#mBody [data-act=pubpriv]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(OUT, 'pubs_private.png') });
+  await page.click('#mBody [data-act=pubpriv]'); await page.click('#mBody [data-act=pubpriv]');
+  ok(await until(page, () => !allCos()[1].pub), 'Pia Two goes private (two taps)');
+  const gp = await page.evaluate(c0 => ({ paid: c0 - allCos()[1].cash, at: allCos()[1].privAt > 0, why: pubWhyNot(allCos()[1]) }), c0);
+  ok(gp.paid > 0 && gp.at && /a day/.test(gp.why), `it paid $${Math.round(gp.paid)}, and waits a day to list again`);
+  await page.evaluate(() => { NET.lastSync = 0; return netSync(); });
+  const after = await page.evaluate(t2 => ({ pubs: pubCos().map(c => c.company).join(), gone: !NET.listings.some(L => L.ticker === t2) }), t2);
+  ok(after.pubs === 'Pia Works,Pia Mill', `after a sync the server agrees: ${after.pubs} public`);
+
+  console.log('A sideways phone');
+  const ph = await b.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); ph.on('pageerror', e => errs.push(e.message));
+  await ph.goto(BASE + '/?nosplash'); await ph.waitForSelector('#start .title');
+  const save = await page.evaluate(() => serialize());
+  await ph.evaluate(s => { running = false; adopt(JSON.parse(s)); begin(false); openInvest(); UI.investTab = 'mine'; UI.pubCo = 1; UI.modalSig = ''; renderModal(true); }, save);
+  await sleep(500); await ph.screenshot({ path: path.join(OUT, 'pubs_phone.png') });
+  const wide = await ph.evaluate(() => document.querySelector('#modal .sheet').scrollWidth <= document.querySelector('#modal .sheet').clientWidth + 1);
+  ok(wide, 'nothing runs off the side of a sideways phone');
+
+  ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
+  await b.close(); console.log(fails ? `\n${fails} FAILED` : '\nall passed'); process.exit(fails ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

@@ -378,17 +378,19 @@ function closeModal() { UI.modal = null; $('#modal').hidden = true; }
 // v0.27: someone typing in a box on this screen (a company name, a ticker, a save code): it isn't redrawn under them, which
 // lost the box's focus, and closed the keyboard on a phone, every time the money on the screen changed
 function typingIn(root) { const a = document.activeElement; return !!a && !!root && root.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|password|email|)$/.test(a.type))); }
+// v0.38: Invest → Your companies shows the company picked there, which needn't be the one you're in
+function modalLive() { if (UI.modal === 'stocks' && UI.investTab === 'mine') withCo(pubPick(), () => updateLive($('#mBody'))); else updateLive($('#mBody')); }
 function renderModal(force) {
   if (!UI.modal) return;
   const v = MODAL[UI.modal]();
-  if (!force && v.sig !== UI.modalSig && typingIn($('#mBody'))) { updateLive($('#mBody')); return; }
+  if (!force && v.sig !== UI.modalSig && typingIn($('#mBody'))) { modalLive(); return; }
   if (force || v.sig !== UI.modalSig) {
     const sh = $('#modal .sheet'), top = sh.scrollTop, box = $('#loadBox'), typed = box ? box.value : '';   // v0.04: a pasted save code survives the redraw
-    $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; updateLive($('#mBody')); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
+    $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
     if (typed && $('#loadBox')) $('#loadBox').value = typed;
     if (v.after) v.after();
   }
-  updateLive($('#mBody'));
+  modalLive();
   if (UI.modal === 'stocks') drawStockChart();
 }
 const WEBPOS = { wood: [-110, 72], wheat: [10, 72], ore: [130, 72], planks: [-135, 128], charcoal: [185, 128], flour: [10, 128],
@@ -463,7 +465,7 @@ const MODAL = {
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
   stocks() {
-    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['mine', 'Your company']]
+    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['mine', 'Your companies']]
       .map(([v, l]) => `<button type="button" data-act="itab" data-v="${v}" aria-pressed="${it === v}">${l}</button>`).join('')}</div>`;
     if (it === 'portfolio') return portfolioView(tabs);  // v0.09 (55_pub.js)
     if (it === 'players') return pubPlayersView(tabs);   // v0.08 (55_pub.js)
@@ -541,7 +543,7 @@ const MODAL = {
         <span class="nw">${money(x.nw, false)}</span><span class="lb-tag">${tag}</span></div>`;
     }).join('');
     const sub = !NET_API ? 'Real players only. This copy of the game was opened as a file: open it at brickncoin.com to see the other players.'
-      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · <b class="olive">${NET.online} playing now</b>${NET.away ? ` · ${NET.away} away` : ''}. Away: the game is open, but nobody has touched it for 5 minutes. Not played for ${INACTIVE_DAYS} days: inactive.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
+      : `Real players only, by <b>net worth</b>: your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · <b class="olive">${NET.online} playing now</b>${NET.away ? ` · ${NET.away} away` : ''}. Away: the game is open, but nobody has touched it for 5 minutes. Not played for ${INACTIVE_DAYS} days: inactive.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
     return { sig: `board|${show.map(({ x, k }) => k + x.name + (x.st || '') + (x.mins || '')).join()}|${NET.token ? 1 : 0}|${NET.players}|${NET.online}|${NET.away}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
   },
   menu() {   // v0.06: sections down the side
@@ -731,8 +733,8 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your part of each.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. Money that comes to you (a company sold or closed, profit sent home, your own dividends) goes into your <b>home company</b>: your first one that’s all yours. <b>Move money</b> from one company to another; money moved in doesn’t count toward a company’s levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.',
     'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
@@ -748,14 +750,14 @@ const HELP = [
     '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
-    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>.',
+    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your companies): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>. <b>Any</b> of your companies can go public, including one another company owns: the first at Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). <b>Go private</b> buys every share back at today’s price plus 10%.',
     '<b>Investors set the price</b>: 10% under what it’s worth, and the bank keeps 5%. You pick the <b>ticker</b> and the <b>dividend</b>: how much of the profit you pay out.',
     'What you sold belongs to the shareholders, with their share of the profit. You keep more than half, so you always run it. The leaderboard counts <b>your part</b>, and investors’ money doesn’t count toward the next level.',
-    'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Your company: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
+    'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Invest → Your companies: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
     'Buy <b>other players’ shares</b> in Invest → Players: they’re <b>new shares</b>, so your money goes to that company. The owner always keeps 51%; you can own up to <b>10%</b> of a company, all players together 20%. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
-    '<b>Buy a whole company:</b> any of a player’s companies, public or not (Invest → Players), paid by your wallet or your public company. Offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
-    'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
+    '<b>Buy a whole company:</b> any of a player’s companies, public or not (Invest → Players), paid by the company you’re in (or your home company) or by your public company. Offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
+    'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your companies: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
     'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.',

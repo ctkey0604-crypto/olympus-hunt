@@ -75,7 +75,7 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); for (const k in C
   const old = await p.evaluate(() => { fresh(); S.level = 5; S.cash = 5e6; foundCo('Birch Co', 'wood', 1e5, 'me', 1); foundCo('Coal Co', 'ore', 1e5, 'me', 1); goCo(ROOT);   // (v0.33: a third takes Level 5)
     const o = JSON.parse(serialize()); o.grp.cos[0].mgr = { tr: 2, order: 'grow', paid: 9, t: 3 }; o.grp.cos[1].mgr = { tr: 0, order: 'hold', paid: 0, t: 0 }; o.mgr = { tr: 1, order: 'home', paid: 0, t: 0 };
     adopt(o); const l = allCos(); return l.map(c => mgrStar(c) + ':' + c.mgr.order).join(' '); });
-  ok(old === '2:home 2:grow 0:grow', `a manager from before stays, as a ★★, free; none stays none (${old})`);
+  ok(old === '2:grow 2:grow 0:grow', `a manager from before stays, as a ★★, free; none stays none; your home company’s “send profit home” becomes grow (${old})`);
 
   console.log('Your companies on a sideways phone');
   const ph = await b.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); ph.on('pageerror', e => errs.push(e.message));

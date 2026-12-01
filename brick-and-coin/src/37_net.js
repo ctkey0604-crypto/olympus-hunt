@@ -20,7 +20,7 @@ const NET_API = /^https?:$/.test(location.protocol) ? '/api' : '';   // a page o
 const SYNC_EVERY = 60, SAVE_EVERY = 180, GUEST_EVERY = 120;            // seconds
 const NET = { name: null, token: null, crowd: {}, crowdWT: 0, online: 0, players: 0, board: [], flow: {},
   lastSync: 0, lastSave: 0, busy: false, down: 0, cloud: undefined, said: {},
-  listings: [], div: 0,   // v0.08: the public companies, and dividends this company has paid since the last sync
+  listings: [], div: 0, divs: {},   // v0.08: the public companies, and dividends this company has paid since the last sync
   away: 0, tab: (Math.random().toString(36).slice(2, 12) + '00000000').slice(0, 10), base: undefined, cloudAt: undefined, clash: null };   // v0.34
 let CROWD_OFF = false;   // true while working out time away (plain prices)
 
@@ -90,7 +90,8 @@ function netClashed(c) {
   if (running) { running = false; closeModal(); selectLot(-1); for (const t of document.querySelectorAll('#toasts > *')) t.remove(); showTitle('clash'); }   // (banners off: they'd cover it)
 }
 // v0.19: your net worth is everything you own; the value and profit are the public company's, if one of yours is (else your first)
-function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length }; }   // v0.30: how many companies, for the leaderboard
+function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length,
+  pubs: pubCos().map(c => withCo(c, () => ({ ticker: c.pub.ticker, company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 }))) }; }   // v0.38: every public company   // v0.30: how many companies, for the leaderboard
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
 function netSaveNow(leaving, force) {
   if (!NET.token || !S || !NET_API || (NET.clash && !force)) return Promise.resolve(false);   // v0.34: a copy that's behind doesn't save
@@ -110,12 +111,14 @@ function netClearSave() { if (NET.token) netCall('/save', { clear: true }).catch
 async function netSync(withSave) {
   if (!NET.token || NET.busy || !S || NET.clash) return;
   NET.busy = true; const t0 = Date.now();
-  const flow = NET.flow, div = NET.div; NET.flow = {}; NET.div = 0;
-  const body = { ...netBody(), flow, div, inflow: true, debit: true, list: netList() };   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
+  const flow = NET.flow, divs = NET.divs; NET.flow = {}; NET.divs = {};
+  const body = { ...netBody(), flow, inflow: true, debit: true, list: netList() };
+  for (const e of body.pubs) e.div = divs[e.ticker] || 0;   // v0.38: what each paid since the last sync
+  body.div = listedCo() ? divs[listedCo().pub.ticker] || 0 : 0;   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
   try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {
-    if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } NET.div += div; }   // goes in the next report
+    if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } for (const t in divs) NET.divs[t] = (NET.divs[t] || 0) + divs[t]; }   // goes in the next report
     if (e.status === 409 && e.data && e.data.clash) { NET.busy = false; netClashed(e.data.clash); return; }
     NET.down++;
   }

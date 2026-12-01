@@ -75,15 +75,15 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); for (const k in C
     // seller: an offer for Side Co (not public) is accepted; the right company leaves and the whole price comes in
     NET.offers = [{ id: 7, role: 'seller', buyer: 'Bob', status: 'open', until: Date.now() + 1e6, ticker: '', cid: coId(B), company: 'Side Co', amount: 3e5 }];
     o.can = canSellFor(NET.offers[0]); o.co = offerCo(NET.offers[0]) === B;
-    const w = wallet(); offerSold({ ...NET.offers[0], status: 'sold', gets: 3e5 }); o.left = allCos().map(c => c.company).join(); o.got = wallet() - w;
+    const h = homeCo(), w = h.cash; offerSold({ ...NET.offers[0], status: 'sold', gets: 3e5 }); o.left = allCos().map(c => c.company).join(); o.got = Math.round(h.cash - w);
     o.only = canSellFor({ ticker: '', cid: coId(A) });
     return o; });
   console.log('  ' + JSON.stringify(o));
   ok(o.list === '@Bob:cbob2', `only other players’ companies that aren’t public, and never a player’s only one (${o.list})`);
   ok(o.amount === 600000 && o.why === '', `50% over a $400k company: $${o.amount}`);
-  ok(o.by === 'me' && o.by2 === 'co:true' && o.by3 === 'me', 'who pays: your wallet, or your public company if you pick it');
+  ok(o.by === 'me' && o.by2 === 'co:true' && o.by3 === 'me', 'who pays: you, or your public company if you pick it');
   ok(o.can === '' && o.co, 'an offer for a company that isn’t public can be accepted, and finds the right company');
-  ok(o.left === 'Hartley Works' && o.got === 3e5, `accepting hands over that company, and the whole price goes to your wallet (+$${o.got})`);
+  ok(o.left === 'Hartley Works' && o.got === 3e5, `accepting hands over that company, and the whole price goes into your home company (+$${o.got})`);
   ok(/only sell a company while you have another/.test(o.only), 'and nobody can sell their only company');
 
   console.log('On screen');

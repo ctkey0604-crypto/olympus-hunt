@@ -1,5 +1,32 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.38 (1 Dec, the owner said "All as .38" and to push without him): no wallet, and every company can go public.**
+(There is no v0.37: the wallet work started as v0.37 on branch `wip/v0.37-wallet` and shipped inside v0.38.)
+- No wallet (`36_group.js`): money that comes to you goes into your **home company**, `homeCo()` = your first company that's
+  all yours: a sale (`offerSold`), closing one (`closeCo`), a manager's "send profit home" (`takeMoney`), your own dividends
+  (`pubPayDividends`, takeDiv; a public company another owns sends its owner's part to that owner), an offer that ends.
+  `toYou(amt)` adds it as `put` (not profit, not toward levels). Paying "as you" (founding, offers) is `youPay()`: the company
+  you're in if it's all yours, else the home company. `grp.wallet` stays only as a fallback when no company is all yours;
+  `walletSweep()` (on load and every second) moves it into the home company, and turns the home company's own "send profit
+  home" order into grow. Move money is company to company (the wallet shows only while something is in it).
+- Every company can go public (`55_pub.js`, server). Slots by best level `PUB_SLOT_LV` = [_, 3, 5, 6, 7, 8] (game and server;
+  the game sends `level` with /ipo since the server's copy lags a sync). One listing per company: listings column `cid`
+  (added by the schema code); a game from before (no cid) still gets one. A company another owns can go public: `withSubs`
+  counts its part (`× ownFrac`), and money doesn't move between it and its owner once it's public. Sync: the game sends
+  `pubs` [{ticker, company, book, profit, growth, div}] (dividends per ticker in `NET.divs`); the server answers `mines`,
+  `inflows`, `refunds` per ticker and still `mine`/`inflow`/`refund` for games from before. players.ticker = the first live
+  listing (`tickerNext`). /float, /dividend, /tender, /reclaim take `ticker`. New **/api/private** (`goPrivate`): every
+  share outside at `ownerPrice` + 10% (`PRIVATE_PREM`), the listing dies at that price (players paid at sync), the game pays
+  the cost; `c.privAt` makes it wait a day (`PRIV_WAIT`, game side) to list again.
+- Invest → **Your companies** (was Your company): a list of every company (`pubCoList`, `UI.pubCo`, `pubPick()`), the picked
+  one rendered under `withCo` (`pubOneView`, `modalLive()` for its live numbers); every action takes the company.
+- Tests: `test/pubs_check.js` (new, against wrangler dev), new v0.38 block in `server_check.js`; companies, offers, shop,
+  managers, online and playtest moved off the wallet. All §6 checks, the playtest, server/online/clash/pubs checks passed
+  (fresh `--persist-to`).
+- Not done: a server-side check of the one-day wait after going private (the game enforces it); the `wip/v0.37-wallet`
+  branch can be deleted.
+
+
 **Done in v0.36 (1 Dec, pushed without asking as he said): all four §0 items, plus one found by playing.**
 - Tear down: a hammer button at the map's bottom right (or D) turns on Tear down mode (`tearMode()`, `UI.tear`, red corners
   on every building, a bar with Done); one tap tears a building down (`tearTap()` → `tearDown()` in `30_sim.js`). A banner
@@ -322,6 +349,8 @@ node brick-and-coin/test/levels_check.js             # Levels 5–10, the Bank, 
 node brick-and-coin/test/investors_check.js          # IPO money in parts
 node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
 node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
+node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
+node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
 node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
 node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
