@@ -11,7 +11,7 @@
      price for theirs, and the buyer's game picks the company up at its next sync. No, ended or called off: the money comes back.
    - mainCo().offers = { out: your open offer { id, ticker, co, amount, by, payer, until }, done: ids this game has settled }.
    ========================================================================== */
-const OFFER_KEEP = ['grp', 'orders', 'mast', 'lm', 'goal', 'tut', 'pubTut', 'chainTut', 'ordTut', 'grpTut', 'grpHow', 'settings', 'pubHold', 'pubDivIn', 'offers'];   // yours, not the company's
+const OFFER_KEEP = ['grp', 'orders', 'mast', 'lm', 'goal', 'gdone', 'gskip', 'gsince', 'tut', 'pubTut', 'chainTut', 'ordTut', 'grpTut', 'grpHow', 'settings', 'pubHold', 'pubDivIn', 'offers'];   // yours, not the company's
 function offState() { const R = mainCo(); return R.offers || (R.offers = { out: null, done: [] }); }
 function offDone(id) { return offState().done.includes(id); }
 function offMark(id) { const d = offState().done; if (!d.includes(id)) d.push(id); if (d.length > 40) d.splice(0, d.length - 40); }
@@ -103,7 +103,7 @@ function offerArrive(o) {   // the company you bought comes in (once)
   grp().cos.push(c); withCo(c, adoptCo);
   if (mine) offState().out = null; offMark(o.id);
   pushNews(`${mainCo().company} buys ${c.company} from ${o.seller} for ${money(o.amount, false)}`, 'you');
-  if (LOG.onToast) LOG.onToast(`${c.company} is yours! Find it in Your companies`, 'big');
+  if (LOG.onToast) LOG.onToast(`${c.company} is yours! Find it in Your companies`, 'big', 'level');
   saveLocal(); netSaveNow(); return true;
 }
 function offerRefund(o) {   // turned down, ended or called off: the money comes back (once)
@@ -126,7 +126,7 @@ function offersTake(list) {
       if (o.status === 'sold' && o.co) { if (offerArrive(o)) offAck(o.id); }
       else if (o.status !== 'open' && o.status !== 'sold') { offerRefund(o); offAck(o.id); }
     } else if (o.status === 'sold') { offerSold(o); offAck(o.id); }
-    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your company`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good'); }
+    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your company`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good', 'letter'); }
   }
   if (S !== was && running) afterSwitch();
 }

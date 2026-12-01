@@ -87,9 +87,9 @@ function ordersTick() {
   if (!ordersOpen()) return; const O = ordersOf();
   for (const o of O.list.slice()) if (o.took && WT <= o.due) {   // v0.27: taken orders fill themselves as your companies make the goods
     const r = deliver(o.id, true);
-    if (r.done && LOG.onToast) LOG.onToast(`Order for ${o.who} delivered: ${money(o.pay, false)} in all, +${o.rep} reputation`, 'big');
+    if (r.done && LOG.onToast) LOG.onToast(`Order for ${o.who} delivered: ${money(o.pay, false)} in all, +${o.rep} reputation`, 'big', 'deliver');
   }
-  for (const o of O.list.slice()) if (WT > o.due) { if (o.took) O.rep = Math.max(0, O.rep - 2); O.list = O.list.filter(x => x !== o); if (o.took && LOG.onToast) LOG.onToast(`${o.who}’s order ran out of time`, 'bad'); }
+  for (const o of O.list.slice()) if (WT > o.due) { if (o.took) O.rep = Math.max(0, O.rep - 2); O.list = O.list.filter(x => x !== o); if (o.took && LOG.onToast) LOG.onToast(`${o.who}’s order ran out of time`, 'bad', 'error'); }
   if (O.list.length < ordSlots() && WT >= (O.next || 0)) { const o = newOrder(); if (o) { O.list.push(o); O.fresh = (O.fresh || 0) + 1; } O.next = WT + ORD_EVERY * (.6 + .8 * ordRand(O.n, 7)) / (O.list.length < 2 ? 3 : 1); }
 }
 

@@ -8,7 +8,7 @@ Object.assign(LIVE, {
   wallet: () => money(wallet(), false),
   cow: i => { const c = allCos()[+i]; return c ? money(withCo(c, companyValue), false) : ''; },
   coc: i => { const c = allCos()[+i]; return c ? money(c.cash, false) : ''; },
-  cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitPerMin); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
+  cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitMade); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
   mvhave: () => { const { from } = mvPick(); return from ? money(moneyIn(from), false) : ''; },   // v0.28
@@ -58,7 +58,7 @@ const mgrStarTxt = k => '★'.repeat(k);
 // what each row says a company is doing right now
 function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `${mgrStarTxt(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'No manager: runs as you left it'; }
 
-/* ---------- Companies: how it works, the list, moving money, then the one picked ---------- */
+/* ---------- Companies: how it works (v0.31: three short lines), the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
   const l = allCos(), c = l[sel], conf = UI.confirm, how = !mainCo().grpHow;
   const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
@@ -68,15 +68,15 @@ function grpCosTab(sel) {
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
   const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
-    ${how ? `<section class="card howto"><h3>How your companies work</h3>
-      <p>Each company is <b>its own town</b>, with its own HQ, products and levels. Switch between them with the names at the top of the map${matchMedia('(pointer: coarse)').matches ? '' : ', or keys 1 to 5'}. All of them run at <b>full speed</b> all the time.</p>
-      <p>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from that company’s cash. Without one, it runs as you left it.</p>
-      <p>Your <b>wallet</b> is your own money, outside every company. <b>Move money</b> between it and your companies, or straight from one company to another.</p>
-      <button class="btn small" type="button" data-act="grphow" style="align-self:flex-start">Got it</button></section>` : ''}
-    <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
-    <div class="colist">${rows}</div>
-    ${c ? coDetail(c, sel, conf) : ''}
-    ${mv.html}` };
+    ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
+      <ul><li>Each company is <b>its own town</b>, and all of them run at <b>full speed</b>. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
+      <li>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from its cash.</li>
+      <li>Your <b>wallet</b> is your own money. <b>Move money</b> between it and your companies, or from one company to another.</li></ul></section>` : ''}
+    <div class="cogrid"><div class="coside">
+      <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
+      <div class="colist">${rows}</div>
+      ${mv.html}</div>
+    <div class="comain">${c ? coDetail(c, sel, conf) : ''}</div></div>` };   // v0.31: the list (and Move money) beside the one picked, on a wide screen
 }
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
@@ -87,6 +87,8 @@ function mvPick() {
   if (!tos.includes(f.to)) f.to = tos[0] || '';
   return { f, from: fromP, to: at(f.to), tos, at };
 }
+// v0.31: a row of pixel buttons in place of a browser dropdown
+function chips(key, opts, cur, label) { return `<div class="seg wrap chips" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-act="chpick" data-pick="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`; }
 function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your wallet` : esc(l[+k].company);
@@ -94,8 +96,8 @@ function moveCard() {
   const why = !to ? (from === 'wallet' ? 'Nothing your wallet can go into' : canMoveMoney(from, 'wallet') || 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
-    <div class="mvform"><label><span>From</span><select data-pick="mv.from" aria-label="From">${froms.map(k => `<option value="${k}" ${k === f.from ? 'selected' : ''}>${name(k)}</option>`).join('')}</select></label>
-      <label><span>To</span><select data-pick="mv.to" aria-label="To" ${tos.length ? '' : 'disabled'}>${tos.map(k => `<option value="${k}" ${k === f.to ? 'selected' : ''}>${name(k)}</option>`).join('') || '<option>nowhere</option>'}</select></label></div>
+    <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
+    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : '<span class="muted" style="font-size:12px">nowhere</span>'}</div>
     <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }
@@ -148,7 +150,7 @@ function lineState(L) {
 function grpLinesTab() {
   const l = allCos(), f = lnPick(), A = l[f.a], B = l[f.b], goods = lineGoods(A, B); if (!goods.includes(f.p)) f.p = goods[0] || '';
   const ideas = lineIdeas(), e = f.p ? canLine(A, B, f.p) : 'Pick what it carries';
-  const opt = sel => l.map((c, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${esc(c.company)}</option>`).join('');
+  const opt = (k, sel, lab) => chips(k, l.map((c, i) => [i, esc(c.company)]), sel, lab);
   const rows = lines().map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; const st = lineState(L);
     return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${PRODUCTS[L.p].name}: ${esc(a.company)} → ${esc(b.company)}</b><span>${st ? `<b class="${st.c}">${esc(st.t)}</b>` : `moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b>`}</span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
   const sig = `lines|${lines().map(L => L.a + L.b + L.p + (lineState(L) ? lineState(L).t : '')).join()}|${ideas.map(x => x.A.company + x.B.company + x.p).join()}|${JSON.stringify(UI.ln || 0)}|${goods.join()}|${e}`;
@@ -157,9 +159,10 @@ function grpLinesTab() {
     ${ideas.length ? `<section class="card"><h3>Worth adding</h3>${ideas.map(x => `<div class="lnrow">${iconImg(x.p, 22)}<div class="nm"><b>${PRODUCTS[x.p].name}: ${esc(x.A.company)} → ${esc(x.B.company)}</b><span>${esc(x.B.company)} uses ${rateTxt(x.need)} more than it makes, and buys the rest</span></div><button class="btn small" type="button" data-act="lnidea" data-a="${allCos().indexOf(x.A)}" data-b="${allCos().indexOf(x.B)}" data-p="${x.p}">Add</button></div>`).join('')}</section>` : ''}
     <section class="card"><h3>Your lines <span class="muted">${lines().length} of ${LINE_MAX}</span></h3>${rows || `<p class="muted" style="font-size:13px">None yet.${ideas.length ? '' : ' A line helps once one company makes a good another one uses: build those first.'}</p>`}</section>
     <details class="card"><summary><b>Add a line by hand</b></summary>
-      <div class="lnform"><label><span>From</span><select data-pick="ln.a" aria-label="From">${opt(f.a)}</select></label><label><span>To</span><select data-pick="ln.b" aria-label="To">${opt(f.b)}</select></label>
-        <label><span>Good</span><select data-pick="ln.p" aria-label="Good">${goods.map(p => `<option value="${p}" ${p === f.p ? 'selected' : ''}>${PRODUCTS[p].name}${B && useRates(B)[p] ? ' (used there)' : ''}</option>`).join('') || '<option value="">it makes nothing yet</option>'}</select></label>
-        <button class="btn small" type="button" data-act="lnadd" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>Add line</button></div></details>` };
+      <div class="pickrow"><span class="lab">From</span>${opt('ln.a', f.a, 'From')}</div><div class="pickrow"><span class="lab">To</span>${opt('ln.b', f.b, 'To')}</div>
+      <div class="pickrow"><span class="lab">Good</span>${goods.length ? chips('ln.p', goods.map(p => [p, `${iconImg(p, 16)} ${PRODUCTS[p].name}${B && useRates(B)[p] ? ' ★' : ''}`]), f.p, 'Good') : '<span class="muted" style="font-size:12px">it makes nothing yet</span>'}</div>
+      ${goods.some(p => B && useRates(B)[p]) ? `<p class="muted" style="font-size:12px">★ ${esc(B.company)} uses it</p>` : ''}
+      <button class="btn small" type="button" data-act="lnadd" style="align-self:flex-start" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>Add line</button></details>` };
 }
 
 /* ---------- New company ---------- */
@@ -171,7 +174,7 @@ function grpNewTab() {
   const canMe = wallet() >= GRP_MIN, cantE = canFound('Name', f.start, f.amt, f.by, f.lv);   // (the name is checked when you tap)
   const goOwner = !byCo && !mine && own && !canMe;
   const sig = `new|${why}|${f.start}|${f.by}|${f.lv}|${top}|${canMe}|${cantE}|${Math.round(Math.log10(most) * 8)}|${mine}|${own ? own.company : ''}`;
-  if (why) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${why}</p></section>` };
+  if (why) return { sig, html: l.length === 1 && topLevel() < GRP_LEVEL ? lockCard('house', 'A second company', `A second company is a second town of its own, with its own HQ and products. It can supply your first one, or make something else entirely. ${why}`, GRP_LEVEL) : lockCard('house', 'Found a company', why) };   // v0.31
   if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and your wallet is empty. ${esc(own.company)} can found one with its money.</p>
     <button class="btn gold" type="button" data-act="gogo" data-i="${l.indexOf(own)}" style="align-self:flex-start">Go to ${esc(own.company)}</button></section>` };
   return { sig, html: `<section class="card"><h3>Found a company</h3>

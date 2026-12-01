@@ -135,6 +135,13 @@ const SFX = {
   },
   error(t) { voice(t, 196, .08, { duty: .5, v: .09, lp: 1200 }); voice(t + .1, 147, .14, { duty: .5, v: .09, lp: 1200, sus: .5 }); },
   demolish(t) { noise(t, .45, { type: 'lowpass', f: 1600, sweep: 200, v: .28 }); voice(t, 90, .3, { duty: .5, v: .1, to: 40, lp: 600 }); },
+  // v0.31: moving money (coins changing hands), an order taken (a stamp and a ding), a delivery in, stone laid on a landmark,
+  // a letter come in (an offer)
+  coins(t) { [0, .06, .12].forEach((d, k) => { noise(t + d, .03, { type: 'bandpass', f: 6000 + k * 900, q: 3, v: .1 }); voice(t + d, nhz(['B5', 'E6', 'A6'][k]), .05, { duty: .25, v: .06 }); }); },
+  order(t) { noise(t, .05, { type: 'lowpass', f: 700, v: .25 }); voice(t, 98, .06, { duty: .5, v: .1, to: 60 }); voice(t + .09, nhz('A5'), .06, { type: 'triangle', v: .11 }); voice(t + .16, nhz('E6'), .14, { type: 'triangle', v: .1, sus: .3 }); },
+  deliver(t) { duckMusic(t, .9); noise(t, .04, { type: 'bandpass', f: 3000, q: 2, v: .15 }); [['E5', 0], ['A5', .08], ['C#6', .16], ['E6', .24]].forEach(([n, d]) => voice(t + .04 + d, nhz(n), .08, { duty: .25, v: .09 })); voice(t + .36, nhz('A6'), .3, { duty: .5, v: .045, sus: .3, rel: .2 }); },
+  lay(t) { noise(t, .08, { type: 'lowpass', f: 500, v: .3 }); voice(t, 82, .1, { type: 'triangle', v: .25, to: 55 }); noise(t + .14, .06, { type: 'lowpass', f: 600, v: .2 }); voice(t + .14, 98, .08, { type: 'triangle', v: .2, to: 60 }); voice(t + .26, nhz('G5'), .12, { type: 'triangle', v: .08, sus: .3 }); },
+  letter(t) { voice(t, nhz('C6'), .06, { type: 'triangle', v: .1 }); voice(t + .07, nhz('G6'), .06, { type: 'triangle', v: .09 }); voice(t + .14, nhz('C7'), .18, { type: 'triangle', v: .08, sus: .3, rel: .12 }); },
   coach(t) { voice(t, nhz('E6'), .07, { type: 'triangle', v: .13 }); voice(t + .08, nhz('A6'), .14, { type: 'triangle', v: .11, sus: .3 }); },
 };
 const SFX_GAP = { cash: .45, tap: .04 };

@@ -114,7 +114,7 @@ function lmGive(id) {
   const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
     const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
-    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); });   // what they were worth still counts toward levels
+    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
   if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };

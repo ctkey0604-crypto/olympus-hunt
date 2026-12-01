@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.30';
+const VERSION = 'v0.31';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -750,38 +750,48 @@ const SIM_SUR = ['Ashford', 'Bramble', 'Copperfield', 'Dunmore', 'Elmwood', 'Fai
 const SIM_KIND = { wood: ['Timber', 'Mills', 'Woodworks', 'Lumber Co.'], wheat: ['Bakery', 'Grain Co.', 'Foods', 'Farms'], ore: ['Mining', 'Ironworks', 'Metals', 'Forge'] };
 
 /* ---------------------------------------------------------------- goals */
+// v0.31: each goal has an id, and they come in the order the game opens things: orders at Level 2, a second company, supply
+// lines and specialities at Level 3, landmarks at Gold Hill. Until v0.30 those were at the end (saves kept goals by position),
+// so the two hours of Level 3 had one goal. A save keeps the ids done (S.gdone; S.goal is how many). A goal marked side (a
+// feature to try) never holds up the ones after it, and one left undone for 20 minutes steps aside for the next (S.gskip).
+// lv: a level goal, shown with how far the company has got, in the money levels count (levelValue()).
 const GOALS = [
-  { text:'Build your first producer. Click an empty lot in the middle of town.', reward:150, done:s => countBuildings(s) >= 1 },
-  { text:'Make $150 from sales. Your goods sell automatically.', reward:150, done:s => s.stats.sales >= 150 },
-  { text:'Own 3 buildings.', reward:300, done:s => countBuildings(s) >= 3 },
-  { text:'Unlock a new product in Production (P).', reward:300, done:s => Object.keys(s.unlocked).length >= 2 },
-  { text:'Build a factory that turns materials into a product.', reward:500, done:s => s.lots.some(l => l && l.b !== 'hq' && !PRODUCTS[l.b].raw) },
-  { text:'Upgrade your HQ so it can run more factories.', reward:500, done:s => s.hqLv >= 1 },
-  { text:'Grow your company to $10,000 to open Market Row.', reward:1000, done:s => s.level >= 2 },
-  { text:'Buy into a stock, the index fund or PixCoin (S).', reward:500, done:s => Object.values(s.hold).some(h => h.q > 0) },
-  { text:'Build a Level 2 product.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 2) },
-  { text:'Buy a property: homes are for sale west and east of town (Invest → Real estate).', reward:1000, done:s => (s.props || []).some(p => p.own) },
-  { text:'Upgrade any building to level 3.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && l.lv >= 3) },
-  { text:'Grow your company to $100,000 to open Industrial Park.', reward:5000, done:s => s.level >= 3 },
-  { text:'Build a Level 3 product.', reward:10000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 3) },
-  // v0.04: the two Gold Hill goals go before the ranking goals, whose rivals keep growing (adopt() moves older saves along)
-  { text:'Grow your company to $1,000,000 to open Gold Hill, south of town.', reward:25000, done:s => s.level >= 4 },
-  { text:'Build a Gold Hill product (Level 4).', reward:100000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 4) },
-  { text:'Climb into the top 5 richest players.', reward:20000, done:s => playerRank(s) <= 5 },
-  { text:'Become the richest player in Millbrook.', reward:50000, done:s => playerRank(s) === 1 },
-  { text:'Found a second company: tap the ▾ at the top left.', reward:50000, done:() => allCos().length >= 2 },   // v0.19 (at the end: saves keep their place)
-  // v0.23: the late game
-  { text:'Deliver 3 orders (O).', reward:100000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
-  { text:'Run a supply line between two of your companies (Your companies).', reward:150000, done:() => lines().length >= 1 },
-  { text:'Grow your company to $5,000,000 to reach the Harbour (Level 5).', reward:250000, done:() => topLevel() >= 5 },
-  { text:'Finish a stage of a landmark: tap the Clock Tower north of town.', reward:500000, done:() => lmStages() >= 1 },
-  { text:'Reach the Railway (Level 6, $25M).', reward:1000000, done:() => topLevel() >= 6 },
-  { text:'Reach Bank Street (Level 7, $100M).', reward:5000000, done:() => topLevel() >= 7 },
-  { text:'Finish a whole landmark.', reward:10000000, done:() => lmDone() >= 1 },
-  { text:'Reach the Research Lab (Level 8, $500M).', reward:25000000, done:() => topLevel() >= 8 },
-  { text:'Reach the Grand Exchange (Level 9, $2.5B).', reward:100000000, done:() => topLevel() >= 9 },
-  { text:'Become the Tycoon of Millbrook (Level 10, $10B).', reward:250000000, done:() => topLevel() >= 10 },
+  { id:'first', text:'Build your first producer. Click an empty lot in the middle of town.', reward:150, done:s => countBuildings(s) >= 1 },
+  { id:'sales', text:'Make $150 from sales. Your goods sell automatically.', reward:150, done:s => s.stats.sales >= 150 },
+  { id:'three', text:'Own 3 buildings.', reward:300, done:s => countBuildings(s) >= 3 },
+  { id:'unlock', text:'Unlock a new product in Production (P).', reward:300, done:s => Object.keys(s.unlocked).length >= 2 },
+  { id:'factory', text:'Build a factory that turns materials into a product.', reward:500, done:s => s.lots.some(l => l && l.b !== 'hq' && !PRODUCTS[l.b].raw) },
+  { id:'hq', text:'Upgrade your HQ so it can run more factories.', reward:500, done:s => s.hqLv >= 1 },
+  { id:'lv2', lv:2, text:'Grow your company to $10,000 to open Market Row.', reward:1000, done:s => s.level >= 2 },
+  { id:'stock', side:1, text:'Buy into a stock, the index fund or PixCoin (S).', reward:500, done:s => Object.values(s.hold).some(h => h.q > 0) },
+  { id:'lv2prod', text:'Build a Level 2 product.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 2) },
+  { id:'home', side:1, text:'Buy a property: homes are for sale west and east of town (Invest → Real estate).', reward:1000, done:s => (s.props || []).some(p => p.own) },
+  { id:'order1', side:1, text:'Take an order and fill it (O): shops pay well over the market price.', reward:3000, done:() => !!mainCo().orders && mainCo().orders.done >= 1 },
+  { id:'upg3', text:'Upgrade any building to level 3.', reward:2000, done:s => s.lots.some(l => l && l.b !== 'hq' && l.lv >= 3) },
+  { id:'lv3', lv:3, text:'Grow your company to $100,000 to open Industrial Park.', reward:5000, done:s => s.level >= 3 },
+  { id:'lv3prod', text:'Build a Level 3 product.', reward:10000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 3) },
+  { id:'spec', side:1, text:'Pick a speciality for your company: tap ▾ at the top left, then Your companies. The first is free.', reward:5000, done:() => allCos().some(c => c.spec) },
+  { id:'cos2', side:1, text:'Found a second company: tap ▾ at the top left, then New company.', reward:25000, done:() => allCos().length >= 2 },
+  { id:'ord3', side:1, text:'Deliver 3 orders (O).', reward:25000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
+  { id:'line', side:1, text:'Run a supply line between two of your companies (Your companies).', reward:30000, done:() => lines().length >= 1 },
+  { id:'half', nw:4e5, text:'Grow your company to $400,000: on the way to Gold Hill.', reward:15000, done:s => s.level >= 4 || levelValue() >= 4e5 },
+  { id:'gold', lv:4, text:'Grow your company to $1,000,000 to open Gold Hill, south of town.', reward:25000, done:s => s.level >= 4 },
+  { id:'lv4prod', text:'Build a Gold Hill product (Level 4).', reward:100000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 4) },
+  { id:'lm1', side:1, text:'Finish a stage of a landmark: tap the Clock Tower north of town.', reward:500000, done:() => lmStages() >= 1 },
+  { id:'top5', side:1, text:'Climb into the top 5 richest players.', reward:20000, done:s => playerRank(s) <= 5 },
+  { id:'richest', side:1, text:'Become the richest player in Millbrook.', reward:50000, done:s => playerRank(s) === 1 },
+  { id:'lv5', lv:5, text:'Grow your company to $5,000,000 to reach the Harbour (Level 5).', reward:250000, done:() => topLevel() >= 5 },
+  { id:'lv6', lv:6, text:'Reach the Railway (Level 6, $25M).', reward:1000000, done:() => topLevel() >= 6 },
+  { id:'lv7', lv:7, text:'Reach Bank Street (Level 7, $100M).', reward:5000000, done:() => topLevel() >= 7 },
+  { id:'lmall', side:1, text:'Finish a whole landmark.', reward:10000000, done:() => lmDone() >= 1 },
+  { id:'lv8', lv:8, text:'Reach the Research Lab (Level 8, $500M).', reward:25000000, done:() => topLevel() >= 8 },
+  { id:'lv9', lv:9, text:'Reach the Grand Exchange (Level 9, $2.5B).', reward:100000000, done:() => topLevel() >= 9 },
+  { id:'lv10', lv:10, text:'Become the Tycoon of Millbrook (Level 10, $10B).', reward:250000000, done:() => topLevel() >= 10 },
 ];
+// the goals in their v0.04 to v0.30 order: a save from before v0.31 had done the first S.goal of these
+const GOAL_OLD_IDS = ['first', 'sales', 'three', 'unlock', 'factory', 'hq', 'lv2', 'stock', 'lv2prod', 'home', 'upg3', 'lv3', 'lv3prod', 'gold',
+  'lv4prod', 'top5', 'richest', 'cos2', 'ord3', 'line', 'lv5', 'lm1', 'lv6', 'lv7', 'lmall', 'lv8', 'lv9', 'lv10'];
+const GOAL_STEP_ASIDE = 20 * 60;   // seconds a side goal stays up, undone, before the next one takes its place
 
 /* ---------------------------------------------------------------- news events */
 const EV_UP = ['{P} craze sweeps Millbrook', 'Big city order for {P}', 'Shortage of {P}: buyers pay more', '{P} sells out at the market'];
@@ -798,6 +808,19 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.31', title: 'Polish', items: [
+    '<b>Goals that keep up:</b> orders, a speciality, a second company and supply lines now come up as soon as they open (Levels 2 and 3), not after Gold Hill. A goal you’d rather leave steps aside after 20 minutes, and it never holds up the level goals.',
+    '<b>Levels say what counts:</b> level goals, and the bar at the top on a phone, show how far you’ve got in the money levels use: what your company is worth plus all you’ve put into your HQ, storage, research and landmarks. That’s more than your net worth.',
+    '<b>Saving for:</b> when your next step costs more than you have, the goal says what you’re saving for and about how long it takes.',
+    '<b>The Orders badge</b> counts only orders waiting for you (it counted every one that came in, even ones long gone).',
+    '<b>Fixed broken letters:</b> the pixel font drew “fi” as a broken letter, so “profit” read “proAt” all over the game.',
+    '<b>Profit you can trust:</b> the profit at the top now counts goods your buildings make into storage, at their normal price. Holding goods back for a better price (Auto does this) used to show as a loss for minutes at a time, and so did factories stocking up on materials.',
+    '<b>Banners sit under the top bar</b>, so “Level 4!” and “… opens for business” never cover your cash.',
+    '<b>Your companies</b> on a wide screen: the list and Move money on the left, the company you picked on the right. Move money and Supply lines use pixel buttons instead of plain dropdowns.',
+    '<b>The Market fits a phone held sideways</b> with no sideways scrolling, and says what it needs to in two lines.',
+    '<b>Screens that aren’t open yet</b> (Orders, a second company) say what they’re for and how far off they are. A landmark you haven’t started shows what it will look like.',
+    '<b>New sounds</b> for moving money, taking and delivering orders, building landmarks, offers for your company, and an order running out.',
+  ] },
   { v: 'v0.30', title: 'Going public, for real', items: [
     '<b>Going public works like it does in real life.</b> You sell <b>at most 49%</b>, so you always own more than half and run it. Investors set the price (10% under what it’s worth) and pay <b>all at once</b>. Selling 90% used to raise about six times a company’s worth from thin air.',
     '<b>One player can own at most 25%</b> of another player’s company, so nobody can buy up every listing.',

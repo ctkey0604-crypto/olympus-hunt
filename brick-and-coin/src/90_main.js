@@ -142,9 +142,10 @@ function floatText(i, text) {
   $('#overlay').appendChild(el); setTimeout(() => el.remove(), 1150);
 }
 function renderGoalPill() {
-  const g = GOALS[S.goal], el = $('#goalPill');
-  const html = `${iconImg('trophy', 27)}<span>${g ? `<b>Goal:</b> ${esc(g.text)}` : '<b>All goals done!</b>'}</span>`;
-  if (el.dataset.g !== String(S.goal)) { el.innerHTML = html; el.dataset.g = S.goal; }
+  const g = curGoal(mainCo()), el = $('#goalPill'), P = goalProgress(g), h = S === mainCo() ? hintTxt(saveHint()) : '';   // v0.31: level goals say how far you've got, and what you're saving for
+  const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
+  const key = txt + '|' + h;
+  if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }
   el.hidden = (!!UI.sheet && isPhone()) || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
 }
 
@@ -186,7 +187,7 @@ LOG.onPop = (i, p, rev) => {
   else if (POPS.filter(x => x.i === i).length < 1) POPS.push({ i, icon: p, age: 0 });
 };
 LOG.onNews = () => { if (running) renderTicker(); };
-LOG.onToast = (text, kind) => toast(text, kind);
+LOG.onToast = (text, kind, snd) => { toast(text, kind); if (snd) sfx(snd); };   // v0.31: and a sound for the ones that need one
 LOG.onGoal = () => sfx('goal');
 LOG.onLevel = L => {
   toast(`Level ${L}! ${LEVELS[L].name} is open`, 'big', 4200);   // v0.23: and one note on what it opens
@@ -239,7 +240,7 @@ function toggleFullscreen() {
 
 // actions with their own sound (played once they succeed); every other button just clicks
 const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
-  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish' };
+  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish', mvgo: 'coins', otake: 'order' };   // v0.31: moving money, taking an order
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
@@ -268,6 +269,7 @@ function act(el) {
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
     case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
+    case 'chpick': { const k = el.dataset.pick, v = el.dataset.v; if (k.startsWith('mv.')) mvPick().f[k.slice(3)] = v; else if (k.startsWith('ln.')) { const f = lnPick(), n = k.slice(3); f[n] = n === 'p' ? v : +v; } break; }   // v0.31: the pixel pickers
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
     case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
@@ -309,8 +311,8 @@ function act(el) {
     case 'orders': openModal('orders'); return;   // v0.22
     case 'otake': err = takeOrder(+el.dataset.k); if (!err) toast('Order taken: your companies send it what they make until it’s filled', 'good'); break;
     case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
-    case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'level' : 'sell'); } break; }
-    case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); if (r.done) sfx('level'); } break; }   // v0.23
+    case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'deliver' : 'sell'); } break; }
+    case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); sfx(r.done ? 'level' : 'lay'); } break; }   // v0.23 (v0.31: a sound for each part)
     case 'lmgo': { const k = LANDMARKS.findIndex(x => x.id === el.dataset.k); closeModal(); const L = LANDMARKS[k]; centerOn(TX + L.x + LM_W / 2, TY + LM_Y + LM_H / 2, true); setTimeout(() => selectLot(200 + k), 350); return; }
     case 'borrow': err = borrow(loanRoom() * +el.dataset.v); if (!err) toast('Borrowed: interest is 3% an hour', 'good'); break;
     case 'repay': err = repay(Infinity); if (!err) toast(loanOf() ? 'Paid back what you could' : 'Loan paid off', 'good'); break;

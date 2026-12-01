@@ -22,7 +22,7 @@ function blankCo(company, start) {   // v0.19: a new company, yours or one of yo
   const c = {
     v: SAVE_V, company, start, cash: START_CASH, t: 0, level: 1, hqLv: 0, whLv: 0, tut: 0, settings: null,
     lots: new Array(LOTS).fill(null), inv: {}, unlocked: { [start]: true }, flow: {}, spent: {},
-    market: {}, news: [], goal: 0, stats: { sales: 0, built: 0 }, prof: new Array(60).fill(0), profI: 0, profN: 0,
+    market: {}, news: [], goal: 0, gdone: [], stats: { sales: 0, built: 0 }, prof: new Array(60).fill(0), profI: 0, profN: 0,
     hold: {}, divAcc: 0, savedAt: nowMs(), boostShown: false, props: PLOTS.map(() => ({ own: false, reno: 1, paid: 0 })),
     pub: null, pubHold: {},   // v0.08: this company's listing (if public), and shares it holds in other players' companies
   };
@@ -155,11 +155,37 @@ function steadyNow() { const key = S.lots.map(l => l ? l.b + l.lv : '').join() +
 function steadyGain(i, b, lv) { const lots = S.lots.slice(); lots[i] = b ? { b, lv } : null; return steadyNet(lots) - steadyNow(); }
 function freeLot() { for (let i = 0; i < S.lots.length; i++) if (!S.lots[i] && lotUnlocked(i)) return i; return -1; }
 function buildGain(p) { let i = freeLot(); if (i < 0) i = S.lots.length; const lots = S.lots.slice(); lots[i] = { b: p, lv: 1 }; return steadyNet(lots) - steadyNow(); }
-function bestPick(list, act = activeProducts()) {
+function bestPick(list, act = activeProducts(), anyCash = false) {   // anyCash (v0.31): what it would be, cash or not
   const slot = slotPrice(); let best = null, bs = 0;
-  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || S.cash < buildCost(p)) continue; const sc = buildGain(p) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
+  for (const p of list) { if ((!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) || (!anyCash && S.cash < buildCost(p))) continue; const sc = buildGain(p) / (buildCost(p) + slot); if (sc > bs) { bs = sc; best = p; } }
   return best;
 }
+// v0.31: with nothing worth buying in reach, what you're saving up for and about how long it takes at today's profit
+// ({ what, cost, min }), or null. At the start of a new area there used to be ten minutes and more with nothing to tap and
+// nothing saying why. Worked out at most every 2 game seconds.
+let HINT = null;
+function saveHint() {
+  const now = S.t; if (HINT && HINT.s === S && now >= HINT.at && now - HINT.at < 2) return HINT.v;   // game seconds
+  HINT = { s: S, at: now, v: null }; if (S.tut < TUT_DONE) return null;
+  const act = activeProducts(), room = hqRoom(), lot = freeLot() >= 0, opts = [];
+  const g = S === mainCo() ? curGoal(S) : null, ring = g && { lv2prod: 2, lv3prod: 3, lv4prod: 4 }[g.id];
+  const canGet = p => !S.unlocked[p] && /^$|^Not enough cash$/.test(canUnlock(p)) && (act.size < MAX_ACTIVE_PRODUCTS);
+  if (ring) {   // the goal asks for a new product: its research and its first building (said even when smaller buys are in reach)
+    const own = PIDS.find(p => PRODUCTS[p].ring === ring && S.unlocked[p] && !PRODUCTS[p].raw);
+    const list = own ? [own] : PIDS.filter(p => PRODUCTS[p].ring === ring && !PRODUCTS[p].raw && canGet(p)).sort((a, b) => researchCost(a) - researchCost(b));
+    if (list.length) { const p = list[0]; opts.push({ what: own ? `a ${PRODUCTS[p].bld}` : PRODUCTS[p].name, cost: buildCost(p) + (own ? 0 : researchCost(p)), goal: 1 }); }   // its research and first building
+  }
+  if (lot && room) { const p = bestPick(PIDS.filter(x => S.unlocked[x]), act, true); if (p) opts.push({ what: `a ${PRODUCTS[p].bld}`, cost: buildCost(p) }); }
+  if (room) { let c = Infinity; for (const l of S.lots) if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV) c = Math.min(c, upgradeCost(l)); if (c < Infinity) opts.push({ what: 'an upgrade', cost: c }); }
+  else if (S.hqLv < HQ_COST.length) opts.push({ what: 'more room in your HQ', cost: hqUpgradeCost() });
+  { const r = PIDS.filter(canGet).sort((a, b) => researchCost(a) - researchCost(b))[0]; if (r) opts.push({ what: `${PRODUCTS[r].name} research`, cost: researchCost(r) }); }
+  const goal = opts.find(x => x.goal && x.cost > S.cash);
+  if (!goal && (!opts.length || opts.some(o => o.cost <= S.cash))) return null;   // something worth buying is in reach
+  const o = goal || opts.sort((a, b) => a.cost - b.cost)[0], pm = profitMade();
+  HINT.v = { what: o.what, cost: o.cost, goal: !!o.goal, min: pm > 0 ? (o.cost - S.cash) / pm : null };
+  return HINT.v;
+}
+function hintTxt(h) { return h ? `Saving for ${h.what}: ${money(h.cost, false)}${h.min == null ? '' : h.min < 1 ? ' · under a minute' : ` · about ${Math.ceil(h.min)} min`}` : ''; }
 // v0.20: one level more on every building that's worth it, best first, as far as the cash and the HQ's room go
 function upgradeAllPlan(cash = S.cash) {
   const slot = slotPrice(), c = [];
@@ -200,6 +226,12 @@ function addProfit(x) { if (!PROFIT_OFF) S.prof[S.profI] += x; }
 function profitPerMin() { let s = 0; for (const v of S.prof) s += v; const n = Math.min(60, Math.max(1, S.profN)); return s * 60 / n; }
 // profit per minute averaged over about 10 minutes: what investors value a company on, so one big sale or a bulk buy of
 // inputs doesn't swing its share price (v0.10)
+// v0.31: what the top bar calls profit: money in and out, plus goods put into storage (or taken out) at their normal price.
+// Auto holds goods back while prices are low, and factories stock up on inputs: counted as cash alone, a busy late town read
+// -$60k/min for minutes at a time while its storage filled with goods worth millions. Over time it comes to the same.
+function stockValue() { let v = 0; for (const p in S.inv) if (PRODUCTS[p]) v += (S.inv[p] || 0) * PRODUCTS[p].base; return v; }
+function profitMade() { const V = S.profV; if (!V) return profitPerMin(); let s = 0; for (let k = 0; k < 60; k++) s += S.prof[k] + (V[k] || 0); const n = Math.min(60, Math.max(1, S.profN)); return s * 60 / n; }
+function stockTick() { const v = stockValue(); if (!S.profV || S.profV.length !== 60) S.profV = new Array(60).fill(0); S.profV[S.profI] = S._iv == null ? 0 : v - S._iv; S._iv = v; }
 function profitSteady() { return S.profAvg == null ? profitPerMin() : S.profAvg; }
 // v0.11: profit averaged over the last hour, and the trend investors see: steady profit against it (0.5 to 1.5)
 function profitLong() { return S.profLong == null ? profitSteady() : S.profLong; }
@@ -397,13 +429,42 @@ function checkLevel() {
     if (MANAGED) { if (LOG.onToast) LOG.onToast(`${S.company} reaches Level ${S.level}`, 'good'); } else if (LOG.onLevel) LOG.onLevel(S.level);
   }
 }
+// v0.31: the goal to show: the first not done, passing over side goals that have stepped aside while others are left
+function curGoal(c = S) {
+  if (!c || c.goal >= GOALS.length) return null;
+  const d = new Set(c.gdone || []), sk = new Set(c.gskip || []), left = GOALS.filter(g => !d.has(g.id));
+  return left.find(g => !sk.has(g.id)) || left[0] || null;
+}
 function checkGoals() {
-  if (S !== mainCo()) return;   // v0.19: goals are yours: your first company keeps them
-  while (S.goal < GOALS.length && GOALS[S.goal].done(S)) {
-    const g = GOALS[S.goal]; S.cash += g.reward; S.goal++;
-    if (LOG.onToast) LOG.onToast(`Goal complete: +$${g.reward.toLocaleString()}`, 'good');
-    if (LOG.onGoal) LOG.onGoal(g);
+  if (S !== mainCo() || S.goal >= GOALS.length) return;   // v0.19: goals are yours: your first company keeps them
+  if (!Array.isArray(S.gdone)) S.gdone = [];
+  const d = new Set(S.gdone);
+  if (!Array.isArray(S.gskip)) S.gskip = [];
+  for (const g of GOALS) {
+    if (d.has(g.id)) continue;
+    if (g.done(S)) {
+      S.gdone.push(g.id); d.add(g.id); S.cash += g.reward; S.goal = S.gdone.length;
+      S.gskip = S.gskip.filter(id => id !== g.id);
+      // a level reached: side goals before it that are still open step aside, so the next step on the main path shows now
+      if (g.lv) for (const x of GOALS.slice(0, GOALS.indexOf(g))) if (x.side && !d.has(x.id) && !S.gskip.includes(x.id)) S.gskip.push(x.id);
+      if (LOG.onToast) LOG.onToast(`Goal complete: +$${g.reward.toLocaleString()}`, 'good');
+      if (LOG.onGoal) LOG.onGoal(g);
+    } else if (!g.side) break;   // a goal on the main path that isn't done holds up the ones after it, as before
   }
+  // something new every 20 minutes: a side goal left undone steps aside for the next one; a main goal that's been up that
+  // long takes turns with a side goal that stepped aside earlier
+  const c = curGoal(S), k = S.gsince;
+  if (!c) return;
+  if (!k || k.id !== c.id) { S.gsince = { id: c.id, t: S.t }; return; }
+  if (S.t - k.t <= GOAL_STEP_ASIDE) return;
+  if (c.side && GOALS.some(g => !d.has(g.id) && g !== c && !S.gskip.includes(g.id))) { S.gskip.push(c.id); S.gsince = null; }
+  else if (!c.side && S.gskip.length) { S.gskip.shift(); S.gsince = null; }   // its turn: the oldest one that stepped aside shows again
+}
+// what a level goal has got to, in the money levels count: "$563,000 of $1,000,000"
+function goalProgress(g) {
+  if (!g || !(g.lv || g.nw)) return null;
+  const need = g.nw || LEVELS[g.lv].nw, have = g.lv > 4 ? Math.max(...allCos().map(c => withCo(c, levelValue))) : withCo(mainCo(), levelValue);
+  return { have, need };
 }
 
 /* ---------------------------------------------------------------- news */
@@ -459,6 +520,7 @@ function coStep(dt, rate) {
     }
     if (MANAGED) mgrSecond();
     ipoRelease(1);   // v0.24: investors' money comes through as the company earns
+    stockTick();   // v0.31
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
     checkLevel(); checkGoals();
   }
@@ -483,7 +545,7 @@ function coCatchUp(sec) {
   }
   [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false;
   const rentSec = Math.min(gone, RENT_MAX); payRent(rentSec - sec);   // and it goes on after the factories stop
-  PROFIT_OFF = false;
+  PROFIT_OFF = false; S._iv = null;   // v0.31: what came in while away isn't this minute's either
   const rent = rentPerMin() / 60 * rentSec;
   return { sec: rent > 0 ? rentSec : sec, earned: S.cash - cash0, rent };
 }
@@ -498,7 +560,7 @@ function groupCatchUp(sec) {
     }
   } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
   const rentSec = Math.min(gone, RENT_MAX); let rent = 0;
-  for (const c of cos) withCo(c, () => { payRent(rentSec - sec); rent += rentPerMin() / 60 * rentSec; });
+  for (const c of cos) withCo(c, () => { payRent(rentSec - sec); rent += rentPerMin() / 60 * rentSec; S._iv = null; });
   PROFIT_OFF = false;
   return { sec: rent > 0 ? rentSec : sec, earned: cos.reduce((a, c, i) => a + c.cash - cash0[i], 0), rent, cos: cos.length > 1 ? cos.length : undefined };
 }
@@ -534,6 +596,10 @@ function adoptCo() {   // bring one company (S) up to date
     // v0.04 put two Gold Hill goals (13, 14) before "top 5" and "richest". Saves that were past goal 12 go to the
     // Gold Hill goals first; any that had already won "top 5" or "richest" can earn those rewards once more later.
     S.goal = Math.min(S.goal, 13);
+  }
+  if (!Array.isArray(S.gdone)) {   // v0.31: goals by id. Before, the first S.goal goals (in their old order) were done
+    S.gdone = GOAL_OLD_IDS.slice(0, Math.max(0, Math.min(+S.goal || 0, GOAL_OLD_IDS.length)));
+    S.goal = S.gdone.length;
   }
   if (!(S.v >= 3)) {
     // v0.05: the market moved to the shared world. Drop the old private one (prices, charts, events, rivals) and old news.

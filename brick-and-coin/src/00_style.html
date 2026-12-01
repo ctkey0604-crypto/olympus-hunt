@@ -19,7 +19,7 @@
   --rad:6px; --rad-sm:4px;
   color-scheme:dark;
 }
-*{box-sizing:border-box}
+*{box-sizing:border-box;font-variant-ligatures:none}   /* v0.31: Pixelify Sans draws "fi" as a broken glyph ("proAt") */
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow-x:hidden}
 body{background:var(--glaze);color:var(--bone);font:15px/1.35 var(--font-ui);overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
@@ -67,6 +67,10 @@ p{margin:0}
 .gtabs{display:flex;flex-wrap:wrap;margin:-4px 0 12px}.gtabs button{font-size:13px;padding:8px 12px}
 .gsum{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--bone-dim);margin-bottom:10px}.gsum b{color:var(--bone)}
 .colist{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.cogrid{display:flex;flex-direction:column;gap:12px}.howto+.cogrid{margin-top:14px}.coside{display:flex;flex-direction:column;min-width:0}.comain{min-width:0}.coside>.colist{margin-bottom:12px}
+@media (min-width:760px){.cogrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.coside>.colist:last-child{margin-bottom:0}}   /* v0.31: list beside the one picked */
+.pickrow{display:flex;align-items:center;gap:8px;min-width:0}.pickrow>.lab{flex:none;width:42px;font-size:12px;color:var(--bone-dim)}.pickrow .seg{flex:1;min-width:0}
+.chips button{display:inline-flex;align-items:center;gap:4px}
 .corow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:var(--rad);padding:8px 10px;background:var(--glaze-2);color:var(--bone);cursor:pointer;box-shadow:inset 0 0 0 2px var(--line)}
 .corow2:hover{box-shadow:inset 0 0 0 2px var(--bone-mute)}.corow2.sel{box-shadow:inset 0 0 0 2px var(--gold);background:var(--glaze-3)}
 .corow2 .nm{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}.corow2 .nm small{flex-basis:100%;font-size:12px;color:var(--bone-dim)}
@@ -78,7 +82,7 @@ p{margin:0}
 .mgrrow .nm{display:flex;flex-direction:column;gap:2px;min-width:0}.mgrrow .nm>span{font-size:12px;color:var(--bone-dim)}
 .mgrrow .stars{font-size:15px}
 .mgrbtns{display:flex;flex-wrap:wrap;gap:8px}
-.howto p{font-size:13px;color:var(--bone-dim)}.howto b{color:var(--bone)}
+.howto p,.howto li{font-size:13px;color:var(--bone-dim)}.howto ul{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:3px}.howto b{color:var(--bone)}
 .linkbtn{background:none;border:0;padding:0;color:var(--gold);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
 .mvform{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.mvform label{display:flex;flex-direction:column;gap:2px;font-size:12px;color:var(--bone-dim);min-width:0}
 .mvform select{width:100%;min-width:0;background:#000;color:var(--bone);border:0;box-shadow:inset 0 0 0 2px var(--line);border-radius:var(--rad-sm);padding:6px;font:600 13px var(--font-ui)}
@@ -117,6 +121,8 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .goal-pill{display:none;position:absolute;top:10px;left:10px;max-width:calc(100% - 20px);align-items:center;gap:8px;padding:5px 10px 5px 5px;border:0;border-radius:var(--rad);background:rgba(19,13,11,.94);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);font-size:13px;text-align:left;cursor:pointer;z-index:2;color:var(--bone)}
 .goal-pill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .goal-pill b{color:var(--gold)}
+.goal-pill .gp{display:flex;flex-direction:column;min-width:0;line-height:1.25}.goal-pill .ghint{font-size:.85em;color:var(--bone-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}   /* v0.31 */
+.lbl.lvs{display:none}
 /* tutorial coach card, and the glow on the thing to press */
 .coach{position:absolute;top:10px;left:10px;z-index:3;width:max-content;max-width:min(340px,calc(100% - 20px));display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:rgba(19,13,11,.96);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--gold),0 6px 20px rgba(0,0,0,.5);font-size:14px;animation:tin .25s ease-out}
 .coach b{color:var(--gold);font-weight:600}
@@ -173,6 +179,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .bcard .info span{font-size:12px;color:var(--bone-dim)}
 .bcard .act{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .why{font-size:12px;color:var(--pink)}
+.lockcard{display:flex;flex-direction:row;gap:16px;align-items:center}.lockcard>img{flex:none}.lockcard>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}.lockcard h3{margin:0}.lockcard p{margin:0;font-size:13px}.lockcard small{font-size:12px}   /* v0.31 */
 .kv{display:grid;grid-template-columns:1fr auto;gap:4px 10px;font-size:13px}
 .kv span:nth-child(odd){color:var(--bone-dim)}
 .status{font-size:13px;padding:6px 8px;border-radius:var(--rad-sm);background:var(--glaze-3)}
@@ -311,6 +318,7 @@ canvas.st-chart.smooth{image-rendering:auto}   /* v0.13: the players' share char
 .toast.good{box-shadow:0 0 0 2px #000,0 0 0 4px var(--olive)}
 .toast.bad{box-shadow:0 0 0 2px #000,0 0 0 4px var(--blood)}
 .toast.big{font:400 28px/1 var(--font-display);color:var(--gold);box-shadow:0 0 0 2px #000,0 0 0 4px var(--gold);padding:12px 20px}
+@media (orientation:landscape) and (max-height:540px){.toast{font-size:13px;padding:6px 12px}.toast.big{font-size:20px;padding:8px 14px}}   /* v0.31: smaller on a sideways phone */
 @keyframes tin{from{transform:translateY(-8px);opacity:0}}
 textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radius:var(--rad);box-shadow:inset 0 0 0 2px var(--line);padding:8px;font-size:12px;color:var(--bone-dim);resize:vertical}
 .help{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
@@ -318,7 +326,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 
 /* market rows */
 .mlist{display:flex;flex-direction:column}
-.mrow{display:grid;grid-template-columns:minmax(150px,1.4fr) 78px 78px 66px 92px 56px auto auto;grid-template-areas:"good sell buy chg trend have flow acts";gap:8px;align-items:center;padding:6px 4px;border-top:1px solid var(--glaze-3);font-size:14px}
+.mrow{display:grid;grid-template-columns:minmax(150px,1.4fr) 78px 78px 66px 92px 56px 142px 190px;grid-template-areas:"good sell buy chg trend have flow acts";gap:8px;align-items:center;padding:6px 4px;border-top:1px solid var(--glaze-3);font-size:14px}
 .mrow.mhead{font-size:11px;letter-spacing:.06em;color:var(--bone-dim);font-weight:600;border-top:0}
 .mrow .good{grid-area:good;display:flex;align-items:center;gap:8px;min-width:0}
 .mrow .good small{display:block;font-size:12px;color:var(--bone-dim)}
@@ -341,6 +349,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .tb-stat{min-width:0}
   .tb-stat .sub{display:none}
   .lbl{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lbl.nwl{display:none}.lbl.lvs{display:block}   /* v0.31: on a phone the bar's label says what levels count */
   .bar{min-width:0}
   .tb-actions{grid-area:act;margin:0}
   #main{position:relative}
@@ -407,6 +416,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .tb-stat{min-width:0;flex:1}
   .tb-stat .sub{display:none}
   .lbl{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .lbl.nwl{display:none}.lbl.lvs{display:block}   /* v0.31: on a phone the bar's label says what levels count */
   .bar{min-width:0;height:7px}
   .tb-actions{margin:0}
   .tb-actions .btn{min-height:32px;padding:5px 9px}
@@ -425,7 +435,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   #side.open{transform:none;visibility:visible;transition:transform .22s ease-out,visibility 0s}
   .sheet-bar{display:flex}
   .sheet-bar .grab{display:none}
-  .goal-pill{display:flex;top:6px;left:6px;max-width:min(300px,calc(100% - 12px));font-size:11px;padding:2px 8px 2px 3px;opacity:.94}
+  .goal-pill{display:flex;top:6px;left:6px;max-width:min(370px,calc(100% - 12px));font-size:11px;padding:2px 8px 2px 3px;opacity:.94}
   .goal-pill img{width:22px;height:22px}
   .dist{display:none}
   .btn{min-height:38px}
@@ -439,6 +449,13 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .m-head h2{font-size:32px}
   .m-head kbd{display:none}
   .m-sub{font-size:12px;margin:-2px 0 10px}
+  /* v0.31: the Market fits a sideways phone without scrolling sideways: no buy column (it's 30% over), a shorter trend */
+  .mrow{grid-template-columns:minmax(110px,1fr) 62px 52px 62px 46px 132px 176px;grid-template-areas:"good sell chg trend have flow acts";gap:6px;font-size:13px}
+  .mrow .buyp{display:none}
+  .mrow .trend svg{width:62px;height:18px}
+  .mrow .good img{width:28px;height:28px}
+  .mrow .flow .seg button{padding:7px 8px}
+  .mrow .acts .btn.small{padding:6px 8px;min-height:32px}
   .st-chart{height:170px}
   .stat-grid{grid-template-columns:repeat(auto-fit,minmax(110px,1fr))}
   .lb-row{padding:4px 8px}

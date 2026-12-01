@@ -45,7 +45,7 @@ const TUT = [
     el: () => '#nav [data-act=prod]',
     done: () => UI.modal === 'prod' },
   { // 5: off you go
-    text: () => 'That’s the basics. Follow the <b>goals</b> for cash rewards, and grow your company to open new parts of town. <b>How to Play</b> (Menu) has the rest.',
+    text: () => 'That’s the basics. Follow the <b>goals</b> for cash rewards: they show what’s next and how far you’ve got. Grow your company to open new parts of town. <b>How to Play</b> (Menu) has the rest.',
     btn: 'Got it', done: () => false },
 ];
 

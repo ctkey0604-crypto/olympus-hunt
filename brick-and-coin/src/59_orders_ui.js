@@ -24,7 +24,7 @@ Object.assign(LIVE, {
 });
 Object.assign(MODAL, {
   orders() {
-    const O = ordersOf(), t = repTier(), T = REP_TIERS[t], N = REP_TIERS[t + 1], open = ordersOpen(); O.fresh = 0;
+    const O = ordersOf(), t = repTier(), T = REP_TIERS[t], N = REP_TIERS[t + 1], open = ordersOpen(); O.fresh = 0; for (const o of O.list) o.seen = 1;   // v0.31: the badge counts the ones you haven't seen
     const card = o => {
       const conf = UI.confirm === 'odrop' + o.id;
       return `<section class="card ord${o.took ? ' took' : ''}"><div class="corow"><h3>${esc(o.who)} ${o.took ? '<span class="chip gold">TAKEN</span>' : ''}</h3><span data-live="orddue:${o.id}" data-base=""></span></div>
@@ -36,7 +36,7 @@ Object.assign(MODAL, {
     };
     const list = O.list.slice().sort((a, b) => (b.took - a.took) || a.due - b.due);
     const sig = `ord|${list.map(o => o.id + (o.took ? 't' : '')).join()}|${t}|${UI.confirm}|${open}|${Math.floor(WT / 5)}`;
-    return { sig, title: 'Orders', html: !open ? `<p class="m-sub">Customers start sending orders once you reach Level ${ORD_LEVEL} (${LEVELS[ORD_LEVEL].name}).</p>` : `
+    return { sig, title: 'Orders', html: !open ? lockCard('hamper', `Orders open at Level ${ORD_LEVEL}`, `Shops and stores will ask for batches of the goods you make, and pay well over the market price for them. Bigger customers come as your reputation grows.`, ORD_LEVEL) : `
       <p class="m-sub">Customers pay well over the price. <b>Take</b> an order and your companies send it what they make, every second, until it’s filled: you’re paid as it goes. Only goods your own buildings make count. If its time runs out, you lose a little reputation.</p>
       <section class="card"><div class="kv"><span>Reputation</span><b class="gold">${O.rep} · ${T.name}</b><span>Delivered</span><b>${O.done} order${O.done === 1 ? '' : 's'}</b>
         <span>Next</span><b>${N ? `${N.name} at ${N.rep}: bigger orders, more kinds of goods, up to ${N.slots} at a time` : 'the most trusted name in Millbrook'}</b></div></section>
