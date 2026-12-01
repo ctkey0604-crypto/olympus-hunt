@@ -94,6 +94,11 @@ function render(t) {
     ctx.drawImage(buildingSprite(type, tier), x - SPR_OX, y - SPR_OY);
     if (BUILD[type].anim) BUILD[type].anim(Painter(ctx, x, y), (l.running || type === 'hq' ? t : 0.35) + i * .37);
     if (tier >= 2) decorAnim(Painter(ctx, x, y), type, tier, t + i * .37);
+    if (UI.tear && type !== 'hq') {   // v0.36: what a tap would tear down
+      if (HOVER === i) { ctx.fillStyle = 'rgba(217,73,59,.28)'; ctx.fillRect(x, y, LOT, LOT); }
+      const c = '#d9493b', x0 = x - 1, y0 = y - 1, x1 = x + LOT, y1 = y + LOT;
+      for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { P.r(sx > 0 ? cx : cx - 5, cy, 6, 2, c); P.r(sx > 0 ? cx : cx - 1, sy > 0 ? cy : cy - 5, 2, 6, c); }
+    }
     if (type !== 'hq') {
       for (let k = 0; k < l.lv; k++) { P.r(x + 1 + k * 4, y + LOT - 4, 4, 4, K); P.r(x + 2 + k * 4, y + LOT - 3, 2, 2, '#ebc152'); }
       if (l.stall) { const bx = x + LOT - 11, by = y - 8 + Math.round(Math.sin(t * 4)); P.r(bx, by, 9, 10, K); P.r(bx + 1, by + 1, 7, 8, '#f0e4cc'); P.r(bx + 4, by + 2, 1, 4, '#d9493b'); P.p(bx + 4, by + 7, '#d9493b'); }
@@ -146,7 +151,7 @@ function renderGoalPill() {
   const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
   const key = txt + '|' + h;
   if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }
-  el.hidden = (!!UI.sheet && isPhone()) || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
+  el.hidden = (!!UI.sheet && isPhone()) || !!UI.tear || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
 }
 
 /* ---------- bottom sheet (phones) ---------- */
@@ -157,7 +162,11 @@ function selectLot(i) {
   if (isPhone()) {
     setSheet(i >= 0);
     // keep the tapped lot visible above the sheet
-    if (i >= 0 && isFlat()) { const { x, y } = spotXY(i), visW = CAM.vw - $('#side').offsetWidth / CAM.s, sx = TX + x + LOT / 2; if (sx - CAM.x > visW - 24) centerOn(sx + CAM.vw / 2 - visW / 2, CAM.y + CAM.vh / 2, true); }
+    if (i >= 0 && isFlat()) {   // v0.36: up and down too (a building picked from a list, or the top bar's Factories, could be out of sight)
+      const { x, y } = spotXY(i), visW = CAM.vw - $('#side').offsetWidth / CAM.s, sx = TX + x + LOT / 2, sy = TY + y + LOT / 2;
+      const ox = sx - CAM.x > visW - 24 || sx - CAM.x < 24, oy = sy - CAM.y > CAM.vh - 30 || sy - CAM.y < 24;
+      if (ox || oy) centerOn(ox ? sx + CAM.vw / 2 - visW / 2 : CAM.x + CAM.vw / 2, oy ? sy : CAM.y + CAM.vh / 2, true);
+    }
     else if (i >= 0) { const { x, y } = spotXY(i), sheetH = $('#side').offsetHeight / CAM.s, visH = CAM.vh - Math.min(sheetH, CAM.vh * .7); const sy = TY + y + LOT / 2; if (sy - CAM.y > visH - 24) centerOn(TX + x + LOT / 2, sy + CAM.vh / 2 - visH / 2, true); }
   }
 }
@@ -218,7 +227,7 @@ canvas.addEventListener('pointermove', e => {
   }
   if (e.pointerType === 'mouse') HOVER = drag && drag.moved ? -1 : lotAt(e);
 });
-canvas.addEventListener('pointerup', e => { if (drag && !drag.moved) { const i = lotAt(e); if (i >= 0) sfx('select'); selectLot(i); } drag = null; canvas.classList.remove('dragging'); });
+canvas.addEventListener('pointerup', e => { if (drag && !drag.moved) { const i = lotAt(e); if (UI.tear) tearTap(i); else { if (i >= 0) sfx('select'); selectLot(i); } } drag = null; canvas.classList.remove('dragging'); });
 canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.remove('dragging'); });
 canvas.addEventListener('pointerleave', () => { HOVER = -1; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += e.deltaX / CAM.s; CAM.y += e.deltaY / CAM.s; clampCam(); }, { passive: false });
@@ -240,11 +249,11 @@ function toggleFullscreen() {
 
 // actions with their own sound (played once they succeed); every other button just clicks
 const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
-  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish', mvgo: 'coins', otake: 'order' };   // v0.31: moving money, taking an order
+  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish', tearall: 'demolish', tearundo: 'build', mvgo: 'coins', otake: 'order' };   // v0.31: moving money, taking an order
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -277,7 +286,7 @@ function act(el) {
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
-    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
+    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); closeModal(); enterCo(c); setTimeout(() => toast(`${c.company} opens for business`, 'big', 3200), 250); sfx('level'); return; } break;   // v0.36: once the keyboard has gone
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
     case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
@@ -348,7 +357,10 @@ function act(el) {
     case 'repall': UI.repAll = el.dataset.v === '1'; UI.confirm = ''; break;   // v0.20
     case 'upall': { const n = upgradeAllPlan().lots.length; err = upgradeAll(); if (!err) toast(`${n} building${n === 1 ? '' : 's'} upgraded`, 'good'); break; }
     case 'fillall': { const n = fillAll(); if (n) toast(`${n} building${n === 1 ? '' : 's'} built`, 'good'); else err = !hqRoom() ? HQ_FULL : 'Not enough cash for any of them'; break; }
-    case 'demolish': if (UI.confirm === 'demo' + UI.sel.i) { err = demolish(UI.sel.i); UI.confirm = ''; } else UI.confirm = 'demo' + UI.sel.i; break;
+    case 'demolish': { const i = UI.sel.i, l = S.lots[i]; if (!l || l.b === 'hq') { err = 'No building'; break; } tearDone(tearDown([i]), PRODUCTS[l.b].bld, true); UI.sel = null; if (isPhone()) setSheet(false); break; }   // v0.36: one tap, with an Undo
+    case 'tearall': { const k = 'tearall' + p, n = lotsOf(p).length; if (n > 1 && UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; if (UI.sel && S.lots[UI.sel.i] && S.lots[UI.sel.i].b === p) { UI.sel = null; if (isPhone()) setSheet(false); } tearDone(tearDown(lotsOf(p)), n === 1 ? PRODUCTS[p].bld : `${n} ${PRODUCTS[p].bld}s`, true); break; }
+    case 'tearmode': tearMode(!UI.tear); return;
+    case 'tearundo': err = tearUndo(); break;
     case 'flow': S.flow[p] = el.dataset.v; break;
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }
     case 'unlock': err = unlock(p); if (!err) toast(`${PRODUCTS[p].name} unlocked`, 'good'); break;
@@ -433,11 +445,12 @@ document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') { if (UI.modal) closeModal(); else if (UI.sel || UI.sheet) selectLot(-1); else { sfx('tap'); openModal('menu'); } return; }   // nothing open: Esc opens the menu
+  if (k === 'escape') { if (UI.tear && !UI.modal) { tearMode(false); return; } if (UI.modal) closeModal(); else if (UI.sel || UI.sheet) selectLot(-1); else { sfx('tap'); openModal('menu'); } return; }   // nothing open: Esc opens the menu
   const map = { p: 'prod', m: 'market', s: 'stocks', l: 'board', o: 'orders' };
   if (map[k]) { sfx('tap'); if (UI.modal === map[k]) closeModal(); else { if (k === 'p') UI.webSel = UI.webSel || S.start; if (k === 's') openInvest(); else openModal(map[k]); } }
   if (k === 'h') { sfx('tap'); closeModal(); selectLot(HQ_LOT); }
   if (k === 'f') toggleFullscreen();
+  if (k === 'd' && !UI.modal) { sfx('tap'); tearMode(!UI.tear); }   // v0.36
   if (/^[1-5]$/.test(k) && !UI.modal && allCos().length > 1 && allCos()[+k - 1]) enterCo(allCos()[+k - 1]);   // v0.19
   const pan = { arrowleft: [-40, 0], arrowright: [40, 0], arrowup: [0, -40], arrowdown: [0, 40] }[k];
   if (pan && !UI.modal) { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += pan[0]; CAM.y += pan[1]; clampCam(); }
@@ -494,7 +507,7 @@ function openInvest() {
 // v0.19: step into another of your companies
 function enterCo(c) { if (!goCo(c)) { closeModal(); return; } afterSwitch(); closeModal(); sfx('tap'); saveLocal(); }
 function afterSwitch() {
-  UI.sel = null; UI.confirm = ''; UI.rep = null; UI.flt = UI.divp = UI.ipo = UI.tnd = null; UI.webSel = S.start; idleFrom = null;
+  UI.sel = null; UI.confirm = ''; UI.rep = null; UI.flt = UI.divp = UI.ipo = UI.tnd = null; UI.webSel = S.start; idleFrom = null; if (UI.tear) tearMode(false);
   for (const k in popAcc) delete popAcc[k]; POPS.length = 0; document.querySelectorAll('#overlay .pop').forEach(e => e.remove());
   setSheet(false); afterLoad(); updateCoach(); const p = lotXY(HQ_LOT); centerOn(TX + p.x + LOT / 2, TY + p.y + LOT / 2, false);
 }
@@ -503,7 +516,7 @@ function begin(loaded) {
   mainCo().settings = AUD.set;   // sound settings belong to the device (SOUND_KEY); the save keeps a copy for older versions
   clearInterval(titleTimer);
   $('#start').hidden = true; $('#app').hidden = false;
-  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
+  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
   musicStart();
   WT = worldNow(); worldReset(); prefillGoodsHist(); renderTicker();
   lastInput = nowMs(); idleFrom = null;

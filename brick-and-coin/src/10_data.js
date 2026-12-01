@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.35';
+const VERSION = 'v0.36';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -469,6 +469,21 @@ car:`
 ..xsx......xsx..
 ..sSs......sSs..
 ..xsx......xsx..`,
+hammer:`
+................
+..xxxxxxxxxxx...
+..xlllllllllx...
+..xllllllllsx...
+..xssssssssSx...
+..xxxxxtbxxxx...
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......BB.......`,
 });
 const PROC_ICONS = {
   coin(x, y) {
@@ -814,6 +829,14 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.36', title: 'Easier tearing down, smoother charts', items: [
+    '<b>Tear down, made easy:</b> tap the <b>hammer</b> at the bottom right of the map (or press <b>D</b>), then tap buildings to tear them down, one tap each. Tap <b>Done</b> when you’re finished. Your HQ always stays.',
+    '<b>Undo:</b> for a few seconds after you tear something down, the banner has an <b>Undo</b> button that puts it back exactly as it was (you give back the money you got for it).',
+    '<b>Tear down all of one kind:</b> from the HQ’s new Tear down card, or a building’s <b>All of them</b> button. A building’s own Tear down is now one tap, with the same Undo.',
+    '<b>Share charts without gaps:</b> the server only notes a player company’s price while someone plays, so a quiet night showed as one straight line. The gaps now fill in with the market’s mood and the company’s own ups and downs, the same for every player. Charts also no longer freeze for a moment when they open.',
+    '<b>Steadier share prices after a big build:</b> the profit investors value a company on now counts goods put into storage at their normal price, as the top bar has since v0.31. Right after a big build it used to read far below what the company really makes for 10 minutes or more. Only the measurement changed, nothing else.',
+    '<b>Banners stay clear of your cash:</b> the “opens for business” banner waits for the phone’s keyboard to close, and banners keep their place under the top bar when the screen changes size.',
+    '<b>On a sideways phone,</b> a building picked from a list or from the top bar’s Factories is brought into view above and below too, not only sideways.'] },
   { v: 'v0.35', title: 'Offers for any company, a Business shop', items: [
     '<b>Offer for any company:</b> Invest → Players now lists every player’s companies that aren’t public too (“Not public: offers only”). Pick the one you want, offer 10% to 100% over what it’s worth, and its owner decides within a day; all the money goes to them. Offers for your own companies, public or not, show up in Invest → Your company.',
     '<b>Who pays:</b> if you have a public company, pick whether an offer is paid from your wallet (it’s all yours) or by that company (it owns what it buys).',

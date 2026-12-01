@@ -351,6 +351,23 @@ function build(i, p) {
 function canUpgrade(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; if (l.lv >= MAX_BLD_LV) return 'Max level'; if (!hqRoom()) return HQ_FULL; if (S.cash < upgradeCost(l)) return 'Not enough cash'; return ''; }
 function upgrade(i) { const e = canUpgrade(i); if (e) return e; const l = S.lots[i], c = upgradeCost(l); S.cash -= c; l.spent += c; l.lv++; return ''; }
 function demolish(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; S.cash += Math.round(l.spent * TEAR_DOWN); S.lots[i] = null; return ''; }
+// v0.36: tear down several at once (never the HQ), and put them back as they were (the banner's Undo, for a few seconds)
+function tearDown(list) {
+  const lots = []; let got = 0;
+  for (const i of list) { const l = S.lots[i]; if (!l || l.b === 'hq') continue; const g = Math.round(l.spent * TEAR_DOWN); S.cash += g; got += g; S.lots[i] = null; lots.push([i, l]); }
+  return { co: S, got, lots };
+}
+function tearDownGain(b) { let g = 0; for (const i of lotsOf(b)) g += Math.round(S.lots[i].spent * TEAR_DOWN); return g; }
+function canUndoTear(u) {
+  if (!u || !u.lots.length) return 'Nothing to put back';
+  if (u.co !== S) return `Go back to ${u.co.company} first`;
+  if (u.lots.some(([i]) => S.lots[i])) return 'Something new is on that lot now';
+  if (S.cash < u.got) return 'You’ve spent the money it gave back';
+  const act = activeProducts(); for (const [, l] of u.lots) act.add(l.b);
+  if (act.size > MAX_ACTIVE_PRODUCTS) return LIMIT_TXT;
+  return '';
+}
+function undoTear(u) { const e = canUndoTear(u); if (e) return e; for (const [i, l] of u.lots) S.lots[i] = l; S.cash -= u.got; u.lots = []; return ''; }
 // v0.16: swap a building for a new Lv 1 one in one go. What was spent on the old one counts 75% towards the new one; whatever
 // is left over comes back as if torn down. (Never a gain: a building counts 60% in the company's value.)
 function replaceCost(i, p) { const l = S.lots[i], c = buildCost(p), used = Math.min(l.spent, c / TRADE_IN); return Math.round(c - used * TRADE_IN - (l.spent - used) * TEAR_DOWN); }   // below 0: money back
@@ -519,15 +536,18 @@ function coStep(dt, rate) {
     for (const p of PIDS) { const M = S.market[p]; M._h = (M._h || 0) + 1; if (M._h >= 5) { M._h = 0; M.hist.push(+price(p).toFixed(2)); if (M.hist.length > 60) M.hist.shift(); } }
     // v0.15: left idle, the averages investors look at wait, as they do while the game is closed. They used to take in the
     // quarter-speed profit, so a company whose owner stepped away looked like it was failing.
+    stockTick();   // v0.31 (v0.36: first, so the averages below see this second's goods too)
     if (AWAY_RATE === 1) {
       // v0.19: a managed company is valued on what it makes at full speed, so stepping out of one isn't a slump to investors
-      const rent = rentPerMin(), raw = S.prof[S.profI] * 60, now = MANAGED ? (raw - rent) / MANAGED + rent : raw;
+      // v0.36: and on profitMade()'s figures (money plus goods put into storage or taken out, at their normal price), as the
+      // top bar is since v0.31. Money alone read hugely negative for 10+ minutes after a big build, while new factories
+      // stocked up on inputs and Auto held goods back: investors saw a slump that wasn't there.
+      const rent = rentPerMin(), raw = (S.prof[S.profI] + (S.profV[S.profI] || 0)) * 60, now = MANAGED ? (raw - rent) / MANAGED + rent : raw;
       S.profAvg = profitSteady() + (now - profitSteady()) * (1 - Math.exp(-1 / PROF_AVG));
       S.profLong = profitLong() + (now - profitLong()) * (1 - Math.exp(-1 / PROF_LONG));
     }
     if (MANAGED) mgrSecond();
     ipoRelease(1);   // v0.24: investors' money comes through as the company earns
-    stockTick();   // v0.31
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
     checkLevel(); checkGoals();
   }

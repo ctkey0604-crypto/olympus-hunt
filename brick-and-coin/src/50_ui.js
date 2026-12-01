@@ -181,7 +181,7 @@ function homeView() {
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
       <p class="muted" style="font-size:12px">Auto keeps what your own factories need and sells the rest, but holds it back while the price is well below normal and sells it once the price recovers. Sell sells everything. Keep stores it all.</p></section>
     <section class="card"><h3>How to play</h3>
-      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around.</p>
+      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around. The <b>hammer</b> at the bottom right tears buildings down.</p>
       <p class="tip">Open <b>Production</b> to unlock new products, <b>Market</b> to trade goods, <b>Invest</b> for stocks and real estate.</p>
       <p class="tip">Grow your <b>company</b> to open new areas of town and deeper products.</p></section>` };
 }
@@ -231,7 +231,7 @@ function hqBtns() {
 }
 function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
-  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
+  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${UI.confirm}|${[...activeProducts()].map(p => p + lotsOf(p).length).join()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
   const whNext = S.whLv < WH_COST.length;
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview('hq', hqTier())}" alt=""><div><h2>${esc(S.company)} HQ</h2><span class="muted">Level ${S.level} · ${LEVELS[S.level].name}</span></div></div>
@@ -242,6 +242,7 @@ function hqView() {
       <p class="muted" style="font-size:13px">Do it all at once: Best pick on every empty lot, or one more level on every building worth it, best first, as far as your cash and room go.</p>
       ${freeLot() >= 0 ? `<button class="btn ghost" type="button" data-act="fillall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Build Best pick on every empty lot</button>` : ''}
       <button class="btn ghost" type="button" data-act="upall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Upgrade all: <span data-live="upall"></span></button></section>
+    ${tearAllCard()}
     ${hqLevelCard()}
     <section class="card"><h3>Storage <span data-live="wht"></span></h3><div class="bar"><i data-live="whbar"></i></div>
       <p class="muted" style="font-size:13px">Goods you keep wait here for your other factories. When it's full, Auto products sell their extra.</p>
@@ -256,9 +257,9 @@ function hqView() {
     <button class="btn ghost wide" type="button" data-act="deselect">Back</button>` };
 }
 function bldView(i, l) {
-  const P = PRODUCTS[l.b], up = l.lv < MAX_BLD_LV, uc = up ? upgradeCost(l) : 0, conf = UI.confirm === 'demo' + i;
+  const P = PRODUCTS[l.b], up = l.lv < MAX_BLD_LV, uc = up ? upgradeCost(l) : 0, conf = UI.confirm === 'tearall' + l.b, nKind = lotsOf(l.b).length;
   const stallKind = !l.stall ? '' : l.stall === 'storage full' ? 'full' : l.stall.startsWith('needs') ? 'needs' : 'price';
-  const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}`;
+  const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}|${nKind}`;
   let fix = '';
   if (stallKind === 'needs') { const miss = Object.keys(P.rec).filter(q => (S.inv[q] || 0) < P.rec[q]); const canMake = miss.filter(q => S.unlocked[q]).map(q => PRODUCTS[q].bld);
     fix = `<section class="card"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
@@ -288,7 +289,7 @@ function bldView(i, l) {
     ${full ? hqFullCard() : ''}
     ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
-    <button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="demolish">${conf ? `Tap again: tear down for ${money(l.spent * TEAR_DOWN, false)} back` : 'Tear down'}</button>
+    <div class="trade"><button class="btn ghost" type="button" data-act="demolish" style="flex:1">Tear down · ${money(l.spent * TEAR_DOWN, false)} back</button>${nKind > 1 ? `<button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${l.b}" style="flex:1">${conf ? `Tap again: all ${nKind}` : `All ${nKind} of them`}</button>` : ''}</div>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
 // v0.16: pick what to put here instead; v0.20: or instead of every building like it, and say what each choice adds in the long run
@@ -612,10 +613,66 @@ function drawStockChart() {
 /* ---------- toasts & ticker ---------- */
 function toast(text, kind = '', ms = 2600) {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
-  // v0.31: just under the top bar, so a banner never covers your cash or net worth
-  const top = $('#top'), box = $('#toasts'); box.style.top = (top && !$('#app').hidden ? Math.round(top.getBoundingClientRect().bottom) + 10 : 12) + 'px';
-  box.appendChild(el); setTimeout(() => el.remove(), ms);
+  placeToasts(); $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
   while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+}
+// v0.31: just under the top bar, so a banner never covers your cash or net worth. v0.36: measured from the page's layout,
+// not the screen: founding a company with the phone's keyboard open measured a scrolled-away top bar, and the banner sat on
+// the cash once the keyboard closed. Placed again whenever the window changes size.
+function placeToasts() {
+  const top = $('#top'), box = $('#toasts');
+  box.style.top = (top && !$('#app').hidden && top.offsetHeight ? top.offsetTop + top.offsetHeight + 10 : 12) + 'px';
+}
+addEventListener('resize', placeToasts);
+if (window.visualViewport) visualViewport.addEventListener('resize', placeToasts);
+/* v0.36: tearing down, made easy: a Tear down mode on the map (one tap on a building tears it down), Tear down all of one kind
+   (the HQ and a building's panel), and an Undo on the banner for a few seconds after each. Never the HQ. */
+const TEAR = { undo: [], el: null, timer: 0, ms: 6000 };
+function tearMode(on) {
+  UI.tear = !!on; if (on) { selectLot(-1); closeModal(); }
+  const b = $('#tearBtn'); b.setAttribute('aria-pressed', UI.tear); b.querySelector('.mt-l').textContent = UI.tear ? 'Done' : 'Tear down';
+  const bar = $('#tearBar'); bar.hidden = !UI.tear;
+  if (UI.tear) bar.innerHTML = `<span><b>Tear down:</b> tap a building<span class="tb-long"> to tear it down. You get ${TEAR_DOWN * 100}% of what it cost back, and can undo it for a few seconds</span>.</span><button class="btn small" type="button" data-act="tearmode">Done</button>`;
+  renderGoalPill();
+}
+function tearDone(u, what, quiet) {
+  if (!u.lots.length) return;
+  TEAR.undo.push(u); if (TEAR.undo.length > 30) TEAR.undo.shift();
+  if (!quiet) sfx('demolish');
+  for (const [i] of u.lots) { const { x, y } = lotXY(i); for (let k = 0; k < 6; k++) emitSmoke(x + 8 + Math.random() * (LOT - 16), y + LOT - 10 - Math.random() * 12, true); }
+  tearToast(`${what} torn down: +${money(u.got, false)} back`);
+}
+function tearToast(text) {
+  clearTimeout(TEAR.timer);
+  let el = TEAR.el;
+  if (!el || !el.isConnected) { el = TEAR.el = document.createElement('div'); el.className = 'toast good undo'; placeToasts(); $('#toasts').appendChild(el); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); }
+  el.innerHTML = `<span>${esc(text)}</span><button class="btn small" type="button" data-act="tearundo">Undo${TEAR.undo.length > 1 ? ` (${TEAR.undo.length})` : ''}</button>`;
+  TEAR.timer = setTimeout(() => { el.remove(); TEAR.undo.length = 0; }, TEAR.ms);
+}
+function tearUndo() {
+  const u = TEAR.undo[TEAR.undo.length - 1], e = undoTear(u); if (e) return e;
+  TEAR.undo.pop();
+  if (TEAR.undo.length) tearToast(`Put back. ${TEAR.undo.length} more you can undo`);
+  else { clearTimeout(TEAR.timer); if (TEAR.el) TEAR.el.remove(); toast('Put back as it was', 'good'); }
+  return '';
+}
+// a tap on the map while Tear down is on
+function tearTap(i) {
+  if (i < 0 || i >= 100) return;
+  const l = S.lots[i];
+  if (!l) { toast('Tap a building to tear it down, or Done to stop', ''); return; }
+  if (l.b === 'hq') { toast('Your HQ stays: it runs everything else', 'bad'); sfx('error'); return; }
+  tearDone(tearDown([i]), PRODUCTS[l.b].bld);
+  UI.sideSig = ''; updateTop();
+}
+function tearAllCard() {
+  const kinds = [...activeProducts()].sort((a, b) => lotsOf(b).length - lotsOf(a).length);
+  if (!kinds.length) return '';
+  return `<section class="card"><h3>Tear down</h3>
+    <p class="muted" style="font-size:13px">Turn on <b>Tear down</b> and tap buildings on the map, or tear down every building of one kind. You get ${TEAR_DOWN * 100}% of what they cost back, and can undo it for a few seconds.</p>
+    <button class="btn ghost" type="button" data-act="tearmode">Tear down on the map</button>
+    ${kinds.map(p => { const n = lotsOf(p).length, conf = UI.confirm === 'tearall' + p;
+      return `<div class="trade"><span style="flex:1;font-size:13px">${iconImg(p, 20)} ${n} ${PRODUCTS[p].bld}${n === 1 ? '' : 's'} <span class="muted">· ${money(tearDownGain(p), false)} back</span></span><button class="btn small ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${p}">${conf ? 'Tap again' : n === 1 ? 'Tear down' : 'Tear down all'}</button></div>`; }).join('')}</section>`;
 }
 function renderTicker() {   // the world's headlines and the company's own news, newest first
   if (!S) return;
@@ -659,6 +716,7 @@ const HELP = [
     'A factory short of materials can <b>buy them</b> from the market, at 15% more.'] },
   { art: () => bigArt(buildingPreview('hq', 4)), t: 'Grow', p: [
     'Your <b>HQ</b> can run a limited number of building levels. Add room to it to grow, or <b>replace</b> a building with a better one (or all of one kind).',
+    'To <b>tear down</b> buildings, tap the <b>hammer</b> at the bottom right of the map (or press D), then tap each one; you get 40% of what it cost back, and <b>Undo</b> puts it back for a few seconds. Your HQ’s Tear down card takes away all of one kind at once.',
     'Your HQ can also <b>upgrade all</b> and fill every empty lot with <b>Best pick</b> in one tap. Best pick counts how your own selling lowers prices.',
     'You can make <b>5 different products</b> at once, so pick a direction.',
     'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },

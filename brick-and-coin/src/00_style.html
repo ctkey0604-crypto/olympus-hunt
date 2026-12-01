@@ -140,6 +140,15 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .dist{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:2;background:#000;border-radius:var(--rad);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--line);padding:3px;gap:3px}
 .dist button{border:0;background:transparent;color:var(--bone-dim);font:600 13px/1 var(--font-ui);padding:9px 14px;border-radius:var(--rad-sm);cursor:pointer}
 .dist button.on{background:var(--gold);color:#160e0b}
+/* v0.36: the map's Tear down tool, and the bar that says it's on */
+.map-tool{position:absolute;right:12px;bottom:12px;z-index:2;display:flex;align-items:center;gap:6px;border:0;padding:4px 10px 4px 4px;border-radius:var(--rad);background:rgba(19,13,11,.94);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--line);color:var(--bone);font:600 13px/1 var(--font-ui);cursor:pointer}
+.map-tool img{width:27px;height:27px}
+.map-tool[aria-pressed=true]{background:var(--blood);color:#160e0b;box-shadow:0 0 0 2px #000,inset 0 -3px 0 #7a2018}
+.map-tool[hidden]{display:none}
+.tearbar{position:absolute;top:10px;left:10px;z-index:3;width:max-content;max-width:min(360px,calc(100% - 20px));display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(19,13,11,.96);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--blood),0 6px 20px rgba(0,0,0,.5);font-size:13px;animation:tin .2s ease-out}
+.tearbar[hidden]{display:none}
+.tearbar b{color:var(--pink)}
+.toast.undo{display:flex;align-items:center;gap:12px;pointer-events:auto;padding:6px 6px 6px 14px}
 .sheet-bar{display:none;position:sticky;top:0;z-index:2;background:var(--glaze-2);align-items:center;justify-content:flex-end;padding:12px 0 4px;margin:0 0 -6px}
 .sheet-bar .grab{width:44px;height:5px;border-radius:3px;background:var(--line);position:absolute;left:50%;top:6px;transform:translateX(-50%)}
 #nav .sm{display:none}
@@ -447,6 +456,8 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .goal-pill img{width:22px;height:22px}
   .dist{display:none}
   .btn{min-height:38px}
+  .map-tool{right:8px;bottom:32px;padding:3px 8px 3px 3px;font-size:12px}.map-tool img{width:24px;height:24px}
+  .tearbar{top:auto;bottom:32px;left:6px;font-size:12px;padding:4px 6px 4px 8px}.tearbar .tb-long{display:none}
   .btn.small{min-height:34px;padding:7px 11px}
   .seg button{padding:8px 10px}
   .side-head h2{font-size:26px}

@@ -51,14 +51,26 @@ function pubWander(L, t = WT) { return Math.exp(fbm(950 + tickerSeed(L.ticker) %
 const PUBH = {};
 function pubMoodAt(t) { const a = marketAt(t - 14400, WS.evs).p.MB10, b = marketAt(t, WS.evs).p.MB10; return a ? clamp(Math.pow(b / a, 1.2), .85, 1.18) : 1; }
 async function pubHistLoad(tk) {
-  const H = PUBH[tk] || (PUBH[tk] = { at: 0, pts: [], busy: false });
+  const H = PUBH[tk] || (PUBH[tk] = { at: 0, raw: [], busy: false });
   if (!NET_API || H.busy || Date.now() - H.at < 60e3) return;
   H.busy = true;
-  try {
-    const d = await (await fetch(NET_API + '/pubhist?t=' + encodeURIComponent(tk), { cache: 'no-store' })).json(), L = pubListing(tk) || { ticker: tk };
-    H.pts = (d.pts || []).map(([ms, px]) => { const t = ms / 1000 - WORLD.epoch; return [ms, px * pubMoodAt(t) * pubWander(L, t)]; });
-  } catch (e) {}
+  try { const d = await (await fetch(NET_API + '/pubhist?t=' + encodeURIComponent(tk), { cache: 'no-store' })).json(); H.raw = (d.pts || []).filter(p => p[1] > 0); } catch (e) {}
   H.at = Date.now(); H.busy = false;
+}
+// v0.36: the market's mood at each 5-minute mark, worked out once and kept for every chart. Each chart used to work out all
+// of a day's on opening (and again every minute), 0.1 s on a laptop and several times that on a phone: the screen froze.
+// Now it's a few at a time between frames, newest first, and the chart fills in as they come.
+const MOODC = new Map(), MOOD_Q = new Set(), MOOD_SLOT = 300e3; let MOOD_BUSY = false;
+function moodAtMs(ms) {
+  const k = Math.round(ms / MOOD_SLOT) * MOOD_SLOT, v = MOODC.get(k); if (v != null) return v;
+  MOOD_Q.add(k); if (!MOOD_BUSY) { MOOD_BUSY = true; setTimeout(moodPump, 0); }
+  return null;
+}
+function moodPump() {
+  const t0 = performance.now(), ks = [...MOOD_Q].sort((a, b) => b - a);
+  for (const k of ks) { if (performance.now() - t0 > 6) break; MOOD_Q.delete(k); if (!MOODC.has(k)) MOODC.set(k, pubMoodAt(k / 1000 - WORLD.epoch)); }
+  if (MOODC.size > 1200) for (const k of MOODC.keys()) { if (k < Date.now() - 30 * 3600e3) MOODC.delete(k); }
+  if (MOOD_Q.size) setTimeout(moodPump, 16); else MOOD_BUSY = false;
 }
 // v0.13: the game also notes every player company's price every 10 seconds while it runs (kept in this browser for 4 hours),
 // so a chart moves as you watch and its recent part is fine-grained; the server's 5-minute prices fill in the rest of the day.
@@ -70,13 +82,36 @@ function pubSampleTick() {
   for (const L of NET.listings) { const a = PUBL[L.ticker] || (PUBL[L.ticker] = []); a.push([now, +pubPrice(L).toPrecision(6)]); while (a.length && a[0][0] < now - PUBL_KEEP) a.shift(); }
   if (now - PUBL_SAVED > 60e3) { PUBL_SAVED = now; try { localStorage.setItem(PUBL_KEY, JSON.stringify(PUBL)); } catch (e) {} }
 }
-// the chart's prices, as [time, price]: the server's 5-minute prices up to where this browser's 10-second ones start, then now
+// the chart's prices, as [time, price]: this browser's 10-second ones where it has them, the server's 5-minute ones around them
+// v0.36: and no gaps. The server only notes prices while someone plays, so a quiet night was one straight line. A share's
+// price is its company's part (which only moves when its owner plays) times the market's mood and its own wander, and those
+// two come from the shared world, so the gap is filled every 5 minutes with them, the company's part going evenly from one
+// side of the gap to the other. Every player sees the same.
 function pubSeries(tk, tf) {
   const L = pubListing(tk); if (!L) return [];
   pubHistLoad(tk);
-  const now = Date.now(), from = now - (tf === '4h' ? 4 : 24) * 3600e3, live = (PUBL[tk] || []).filter(p => p[0] >= from), first = live.length ? live[0][0] : now;
-  const old = ((PUBH[tk] || {}).pts || []).filter(p => p[0] >= from && p[0] < first - 60e3);
-  return old.concat(live, [[now, pubPrice(L)]]);
+  const now = Date.now(), from = now - (tf === '4h' ? 4 : 24) * 3600e3, wd = ms => pubWander(L, ms / 1000 - WORLD.epoch);
+  const live = (PUBL[tk] || []).filter(p => p[0] >= from), raw = ((PUBH[tk] || {}).raw || []).filter(p => p[0] >= from);
+  const pts = [];   // { t, v: price or null (not worked out yet), b: the company's part }
+  for (const [t, v] of live) { const m = moodAtMs(t); pts.push({ t, v, b: m ? v / (m * wd(t)) : null }); }
+  let j = 0;
+  for (const [t, b] of raw) {   // the server's, where this browser has none within 5 minutes
+    while (j < live.length && live[j][0] < t - MOOD_SLOT) j++;
+    if (j < live.length && live[j][0] <= t + MOOD_SLOT) continue;
+    const m = moodAtMs(t); pts.push({ t, v: m ? b * m * wd(t) : null, b });
+  }
+  pts.sort((a, b) => a.t - b.t);
+  const nowB = pubFair(L) * pubImpact(L); pts.push({ t: now, v: pubPrice(L), b: nowB });
+  const out = [];
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[k], n = pts[k + 1];
+    if (a.v != null) out.push([a.t, a.v]);
+    if (!n || n.t - a.t < 1.5 * MOOD_SLOT || a.b == null || n.b == null) continue;
+    for (let t = Math.ceil((a.t + MOOD_SLOT / 2) / MOOD_SLOT) * MOOD_SLOT; t < n.t - MOOD_SLOT / 2; t += MOOD_SLOT) {
+      const m = moodAtMs(t); if (m) out.push([t, (a.b + (n.b - a.b) * (t - a.t) / (n.t - a.t)) * m * wd(t)]);
+    }
+  }
+  return out;
 }
 // a smooth, full-resolution chart of [time, price] points (the players' charts): a line through every point, joined straight
 // across any gap, stretched to fill the width from the first point to now
