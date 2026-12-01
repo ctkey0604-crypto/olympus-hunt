@@ -23,8 +23,9 @@ function offAck(id) { netCall('/offer/done', { id }).catch(() => {}); }
 
 /* ---------- making one ---------- */
 // v0.35: who pays. 'co': your public company, which owns what it buys; 'me': you (the company you're in if it's all yours, or your home company: v0.37)
-function offerBy() { const P = listedCo(); return P && (UI.ofrBy === 'co' || (UI.ofrBy == null && S === P)) ? 'co' : 'me'; }
-function offerPayer() { return offerBy() === 'co' ? listedCo() : null; }
+function offerPubCo() { return S.pub ? S : listedCo(); }   // v0.38: the public company you're in, or your first
+function offerBy() { const P = offerPubCo(); return P && (UI.ofrBy === 'co' || (UI.ofrBy == null && S === P)) ? 'co' : 'me'; }
+function offerPayer() { return offerBy() === 'co' ? offerPubCo() : null; }
 function offerMoney() { const P = offerPayer(); return P ? Math.max(0, P.cash) : youHave(); }   // v0.37: or the company you're in if it's all yours, else your home company
 function offerPrem() { return clamp(UI.ofrp == null ? 20 : UI.ofrp, OFFER_PREM[0] * 100, OFFER_PREM[1] * 100) / 100; }
 // v0.35: the other players' companies that aren't public, from the leaderboard (each player's game sends its list)
@@ -42,7 +43,7 @@ function canOffer(L) { return offerWhyNot(L) || (offerMoney() < offerQuote(L).am
 function offerWhyNot(L) {   // everything but the money (that's checked on the tap, so the screen doesn't redraw while you slide)
   if (!NET.token) return 'Log in first (Menu → Online)';
   if (!L) return 'Pick a company';
-  if (L.priv ? L.owner.toLowerCase() === (NET.name || '').toLowerCase() : listedCo() && listedCo().pub.ticker === L.ticker) return 'That’s your own company';
+  if (L.priv ? L.owner.toLowerCase() === (NET.name || '').toLowerCase() : pubCos().some(c => c.pub.ticker === L.ticker)) return 'That’s your own company';
   if (offState().out) return 'You have an offer out already: one at a time';
   const why = nextSlotWhy(); if (why) return why.replace('to found a second company', 'to own a second company').replace('for another', 'to own another');
   return '';
@@ -153,7 +154,7 @@ function offersTake(list) {
       if (o.status === 'sold' && o.co) { if (offerArrive(o)) offAck(o.id); }
       else if (o.status !== 'open' && o.status !== 'sold') { offerRefund(o); offAck(o.id); }
     } else if (o.status === 'sold') { offerSold(o); offAck(o.id); }
-    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your company`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good', 'letter'); }
+    else if (o.status === 'open' && !seen[o.id]) { seen[o.id] = 1; pushNews(`${o.buyer} offers ${money(o.amount, false)} for all of ${o.company}: see Invest → Your companies`, 'up'); if (LOG.onToast) LOG.onToast(`An offer for ${o.company}: ${money(o.amount, false)}`, 'good', 'letter'); }
   }
   if (S !== was && running) afterSwitch();
 }
@@ -171,7 +172,7 @@ function offerCard(L) {
   if (out) return `<section class="card"><h3>Your offer</h3><p style="font-size:13px"><b class="gold">${money(out.amount, false)}</b> for all of <b>${esc(out.co)}</b>. ${esc(out.owner || 'Its owner')} decides. <span class="muted" data-live="ofrleft"></span></p>
     <p class="muted" style="font-size:12px">The money is set aside. It comes back if they say no, or when the day is up.${(L.priv ? out.cid !== L.cid : out.ticker !== L.ticker) ? ' One offer at a time.' : ''}</p>
     <div class="trade"><button class="btn ${conf === 'ofrx' ? 'danger' : 'ghost'} small" type="button" data-act="ofrcancel">${conf === 'ofrx' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`;
-  const e = offerWhyNot(L), by = offerBy(), P = offerPayer(), k = L.priv ? L.key : L.ticker, pubCo = listedCo();
+  const e = offerWhyNot(L), by = offerBy(), P = offerPayer(), k = L.priv ? L.key : L.ticker, pubCo = offerPubCo();
   return `<section class="card"><h3>Buy the whole company</h3>
     <p class="muted" style="font-size:13px">${L.priv ? `Offer to buy ${esc(L.co)}, one of ${esc(L.owner)}’s companies.` : `Offer to buy every share of ${esc(L.co)}.`} ${esc(L.owner)} decides within a day. On a yes it becomes one of your companies${P ? `, owned by ${esc(P.company)}` : ''}${L.priv ? ', with its buildings, cash and goods' : ', and everyone who holds its shares gets your price too'}.</p>
     ${slide('ofrp', 'Offer', 'ofrp', OFFER_PREM[0] * 100, OFFER_PREM[1] * 100, 5, Math.round(offerPrem() * 100))}

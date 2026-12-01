@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.37';
+const VERSION = 'v0.38';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -829,12 +829,16 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v0.37', title: 'No more wallet', items: [
+  { v: 'v0.38', title: 'Every company can go public, and no more wallet', items: [
+    '<b>Any of your companies can go public</b>, not just one: the first from Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). That includes a company another of your companies owns: the owner keeps the part you don’t sell.',
+    '<b>Invest → Your companies</b> lists every company you own, public or not, and what each can do. Pick one to take it public, sell more shares, buy shares back, set its dividend or take an offer, without going there.',
+    '<b>Go private:</b> buy back every share outside at today’s price plus 10%. Millbrook’s investors are paid at once, and players who hold its shares at their next sync. It can list again after a day.',
     '<b>The wallet is gone.</b> Money that comes to you now goes straight into your <b>home company</b>, your first company that’s all yours: the price of a company you sell, a company you close, profit a manager sends home, your own part of your public company’s dividends, and an offer that ends. You see it at once in the cash at the top.',
     'Whatever was in your wallet has gone into your home company. Your net worth is the same, and as before, money that arrives this way doesn’t count toward that company’s next level.',
     '<b>Founding a company or making an offer</b> is paid by the company you’re in if it’s all yours, or else by your home company.',
     '<b>Move money</b> is now simply from one company to another.',
-    'A public company never receives your own money (its shareholders would get part of it). If every company you have is public, money waits for you until one isn’t, and Move money shows it as “Your money”.'] },
+    'A public company never receives your own money (its shareholders would get part of it). If every company you have is public, money waits for you until one isn’t, and Move money shows it as “Your money”.',
+    'Money doesn’t move between a public company and one it owns once that one is public too: each has its own shareholders.'] },
   { v: 'v0.36', title: 'Easier tearing down, smoother charts', items: [
     '<b>Tear down, made easy:</b> tap the <b>hammer</b> at the bottom right of the map (or press <b>D</b>), then tap buildings to tear them down, one tap each. Tap <b>Done</b> when you’re finished. Your HQ always stays.',
     '<b>Undo:</b> for a few seconds after you tear something down, the banner has an <b>Undo</b> button that puts it back exactly as it was (you give back the money you got for it).',

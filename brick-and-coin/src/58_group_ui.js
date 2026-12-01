@@ -94,7 +94,7 @@ function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
   const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
-  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: money leaves it as dividends (Invest → Your company)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: money leaves it as dividends (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>

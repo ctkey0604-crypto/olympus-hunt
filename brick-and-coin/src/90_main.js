@@ -253,7 +253,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -268,11 +268,14 @@ function act(el) {
     case 'lbtab': UI.lbTab = el.dataset.v; break;
     case 'pubsel': UI.pubSel = el.dataset.t; if (isPhone()) $('#modal .sheet').scrollTop = 0; break;   // v0.08: going public, players' shares
     case 'ipof': ipoPick().f = Math.round(+el.dataset.v * 100); UI.confirm = ''; break;
-    case 'ipo': if (UI.confirm !== 'ipo') { UI.confirm = 'ipo'; break; } UI.confirm = ''; pubAct(pubGoPublic(), 'ipo'); return;
-    case 'pubfloat': if (Math.abs(fltPick() / 100 - (1 - ownFrac())) < .0051) { toast('Slide it first', 'bad'); return; } if (UI.confirm !== 'float') { UI.confirm = 'float'; break; } UI.confirm = ''; pubAct(pubFloat(fltPick() / 100), 'float'); return;
-    case 'pubdiv': pubAct(pubDividend(divPick() / 100), 'div'); return;   // v0.18
-    case 'pubtender': if (UI.confirm !== 'tender') { UI.confirm = 'tender'; break; } UI.confirm = ''; pubAct(pubTender(), 'buy'); return;
-    case 'pubtend': if (UI.confirm !== 'tend') { UI.confirm = 'tend'; break; } UI.confirm = ''; pubAct(pubTenderEnd(), 'float'); return;
+    case 'ipo': if (UI.confirm !== 'ipo') { UI.confirm = 'ipo'; break; } UI.confirm = ''; pubAct(pubGoPublic(pubPick()), 'ipo'); return;
+    case 'pubco': UI.pubCo = +el.dataset.i; UI.confirm = ''; UI.ipo = UI.flt = UI.divp = UI.tnd = null; break;   // v0.38: pick a company in Invest → Your companies
+    case 'pubgo': { const c = allCos().find(x => x.pub && x.pub.ticker === el.dataset.t); UI.investTab = 'mine'; if (c) UI.pubCo = allCos().indexOf(c); UI.flt = UI.divp = UI.tnd = null; break; }
+    case 'pubpriv': if (UI.confirm !== 'priv') { UI.confirm = 'priv'; break; } UI.confirm = ''; pubAct(pubPrivate(pubPick()), 'ipo'); return;
+    case 'pubfloat': { const c = pubPick(), [v, now] = withCo(c, () => [fltPick() / 100, 1 - ownFrac()]); if (Math.abs(v - now) < .0051) { toast('Slide it first', 'bad'); return; } if (UI.confirm !== 'float') { UI.confirm = 'float'; break; } UI.confirm = ''; pubAct(pubFloat(v, c), 'float'); return; }
+    case 'pubdiv': { const c = pubPick(); pubAct(pubDividend(withCo(c, divPick) / 100, c), 'div'); return; }   // v0.18
+    case 'pubtender': if (UI.confirm !== 'tender') { UI.confirm = 'tender'; break; } UI.confirm = ''; pubAct(pubTender(pubPick()), 'buy'); return;
+    case 'pubtend': if (UI.confirm !== 'tend') { UI.confirm = 'tend'; break; } UI.confirm = ''; pubAct(pubTenderEnd(pubPick()), 'float'); return;
     case 'pubtsell': pubAct(pubTenderSell(UI.pubSel, +el.dataset.v), 'sell'); return;
     case 'pubtutdone': mainCo().pubTut = 1; updateCoach(); saveLocal(); return;
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
@@ -300,7 +303,7 @@ function act(el) {
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet() + (homeCo() && homeCo() !== c ? homeCo().cash : 0)) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
     case 'pubbuy': { const v = el.dataset.v, H = mainCo(); pubAct(pubTrade(UI.pubSel, 'buy', v === 'all' ? H.cash : v === 'half' ? H.cash / 2 : +v), 'buy'); return; }   // v0.33: half, all
-    case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(), 'float'); return;   // v0.33
+    case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(pubPick()), 'float'); return;   // v0.33
     // v0.30: offers for a whole company
     case 'ofrmake': if (UI.confirm !== 'ofr') { UI.confirm = 'ofr'; break; } UI.confirm = ''; pubAct(offerMake(UI.pubSel), 'buy'); return;
     case 'ofrcancel': if (UI.confirm !== 'ofrx') { UI.confirm = 'ofrx'; break; } UI.confirm = ''; pubAct(offerCancel(), 'sell'); return;
@@ -419,7 +422,7 @@ document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.pick && el.dataset.pick.startsWith('mv.')) { const { f } = mvPick(); f[el.dataset.pick.slice(3)] = el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.28
   if (el.dataset.pick && el.dataset.pick.startsWith('ln.')) { const f = lnPick(), k = el.dataset.pick.slice(3); f[k] = k === 'p' ? el.value : +el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.21
-  if (el.dataset.act === 'takediv') { if (el.checked) grp(); S.takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
+  if (el.dataset.act === 'takediv') { if (el.checked) grp(); pubPick().takeDiv = el.checked; UI.modalSig = ''; sfx('tap'); saveLocal(); return; }   // v0.19
   if (el.dataset.act === 'lmhold') { lmPart(el.dataset.k).hold = el.checked; UI.sideSig = ''; sfx('tap'); saveLocal(); return; }   // v0.23
   if (el.dataset.act === 'autobuy') { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = el.checked; UI.sideSig = ''; sfx('tap'); }
   if (el.dataset.set) { if (el.dataset.set === 'sfx') sfx('tap'); saveSound(); saveLocal(); }
@@ -434,7 +437,7 @@ document.addEventListener('input', e => {
   else if (k === 'tnd.p') (UI.tnd || (UI.tnd = { p: 10, q: 100 })).p = +e.target.value;
   else UI[k] = +e.target.value;
   if (UI.confirm) { UI.confirm = ''; UI.modalSig = ''; }
-  updateLive($('#mBody'));
+  modalLive();
 });
 document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.set) { AUD.set[el.dataset.set] = clamp(+el.value / 10, 0, 1); audioLevels(); } });
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
@@ -502,6 +505,7 @@ async function doLogin(create) {
 function openInvest() {
   const owns = Object.values(S.hold).some(h => h.q > 0) || Object.keys(mainCo().pubHold || {}).length > 0 || S.props.some(p => p.own);
   if (UI.investTab === 'portfolio' && !owns) UI.investTab = 'stocks';
+  UI.pubCo = allCos().indexOf(S); UI.ipo = UI.flt = UI.divp = UI.tnd = null;   // v0.38: Your companies opens on the one you're in
   openModal('stocks');
 }
 // v0.19: step into another of your companies

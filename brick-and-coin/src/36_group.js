@@ -65,12 +65,21 @@ function withCo(c, fn) {
   const was = S, m = MANAGED; S = c; MANAGED = mgrSpeed(c); attachWorld();
   try { return fn(); } finally { c.assets = c.house = c.rivals = undefined; S = was; MANAGED = m; attachWorld(); }
 }
-function listedCo() { return allCos().find(c => c.pub) || null; }   // the server keeps one listing a player, so one company can be public
+function listedCo() { return allCos().find(c => c.pub) || null; }   // the first public one (v0.38: any of them can be)
+// v0.38: any of your companies can go public, more of them as your best company's level rises (the server checks the same):
+// the 1st at Level 3, a 2nd at 5, a 3rd at 6, a 4th at 7, a 5th at 8. One that goes private waits a day to list again.
+const PUB_SLOT_LV = [0, 3, 5, 6, 7, 8], PRIV_WAIT = 24 * 3600e3, PRIVATE_PREM = .1;
+function pubCos() { return allCos().filter(c => c.pub); }
+function pubSlotWhy(c = S) {
+  if (c.pub) return '';
+  const n = pubCos().length; if (n >= PUB_SLOT_LV.length - 1) return `You have ${n} public companies, the most there can be`;
+  const need = PUB_SLOT_LV[n + 1]; return n && topLevel() < need ? `A ${GRP_NTH[n + 1]} public company takes Level ${need}: your best company is Level ${topLevel()}` : '';
+}
 function coWorth() { return companyValue() * ownFrac(); }
 // companies a public company owns
 function parentOf(c) { return (c && c.subOf && allCos().find(x => x.gid === c.subOf)) || null; }
 function subsOf(c) { return c && c.gid ? allCos().filter(x => x.subOf === c.gid) : []; }
-function withSubs(fn) { let v = fn(); for (const c of subsOf(S)) v += withCo(c, fn); return v; }   // S and what it owns
+function withSubs(fn) { let v = fn(); for (const c of subsOf(S)) v += withCo(c, fn) * ownFrac(c); return v; }   // S and what it owns (v0.38: its part, if that one is public too)
 function steadyAll() { return withSubs(profitSteady); }
 function growthAll() { const a = steadyAll(), b = withSubs(profitLong); return a > 0 && b > 0 ? clamp(a / b, GROWTH_MIN, GROWTH_MAX) : 1; }
 function adoptSubs(l) {   // a company that's owned owns none, and its owner has to be there
@@ -93,7 +102,7 @@ const allYours = c => !c.pub && !parentOf(c);
 function homeCo() { return allCos().find(allYours) || null; }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? Math.max(0, ROOT.grp.wallet || 0) : 0; }
 function toYou(amt) { if (!(amt > 0)) return null; const H = homeCo(); if (H) { H.cash += amt; H.put = (H.put || 0) + amt; return H; } grp().wallet += amt; return null; }
-function youWhere() { const H = homeCo(); return H ? H.company : 'your money'; }   // where money sent to you lands, for the screens
+function youWhere() { const H = homeCo(); return H ? H.company : 'your own money'; }   // where money sent to you lands, for the screens
 function youPayer() { return allYours(S) ? S : homeCo(); }
 function youHave() { const P = youPayer(); return wallet() + (P ? Math.max(0, P.cash) : 0); }
 function youPay(amt) { const w = Math.min(amt, wallet()); if (w > 0) grp().wallet -= w; const r = amt - w, P = youPayer(); if (r > 0 && P) { P.cash -= r; P.put = (P.put || 0) - r; } }
@@ -103,15 +112,15 @@ function walletSweep() {   // a wallet from before v0.37 (or from when nothing w
   const w = wallet(); if (w > 0) { ROOT.grp.wallet = 0; toYou(w); }
 }
 function takeMoney(c, amt) {   // company -> your home company (or the company that owns it)
+  if (c.pub) return `${c.company} is public: it pays you dividends instead`;
   const P = parentOf(c); if (P) { amt = Math.min(amt, c.cash); if (!(amt >= 1)) return 'Not enough cash'; c.cash -= amt; c.put = (c.put || 0) - amt; P.cash += amt; return ''; }
-  if (!allYours(c)) return `${c.company} is public: it pays you dividends instead`;
   if (c === homeCo()) return `${c.company} is your home company: money sent to you comes here`;
   amt = Math.min(amt, c.cash); if (!(amt >= 1)) return 'Not enough cash';
   c.cash -= amt; c.put = (c.put || 0) - amt; toYou(amt); return '';
 }
 function putMoney(c, amt) {    // your home company (or the company that owns it) -> company
+  if (c.pub) return `${c.company} is public: your own money can’t go into it`;
   const P = parentOf(c); if (P) { amt = Math.min(amt, P.cash); if (!(amt >= 1)) return `${P.company} has no cash`; P.cash -= amt; c.cash += amt; c.put = (c.put || 0) + amt; return ''; }
-  if (!allYours(c)) return `${c.company} is public: your own money can’t go into it`;
   const H = homeCo(), fromH = H && H !== c ? Math.max(0, H.cash) : 0;
   amt = Math.min(amt, wallet() + fromH); if (!(amt >= 1)) return H && H !== c ? `${H.company} has no cash` : 'Nothing to put in';
   const w = Math.min(amt, wallet()); if (w > 0) grp().wallet -= w;
@@ -125,9 +134,9 @@ function putMoney(c, amt) {    // your home company (or the company that owns it
 function canMoveMoney(from, to) {
   if (!from || !to || from === to) return 'Pick two different places';
   const yours = c => c === 'wallet' || allYours(c);
+  if (from !== 'wallet' && from.pub && !(parentOf(to) === from && !to.pub)) return `${from.company} is public: money leaves it as dividends (Invest → Your companies)`;
+  if (to !== 'wallet' && to.pub && !(parentOf(from) === to && !from.pub)) return `${to.company} is public: your own money can’t go into it`;
   if (from !== 'wallet' && to !== 'wallet' && (parentOf(from) === to || parentOf(to) === from)) return '';   // a company and the one that owns it
-  if (from !== 'wallet' && from.pub) return `${from.company} is public: money leaves it as dividends (Invest → Your company)`;
-  if (to !== 'wallet' && to.pub) return `${to.company} is public: money from your wallet can’t go into it`;
   if (from !== 'wallet' && parentOf(from)) return `${from.company} belongs to ${parentOf(from).company}: its money can only go there`;
   if (to !== 'wallet' && parentOf(to)) return `${to.company} belongs to ${parentOf(to).company}: only it can put money in`;
   return yours(from) && yours(to) ? '' : 'Money can’t move between those two';

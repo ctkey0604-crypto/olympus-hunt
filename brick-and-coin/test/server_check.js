@@ -299,6 +299,47 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   await call('/sync', { company: 'Uma Main', nw: 5e5, level: 4, flow: {}, list: [['cuma1', 'Uma Main', 4, 4e5, 50, 0, 0]] }, Um.token);
   check((await call('/offer', { seller: 'Uma_' + tag, cid: 'cuma1', prem: .2, value: 4e5 }, Vi.token)).status === 400, 'and nobody can buy a player’s only company');
 
+  // v0.38: several public companies a player, by level; each reported, priced and run on its own; going private
+  const We = (await call('/register', { name: 'Wes_' + tag, password: 'secret1' })).d, Xa = (await call('/register', { name: 'Xan_' + tag, password: 'secret1' })).d;
+  const wsync = (level, pubs) => call('/sync', { company: 'Wes Works', nw: 1e6, level, flow: {}, ...(pubs ? { pubs, inflow: true } : {}) }, We.token);
+  await wsync(3);
+  const ip1 = await call('/ipo', { f: .2, div: .3, cid: 'cwes1', company: 'Wes Works', book: 2e5, profit: 1000, growth: 1 }, We.token);
+  check(ip1.status === 200 && ip1.d.mine && ip1.d.mine.cid === 'cwes1', `v0.38: Wes Works goes public, and the listing knows which company (${ip1.d.ticker})`);
+  const ip2a = await call('/ipo', { f: .2, div: .3, cid: 'cwes2', company: 'Wes Two', book: 2e5, profit: 1000, growth: 1 }, We.token);
+  check(ip2a.status === 409 && /Level 5/.test(ip2a.d.error), `a second public company waits for Level 5 (“${ip2a.d.error}”)`);
+  check((await call('/ipo', { f: .2, div: .3, company: 'Wes Two', book: 2e5, profit: 1000, growth: 1 }, We.token)).status === 409, 'a game from before (no company id) still gets one listing');
+  await wsync(5);
+  const ip2 = await call('/ipo', { f: .3, div: .3, cid: 'cwes2', company: 'Wes Two', book: 3e5, profit: 2000, growth: 1 }, We.token);
+  check(ip2.status === 200 && ip2.d.ticker && ip2.d.ticker !== ip1.d.ticker, `at Level 5, a second: ${ip2.d.ticker}`);
+  check((await call('/ipo', { f: .2, div: .3, cid: 'cwes2', company: 'Wes Two', book: 3e5, profit: 2000, growth: 1 }, We.token)).status === 409, 'the same company can’t be listed twice');
+  const t1 = ip1.d.ticker, t2 = ip2.d.ticker; await new Promise(r => setTimeout(r, 16000));   // reports closer than 15 s apart don't count
+  const ws = await wsync(5, [{ ticker: t1, company: 'Wes Works', book: 2.5e5, profit: 1500, growth: 1, div: 0 }, { ticker: t2, company: 'Wes Two', book: 3.5e5, profit: 2500, growth: 1, div: 100 }]);
+  check(ws.status === 200 && Array.isArray(ws.d.mines) && ws.d.mines.length === 2 && ws.d.mines.map(m => m.cid).sort().join() === 'cwes1,cwes2', 'a sync reports both, and hears back about both');
+  const w2 = ws.d.mines.find(m => m.ticker === t2), w1 = ws.d.mines.find(m => m.ticker === t1);
+  check(w2 && w2.paid === 100 && w1 && w1.paid === 0, `each pays its own dividends (${w1 && w1.paid}, ${w2 && w2.paid})`);
+  const wdv = await call('/dividend', { rate: .5, ticker: t2 }, We.token);
+  check(wdv.status === 200 && wdv.d.mine.ticker === t2 && wdv.d.mine.divr === .5, 'the dividend is set for the one named');
+  check((await call('/dividend', { rate: .5, ticker: 'MB10' }, We.token)).status === 400, 'and never for someone else’s');
+  // Xan buys new shares of Wes Two
+  let tq = await call('/shares', { ticker: t2, side: 'buy', shares: 1000, price: 1e-6 }, Xa.token);
+  if (tq.status === 409 && tq.d.price) tq = await call('/shares', { ticker: t2, side: 'buy', shares: 1000, price: tq.d.price }, Xa.token);
+  check(tq.status === 200 && tq.d.holding && tq.d.holding[1] === 1000, `Xan buys 1,000 new ${t2} shares`);
+  const wown = await call('/shares', { ticker: t1, side: 'buy', shares: 10, price: 1 }, We.token);
+  check(wown.status === 400, 'Wes can’t buy shares of any of his own companies');
+  // going private: every share outside, at today's price plus 10%; Xan is paid at his next sync
+  const gp = await call('/private', { ticker: t2, book: 3.5e5, profit: 2500, growth: 1 }, We.token);
+  check(gp.status === 200 && gp.d.cost > 0 && gp.d.shares > 1000, `Wes Two goes private: ${gp.d.shares} shares for $${gp.d.cost}`);
+  check((await call('/private', { ticker: t2 }, We.token)).status === 400, 'only once');
+  const xs = await call('/sync', { company: 'Xan Ltd', nw: 1e5, level: 2, flow: {} }, Xa.token), po = (xs.d.paidOut || []).find(x => x[0] === t2);
+  check(po && near(po[2], 1000 * gp.d.price, 1) && !(xs.d.holdings || []).some(x => x[0] === t2), `Xan’s shares are bought at $${gp.d.price} each ($${po && po[2]})`);
+  const ws2 = await wsync(5, [{ ticker: t1, company: 'Wes Works', book: 2.5e5, profit: 1500, growth: 1 }]);
+  check(ws2.d.mines.length === 1 && ws2.d.mines[0].ticker === t1, 'Wes’s game hears that only Wes Works is public now');
+  const wm = await call('/me', null, We.token); check(wm.d.ticker === t1, 'his first listing is still the one games from before see');
+  const ip3 = await call('/ipo', { f: .2, div: .3, cid: 'cwes2', company: 'Wes Two', book: 3e5, profit: 2000, growth: 1 }, We.token);
+  check(ip3.status === 200 && ip3.d.ticker !== t2, 'it can list again, under a new ticker');
+  const gp1 = await call('/private', { ticker: t1, book: 2.5e5, profit: 1500, growth: 1 }, We.token);
+  check(gp1.status === 200 && (await call('/me', null, We.token)).d.ticker === ip3.d.ticker, 'when the first goes private, the next takes its place for games from before');
+
   // log out
   check((await call('/save', { clear: true }, A.token)).status === 200, 'starting over twice is fine');
   check((await call('/save', null, A.token)).d.save === null, 'her save is gone from the server');
