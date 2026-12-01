@@ -174,7 +174,7 @@ function homeView() {
     <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
-    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it. The others keep running at full speed, and their managers (if you’ve hired them) look after them.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
+    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it, at full speed. The others run as fast as their managers: half speed with none, up to full speed with a ★★★ Director.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
       ${g ? `<p>${g.text}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
         <span class="muted" style="font-size:12px" data-live="ghint"></span><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
@@ -531,14 +531,16 @@ const MODAL = {
     let last = -1;
     const rows = show.map(({ x, k }) => {
       const gap = k > last + 1 ? '<div class="lb-gap">···</div>' : ''; last = k;
-      const tag = x.you ? '<span class="chip gold">YOU</span>' : `<span class="chip olive">${x.online ? '<i class="dot" title="online now"></i>' : ''}PLAYER</span>`;
-      return gap + `<div class="lb-row ${x.you ? 'you' : ''} ${k < 3 ? 'top' : ''}"><span class="rk">#${k + 1}</span>${iconImg('house', 36)}
-        <div style="min-width:0"><b>${esc(x.name)}</b><br><span class="muted" style="font-size:12px">${esc(x.co || '')}${(x.cos || 1) > 1 ? ` and ${x.cos - 1} more` : ''} · best LV ${x.lv || lvl(x.nw)}</span></div>
+      // v0.34: playing, away (the game open but left alone), or when they last played; not played for 3 days: inactive, faded
+      const idle = !x.you && x.st === 0 && x.mins >= INACTIVE_DAYS * 1440;
+      const tag = x.you ? '<span class="chip gold">YOU</span>' : x.st === 2 ? '<span class="chip olive"><i class="dot"></i>PLAYING</span>' : x.st === 1 ? '<span class="chip"><i class="dot away"></i>AWAY</span>' : `<span class="chip">${idle ? 'INACTIVE' : 'OFFLINE'}</span>`;
+      return gap + `<div class="lb-row ${x.you ? 'you' : ''} ${k < 3 ? 'top' : ''}${idle ? ' idle' : ''}"><span class="rk">#${k + 1}</span>${iconImg('house', 36)}
+        <div style="min-width:0"><b>${esc(x.name)}</b><br><span class="muted" style="font-size:12px">${esc(x.co || '')}${(x.cos || 1) > 1 ? ` and ${x.cos - 1} more` : ''} · best LV ${x.lv || lvl(x.nw)}${x.you ? '' : ' · ' + presenceTxt(x)}</span></div>
         <span class="nw">${money(x.nw, false)}</span><span class="lb-tag">${tag}</span></div>`;
     }).join('');
     const sub = !NET_API ? 'Real players only. This copy of the game was opened as a file: open it at brickncoin.com to see the other players.'
-      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · ${NET.online} online now.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
-    return { sig: `board|${show.map(({ x, k }) => k + x.name).join()}|${NET.token ? 1 : 0}|${NET.players}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
+      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · <b class="olive">${NET.online} playing now</b>${NET.away ? ` · ${NET.away} away` : ''}. Away: the game is open, but nobody has touched it for 5 minutes. Not played for ${INACTIVE_DAYS} days: inactive.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
+    return { sig: `board|${show.map(({ x, k }) => k + x.name + (x.st || '') + (x.mins || '')).join()}|${NET.token ? 1 : 0}|${NET.players}|${NET.online}|${NET.away}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
   },
   menu() {   // v0.06: sections down the side
     const tab = UI.mtab, conf = UI.confirm === 'reset';
@@ -563,7 +565,7 @@ const MODAL = {
     } else if (tab === 'online') {   // v0.07
       const ago = NET.lastSave ? Math.max(0, Math.round((Date.now() - NET.lastSave) / 60000)) : -1;
       pane = NET.token ? `<h3>Online</h3><p class="muted" style="font-size:13px">Logged into your Inspirapixel account as <b>${esc(NET.name)}</b>. ${esc(S.company)} is saved on the server every few minutes and when you leave, so you can carry on from any device. Your selling and buying count in the shared market, and you’re on the players’ leaderboard.</p>
-          <div class="mstats">${stat('Players online', NET.online)}${stat('Players', NET.players || '—')}${stat('Saved online', ago < 0 ? 'not yet' : ago === 0 ? 'just now' : ago + ' min ago')}</div>
+          <div class="mstats">${stat('Playing now', NET.online)}${stat('Away', NET.away)}${stat('Players', NET.players || '—')}${stat('Saved online', ago < 0 ? 'not yet' : ago === 0 ? 'just now' : ago + ' min ago')}</div>
           <div class="trade"><button class="btn" type="button" data-act="netsave">Save online now</button><button class="btn ghost" type="button" data-act="logout">Log out</button></div>
           <p class="muted" style="font-size:13px">Add an email for password recovery on your <a href="https://olympushunt.com/account.html" target="_blank" rel="noopener" class="linkbtn">Inspirapixel account page</a>.</p>`
         : NET_API ? `<h3>Play online</h3><p class="muted" style="font-size:13px">Log into your <b>Inspirapixel account</b>, or create one: one account for every Inspirapixel game (it’s the same as your Olympus Hunt account), just a name and a password. Then ${esc(S.company)} is saved on the server (play it on any device), you join the players’ leaderboard, and your selling and buying count in the shared market.</p>
@@ -575,7 +577,7 @@ const MODAL = {
           ${stat('Level', `${S.level} · ${LEVELS[S.level].name}`)}${stat('Net worth', money(netWorth(), false))}${stat('Rank', '#' + playerRank())}
           ${stat('Buildings', countBuildings())}${stat('Goals done', `${S.goal} of ${GOALS.length}`)}${stat('Time played', playTime(S.t))}</div>`;
     }
-    return { sig: `menu|${tab}|${UI.helpPg}|${conf}|${AUD.set.musicOn}|${AUD.set.sfxOn}|${S.tut}|${!!document.fullscreenElement}|${tab === 'about' ? Math.floor(S.t / 60) : ''}|${NET.token}|${tab === 'online' ? NET.online + '|' + Math.floor(NET.lastSave / 60000) : ''}`,
+    return { sig: `menu|${tab}|${UI.helpPg}|${conf}|${AUD.set.musicOn}|${AUD.set.sfxOn}|${S.tut}|${!!document.fullscreenElement}|${tab === 'about' ? Math.floor(S.t / 60) : ''}|${NET.token}|${tab === 'online' ? NET.online + '|' + NET.away + '|' + Math.floor(NET.lastSave / 60000) : ''}`,
       title: 'Menu', html: `<div class="mwrap">${nav}<section class="mpane">${pane}</section></div>` };
   },
 };
@@ -667,8 +669,8 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
@@ -693,7 +695,9 @@ const HELP = [
     'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
-    'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.'] },
+    'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.',
+    'Online, your company is saved on the server. If it’s open on two devices or tabs, the one that’s behind <b>stops</b> and asks which copy to keep, so an old copy never overwrites a newer one.',
+    'The <b>leaderboard</b> shows who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played.'] },
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
@@ -754,6 +758,15 @@ const TPAGES = {
     return `<h2>Which company?</h2><p class="muted" style="font-size:14px">Your account has a company saved online, and this browser has a different one. Pick the one to play: the other is replaced the next time the game saves. To keep it, open it first and export its save code (Menu → Save &amp; Transfer).</p>
       <nav class="tmenu" aria-label="Companies">${card(C, 'cloud', 'Online')}${card(L, 'local', 'This browser')}</nav>
       <div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`;
+  },
+  clash() {   // v0.34: another tab or device saved this company after this copy was opened (NET.clash: what the server has)
+    const c = NET.clash || {}, ago = c.savedAt ? Math.max(0, Math.round((nowMs() - c.savedAt) / 60000)) : null, sure = UI.confirm === 'clashkeep';
+    const when = ago == null ? '' : ago < 1 ? 'just now' : `${agoTxt(ago)} ago`, R = S ? mainCo() : null;
+    return `<h2>Saved somewhere else</h2><p class="muted" style="font-size:14px">Another tab or device saved <b>${esc(c.company || 'your company')}</b> ${when}, after this copy was opened. So that one copy can’t overwrite the other, this one has stopped. Pick the one to carry on with.</p>
+      <nav class="tmenu" aria-label="Which copy">
+        <button type="button" class="tbtn main" data-act="clashload">Load the newer copy<small>${esc(c.company || '')} · Lv ${c.level || '?'} · ${money(c.nw || 0, false)}${c.cos > 1 ? ` · ${c.cos} companies` : ''} · saved ${when}</small></button>
+        ${R ? `<button type="button" class="tbtn" data-act="clashkeep">${sure ? 'Tap again to replace it' : 'Keep this copy instead'}<small>${sure ? 'The newer copy is lost' : `${esc(R.company)} · Lv ${topLevel()} · ${money(netWorth(), false)}${allCos().length > 1 ? ` · ${allCos().length} companies` : ''}`}</small></button>` : ''}</nav>
+      <div class="start-err" id="clashErr"></div>`;
   },
   help() { return `<h2>How to play</h2>${helpHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Main menu</button></div>`; },
   settings() { return `<h2>Settings</h2>${settingsHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`; },

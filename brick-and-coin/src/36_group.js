@@ -6,7 +6,7 @@
    - ROOT.grp = { wallet: your own money, active: which one you're in, cos: the others }. It's made the first time it's
      needed (a second company, or taking dividends from a public one).
    - v0.28: every company runs at full speed, the one you're in or not. (Before v0.28 a company you weren't in ran at 60%, and
-     you paid to train its manager up to 100%.)
+     you paid to train its manager up to 100%.) v0.34: a company you're not in runs as fast as its manager: MGR_SPEED.
    - v0.29: managers are hired, once, with the company's own cash, and have stars (c.mgr.star: 0 = none, 1..3). The price is a
      share of what the company is worth (MGR_STARS); promoting pays the difference; letting one go refunds nothing. There's no
      cut of the profit any more. A manager acts only for a company you're not in: order 'grow' spends its cash as well as its
@@ -27,14 +27,23 @@ const MGR_EVERY = 10;   // how often a manager acts (seconds)
 const MGR_ORDERS = { grow: 'Grow it', home: 'Send profit home' };   // what a hired manager does (v0.28 had 'hold' for no manager: saves keep it)
 // v0.29: what each star costs (a share of the company's worth, at least min) and does
 const MGR_STARS = [null,
-  { name: 'Assistant', share: .02, min: 5000,   does: 'Upgrades, and builds what the company already makes' },
-  { name: 'Manager',   share: .10, min: 25000,  does: 'Also researches new products and buys property' },
-  { name: 'Director',  share: .30, min: 250000, does: 'Also saves up for the best buys and swaps out weak buildings' }];
+  { name: 'Assistant', share: .02, min: 5000,   does: 'Runs it at 70% speed: upgrades, and builds what it already makes' },
+  { name: 'Manager',   share: .10, min: 25000,  does: 'Runs it at 85%, and also researches new products and buys property' },
+  { name: 'Director',  share: .30, min: 250000, does: 'Runs it at full speed, and also saves up for the best buys and swaps out weak buildings' }];
 // v0.33: and each takes a salary, a share of its company's profit while it runs it (while you're in another company). A Director
 // played about as well as the best player, for one payment, so five companies with a Director each grew on their own. And only
 // one Director at a time: more than one from before stay, but no new one until there's none.
 const MGR_PAY = [0, .05, .10, .20];
-const MGR_PLAN = 10, MGR_WAIT = 60;   // a Director saves up to 10 minutes of profit for a better buy, and never waits more than 60 turns (10 min)
+// v0.34, from players' real saves (1 Dec): every company ran at full speed with nobody in it, so a third or fourth company was
+// simply one more full town (one player made 93% of his profit from three he'd built out in a few hours), and one player in six
+// had hired a manager. Now a company you're not in runs as fast as whoever minds it: nobody 50%, ★ 70%, ★★ 85%, ★★★ 100%.
+const MGR_SPEED = [.5, .7, .85, 1];
+// v0.34: how many moves a manager makes every 10 s. It was one, so a Director with $5M to spend added one building level (or one
+// slot of HQ room) at a time, and took over an hour to finish a town, while its cash sat there.
+const MGR_ACTS = [0, 2, 5, 10];
+// how many minutes of profit each star saves up for a better buy (v0.34: a ★★ 2, so it stops filling a town with the first thing
+// it can pay for; a Director 10), never waiting more than 60 turns (10 min)
+const MGR_PLAN = [0, 0, 2, 10], MGR_WAIT = 60;
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -48,7 +57,7 @@ function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { star: 0, order: 'grow', paid: 0, t: 0 }); }
-function mgrSpeed(c) { return 1; }   // v0.28: no slowdown for a company you're not in (MANAGED stays the flag for "being run for you")
+function mgrSpeed(c) { return MGR_SPEED[mgrStar(c)]; }   // v0.34: how fast a company you're not in runs (never 0: MANAGED is also the flag for "being run for you")
 function mgrStar(c) { return clamp(mgrOf(c).star | 0, 0, MGR_STARS.length - 1); }
 function mgrHired(c) { return mgrStar(c) > 0; }
 // do something as another company: every rule in the game works on S
@@ -169,11 +178,21 @@ function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 
 // each second (from coStep, S is the managed company): every 10 s, its salary (v0.33) and its order
 function mgrSecond() {
   const m = mgrOf(S), k = mgrStar(S); if (!k) return;   // no manager: it runs as you left it
-  m.t = (m.t || 0) + 1; if (m.t < MGR_EVERY || AWAY_RATE < 1) return; m.t = 0;   // left idle, managers keep things running but don't spend
-  const pay = MGR_PAY[k] * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making
-  if (pay > 0) { S.cash -= pay; addProfit(-pay); m.paid = (m.paid || 0) + pay; }
-  if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
-  else if (m.order !== 'home') mgrGrow(k);
+  if (AWAY_RATE < 1) return;   // left idle, managers keep things running but don't spend
+  const home = m.order === 'home' && !S.pub;
+  m.t = (m.t || 0) + 1;
+  if (m.t >= MGR_EVERY) {
+    m.t = 0;
+    const pay = MGR_PAY[k] * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making
+    if (pay > 0) { S.cash -= pay; addProfit(-pay); m.paid = (m.paid || 0) + pay; }
+    if (home) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
+  }
+  if (home) return;
+  // v0.34: growing it: MGR_ACTS moves every 10 s, spread out (one a second at most, so a big town doesn't stutter the game); with
+  // nothing to do, or saving up, it looks again in 10 s
+  if (m.rest > 0) { m.rest--; return; }
+  m.mv = Math.min(MGR_ACTS[k], (+m.mv || 0) + MGR_ACTS[k] / MGR_EVERY);
+  if (m.mv >= 1 - 1e-9) { if (mgrMove(k)) m.mv -= 1; else { m.mv = 0; m.rest = MGR_EVERY - 1; } }
 }
 /* ---------- hiring (v0.29) ---------- */
 function mgrCost(c, k) { const T = MGR_STARS[k]; return T ? Math.max(T.min, T.share * Math.max(0, withCo(c, townValue))) : 0; }
@@ -191,7 +210,7 @@ function hireMgr(c, k) {
   const e = canHire(c, k); if (e) return e;
   const p = mgrPrice(c, k), m = mgrOf(c);
   c.cash -= p; c.spent = c.spent || {}; c.spent.mgr = (c.spent.mgr || 0) + p;   // counts toward its levels, like research
-  m.star = k; m.paid = (m.paid || 0) + p; m.t = 0; m.w = 0; if (!MGR_ORDERS[m.order] || (m.order === 'home' && c.pub)) m.order = 'grow';
+  m.star = k; m.paid = (m.paid || 0) + p; m.t = 0; m.w = 0; m.mv = 0; m.rest = 0; if (!MGR_ORDERS[m.order] || (m.order === 'home' && c.pub)) m.order = 'grow';
   return '';
 }
 function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} has no manager`; m.star = 0; m.w = 0; return ''; }
@@ -201,10 +220,11 @@ function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} 
 // v0.29: by its stars. ★ builds only what the company already has and upgrades; ★★ also researches, and buys property once
 // there's nothing left to build; ★★★ also replaces what drags, and saves up for a better buy instead of spending on the first
 // one it can afford. (Spending at once filled a $100k company with bread and pasta: $6M after 3 hours, against $40M saving up.)
-function mgrGrow(k = 2) {
-  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return;   // what it keeps back: factories buy their materials with it
-  const plan = k >= 3 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN * Math.max(0, profitSteady()) : free;
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return; } }
+function mgrGrow(k = 2) { for (let i = 0; i < MGR_ACTS[k]; i++) if (!mgrMove(k)) break; }   // v0.34: several moves a turn, while there's money
+function mgrMove(k) {   // one move; false when there's nothing to do now (or it's saving up)
+  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return false;   // what it keeps back: factories buy their materials with it
+  const plan = MGR_PLAN[k] > 0 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN[k] * Math.max(0, profitSteady()) : free;
+  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; } }
   const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0, bc = 0;
   const consider = (r, f, c) => { if (r > br) { br = r; best = f; bc = c; } };
   if (room && lot >= 0) for (const p of PIDS) {
@@ -218,10 +238,10 @@ function mgrGrow(k = 2) {
     if (!l || l.b === 'hq') return;
     for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
   });
-  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return; }
-  if (best && bc > free) { m.w = (m.w | 0) + 1; return; }   // a Director waits for the better buy
-  if (best) { best(); STEADY_MEMO = null; m.w = 0; return; }
-  if (k < 2) return;
+  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; }
+  if (best && bc > free) { m.w = (m.w | 0) + 1; return false; }   // it waits for the better buy
+  if (best) { best(); STEADY_MEMO = null; m.w = 0; return true; }
+  if (k < 2) return false;
   // v0.24: a town with nothing left worth building puts its spare cash into property (rent), best return first
   let pk = -1, pr = 0, reno = false;
   for (let k = 0; k < S.props.length; k++) {
@@ -229,5 +249,6 @@ function mgrGrow(k = 2) {
     if (!p.own && !canBuyProp(k) && propBuyPrice(k) <= free) { const r = propRent(k) / propBuyPrice(k); if (r > pr) { pr = r; pk = k; reno = false; } }
     else if (p.own && p.reno < PROP_MAX_RENO && renoCost(k) <= free) { const r = propRent(k) * RENO_RENT / (1 + RENO_RENT * (p.reno - 1)) / renoCost(k); if (r > pr) { pr = r; pk = k; reno = true; } }
   }
-  if (pk >= 0) { if (reno) renovate(pk); else buyProp(pk); }
+  if (pk >= 0) { if (reno) renovate(pk); else buyProp(pk); return true; }
+  return false;
 }

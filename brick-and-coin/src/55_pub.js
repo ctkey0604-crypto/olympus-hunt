@@ -17,7 +17,7 @@
      through the server (pubTake), even while they're away.
    ========================================================================== */
 // a listing from the server: [ticker, company, owner, shares, owner's shares, value, profit/min, buying $, selling $, at, dividends paid, listed, players' shares, holders, owner online, profit trend (v0.11), dividend rate, what it was, when it changed, offer to players: price, shares left, until (v0.18)]
-function pubParse(r) { return { ticker: r[0], co: r[1], owner: r[2], total: +r[3], own: +r[4], book: +r[5], profit: +r[6], fb: +r[7], fs: +r[8], ft: +r[9], paid: +r[10], listed: +r[11], held: +r[12], holders: +r[13], online: !!r[14], growth: r[15] != null ? +r[15] : 1,
+function pubParse(r) { return { ticker: r[0], co: r[1], owner: r[2], total: +r[3], own: +r[4], book: +r[5], profit: +r[6], fb: +r[7], fs: +r[8], ft: +r[9], paid: +r[10], listed: +r[11], held: +r[12], holders: +r[13], online: !!r[14], pres: presenceOf(r[23], r[24], r[14]), growth: r[15] != null ? +r[15] : 1,
   divr: r[16] != null ? +r[16] : PUB_DIV, divp: r[17] != null ? +r[17] : PUB_DIV, divt: +r[18] || 0, tp: +r[19] || 0, tn: +r[20] || 0, tt: +r[21] || 0, locked: !!r[22] }; }
 function pubListing(t) { return NET.listings.find(L => L.ticker === t) || null; }
 function ownFrac(c = S) { return c && c.pub && c.pub.total > 0 ? clamp(c.pub.own / c.pub.total, 0, 1) : 1; }
@@ -125,6 +125,8 @@ function pubPayDividends(dtMin) {
 function pubTake(d) {
   // v0.33: money players paid for your new shares: the server sends it once, so it's taken before anything that skips a reply
   if (d.inflow > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash += d.inflow; pushNews(`Players bought new ${d.mine ? d.mine.ticker : ''} shares: +${money(d.inflow, false)} into ${c.company}`, 'up'); }   // (not profit: like money from investors)
+  // v0.34: a charge the server holds for this game (once): paid by the public company, like a buyback (not a loss of profit)
+  if (d.debit > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash -= d.debit; pushNews(`${c.company} paid ${money(d.debit, false)} for the shares it bought back (Take back control)`, 'info'); }
   if (!('mine' in d) || (d._t0 || 0) < (NET.pubAt || 0)) return;   // not a sync, or one that started before a trade
   // v0.19: the listing is whichever company of yours is public; the shares you hold, and what they pay, are your first company's
   const c = d.mine ? allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker) || listedCo() || mainCo() : null, H = mainCo();
@@ -325,7 +327,7 @@ function pubPlayersView(tabs) {
   const intro = `<p class="m-sub">Real players’ companies that have gone public (yours too, marked YOU, as other players see it). A share’s price follows its company’s value and profit, the market’s mood, and players buying and selling it. Each company pays part of its profit as dividends (its owner sets how much), and you get your part while you hold its shares, even while you’re away.${NET_API ? '' : ' Open the game at brickncoin.com to see them.'}</p>`;
   if (!L) return { sig, title: 'Invest', html: tabs + intro + lockCard('bars', 'No player companies yet', `When a player takes their company public, it shows up here. ${mainCo().level >= PUB_LEVEL ? 'Yours could be the first: see Your company.' : `From Level ${PUB_LEVEL} yours could be the first.`}`) };   // v0.31
   const rows = list.map(x => `<button type="button" class="st-row ${x.ticker === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${x.ticker}">${iconImg('house', 36)}
-      <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>${x.online ? '<i class="dot" title="online now"></i>' : ''}by ${esc(x.owner)} · ${x.ticker}</small></span>
+      <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>by ${esc(x.owner)} · ${x.ticker} · ${presenceTxt(x.pres)}</small></span>
       <span class="px2"><b data-live="pubp:${x.ticker}"></b><small data-live="pubimp:${x.ticker}" data-base=""></small></span></button>`).join('');
   const t = L.ticker, buy = buyAmts(H.cash).map(v => `<button class="btn small" type="button" data-act="pubbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')
     + '<button class="btn small" type="button" data-act="pubbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="pubbuy" data-v="all" title="As many as you can buy">All</button>';   // v0.33

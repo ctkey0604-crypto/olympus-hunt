@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.33';
+const VERSION = 'v0.34';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -814,6 +814,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.34', title: 'Managers that matter, one copy at a time', items: [
+    '<b>Managers matter:</b> players’ real saves showed every company running at full speed with nobody in it, so a fourth company was just one more full town (one player made 93% of their profit that way), and one player in six had a manager. Now the company you’re in runs at full speed, and the others as fast as their manager: <b>half speed with none</b>, ★ Assistant 70%, ★★ Manager 85%, ★★★ Director 100%. Salaries stay 5%, 10% and 20% of the profit.',
+    '<b>Managers keep up:</b> a manager made one move every 10 seconds, so a Director with millions to spend upgraded one building at a time and took over an hour to finish a town. Now a ★ makes up to 2 moves at once, a ★★ 5 and a ★★★ 10. A ★★ also saves up a little for a better buy, instead of the first thing it can pay for.',
+    '<b>One copy at a time:</b> if your company is open on two devices or tabs, the one that’s behind stops and asks which copy to keep. A tab left open can no longer put an old copy over your newer one.',
+    '<b>Who’s playing:</b> the leaderboard and Invest → Players show who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played. Players gone for 3 days fade out as inactive.'] },
   { v: 'v0.33', title: 'Fairer shares, fairer companies', items: [
     '<b>Managers take a salary:</b> while one runs a company it takes a share of that company’s profit: ★ Assistant 5%, ★★ Manager 10%, ★★★ Director 20%. A Director played about as well as you, for one payment, so the best way to play was five companies with a Director each.',
     '<b>One ★★★ Director at a time.</b> If you have more than one already, they stay.',

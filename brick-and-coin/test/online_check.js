@@ -148,7 +148,7 @@ async function untilTrue(page, fn, ms = 30000) { const end = Date.now() + ms; wh
   // 5. v0.30: offers for a whole company. Dave (through the API) offers for Carol Timber; Carol accepts in Invest → Your company
   // (she needs another company to sell one); then Carol offers for Dave Lumber in Invest → Players, Dave says no, her money comes back.
   await ctx2.close();
-  await page.click('[data-act="continue"]'); await page.waitForFunction(() => window.__game.S && window.__game.S.company === 'Carol Timber');
+  await page.click('[data-act="continue"]'); await page.waitForFunction(() => running && window.__game.S && window.__game.S.company === 'Carol Timber');   // (v0.34: Continue asks the server first)
   await page.evaluate(() => { grp().wallet = 2e5; S.level = 4; foundCo('Carol Two', 'wheat', 1e5, 'me', 1); goCo(ROOT); afterSwitch(); NET.lastSync = 0; });
   const cT = await page.evaluate(() => window.__game.S.pub.ticker);
   let LC = null; for (let k = 0; k < 30 && !LC; k++) { LC = ((await api('/market')).listings || []).find(r => r[0] === cT); if (!LC) await sleep(1000); }

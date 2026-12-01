@@ -131,8 +131,37 @@ can make the most of them and hire a director". He said to push v0.33 without as
   it at 8:06 AM CST); ICNS was set to 51% owned (`own` 502,895 of 986,069, `raised` lowered by the $4.58M it would have cost,
   `issuet` set to year 2100 to stop new sales until v0.33's lock existed: after the deploy it's set back and `locked` = 1).
   The $4.58M wasn't taken from Theowner's cash (it needs his game closed): ask the owner if he wants it.
-- Not done: the server still takes any save over a newer one (a stale tab can do it again). Fix: refuse a save older than
+- Not done (done in v0.34, below): the server still takes any save over a newer one (a stale tab can do it again). Fix: refuse a save older than
   the one stored, or ask the game to reload first. Ask before changing the server.
+
+**Done in v0.34 (1 Dec): managers that matter, one copy at a time, who's playing** (the owner: "rebalance the manager system
+and fix bugs", "look at real player stats ... and use that to make balancing", "a better system for seeing when someone is afk
+or inactive"; he said to push without asking).
+- Real saves (the 15 players seen in a week, loaded into the game; scripts `analyze_real.js`, `income_real.js` in the session
+  scratchpad, not in the repo): the top players (L6-L7, 4 companies, $47M-$266M in about a day) hire **no managers**. They build
+  every company out themselves and, since v0.28, every company ran at full speed with nobody in it, so each extra company was
+  one more full town (one player made 93% of his profit from three). Only the owner had managers, and his Directors were weak:
+  a manager made **one move every 10 s**, so a Director with $5M upgraded one building level (or bought one slot of HQ room) at
+  a time and took over an hour to finish a town.
+- `MGR_SPEED` = [.5, .7, .85, 1]: a company you're not in runs at its manager's speed (none 50%, ★ 70%, ★★ 85%, ★★★ 100%),
+  through the old `mgrSpeed()`/`mgrTick()` machinery. Salaries unchanged (5/10/20%). `MGR_ACTS` = [0, 2, 5, 10] moves per
+  10 s, spread out by `mgrSecond()` (one a second at most, `m.mv`; nothing to do or saving up: `m.rest` = 9 s) because ten at
+  once cost 80-150 ms on a full town. `mgrMove()` is one move (returns false when there's nothing); `mgrGrow(k)` does a burst
+  (tests). `MGR_PLAN` = [0, 0, 2, 10] (★★ saves 2 minutes now). Measured on real saves, 10 game minutes, managers sending profit
+  home: the two players living off extra companies lose ~45% with no managers, ~21% with ★★ in each; players whose first
+  company earns most lose 1-3%. From $100k in 3 h: ★ $0.25M, ★★ $3.2M, ★★★ $27M. Tried and dropped: a level ceiling per star
+  (a full town keeps earning anyway).
+- One copy at a time (`NET.tab`, `NET.base`, server `saveClash()`, players columns `save_tab`, `active`): a sync or save from a
+  copy built on an older server save than the latest, from another tab, gets 409 `clash`; the game stops on the title's
+  "Saved somewhere else" page (`TPAGES.clash`, acts `clashload` / `clashkeep` + `force`). Saves carry `netTab`/`netBase`, and
+  `pickSave()` prefers the server's copy over a browser copy built on an older one. A game from before sends no base: taken as
+  before. `test/clash_check.js` (two browsers against `wrangler dev`) and new blocks in `server_check.js`.
+- Who's playing: syncs send `idle` (seconds since input); the server keeps `active`. Board rows add [6] playing 2 / away 1
+  (open, untouched 5 min: `AWAY`) / offline 0 and [7] minutes since played; listings add [23], [24]. [4] / [14] (what older
+  games show as online) is now "playing". A save on leaving (`left`) shows offline at once. Inactive: 3 days, faded.
+- A charge the server holds for a game (players.credit below 0) goes only to a game that sends `debit: true`, once, from its
+  public company (`pubTake`). Used for the owner's Take back control by hand: $4,579,180.31 (what ICNS's `raised` was lowered
+  by), set after the deploy.
 
 **Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
 costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then

@@ -572,10 +572,11 @@ function awayText(r) { const m = r.sec / 60; return `While you were away (${m < 
 function plainCo(c) { const { assets, house, rivals, grp: g, ...own } = c; return own; }
 function serialize() {
   const R = mainCo(); R.savedAt = nowMs(); const o = plainCo(R);
+  if (NET.token) { o.netTab = NET.tab; o.netBase = NET.base; } else { delete o.netTab; delete o.netBase; }   // v0.34: which copy wrote it, built on which server save
   if (R.grp) o.grp = { ...R.grp, active: Math.max(0, allCos().indexOf(S)), cos: R.grp.cos.map(plainCo) };
   return JSON.stringify(o);
 }
-function saveLocal() { if (!S) return false; try { localStorage.setItem(SAVE_KEY, serialize()); return true; } catch (e) { return false; } }
+function saveLocal() { if (!S || NET.clash) return false; try { localStorage.setItem(SAVE_KEY, serialize()); return true; } catch (e) { return false; } }
 function loadLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function adopt(obj) {
   ROOT = obj; if (ROOT.grp) { ROOT.grp.cos = (Array.isArray(ROOT.grp.cos) ? ROOT.grp.cos : []).filter(c => c && Array.isArray(c.lots) && c.company).slice(0, GRP_MAX - 1); ROOT.grp.wallet = Math.max(0, +ROOT.grp.wallet || 0); }

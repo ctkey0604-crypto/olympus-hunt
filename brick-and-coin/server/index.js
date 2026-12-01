@@ -29,6 +29,7 @@ const SESSION_DAYS = 60;
 const CROWD_HALF = 300;            // seconds: how fast a burst of selling fades (same as the game's CROWD_HALF)
 const ACTIVE = 30 * 60e3;          // a player's flow counts while they've synced in the last 30 minutes
 const ONLINE = 3 * 60e3;           // "online" on the leaderboard: synced in the last 3 minutes
+const AWAY = 5 * 60e3;             // v0.34: online but "away": the game is open, and nobody has touched it for 5 minutes (the game says how long)
 const BOARD_DAYS = 30;             // the leaderboard shows players seen in the last 30 days
 const AGG_EVERY = 20e3;            // work the totals out again at most this often
 const HIST_EVERY = 300e3, HIST_KEEP = 26 * 3600e3;   // v0.12: each listing's share price every 5 minutes, kept a day, for the charts
@@ -108,8 +109,10 @@ function schema(env) {
     for (const [c, def] of [['locked', 'INTEGER NOT NULL DEFAULT 0'], ['inflow', 'REAL NOT NULL DEFAULT 0']])
       if (!cols.some(x => x.name === c)) await env.DB.prepare(`ALTER TABLE listings ADD COLUMN ${c} ${def}`).run();
     // v0.30: how many companies a player has, for the leaderboard ("Hartley Works and 2 more")
+    // v0.34: which copy of the game (a tab) wrote the save, and when the player last touched the game (seen = when it last synced)
     const pc = (await env.DB.prepare('PRAGMA table_info(players)').all()).results || [];
-    if (!pc.some(x => x.name === 'cos')) await env.DB.prepare('ALTER TABLE players ADD COLUMN cos INTEGER NOT NULL DEFAULT 1').run();
+    for (const [c, def] of [['cos', 'INTEGER NOT NULL DEFAULT 1'], ['save_tab', 'TEXT'], ['active', 'INTEGER NOT NULL DEFAULT 0']])
+      if (!pc.some(x => x.name === c)) await env.DB.prepare(`ALTER TABLE players ADD COLUMN ${c} ${def}`).run();
   }).catch(e => { schemaReady = null; throw e; });
   return schemaReady;
 }
@@ -141,8 +144,10 @@ async function api(req, env, path, method) {
     if (b.clear === true) return startOver(env, user, now);
     if (s === false) return json({ error: 'That save is too big.' }, 413);
     if (!s) return json({ error: 'No save sent.' }, 400);
-    await env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, company = ?, nw = ?, level = ?, seen = ?, cos = ? WHERE name = ?')
-      .bind(s, now, str(b.company, 24), num(b.nw), lvl(b.level), now, cosOf(b), user.name).run();
+    const clash = saveClash(await env.DB.prepare(`SELECT ${CLASH_COLS} FROM players WHERE name = ?`).bind(user.name).first(), b);
+    if (clash) return json({ error: CLASH_SAYS, clash }, 409);   // v0.34
+    await env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, save_tab = ?, company = ?, nw = ?, level = ?, seen = ?, active = ?, cos = ? WHERE name = ?')
+      .bind(s, now, tabOf(b), str(b.company, 24), num(b.nw), lvl(b.level), b.left === true ? now - ONLINE : now, activeAt(b, now), cosOf(b), user.name).run();   // (leaving: offline at once)
     return json({ ok: true, savedAt: now });
   }
   if (path === '/api/sync' && method === 'POST') return sync(req, env, user);
@@ -213,7 +218,8 @@ async function startOver(env, user, now) {
 /* ---------- the minute-by-minute sync ---------- */
 async function sync(req, env, user) {
   const b = await readJson(req), now = Date.now();
-  const row = await env.DB.prepare('SELECT flow, flow_t, last_sync, ticker, credit FROM players WHERE name = ?').bind(user.name).first() || {};
+  const row = await env.DB.prepare(`SELECT flow, flow_t, last_sync, ticker, credit, ${CLASH_COLS} FROM players WHERE name = ?`).bind(user.name).first() || {};
+  const clash = saveClash(row, b); if (clash) return json({ error: CLASH_SAYS, clash }, 409);   // v0.34: a copy that's behind changes nothing
   const old = decayFlow(parseFlow(row.flow), now - (row.flow_t || now));
   const m = await market(env, now);
   // what everyone else is doing: the total minus this player's own part of it
@@ -236,9 +242,12 @@ async function sync(req, env, user) {
   const s = saveOf(b);
   if (s === false) return json({ error: 'That save is too big.' }, 413);
   const q = [];
-  const sets = ['company = ?', 'nw = ?', 'level = ?', 'seen = ?', 'flow = ?', 'flow_t = ?', 'credit = 0', 'cos = ?'], vals = [str(b.company, 24), num(b.nw), lvl(b.level), now, JSON.stringify(roundFlow(flow)), now, cosOf(b)];
+  // v0.34: a charge (credit below 0) goes only to a game that knows to pay it; one from before leaves it waiting
+  const owed = row.credit || 0, debit = owed < 0 && b.debit === true ? -owed : 0;
+  const sets = ['company = ?', 'nw = ?', 'level = ?', 'seen = ?', 'active = ?', 'flow = ?', 'flow_t = ?', owed < 0 && !debit ? 'credit = credit' : 'credit = 0', 'cos = ?'],
+    vals = [str(b.company, 24), num(b.nw), lvl(b.level), now, activeAt(b, now), JSON.stringify(roundFlow(flow)), now, cosOf(b)];
   if (counts) { sets.push('last_sync = ?'); vals.push(now); }
-  if (s) { sets.push('save = ?', 'saved_at = ?'); vals.push(s, now); }
+  if (s) { sets.push('save = ?', 'saved_at = ?', 'save_tab = ?'); vals.push(s, now, tabOf(b)); }
   q.push(env.DB.prepare(`UPDATE players SET ${sets.join(', ')} WHERE name = ?`).bind(...vals, user.name));
   // v0.08, an owner: the company's value and profit (they set its share price) and the dividends it paid since the last sync
   let own = null, refund = 0, inflow = 0;
@@ -258,7 +267,7 @@ async function sync(req, env, user) {
   await env.DB.batch(q);
   const offers = await offersOf(env, user.name, now);   // v0.30
   return json({ ...publicMarket(m, user.display), crowd: others, savedAt: s ? now : undefined,
-    credit: r2((row.credit || 0) + hold.credit), holdings: hold.list, mine: own ? mineOf(own) : null, paidOut: hold.paidOut, refund: refund ? r2(refund) : undefined, offers,
+    credit: r2(Math.max(0, owed) + hold.credit), debit: debit > 0 ? r2(debit) : undefined, holdings: hold.list, mine: own ? mineOf(own) : null, paidOut: hold.paidOut, refund: refund ? r2(refund) : undefined, offers,
     inflow: inflow > 0 ? r2(inflow) : undefined });   // v0.33
 }
 // a player's holdings, settling what's owed (dividends per share since last seen; buyouts) into q
@@ -601,23 +610,25 @@ async function market(env, now) {
   if (MEM && now - MEM.t < AGG_EVERY / 2) return MEM;
   const row = await env.DB.prepare("SELECT v, t FROM meta WHERE k = 'market'").first();
   if (row && now - row.t < AGG_EVERY) { try { MEM = JSON.parse(row.v); return MEM; } catch (e) {} }
-  const act = (await env.DB.prepare('SELECT flow, flow_t, seen FROM players WHERE seen > ?').bind(now - ACTIVE).all()).results || [];
-  const crowd = {}; let online = 0;
+  const act = (await env.DB.prepare('SELECT flow, flow_t, seen, active FROM players WHERE seen > ?').bind(now - ACTIVE).all()).results || [];
+  const crowd = {}; let online = 0, away = 0;
   for (const r of act) {
-    if (r.seen > now - ONLINE) online++;
+    const st = presence(r.seen, r.active, now)[0]; if (st === 2) online++; else if (st === 1) away++;   // v0.34: online = playing now
     const f = decayFlow(parseFlow(r.flow), now - r.flow_t);
     for (const p in f) { const c = crowd[p] || (crowd[p] = [0, 0]); c[0] += f[p][0]; c[1] += f[p][1]; }
   }
-  const top = (await env.DB.prepare('SELECT display, company, nw, level, seen, cos FROM players WHERE seen > ? AND company IS NOT NULL ORDER BY nw DESC LIMIT 25').bind(now - BOARD_DAYS * 86400e3).all()).results || [];
+  const top = (await env.DB.prepare('SELECT display, company, nw, level, seen, active, cos FROM players WHERE seen > ? AND company IS NOT NULL ORDER BY nw DESC LIMIT 25').bind(now - BOARD_DAYS * 86400e3).all()).results || [];
   const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE seen > ? AND company IS NOT NULL').bind(now - BOARD_DAYS * 86400e3).first();
-  const lst = (await env.DB.prepare(`SELECT l.ticker, l.company, p.display, l.total, l.own, l.book, l.profit, l.growth, l.fb, l.fs, l.ft, l.paid, l.listed, p.seen, l.divr, l.divp, l.divt, l.tp, l.tn, l.tt, l.locked,
+  const lst = (await env.DB.prepare(`SELECT l.ticker, l.company, p.display, l.total, l.own, l.book, l.profit, l.growth, l.fb, l.fs, l.ft, l.paid, l.listed, p.seen, p.active, l.divr, l.divp, l.divt, l.tp, l.tn, l.tt, l.locked,
       (SELECT COALESCE(SUM(h.shares), 0) FROM holdings h WHERE h.ticker = l.ticker) AS held,
       (SELECT COUNT(*) FROM holdings h WHERE h.ticker = l.ticker) AS holders
     FROM listings l JOIN players p ON p.name = l.owner WHERE l.dead IS NULL ORDER BY l.book DESC LIMIT 40`).all()).results || [];
-  MEM = { t: now, crowd: roundFlow(crowd), online, players: total ? total.n : top.length,
-    board: top.map(r => [r.display, r.company, Math.round(r.nw), r.level, r.seen > now - ONLINE ? 1 : 0, r.cos || 1]),   // v0.30: and how many companies
-    // a listing: ticker, company, owner, shares, owner's shares, value, profit/min, buying, selling (both $, at ft), ft, dividends paid, listed, players' shares, holders, owner online, profit trend (v0.11), dividend rate, what it was, when it changed, offer to players: price, shares left, until (v0.18), owner took back control (v0.33)
-    listings: lst.map(L => [L.ticker, L.company, L.display, r4(L.total), r4(L.own), r2(L.book), r2(L.profit), r2(L.fb), r2(L.fs), L.ft, r2(L.paid), L.listed, r4(L.held), L.holders, L.seen > now - ONLINE ? 1 : 0, r4(L.growth == null ? 1 : L.growth), r4(divr(L)), r4(L.divp == null ? divr(L) : L.divp), L.divt || 0, r4(L.tp || 0), r4(L.tn > 0 && L.tt > now ? L.tn : 0), L.tt || 0, L.locked ? 1 : 0]) };
+  MEM = { t: now, crowd: roundFlow(crowd), online, away, players: total ? total.n : top.length,
+    // v0.30: and how many companies; v0.34: [4] is 1 only while they're playing (a game from before shows that as online), then
+    // playing 2 / away 1 / offline 0, and the minutes since they last touched the game
+    board: top.map(r => { const [st, m] = presence(r.seen, r.active, now); return [r.display, r.company, Math.round(r.nw), r.level, st === 2 ? 1 : 0, r.cos || 1, st, m]; }),
+    // a listing: ticker, company, owner, shares, owner's shares, value, profit/min, buying, selling (both $, at ft), ft, dividends paid, listed, players' shares, holders, owner online, profit trend (v0.11), dividend rate, what it was, when it changed, offer to players: price, shares left, until (v0.18), owner took back control (v0.33), the owner playing / away / offline and minutes since (v0.34)
+    listings: lst.map(L => { const [st, m] = presence(L.seen, L.active, now); return [L.ticker, L.company, L.display, r4(L.total), r4(L.own), r2(L.book), r2(L.profit), r2(L.fb), r2(L.fs), L.ft, r2(L.paid), L.listed, r4(L.held), L.holders, st === 2 ? 1 : 0, r4(L.growth == null ? 1 : L.growth), r4(divr(L)), r4(L.divp == null ? divr(L) : L.divp), L.divt || 0, r4(L.tp || 0), r4(L.tn > 0 && L.tt > now ? L.tn : 0), L.tt || 0, L.locked ? 1 : 0, st, m]; }) };
   await env.DB.prepare("INSERT INTO meta (k, v, t) VALUES ('market', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, t = excluded.t").bind(JSON.stringify(MEM), now).run();
   // v0.12: once every 5 minutes, each listing's share price for the charts (before the market's mood and the company's own
   // wander, which the game adds, as it does for today's price). A second server copy's try for the same slot is ignored.
@@ -630,7 +641,7 @@ async function market(env, now) {
   return MEM;
 }
 let HIST_T = 0;
-function publicMarket(m, me) { return { now: Date.now(), t: m.t, crowd: m.crowd, online: m.online, players: m.players, board: m.board, listings: m.listings || [], me }; }
+function publicMarket(m, me) { return { now: Date.now(), t: m.t, crowd: m.crowd, online: m.online, away: m.away || 0, players: m.players, board: m.board, listings: m.listings || [], me }; }
 
 /* ---------- helpers ---------- */
 function parseFlow(s) { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -641,6 +652,24 @@ const num = x => (Number.isFinite(+x) ? Math.max(-1e15, Math.min(1e15, +x)) : 0)
 const lvl = x => Math.max(1, Math.min(10, Math.floor(+x) || 1));   // v0.30: players go to Level 10 (v0.23)
 const cosOf = b => Math.max(1, Math.min(5, Math.floor(+b.cos) || 1));   // v0.30: companies a player has (a game from before sends none: 1)
 const str = (x, n) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, n) : null);
+// v0.34: a save from a copy of the game that's behind: another tab or device has saved since the copy this one started from
+// (base: the saved_at it knows). Refused, so a tab left open can't put an old company over a newer one (on 1 Dec one did). The
+// player picks which to keep (force). A game from before v0.34 sends no base: taken as before.
+const CLASH_COLS = 'saved_at, save_tab, save IS NOT NULL AS has, company, nw, level, cos';
+const CLASH_SAYS = 'Your company was saved from another device or tab since this copy was opened.';
+function saveClash(row, b) {
+  if (!row || !row.has || typeof b.base !== 'number' || b.force === true) return null;
+  if (b.base >= row.saved_at || (tabOf(b) && tabOf(b) === row.save_tab)) return null;
+  return { savedAt: row.saved_at, company: row.company, nw: Math.round(row.nw || 0), level: row.level, cos: row.cos || 1 };
+}
+const tabOf = b => (typeof b.tab === 'string' && /^[a-z0-9]{6,16}$/.test(b.tab) ? b.tab : null);
+// v0.34: when the player last touched the game: now, less how long the game says it's been left alone (a game from before: now)
+const activeAt = (b, now) => now - (Number.isFinite(+b.idle) ? Math.max(0, Math.min(30 * 86400, +b.idle)) * 1000 : 0);
+// playing (2), away (1: the game is open but left alone) or offline (0), and the minutes since they last touched the game
+function presence(seen, active, now) {
+  const last = active > 0 ? active : seen;   // (leaving moves seen back, so it shows offline at once: last played is still then)
+  return [seen > now - ONLINE ? (last > now - AWAY ? 2 : 1) : 0, Math.max(0, Math.round((now - last) / 60e3))];
+}
 function saveOf(b) { if (typeof b.save !== 'string' || !b.save) return null; return b.save.length > SAVE_MAX ? false : b.save; }
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
 async function readJson(req) { try { return await req.json(); } catch (e) { return {}; } }

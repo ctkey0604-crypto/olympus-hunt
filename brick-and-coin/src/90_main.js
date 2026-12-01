@@ -244,7 +244,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -298,7 +298,13 @@ function act(el) {
     case 'ofryes': { const k = 'ofry' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; pubAct(offerAnswer(+el.dataset.k, true).then(m => { if (running) afterSwitch(); return m; }), 'ipo'); return; }
     case 'ofrno': pubAct(offerAnswer(+el.dataset.k, false), 'sell'); return;
     case 'pubsell': pubAct(pubTrade(UI.pubSel, 'sell', +el.dataset.v), 'sell'); return;
-    case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
+    case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
+    // v0.34: this copy was behind another tab or device (the "Saved somewhere else" page): load the newer one, or keep this one
+    case 'clashload': { const e = $('#clashErr'); if (e) e.textContent = 'Loading…';
+      netFetchSave().then(() => { if (!NET.cloud || !NET.cloud.company) throw new Error('There’s no company saved online any more.'); NET.clash = null; UI.confirm = ''; NET.base = NET.cloudAt; adopt(JSON.parse(JSON.stringify(NET.cloud))); begin(true); })
+        .catch(er => { if (e) e.textContent = er.message; sfx('error'); }); return; }
+    case 'clashkeep': { if (UI.confirm !== 'clashkeep') { UI.confirm = 'clashkeep'; sfx('tap'); renderTitle('clash'); return; } UI.confirm = ''; const e = $('#clashErr'); if (e) e.textContent = 'Saving…';
+      netSaveNow(false, true).then(ok => { if (ok) { saveLocal(); begin(false); } else { if (e) e.textContent = 'Couldn’t reach the server. Try again in a moment.'; sfx('error'); } }); return; }
     case 'tutdone': S.tut = TUT_DONE; updateCoach(); saveLocal(); return;
     case 'tutreplay': S.tut = 0; S.pubTut = 0; UI.tutT = S.t; closeModal(); selectLot(-1); updateCoach(); return;
     case 'resetno': break;
@@ -373,7 +379,10 @@ function act(el) {
     }
     case 'reset': if (UI.confirm === 'reset') { UI.confirm = ''; try { localStorage.removeItem(SAVE_KEY); } catch (e) {} netClearSave(); running = false; closeModal(); S = ROOT = null; showTitle('new'); return; } UI.confirm = 'reset'; break;
     case 'pick': UI.startPick = p; for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', b.dataset.p === p); return;
-    case 'continue': { const o = TITLE_SAVE; if (o && o !== 'both') { adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // no save before begin(): saving stamps the time, and time away is worked out from it
+    case 'continue': {   // no save before begin(): saving stamps the time, and time away is worked out from it
+      const go = () => { if (running) return; el.disabled = false; refreshTitleSave(); const o = TITLE_SAVE; if (o === 'both') { renderTitle('pick'); return; } if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } };
+      if (NET.token && NET_API) { el.disabled = true; netFetchSave().then(go, go); } else go();   // v0.34: the server's latest copy first (another device may have played since)
+      return; }
   }
   if (err) { toast(err, 'bad'); sfx('error'); }
   else if (snd) sfx(UI.confirm ? 'tap' : snd);   // first tap of a two-tap action only clicks
@@ -434,7 +443,7 @@ addEventListener('resize', () => { if (!running) return; const md = isFlat() ? '
 document.addEventListener('visibilitychange', () => {
   if (!running) return;
   if (document.hidden) { hiddenAt = nowMs(); saveLocal(); netSaveNow(true); }
-  else if (hiddenAt) { const r = offlineCatchUp((nowMs() - hiddenAt) / 1000); hiddenAt = 0; lastFrame = 0; if (r) toast(awayText(r), 'good', 5000); }
+  else if (hiddenAt) { const r = offlineCatchUp((nowMs() - hiddenAt) / 1000); hiddenAt = 0; lastFrame = 0; NET.lastSync = 0; if (r) toast(awayText(r), 'good', 5000); }   // v0.34: and tell the server at once (another copy may have saved meanwhile)
 });
 addEventListener('pagehide', () => { if (running) { saveLocal(); netSaveNow(true); } });
 
@@ -457,6 +466,7 @@ function startNew() {
   const ex = TITLE_SAVE === 'both' ? NET.cloud : TITLE_SAVE;
   if (ex && UI.confirm !== 'tnew') { UI.confirm = 'tnew'; sfx('tap'); $('#tgo').textContent = `Tap again to replace ${ex.company}`; $('#tgo').classList.replace('gold', 'danger'); return; }
   UI.confirm = '';
+  NET.base = NET.cloudAt; NET.clash = null;   // v0.34: a new company replaces the one online, on purpose
   newGame(name, UI.startPick); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); begin(false);
 }
 // v0.07: log in or create an account from the starting menu's Play Online page

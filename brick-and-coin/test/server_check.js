@@ -252,6 +252,36 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   await wait(21000);
   check(!((await call('/market')).d.listings || []).some(r => r[0] === T), 'the closed company leaves the listings');
 
+  // v0.34: one copy at a time. Pat's phone and laptop both start from the same save; the laptop saves; the phone, left open on
+  // the old copy, is refused (even a sync without a save) until she picks one
+  const P = (await call('/register', { name: 'Pat_' + tag, password: 'secret1' })).d;
+  const s0 = await call('/save', { company: 'Pat Pies', nw: 100, level: 1, save: '{"company":"Pat Pies","v":1}', tab: 'phone0001', idle: 0 }, P.token);
+  check(s0.status === 200 && s0.d.savedAt > 0, 'v0.34: Pat saves from her phone');
+  const base0 = s0.d.savedAt;
+  const lap = await call('/sync', { company: 'Pat Pies', nw: 200, level: 1, flow: {}, save: '{"company":"Pat Pies","v":2}', tab: 'laptop001', base: base0, idle: 3 }, P.token);
+  check(lap.status === 200 && lap.d.savedAt > base0, 'her laptop, started from that save, saves over it');
+  const ph = await call('/sync', { company: 'Pat Pies', nw: 100, level: 1, flow: {}, tab: 'phone0001', base: base0, idle: 0 }, P.token);
+  check(ph.status === 409 && ph.d.clash && ph.d.clash.nw === 200 && ph.d.clash.savedAt === lap.d.savedAt, `the phone, still on the old copy, is refused, and told what the newer one is (${ph.status} ${JSON.stringify(ph.d.clash)})`);
+  const ph2 = await call('/save', { company: 'Pat Pies', nw: 100, level: 1, save: '{"company":"Pat Pies","v":1}', tab: 'phone0001', base: base0, left: true }, P.token);
+  check(ph2.status === 409 && JSON.parse((await call('/save', null, P.token)).d.save).v === 2, 'its save on leaving is refused too: the laptop’s copy stays');
+  check((await call('/sync', { company: 'Pat Pies', nw: 210, level: 1, flow: {}, tab: 'laptop001', base: base0, idle: 0 }, P.token)).status === 200, 'the laptop carries on (a reply it missed doesn’t matter: it wrote the save)');
+  check((await call('/sync', { company: 'Pat Pies', nw: 210, level: 1, flow: {}, save: '{"company":"Pat Pies","v":3}' }, P.token)).status === 200, 'a game from before v0.34 (no base) saves as before');
+  const pf = await call('/save', { company: 'Pat Pies', nw: 9e12, level: 1, save: '{"company":"Pat Pies","v":4}', tab: 'phone0001', base: base0, force: true, idle: 0 }, P.token);
+  check(pf.status === 200 && JSON.parse((await call('/save', null, P.token)).d.save).v === 4, 'Pat picks the phone’s copy (force): it’s saved');
+  check((await call('/sync', { company: 'Pat Pies', nw: 210, level: 1, flow: {}, tab: 'laptop001', base: lap.d.savedAt, idle: 0 }, P.token)).status === 409, 'and now the laptop is the one that’s behind');
+  // v0.34: playing, away (the game open, untouched for 5 minutes) and offline (left), on the leaderboard
+  const Qn = (await call('/register', { name: 'Quin_' + tag, password: 'secret1' })).d, Ra = (await call('/register', { name: 'Rae_' + tag, password: 'secret1' })).d;
+  check((await call('/sync', { company: 'Pat Pies', nw: 9e12, level: 1, flow: {}, tab: 'phone0001', base: pf.d.savedAt, idle: 420 }, P.token)).status === 200, 'Pat leaves her phone open, untouched for 7 minutes');
+  await call('/sync', { company: 'Quin Quilts', nw: 8e12, level: 1, flow: {}, idle: 2 }, Qn.token);
+  await call('/save', { company: 'Rae Rugs', nw: 7e12, level: 1, save: '{"company":"Rae Rugs"}', idle: 0, left: true }, Ra.token);
+  await wait(21000);
+  const bd = (await call('/market')).d, row = n => (bd.board || []).find(r => String(r[0]).toLowerCase() === n.toLowerCase()) || [];
+  const rp = row('Pat_' + tag), rq = row('Quin_' + tag), rr = row('Rae_' + tag);
+  check(rp[6] === 1 && rp[4] === 0 && rp[7] === 7, `Pat shows as away, for 7 minutes, and not as online for a game from before (${JSON.stringify(rp.slice(4))})`);
+  check(rq[6] === 2 && rq[4] === 1 && rq[7] === 0, `Quin is playing (${JSON.stringify(rq.slice(4))})`);
+  check(rr[6] === 0 && rr[4] === 0 && rr[7] === 0, `Rae left: offline at once, last played just now (${JSON.stringify(rr.slice(4))})`);
+  check(bd.online >= 1 && bd.away >= 1, `the counts: ${bd.online} playing, ${bd.away} away`);
+
   // log out
   check((await call('/save', { clear: true }, A.token)).status === 200, 'starting over twice is fine');
   check((await call('/save', null, A.token)).d.save === null, 'her save is gone from the server');
