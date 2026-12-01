@@ -1,6 +1,6 @@
 # Brick & Coin: next session — managers worth hiring, buyouts, and a finished-feeling game
 
-Written 30 Nov 2026, when **v0.28** went live at brickncoin.com. Read this whole file before changing anything. It's
+Written 30 Nov 2026, when **v0.28** went live at brickncoin.com; updated for v0.29, v0.30 and v0.31 (same day). Read this whole file before changing anything. It's
 self-contained; `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works, and its "The late
 game" section covers v0.20 to v0.24.
 
@@ -60,6 +60,48 @@ odd": selling 90% raised about 6x a company's worth from thin air, and the riche
 - Leaderboard: every row is player name, then "Company and N more · best LV" (players column `cos`, sent with each sync and
   save as `cos`; a game from before counts as 1). The header says what net worth counts.
 - Still to do: buying simulated companies (§3b.1); hostile takeovers stay off by design.
+
+**Done in v0.31 (30 Nov): polish** (he said the game "feels... unfinished"; he was sent a 10-item list and said fix them all).
+- The font: Pixelify Sans drew the "fi" ligature as a broken glyph ("proAt", "Arst", "Aashing") everywhere. `*{font-variant-ligatures:none}`.
+- The profit figure (`profitMade()` in `30_sim.js`, used by the top bar, `LIVE.ppm` and the companies list): the 60 s cash
+  ledger plus goods put into or taken out of storage at their base price (`stockValue`, `stockTick`, ring `S.profV`, last value
+  `S._iv`; reset after time away and on landmark gifts). Auto's holding (`autoHold`) made a late town read −$63k/min for
+  4–5 minutes, then +$4.3M; now it reads $0.7–1.2M all along (`play/blip2.js` in the session folder). `profitPerMin()` (cash)
+  still drives dividends, and `profitSteady()`/`profitLong()` (share prices) are unchanged.
+- Banners (`toast()`) sit just under the top bar, smaller on a sideways phone.
+- Your companies: list + Move money on the left, the picked company on the right from 760 px wide (`.cogrid`); the How-it-works
+  card is three short lines; Move money and Supply lines use pixel buttons (`chips()`, act `chpick`) instead of `<select>`.
+- Market on a sideways phone: no buy column, smaller trend, fixed widths for the Output and button columns (the headings were
+  misaligned on every screen because each row's `auto` columns sized differently), a two-line intro.
+- Locked/empty screens (`lockCard()` in `50_ui.js`): Orders before Level 2, a second company before Level 3 (with a bar to the
+  level), Players with none listed. A landmark at stage 0 shows the finished building faded.
+- Sounds (`40_audio.js`): `coins` (Move money), `order` (take), `deliver` (an order filled), `lay` (each landmark gift),
+  `letter` (an offer for your company comes in), `error` (an order runs out). `LOG.onToast(text, kind, snd)` takes a sound.
+- **From a 10-hour playthrough** (another session's test player, `play/feel.js`; Level 2 at 15 min, 3 at 66, 4 at 196, 5 at
+  341 in that world moment), four more:
+  - **Goals by id, in the order things open** (`GOALS` in `10_data.js`, `curGoal`/`checkGoals` in `30_sim.js`). Saves keep
+    `S.gdone` (ids done; `S.goal` = how many, and `S.goal >= GOALS.length` still means all done, which tests use). Old saves:
+    `adopt()` marks the first `S.goal` of `GOAL_OLD_IDS` done. `side:1` goals (stock, home, orders, speciality, second company,
+    lines, landmarks, rank) never hold up the main path; one undone for 20 minutes (`GOAL_STEP_ASIDE`) steps aside (`S.gskip`);
+    reaching a level pushes the open side goals before it aside so the next main goal shows at once; a main goal up 20 minutes
+    takes turns with the oldest skipped one. New goals: `order1`, `spec`, `half` ($400k). Rewards for `cos2`/`ord3`/`line`
+    went down (now at Level 3, not after Gold Hill). Measured (`play/feel31.js`, same world moment as v0.30): something new
+    at 64, 84, 104 min in Level 3, the Gold Hill goal at once, and the same pacing (L2 14, L3 60, L4 110 vs 111).
+  - **Levels show the money they count** (`goalProgress`): level goals say "$55k of $100k" in `levelValue()` (the side
+    panel card has a bar and says what counts); on a phone the top bar's label is `#lvShort` ("Level 3: $55k of $100k").
+  - **Saving for** (`saveHint`, `hintTxt`): the goal's next product (research + first building) when it costs more than
+    you have, or, with no product goal, the cheapest useful buy when nothing is in reach; time from `profitMade()`.
+  - **Orders badge**: open, untaken orders not yet seen (`o.seen`, set when the Orders screen opens).
+  - Checked by the new `test/goals_check.js`. The playtest bot follows goals by id now.
+  - Not built: **Levels 5–10 add nothing to the map** (after ~5½ hours a one-company town is full). Options went to the owner:
+    taller buildings, new districts, or perk buildings. See his answer before building.
+- Not done, and why: **Best pick spreading** — measured with `test/bestpick_numbers.js`, one product on every lot really is
+  best (Level 4: $202k/min vs $134k for five spread), so forcing a spread would cost players a third. Hampers win because
+  their chain is shallowest (canned/lunchbox/books), so own-made inputs earn the quality bonus soonest. That's a balance
+  decision for him. **Landmarks on the leaderboard** needs a server column: ask him first.
+- Spotted, not fixed: `profitSteady()` (what investors value on) starts from the first second's ledger, so right after a big
+  build it reads hugely negative for 10+ minutes (−$1.7M on a $1M/min town). Worth feeding it `profitMade()` too, but it moves
+  share prices: check with him.
 
 **Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
 costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then
@@ -139,13 +181,11 @@ owns it (`famOf`, `subOf`), so outside shareholders never pay for something that
 
 ## 5. Other unfinished things he has hit or will (pick what matters with him)
 
-- Plain browser dropdowns (Move money, Supply lines) don't match the pixel style; Your companies is still text-heavy.
-- On a sideways phone the companies screen is a long scroll; the Market needs sideways scrolling on small phones.
+- (v0.31 fixed the dropdowns, the long companies screen, the Market on phones and the missing sounds.)
 - Share charts have gaps when nobody plays and freeze for a moment when opened.
-- Landmarks aren't on the leaderboard; buying simulated companies and player offers/takeovers were designed but never built
-  (they need server and database changes: ask).
+- Landmarks aren't on the leaderboard (needs a server column: ask); buying simulated companies (§3b.1) isn't built.
 - Levels 5–10 pacing ($5M … $10B) hasn't been checked by playing; the orders board's sizes and rewards were tuned by script.
-- No sounds for the new features (orders, landmarks, moving money).
+- Gift Hampers dominate Level 4 (see v0.31 above): a balance decision for him.
 
 ## 6. Build, test, ship
 
@@ -157,6 +197,7 @@ node brick-and-coin/test/chain_check.js              # bulk, supply lines, quali
 node brick-and-coin/test/orders_check.js             # orders and mastery
 node brick-and-coin/test/levels_check.js             # Levels 5–10, the Bank, landmarks
 node brick-and-coin/test/investors_check.js          # IPO money in parts
+node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
 node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
 ```

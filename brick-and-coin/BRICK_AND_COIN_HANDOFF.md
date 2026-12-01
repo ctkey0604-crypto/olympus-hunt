@@ -281,6 +281,11 @@ from Level 3 up and left the first hour alone (Level 2 still at about minute 14 
 
 ## Version history
 
+**v0.31: Polish** - the "fi" glyph fix, a profit figure that counts goods made into storage (`profitMade`), banners under the
+top bar, Your companies side by side with pixel pickers, the Market fits a sideways phone, locked-screen cards, new sounds;
+goals by id in the order features open (`S.gdone`), level progress in the money levels count, "Saving for", the orders badge.
+v0.25 to v0.30 are in `NEXT_SESSION.md`.
+
 **v0.24: Investors pay in parts** - a quarter of IPO and new-share money now, the rest as the company earns (see The late game).
 
 **v0.23: Bigger goals** - Levels 5 to 10 with perks, the Bank, five landmarks north of town, ten new goals at the end of `GOALS`.
