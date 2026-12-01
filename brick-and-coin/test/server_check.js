@@ -75,7 +75,7 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   // discount ($1.485), less the bank's 5%.
   const wait = ms => new Promise(r => setTimeout(r, ms));
   check((await call('/ipo', { f: .25, company: 'Bob Foods', book: 50000, profit: 100 }, B.token)).status === 400, 'a company worth under $100k can’t go public');
-  check((await call('/ipo', { f: .95, company: 'Alice Mills', book: 150000, profit: 1000 }, A.token)).status === 400, 'selling more than 90% is refused');
+  check((await call('/ipo', { f: .6, company: 'Alice Mills', book: 150000, profit: 1000 }, A.token)).status === 400, 'selling more than 49% is refused (v0.30)');
   const ip = await call('/ipo', { f: .25, company: 'Alice Mills', book: 150000, profit: 1000 }, A.token);
   const T = ip.d.ticker, issued = 1e5 * .25 / .75;
   check(ip.status === 200 && /^AMLI\d*$/.test(T), `Alice goes public as ${T}`);
@@ -102,21 +102,23 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   check(own < 0, `an owner issuing and buying back makes nothing ($${Math.round(own)})`);
   // dividends: Alice's game reports $300 paid to outside shareholders; Bob's part is 1,000 of the 33,333 outside shares
   await wait(16000);
-  const ds = await call('/sync', { company: 'Alice Mills', nw: 140000, level: 3, book: 210000, profit: 1000, div: 300, flow: {} }, A.token);
+  const ds = await call('/sync', { company: 'Alice Mills', nw: 140000, level: 3, book: 210000, profit: 1000, div: 300, flow: {}, cos: 2 }, A.token);   // (v0.30: she has two companies)
   check(ds.status === 200 && ds.d.mine && ds.d.mine.ticker === T, 'Alice’s sync carries her listing');
   const bs = await call('/sync', { company: 'Bob Foods', nw: 9000, level: 1, flow: {} }, B.token);
   check(near(bs.d.credit, 300 * 1000 / issued, .05), `Bob gets his part of the dividends: $${bs.d.credit}`);
   check(bs.d.holdings.length === 1 && bs.d.holdings[0][0] === T, 'and his holding comes back with the sync');
   check(near((await call('/sync', { company: 'Bob Foods', nw: 9000, level: 1, flow: {} }, B.token)).d.credit, 0, .001), 'paid once, not twice');
   // more shares, then a buyback (Bob's 1,000 can't be bought back)
-  const up = await call('/float', { f: .49, book: 210000, profit: 1000 }, A.token);
-  check((await call('/float', { f: .6, book: 310000, profit: 1000 }, A.token)).status === 429, 'one sale of new shares an hour');
-  check(up.status === 200 && up.d.cash > 0 && near((up.d.mine.total - up.d.mine.own) / up.d.mine.total, .49, .001), `Alice sells more, to 49% outside: +$${up.d.cash}`);
-  check((await call('/float', { f: .95 }, A.token)).status === 400, 'never more than 90% outside');
+  const up = await call('/float', { f: .4, book: 210000, profit: 1000 }, A.token);
+  check((await call('/float', { f: .49, book: 310000, profit: 1000 }, A.token)).status === 429, 'one sale of new shares an hour');
+  check(up.status === 200 && up.d.cash > 0 && near((up.d.mine.total - up.d.mine.own) / up.d.mine.total, .4, .001), `Alice sells more, to 40% outside: +$${up.d.cash}`);
+  check((await call('/float', { f: .6 }, A.token)).status === 400 && (await call('/float', { f: .95 }, A.token)).status === 400, 'never more than 49% outside (v0.30)');
   const back = await call('/float', { f: 0, book: 260000, profit: 1000 }, A.token);
   check(back.status === 200 && back.d.cash < 0 && back.d.mine && near(back.d.mine.total - back.d.mine.own, 1000, .01), `buying everything back leaves Bob's 1,000 shares (cost $${-back.d.cash})`);
   await wait(21000);
-  const lst = ((await call('/market')).d.listings || []).find(r => r[0] === T);
+  const mk3 = (await call('/market')).d, lst = (mk3.listings || []).find(r => r[0] === T);
+  const ab = (mk3.board || []).find(r => r[0] === A.name), bb = (mk3.board || []).find(r => r[0] === B.name);
+  check(ab && ab[5] === 2 && bb && bb[5] === 1, 'the leaderboard says how many companies each player has (a game from before v0.30 counts as one)');
   check(lst && lst[12] === 1000 && lst[13] === 1, `${T} is listed, with Bob's 1,000 shares and one player holding`);
   // v0.18: the dividend
   check((await call('/dividend', { rate: .9 }, A.token)).status === 400 && (await call('/dividend', { rate: .5 }, B.token)).status === 400, 'a dividend over 80%, or of a company that isn’t public, is refused');
@@ -145,12 +147,12 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   await call('/tender', { cancel: true }, A.token); await call('/shares', { ticker: T, side: 'buy', shares: 1000, price: px2 }, B.token);
   // a freer IPO, by Cat: her own price, ticker and dividend
   const K = (await call('/login', { name: 'Cat_' + tag, password: 'secret1' })).d; await call('/save', { save, company: 'Cat Cars', nw: 4e5, level: 3 }, K.token);
-  const ipo = o => call('/ipo', { f: .5, m: .9, div: .3, company: 'Cat Cars', book: 400000, profit: 2000, growth: 1, ...o }, K.token);
+  const ipo = o => call('/ipo', { f: .4, m: .9, div: .3, company: 'Cat Cars', book: 400000, profit: 2000, growth: 1, ...o }, K.token);   // (a game from before v0.30 still sends its own price)
   check((await ipo({ m: 1.5 })).status === 400 && (await ipo({ m: .5 })).status === 400 && (await ipo({ div: .95 })).status === 400, 'a price or a dividend out of range is refused');
   check((await ipo({ ticker: '1AB' })).status === 400 && (await ipo({ ticker: 'TOOLONG' })).status === 400 && (await ipo({ ticker: 'MB10' })).status === 400 && (await ipo({ ticker: T })).status === 409, 'a bad, reserved or taken ticker is refused');
   const tick = 'C' + tag.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4), ci = await ipo({ m: 1.1, div: .6, ticker: tick });
-  check(ci.status === 200 && ci.d.ticker === tick && near(ci.d.taken, .5, .001) && near(ci.d.issued, 5e4, 1), `10% over: investors take half of it, and Cat is ${ci.d.ticker}`);
-  const pre = (400000 + Math.min(100000, 15 * 2000 * (.6 + .4 * 2))) / 1e5; check(near(ci.d.raised, 5e4 * pre * 1.1 * .95, 5) && ci.d.mine.divr === .6 && near(ci.d.mine.raised, ci.d.raised, .1), `raising $${ci.d.raised} at $${ci.d.price}, with a 60% dividend`);
+  check(ci.status === 200 && ci.d.ticker === tick && near(ci.d.taken, .5, .001) && near(ci.d.issued, 1e5 * .4 / .6 * .5, 1), `10% over: investors take half of it, and Cat is ${ci.d.ticker}`);
+  const pre = (400000 + Math.min(100000, 15 * 2000 * (.6 + .4 * 2))) / 1e5; check(near(ci.d.raised, 1e5 * .4 / .6 * .5 * pre * 1.1 * .95, 5) && ci.d.mine.divr === .6 && near(ci.d.mine.raised, ci.d.raised, .1), `raising $${ci.d.raised} at $${ci.d.price}, with a 60% dividend`);
   check((await ipo({})).status === 409, 'only once');
   // Dan sells 5%, Bob buys all of it, and Dan's offer takes the lot: the company is private again and the rest of the offer is Dan's
   const D = (await call('/login', { name: 'Dan_' + tag, password: 'secret1' })).d; await call('/save', { save, company: 'Dan Docks', nw: 4e5, level: 3 }, D.token);
@@ -160,6 +162,56 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   check(t5.status === 200 && s5.status === 200 && s5.d.holding === null, `and sells them all into Dan's offer: +$${s5.d.cash} ${t5.d.error || ''}`);
   const d5 = await call('/sync', { company: 'Dan Docks', nw: 4e5, level: 3, book: 400000, profit: 0, flow: {} }, D.token); check(d5.d.mine === null, 'Dan Docks is private again');
   check((await call('/ipo', { f: .1, m: .9, div: 0, company: 'Dan Docks', book: 400000, profit: 0, growth: 1 }, D.token)).status === 200, 'and can go public again, paying no dividend');
+  // v0.30: one player owns at most 25% of a company, and offers to buy a whole company
+  const E = (await call('/login', { name: 'Eve_' + tag, password: 'secret1' })).d, F = (await call('/login', { name: 'Finn_' + tag, password: 'secret1' })).d, G = (await call('/login', { name: 'Gina_' + tag, password: 'secret1' })).d;
+  for (const [P, co] of [[E, 'Eve Eggs'], [F, 'Finn Fish'], [G, 'Gina Gems']]) await call('/save', { save, company: co, nw: 5e5, level: 3 }, P.token);
+  const syncOf = (P, co, book) => call('/sync', { company: co, nw: 5e5, level: 3, flow: {}, ...(book ? { book, profit: 0 } : {}) }, P.token);   // (an owner's game sends its value: the share price follows it)
+  const ei = await call('/ipo', { f: .4, div: .3, company: 'Eve Eggs', book: 400000, profit: 0, growth: 1 }, E.token), TE = ei.d.ticker, totE = ei.d.mine.total, pxE = (400000 + ei.d.raised) / totE;
+  check(ei.status === 200 && near(ei.d.price, 3.6, .001) && near(ei.d.issued, 1e5 * .4 / .6, .5), `Eve sells 40% at investors’ price: $${ei.d.price}, 10% under $4.00`);
+  const big = await call('/shares', { ticker: TE, side: 'buy', shares: totE * .3, price: pxE }, F.token);
+  check(big.status === 400 && /at most 25%/.test(big.d.error || ''), `one player can’t buy past 25% (${big.d.error})`);
+  const q25 = await call('/shares', { ticker: TE, side: 'buy', shares: totE * .25, price: pxE }, F.token);
+  check(q25.status === 200 && near(q25.d.holding[1], totE * .25, .01), 'Finn buys exactly 25%');
+  check((await call('/shares', { ticker: TE, side: 'buy', shares: 10, price: pxE * 1.1 }, F.token)).status === 400, 'and no more');
+  const offer = async (P, prem) => { let r = await call('/offer', { ticker: TE, prem, price: pxE }, P.token); if (r.status === 409 && r.d.price) r = await call('/offer', { ticker: TE, prem, price: r.d.price }, P.token); return r; };
+  check((await offer(F, .05)).status === 400 && (await offer(F, 1.5)).status === 400, 'an offer under 10% or over 100% above the market value is refused');
+  check((await call('/offer', { ticker: TE, prem: .2, price: pxE * 5 }, F.token)).status === 409, 'a made-up price is refused');
+  check((await offer(E, .2)).status === 400, 'nobody can make an offer for their own company');
+  const o1 = await offer(F, .2); check(o1.status === 200 && o1.d.id > 0 && o1.d.amount > 0, `Finn offers $${o1.d.amount} for all of Eve Eggs`);
+  check((await offer(F, .3)).status === 409, 'one offer at a time');
+  const o2 = await offer(G, .3); check(o2.status === 200, 'Gina offers too');
+  const eo = ((await syncOf(E, 'Eve Eggs', 400000 + ei.d.raised)).d.offers || []).filter(o => o.role === 'seller' && o.status === 'open');
+  check(eo.length === 2 && eo.some(o => o.buyer === 'Finn_' + tag && near(o.amount, o1.d.amount, .01)), 'Eve’s sync shows both offers, and who made them');
+  check((await call('/offer/answer', { id: o1.d.id, accept: true, co: '{}' }, F.token)).status === 409, 'only the owner can answer');
+  const cf = await call('/offer/cancel', { id: o1.d.id }, F.token); check(cf.status === 200 && cf.d.offers.some(o => o.id === o1.d.id && o.status === 'cancelled'), 'Finn calls his offer off');
+  await call('/offer/done', { id: o1.d.id }, F.token);
+  check(!((await syncOf(F, 'Finn Fish')).d.offers || []).some(o => o.id === o1.d.id), 'once his game has its money back, it’s gone');
+  check((await call('/offer/answer', { id: o1.d.id, accept: true, co: '{}' }, E.token)).status === 409, 'a called-off offer can’t be accepted');
+  const o3 = await offer(F, .25); check(o3.status === 200, 'Finn makes a new offer');
+  check((await call('/offer/answer', { id: o2.d.id, accept: false }, E.token)).status === 200, 'Eve turns Gina down');
+  check(((await syncOf(G, 'Gina Gems')).d.offers || []).some(o => o.id === o2.d.id && o.status === 'refused'), 'Gina’s game hears no (and takes its money back)');
+  const pack = JSON.stringify({ company: 'Eve Eggs', lots: [], cash: 123 });
+  const ac = await call('/offer/answer', { id: o3.d.id, accept: true, co: pack }, E.token);
+  check(ac.status === 200 && near(ac.d.gets, o3.d.amount * 1e5 / totE, 1), `Eve accepts: $${ac.d.gets} for her ${Math.round(1e5 / totE * 100)}%`);
+  check((await call('/offer/answer', { id: o3.d.id, accept: true, co: pack }, E.token)).status === 409, 'and can’t accept it twice');
+  const fs2 = await syncOf(F, 'Finn Fish'), gotCo = (fs2.d.offers || []).find(o => o.id === o3.d.id), paid = (fs2.d.paidOut || []).find(x => x[0] === TE);
+  check(gotCo && gotCo.status === 'sold' && gotCo.co === pack, 'Finn’s game gets the company itself');
+  check(paid && near(paid[2], o3.d.amount * .25, 2), `and the 25% he held is paid at his own price: $${paid && paid[2]}`);
+  await call('/offer/done', { id: o3.d.id }, F.token);
+  check(!((await syncOf(F, 'Finn Fish')).d.offers || []).length, 'once picked up, it’s gone');
+  const es2 = await syncOf(E, 'Eve Eggs', 400000 + ei.d.raised);
+  check(es2.d.mine === null && (es2.d.offers || []).some(o => o.id === o3.d.id && o.status === 'sold' && !o.co), 'Eve isn’t listed any more, and her game hears it was sold (without the company)');
+  await call('/offer/done', { id: o3.d.id }, E.token);
+  check(!((await syncOf(E, 'Eve Eggs', 400000 + ei.d.raised)).d.offers || []).length, 'and once she’s settled it, nothing’s left');
+  const gi = await call('/ipo', { f: .2, div: .3, company: 'Gina Gems', book: 300000, profit: 0, growth: 1 }, G.token), pxG = (300000 + gi.d.raised) / gi.d.mine.total;
+  const o4 = await call('/offer', { ticker: gi.d.ticker, prem: .1, price: pxG }, F.token); check(o4.status === 200, `Finn offers for Gina Gems ${o4.d.error || ''}`);
+  await wait(4500);
+  check(((await syncOf(F, 'Finn Fish')).d.offers || []).some(o => o.id === o4.d.id && o.status === 'expired'), 'an offer nobody answers runs out (a day; 4 s here)');
+  check((await call('/offer/answer', { id: o4.d.id, accept: true, co: pack }, G.token)).status === 409, 'and can’t be accepted after');
+  await call('/offer/done', { id: o4.d.id }, F.token);
+  const o5 = await call('/offer', { ticker: gi.d.ticker, prem: .1, price: pxG }, F.token); await call('/save', { clear: true }, F.token);
+  check(o5.status === 200 && !((await syncOf(G, 'Gina Gems')).d.offers || []).some(o => o.id === o5.d.id), 'an offer goes when its buyer starts over');
+
   // Alice closes her company: Bob is bought out at today's price on his next sync
   check((await call('/save', { clear: true }, A.token)).status === 200, 'Alice starts over, her company public');
   const out = await call('/sync', { company: 'Bob Foods', nw: 9000, level: 1, flow: {} }, B.token);

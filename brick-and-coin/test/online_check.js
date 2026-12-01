@@ -144,6 +144,48 @@ async function untilTrue(page, fn, ms = 30000) { const end = Date.now() + ms; wh
   await p2.click('[data-act="mtab"][data-v="online"]'); await sleep(200);
   await p2.click('[data-act="logout"]'); await sleep(800);
   check(await p2.evaluate(() => !window.__game.NET.token), 'Log out works');
+
+  // 5. v0.30: offers for a whole company. Dave (through the API) offers for Carol Timber; Carol accepts in Invest → Your company
+  // (she needs another company to sell one); then Carol offers for Dave Lumber in Invest → Players, Dave says no, her money comes back.
+  await ctx2.close();
+  await page.click('[data-act="continue"]'); await page.waitForFunction(() => window.__game.S && window.__game.S.company === 'Carol Timber');
+  await page.evaluate(() => { grp().wallet = 2e5; S.level = 4; foundCo('Carol Two', 'wheat', 1e5, 'me', 1); goCo(ROOT); afterSwitch(); NET.lastSync = 0; });
+  const cT = await page.evaluate(() => window.__game.S.pub.ticker);
+  let LC = null; for (let k = 0; k < 30 && !LC; k++) { LC = ((await api('/market')).listings || []).find(r => r[0] === cT); if (!LC) await sleep(1000); }
+  const pxC = LC ? (LC[5] + Math.min(.25 * LC[5], 15 * Math.max(0, LC[6]))) / LC[3] : 1;
+  let dof = await api('/offer', { ticker: cT, prem: .2, price: pxC }, D); if (dof.error && dof.price) dof = await api('/offer', { ticker: cT, prem: .2, price: dof.price }, D);
+  check(dof.ok, `Dave offers $${dof.amount} for all of Carol Timber ${dof.error || ''}`);
+  check(await untilTrue(page, () => { const ok = offersFor().length > 0; if (!ok) NET.lastSync = 0; return ok; }, 60000), 'Carol’s game hears about it (and the news says so)');
+  await page.keyboard.press('s'); await page.waitForSelector('[data-act="itab"][data-v="mine"]'); await page.click('[data-act="itab"][data-v="mine"]'); await sleep(400);
+  check(/Dave_/.test(await page.textContent('.sheet')) && await page.locator('[data-act="ofryes"]').count() === 1, 'Invest → Your company shows the offer, with Accept and Turn down');
+  await page.screenshot({ path: path.join(OUT, 'online_offer_in.png') });
+  const w0 = await page.evaluate(() => wallet());
+  await page.click('[data-act="ofryes"]'); await sleep(200);
+  check(/Tap again/.test(await page.textContent('[data-act="ofryes"]')), 'accepting asks for a second tap');
+  await page.click('[data-act="ofryes"]');
+  check(await untilTrue(page, () => allCos().length === 1 && ROOT.company === 'Carol Two', 10000), 'Carol Timber is sold: Carol Two is her company now');
+  const sold = await page.evaluate(w0 => ({ got: wallet() - w0, goal: ROOT.goal, hold: Object.keys(ROOT.pubHold || {}).length, here: S.company }), w0);
+  check(sold.got > 1000 && sold.hold === 1 && sold.here === 'Carol Two', `her part of the price is in her wallet (+$${Math.round(sold.got)}), and her shares in Dave Lumber stayed with her`);
+  const dsy = await api('/sync', { company: 'Dave Lumber', nw: 5e6, level: 4, book: 500000, profit: 3000, flow: {} }, D), dsold = (dsy.offers || []).find(o => o.id === dof.id);
+  let pkg = null; try { pkg = JSON.parse(dsold && dsold.co); } catch (e) {}
+  check(pkg && pkg.company === 'Carol Timber' && !pkg.grp && !pkg.lm && !pkg.pub, 'Dave’s game gets Carol Timber: the company alone (no wallet, landmarks or listing)');
+  await api('/offer/done', { id: dof.id }, D);
+  // Carol offers for Dave Lumber; Dave says no; her money comes back
+  await page.evaluate(() => { grp().wallet += 3e6; S.level = 4; });
+  await page.click('[data-act="itab"][data-v="players"]'); await sleep(400);
+  await page.click(`[data-act="pubsel"][data-t="${dip.ticker}"]`); await sleep(400);
+  const wb = await page.evaluate(() => wallet());
+  await page.click('[data-act="ofrmake"]'); await sleep(200); await page.click('[data-act="ofrmake"]');
+  check(await untilTrue(page, () => !!(mainCo().offers && mainCo().offers.out), 10000), 'Carol makes an offer for Dave Lumber from Invest → Players');
+  const outO = await page.evaluate(wb => ({ out: mainCo().offers.out, spent: wb - wallet() }), wb);
+  check(Math.abs(outO.spent - outO.out.amount) < 1, `the money is set aside at once ($${Math.round(outO.spent)})`);
+  await sleep(400); await page.screenshot({ path: path.join(OUT, 'online_offer_out.png') });
+  const dsy2 = await api('/sync', { company: 'Dave Lumber', nw: 5e6, level: 4, book: 500000, profit: 3000, flow: {} }, D), din = (dsy2.offers || []).find(o => o.role === 'seller' && o.status === 'open');
+  check(din && din.id === outO.out.id, 'Dave’s game sees her offer');
+  await api('/offer/answer', { id: din.id, accept: false }, D);
+  check(await untilTrue(page, () => { const ok = !mainCo().offers.out; if (!ok) NET.lastSync = 0; return ok; }, 60000), 'Dave says no: Carol’s game hears it');
+  const back2 = await page.evaluate(wb => wallet() - wb, wb);
+  check(Math.abs(back2) < 1, `and her money is back ($${Math.round(back2)} from where she started)`);
   check(!errors.length, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
   console.log(problems.length ? `\n${problems.length} FAILED` : '\nall online checks passed');
