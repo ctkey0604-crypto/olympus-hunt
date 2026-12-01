@@ -163,6 +163,15 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .dist{display:none;position:absolute;bottom:12px;left:50%;transform:translateX(-50%);z-index:2;background:#000;border-radius:var(--rad);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--line);padding:3px;gap:3px}
 .dist button{border:0;background:transparent;color:var(--bone-dim);font:600 13px/1 var(--font-ui);padding:9px 14px;border-radius:var(--rad-sm);cursor:pointer}
 .dist button.on{background:var(--gold);color:#160e0b}
+/* v0.36: the map's Tear down tool, and the bar that says it's on */
+.map-tool{position:absolute;right:12px;bottom:12px;z-index:2;display:flex;align-items:center;gap:6px;border:0;padding:4px 10px 4px 4px;border-radius:var(--rad);background:rgba(19,13,11,.94);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--line);color:var(--bone);font:600 13px/1 var(--font-ui);cursor:pointer}
+.map-tool img{width:27px;height:27px}
+.map-tool[aria-pressed=true]{background:var(--blood);color:#160e0b;box-shadow:0 0 0 2px #000,inset 0 -3px 0 #7a2018}
+.map-tool[hidden]{display:none}
+.tearbar{position:absolute;top:10px;left:10px;z-index:3;width:max-content;max-width:min(360px,calc(100% - 20px));display:flex;align-items:center;gap:10px;padding:8px 10px;background:rgba(19,13,11,.96);border-radius:var(--rad);box-shadow:0 0 0 2px #000,0 0 0 4px var(--blood),0 6px 20px rgba(0,0,0,.5);font-size:13px;animation:tin .2s ease-out}
+.tearbar[hidden]{display:none}
+.tearbar b{color:var(--pink)}
+.toast.undo{display:flex;align-items:center;gap:12px;pointer-events:auto;padding:6px 6px 6px 14px}
 .sheet-bar{display:none;position:sticky;top:0;z-index:2;background:var(--glaze-2);align-items:center;justify-content:flex-end;padding:12px 0 4px;margin:0 0 -6px}
 .sheet-bar .grab{width:44px;height:5px;border-radius:3px;background:var(--line);position:absolute;left:50%;top:6px;transform:translateX(-50%)}
 #nav .sm{display:none}
@@ -470,6 +479,8 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .goal-pill img{width:22px;height:22px}
   .dist{display:none}
   .btn{min-height:38px}
+  .map-tool{right:8px;bottom:32px;padding:3px 8px 3px 3px;font-size:12px}.map-tool img{width:24px;height:24px}
+  .tearbar{top:auto;bottom:32px;left:6px;font-size:12px;padding:4px 6px 4px 8px}.tearbar .tb-long{display:none}
   .btn.small{min-height:34px;padding:7px 11px}
   .seg button{padding:8px 10px}
   .side-head h2{font-size:26px}
@@ -643,6 +654,8 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
       <button id="goalPill" class="goal-pill" type="button" data-act="goals"></button>
       <div id="cobar" class="cobar" role="group" aria-label="Your companies" hidden></div>
       <div id="coach" class="coach" role="status" aria-live="polite" hidden></div>
+      <div id="tearBar" class="tearbar" role="status" aria-live="polite" hidden></div>
+      <button id="tearBtn" class="map-tool" type="button" data-act="tearmode" aria-pressed="false" title="Tear down buildings (D)"><span id="tearIcon"></span><span class="mt-l">Tear down</span></button>
       <div class="dist" role="group" aria-label="Jump to an area">
         <button type="button" data-act="jump" data-b="0">Market Row</button><button type="button" data-act="jump" data-b="1">Main St</button><button type="button" data-act="jump" data-b="2">Industrial</button><button type="button" data-act="jump" data-b="3">Gold Hill</button>
       </div>
@@ -670,7 +683,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.35';
+const VERSION = 'v0.36';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1135,6 +1148,21 @@ car:`
 ..xsx......xsx..
 ..sSs......sSs..
 ..xsx......xsx..`,
+hammer:`
+................
+..xxxxxxxxxxx...
+..xlllllllllx...
+..xllllllllsx...
+..xssssssssSx...
+..xxxxxtbxxxx...
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......BB.......`,
 });
 const PROC_ICONS = {
   coin(x, y) {
@@ -1480,6 +1508,14 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.36', title: 'Easier tearing down, smoother charts', items: [
+    '<b>Tear down, made easy:</b> tap the <b>hammer</b> at the bottom right of the map (or press <b>D</b>), then tap buildings to tear them down, one tap each. Tap <b>Done</b> when you’re finished. Your HQ always stays.',
+    '<b>Undo:</b> for a few seconds after you tear something down, the banner has an <b>Undo</b> button that puts it back exactly as it was (you give back the money you got for it).',
+    '<b>Tear down all of one kind:</b> from the HQ’s new Tear down card, or a building’s <b>All of them</b> button. A building’s own Tear down is now one tap, with the same Undo.',
+    '<b>Share charts without gaps:</b> the server only notes a player company’s price while someone plays, so a quiet night showed as one straight line. The gaps now fill in with the market’s mood and the company’s own ups and downs, the same for every player. Charts also no longer freeze for a moment when they open.',
+    '<b>Steadier share prices after a big build:</b> the profit investors value a company on now counts goods put into storage at their normal price, as the top bar has since v0.31. Right after a big build it used to read far below what the company really makes for 10 minutes or more. Only the measurement changed, nothing else.',
+    '<b>Banners stay clear of your cash:</b> the “opens for business” banner waits for the phone’s keyboard to close, and banners keep their place under the top bar when the screen changes size.',
+    '<b>On a sideways phone,</b> a building picked from a list or from the top bar’s Factories is brought into view above and below too, not only sideways.'] },
   { v: 'v0.35', title: 'Offers for any company, a Business shop', items: [
     '<b>Offer for any company:</b> Invest → Players now lists every player’s companies that aren’t public too (“Not public: offers only”). Pick the one you want, offer 10% to 100% over what it’s worth, and its owner decides within a day; all the money goes to them. Offers for your own companies, public or not, show up in Invest → Your company.',
     '<b>Who pays:</b> if you have a public company, pick whether an offer is paid from your wallet (it’s all yours) or by that company (it owns what it buys).',
@@ -2835,6 +2871,23 @@ function build(i, p) {
 function canUpgrade(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; if (l.lv >= MAX_BLD_LV) return 'Max level'; if (!hqRoom()) return HQ_FULL; if (S.cash < upgradeCost(l)) return 'Not enough cash'; return ''; }
 function upgrade(i) { const e = canUpgrade(i); if (e) return e; const l = S.lots[i], c = upgradeCost(l); S.cash -= c; l.spent += c; l.lv++; return ''; }
 function demolish(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; S.cash += Math.round(l.spent * TEAR_DOWN); S.lots[i] = null; return ''; }
+// v0.36: tear down several at once (never the HQ), and put them back as they were (the banner's Undo, for a few seconds)
+function tearDown(list) {
+  const lots = []; let got = 0;
+  for (const i of list) { const l = S.lots[i]; if (!l || l.b === 'hq') continue; const g = Math.round(l.spent * TEAR_DOWN); S.cash += g; got += g; S.lots[i] = null; lots.push([i, l]); }
+  return { co: S, got, lots };
+}
+function tearDownGain(b) { let g = 0; for (const i of lotsOf(b)) g += Math.round(S.lots[i].spent * TEAR_DOWN); return g; }
+function canUndoTear(u) {
+  if (!u || !u.lots.length) return 'Nothing to put back';
+  if (u.co !== S) return `Go back to ${u.co.company} first`;
+  if (u.lots.some(([i]) => S.lots[i])) return 'Something new is on that lot now';
+  if (S.cash < u.got) return 'You’ve spent the money it gave back';
+  const act = activeProducts(); for (const [, l] of u.lots) act.add(l.b);
+  if (act.size > MAX_ACTIVE_PRODUCTS) return LIMIT_TXT;
+  return '';
+}
+function undoTear(u) { const e = canUndoTear(u); if (e) return e; for (const [i, l] of u.lots) S.lots[i] = l; S.cash -= u.got; u.lots = []; return ''; }
 // v0.16: swap a building for a new Lv 1 one in one go. What was spent on the old one counts 75% towards the new one; whatever
 // is left over comes back as if torn down. (Never a gain: a building counts 60% in the company's value.)
 function replaceCost(i, p) { const l = S.lots[i], c = buildCost(p), used = Math.min(l.spent, c / TRADE_IN); return Math.round(c - used * TRADE_IN - (l.spent - used) * TEAR_DOWN); }   // below 0: money back
@@ -3003,15 +3056,18 @@ function coStep(dt, rate) {
     for (const p of PIDS) { const M = S.market[p]; M._h = (M._h || 0) + 1; if (M._h >= 5) { M._h = 0; M.hist.push(+price(p).toFixed(2)); if (M.hist.length > 60) M.hist.shift(); } }
     // v0.15: left idle, the averages investors look at wait, as they do while the game is closed. They used to take in the
     // quarter-speed profit, so a company whose owner stepped away looked like it was failing.
+    stockTick();   // v0.31 (v0.36: first, so the averages below see this second's goods too)
     if (AWAY_RATE === 1) {
       // v0.19: a managed company is valued on what it makes at full speed, so stepping out of one isn't a slump to investors
-      const rent = rentPerMin(), raw = S.prof[S.profI] * 60, now = MANAGED ? (raw - rent) / MANAGED + rent : raw;
+      // v0.36: and on profitMade()'s figures (money plus goods put into storage or taken out, at their normal price), as the
+      // top bar is since v0.31. Money alone read hugely negative for 10+ minutes after a big build, while new factories
+      // stocked up on inputs and Auto held goods back: investors saw a slump that wasn't there.
+      const rent = rentPerMin(), raw = (S.prof[S.profI] + (S.profV[S.profI] || 0)) * 60, now = MANAGED ? (raw - rent) / MANAGED + rent : raw;
       S.profAvg = profitSteady() + (now - profitSteady()) * (1 - Math.exp(-1 / PROF_AVG));
       S.profLong = profitLong() + (now - profitLong()) * (1 - Math.exp(-1 / PROF_LONG));
     }
     if (MANAGED) mgrSecond();
     ipoRelease(1);   // v0.24: investors' money comes through as the company earns
-    stockTick();   // v0.31
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
     checkLevel(); checkGoals();
   }
@@ -4714,7 +4770,7 @@ function homeView() {
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
       <p class="muted" style="font-size:12px">Auto keeps what your own factories need and sells the rest, but holds it back while the price is well below normal and sells it once the price recovers. Sell sells everything. Keep stores it all.</p></section>
     <section class="card"><h3>How to play</h3>
-      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around.</p>
+      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around. The <b>hammer</b> at the bottom right tears buildings down.</p>
       <p class="tip">Open <b>Production</b> to unlock new products, <b>Market</b> to trade goods, <b>Invest</b> for stocks and real estate.</p>
       <p class="tip">Grow your <b>company</b> to open new areas of town and deeper products.</p></section>` };
 }
@@ -4764,7 +4820,7 @@ function hqBtns() {
 }
 function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
-  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
+  const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${UI.confirm}|${[...activeProducts()].map(p => p + lotsOf(p).length).join()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
   const whNext = S.whLv < WH_COST.length;
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview('hq', hqTier())}" alt=""><div><h2>${esc(S.company)} HQ</h2><span class="muted">Level ${S.level} · ${LEVELS[S.level].name}</span></div></div>
@@ -4775,6 +4831,7 @@ function hqView() {
       <p class="muted" style="font-size:13px">Do it all at once: Best pick on every empty lot, or one more level on every building worth it, best first, as far as your cash and room go.</p>
       ${freeLot() >= 0 ? `<button class="btn ghost" type="button" data-act="fillall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Build Best pick on every empty lot</button>` : ''}
       <button class="btn ghost" type="button" data-act="upall" ${hqRoom() ? '' : `data-cost="0" data-block="${HQ_FULL}"`}>Upgrade all: <span data-live="upall"></span></button></section>
+    ${tearAllCard()}
     ${hqLevelCard()}
     <section class="card"><h3>Storage <span data-live="wht"></span></h3><div class="bar"><i data-live="whbar"></i></div>
       <p class="muted" style="font-size:13px">Goods you keep wait here for your other factories. When it's full, Auto products sell their extra.</p>
@@ -4789,9 +4846,9 @@ function hqView() {
     <button class="btn ghost wide" type="button" data-act="deselect">Back</button>` };
 }
 function bldView(i, l) {
-  const P = PRODUCTS[l.b], up = l.lv < MAX_BLD_LV, uc = up ? upgradeCost(l) : 0, conf = UI.confirm === 'demo' + i;
+  const P = PRODUCTS[l.b], up = l.lv < MAX_BLD_LV, uc = up ? upgradeCost(l) : 0, conf = UI.confirm === 'tearall' + l.b, nKind = lotsOf(l.b).length;
   const stallKind = !l.stall ? '' : l.stall === 'storage full' ? 'full' : l.stall.startsWith('needs') ? 'needs' : 'price';
-  const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}`;
+  const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}|${nKind}`;
   let fix = '';
   if (stallKind === 'needs') { const miss = Object.keys(P.rec).filter(q => (S.inv[q] || 0) < P.rec[q]); const canMake = miss.filter(q => S.unlocked[q]).map(q => PRODUCTS[q].bld);
     fix = `<section class="card"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
@@ -4821,7 +4878,7 @@ function bldView(i, l) {
     ${full ? hqFullCard() : ''}
     ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
-    <button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="demolish">${conf ? `Tap again: tear down for ${money(l.spent * TEAR_DOWN, false)} back` : 'Tear down'}</button>
+    <div class="trade"><button class="btn ghost" type="button" data-act="demolish" style="flex:1">Tear down · ${money(l.spent * TEAR_DOWN, false)} back</button>${nKind > 1 ? `<button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${l.b}" style="flex:1">${conf ? `Tap again: all ${nKind}` : `All ${nKind} of them`}</button>` : ''}</div>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
 // v0.16: pick what to put here instead; v0.20: or instead of every building like it, and say what each choice adds in the long run
@@ -5145,10 +5202,66 @@ function drawStockChart() {
 /* ---------- toasts & ticker ---------- */
 function toast(text, kind = '', ms = 2600) {
   const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
-  // v0.31: just under the top bar, so a banner never covers your cash or net worth
-  const top = $('#top'), box = $('#toasts'); box.style.top = (top && !$('#app').hidden ? Math.round(top.getBoundingClientRect().bottom) + 10 : 12) + 'px';
-  box.appendChild(el); setTimeout(() => el.remove(), ms);
+  placeToasts(); $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
   while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+}
+// v0.31: just under the top bar, so a banner never covers your cash or net worth. v0.36: measured from the page's layout,
+// not the screen: founding a company with the phone's keyboard open measured a scrolled-away top bar, and the banner sat on
+// the cash once the keyboard closed. Placed again whenever the window changes size.
+function placeToasts() {
+  const top = $('#top'), box = $('#toasts');
+  box.style.top = (top && !$('#app').hidden && top.offsetHeight ? top.offsetTop + top.offsetHeight + 10 : 12) + 'px';
+}
+addEventListener('resize', placeToasts);
+if (window.visualViewport) visualViewport.addEventListener('resize', placeToasts);
+/* v0.36: tearing down, made easy: a Tear down mode on the map (one tap on a building tears it down), Tear down all of one kind
+   (the HQ and a building's panel), and an Undo on the banner for a few seconds after each. Never the HQ. */
+const TEAR = { undo: [], el: null, timer: 0, ms: 6000 };
+function tearMode(on) {
+  UI.tear = !!on; if (on) { selectLot(-1); closeModal(); }
+  const b = $('#tearBtn'); b.setAttribute('aria-pressed', UI.tear); b.querySelector('.mt-l').textContent = UI.tear ? 'Done' : 'Tear down';
+  const bar = $('#tearBar'); bar.hidden = !UI.tear;
+  if (UI.tear) bar.innerHTML = `<span><b>Tear down:</b> tap a building<span class="tb-long"> to tear it down. You get ${TEAR_DOWN * 100}% of what it cost back, and can undo it for a few seconds</span>.</span><button class="btn small" type="button" data-act="tearmode">Done</button>`;
+  renderGoalPill();
+}
+function tearDone(u, what, quiet) {
+  if (!u.lots.length) return;
+  TEAR.undo.push(u); if (TEAR.undo.length > 30) TEAR.undo.shift();
+  if (!quiet) sfx('demolish');
+  for (const [i] of u.lots) { const { x, y } = lotXY(i); for (let k = 0; k < 6; k++) emitSmoke(x + 8 + Math.random() * (LOT - 16), y + LOT - 10 - Math.random() * 12, true); }
+  tearToast(`${what} torn down: +${money(u.got, false)} back`);
+}
+function tearToast(text) {
+  clearTimeout(TEAR.timer);
+  let el = TEAR.el;
+  if (!el || !el.isConnected) { el = TEAR.el = document.createElement('div'); el.className = 'toast good undo'; placeToasts(); $('#toasts').appendChild(el); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); }
+  el.innerHTML = `<span>${esc(text)}</span><button class="btn small" type="button" data-act="tearundo">Undo${TEAR.undo.length > 1 ? ` (${TEAR.undo.length})` : ''}</button>`;
+  TEAR.timer = setTimeout(() => { el.remove(); TEAR.undo.length = 0; }, TEAR.ms);
+}
+function tearUndo() {
+  const u = TEAR.undo[TEAR.undo.length - 1], e = undoTear(u); if (e) return e;
+  TEAR.undo.pop();
+  if (TEAR.undo.length) tearToast(`Put back. ${TEAR.undo.length} more you can undo`);
+  else { clearTimeout(TEAR.timer); if (TEAR.el) TEAR.el.remove(); toast('Put back as it was', 'good'); }
+  return '';
+}
+// a tap on the map while Tear down is on
+function tearTap(i) {
+  if (i < 0 || i >= 100) return;
+  const l = S.lots[i];
+  if (!l) { toast('Tap a building to tear it down, or Done to stop', ''); return; }
+  if (l.b === 'hq') { toast('Your HQ stays: it runs everything else', 'bad'); sfx('error'); return; }
+  tearDone(tearDown([i]), PRODUCTS[l.b].bld);
+  UI.sideSig = ''; updateTop();
+}
+function tearAllCard() {
+  const kinds = [...activeProducts()].sort((a, b) => lotsOf(b).length - lotsOf(a).length);
+  if (!kinds.length) return '';
+  return `<section class="card"><h3>Tear down</h3>
+    <p class="muted" style="font-size:13px">Turn on <b>Tear down</b> and tap buildings on the map, or tear down every building of one kind. You get ${TEAR_DOWN * 100}% of what they cost back, and can undo it for a few seconds.</p>
+    <button class="btn ghost" type="button" data-act="tearmode">Tear down on the map</button>
+    ${kinds.map(p => { const n = lotsOf(p).length, conf = UI.confirm === 'tearall' + p;
+      return `<div class="trade"><span style="flex:1;font-size:13px">${iconImg(p, 20)} ${n} ${PRODUCTS[p].bld}${n === 1 ? '' : 's'} <span class="muted">· ${money(tearDownGain(p), false)} back</span></span><button class="btn small ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${p}">${conf ? 'Tap again' : n === 1 ? 'Tear down' : 'Tear down all'}</button></div>`; }).join('')}</section>`;
 }
 function renderTicker() {   // the world's headlines and the company's own news, newest first
   if (!S) return;
@@ -5192,6 +5305,7 @@ const HELP = [
     'A factory short of materials can <b>buy them</b> from the market, at 15% more.'] },
   { art: () => bigArt(buildingPreview('hq', 4)), t: 'Grow', p: [
     'Your <b>HQ</b> can run a limited number of building levels. Add room to it to grow, or <b>replace</b> a building with a better one (or all of one kind).',
+    'To <b>tear down</b> buildings, tap the <b>hammer</b> at the bottom right of the map (or press D), then tap each one; you get 40% of what it cost back, and <b>Undo</b> puts it back for a few seconds. Your HQ’s Tear down card takes away all of one kind at once.',
     'Your HQ can also <b>upgrade all</b> and fill every empty lot with <b>Best pick</b> in one tap. Best pick counts how your own selling lowers prices.',
     'You can make <b>5 different products</b> at once, so pick a direction.',
     'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },
@@ -5441,14 +5555,26 @@ function pubWander(L, t = WT) { return Math.exp(fbm(950 + tickerSeed(L.ticker) %
 const PUBH = {};
 function pubMoodAt(t) { const a = marketAt(t - 14400, WS.evs).p.MB10, b = marketAt(t, WS.evs).p.MB10; return a ? clamp(Math.pow(b / a, 1.2), .85, 1.18) : 1; }
 async function pubHistLoad(tk) {
-  const H = PUBH[tk] || (PUBH[tk] = { at: 0, pts: [], busy: false });
+  const H = PUBH[tk] || (PUBH[tk] = { at: 0, raw: [], busy: false });
   if (!NET_API || H.busy || Date.now() - H.at < 60e3) return;
   H.busy = true;
-  try {
-    const d = await (await fetch(NET_API + '/pubhist?t=' + encodeURIComponent(tk), { cache: 'no-store' })).json(), L = pubListing(tk) || { ticker: tk };
-    H.pts = (d.pts || []).map(([ms, px]) => { const t = ms / 1000 - WORLD.epoch; return [ms, px * pubMoodAt(t) * pubWander(L, t)]; });
-  } catch (e) {}
+  try { const d = await (await fetch(NET_API + '/pubhist?t=' + encodeURIComponent(tk), { cache: 'no-store' })).json(); H.raw = (d.pts || []).filter(p => p[1] > 0); } catch (e) {}
   H.at = Date.now(); H.busy = false;
+}
+// v0.36: the market's mood at each 5-minute mark, worked out once and kept for every chart. Each chart used to work out all
+// of a day's on opening (and again every minute), 0.1 s on a laptop and several times that on a phone: the screen froze.
+// Now it's a few at a time between frames, newest first, and the chart fills in as they come.
+const MOODC = new Map(), MOOD_Q = new Set(), MOOD_SLOT = 300e3; let MOOD_BUSY = false;
+function moodAtMs(ms) {
+  const k = Math.round(ms / MOOD_SLOT) * MOOD_SLOT, v = MOODC.get(k); if (v != null) return v;
+  MOOD_Q.add(k); if (!MOOD_BUSY) { MOOD_BUSY = true; setTimeout(moodPump, 0); }
+  return null;
+}
+function moodPump() {
+  const t0 = performance.now(), ks = [...MOOD_Q].sort((a, b) => b - a);
+  for (const k of ks) { if (performance.now() - t0 > 6) break; MOOD_Q.delete(k); if (!MOODC.has(k)) MOODC.set(k, pubMoodAt(k / 1000 - WORLD.epoch)); }
+  if (MOODC.size > 1200) for (const k of MOODC.keys()) { if (k < Date.now() - 30 * 3600e3) MOODC.delete(k); }
+  if (MOOD_Q.size) setTimeout(moodPump, 16); else MOOD_BUSY = false;
 }
 // v0.13: the game also notes every player company's price every 10 seconds while it runs (kept in this browser for 4 hours),
 // so a chart moves as you watch and its recent part is fine-grained; the server's 5-minute prices fill in the rest of the day.
@@ -5460,13 +5586,36 @@ function pubSampleTick() {
   for (const L of NET.listings) { const a = PUBL[L.ticker] || (PUBL[L.ticker] = []); a.push([now, +pubPrice(L).toPrecision(6)]); while (a.length && a[0][0] < now - PUBL_KEEP) a.shift(); }
   if (now - PUBL_SAVED > 60e3) { PUBL_SAVED = now; try { localStorage.setItem(PUBL_KEY, JSON.stringify(PUBL)); } catch (e) {} }
 }
-// the chart's prices, as [time, price]: the server's 5-minute prices up to where this browser's 10-second ones start, then now
+// the chart's prices, as [time, price]: this browser's 10-second ones where it has them, the server's 5-minute ones around them
+// v0.36: and no gaps. The server only notes prices while someone plays, so a quiet night was one straight line. A share's
+// price is its company's part (which only moves when its owner plays) times the market's mood and its own wander, and those
+// two come from the shared world, so the gap is filled every 5 minutes with them, the company's part going evenly from one
+// side of the gap to the other. Every player sees the same.
 function pubSeries(tk, tf) {
   const L = pubListing(tk); if (!L) return [];
   pubHistLoad(tk);
-  const now = Date.now(), from = now - (tf === '4h' ? 4 : 24) * 3600e3, live = (PUBL[tk] || []).filter(p => p[0] >= from), first = live.length ? live[0][0] : now;
-  const old = ((PUBH[tk] || {}).pts || []).filter(p => p[0] >= from && p[0] < first - 60e3);
-  return old.concat(live, [[now, pubPrice(L)]]);
+  const now = Date.now(), from = now - (tf === '4h' ? 4 : 24) * 3600e3, wd = ms => pubWander(L, ms / 1000 - WORLD.epoch);
+  const live = (PUBL[tk] || []).filter(p => p[0] >= from), raw = ((PUBH[tk] || {}).raw || []).filter(p => p[0] >= from);
+  const pts = [];   // { t, v: price or null (not worked out yet), b: the company's part }
+  for (const [t, v] of live) { const m = moodAtMs(t); pts.push({ t, v, b: m ? v / (m * wd(t)) : null }); }
+  let j = 0;
+  for (const [t, b] of raw) {   // the server's, where this browser has none within 5 minutes
+    while (j < live.length && live[j][0] < t - MOOD_SLOT) j++;
+    if (j < live.length && live[j][0] <= t + MOOD_SLOT) continue;
+    const m = moodAtMs(t); pts.push({ t, v: m ? b * m * wd(t) : null, b });
+  }
+  pts.sort((a, b) => a.t - b.t);
+  const nowB = pubFair(L) * pubImpact(L); pts.push({ t: now, v: pubPrice(L), b: nowB });
+  const out = [];
+  for (let k = 0; k < pts.length; k++) {
+    const a = pts[k], n = pts[k + 1];
+    if (a.v != null) out.push([a.t, a.v]);
+    if (!n || n.t - a.t < 1.5 * MOOD_SLOT || a.b == null || n.b == null) continue;
+    for (let t = Math.ceil((a.t + MOOD_SLOT / 2) / MOOD_SLOT) * MOOD_SLOT; t < n.t - MOOD_SLOT / 2; t += MOOD_SLOT) {
+      const m = moodAtMs(t); if (m) out.push([t, (a.b + (n.b - a.b) * (t - a.t) / (n.t - a.t)) * m * wd(t)]);
+    }
+  }
+  return out;
 }
 // a smooth, full-resolution chart of [time, price] points (the players' charts): a line through every point, joined straight
 // across any gap, stretched to fill the width from the first point to now
@@ -6673,6 +6822,11 @@ function render(t) {
     ctx.drawImage(buildingSprite(type, tier), x - SPR_OX, y - SPR_OY);
     if (BUILD[type].anim) BUILD[type].anim(Painter(ctx, x, y), (l.running || type === 'hq' ? t : 0.35) + i * .37);
     if (tier >= 2) decorAnim(Painter(ctx, x, y), type, tier, t + i * .37);
+    if (UI.tear && type !== 'hq') {   // v0.36: what a tap would tear down
+      if (HOVER === i) { ctx.fillStyle = 'rgba(217,73,59,.28)'; ctx.fillRect(x, y, LOT, LOT); }
+      const c = '#d9493b', x0 = x - 1, y0 = y - 1, x1 = x + LOT, y1 = y + LOT;
+      for (const [cx, cy, sx, sy] of [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]]) { P.r(sx > 0 ? cx : cx - 5, cy, 6, 2, c); P.r(sx > 0 ? cx : cx - 1, sy > 0 ? cy : cy - 5, 2, 6, c); }
+    }
     if (type !== 'hq') {
       for (let k = 0; k < l.lv; k++) { P.r(x + 1 + k * 4, y + LOT - 4, 4, 4, K); P.r(x + 2 + k * 4, y + LOT - 3, 2, 2, '#ebc152'); }
       if (l.stall) { const bx = x + LOT - 11, by = y - 8 + Math.round(Math.sin(t * 4)); P.r(bx, by, 9, 10, K); P.r(bx + 1, by + 1, 7, 8, '#f0e4cc'); P.r(bx + 4, by + 2, 1, 4, '#d9493b'); P.p(bx + 4, by + 7, '#d9493b'); }
@@ -6725,7 +6879,7 @@ function renderGoalPill() {
   const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
   const key = txt + '|' + h;
   if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }
-  el.hidden = (!!UI.sheet && isPhone()) || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
+  el.hidden = (!!UI.sheet && isPhone()) || !!UI.tear || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
 }
 
 /* ---------- bottom sheet (phones) ---------- */
@@ -6736,7 +6890,11 @@ function selectLot(i) {
   if (isPhone()) {
     setSheet(i >= 0);
     // keep the tapped lot visible above the sheet
-    if (i >= 0 && isFlat()) { const { x, y } = spotXY(i), visW = CAM.vw - $('#side').offsetWidth / CAM.s, sx = TX + x + LOT / 2; if (sx - CAM.x > visW - 24) centerOn(sx + CAM.vw / 2 - visW / 2, CAM.y + CAM.vh / 2, true); }
+    if (i >= 0 && isFlat()) {   // v0.36: up and down too (a building picked from a list, or the top bar's Factories, could be out of sight)
+      const { x, y } = spotXY(i), visW = CAM.vw - $('#side').offsetWidth / CAM.s, sx = TX + x + LOT / 2, sy = TY + y + LOT / 2;
+      const ox = sx - CAM.x > visW - 24 || sx - CAM.x < 24, oy = sy - CAM.y > CAM.vh - 30 || sy - CAM.y < 24;
+      if (ox || oy) centerOn(ox ? sx + CAM.vw / 2 - visW / 2 : CAM.x + CAM.vw / 2, oy ? sy : CAM.y + CAM.vh / 2, true);
+    }
     else if (i >= 0) { const { x, y } = spotXY(i), sheetH = $('#side').offsetHeight / CAM.s, visH = CAM.vh - Math.min(sheetH, CAM.vh * .7); const sy = TY + y + LOT / 2; if (sy - CAM.y > visH - 24) centerOn(TX + x + LOT / 2, sy + CAM.vh / 2 - visH / 2, true); }
   }
 }
@@ -6797,7 +6955,7 @@ canvas.addEventListener('pointermove', e => {
   }
   if (e.pointerType === 'mouse') HOVER = drag && drag.moved ? -1 : lotAt(e);
 });
-canvas.addEventListener('pointerup', e => { if (drag && !drag.moved) { const i = lotAt(e); if (i >= 0) sfx('select'); selectLot(i); } drag = null; canvas.classList.remove('dragging'); });
+canvas.addEventListener('pointerup', e => { if (drag && !drag.moved) { const i = lotAt(e); if (UI.tear) tearTap(i); else { if (i >= 0) sfx('select'); selectLot(i); } } drag = null; canvas.classList.remove('dragging'); });
 canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.remove('dragging'); });
 canvas.addEventListener('pointerleave', () => { HOVER = -1; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += e.deltaX / CAM.s; CAM.y += e.deltaY / CAM.s; clampCam(); }, { passive: false });
@@ -6819,11 +6977,11 @@ function toggleFullscreen() {
 
 // actions with their own sound (played once they succeed); every other button just clicks
 const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
-  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish', mvgo: 'coins', otake: 'order' };   // v0.31: moving money, taking an order
+  stbuy: 'buy', pbuy: 'buy', buy: 'buy', sell: 'sell', stsell: 'sell', psell: 'sell', demolish: 'demolish', tearall: 'demolish', tearundo: 'build', mvgo: 'coins', otake: 'order' };   // v0.31: moving money, taking an order
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -6856,7 +7014,7 @@ function act(el) {
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
-    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; closeModal(); enterCo(c); toast(`${c.company} opens for business`, 'big', 3200); sfx('level'); return; } break;
+    case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); closeModal(); enterCo(c); setTimeout(() => toast(`${c.company} opens for business`, 'big', 3200), 250); sfx('level'); return; } break;   // v0.36: once the keyboard has gone
     case 'fstart': fndPick().start = p; break;
     case 'fby': fndPick().by = el.dataset.v; break;
     case 'flv': fndPick().lv = +el.dataset.v; break;   // v0.20
@@ -6927,7 +7085,10 @@ function act(el) {
     case 'repall': UI.repAll = el.dataset.v === '1'; UI.confirm = ''; break;   // v0.20
     case 'upall': { const n = upgradeAllPlan().lots.length; err = upgradeAll(); if (!err) toast(`${n} building${n === 1 ? '' : 's'} upgraded`, 'good'); break; }
     case 'fillall': { const n = fillAll(); if (n) toast(`${n} building${n === 1 ? '' : 's'} built`, 'good'); else err = !hqRoom() ? HQ_FULL : 'Not enough cash for any of them'; break; }
-    case 'demolish': if (UI.confirm === 'demo' + UI.sel.i) { err = demolish(UI.sel.i); UI.confirm = ''; } else UI.confirm = 'demo' + UI.sel.i; break;
+    case 'demolish': { const i = UI.sel.i, l = S.lots[i]; if (!l || l.b === 'hq') { err = 'No building'; break; } tearDone(tearDown([i]), PRODUCTS[l.b].bld, true); UI.sel = null; if (isPhone()) setSheet(false); break; }   // v0.36: one tap, with an Undo
+    case 'tearall': { const k = 'tearall' + p, n = lotsOf(p).length; if (n > 1 && UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; if (UI.sel && S.lots[UI.sel.i] && S.lots[UI.sel.i].b === p) { UI.sel = null; if (isPhone()) setSheet(false); } tearDone(tearDown(lotsOf(p)), n === 1 ? PRODUCTS[p].bld : `${n} ${PRODUCTS[p].bld}s`, true); break; }
+    case 'tearmode': tearMode(!UI.tear); return;
+    case 'tearundo': err = tearUndo(); break;
     case 'flow': S.flow[p] = el.dataset.v; break;
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }
     case 'unlock': err = unlock(p); if (!err) toast(`${PRODUCTS[p].name} unlocked`, 'good'); break;
@@ -7012,11 +7173,12 @@ document.addEventListener('keydown', e => {
   if (e.target.closest('input,textarea')) return;
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   const k = e.key.toLowerCase();
-  if (k === 'escape') { if (UI.modal) closeModal(); else if (UI.sel || UI.sheet) selectLot(-1); else { sfx('tap'); openModal('menu'); } return; }   // nothing open: Esc opens the menu
+  if (k === 'escape') { if (UI.tear && !UI.modal) { tearMode(false); return; } if (UI.modal) closeModal(); else if (UI.sel || UI.sheet) selectLot(-1); else { sfx('tap'); openModal('menu'); } return; }   // nothing open: Esc opens the menu
   const map = { p: 'prod', m: 'market', s: 'stocks', l: 'board', o: 'orders' };
   if (map[k]) { sfx('tap'); if (UI.modal === map[k]) closeModal(); else { if (k === 'p') UI.webSel = UI.webSel || S.start; if (k === 's') openInvest(); else openModal(map[k]); } }
   if (k === 'h') { sfx('tap'); closeModal(); selectLot(HQ_LOT); }
   if (k === 'f') toggleFullscreen();
+  if (k === 'd' && !UI.modal) { sfx('tap'); tearMode(!UI.tear); }   // v0.36
   if (/^[1-5]$/.test(k) && !UI.modal && allCos().length > 1 && allCos()[+k - 1]) enterCo(allCos()[+k - 1]);   // v0.19
   const pan = { arrowleft: [-40, 0], arrowright: [40, 0], arrowup: [0, -40], arrowdown: [0, 40] }[k];
   if (pan && !UI.modal) { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += pan[0]; CAM.y += pan[1]; clampCam(); }
@@ -7073,7 +7235,7 @@ function openInvest() {
 // v0.19: step into another of your companies
 function enterCo(c) { if (!goCo(c)) { closeModal(); return; } afterSwitch(); closeModal(); sfx('tap'); saveLocal(); }
 function afterSwitch() {
-  UI.sel = null; UI.confirm = ''; UI.rep = null; UI.flt = UI.divp = UI.ipo = UI.tnd = null; UI.webSel = S.start; idleFrom = null;
+  UI.sel = null; UI.confirm = ''; UI.rep = null; UI.flt = UI.divp = UI.ipo = UI.tnd = null; UI.webSel = S.start; idleFrom = null; if (UI.tear) tearMode(false);
   for (const k in popAcc) delete popAcc[k]; POPS.length = 0; document.querySelectorAll('#overlay .pop').forEach(e => e.remove());
   setSheet(false); afterLoad(); updateCoach(); const p = lotXY(HQ_LOT); centerOn(TX + p.x + LOT / 2, TY + p.y + LOT / 2, false);
 }
@@ -7082,7 +7244,7 @@ function begin(loaded) {
   mainCo().settings = AUD.set;   // sound settings belong to the device (SOUND_KEY); the save keeps a copy for older versions
   clearInterval(titleTimer);
   $('#start').hidden = true; $('#app').hidden = false;
-  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
+  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
   musicStart();
   WT = worldNow(); worldReset(); prefillGoodsHist(); renderTicker();
   lastInput = nowMs(); idleFrom = null;
