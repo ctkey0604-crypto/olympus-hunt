@@ -286,6 +286,9 @@ canvas.st-chart.smooth{image-rendering:auto}   /* v0.13: the players' share char
 .lb-row .lb-tag{text-align:right}
 .chip.dim{background:transparent;color:var(--bone-mute);box-shadow:inset 0 0 0 1px var(--line)}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#3ddc6a;box-shadow:0 0 0 2px #160e0b;margin-right:2px}
+.dot.away{background:var(--gold)}
+.pres{white-space:nowrap} .pres.on{color:var(--olive)} .pres.away{color:var(--gold)} .pres .dot{width:6px;height:6px;margin-right:4px;vertical-align:1px}
+.lb-row.idle{opacity:.55}
 .lb-gap{text-align:center;color:var(--bone-mute);letter-spacing:.3em;line-height:1;padding:2px 0}
 .tacct{font:500 14px/1.3 var(--font-ui);color:var(--bone-dim);text-align:center;padding:4px 0}
 .tacct b{color:var(--olive)}
@@ -662,7 +665,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.33';
+const VERSION = 'v0.34';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1472,6 +1475,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.34', title: 'Managers that matter, one copy at a time', items: [
+    '<b>Managers matter:</b> players’ real saves showed every company running at full speed with nobody in it, so a fourth company was just one more full town (one player made 93% of their profit that way), and one player in six had a manager. Now the company you’re in runs at full speed, and the others as fast as their manager: <b>half speed with none</b>, ★ Assistant 70%, ★★ Manager 85%, ★★★ Director 100%. Salaries stay 5%, 10% and 20% of the profit.',
+    '<b>Managers keep up:</b> a manager made one move every 10 seconds, so a Director with millions to spend upgraded one building at a time and took over an hour to finish a town. Now a ★ makes up to 2 moves at once, a ★★ 5 and a ★★★ 10. A ★★ also saves up a little for a better buy, instead of the first thing it can pay for.',
+    '<b>One copy at a time:</b> if your company is open on two devices or tabs, the one that’s behind stops and asks which copy to keep. A tab left open can no longer put an old copy over your newer one.',
+    '<b>Who’s playing:</b> the leaderboard and Invest → Players show who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played. Players gone for 3 days fade out as inactive.'] },
   { v: 'v0.33', title: 'Fairer shares, fairer companies', items: [
     '<b>Managers take a salary:</b> while one runs a company it takes a share of that company’s profit: ★ Assistant 5%, ★★ Manager 10%, ★★★ Director 20%. A Director played about as well as you, for one payment, so the best way to play was five companies with a Director each.',
     '<b>One ★★★ Director at a time.</b> If you have more than one already, they stay.',
@@ -3038,10 +3046,11 @@ function awayText(r) { const m = r.sec / 60; return `While you were away (${m < 
 function plainCo(c) { const { assets, house, rivals, grp: g, ...own } = c; return own; }
 function serialize() {
   const R = mainCo(); R.savedAt = nowMs(); const o = plainCo(R);
+  if (NET.token) { o.netTab = NET.tab; o.netBase = NET.base; } else { delete o.netTab; delete o.netBase; }   // v0.34: which copy wrote it, built on which server save
   if (R.grp) o.grp = { ...R.grp, active: Math.max(0, allCos().indexOf(S)), cos: R.grp.cos.map(plainCo) };
   return JSON.stringify(o);
 }
-function saveLocal() { if (!S) return false; try { localStorage.setItem(SAVE_KEY, serialize()); return true; } catch (e) { return false; } }
+function saveLocal() { if (!S || NET.clash) return false; try { localStorage.setItem(SAVE_KEY, serialize()); return true; } catch (e) { return false; } }
 function loadLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function adopt(obj) {
   ROOT = obj; if (ROOT.grp) { ROOT.grp.cos = (Array.isArray(ROOT.grp.cos) ? ROOT.grp.cos : []).filter(c => c && Array.isArray(c.lots) && c.company).slice(0, GRP_MAX - 1); ROOT.grp.wallet = Math.max(0, +ROOT.grp.wallet || 0); }
@@ -3623,7 +3632,7 @@ const clockReady = (async () => {
    - ROOT.grp = { wallet: your own money, active: which one you're in, cos: the others }. It's made the first time it's
      needed (a second company, or taking dividends from a public one).
    - v0.28: every company runs at full speed, the one you're in or not. (Before v0.28 a company you weren't in ran at 60%, and
-     you paid to train its manager up to 100%.)
+     you paid to train its manager up to 100%.) v0.34: a company you're not in runs as fast as its manager: MGR_SPEED.
    - v0.29: managers are hired, once, with the company's own cash, and have stars (c.mgr.star: 0 = none, 1..3). The price is a
      share of what the company is worth (MGR_STARS); promoting pays the difference; letting one go refunds nothing. There's no
      cut of the profit any more. A manager acts only for a company you're not in: order 'grow' spends its cash as well as its
@@ -3644,14 +3653,23 @@ const MGR_EVERY = 10;   // how often a manager acts (seconds)
 const MGR_ORDERS = { grow: 'Grow it', home: 'Send profit home' };   // what a hired manager does (v0.28 had 'hold' for no manager: saves keep it)
 // v0.29: what each star costs (a share of the company's worth, at least min) and does
 const MGR_STARS = [null,
-  { name: 'Assistant', share: .02, min: 5000,   does: 'Upgrades, and builds what the company already makes' },
-  { name: 'Manager',   share: .10, min: 25000,  does: 'Also researches new products and buys property' },
-  { name: 'Director',  share: .30, min: 250000, does: 'Also saves up for the best buys and swaps out weak buildings' }];
+  { name: 'Assistant', share: .02, min: 5000,   does: 'Runs it at 70% speed: upgrades, and builds what it already makes' },
+  { name: 'Manager',   share: .10, min: 25000,  does: 'Runs it at 85%, and also researches new products and buys property' },
+  { name: 'Director',  share: .30, min: 250000, does: 'Runs it at full speed, and also saves up for the best buys and swaps out weak buildings' }];
 // v0.33: and each takes a salary, a share of its company's profit while it runs it (while you're in another company). A Director
 // played about as well as the best player, for one payment, so five companies with a Director each grew on their own. And only
 // one Director at a time: more than one from before stay, but no new one until there's none.
 const MGR_PAY = [0, .05, .10, .20];
-const MGR_PLAN = 10, MGR_WAIT = 60;   // a Director saves up to 10 minutes of profit for a better buy, and never waits more than 60 turns (10 min)
+// v0.34, from players' real saves (1 Dec): every company ran at full speed with nobody in it, so a third or fourth company was
+// simply one more full town (one player made 93% of his profit from three he'd built out in a few hours), and one player in six
+// had hired a manager. Now a company you're not in runs as fast as whoever minds it: nobody 50%, ★ 70%, ★★ 85%, ★★★ 100%.
+const MGR_SPEED = [.5, .7, .85, 1];
+// v0.34: how many moves a manager makes every 10 s. It was one, so a Director with $5M to spend added one building level (or one
+// slot of HQ room) at a time, and took over an hour to finish a town, while its cash sat there.
+const MGR_ACTS = [0, 2, 5, 10];
+// how many minutes of profit each star saves up for a better buy (v0.34: a ★★ 2, so it stops filling a town with the first thing
+// it can pay for; a Director 10), never waiting more than 60 turns (10 min)
+const MGR_PLAN = [0, 0, 2, 10], MGR_WAIT = 60;
 // v0.20: a new company can start further along, with those parts of town open, if it's given enough to use them. Never above
 // the level of who founds it. What's put in still doesn't count toward its next level; what it makes does.
 const FOUND_MIN = [0, GRP_MIN, 150000, 1500000];
@@ -3665,7 +3683,7 @@ function mainCo() { return allCos()[0] || S; }
 function grp() { return ROOT.grp || (ROOT.grp = { wallet: 0, active: 0, cos: [] }); }
 function wallet() { return ROOT && ROOT.grp && mainCo() === ROOT ? ROOT.grp.wallet || 0 : 0; }
 function mgrOf(c) { return c.mgr || (c.mgr = { star: 0, order: 'grow', paid: 0, t: 0 }); }
-function mgrSpeed(c) { return 1; }   // v0.28: no slowdown for a company you're not in (MANAGED stays the flag for "being run for you")
+function mgrSpeed(c) { return MGR_SPEED[mgrStar(c)]; }   // v0.34: how fast a company you're not in runs (never 0: MANAGED is also the flag for "being run for you")
 function mgrStar(c) { return clamp(mgrOf(c).star | 0, 0, MGR_STARS.length - 1); }
 function mgrHired(c) { return mgrStar(c) > 0; }
 // do something as another company: every rule in the game works on S
@@ -3786,11 +3804,21 @@ function mgrTick() { const m = mgrOf(S), a = (+m.a || 0) + MANAGED, go = a >= 1 
 // each second (from coStep, S is the managed company): every 10 s, its salary (v0.33) and its order
 function mgrSecond() {
   const m = mgrOf(S), k = mgrStar(S); if (!k) return;   // no manager: it runs as you left it
-  m.t = (m.t || 0) + 1; if (m.t < MGR_EVERY || AWAY_RATE < 1) return; m.t = 0;   // left idle, managers keep things running but don't spend
-  const pay = MGR_PAY[k] * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making
-  if (pay > 0) { S.cash -= pay; addProfit(-pay); m.paid = (m.paid || 0) + pay; }
-  if (m.order === 'home' && !S.pub) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
-  else if (m.order !== 'home') mgrGrow(k);
+  if (AWAY_RATE < 1) return;   // left idle, managers keep things running but don't spend
+  const home = m.order === 'home' && !S.pub;
+  m.t = (m.t || 0) + 1;
+  if (m.t >= MGR_EVERY) {
+    m.t = 0;
+    const pay = MGR_PAY[k] * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making
+    if (pay > 0) { S.cash -= pay; addProfit(-pay); m.paid = (m.paid || 0) + pay; }
+    if (home) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
+  }
+  if (home) return;
+  // v0.34: growing it: MGR_ACTS moves every 10 s, spread out (one a second at most, so a big town doesn't stutter the game); with
+  // nothing to do, or saving up, it looks again in 10 s
+  if (m.rest > 0) { m.rest--; return; }
+  m.mv = Math.min(MGR_ACTS[k], (+m.mv || 0) + MGR_ACTS[k] / MGR_EVERY);
+  if (m.mv >= 1 - 1e-9) { if (mgrMove(k)) m.mv -= 1; else { m.mv = 0; m.rest = MGR_EVERY - 1; } }
 }
 /* ---------- hiring (v0.29) ---------- */
 function mgrCost(c, k) { const T = MGR_STARS[k]; return T ? Math.max(T.min, T.share * Math.max(0, withCo(c, townValue))) : 0; }
@@ -3808,7 +3836,7 @@ function hireMgr(c, k) {
   const e = canHire(c, k); if (e) return e;
   const p = mgrPrice(c, k), m = mgrOf(c);
   c.cash -= p; c.spent = c.spent || {}; c.spent.mgr = (c.spent.mgr || 0) + p;   // counts toward its levels, like research
-  m.star = k; m.paid = (m.paid || 0) + p; m.t = 0; m.w = 0; if (!MGR_ORDERS[m.order] || (m.order === 'home' && c.pub)) m.order = 'grow';
+  m.star = k; m.paid = (m.paid || 0) + p; m.t = 0; m.w = 0; m.mv = 0; m.rest = 0; if (!MGR_ORDERS[m.order] || (m.order === 'home' && c.pub)) m.order = 'grow';
   return '';
 }
 function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} has no manager`; m.star = 0; m.w = 0; return ''; }
@@ -3818,10 +3846,11 @@ function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} 
 // v0.29: by its stars. ★ builds only what the company already has and upgrades; ★★ also researches, and buys property once
 // there's nothing left to build; ★★★ also replaces what drags, and saves up for a better buy instead of spending on the first
 // one it can afford. (Spending at once filled a $100k company with bread and pasta: $6M after 3 hours, against $40M saving up.)
-function mgrGrow(k = 2) {
-  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return;   // what it keeps back: factories buy their materials with it
-  const plan = k >= 3 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN * Math.max(0, profitSteady()) : free;
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return; } }
+function mgrGrow(k = 2) { for (let i = 0; i < MGR_ACTS[k]; i++) if (!mgrMove(k)) break; }   // v0.34: several moves a turn, while there's money
+function mgrMove(k) {   // one move; false when there's nothing to do now (or it's saving up)
+  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return false;   // what it keeps back: factories buy their materials with it
+  const plan = MGR_PLAN[k] > 0 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN[k] * Math.max(0, profitSteady()) : free;
+  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; } }
   const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0, bc = 0;
   const consider = (r, f, c) => { if (r > br) { br = r; best = f; bc = c; } };
   if (room && lot >= 0) for (const p of PIDS) {
@@ -3835,10 +3864,10 @@ function mgrGrow(k = 2) {
     if (!l || l.b === 'hq') return;
     for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
   });
-  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return; }
-  if (best && bc > free) { m.w = (m.w | 0) + 1; return; }   // a Director waits for the better buy
-  if (best) { best(); STEADY_MEMO = null; m.w = 0; return; }
-  if (k < 2) return;
+  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; }
+  if (best && bc > free) { m.w = (m.w | 0) + 1; return false; }   // it waits for the better buy
+  if (best) { best(); STEADY_MEMO = null; m.w = 0; return true; }
+  if (k < 2) return false;
   // v0.24: a town with nothing left worth building puts its spare cash into property (rent), best return first
   let pk = -1, pr = 0, reno = false;
   for (let k = 0; k < S.props.length; k++) {
@@ -3846,7 +3875,8 @@ function mgrGrow(k = 2) {
     if (!p.own && !canBuyProp(k) && propBuyPrice(k) <= free) { const r = propRent(k) / propBuyPrice(k); if (r > pr) { pr = r; pk = k; reno = false; } }
     else if (p.own && p.reno < PROP_MAX_RENO && renoCost(k) <= free) { const r = propRent(k) * RENO_RENT / (1 + RENO_RENT * (p.reno - 1)) / renoCost(k); if (r > pr) { pr = r; pk = k; reno = true; } }
   }
-  if (pk >= 0) { if (reno) renovate(pk); else buyProp(pk); }
+  if (pk >= 0) { if (reno) renovate(pk); else buyProp(pk); return true; }
+  return false;
 }
 'use strict';
 /* ============================================================================
@@ -3859,13 +3889,19 @@ function mgrGrow(k = 2) {
      the players' leaderboard. Every 3 minutes, and when you leave, it sends the save.
      A game with no account just listens, every 2 minutes.
    - crowdMult() turns what the crowd of players is doing into a price move.
+   - v0.34: one copy of the company at a time. Every copy of the game (a tab: NET.tab) says which server save it started from
+     (NET.base, the server's saved_at). If another tab or device has saved since, the server refuses this copy's syncs and saves
+     (409, clash) and the game stops on the "Saved somewhere else" page: load the newer copy, or keep this one (force). On 1 Dec
+     a tab left open put an old company over a newer one, and its owner lost a company and a night's progress.
+   - v0.34: each sync says how long the game has been left alone (idle), so the leaderboard can say who's playing and who's away.
    ========================================================================== */
 const NET_KEY = 'inspirapixel_bizgame_account';
 const NET_API = /^https?:$/.test(location.protocol) ? '/api' : '';   // a page opened as a file plays offline
 const SYNC_EVERY = 60, SAVE_EVERY = 180, GUEST_EVERY = 120;            // seconds
 const NET = { name: null, token: null, crowd: {}, crowdWT: 0, online: 0, players: 0, board: [], flow: {},
   lastSync: 0, lastSave: 0, busy: false, down: 0, cloud: undefined, said: {},
-  listings: [], div: 0 };   // v0.08: the public companies, and dividends this company has paid since the last sync
+  listings: [], div: 0,   // v0.08: the public companies, and dividends this company has paid since the last sync
+  away: 0, tab: (Math.random().toString(36).slice(2, 12) + '00000000').slice(0, 10), base: undefined, cloudAt: undefined, clash: null };   // v0.34
 let CROWD_OFF = false;   // true while working out time away (plain prices)
 
 /* ---------- the crowd: everyone's selling and buying ----------
@@ -3903,15 +3939,15 @@ async function netCall(path, body) {
   catch (e) { throw new Error('Can’t reach the server. Check your connection and try again.'); }
   let d = {}; try { d = await r.json(); } catch (e) {}
   if (r.status === 401 && NET.token && path !== '/login' && path !== '/register') netForget();
-  if (!r.ok) { const e = new Error(d.error || (r.status === 404 ? 'Online play isn’t available here.' : 'The server had a problem. Try again in a minute.')); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(d.error || (r.status === 404 ? 'Online play isn’t available here.' : 'The server had a problem. Try again in a minute.')); e.status = r.status; e.data = d; throw e; }
   return d;
 }
 function netLoad() { try { const o = JSON.parse(localStorage.getItem(NET_KEY) || 'null'); if (o && o.token) { NET.name = o.name; NET.token = o.token; } } catch (e) {} }
 function netStore() { try { if (NET.token) localStorage.setItem(NET_KEY, JSON.stringify({ name: NET.name, token: NET.token })); else localStorage.removeItem(NET_KEY); } catch (e) {} }
-function netForget() { NET.name = NET.token = null; NET.cloud = undefined; NET.flow = {}; netStore(); }
+function netForget() { NET.name = NET.token = null; NET.cloud = NET.base = NET.cloudAt = undefined; NET.clash = null; NET.flow = {}; netStore(); }
 async function netLogin(name, password, create) {
   const d = await netCall(create ? '/register' : '/login', { name, password });
-  NET.name = d.name; NET.token = d.token; NET.cloud = undefined; NET.flow = {}; NET.lastSync = 0; netStore();
+  NET.name = d.name; NET.token = d.token; NET.cloud = NET.base = NET.cloudAt = undefined; NET.clash = null; NET.flow = {}; NET.lastSync = 0; netStore();
   return d;
 }
 async function netLogout() { const t = NET.token; if (t) { try { await netCall('/logout', {}); } catch (e) {} } netForget(); }
@@ -3920,30 +3956,45 @@ async function netFetchSave() {
   if (!NET.token) { NET.cloud = undefined; return; }
   const d = await netCall('/save');
   try { NET.cloud = d.save ? JSON.parse(d.save) : null; } catch (e) { NET.cloud = null; }
+  NET.cloudAt = +d.savedAt || 0;   // v0.34: when the server got it (its clock)
+}
+// v0.34: the server save a copy we're starting from was built on: the one just fetched, or (not fetched) the one a local copy knew
+function netBaseFor(o) { return NET.cloudAt !== undefined ? NET.cloudAt : o && typeof o.netBase === 'number' ? o.netBase : undefined; }
+// v0.34: who this copy is, which save it's built on, and how long the game has been left alone (seconds)
+function netWho() { return { tab: NET.tab, base: NET.base, idle: Math.round(Math.max(0, nowMs() - lastInput) / 1000) }; }
+// v0.34: another tab or device saved since this copy started: stop, and ask which to keep (the "clash" page on the title screen)
+function netClashed(c) {
+  NET.clash = { ...(c || {}), seen: nowMs() };
+  if (running) { running = false; closeModal(); selectLot(-1); for (const t of document.querySelectorAll('#toasts > *')) t.remove(); showTitle('clash'); }   // (banners off: they'd cover it)
 }
 // v0.19: your net worth is everything you own; the value and profit are the public company's, if one of yours is (else your first)
-function netBody() { return { ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length }; }   // v0.30: how many companies, for the leaderboard
+function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length }; }   // v0.30: how many companies, for the leaderboard
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
-function netSaveNow(leaving) {
-  if (!NET.token || !S || !NET_API) return;
-  const body = JSON.stringify({ ...netBody(), save: serialize() });
-  NET.cloud = JSON.parse(serialize());
+function netSaveNow(leaving, force) {
+  if (!NET.token || !S || !NET_API || (NET.clash && !force)) return Promise.resolve(false);   // v0.34: a copy that's behind doesn't save
+  const save = serialize(), body = JSON.stringify({ ...netBody(), save, left: !!leaving || undefined, force: !!force || undefined });   // (leaving: shown offline at once)
   try {
-    fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
-      .then(r => { if (r.ok) NET.lastSave = Date.now(); else if (r.status === 401) netForget(); }, () => {});
-  } catch (e) {}
+    return fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
+      .then(async r => {
+        const d = await r.json().catch(() => ({}));
+        if (r.ok) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; return true; }
+        if (r.status === 409 && d.clash) netClashed(d.clash); else if (r.status === 401) netForget();
+        return false;
+      }, () => false);
+  } catch (e) { return Promise.resolve(false); }
 }
 // Start over: the server forgets the company too
 function netClearSave() { if (NET.token) netCall('/save', { clear: true }).catch(() => {}); NET.cloud = null; }
 async function netSync(withSave) {
-  if (!NET.token || NET.busy || !S) return;
+  if (!NET.token || NET.busy || !S || NET.clash) return;
   NET.busy = true; const t0 = Date.now();
   const flow = NET.flow, div = NET.div; NET.flow = {}; NET.div = 0;
-  const body = { ...netBody(), flow, div, inflow: true };   // v0.33: this game collects the money players pay for its new shares
+  const body = { ...netBody(), flow, div, inflow: true, debit: true };   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
-  try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); } }
+  try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {
     if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } NET.div += div; }   // goes in the next report
+    if (e.status === 409 && e.data && e.data.clash) { NET.busy = false; netClashed(e.data.clash); return; }
     NET.down++;
   }
   NET.busy = false;
@@ -3951,7 +4002,7 @@ async function netSync(withSave) {
 // what the server says: the crowd (without this player's own part), who's online, the players' leaderboard
 function netTake(d) {
   NET.crowd = d.crowd || {}; NET.crowdWT = (d.t || d.now || nowMs()) / 1000 - WORLD.epoch;
-  NET.online = d.online || 0; NET.players = d.players || 0; NET.board = Array.isArray(d.board) ? d.board : [];
+  NET.online = d.online || 0; NET.away = d.away || 0; NET.players = d.players || 0; NET.board = Array.isArray(d.board) ? d.board : [];
   NET.listings = Array.isArray(d.listings) ? d.listings.map(pubParse) : [];
   if (!S) return;
   if (d.offers) offersTake(d.offers);   // v0.30: offers for whole companies (56_offers.js), before the listing: a sold one's is gone
@@ -3965,7 +4016,7 @@ function netTake(d) {
 }
 // once a second while the game runs: report (logged in) or listen (no account), backing off while the server can't be reached
 function netTick() {
-  if (!NET_API || !S) return;
+  if (!NET_API || !S || NET.clash) return;
   const now = Date.now(), back = Math.min(8, 1 + NET.down);
   if (NET.token) { if (now - NET.lastSync >= SYNC_EVERY * 1000 * back) { NET.lastSync = now; netSync(now - NET.lastSave >= SAVE_EVERY * 1000); } }
   else if (now - NET.lastSync >= GUEST_EVERY * 1000 * back) { NET.lastSync = now; netCall('/market').then(netTake, () => { NET.down++; }); }
@@ -3973,13 +4024,29 @@ function netTick() {
 // the other real players on the leaderboard (not this one), as leaderboard rows
 function netOthers() {
   const me = (NET.name || '').toLowerCase();
-  return NET.board.filter(r => String(r[0]).toLowerCase() !== me).map(r => ({ name: r[0], co: r[1], nw: r[2], lv: r[3], online: !!r[4], cos: r[5] || 1, player: true }));
+  return NET.board.filter(r => String(r[0]).toLowerCase() !== me).map(r => ({ name: r[0], co: r[1], nw: r[2], lv: r[3], online: !!r[4], cos: r[5] || 1, player: true, ...presenceOf(r[6], r[7], r[4]) }));
+}
+// v0.34: playing (2), away (1: the game is open but left alone for 5 minutes) or offline (0), and minutes since they last played
+// (a server from before sends only online)
+function presenceOf(st, mins, online) { return { st: st == null ? (online ? 2 : 0) : +st, mins: mins == null ? null : +mins }; }
+const INACTIVE_DAYS = 3;   // not played for this long: "inactive" on the leaderboard
+function agoTxt(m) { return m < 60 ? `${Math.max(1, m)} min` : m < 48 * 60 ? `${Math.round(m / 60)} h` : `${Math.round(m / 1440)} days`; }
+// a short line: "playing", "away 12 min", "played 3 h ago", "inactive: played 5 days ago"
+function presenceTxt(p) {
+  if (p.st === 2) return '<span class="pres on"><i class="dot"></i>playing</span>';
+  if (p.st === 1) return `<span class="pres away"><i class="dot away"></i>away${p.mins != null ? ' ' + agoTxt(p.mins) : ''}</span>`;
+  if (p.mins == null) return '<span class="pres">offline</span>';
+  return p.mins >= INACTIVE_DAYS * 1440 ? `<span class="pres">inactive: played ${agoTxt(p.mins)} ago</span>` : `<span class="pres">played ${agoTxt(p.mins)} ago</span>`;
 }
 // Continue: the server's copy when logged in, unless this device has a newer copy of the same company.
 // 'both' when they're two different companies (the player chooses).
 function pickSave(local, cloud) {
   if (!cloud) return local; if (!local) return cloud;
-  if (local.company === cloud.company && local.start === cloud.start) return (local.savedAt || 0) > (cloud.savedAt || 0) + 5000 ? local : cloud;
+  if (local.company === cloud.company && local.start === cloud.start) {
+    // v0.34: this browser's copy was built on an older server save, and another tab or device saved after it: the server's
+    if (typeof local.netBase === 'number' && NET.cloudAt && local.netTab !== cloud.netTab && local.netBase < NET.cloudAt) return cloud;
+    return (local.savedAt || 0) > (cloud.savedAt || 0) + 5000 ? local : cloud;
+  }
   return 'both';
 }
 'use strict';
@@ -4621,7 +4688,7 @@ function homeView() {
     <div class="prow">${iconImg(p, 36)}<div class="nm"><b>${PRODUCTS[p].name} ${act.has(p) && stars(p) >= 0 ? `<span class="stars" data-live="stars:${p}"></span>` : ''}</b><span>${act.has(p) ? 'Have' : 'Not built yet · have'} <b data-live="inv:${p}"></b> · <b data-live="price:${p}"></b></span></div>
     ${flowSeg(p, true)}</div>`).join('');
   return { sig, html: `
-    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it. The others keep running at full speed, and their managers (if you’ve hired them) look after them.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
+    ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it, at full speed. The others run as fast as their managers: half speed with none, up to full speed with a ★★★ Director.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
       ${g ? `<p>${g.text}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
         <span class="muted" style="font-size:12px" data-live="ghint"></span><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
@@ -4978,14 +5045,16 @@ const MODAL = {
     let last = -1;
     const rows = show.map(({ x, k }) => {
       const gap = k > last + 1 ? '<div class="lb-gap">···</div>' : ''; last = k;
-      const tag = x.you ? '<span class="chip gold">YOU</span>' : `<span class="chip olive">${x.online ? '<i class="dot" title="online now"></i>' : ''}PLAYER</span>`;
-      return gap + `<div class="lb-row ${x.you ? 'you' : ''} ${k < 3 ? 'top' : ''}"><span class="rk">#${k + 1}</span>${iconImg('house', 36)}
-        <div style="min-width:0"><b>${esc(x.name)}</b><br><span class="muted" style="font-size:12px">${esc(x.co || '')}${(x.cos || 1) > 1 ? ` and ${x.cos - 1} more` : ''} · best LV ${x.lv || lvl(x.nw)}</span></div>
+      // v0.34: playing, away (the game open but left alone), or when they last played; not played for 3 days: inactive, faded
+      const idle = !x.you && x.st === 0 && x.mins >= INACTIVE_DAYS * 1440;
+      const tag = x.you ? '<span class="chip gold">YOU</span>' : x.st === 2 ? '<span class="chip olive"><i class="dot"></i>PLAYING</span>' : x.st === 1 ? '<span class="chip"><i class="dot away"></i>AWAY</span>' : `<span class="chip">${idle ? 'INACTIVE' : 'OFFLINE'}</span>`;
+      return gap + `<div class="lb-row ${x.you ? 'you' : ''} ${k < 3 ? 'top' : ''}${idle ? ' idle' : ''}"><span class="rk">#${k + 1}</span>${iconImg('house', 36)}
+        <div style="min-width:0"><b>${esc(x.name)}</b><br><span class="muted" style="font-size:12px">${esc(x.co || '')}${(x.cos || 1) > 1 ? ` and ${x.cos - 1} more` : ''} · best LV ${x.lv || lvl(x.nw)}${x.you ? '' : ' · ' + presenceTxt(x)}</span></div>
         <span class="nw">${money(x.nw, false)}</span><span class="lb-tag">${tag}</span></div>`;
     }).join('');
     const sub = !NET_API ? 'Real players only. This copy of the game was opened as a file: open it at brickncoin.com to see the other players.'
-      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · ${NET.online} online now.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
-    return { sig: `board|${show.map(({ x, k }) => k + x.name).join()}|${NET.token ? 1 : 0}|${NET.players}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
+      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · <b class="olive">${NET.online} playing now</b>${NET.away ? ` · ${NET.away} away` : ''}. Away: the game is open, but nobody has touched it for 5 minutes. Not played for ${INACTIVE_DAYS} days: inactive.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
+    return { sig: `board|${show.map(({ x, k }) => k + x.name + (x.st || '') + (x.mins || '')).join()}|${NET.token ? 1 : 0}|${NET.players}|${NET.online}|${NET.away}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
   },
   menu() {   // v0.06: sections down the side
     const tab = UI.mtab, conf = UI.confirm === 'reset';
@@ -5010,7 +5079,7 @@ const MODAL = {
     } else if (tab === 'online') {   // v0.07
       const ago = NET.lastSave ? Math.max(0, Math.round((Date.now() - NET.lastSave) / 60000)) : -1;
       pane = NET.token ? `<h3>Online</h3><p class="muted" style="font-size:13px">Logged into your Inspirapixel account as <b>${esc(NET.name)}</b>. ${esc(S.company)} is saved on the server every few minutes and when you leave, so you can carry on from any device. Your selling and buying count in the shared market, and you’re on the players’ leaderboard.</p>
-          <div class="mstats">${stat('Players online', NET.online)}${stat('Players', NET.players || '—')}${stat('Saved online', ago < 0 ? 'not yet' : ago === 0 ? 'just now' : ago + ' min ago')}</div>
+          <div class="mstats">${stat('Playing now', NET.online)}${stat('Away', NET.away)}${stat('Players', NET.players || '—')}${stat('Saved online', ago < 0 ? 'not yet' : ago === 0 ? 'just now' : ago + ' min ago')}</div>
           <div class="trade"><button class="btn" type="button" data-act="netsave">Save online now</button><button class="btn ghost" type="button" data-act="logout">Log out</button></div>
           <p class="muted" style="font-size:13px">Add an email for password recovery on your <a href="https://olympushunt.com/account.html" target="_blank" rel="noopener" class="linkbtn">Inspirapixel account page</a>.</p>`
         : NET_API ? `<h3>Play online</h3><p class="muted" style="font-size:13px">Log into your <b>Inspirapixel account</b>, or create one: one account for every Inspirapixel game (it’s the same as your Olympus Hunt account), just a name and a password. Then ${esc(S.company)} is saved on the server (play it on any device), you join the players’ leaderboard, and your selling and buying count in the shared market.</p>
@@ -5022,7 +5091,7 @@ const MODAL = {
           ${stat('Level', `${S.level} · ${LEVELS[S.level].name}`)}${stat('Net worth', money(netWorth(), false))}${stat('Rank', '#' + playerRank())}
           ${stat('Buildings', countBuildings())}${stat('Goals done', `${S.goal} of ${GOALS.length}`)}${stat('Time played', playTime(S.t))}</div>`;
     }
-    return { sig: `menu|${tab}|${UI.helpPg}|${conf}|${AUD.set.musicOn}|${AUD.set.sfxOn}|${S.tut}|${!!document.fullscreenElement}|${tab === 'about' ? Math.floor(S.t / 60) : ''}|${NET.token}|${tab === 'online' ? NET.online + '|' + Math.floor(NET.lastSave / 60000) : ''}`,
+    return { sig: `menu|${tab}|${UI.helpPg}|${conf}|${AUD.set.musicOn}|${AUD.set.sfxOn}|${S.tut}|${!!document.fullscreenElement}|${tab === 'about' ? Math.floor(S.t / 60) : ''}|${NET.token}|${tab === 'online' ? NET.online + '|' + NET.away + '|' + Math.floor(NET.lastSave / 60000) : ''}`,
       title: 'Menu', html: `<div class="mwrap">${nav}<section class="mpane">${pane}</section></div>` };
   },
 };
@@ -5114,8 +5183,8 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
@@ -5140,7 +5209,9 @@ const HELP = [
     'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
-    'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.'] },
+    'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.',
+    'Online, your company is saved on the server. If it’s open on two devices or tabs, the one that’s behind <b>stops</b> and asks which copy to keep, so an old copy never overwrites a newer one.',
+    'The <b>leaderboard</b> shows who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played.'] },
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
@@ -5201,6 +5272,15 @@ const TPAGES = {
     return `<h2>Which company?</h2><p class="muted" style="font-size:14px">Your account has a company saved online, and this browser has a different one. Pick the one to play: the other is replaced the next time the game saves. To keep it, open it first and export its save code (Menu → Save &amp; Transfer).</p>
       <nav class="tmenu" aria-label="Companies">${card(C, 'cloud', 'Online')}${card(L, 'local', 'This browser')}</nav>
       <div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`;
+  },
+  clash() {   // v0.34: another tab or device saved this company after this copy was opened (NET.clash: what the server has)
+    const c = NET.clash || {}, ago = c.savedAt ? Math.max(0, Math.round((nowMs() - c.savedAt) / 60000)) : null, sure = UI.confirm === 'clashkeep';
+    const when = ago == null ? '' : ago < 1 ? 'just now' : `${agoTxt(ago)} ago`, R = S ? mainCo() : null;
+    return `<h2>Saved somewhere else</h2><p class="muted" style="font-size:14px">Another tab or device saved <b>${esc(c.company || 'your company')}</b> ${when}, after this copy was opened. So that one copy can’t overwrite the other, this one has stopped. Pick the one to carry on with.</p>
+      <nav class="tmenu" aria-label="Which copy">
+        <button type="button" class="tbtn main" data-act="clashload">Load the newer copy<small>${esc(c.company || '')} · Lv ${c.level || '?'} · ${money(c.nw || 0, false)}${c.cos > 1 ? ` · ${c.cos} companies` : ''} · saved ${when}</small></button>
+        ${R ? `<button type="button" class="tbtn" data-act="clashkeep">${sure ? 'Tap again to replace it' : 'Keep this copy instead'}<small>${sure ? 'The newer copy is lost' : `${esc(R.company)} · Lv ${topLevel()} · ${money(netWorth(), false)}${allCos().length > 1 ? ` · ${allCos().length} companies` : ''}`}</small></button>` : ''}</nav>
+      <div class="start-err" id="clashErr"></div>`;
   },
   help() { return `<h2>How to play</h2>${helpHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Main menu</button></div>`; },
   settings() { return `<h2>Settings</h2>${settingsHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`; },
@@ -5303,7 +5383,7 @@ function townPostcard() {
      through the server (pubTake), even while they're away.
    ========================================================================== */
 // a listing from the server: [ticker, company, owner, shares, owner's shares, value, profit/min, buying $, selling $, at, dividends paid, listed, players' shares, holders, owner online, profit trend (v0.11), dividend rate, what it was, when it changed, offer to players: price, shares left, until (v0.18)]
-function pubParse(r) { return { ticker: r[0], co: r[1], owner: r[2], total: +r[3], own: +r[4], book: +r[5], profit: +r[6], fb: +r[7], fs: +r[8], ft: +r[9], paid: +r[10], listed: +r[11], held: +r[12], holders: +r[13], online: !!r[14], growth: r[15] != null ? +r[15] : 1,
+function pubParse(r) { return { ticker: r[0], co: r[1], owner: r[2], total: +r[3], own: +r[4], book: +r[5], profit: +r[6], fb: +r[7], fs: +r[8], ft: +r[9], paid: +r[10], listed: +r[11], held: +r[12], holders: +r[13], online: !!r[14], pres: presenceOf(r[23], r[24], r[14]), growth: r[15] != null ? +r[15] : 1,
   divr: r[16] != null ? +r[16] : PUB_DIV, divp: r[17] != null ? +r[17] : PUB_DIV, divt: +r[18] || 0, tp: +r[19] || 0, tn: +r[20] || 0, tt: +r[21] || 0, locked: !!r[22] }; }
 function pubListing(t) { return NET.listings.find(L => L.ticker === t) || null; }
 function ownFrac(c = S) { return c && c.pub && c.pub.total > 0 ? clamp(c.pub.own / c.pub.total, 0, 1) : 1; }
@@ -5411,6 +5491,8 @@ function pubPayDividends(dtMin) {
 function pubTake(d) {
   // v0.33: money players paid for your new shares: the server sends it once, so it's taken before anything that skips a reply
   if (d.inflow > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash += d.inflow; pushNews(`Players bought new ${d.mine ? d.mine.ticker : ''} shares: +${money(d.inflow, false)} into ${c.company}`, 'up'); }   // (not profit: like money from investors)
+  // v0.34: a charge the server holds for this game (once): paid by the public company, like a buyback (not a loss of profit)
+  if (d.debit > 0) { const c = (d.mine && allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker)) || listedCo() || mainCo(); c.cash -= d.debit; pushNews(`${c.company} paid ${money(d.debit, false)} for the shares it bought back (Take back control)`, 'info'); }
   if (!('mine' in d) || (d._t0 || 0) < (NET.pubAt || 0)) return;   // not a sync, or one that started before a trade
   // v0.19: the listing is whichever company of yours is public; the shares you hold, and what they pay, are your first company's
   const c = d.mine ? allCos().find(x => x.pub && x.pub.ticker === d.mine.ticker) || listedCo() || mainCo() : null, H = mainCo();
@@ -5611,7 +5693,7 @@ function pubPlayersView(tabs) {
   const intro = `<p class="m-sub">Real players’ companies that have gone public (yours too, marked YOU, as other players see it). A share’s price follows its company’s value and profit, the market’s mood, and players buying and selling it. Each company pays part of its profit as dividends (its owner sets how much), and you get your part while you hold its shares, even while you’re away.${NET_API ? '' : ' Open the game at brickncoin.com to see them.'}</p>`;
   if (!L) return { sig, title: 'Invest', html: tabs + intro + lockCard('bars', 'No player companies yet', `When a player takes their company public, it shows up here. ${mainCo().level >= PUB_LEVEL ? 'Yours could be the first: see Your company.' : `From Level ${PUB_LEVEL} yours could be the first.`}`) };   // v0.31
   const rows = list.map(x => `<button type="button" class="st-row ${x.ticker === UI.pubSel ? 'sel' : ''}" data-act="pubsel" data-t="${x.ticker}">${iconImg('house', 36)}
-      <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>${x.online ? '<i class="dot" title="online now"></i>' : ''}by ${esc(x.owner)} · ${x.ticker}</small></span>
+      <span class="nm"><b>${esc(x.co)}${x.ticker === mine ? ' <span class="chip gold">YOU</span>' : ''}</b><small>by ${esc(x.owner)} · ${x.ticker} · ${presenceTxt(x.pres)}</small></span>
       <span class="px2"><b data-live="pubp:${x.ticker}"></b><small data-live="pubimp:${x.ticker}" data-base=""></small></span></button>`).join('');
   const t = L.ticker, buy = buyAmts(H.cash).map(v => `<button class="btn small" type="button" data-act="pubbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')
     + '<button class="btn small" type="button" data-act="pubbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="pubbuy" data-v="all" title="As many as you can buy">All</button>';   // v0.33
@@ -5948,7 +6030,8 @@ const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already
   'plans ahead: saves up for the best buys, researches, and swaps out weak buildings'];
 const mgrStarTxt = k => '★'.repeat(k);
 // what each row says a company is doing right now
-function coStatus(c) { return c === S ? 'You’re here' : mgrHired(c) ? `${mgrStarTxt(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}: ${mgrLabel(c, mgrOf(c).order).toLowerCase()}` : 'No manager: runs as you left it'; }
+const spdTxt = c => Math.round(mgrSpeed(c) * 100) + '%';   // v0.34
+function coStatus(c) { return c === S ? 'You’re here: full speed' : mgrHired(c) ? `${mgrStarTxt(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}: ${mgrLabel(c, mgrOf(c).order).toLowerCase()} · ${spdTxt(c)}` : `No manager: runs at ${spdTxt(c)}`; }
 
 /* ---------- Companies: how it works (v0.31: three short lines), the list, moving money, then the one picked ---------- */
 function grpCosTab(sel) {
@@ -5958,11 +6041,11 @@ function grpCosTab(sel) {
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
   const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
-      <ul><li>Each company is <b>its own town</b>, and all of them run at <b>full speed</b>. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
-      <li>For one you’re not in, <b>hire a manager</b> (★ to ★★★) to grow it or send you its profit. You pay once, from its cash.</li>
+      <ul><li>Each company is <b>its own town</b>. The one you’re in runs at <b>full speed</b>; the others as fast as their manager: <b>half speed</b> with none. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
+      <li>For one you’re not in, <b>hire a manager</b>: ★ runs it at 70%, ★★ at 85%, ★★★ at 100%, and grows it or sends you its profit. You hire from its cash, and it takes a salary from the profit.</li>
       <li>Your <b>wallet</b> is your own money. <b>Move money</b> between it and your companies, or from one company to another.</li></ul></section>` : ''}
     <div class="cogrid"><div class="coside">
       <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
@@ -6011,13 +6094,13 @@ function mgrPart(c, i, conf) {
   const k = mgrStar(c), m = mgrOf(c), me = c === S, stars = n => `<span class="stars">${mgrStarTxt(n)}</span>`;
   const buy = (n, txt, cls) => { const e = canHire(c, n); return `<button class="btn small ${cls}" type="button" data-act="mhire" data-i="${i}" data-v="${n}" ${e ? `data-cost="0" data-block="${esc(e)}"` : ''}>${txt}<b data-live="mgrp:${i}:${n}"></b></button>`; };
   if (!k) return `<h4>Manager</h4>
-    <p class="muted" style="font-size:12px">None: it runs as you left it, and its cash piles up. A manager runs it while you’re in another company. You hire one from ${esc(c.company)}’s cash, and the better ones cost a bigger share of what it’s worth. While it runs the company it takes a <b>salary</b>: ${MGR_PAY.slice(1).map((v, n) => `${mgrStarTxt(n + 1)} ${v * 100}%`).join(', ')} of the profit. One ★★★ Director at a time.</p>
+    <p class="muted" style="font-size:12px">None: while you’re in another company it runs at <b>half speed</b>, as you left it, and its cash piles up. A manager runs it faster, and grows it or sends you its profit. You hire one from ${esc(c.company)}’s cash, and the better ones cost a bigger share of what it’s worth. While it runs the company it takes a <b>salary</b>: ${MGR_PAY.slice(1).map((v, n) => `${mgrStarTxt(n + 1)} ${v * 100}%`).join(', ')} of the profit. One ★★★ Director at a time.</p>
     <div class="mgrlist">${MGR_STARS.map((T, n) => T ? `<div class="mgrrow"><div class="nm"><b>${stars(n)} ${T.name}</b><span>${T.does}</span></div>${buy(n, 'Hire ', n === 3 ? 'gold' : '')}</div>` : '').join('')}</div>`;
   const T = MGR_STARS[k], N = MGR_STARS[k + 1], sure = conf === 'mfire' + i;
   return `<h4>Manager</h4>
     <div class="mgrrow"><div class="nm"><b>${stars(k)} ${T.name}</b><span>${N ? `A ${N.name} ${N.does.charAt(0).toLowerCase() + N.does.slice(1)}` : 'The best manager there is'}</span></div></div>
     <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o || (o === 'grow' && !(m.order === 'home' && !c.pub))}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">While you’re in another company, it ${mgrSays(c)}, for ${MGR_PAY[k] * 100}% of the profit (paid so far: ${money(m.paid || 0, false)}).${me ? ' While you’re here, you run it yourself, and pay it nothing.' : ''}</p>
+    <p class="muted" style="font-size:12px">While you’re in another company, it runs it at <b>${Math.round(MGR_SPEED[k] * 100)}%</b> speed and ${mgrSays(c)}, for ${MGR_PAY[k] * 100}% of the profit (paid so far: ${money(m.paid || 0, false)}).${me ? ' While you’re here, you run it yourself at full speed, and pay it nothing.' : ''}</p>
     <div class="mgrbtns">${N ? buy(k + 1, `Promote to ${mgrStarTxt(k + 1)} ${N.name} · `, 'gold') : ''}<button class="btn ${sure ? 'danger' : 'ghost'} small" type="button" data-act="mfire" data-i="${i}">${sure ? 'Tap again: let them go (no refund)' : 'Let go'}</button></div>`;
 }
 
@@ -6202,7 +6285,7 @@ function updateCoach() {
   // v0.19: when a second company can be founded, and again once you're in it
   if (grpTutActive()) {
     const two = allCos().length > 1, sig = two ? 'grp2' : 'grp1';
-    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> keeps running at full speed. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch. A company you’re not in runs as you left it, unless you <b>hire it a manager</b> (☰ Your companies).` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
+    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p class="c-txt">${two ? `This is <b>${esc(S.company)}</b>’s own town. <b>${esc(mainCo().company)}</b> keeps running. Tap a name here${matchMedia('(pointer: coarse)').matches ? '' : ', or press 1 to 5,'} to switch. A company you’re not in runs at <b>half speed</b>, as you left it, unless you <b>hire it a manager</b> (☰ Your companies): up to full speed with a ★★★ Director.` : 'You can run <b>more than one company</b> now. Tap the <b>▾ at the top left</b> to found a second.'}</p><div class="c-row"><span class="c-step">${two ? 'Your companies' : 'New at Level 3'}</span><button type="button" class="btn small gold" data-act="grptutdone">Got it</button></div>`; }
     if (el.hidden) { el.hidden = false; renderGoalPill(); }
     TUTLOT = -1; setCoachHi(two ? '#cobar' : '.tb-co'); return;
   }
@@ -6615,7 +6698,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -6669,7 +6752,13 @@ function act(el) {
     case 'ofryes': { const k = 'ofry' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; pubAct(offerAnswer(+el.dataset.k, true).then(m => { if (running) afterSwitch(); return m; }), 'ipo'); return; }
     case 'ofrno': pubAct(offerAnswer(+el.dataset.k, false), 'sell'); return;
     case 'pubsell': pubAct(pubTrade(UI.pubSel, 'sell', +el.dataset.v), 'sell'); return;
-    case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
+    case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
+    // v0.34: this copy was behind another tab or device (the "Saved somewhere else" page): load the newer one, or keep this one
+    case 'clashload': { const e = $('#clashErr'); if (e) e.textContent = 'Loading…';
+      netFetchSave().then(() => { if (!NET.cloud || !NET.cloud.company) throw new Error('There’s no company saved online any more.'); NET.clash = null; UI.confirm = ''; NET.base = NET.cloudAt; adopt(JSON.parse(JSON.stringify(NET.cloud))); begin(true); })
+        .catch(er => { if (e) e.textContent = er.message; sfx('error'); }); return; }
+    case 'clashkeep': { if (UI.confirm !== 'clashkeep') { UI.confirm = 'clashkeep'; sfx('tap'); renderTitle('clash'); return; } UI.confirm = ''; const e = $('#clashErr'); if (e) e.textContent = 'Saving…';
+      netSaveNow(false, true).then(ok => { if (ok) { saveLocal(); begin(false); } else { if (e) e.textContent = 'Couldn’t reach the server. Try again in a moment.'; sfx('error'); } }); return; }
     case 'tutdone': S.tut = TUT_DONE; updateCoach(); saveLocal(); return;
     case 'tutreplay': S.tut = 0; S.pubTut = 0; UI.tutT = S.t; closeModal(); selectLot(-1); updateCoach(); return;
     case 'resetno': break;
@@ -6744,7 +6833,10 @@ function act(el) {
     }
     case 'reset': if (UI.confirm === 'reset') { UI.confirm = ''; try { localStorage.removeItem(SAVE_KEY); } catch (e) {} netClearSave(); running = false; closeModal(); S = ROOT = null; showTitle('new'); return; } UI.confirm = 'reset'; break;
     case 'pick': UI.startPick = p; for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', b.dataset.p === p); return;
-    case 'continue': { const o = TITLE_SAVE; if (o && o !== 'both') { adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // no save before begin(): saving stamps the time, and time away is worked out from it
+    case 'continue': {   // no save before begin(): saving stamps the time, and time away is worked out from it
+      const go = () => { if (running) return; el.disabled = false; refreshTitleSave(); const o = TITLE_SAVE; if (o === 'both') { renderTitle('pick'); return; } if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } };
+      if (NET.token && NET_API) { el.disabled = true; netFetchSave().then(go, go); } else go();   // v0.34: the server's latest copy first (another device may have played since)
+      return; }
   }
   if (err) { toast(err, 'bad'); sfx('error'); }
   else if (snd) sfx(UI.confirm ? 'tap' : snd);   // first tap of a two-tap action only clicks
@@ -6805,7 +6897,7 @@ addEventListener('resize', () => { if (!running) return; const md = isFlat() ? '
 document.addEventListener('visibilitychange', () => {
   if (!running) return;
   if (document.hidden) { hiddenAt = nowMs(); saveLocal(); netSaveNow(true); }
-  else if (hiddenAt) { const r = offlineCatchUp((nowMs() - hiddenAt) / 1000); hiddenAt = 0; lastFrame = 0; if (r) toast(awayText(r), 'good', 5000); }
+  else if (hiddenAt) { const r = offlineCatchUp((nowMs() - hiddenAt) / 1000); hiddenAt = 0; lastFrame = 0; NET.lastSync = 0; if (r) toast(awayText(r), 'good', 5000); }   // v0.34: and tell the server at once (another copy may have saved meanwhile)
 });
 addEventListener('pagehide', () => { if (running) { saveLocal(); netSaveNow(true); } });
 
@@ -6828,6 +6920,7 @@ function startNew() {
   const ex = TITLE_SAVE === 'both' ? NET.cloud : TITLE_SAVE;
   if (ex && UI.confirm !== 'tnew') { UI.confirm = 'tnew'; sfx('tap'); $('#tgo').textContent = `Tap again to replace ${ex.company}`; $('#tgo').classList.replace('gold', 'danger'); return; }
   UI.confirm = '';
+  NET.base = NET.cloudAt; NET.clash = null;   // v0.34: a new company replaces the one online, on purpose
   newGame(name, UI.startPick); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); begin(false);
 }
 // v0.07: log in or create an account from the starting menu's Play Online page
