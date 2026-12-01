@@ -45,11 +45,11 @@ Object.assign(MODAL, {
 const pcTxt = c => Math.round(ownFrac(c) * 1000) / 10 + '%';
 function ownTxt(c) { const P = parentOf(c); return P ? `owned by ${esc(P.company)}` : c.pub ? `public · ${pcTxt(c)} yours` : 'all yours'; }
 
-function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? (P ? `Send profit to ${P.company}` : 'Send profit to you') : MGR_ORDERS[o] || MGR_ORDERS.grow; }
-function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || !c.pub); }   // a public company pays dividends instead
+function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? `Send profit to ${P ? P.company : youWhere()}` : MGR_ORDERS[o] || MGR_ORDERS.grow; }
+function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || (!c.pub && c !== homeCo())); }   // a public company pays dividends instead; your home company is where it would send to
 function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
-  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${P ? esc(P.company) : 'your wallet'}` : MGR_SAYS[mgrStar(c)];
+  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${esc(P ? P.company : youWhere())}` : MGR_SAYS[mgrStar(c)];
 }
 const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already makes',
   'upgrades, builds and researches new products; with nothing left to build, it buys property',
@@ -65,26 +65,26 @@ function grpCosTab(sel) {
   const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
-  const mv = l.length > 1 || wallet() >= 1 ? moveCard() : { html: '', sig: '' };
+  const mv = l.length > 1 ? moveCard() : { html: '', sig: '' };
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
   const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
       <ul><li>Each company is <b>its own town</b>. The one you’re in runs at <b>full speed</b>; the others as fast as their manager: <b>half speed</b> with none. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
       <li>For one you’re not in, <b>hire a manager</b>: ★ runs it at 70%, ★★ at 85%, ★★★ at 100%, and grows it or sends you its profit. You hire from its cash, and it takes a salary from the profit.</li>
-      <li>Your <b>wallet</b> is your own money. <b>Move money</b> between it and your companies, or from one company to another.</li></ul></section>` : ''}
+      <li>Money that comes to you (a company sold or closed, profit a manager sends home) goes into your <b>home company</b>${homeCo() ? `, ${esc(homeCo().company)}` : ''}: your first one that’s all yours. <b>Move money</b> from one company to another.</li></ul></section>` : ''}
     <div class="cogrid"><div class="coside">
-      <div class="gsum"><span>Your net worth <b data-live="nw"></b></span><span>Your wallet <b class="gold" data-live="wallet"></b></span>${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
+      <div class="gsum"><span>Your net worth <b data-live="nw"></b></span>${wallet() >= 1 ? '<span>Your money <b class="gold" data-live="wallet"></b></span>' : homeCo() && l.length > 1 ? `<span>Home company <b class="gold">${esc(homeCo().company)}</b></span>` : ''}${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
       <div class="colist">${rows}</div>
       ${mv.html}</div>
     <div class="comain">${c ? coDetail(c, sel, conf) : ''}</div></div>` };   // v0.31: the list (and Move money) beside the one picked, on a wide screen
 }
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
-  const l = allCos(), f = UI.mv || (UI.mv = { from: allYours(S) && l.length > 1 ? String(l.indexOf(S)) : 'w', to: '' });
+  const l = allCos(), f = UI.mv || (UI.mv = { from: String(Math.max(0, l.indexOf(allYours(S) ? S : homeCo() || S))), to: '' }), w = wallet() >= 1;   // v0.37: no wallet (only money left over when no company was all yours)
   const at = k => k === 'w' ? 'wallet' : l[+k] || null;
-  if (!at(f.from)) f.from = 'w';
-  const fromP = at(f.from), tos = ['w', ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
+  if (!at(f.from) || (f.from === 'w' && !w)) f.from = '0';
+  const fromP = at(f.from), tos = [...(w ? ['w'] : []), ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
   if (!tos.includes(f.to)) f.to = tos[0] || '';
   return { f, from: fromP, to: at(f.to), tos, at };
 }
@@ -92,9 +92,9 @@ function mvPick() {
 function chips(key, opts, cur, label) { return `<div class="seg wrap chips" role="group" aria-label="${label}">${opts.map(([v, t]) => `<button type="button" data-act="chpick" data-pick="${key}" data-v="${v}" aria-pressed="${String(v) === String(cur)}">${t}</button>`).join('')}</div>`; }
 function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
-  const name = k => k === 'w' ? `Your wallet` : esc(l[+k].company);
-  const froms = ['w', ...l.map((_, i) => String(i))].filter(k => k === 'w' ? wallet() >= 1 || true : true);
-  const why = !to ? (from === 'wallet' ? 'Nothing your wallet can go into' : canMoveMoney(from, 'wallet') || 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Your wallet is empty' : `${from.company} has no cash`) : '';
+  const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
+  const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: money leaves it as dividends (Invest → Your company)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
@@ -111,7 +111,7 @@ function coDetail(c, i, conf) {
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
     <p class="muted" style="font-size:12px">${c.spec ? `${SPECS[c.spec].about}.` : 'Pick one: the first is free.'}${c.specSet ? ` Changing it costs ${money(specCost(c), false)}.` : ''}</p>`}
-    ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${P ? esc(P.company) : 'your wallet'}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
+    ${i > 0 && !c.pub ? `<h4>Close it</h4><p class="muted" style="font-size:12px">Its buildings, goods and property are sold, and the money goes to ${esc(P ? P.company : (allCos().filter(x => x !== c).find(allYours) || { company: 'your money' }).company)}.</p><button class="btn ${conf === 'close' + i ? 'danger' : 'ghost'} small" type="button" data-act="coclose" data-i="${i}" style="align-self:flex-start">${conf === 'close' + i ? 'Tap again: close it for ' : 'Close it for '}<b data-live="coclv:${i}"></b></button>` : ''}
   </section>`;
 }
 
@@ -172,17 +172,17 @@ function grpNewTab() {
   const top = foundTop(f.by), have = foundMoney(f.by), afford = v => FOUND_MIN[v] <= have;
   f.lv = clamp(f.lv || 1, 1, top); while (f.lv > 1 && !afford(f.lv)) f.lv--;   // never left on a level the money can't reach
   const lo = FOUND_MIN[f.lv], hi = Math.max(lo, most); f.amt = clamp(f.amt, lo, hi);
-  const canMe = wallet() >= GRP_MIN, cantE = canFound('Name', f.start, f.amt, f.by, f.lv);   // (the name is checked when you tap)
+  const canMe = youHave() >= GRP_MIN, cantE = canFound('Name', f.start, f.amt, f.by, f.lv);   // (the name is checked when you tap)
   const goOwner = !byCo && !mine && own && !canMe;
   const sig = `new|${why}|${f.start}|${f.by}|${f.lv}|${top}|${canMe}|${cantE}|${Math.round(Math.log10(most) * 8)}|${mine}|${own ? own.company : ''}`;
   if (why) return { sig, html: l.length === 1 && topLevel() < GRP_LEVEL ? lockCard('house', 'A second company', `A second company is a second town of its own, with its own HQ and products. It can supply your first one, or make something else entirely. ${why}`, GRP_LEVEL) : lockCard('house', 'Found a company', why) };   // v0.31
-  if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and your wallet is empty. ${esc(own.company)} can found one with its money.</p>
+  if (goOwner) return { sig, html: `<section class="card"><h3>Found a company</h3><p class="muted" style="font-size:13px">${esc(S.company)} belongs to ${esc(own.company)}, and ${esc(youWhere())} hasn’t the money. ${esc(own.company)} can found one with its money.</p>
     <button class="btn gold" type="button" data-act="gogo" data-i="${l.indexOf(own)}" style="align-self:flex-start">Go to ${esc(own.company)}</button></section>` };
   return { sig, html: `<section class="card"><h3>Found a company</h3>
     <p class="muted" style="font-size:13px">A new town of its own: its own HQ, five products and levels. You’ll go straight there.</p>
-    ${S.pub ? `<div class="seg" role="group" aria-label="Whose money pays for it"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)}’s money</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}" ${canMe ? '' : `data-cost="0" data-block="Your wallet has ${money(wallet(), false)}. Tick “Take my own part too” in Invest → Your company, and your part of its dividends goes into your wallet."`}>Your wallet</button></div>
-    <p class="muted" style="font-size:12px">${byCo ? `${esc(S.company)} pays and owns it, so its shareholders share it with you: you have ${pcTxt(S)} of it.` : `You pay from your wallet (${money(wallet(), false)}), and it’s all yours.`}</p>`
-    : own && !mine ? `<p class="muted" style="font-size:12px">You pay from your wallet (${money(wallet(), false)}), and it’s all yours. To found one with ${esc(own.company)}’s money, go there.</p>` : ''}
+    ${S.pub ? `<div class="seg" role="group" aria-label="Whose money pays for it"><button type="button" data-act="fby" data-v="co" aria-pressed="${byCo}">${esc(S.company)}’s money</button><button type="button" data-act="fby" data-v="me" aria-pressed="${!byCo}" ${canMe ? '' : `data-cost="0" data-block="${esc(youWhere())} has ${money(youHave(), false)}"`}>${esc(youPayer() ? youPayer().company : 'Your money')}</button></div>
+    <p class="muted" style="font-size:12px">${byCo ? `${esc(S.company)} pays and owns it, so its shareholders share it with you: you have ${pcTxt(S)} of it.` : `${esc(youPayer() ? youPayer().company : 'You')} pays (${money(youHave(), false)}), and it’s all yours.`}</p>`
+    : own && !mine ? `<p class="muted" style="font-size:12px">${esc(youWhere())} pays (${money(youHave(), false)}), and it’s all yours. To found one with ${esc(own.company)}’s money, go there.</p>` : ''}
     <label class="sld"><span>Name</span><b></b><input type="text" data-slide="fnd.name" maxlength="24" autocomplete="off" spellcheck="false" style="text-transform:none" value="${esc(f.name)}" placeholder="e.g. Hilltop Timber" aria-label="Company name"></label>
     <span class="lab">It starts with</span><div class="seg" role="group" aria-label="What it starts with">${['wood', 'wheat', 'ore'].map(p => `<button type="button" data-act="fstart" data-p="${p}" aria-pressed="${f.start === p}">${iconImg(p, 18)} ${PRODUCTS[p].name}</button>`).join('')}</div>
     ${top > 1 ? `<span class="lab">It starts at</span><div class="seg wrap" role="group" aria-label="Where it starts">${[1, 2, 3].filter(v => v <= top).map(v => `<button type="button" data-act="flv" data-v="${v}" aria-pressed="${f.lv === v}" ${afford(v) ? '' : `data-cost="0" data-block="Starting at Level ${v} takes ${money(FOUND_MIN[v], false)}: there's ${money(have, false)} to found with"`}>Level ${v}${v > 1 ? ` · ${money(FOUND_MIN[v], false)}` : ''}</button>`).join('')}</div>

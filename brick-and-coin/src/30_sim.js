@@ -517,7 +517,7 @@ function step(dt) {
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
-  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) ordersTick(); }                           // v0.22: the orders board
+  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) walletSweep(); } }   // v0.22: the orders board (v0.37: and no money left outside a company)
 }
 let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
@@ -610,6 +610,7 @@ function adopt(obj) {
   adoptSubs([ROOT, ...(ROOT.grp ? ROOT.grp.cos : [])]);
   for (const c of [ROOT, ...(ROOT.grp ? ROOT.grp.cos : [])]) { S = c; adoptCo(); }
   S = ROOT; S = allCos()[ROOT.grp ? ROOT.grp.active | 0 : 0] || ROOT;
+  if (ROOT.grp) walletSweep();   // v0.37: the wallet goes into your home company
   if (!WS.ready) WT = worldNow();
   attachWorld(); prefillGoodsHist();
 }
