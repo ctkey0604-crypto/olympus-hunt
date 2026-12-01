@@ -15,7 +15,8 @@
      one player barely moves a price, a crowd dumping the same good moves it a lot, and
      it's capped. Reports are capped too, so a doctored game can't crash a price alone.
    - The players' leaderboard: real players only, by net worth.
-   - Going public (v0.08): a company can sell up to 90% of itself in new shares (v0.18; it was 49%). The server
+   - Going public (v0.08): a company can sell up to 49% of itself in new shares (v0.30; v0.18-v0.29 allowed 90%), one
+     player can hold at most 25% of it, and players can offer to buy a whole public company (v0.30: offers). The server
      keeps the share register (how many shares exist, how many the owner has, which
      players hold the rest; Millbrook's simulated investors hold whatever players don't),
      the buying and selling pressure on each share (it fades over half an hour), and the
@@ -37,7 +38,10 @@ const SAVE_MAX = 400e3;            // characters
 const NAME_RE = /^[A-Za-z0-9_]{3,20}$/, PID_RE = /^[a-z]{2,12}$/, TICK_RE = /^[A-Z0-9]{2,6}$/;
 // going public (the game has the same numbers in 10_data.js)
 const PUB_SHARES = 100000;         // an owner's shares before going public
-const PUB_MAX = .9;                // the most of a company outside shareholders can own (v0.18; it was 49%). The owner always runs it
+const PUB_MAX = .49;               // the most of a company outside shareholders can own (v0.30: back to 49%, so the owner always has more than half;
+                                   // v0.18-v0.29 allowed 90%). A company sold past it before keeps that, and can only buy back
+const STAKE_MAX = .25;             // v0.30: the most of a company one player can hold
+const OFFER_PREM = [.1, 1], OFFER_FOR = 24 * 3600e3;   // v0.30: an offer for a whole company: 10% to 100% over its market value, open a day
 // v0.18, freer going public: the owner picks the price, the ticker and the dividend, and can offer to buy shares back from players
 const IPO_PRICE = [.8, 1.25];      // an IPO's price, against what investors think a share is worth
 const DIV_MAX = .8, DIV_STD = .3, DIV_WAIT = 3600e3, DIV_HALF = 12 * 3600e3;   // dividends: up to 80% of profit, changed at most once an hour; investors come to believe a change over half a day
@@ -84,6 +88,13 @@ function schema(env) {
       seen REAL NOT NULL DEFAULT 0, PRIMARY KEY (holder, ticker))`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS holdings_ticker ON holdings(ticker)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS pub_hist (ticker TEXT NOT NULL, t INTEGER NOT NULL, px REAL NOT NULL, PRIMARY KEY (ticker, t))'),
+    // v0.30: offers to buy a whole public company. status: open, sold, refused, cancelled, expired. co = the company itself (its
+    // part of the seller's save) on its way to the buyer; gets = what the seller is paid; *_done = that side's game has settled it
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS offers (id INTEGER PRIMARY KEY AUTOINCREMENT, buyer TEXT NOT NULL, seller TEXT NOT NULL, ticker TEXT NOT NULL,
+      company TEXT, amount REAL NOT NULL, gets REAL NOT NULL DEFAULT 0, made INTEGER NOT NULL, until INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open',
+      co TEXT, buyer_done INTEGER NOT NULL DEFAULT 0, seller_done INTEGER NOT NULL DEFAULT 0)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS offers_buyer ON offers(buyer)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS offers_seller ON offers(seller)'),
   ]).then(async () => {   // v0.11: a listing's profit trend (added to tables made before it)
     const cols = (await env.DB.prepare('PRAGMA table_info(listings)').all()).results || [];
     if (!cols.some(c => c.name === 'growth')) await env.DB.prepare('ALTER TABLE listings ADD COLUMN growth REAL NOT NULL DEFAULT 1').run();
@@ -92,6 +103,9 @@ function schema(env) {
     for (const [c, def] of [['divr', 'REAL NOT NULL DEFAULT 0.3'], ['divp', 'REAL NOT NULL DEFAULT 0.3'], ['divt', 'INTEGER NOT NULL DEFAULT 0'], ['raised', 'REAL NOT NULL DEFAULT 0'],
       ['issuet', 'INTEGER NOT NULL DEFAULT 0'], ['tp', 'REAL NOT NULL DEFAULT 0'], ['tn', 'REAL NOT NULL DEFAULT 0'], ['tt', 'INTEGER NOT NULL DEFAULT 0']])
       if (!cols.some(x => x.name === c)) await env.DB.prepare(`ALTER TABLE listings ADD COLUMN ${c} ${def}`).run();
+    // v0.30: how many companies a player has, for the leaderboard ("Hartley Works and 2 more")
+    const pc = (await env.DB.prepare('PRAGMA table_info(players)').all()).results || [];
+    if (!pc.some(x => x.name === 'cos')) await env.DB.prepare('ALTER TABLE players ADD COLUMN cos INTEGER NOT NULL DEFAULT 1').run();
   }).catch(e => { schemaReady = null; throw e; });
   return schemaReady;
 }
@@ -123,8 +137,8 @@ async function api(req, env, path, method) {
     if (b.clear === true) return startOver(env, user, now);
     if (s === false) return json({ error: 'That save is too big.' }, 413);
     if (!s) return json({ error: 'No save sent.' }, 400);
-    await env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, company = ?, nw = ?, level = ?, seen = ? WHERE name = ?')
-      .bind(s, now, str(b.company, 24), num(b.nw), lvl(b.level), now, user.name).run();
+    await env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, company = ?, nw = ?, level = ?, seen = ?, cos = ? WHERE name = ?')
+      .bind(s, now, str(b.company, 24), num(b.nw), lvl(b.level), now, cosOf(b), user.name).run();
     return json({ ok: true, savedAt: now });
   }
   if (path === '/api/sync' && method === 'POST') return sync(req, env, user);
@@ -134,6 +148,10 @@ async function api(req, env, path, method) {
   if (path === '/api/dividend' && method === 'POST') return dividend(req, env, user);       // v0.18
   if (path === '/api/tender' && method === 'POST') return tender(req, env, user);
   if (path === '/api/tender/sell' && method === 'POST') return tenderSell(req, env, user);
+  if (path === '/api/offer' && method === 'POST') return offerMake(req, env, user);          // v0.30: offers for a whole company
+  if (path === '/api/offer/cancel' && method === 'POST') return offerCancel(req, env, user);
+  if (path === '/api/offer/answer' && method === 'POST') return offerAnswer(req, env, user);
+  if (path === '/api/offer/done' && method === 'POST') return offerDone(req, env, user);
   if (path === '/api/logout' && method === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE token = ?').bind(user.tokenHash).run(); return json({ ok: true }); }
   return json({ error: 'Not found.' }, 404);
 }
@@ -179,7 +197,9 @@ async function authed(req, env) {
 async function startOver(env, user, now) {
   const L = await env.DB.prepare('SELECT * FROM listings WHERE owner = ? AND dead IS NULL').bind(user.name).first();
   const q = [env.DB.prepare('UPDATE players SET save = NULL, saved_at = ?, company = NULL, nw = 0, level = 1, ticker = NULL WHERE name = ?').bind(now, user.name)];
-  if (L) q.push(env.DB.prepare('UPDATE listings SET dead = ? WHERE ticker = ?').bind(r4(ownerPrice(L, now, true)), L.ticker));
+  if (L) q.push(env.DB.prepare('UPDATE listings SET dead = ? WHERE ticker = ?').bind(r4(ownerPrice(L, now, true)), L.ticker), offersEnd(env, L.ticker));
+  // v0.30: offers this player made go with the save (there's no game left to take the money back), and nothing comes to it
+  q.push(env.DB.prepare("UPDATE offers SET status = CASE WHEN status = 'open' THEN 'cancelled' ELSE status END, buyer_done = 1 WHERE buyer = ?").bind(user.name));
   await env.DB.batch(q);
   if (L) MEM = null;
   return json({ ok: true });
@@ -211,7 +231,7 @@ async function sync(req, env, user) {
   const s = saveOf(b);
   if (s === false) return json({ error: 'That save is too big.' }, 413);
   const q = [];
-  const sets = ['company = ?', 'nw = ?', 'level = ?', 'seen = ?', 'flow = ?', 'flow_t = ?', 'credit = 0'], vals = [str(b.company, 24), num(b.nw), lvl(b.level), now, JSON.stringify(roundFlow(flow)), now];
+  const sets = ['company = ?', 'nw = ?', 'level = ?', 'seen = ?', 'flow = ?', 'flow_t = ?', 'credit = 0', 'cos = ?'], vals = [str(b.company, 24), num(b.nw), lvl(b.level), now, JSON.stringify(roundFlow(flow)), now, cosOf(b)];
   if (counts) { sets.push('last_sync = ?'); vals.push(now); }
   if (s) { sets.push('save = ?', 'saved_at = ?'); vals.push(s, now); }
   q.push(env.DB.prepare(`UPDATE players SET ${sets.join(', ')} WHERE name = ?`).bind(...vals, user.name));
@@ -229,8 +249,9 @@ async function sync(req, env, user) {
   // v0.08, a shareholder: dividends since the last look, buyouts of closed companies, and the holdings themselves
   const hold = await holdingsOf(env, user.name, q);
   await env.DB.batch(q);
+  const offers = await offersOf(env, user.name, now);   // v0.30
   return json({ ...publicMarket(m, user.display), crowd: others, savedAt: s ? now : undefined,
-    credit: r2((row.credit || 0) + hold.credit), holdings: hold.list, mine: own ? mineOf(own) : null, paidOut: hold.paidOut, refund: refund ? r2(refund) : undefined });
+    credit: r2((row.credit || 0) + hold.credit), holdings: hold.list, mine: own ? mineOf(own) : null, paidOut: hold.paidOut, refund: refund ? r2(refund) : undefined, offers });
 }
 // a player's holdings, settling what's owed (dividends per share since last seen; buyouts) into q
 async function holdingsOf(env, name, q) {
@@ -323,7 +344,8 @@ async function float(req, env, user) {
   if (b.book != null) { L.book = Math.max(0, num(b.book)); L.profit = num(b.profit); L.growth = growthOf(b); }
   const held = (await env.DB.prepare('SELECT COALESCE(SUM(shares), 0) AS n FROM holdings WHERE ticker = ?').bind(L.ticker).first()).n;
   const out = L.total - L.own, price = ownerPrice(L, now, target > out / L.total);
-  if (!(target >= 0 && target <= PUB_MAX + 1e-9)) return json({ error: `Outside shareholders can own at most ${PUB_MAX * 100}%.` }, 400);
+  if (!(target >= 0 && target <= 1)) return json({ error: 'That doesn’t make sense.' }, 400);
+  if (target > out / L.total + 1e-9 && target > PUB_MAX + 1e-9) return json({ error: `Outside shareholders can own at most ${PUB_MAX * 100}%.` }, 400);   // v0.30: buying back is fine from any level
   let total = L.total, cash = 0; const [fb, fs] = pressure(L, now);   // an offering or a buyback goes through the bank: it doesn't push the price (v0.17)
   if (target > out / L.total + 1e-9) {          // issue new shares
     const free = (L.issuet || 0) + slow(env, ISSUE_WAIT); if (now < free) return json({ error: `Investors need a while between sales: wait ${Math.ceil((free - now) / 60e3)} min.` }, 429);
@@ -335,7 +357,7 @@ async function float(req, env, user) {
     total -= n; cash = -n * price * (1 + BUYBACK_FEE);
   } else return json({ error: 'Nothing to change.' }, 400);
   if (total - L.own < 1e-6) {   // all bought back: the company is private again
-    await env.DB.batch([env.DB.prepare('DELETE FROM listings WHERE ticker = ?').bind(L.ticker), env.DB.prepare('UPDATE players SET ticker = NULL WHERE name = ?').bind(user.name)]);
+    await env.DB.batch([env.DB.prepare('DELETE FROM listings WHERE ticker = ?').bind(L.ticker), env.DB.prepare('UPDATE players SET ticker = NULL WHERE name = ?').bind(user.name), offersEnd(env, L.ticker)]);
     MEM = null;
     return json({ ok: true, cash: r2(cash), price: r4(price), mine: null, refund: L.tn > 0 ? r2(L.tn * L.tp * (1 + BUYBACK_FEE)) : undefined });   // an offer nobody's left to take
   }
@@ -405,7 +427,7 @@ async function tenderSell(req, env, user) {
   const q = [env.DB.prepare('DELETE FROM holdings WHERE holder = ? AND ticker = ? AND shares < 1e-6').bind(user.name, ticker)];
   if (total - L.own < 1e-6) {   // that was the last share outside: the company is private again, and what's left of the offer goes back
     const rest = Math.max(0, L.tn - n);
-    q.push(env.DB.prepare('DELETE FROM listings WHERE ticker = ?').bind(ticker), env.DB.prepare('UPDATE players SET ticker = NULL, credit = credit + ? WHERE name = ?').bind(rest > 1e-6 ? rest * L.tp * (1 + BUYBACK_FEE) : 0, L.owner));
+    q.push(env.DB.prepare('DELETE FROM listings WHERE ticker = ?').bind(ticker), env.DB.prepare('UPDATE players SET ticker = NULL, credit = credit + ? WHERE name = ?').bind(rest > 1e-6 ? rest * L.tp * (1 + BUYBACK_FEE) : 0, L.owner), offersEnd(env, ticker));
   }
   await env.DB.batch(q);
   MEM = null;
@@ -426,7 +448,9 @@ async function trade(req, env, user) {
   if (side === 'buy') {
     const held = (await env.DB.prepare('SELECT COALESCE(SUM(shares), 0) AS n FROM holdings WHERE ticker = ?').bind(ticker).first()).n;
     const avail = Math.max(0, L.total - L.own - held); if (n > avail + .01 || avail < 1e-6) return json({ error: `Only ${Math.floor(avail)} shares are for sale.` }, 400);
-    n = Math.min(n, avail);   // a game knows the numbers to 4 places: buying the very last share shouldn't trip on the fifth (v0.18)
+    const room = Math.max(0, STAKE_MAX * L.total - shares);   // v0.30: one player holds at most 25% of a company
+    if (n > room + .01 || room < 1e-6) return json({ error: room < 1e-6 ? `One player can own at most ${STAKE_MAX * 100}% of a company.` : `One player can own at most ${STAKE_MAX * 100}% of a company: you can buy ${Math.floor(room)} more shares.` }, 400);
+    n = Math.min(n, avail, room);   // a game knows the numbers to 4 places: buying the very last share shouldn't trip on the fifth (v0.18)
     F = fill(L, now, n, side, asked);
     shares += n; cost += F.cash;
   } else {
@@ -441,6 +465,77 @@ async function trade(req, env, user) {
   await env.DB.batch(q);
   MEM = null;
   return json({ ok: true, price: r6(F.cash / n), credit: r2(owed), holding: shares < 1e-6 ? null : [ticker, r4(shares), r2(cost)] });
+}
+/* ---------- v0.30: offers to buy a whole public company ----------
+   A player offers to buy every share of another player's public company, 10% to 100% over its market value, for a day. Their
+   game sets the money aside when the offer is made (cash lives in the games, as with share trades and tenders). The owner says
+   yes or no: they always own more than half, so nobody can be taken over. On a yes the owner's game sends the company itself
+   (its part of the save), the owner is paid for their shares, the players who hold shares are paid the same price for theirs
+   when they next sync (as when a company closes), and the buyer's game picks the company up on its next sync. A refused,
+   ended or cancelled offer gives the buyer their money back. Each game tells the server once it has settled its side (done). */
+const OFFER_COLS = 'o.id, o.buyer, o.seller, o.ticker, o.company, o.amount, o.gets, o.made, o.until, o.status, o.buyer_done, o.seller_done, b.display AS bd, s.display AS sd';
+function offersEnd(env, ticker) { return env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE ticker = ? AND status = 'open'").bind(ticker); }   // the listing went: open offers for it end
+function offerRow(r, me, co) { return { id: r.id, role: r.buyer === me ? 'buyer' : 'seller', buyer: r.bd || r.buyer, seller: r.sd || r.seller, ticker: r.ticker, company: r.company, amount: r2(r.amount), gets: r2(r.gets), made: r.made, until: r.until, status: r.status, co: co || undefined }; }
+// what a player's game needs to see: offers it made that are open or not yet settled, and offers for its company that are open
+// (or sold and not yet settled). The company itself goes only to its buyer.
+async function offersOf(env, me, now) {
+  await env.DB.prepare("UPDATE offers SET status = 'expired' WHERE (buyer = ? OR seller = ?) AND status = 'open' AND until < ?").bind(me, me, now).run();
+  const rows = (await env.DB.prepare(`SELECT ${OFFER_COLS}, CASE WHEN o.buyer = ? AND o.status = 'sold' THEN o.co END AS co FROM offers o
+    LEFT JOIN players b ON b.name = o.buyer LEFT JOIN players s ON s.name = o.seller
+    WHERE (o.buyer = ? AND (o.status = 'open' OR o.buyer_done = 0)) OR (o.seller = ? AND (o.status = 'open' OR (o.status = 'sold' AND o.seller_done = 0)))
+    ORDER BY o.id LIMIT 30`).bind(me, me, me).all()).results || [];
+  return rows.map(r => offerRow(r, me, r.co));
+}
+async function offerMake(req, env, user) {
+  const b = await readJson(req), now = Date.now(), ticker = String(b.ticker || ''), prem = +b.prem, px = +b.price;
+  if (!TICK_RE.test(ticker)) return json({ error: 'Which company?' }, 400);
+  const L = await env.DB.prepare('SELECT * FROM listings WHERE ticker = ? AND dead IS NULL').bind(ticker).first();
+  if (!L) return json({ error: 'That company isn’t listed any more.' }, 404);
+  if (L.owner === user.name) return json({ error: 'That’s your own company.' }, 400);
+  if (!(prem >= OFFER_PREM[0] - 1e-9 && prem <= OFFER_PREM[1] + 1e-9)) return json({ error: `Offer ${OFFER_PREM[0] * 100}% to ${OFFER_PREM[1] * 100}% over its market value.` }, 400);
+  const mk = sharePrice(L, now);
+  if (!(px > 0) || px / mk < BAND[0] || px / mk > BAND[1]) return json({ error: 'The price moved. Try again.', price: r4(mk) }, 409);
+  if (await env.DB.prepare("SELECT 1 FROM offers WHERE buyer = ? AND status = 'open' AND until > ?").bind(user.name, now).first()) return json({ error: 'You have an offer out already: one at a time.' }, 409);
+  const amount = r2(px * L.total * (1 + prem)), until = now + slow(env, OFFER_FOR);
+  const r = await env.DB.prepare('INSERT INTO offers (buyer, seller, ticker, company, amount, made, until) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(user.name, L.owner, ticker, L.company, amount, now, until).run();
+  return json({ ok: true, id: r.meta && r.meta.last_row_id, amount, until });
+}
+async function offerCancel(req, env, user) {   // the buyer calls it off; their game takes the money back when it settles the offer
+  const b = await readJson(req), id = Math.floor(+b.id), now = Date.now();
+  const r = await env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE id = ? AND buyer = ? AND status = 'open'").bind(id, user.name).run();
+  if (!(r.meta && r.meta.changes === 1)) return json({ error: 'That offer has ended already.' }, 409);
+  return json({ ok: true, offers: await offersOf(env, user.name, now) });
+}
+async function offerAnswer(req, env, user) {
+  const b = await readJson(req), id = Math.floor(+b.id), now = Date.now();
+  const o = await env.DB.prepare("SELECT * FROM offers WHERE id = ? AND seller = ? AND status = 'open' AND until > ?").bind(id, user.name, now).first();
+  if (!o) return json({ error: 'That offer has ended.' }, 409);
+  if (b.accept !== true) {
+    await env.DB.prepare("UPDATE offers SET status = 'refused' WHERE id = ? AND status = 'open'").bind(id).run();
+    return json({ ok: true });
+  }
+  const co = typeof b.co === 'string' ? b.co : '';
+  if (!co || co.length > SAVE_MAX) return json({ error: co ? 'That company is too big to send.' : 'No company sent.' }, 400);
+  const L = await env.DB.prepare('SELECT * FROM listings WHERE ticker = ? AND dead IS NULL AND owner = ?').bind(o.ticker, user.name).first();
+  if (!L) return json({ error: 'That company isn’t listed any more.' }, 409);
+  const per = o.amount / L.total, gets = per * L.own, back = L.tn > 0 ? L.tn * L.tp * (1 + BUYBACK_FEE) : 0;   // an offer of the owner's own to players: its money comes back
+  const done = await env.DB.batch([
+    env.DB.prepare("UPDATE offers SET status = 'sold', co = ?, gets = ? WHERE id = ? AND status = 'open'").bind(co, gets, id),
+    env.DB.prepare('UPDATE listings SET dead = ?, tn = 0 WHERE ticker = ? AND dead IS NULL AND changes() = 1').bind(per, o.ticker),   // holders are paid this a share on their next sync
+    env.DB.prepare('UPDATE players SET ticker = NULL, credit = credit + ? WHERE name = ? AND changes() = 1').bind(back, user.name),
+  ]);
+  if (!(done[0].meta && done[0].meta.changes === 1 && done[1].meta && done[1].meta.changes === 1)) return json({ error: 'That offer just changed. Try again.' }, 409);
+  await env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE ticker = ? AND status = 'open'").bind(o.ticker).run();   // the other bidders get theirs back
+  MEM = null;
+  return json({ ok: true, gets: r2(gets) });
+}
+async function offerDone(req, env, user) {   // a game has settled its side: the money back, the company picked up, or the company handed over
+  const b = await readJson(req), id = Math.floor(+b.id);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE offers SET buyer_done = 1, co = NULL WHERE id = ? AND buyer = ? AND status <> 'open'").bind(id, user.name),
+    env.DB.prepare("UPDATE offers SET seller_done = 1 WHERE id = ? AND seller = ? AND status = 'sold'").bind(id, user.name),
+  ]);
+  return json({ ok: true });
 }
 async function newTicker(env, company) {
   const words = company.toUpperCase().replace(/[^A-Z0-9 ]/g, ' ').split(/\s+/).filter(Boolean);
@@ -468,14 +563,14 @@ async function market(env, now) {
     const f = decayFlow(parseFlow(r.flow), now - r.flow_t);
     for (const p in f) { const c = crowd[p] || (crowd[p] = [0, 0]); c[0] += f[p][0]; c[1] += f[p][1]; }
   }
-  const top = (await env.DB.prepare('SELECT display, company, nw, level, seen FROM players WHERE seen > ? AND company IS NOT NULL ORDER BY nw DESC LIMIT 25').bind(now - BOARD_DAYS * 86400e3).all()).results || [];
+  const top = (await env.DB.prepare('SELECT display, company, nw, level, seen, cos FROM players WHERE seen > ? AND company IS NOT NULL ORDER BY nw DESC LIMIT 25').bind(now - BOARD_DAYS * 86400e3).all()).results || [];
   const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE seen > ? AND company IS NOT NULL').bind(now - BOARD_DAYS * 86400e3).first();
   const lst = (await env.DB.prepare(`SELECT l.ticker, l.company, p.display, l.total, l.own, l.book, l.profit, l.growth, l.fb, l.fs, l.ft, l.paid, l.listed, p.seen, l.divr, l.divp, l.divt, l.tp, l.tn, l.tt,
       (SELECT COALESCE(SUM(h.shares), 0) FROM holdings h WHERE h.ticker = l.ticker) AS held,
       (SELECT COUNT(*) FROM holdings h WHERE h.ticker = l.ticker) AS holders
     FROM listings l JOIN players p ON p.name = l.owner WHERE l.dead IS NULL ORDER BY l.book DESC LIMIT 40`).all()).results || [];
   MEM = { t: now, crowd: roundFlow(crowd), online, players: total ? total.n : top.length,
-    board: top.map(r => [r.display, r.company, Math.round(r.nw), r.level, r.seen > now - ONLINE ? 1 : 0]),
+    board: top.map(r => [r.display, r.company, Math.round(r.nw), r.level, r.seen > now - ONLINE ? 1 : 0, r.cos || 1]),   // v0.30: and how many companies
     // a listing: ticker, company, owner, shares, owner's shares, value, profit/min, buying, selling (both $, at ft), ft, dividends paid, listed, players' shares, holders, owner online, profit trend (v0.11), dividend rate, what it was, when it changed, offer to players: price, shares left, until (v0.18)
     listings: lst.map(L => [L.ticker, L.company, L.display, r4(L.total), r4(L.own), r2(L.book), r2(L.profit), r2(L.fb), r2(L.fs), L.ft, r2(L.paid), L.listed, r4(L.held), L.holders, L.seen > now - ONLINE ? 1 : 0, r4(L.growth == null ? 1 : L.growth), r4(divr(L)), r4(L.divp == null ? divr(L) : L.divp), L.divt || 0, r4(L.tp || 0), r4(L.tn > 0 && L.tt > now ? L.tn : 0), L.tt || 0]) };
   await env.DB.prepare("INSERT INTO meta (k, v, t) VALUES ('market', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, t = excluded.t").bind(JSON.stringify(MEM), now).run();
@@ -498,7 +593,8 @@ function decayFlow(f, ms) { const k = Math.pow(.5, Math.max(0, ms) / 1000 / CROW
 function roundFlow(f) { const o = {}; for (const p in f) o[p] = [r3(f[p][0]), r3(f[p][1])]; return o; }
 const r2 = x => Math.round(x * 100) / 100, r3 = x => Math.round(x * 1000) / 1000, r4 = x => Math.round(x * 10000) / 10000, r6 = x => Math.round(x * 1e6) / 1e6;
 const num = x => (Number.isFinite(+x) ? Math.max(-1e15, Math.min(1e15, +x)) : 0);
-const lvl = x => Math.max(1, Math.min(9, Math.floor(+x) || 1));
+const lvl = x => Math.max(1, Math.min(10, Math.floor(+x) || 1));   // v0.30: players go to Level 10 (v0.23)
+const cosOf = b => Math.max(1, Math.min(5, Math.floor(+b.cos) || 1));   // v0.30: companies a player has (a game from before sends none: 1)
 const str = (x, n) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, n) : null);
 function saveOf(b) { if (typeof b.save !== 'string' || !b.save) return null; return b.save.length > SAVE_MAX ? false : b.save; }
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
