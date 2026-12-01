@@ -317,8 +317,8 @@ function hqLevelCard() {
     ${open.length ? `<section class="card"><h3>Landmarks <span class="muted">${lmStages()} of ${LANDMARKS.length * 3} stages</span></h3>${open.map(x => `<div class="trade"><span style="flex:1"><b>${x.name}</b> <span class="muted">stage ${Math.min(3, lmStage(x.id) + (lmStage(x.id) < 3 ? 1 : 0))} of 3${lmStage(x.id) >= 3 ? ', finished' : ''}</span></span><button class="btn ghost small" type="button" data-act="lmgo" data-k="${x.id}">Show</button></div>`).join('')}</section>` : ''}`;
 }
 function lmView(k) {
-  const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S);
-  const sig = `lm|${k}|${st}|${!!part.hold}|${mine}|${JSON.stringify(part.goods)}|${Math.floor(part.cash)}`;
+  const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S), share = mine ? 1 : lmShare(S);
+  const sig = `lm|${k}|${st}|${!!part.hold}|${mine}|${Math.round(share * 100)}|${JSON.stringify(part.goods)}|${Math.floor(part.cash)}`;
   return { sig, html: `
     <div class="side-head"><img class="px" src="${landmarkSprite(L.id, Math.max(st, need ? 0 : 3)).toDataURL()}" width="78" height="108" alt="" style="flex:none;image-rendering:pixelated"><div><h2>${L.name}</h2>
       <span class="muted">${st >= 3 ? '<b class="gold">Finished</b>' : `Stage ${st + 1} of 3`} · a landmark of ${esc(mainCo().company)}</span></div></div>
@@ -326,8 +326,8 @@ function lmView(k) {
     ${need ? `<section class="card"><h3>Stage ${st + 1} needs</h3>
       <div class="kv"><span>Cash</span><b data-live="lmcash:${L.id}"></b></div>
       ${Object.keys(need.goods).map(p => `<div class="orow">${iconImg(p, 28)}<div class="nm"><b>${qty(need.goods[p])} ${PRODUCTS[p].name}</b><span data-live="lmgoods:${L.id}|${p}" data-base=""></span><div class="bar olive"><i data-live="lmbar:${L.id}|${p}"></i></div></div></div>`).join('')}
-      <p class="muted" style="font-size:12px">Goods your own buildings made, from your companies that are all yours. Cash comes from the company you're in.${mine ? '' : ` ${esc(S.company)} isn’t all yours, so go to one that is.`}</p>
-      <div class="trade"><button class="btn gold" type="button" data-act="lmgive" data-k="${L.id}" ${mine ? '' : `data-cost="0" data-block="${esc(S.company)} isn’t all yours"`}>Put in what you have</button>
+      <p class="muted" style="font-size:12px">Goods your own buildings made, from all your companies. Cash comes from the company you're in.${mine ? '' : share >= .995 ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth). Its shareholders only pay for what helps them.`}</p>
+      <div class="trade"><button class="btn gold" type="button" data-act="lmgive" data-k="${L.id}">Put in what you have</button>
         <label class="check"><input type="checkbox" data-act="lmhold" data-k="${L.id}" ${part.hold ? 'checked' : ''}> Keep goods for it</label></div></section>` : '<span class="chip gold">Finished: it helps all your companies</span>'}
     <p class="muted" style="font-size:12px">What goes into a landmark counts toward the next level, like research.</p>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
@@ -511,7 +511,8 @@ const MODAL = {
           <p class="muted" style="font-size:13px">${a.about || `A company run by ${a.owner}. Its price follows the whole market, the ${a.sector === 'tech' ? 'tech' : a.sector} business and its own news.`}</p></div></div>` };
   },
   board() {   // v0.07: real players only. Simulated companies live in the town's news, never here.
-    const me = netWorth(), you = { name: NET.name || 'You', co: mainCo().company, nw: me, lv: topLevel(), you: true, player: !!NET.token };
+    // v0.30: every row alike: the player, then their company (the public one if any, as the server has it) and how many more, and their best level
+    const me = netWorth(), you = { name: NET.name || 'You', co: (listedCo() || mainCo()).company, nw: me, lv: topLevel(), cos: allCos().length, you: true, player: !!NET.token };
     const all = netOthers().concat([you]);
     all.sort((a, b) => b.nw - a.nw);
     const at = all.findIndex(x => x.you), show = all.map((x, k) => ({ x, k })).filter(({ k }) => k < 10 || Math.abs(k - at) <= 2);
@@ -521,11 +522,11 @@ const MODAL = {
       const gap = k > last + 1 ? '<div class="lb-gap">···</div>' : ''; last = k;
       const tag = x.you ? '<span class="chip gold">YOU</span>' : `<span class="chip olive">${x.online ? '<i class="dot" title="online now"></i>' : ''}PLAYER</span>`;
       return gap + `<div class="lb-row ${x.you ? 'you' : ''} ${k < 3 ? 'top' : ''}"><span class="rk">#${k + 1}</span>${iconImg('house', 36)}
-        <div style="min-width:0"><b>${esc(x.you ? mainCo().company : x.name)}</b><br><span class="muted" style="font-size:12px">${esc(x.you ? (NET.token ? NET.name : 'You') : x.co || '')} · LV ${x.lv || lvl(x.nw)}</span></div>
+        <div style="min-width:0"><b>${esc(x.name)}</b><br><span class="muted" style="font-size:12px">${esc(x.co || '')}${(x.cos || 1) > 1 ? ` and ${x.cos - 1} more` : ''} · best LV ${x.lv || lvl(x.nw)}</span></div>
         <span class="nw">${money(x.nw, false)}</span><span class="lb-tag">${tag}</span></div>`;
     }).join('');
     const sub = !NET_API ? 'Real players only. This copy of the game was opened as a file: open it at brickncoin.com to see the other players.'
-      : `Real players only, by net worth (your own money and your part of every company you own).${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · ${NET.online} online now.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
+      : `Real players only, by <b>net worth</b>: your wallet, plus your part of every company you own (all of one that’s all yours, your % of a public one). It’s what the companies are worth (cash, buildings, goods, investments, less loans), not their share price. LV is each player’s best company.${NET.players ? ` ${NET.players} player${NET.players === 1 ? '' : 's'} · ${NET.online} online now.` : ''}${NET.token ? '' : ' <b>Log into your Inspirapixel account (Menu → Online) so other players see you here.</b>'}`;
     return { sig: `board|${show.map(({ x, k }) => k + x.name).join()}|${NET.token ? 1 : 0}|${NET.players}|${Math.floor(S.t / 2)}`, title: 'Leaderboard', html: `<p class="m-sub">${sub}</p><div class="lb">${rows}</div>` };
   },
   menu() {   // v0.06: sections down the side
@@ -646,7 +647,7 @@ const HELP = [
     'The stock market and the news are <b>the same for every player</b>, live.'] },
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 4 a third, and up to five: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
-    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not.',
+    'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. Every company runs at <b>full speed</b>, the one you’re in or not. The <b>leaderboard</b> counts them all: your wallet plus your part of each.',
     'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You pay once, from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys. Without one, it runs as you left it. <b>Move money</b> between your wallet and your companies, or from one company to another. Your wallet can found companies or go into one; money you put in doesn’t count toward its levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
@@ -662,13 +663,13 @@ const HELP = [
     '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
-    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell 5% to 90% of it to investors for cash to grow with.',
-    'You pick the <b>price</b> (a lower one sells every share, a higher one may not), the <b>ticker</b>, and the <b>dividend</b>: how much of the profit you pay out. Investors pay <b>a quarter at once</b> and the rest as your company earns.',
-    'You always run it. The leaderboard counts <b>your part</b> of the company, and investors’ money doesn’t count toward the next level.'] },
+    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your company): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>.',
+    '<b>Investors set the price</b>: 10% under what it’s worth, and the bank keeps 5%. You pick the <b>ticker</b> and the <b>dividend</b>: how much of the profit you pay out.',
+    'What you sold belongs to the shareholders, with their share of the profit. You keep more than half, so you always run it. The leaderboard counts <b>your part</b>, and investors’ money doesn’t count toward the next level.'] },
   { art: () => icoArt('trophy'), t: 'Players’ companies', p: [
-    'Buy <b>other players’ shares</b> in Invest → Players. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
-    'An owner can <b>offer</b> players a price for their shares: it shows up on the company if you hold some, and you choose whether to sell.',
-    'Own your company and want more of it? <b>Buy shares back</b> from investors, or make players an offer.'] },
+    'Buy <b>other players’ shares</b> in Invest → Players, up to <b>25%</b> of a company each. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
+    '<b>Buy a whole company:</b> offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
+    'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your company: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
     'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.'] },

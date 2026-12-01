@@ -8,8 +8,8 @@
    - The Bank (Level 7): a company can borrow against what it's worth and pays interest by the minute. A loan is a debt
      in its value, so borrowing never opens a level or lifts a share price.
    - Landmarks: great buildings north of town, built in three stages that take goods (made by your own buildings) as well
-     as cash. Each stage helps all your companies. Only money and goods from companies that are all yours go into them,
-     so a public company's shareholders never pay for something that helps your other companies.
+     as cash. Each stage helps all your companies. A public company pays at most its fair share (v0.30: lmShare),
+     so its shareholders never pay for what helps only your other companies.
    ========================================================================== */
 const TOP_LEVEL = 10;
 const LEVEL_PERKS = {
@@ -54,7 +54,7 @@ function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOA
    comes through as it earns: each $1 of profit brings IPO_UNLOCK dollars more, and at least IPO_DRIP of what's left a minute.
    Held money is the company's, so it counts in its value and share price exactly as before; the server's numbers don't change. */
 const IPO_NOW = .25, IPO_UNLOCK = 2, IPO_DRIP = .0025;
-function ipoPay(v) { if (!(v > 0)) return; S.cash += v * IPO_NOW; S.ipoHeld = (S.ipoHeld || 0) + v * (1 - IPO_NOW); }
+function ipoPay(v) { if (v > 0) S.cash += v; }   // v0.30: all at once again (a company sells 49% at most now); money held from before still comes through
 function ipoHeld(c = S) { return Math.max(0, c.ipoHeld || 0); }
 function ipoRelease(dt) {   // each second, from coStep: this second's profit, and the drip
   const H = ipoHeld(); if (!H) return;
@@ -89,24 +89,37 @@ function lmRent() { return 1 + .1 * lmStage('tower'); }
 // what's been put into the stage being built: { cash, goods: {p: n} }
 function lmPart(id) { const R = mainCo(); if (!R.lm) R.lm = {}; return R.lm[id] || (R.lm[id] = { st: 0, cash: 0, goods: {} }); }
 function lmNeed(L) { const st = lmStage(L.id); return st >= 3 ? null : L.stages[st]; }
-function lmPayers() { return allCos().filter(c => allYours(c)); }   // money and goods only from companies that are all yours
-// put in what you can: cash from the company you're in (if it's all yours), goods your own buildings made from every company
-// that's all yours. Returns what went in; the stage finishes once it's all there.
+function lmPayers() { return allCos(); }   // v0.30: every company, a public one up to its fair share (it was only companies all yours)
+// v0.30: a landmark helps all your companies, so a public company (with the ones it owns) pays at most its fair share of each
+// stage: its part of what all your companies are worth. Its shareholders pay only for what helps their company, and a player
+// whose only company is public can still build them. (Before, public money couldn't go in at all.)
+function lmShare(c) {
+  const F = famOf(c); if (!F) return 1;
+  let a = 0, b = 0; for (const x of allCos()) { const v = Math.max(0, withCo(x, townValue)); b += v; if (famOf(x) === F) a += v; }
+  return b > 0 ? a / b : 1;
+}
+function lmRoom(part, need, c, p) {   // what company c may still put in of this stage: cash (p undefined) or good p
+  const F = famOf(c); if (!F) return Infinity;
+  const by = (part.by || {})[coId(F)] || {}, k = lmShare(c);
+  return Math.max(0, p ? need.goods[p] * k - ((by.goods || {})[p] || 0) : need.cash * k - (by.cash || 0));
+}
+function lmNote(part, c, p, n) { const F = famOf(c); if (!F) return; part.by = part.by || {}; const by = part.by[coId(F)] || (part.by[coId(F)] = { cash: 0, goods: {} }); if (p) by.goods[p] = (by.goods[p] || 0) + n; else by.cash += n; }
+// put in what you can: cash from the company you're in, goods your own buildings made from every company (a public one up to
+// its share). Returns what went in; the stage finishes once it's all there.
 function lmGive(id) {
   const L = LANDMARKS.find(x => x.id === id); if (!L) return { err: 'No such landmark' };
   if (!lmOpen(L)) return { err: `Opens at Level ${L.lvl}` };
   const need = lmNeed(L); if (!need) return { err: 'It’s finished' };
-  if (!allYours(S)) return { err: `${S.company} isn’t all yours: put money in from a company that is` };
   const part = lmPart(id); let gave = 0, cash = 0;
-  const c = Math.min(need.cash - part.cash, Math.max(0, S.cash)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; }
+  const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
-    const q = Math.min(need.goods[p] - (part.goods[p] || 0), Math.floor(ownStock(co, p))); if (q <= 0) continue;
+    const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
     withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); });   // what they were worth still counts toward levels
-    part.goods[p] = (part.goods[p] || 0) + q; gave += q;
+    part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
-  if (!gave && !cash) return { err: 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };
+  if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };
   const done = part.cash >= need.cash - .5 && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p]);
-  if (done) { part.st++; part.cash = 0; part.goods = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
+  if (done) { part.st++; part.cash = 0; part.goods = {}; part.by = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
   return { err: '', gave, cash, done, st: part.st };
 }
 // a taken landmark keeps goods back like a taken order does (ROOT.lm[id].hold)

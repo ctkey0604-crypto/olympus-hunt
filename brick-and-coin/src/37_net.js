@@ -72,7 +72,7 @@ async function netFetchSave() {
   try { NET.cloud = d.save ? JSON.parse(d.save) : null; } catch (e) { NET.cloud = null; }
 }
 // v0.19: your net worth is everything you own; the value and profit are the public company's, if one of yours is (else your first)
-function netBody() { return { ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel() }; }
+function netBody() { return { ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length }; }   // v0.30: how many companies, for the leaderboard
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
 function netSaveNow(leaving) {
   if (!NET.token || !S || !NET_API) return;
@@ -104,6 +104,7 @@ function netTake(d) {
   NET.online = d.online || 0; NET.players = d.players || 0; NET.board = Array.isArray(d.board) ? d.board : [];
   NET.listings = Array.isArray(d.listings) ? d.listings.map(pubParse) : [];
   if (!S) return;
+  if (d.offers) offersTake(d.offers);   // v0.30: offers for whole companies (56_offers.js), before the listing: a sold one's is gone
   pubTake(d);   // v0.08: this company's listing, its holdings, dividends and buyouts (38_pub.js)
   for (const p in NET.crowd) {   // a big crowd move makes the news (once every 10 minutes per good)
     const m = crowdOthersMult(p), said = NET.said[p] || 0;
@@ -122,7 +123,7 @@ function netTick() {
 // the other real players on the leaderboard (not this one), as leaderboard rows
 function netOthers() {
   const me = (NET.name || '').toLowerCase();
-  return NET.board.filter(r => String(r[0]).toLowerCase() !== me).map(r => ({ name: r[0], co: r[1], nw: r[2], lv: r[3], online: !!r[4], player: true }));
+  return NET.board.filter(r => String(r[0]).toLowerCase() !== me).map(r => ({ name: r[0], co: r[1], nw: r[2], lv: r[3], online: !!r[4], cos: r[5] || 1, player: true }));
 }
 // Continue: the server's copy when logged in, unless this device has a newer copy of the same company.
 // 'both' when they're two different companies (the player chooses).

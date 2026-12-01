@@ -117,6 +117,7 @@ function foundMoney(by) { return foundBy(by) === 'co' ? Math.max(0, S.cash) : wa
 function foundTop(by) { return Math.min(FOUND_MIN.length - 1, foundBy(by) === 'co' ? S.level : topLevel()); }   // the highest level it can start at
 function canFound(name, start, amt, by, lv = 1) {
   const why = nextSlotWhy(); if (why) return why;
+  if (mainCo().offers && mainCo().offers.out) return 'You have an offer out for a company: wait for the answer, or call it off';   // v0.30: its place is kept
   if (!(lv >= 1 && lv <= foundTop(by))) return `It can start at Level ${foundTop(by)} at most`;
   if (!(amt >= FOUND_MIN[lv])) return `Starting at Level ${lv} takes at least ${money(FOUND_MIN[lv], false)}`;
   if (!(typeof name === 'string' && name.length >= 2 && name.length <= 24)) return 'Give it a name (2–24 letters)';

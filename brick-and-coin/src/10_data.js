@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.29';
+const VERSION = 'v0.30';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -622,7 +622,12 @@ const CROWD_MIN = 0.7, CROWD_MAX = 1.35;   // the most a crowd can move a price:
    ahead of the company); an IPO is priced 10% under that, and the bank keeps 5%. A public company pays part of its profit (30%, or what its owner sets since v0.18) as
    dividends, split by who owns it, so its outside shareholders get their part. */
 const PUB_LEVEL = 3;
-const PUB_SHARES = 100000, PUB_MAX = 0.9, PUB_PREMIUM = 15, PUB_PREM_CAP = 0.25;
+// v0.30, more like real life: at most 49% (you always own more than half, as most founders do: v0.18-v0.29 allowed 90%, which
+// raised about 6x a company's worth in cash), investors set the price (10% under what it's worth), and the money comes at once.
+// One player can own at most 25% of another player's company, and players can offer to buy a whole public company.
+const PUB_SHARES = 100000, PUB_MAX = 0.49, PUB_PREMIUM = 15, PUB_PREM_CAP = 0.25;
+const STAKE_MAX = 0.25;                                  // the most of a company one player can hold
+const OFFER_PREM = [0.1, 1], OFFER_FOR = 24 * 3600e3;    // an offer for a whole company: 10% to 100% over its market value, open for a day
 const PROF_AVG = 600;   // seconds: "steady profit" is profit averaged over about 10 minutes (it values companies)
 // v0.11: investors weigh the profit trend too: steady profit against its average over the last hour. A company whose profit
 // is climbing is worth up to 1.5× its 15 minutes of profit, one whose profit is sliding as little as half of it.
@@ -642,7 +647,7 @@ const IPO_DISCOUNT = 0.9, IPO_FEE = 0.05, ISSUE_FEE = 0.05, BUYBACK_FEE = 0.005;
 const PUB_DIV = 0.3;
 // v0.18, freer going public (the server has the same numbers): the owner picks how much to sell, the price (against what investors
 // think a share is worth), the ticker and the dividend, and can offer to buy shares back from the players who hold them.
-const PUB_STEPS = [0.1, 0.25, 0.5, 0.75];   // quick picks for how much an IPO sells
+const PUB_STEPS = [0.1, 0.25, 0.4, 0.49];   // quick picks for how much an IPO sells (v0.30: up to 49%)
 const PUB_MIN = 0.05, IPO_PRICE = [0.8, 1.25], DIV_MAX = 0.8, DIV_WAIT = 3600e3, DIV_HALF = 12 * 3600e3, ISSUE_WAIT = 3600e3;
 const TENDER = [1, 1.25], TENDER_MAX = 0.1;
 
@@ -793,6 +798,15 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.30', title: 'Going public, for real', items: [
+    '<b>Going public works like it does in real life.</b> You sell <b>at most 49%</b>, so you always own more than half and run it. Investors set the price (10% under what it’s worth) and pay <b>all at once</b>. Selling 90% used to raise about six times a company’s worth from thin air.',
+    '<b>One player can own at most 25%</b> of another player’s company, so nobody can buy up every listing.',
+    '<b>Buy a whole company:</b> in Invest → Players, offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it’s yours, and its shareholders get your price too. On a no, your money comes back.',
+    '<b>Offers for your company</b> show up in Invest → Your company. Sell it and your goals, landmarks, wallet and shares stay with you. You can’t sell your only company.',
+    '<b>Landmarks:</b> a public company can pay for them now, up to its fair share (its part of what all your companies are worth). If it’s your only company, it can pay for all of it.',
+    'Already sold more than 49%? You keep it as it is: you can buy back, but not sell more.',
+    '<b>A clearer leaderboard:</b> every row shows the player, then their company and how many more they have (“Hartley Works and 2 more”), and their best level. It says what net worth counts: your wallet plus your part of every company.',
+  ] },
   { v: 'v0.29', title: 'Hire your managers', items: [
     '<b>Managers have stars, and you hire them.</b> A <b>★ Assistant</b> upgrades and builds what a company already makes. A <b>★★ Manager</b> also researches new products and buys property. A <b>★★★ Director</b> also saves up for the best buys and swaps out weak buildings.',
     'You <b>pay once</b>, from that company’s cash: 2%, 10% or 30% of what it’s worth (at least $5,000, $25,000 or $250,000). <b>Promote</b> one later by paying the difference. There’s no cut of the profit any more.',
