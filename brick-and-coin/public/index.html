@@ -693,7 +693,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.43';
+const VERSION = 'v0.44';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1521,6 +1521,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.44', title: 'Landmarks finish', items: [
+    '<b>Fixed: a landmark stage that could never finish.</b> A public company pays at most its fair share of a stage, and a company that’s all yours pays the rest. With every company public, nobody could pay the rest, so a stage stayed a little short for good, with every tap saying “Nothing to put in yet”. Now, when none of your companies is all yours, your public companies pay all of it.',
+    'A stage that has everything in finishes as soon as you tap <b>Put in what you have</b>, and the cash line says how much is still to go (it could show “$30.00M of $30.00M” while a few thousand dollars were missing).'] },
   { v: 'v0.43', title: 'Landmarks say what’s missing', items: [
     '<b>Landmarks explain themselves.</b> A landmark takes only goods your own buildings made. Goods bought at the Market, or bought by factories short of their inputs, sit in the same storage, so a player could see 1,500 Canned Food and be told only “Nothing to put in yet”. Now each good on a landmark says how many are yours and how many bought ones don’t count, and the message says exactly what’s missing.',
     'Tick <b>Keep goods for it</b> on a landmark and your buildings store what they make for it instead of selling it.'] },
@@ -4773,8 +4776,11 @@ function lmShare(c) {
   let a = 0, b = 0; for (const x of allCos()) { const v = Math.max(0, withCo(x, townValue)); b += v; if (famOf(x) === F) a += v; }
   return b > 0 ? a / b : 1;
 }
+// v0.44: only while one of your companies is all yours, which pays the rest. With every company public (possible since v0.38),
+// nobody could: a stage stayed a little short for good. Then the public companies pay all of it, as one did when it was all you owned.
+function lmFairShare() { return allCos().some(allYours); }
 function lmRoom(part, need, c, p) {   // what company c may still put in of this stage: cash (p undefined) or good p
-  const F = famOf(c); if (!F) return Infinity;
+  const F = famOf(c); if (!F || !lmFairShare()) return Infinity;
   const by = (part.by || {})[coId(F)] || {}, k = lmShare(c);
   return Math.max(0, p ? need.goods[p] * k - ((by.goods || {})[p] || 0) : need.cash * k - (by.cash || 0));
 }
@@ -4786,6 +4792,7 @@ function lmGive(id) {
   if (!lmOpen(L)) return { err: `Opens at Level ${L.lvl}` };
   const need = lmNeed(L); if (!need) return { err: 'It’s finished' };
   const part = lmPart(id); let gave = 0, cash = 0;
+  if (lmFull(need, part)) return lmFinish(L, part, 0, 0);   // v0.44: everything's in already: finish it (a stage could be left full but unfinished)
   const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
     const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
@@ -4793,7 +4800,11 @@ function lmGive(id) {
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
   if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : lmWhyNot(L) };
-  const done = part.cash >= need.cash - .5 && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p]);
+  return lmFinish(L, part, gave, cash);
+}
+function lmFull(need, part) { return part.cash >= need.cash - Math.max(.5, need.cash * 1e-9) && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p] - 1e-6); }
+function lmFinish(L, part, gave, cash) {
+  const done = lmFull(L.stages[part.st], part);
   if (done) { part.st++; part.cash = 0; part.goods = {}; part.by = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
   return { err: '', gave, cash, done, st: part.st };
 }
@@ -4804,7 +4815,7 @@ function lmWhyNot(L) {
   const need = lmNeed(L), part = lmPart(L.id), none = [], bought = [];
   for (const p in need.goods) { if ((part.goods[p] || 0) >= need.goods[p]) continue; const b = lmOwnBought(p).bought; (b >= 1 ? bought : none).push(b >= 1 ? `${qty(b)} ${PRODUCTS[p].name}` : PRODUCTS[p].name); }
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
-  const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash (cash comes from the company you’re in)` : '',
+  const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash, and ${money(need.cash - part.cash, false)} more is needed (cash comes from the company you’re in)` : '',
     none.length ? `none of your buildings’ ${and(none)} in storage` : '', bought.length ? `the ${and(bought)} in storage ${bought.length > 1 || !/^1 /.test(bought[0]) ? 'were' : 'was'} bought, and only goods your buildings made count` : ''].filter(Boolean);
   return `Nothing to put in yet: ${why.join('; ')}. Tick “Keep goods for it” and your buildings store what they make for it${part.hold ? ' (it’s ticked: give them a little time)' : ''}.`;
 }
@@ -4915,7 +4926,7 @@ const LIVE = {
   gprog() { const P = goalProgress(curGoal(mainCo())); return P ? `${money(P.have, false)} of ${money(P.need, false)}: what the company’s worth, plus all you’ve put into your HQ, storage, research and landmarks` : ''; },
   ghint() { return hintTxt(saveHint()); },
   lmbar(arg, el) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return; el.style.width = clamp((lmPart(id).goods[p] || 0) / need.goods[p], 0, 1) * 100 + '%'; },
-  lmcash: id => { const L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); return need ? `${money(lmPart(id).cash, false)} of ${money(need.cash, false)}` : ''; },
+  lmcash: id => { const L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); const left = need ? need.cash - lmPart(id).cash : 0; return need ? `${money(lmPart(id).cash, false)} of ${money(need.cash, false)}${left > .5 ? ` · ${money(left, false)} to go` : ''}` : ''; },   // v0.44: rounding showed a short stage as full
   goalbar(_, el) { el.style.width = '0%'; },
 };
 function updateLive(root) {
@@ -5138,7 +5149,7 @@ function hqLevelCard() {
     ${open.length ? `<section class="card"><h3>Landmarks <span class="muted">${lmStages()} of ${LANDMARKS.length * 3} stages</span></h3>${open.map(x => `<div class="trade"><span style="flex:1"><b>${x.name}</b> <span class="muted">stage ${Math.min(3, lmStage(x.id) + (lmStage(x.id) < 3 ? 1 : 0))} of 3${lmStage(x.id) >= 3 ? ', finished' : ''}</span></span><button class="btn ghost small" type="button" data-act="lmgo" data-k="${x.id}">Show</button></div>`).join('')}</section>` : ''}`;
 }
 function lmView(k) {
-  const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S), share = mine ? 1 : lmShare(S);
+  const L = LANDMARKS[k], st = lmStage(L.id), need = lmNeed(L), part = lmPart(L.id), mine = allYours(S), share = mine || !lmFairShare() ? 1 : lmShare(S);   // v0.44
   const sig = `lm|${k}|${st}|${!!part.hold}|${mine}|${Math.round(share * 100)}|${JSON.stringify(part.goods)}|${Math.floor(part.cash)}`;
   return { sig, html: `
     <div class="side-head"><img class="px" src="${landmarkSprite(L.id, st > 0 || !need ? Math.max(st, need ? 0 : 3) : 3).toDataURL()}" width="78" height="108" alt="" style="flex:none;image-rendering:pixelated${st > 0 || !need ? '' : ';opacity:.4;filter:grayscale(.7)'}" title="${st > 0 || !need ? '' : 'What it will look like'}"><div><h2>${L.name}</h2>
@@ -5147,7 +5158,7 @@ function lmView(k) {
     ${need ? `<section class="card"><h3>Stage ${st + 1} needs</h3>
       <div class="kv"><span>Cash</span><b data-live="lmcash:${L.id}"></b></div>
       ${Object.keys(need.goods).map(p => `<div class="orow">${iconImg(p, 28)}<div class="nm"><b>${qty(need.goods[p])} ${PRODUCTS[p].name}</b><span data-live="lmgoods:${L.id}|${p}" data-base=""></span><div class="bar olive"><i data-live="lmbar:${L.id}|${p}"></i></div></div></div>`).join('')}
-      <p class="muted" style="font-size:12px">Goods your own buildings made, from all your companies (ones bought at the Market don’t count). Tick <b>Keep goods for it</b> and your buildings store what they make for it instead of selling it. Cash comes from the company you're in.${mine ? '' : share >= .995 ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth). Its shareholders only pay for what helps them.`}</p>
+      <p class="muted" style="font-size:12px">Goods your own buildings made, from all your companies (ones bought at the Market don’t count). Tick <b>Keep goods for it</b> and your buildings store what they make for it instead of selling it. Cash comes from the company you're in.${mine ? '' : share >= .995 ? (lmFairShare() ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ' None of your companies is all yours, so your public companies pay for all of it.') : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth). Its shareholders only pay for what helps them.`}</p>
       <div class="trade"><button class="btn gold" type="button" data-act="lmgive" data-k="${L.id}">Put in what you have</button>
         <label class="check"><input type="checkbox" data-act="lmhold" data-k="${L.id}" ${part.hold ? 'checked' : ''}> Keep goods for it</label></div></section>` : '<span class="chip gold">Finished: it helps all your companies</span>'}
     <p class="muted" style="font-size:12px">What goes into a landmark counts toward the next level, like research.</p>
