@@ -155,8 +155,17 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 #side{width:350px;flex:none;overflow-y:auto;background:var(--glaze-2);box-shadow:-2px 0 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
 #bottom{background:var(--glaze-2);box-shadow:0 -2px 0 var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:5}
 #ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap;overflow:hidden}
-#ticker .tk-new{overflow:hidden;text-overflow:ellipsis}
-#ticker .tk-old{color:var(--bone-mute);overflow:hidden;text-overflow:ellipsis}
+/* v0.40: the news scrolls: the latest headlines in a loop (two copies side by side, moved by half), still when they all fit */
+#ticker .tk-track{display:flex;width:max-content;will-change:transform}
+#ticker .tk-run{display:inline-flex;align-items:center;gap:10px;padding-right:56px;flex:none}
+#ticker .tk-item{display:inline-flex;align-items:center;gap:6px}
+#ticker .tk-item.old .tk-txt{color:var(--bone-dim)}
+#ticker .tk-sep{color:var(--bone-mute)}
+#ticker .tk-track.go{animation:tkroll var(--tk-dur,30s) linear infinite}
+#ticker:hover .tk-track.go{animation-play-state:paused}
+#ticker.rolling{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}
+@keyframes tkroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#ticker .tk-track.go{animation:none}}
 #nav{display:flex;flex-wrap:wrap;gap:8px}
 #nav .btn img{margin:-6px 0}
 #nav .btn{position:relative}#nav .btn.dim{opacity:.55}#nav .badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--pink);color:#fff;font:700 11px/18px var(--font-ui);font-style:normal;text-align:center;box-shadow:0 0 0 2px #000}

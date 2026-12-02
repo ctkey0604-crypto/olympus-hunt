@@ -681,8 +681,26 @@ function renderTicker() {   // the world's headlines and the company's own news,
   const n = worldNews(3).concat(S.news.slice(0, 3).map(x => ({ text: x.text, kind: x.kind, wt: x.wt == null ? -1e12 : x.wt }))).sort((a, b) => b.wt - a.wt);
   if (!n.length) return;
   const chip = k => k === 'up' ? '<span class="chip olive">UP</span>' : k === 'down' ? '<span class="chip red">DOWN</span>' : k === 'you' ? '<span class="chip gold">YOU</span>' : '<span class="chip blue">NEWS</span>';
-  $('#ticker').innerHTML = `${chip(n[0].kind)}<span class="tk-new">${esc(n[0].text)}</span>${n[1] ? `<span class="tk-old">· ${esc(n[1].text)}</span>` : ''}`;
+  // v0.40: all of them, scrolling (it used to show the newest and one more, cut off with "…"). Rebuilt only when they change,
+  // so the scroll doesn't jump back every time something else redraws.
+  const box = $('#ticker'), key = n.map(x => x.kind + x.text).join('|');
+  if (key === TICK.key && box.querySelector('.tk-run')) return; TICK.key = key;
+  box.innerHTML = `<div class="tk-track"><span class="tk-run">${n.map((x, i) => `<span class="tk-item${i ? ' old' : ''}">${chip(x.kind)}<span class="tk-txt">${esc(x.text)}</span></span>`).join('<span class="tk-sep">·</span>')}</span></div>`;
+  fitTicker();
 }
+// scroll only if it doesn't fit: a second copy follows the first, and the pair moves left by one copy's width, at a reading pace
+const TICK = { key: '', w: 0, room: 0, speed: 40 };   // speed: pixels a second
+function fitTicker() {
+  const box = $('#ticker'), tr = box && box.querySelector('.tk-track'), run = tr && tr.querySelector('.tk-run'); if (!run) return;
+  const w = run.offsetWidth, room = box.clientWidth; if (!room) return;   // hidden: done again when it shows
+  if (w === TICK.w && room === TICK.room && tr.dataset.done) return; TICK.w = w; TICK.room = room; tr.dataset.done = 1;
+  tr.querySelectorAll('.tk-run.dup').forEach(e => e.remove()); tr.classList.remove('go'); box.classList.remove('rolling');
+  if (w <= room) return; box.classList.add('rolling');   // soft edges while it moves
+  const d = run.cloneNode(true); d.classList.add('dup'); d.setAttribute('aria-hidden', 'true'); tr.appendChild(d);
+  tr.style.setProperty('--tk-dur', Math.max(10, w / TICK.speed).toFixed(1) + 's'); void tr.offsetWidth; tr.classList.add('go');
+}
+addEventListener('resize', () => { clearTimeout(TICK.t); TICK.t = setTimeout(fitTicker, 150); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { TICK.w = 0; fitTicker(); });
 // v0.31: a screen that isn't open yet, or has nothing in it yet: a picture, what it's for, and (for a level) how far off it is
 function lockCard(icon, title, text, lv) {
   const L = lv && LEVELS[lv], v = L ? Math.min(1, Math.max(0, levelValue() / L.nw)) : 0;

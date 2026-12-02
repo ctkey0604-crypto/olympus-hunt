@@ -1,5 +1,10 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.40 (2 Dec, the owner: "make sure the news scrolls properly on both phones and web"):** the ticker (`renderTicker`
+in `50_ui.js`) shows all the latest headlines in a CSS loop (`.tk-track` with two copies of `.tk-run`, moved by -50%,
+`--tk-dur` from the width at 40 px/s, `fitTicker()` on resize and font load). Rebuilt only when the news changes (`TICK.key`),
+still when it fits or with reduced motion, paused on hover, faded edges while it moves. Check: `test/ticker_check.js`.
+
 **Done in v0.39 (2 Dec, the owner: "when a player decides to make a purchase or an offer of another person's [company] it uses
 the money from the business that they are in"):** buying a player's shares and offers are paid by the company you're in (`S`).
 - Shares belong to the company that bought them (`c.pubHold`; before, all lived in your first company): `holdOf`, `holdTotal`
@@ -362,6 +367,7 @@ node brick-and-coin/test/investors_check.js          # IPO money in parts
 node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
 node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
 node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
+node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
 node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
 node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)

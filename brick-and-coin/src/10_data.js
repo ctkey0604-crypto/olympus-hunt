@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.39';
+const VERSION = 'v0.40';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -829,6 +829,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.40', title: 'The news scrolls', items: [
+    '<b>The news ticker scrolls</b> along the bottom, on phones and computers: the latest headlines from Millbrook and your own company, in a loop. It used to show one and a half, cut off with “…”.',
+    'It pauses while your mouse is over it, stays still when everything fits, and stays still if your device is set to reduce motion.'] },
   { v: 'v0.39', title: 'Your company pays', items: [
     '<b>Buying a player’s shares</b> (Invest → Players) is paid with the cash of the company you’re in, and that company owns the shares: their dividends go to it, it sells them, and they count in its value. Shares you already had stay with your first company.',
     '<b>An offer for a whole company</b> is paid by the company you’re in. If that one is public (or a public company owns it), its public company owns what it buys; otherwise it’s all yours. If the offer ends, the money goes back to the company that paid.',
