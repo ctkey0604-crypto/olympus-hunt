@@ -1,5 +1,11 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.45 (2 Dec, the owner: the landmark panel "doesn't look very intuitive"):** `lmView` is a checklist: a row
+each for cash and every good (`.lmrow`: icon, "N of M", bar, a status chip from LIVE `lmstat`: ✓ in / ready: N / make more
+/ N bought: don't count / no cash in X). The button's text is LIVE `lmbtn`, from `lmPreview(id)` (what a tap would put in,
+worked out as lmGive does, without doing it); with nothing it reads "Nothing to put in yet" and its tap says `lmWhyNot`.
+"Keep goods for it" became a Store goods for it On/Off switch (act `lmholdset`); the rules sit under "What counts".
+
 **Done in v0.44 (2 Dec, the owner: "he has everything in and it's still doing it"):** a stage that could never finish.
 A public family pays at most `lmShare` of a stage (`lmRoom`), and an all-yours company pays the rest; since v0.38 every company
 can be public, and then nobody could pay the rest (reproduced: a big public company at 95% share, a small one with no cash:

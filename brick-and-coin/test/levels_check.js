@@ -62,7 +62,7 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
   ok(r.pubGive === '' && r.share > 0 && r.share < 1 && Math.abs(r.pubPaid - r.pubShould) <= 1, `a public company pays its fair share of a stage (${Math.round(r.share * 100)}%: ${r.pubPaid})`);
   ok(/put in its share/.test(r.pubAgain || '') && r.mineAfter, 'and no more: the rest comes from your companies that are all yours');
   ok(r.onlyShare === 1, 'a public company that’s all you own can pay for all of it');
-  ok(/150 Furniture Set in storage were bought/.test(r.boughtWhy) && /Keep goods for it/.test(r.boughtWhy), `when only bought goods are there, it says so: “${r.boughtWhy}”`);
+  ok(/150 Furniture Set in storage were bought/.test(r.boughtWhy) && /Store goods for it/.test(r.boughtWhy), `when only bought goods are there, it says so: “${r.boughtWhy}”`);
   ok(r.allPub.done && r.allPub.st === 1, `with every company public, a big one pays it all and the stage finishes (${JSON.stringify(r.allPub)})`);
   ok(r.fullDone, 'a stage that’s full but unfinished finishes on the next tap');
   ok(r.saved, 'landmarks and levels past 4 are saved');

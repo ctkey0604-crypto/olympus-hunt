@@ -338,6 +338,7 @@ function act(el) {
     case 'odrop': { const k = 'odrop' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = dropOrder(+el.dataset.k); break; }
     case 'odeliver': { const r = deliver(+el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Order delivered: ${money(r.paid, false)} and +${r.rep} reputation` : `Delivered ${qty(r.sent)} for ${money(r.paid, false)}`, r.done ? 'big' : 'good', r.done ? 3200 : 2200); sfx(r.done ? 'deliver' : 'sell'); } break; }
     case 'lmgive': { const r = lmGive(el.dataset.k); err = r.err; if (!err) { toast(r.done ? `Stage ${r.st} of the ${LANDMARKS.find(x => x.id === el.dataset.k).name} is finished!` : `Put in ${r.cash ? money(r.cash, false) : ''}${r.cash && r.gave ? ' and ' : ''}${r.gave ? qty(r.gave) + ' goods' : ''}`, r.done ? 'big' : 'good', r.done ? 4000 : 2200); sfx(r.done ? 'level' : 'lay'); } break; }   // v0.23 (v0.31: a sound for each part)
+    case 'lmholdset': lmPart(el.dataset.k).hold = el.dataset.v === '1'; saveLocal(); break;   // v0.45: the switch (it was a checkbox)
     case 'lmgo': { const k = LANDMARKS.findIndex(x => x.id === el.dataset.k); closeModal(); const L = LANDMARKS[k]; centerOn(TX + L.x + LM_W / 2, TY + LM_Y + LM_H / 2, true); setTimeout(() => selectLot(200 + k), 350); return; }
     case 'borrow': err = borrow(loanRoom() * +el.dataset.v); if (!err) toast('Borrowed: interest is 3% an hour', 'good'); break;
     case 'repay': err = repay(Infinity); if (!err) toast(loanOf() ? 'Paid back what you could' : 'Loan paid off', 'good'); break;

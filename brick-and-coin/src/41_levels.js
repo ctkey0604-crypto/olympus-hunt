@@ -139,7 +139,17 @@ function lmWhyNot(L) {
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash, and ${money(need.cash - part.cash, false)} more is needed (cash comes from the company you’re in)` : '',
     none.length ? `none of your buildings’ ${and(none)} in storage` : '', bought.length ? `the ${and(bought)} in storage ${bought.length > 1 || !/^1 /.test(bought[0]) ? 'were' : 'was'} bought, and only goods your buildings made count` : ''].filter(Boolean);
-  return `Nothing to put in yet: ${why.join('; ')}. Tick “Keep goods for it” and your buildings store what they make for it${part.hold ? ' (it’s ticked: give them a little time)' : ''}.`;
+  return `Nothing to put in yet: ${why.join('; ')}. ${part.hold ? 'Store goods for it is on: give your buildings a little time.' : 'Turn on Store goods for it and your buildings save what they make for it.'}`;
+}
+// v0.45: what a tap would put in right now, without putting it in (the panel's button says it), as lmGive works it out
+function lmPreview(id) {
+  const L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return null;
+  const part = lmPart(id), goods = {};
+  const cash = Math.max(0, Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)));
+  for (const p in need.goods) { let left = need.goods[p] - (part.goods[p] || 0), n = 0;
+    for (const co of lmPayers()) { if (left < 1) break; const q = Math.floor(Math.min(left, ownStock(co, p), lmRoom(part, need, co, p))); if (q > 0) { n += q; left -= q; } }
+    if (n > 0) goods[p] = n; }
+  return { cash, goods, full: lmFull(need, part) };
 }
 // a taken landmark keeps goods back like a taken order does (ROOT.lm[id].hold)
 function lmHold(p) { let n = 0; for (const L of LANDMARKS) { const part = lmOf()[L.id], need = lmNeed(L); if (part && part.hold && need && need.goods[p]) n += Math.max(0, need.goods[p] - (part.goods[p] || 0)); } return n; }
