@@ -694,7 +694,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.46';
+const VERSION = 'v0.47';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1522,6 +1522,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.47', title: 'Buy goods for landmarks; supply lines between any of your companies', items: [
+    '<b>Landmarks take bought goods.</b> Goods you buy at the Market now count, as well as what your buildings make. Bought ones go in first, so what you made stays for orders.',
+    '<b>Supply lines between any two of your companies.</b> A line between companies with different owners (two public companies, or one and a company it doesn’t own) used to be paused. Now it runs: the company receiving pays the market price for what arrives, so neither one’s shareholders lose. Lines between companies with the same owners stay free.'] },
   { v: 'v0.46', title: 'Loans between your companies', items: [
     '<b>Lend between companies</b> (Your companies, under Move money): a public company’s money is partly its shareholders’, so it can’t simply be moved to another company. Now one of your companies can <b>lend</b> to another: the money arrives at once, and the borrower pays 1% an hour interest until it pays it back (Pay back half or all, any time).',
     'A loan changes no net worth and no level: it counts in both companies’ values, owed to one and by the other, so neither company’s shareholders lose. A company can borrow up to 4 times what it’s worth, and one with loans can’t be sold or closed until they’re settled.'] },
@@ -2825,11 +2828,11 @@ function flowOf(p) { return S.flow[p] || 'auto'; }
 function keepBuffer(p) {
   const f = flowOf(p);
   if (f === 'keep') return Infinity;
-  if (f === 'sell') { const o = ordHold(p) + lmHold(p); return o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0; }   // v0.27: a taken order still gets its goods
+  if (f === 'sell') { const o = ordHold(p); return (o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0) + lmHold(p); }   // v0.27: a taken order still gets its goods (v0.47: a landmark takes any)
   let use = 0;
   for (const l of S.lots) if (l && l.b !== 'hq') { const r = PRODUCTS[l.b].rec[p]; if (r) use += r * 60 / PRODUCTS[l.b].sec * l.lv; }
   const need = use > 0 ? Math.max(20, use * 2) : 0;   // two minutes of what your own factories eat
-  const o = ordHold(p) + lmHold(p), hold = o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0;   // v0.22: and what your taken orders still need, of your own making
+  const o = ordHold(p), hold = (o > 0 ? o + Math.max(0, (S.inv[p] || 0) - ownStock(S, p)) : 0) + lmHold(p);   // v0.22: and what your taken orders still need, of your own making (v0.47: landmarks, any)
   return (autoHold(p) ? Math.max(need, whMax() * HOLD_ROOM) : need) + hold;   // v0.11: or all of it, while the price is low
 }
 
@@ -3253,7 +3256,7 @@ function renovate(k) { const p = S.props[k]; if (!p.own) return 'Buy it first'; 
      (S.feed): a store only your factories and supply lines draw from. It can't be sold, so the market and the early game are
      as they were. A building's cycle splits: the part that fills the feed runs in bulk, the rest is sold as before.
    - Supply lines: one of your companies sends a good to another (ROOT.grp.lines), free, into its feed. Only between
-     companies with the same owners (all yours, or a public company and the ones it owns), so no value slips past
+     companies with the same owners (free), or (v0.47) with different owners, where the receiver pays market price, so no value slips past
      shareholders. Each line shows what's moving and what's short.
    - Quality: a good made from your own goods all the way down (in this company or sent by a line) sells for more, up to
      QUAL_BONUS for its level, with a star rating. Only what your buildings made gets it: bought goods resell at the price.
@@ -3345,7 +3348,10 @@ function coId(c) { if (!c.cid) c.cid = 'c' + Math.floor(nowMs()).toString(36) + 
 function coById(id) { return allCos().find(c => c.cid === id) || null; }
 function lines() { return (ROOT && ROOT.grp && ROOT.grp.lines) || []; }
 function famOf(c) { return c.pub ? c : parentOf(c) || null; }   // who owns it: you (null), or a public company and its shareholders
-function lineOk(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && A !== B && famOf(A) === famOf(B); }
+function lineOk(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && A !== B; }   // v0.47: any two of your companies (it was: the same owners only)
+// v0.47: a line between companies with different owners (each public one, with what it owns, is its own owner) is a sale: the
+// receiving company pays the sending one the market price, so neither one's shareholders give the other anything
+function lineSold(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && famOf(A) !== famOf(B); }
 function linesInto(c, p) { return lines().filter(L => L.b === c.cid && L.p === p && lineOk(L)); }
 function lineOutRate(p, c = S) {   // units a minute your lines from this company carry away of a good (what the other end uses)
   if (!c.cid) return 0; let r = 0;
@@ -3355,7 +3361,6 @@ function lineOutRate(p, c = S) {   // units a minute your lines from this compan
 function canLine(a, b, p) {
   if (!a || !b) return 'Pick both companies';
   if (a === b) return 'Pick two different companies';
-  if (famOf(a) !== famOf(b)) return 'Lines only run between companies with the same owners';
   if (!PRODUCTS[p]) return 'Pick what it carries';
   if (lines().length >= LINE_MAX) return `${LINE_MAX} lines at most`;
   if (lines().some(L => L.a === a.cid && L.b === b.cid && L.p === p)) return 'That line runs already';
@@ -3375,11 +3380,13 @@ function lineStep(dt) {
     const A = coById(L.a), B = coById(L.b), p = L.p, use = (useRates(B)[p] || 0) / Math.max(1, linesInto(B, p).length);
     const want = Math.max(0, FEED_MIN * use - feedOf(p, B));
     const keepA = FEED_MIN * (useRates(A)[p] || 0), spare = feedOf(p, A) + Math.max(0, (A.inv[p] || 0) - keepA);
-    const q = Math.min(want, spare);
+    let q = Math.min(want, spare), px = 0;
+    if (q > 0 && famOf(A) !== famOf(B)) { px = withCo(A, () => price(p)); q = Math.min(q, Math.max(0, B.cash) / Math.max(1e-9, px)); }   // v0.47: B buys it from A, as far as its cash goes
     if (q > 0) {
       const f = Math.min(feedOf(p, A), q); if (f > 0) { A.feed[p] -= f; if (A.feed[p] <= 1e-9) delete A.feed[p]; }
       const r = q - f; if (r > 0) { A.inv[p] -= r; if (A.inv[p] <= 1e-9) delete A.inv[p]; qinvFit(p, A); }
       feedAdd(p, q, B);
+      if (px > 0) { const pay = q * px; B.cash -= pay; A.cash += pay; if (!PROFIT_OFF) { if (B.prof) B.prof[B.profI] -= pay; if (A.prof) A.prof[A.profI] += pay; } A.stats.sales = (A.stats.sales || 0) + pay; L.paid = (L.paid || 0) + pay; }
     }
     L.rate = (L.rate || 0) + (q / T - (L.rate || 0)) * k;                                   // units a second
     L.short = Math.max(0, use / 60 - L.rate) * (feedOf(p, B) < use * .5 ? 1 : 0);             // what the other end still lacks (only while its feed runs low)
@@ -4696,7 +4703,7 @@ function setMusicArea(b) {
      see the same Millbrook. Players go to TOP_LEVEL.
    - The Bank (Level 7): a company can borrow against what it's worth and pays interest by the minute. A loan is a debt
      in its value, so borrowing never opens a level or lifts a share price.
-   - Landmarks: great buildings north of town, built in three stages that take goods (made by your own buildings) as well
+   - Landmarks: great buildings north of town, built in three stages that take goods (made or bought, v0.47) as well
      as cash. Each stage helps all your companies. A public company pays at most its fair share (v0.30: lmShare),
      so its shareholders never pay for what helps only your other companies.
    ========================================================================== */
@@ -4834,7 +4841,10 @@ function lmRoom(part, need, c, p) {   // what company c may still put in of this
   return Math.max(0, p ? need.goods[p] * k - ((by.goods || {})[p] || 0) : need.cash * k - (by.cash || 0));
 }
 function lmNote(part, c, p, n) { const F = famOf(c); if (!F) return; part.by = part.by || {}; const by = part.by[coId(F)] || (part.by[coId(F)] = { cash: 0, goods: {} }); if (p) by.goods[p] = (by.goods[p] || 0) + n; else by.cash += n; }
-// put in what you can: cash from the company you're in, goods your own buildings made from every company (a public one up to
+// v0.47: goods in storage, made or bought (the owner: "allow players to buy items to make the landmarks"); bought ones go first,
+// so what your buildings made stays for orders (which take only those). lmStock: what a company has of a good for a landmark.
+function lmStock(c, p) { return Math.max(0, c.inv[p] || 0); }
+// put in what you can: cash from the company you're in, goods from every company's storage (a public one up to
 // its share). Returns what went in; the stage finishes once it's all there.
 function lmGive(id) {
   const L = LANDMARKS.find(x => x.id === id); if (!L) return { err: 'No such landmark' };
@@ -4844,8 +4854,8 @@ function lmGive(id) {
   if (lmFull(need, part)) return lmFinish(L, part, 0, 0);   // v0.44: everything's in already: finish it (a stage could be left full but unfinished)
   const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
-    const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
-    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
+    const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), lmStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
+    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // bought ones first: qinvFit keeps what's left your own   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
   if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : lmWhyNot(L) };
@@ -4857,16 +4867,16 @@ function lmFinish(L, part, gave, cash) {
   if (done) { part.st++; part.cash = 0; part.goods = {}; part.by = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
   return { err: '', gave, cash, done, st: part.st };
 }
-// v0.43: why nothing went in, in plain words. Goods bought at the Market (or by factories short of inputs) sit in the same
-// storage and show in the Market's "you have", but a landmark takes only what your own buildings made: say so, per good.
+// v0.43: why nothing went in, in plain words (v0.47: bought goods count now)
 function lmOwnBought(p) { let own = 0, all = 0; for (const c of lmPayers()) { own += ownStock(c, p); all += Math.max(0, c.inv[p] || 0); } return { own, bought: Math.max(0, all - own) }; }
 function lmWhyNot(L) {
-  const need = lmNeed(L), part = lmPart(L.id), none = [], bought = [];
-  for (const p in need.goods) { if ((part.goods[p] || 0) >= need.goods[p]) continue; const b = lmOwnBought(p).bought; (b >= 1 ? bought : none).push(b >= 1 ? `${qty(b)} ${PRODUCTS[p].name}` : PRODUCTS[p].name); }
+  const need = lmNeed(L), part = lmPart(L.id), none = [];
+  for (const p in need.goods) if ((part.goods[p] || 0) < need.goods[p] && lmOwnBought(p).own + lmOwnBought(p).bought < 1) none.push(PRODUCTS[p].name);
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash, and ${money(need.cash - part.cash, false)} more is needed (cash comes from the company you’re in)` : '',
-    none.length ? `none of your buildings’ ${and(none)} in storage` : '', bought.length ? `the ${and(bought)} in storage ${bought.length > 1 || !/^1 /.test(bought[0]) ? 'were' : 'was'} bought, and only goods your buildings made count` : ''].filter(Boolean);
-  return `Nothing to put in yet: ${why.join('; ')}. ${part.hold ? 'Store goods for it is on: give your buildings a little time.' : 'Turn on Store goods for it and your buildings save what they make for it.'}`;
+    none.length ? `no ${and(none)} in storage: make them, or buy them at the Market` : ''].filter(Boolean);
+  if (!why.length && famOf(S)) why.push(`${S.company} has put in its share; the rest comes from your other companies`);
+  return `Nothing to put in yet: ${why.join('; ')}.${part.hold ? '' : ' Turn on Store goods for it and your buildings save what they make for it.'}`;
 }
 // v0.45: what a tap would put in right now, without putting it in (the panel's button says it), as lmGive works it out
 function lmPreview(id) {
@@ -4874,7 +4884,7 @@ function lmPreview(id) {
   const part = lmPart(id), goods = {};
   const cash = Math.max(0, Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)));
   for (const p in need.goods) { let left = need.goods[p] - (part.goods[p] || 0), n = 0;
-    for (const co of lmPayers()) { if (left < 1) break; const q = Math.floor(Math.min(left, ownStock(co, p), lmRoom(part, need, co, p))); if (q > 0) { n += q; left -= q; } }
+    for (const co of lmPayers()) { if (left < 1) break; const q = Math.floor(Math.min(left, lmStock(co, p), lmRoom(part, need, co, p))); if (q > 0) { n += q; left -= q; } }
     if (n > 0) goods[p] = n; }
   return { cash, goods, full: lmFull(need, part) };
 }
@@ -4980,7 +4990,7 @@ const LIVE = {
   hchg(w) { const H = S.house; const c = w === '1d' ? changeOf(H.h300 || [], 287) : w === '4h' ? changeOf(H.h60, 239) : w === '10m' ? changeOf(H.h10, 59) : changeOf(H.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   revalue: () => money(propertyValue(), false), rerent: () => money(rentPerMin()) + '/min',
   loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
-  lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; const ob = lmOwnBought(p), have = ob.own; return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} of yours ready of ${qty(left)} more${ob.bought >= 1 && have < left ? ` · ${qty(ob.bought)} bought don’t count` : ''}`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
+  lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; const ob = lmOwnBought(p), have = ob.own + ob.bought; return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
   gbar(a, el) { const P = goalProgress(curGoal(mainCo())); el.style.width = P ? clamp(P.have / P.need, 0, 1) * 100 + '%' : '0'; },   // v0.31
   gprog() { const P = goalProgress(curGoal(mainCo())); return P ? `${money(P.have, false)} of ${money(P.need, false)}: what the company’s worth, plus all you’ve put into your HQ, storage, research and landmarks` : ''; },
   ghint() { return hintTxt(saveHint()); },
@@ -4991,7 +5001,7 @@ const LIVE = {
     if (!p) { const left = need.cash - part.cash; return left <= Math.max(.5, need.cash * 1e-9) ? { text: '✓ in', cls: 'olive' } : pv.cash >= 1 ? { text: `ready: ${money(pv.cash, false)}`, cls: 'gold' } : { text: S.cash < 1 ? `no cash in ${S.company}` : 'its share is in', cls: 'dim' }; }
     const left = need.goods[p] - (part.goods[p] || 0); if (left <= 0) return { text: '✓ in', cls: 'olive' };
     if (pv.goods[p]) return { text: `ready: ${qty(pv.goods[p])}`, cls: 'gold' };
-    const b = lmOwnBought(p).bought; return b >= 1 ? { text: `${qty(b)} bought: don’t count`, cls: 'red' } : { text: 'make more', cls: 'dim' };
+    return { text: 'make or buy more', cls: 'dim' };
   },
   lmnum(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const part = lmPart(id);
     return p ? `${qty(Math.min(part.goods[p] || 0, need.goods[p]))} of ${qty(need.goods[p])}` : `${money(part.cash, false)} of ${money(need.cash, false)}`; },
@@ -5239,7 +5249,7 @@ function lmView(k) {
       <button class="btn gold wide" type="button" data-act="lmgive" data-k="${L.id}" data-cost="0" data-live="lmbtn:${L.id}" data-base="btn gold wide">Put in what you have</button>
       <div class="pickrow lmkeep"><span class="lab">Store goods for it</span><div class="seg" role="group" aria-label="Store goods for it"><button type="button" data-act="lmholdset" data-k="${L.id}" data-v="1" aria-pressed="${!!part.hold}">On</button><button type="button" data-act="lmholdset" data-k="${L.id}" data-v="0" aria-pressed="${!part.hold}">Off</button></div></div>
       <p class="muted" style="font-size:12px">${part.hold ? 'On: your buildings keep what they make of these goods for it, instead of selling it.' : 'Off: your buildings sell what they make as usual. Turn it on to save these goods up for it.'}</p>
-      <details class="how"><summary>What counts</summary><p class="muted" style="font-size:12px">Goods your own buildings made, from any of your companies. Goods bought at the Market (or bought by factories short of inputs) don’t count. Cash comes from the company you’re in.${mine ? '' : share >= .995 ? (lmFairShare() ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ' None of your companies is all yours, so your public companies pay for all of it.') : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth).`} What goes in counts toward your next level, like research.</p></details></section>`
+      <details class="how"><summary>What counts</summary><p class="muted" style="font-size:12px">Goods in storage in any of your companies, made by your buildings or bought at the Market (bought ones go in first, so what you made stays for orders). Cash comes from the company you’re in.${mine ? '' : share >= .995 ? (lmFairShare() ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ' None of your companies is all yours, so your public companies pay for all of it.') : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth).`} What goes in counts toward your next level, like research.</p></details></section>`
       : '<span class="chip gold">Finished: it helps all your companies</span>'}
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
@@ -5660,7 +5670,7 @@ const HELP = [
     'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
-    'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
+    'A <b>supply line</b> (Your companies) sends a good from one of your companies to another as fast as it’s used, free between companies with the same owners. Between ones with different owners (two public companies, say) the one receiving pays the market price. So one town can make what another needs.',
     'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
   { art: () => icoArt('hamper'), t: 'Orders and mastery', p: [
     'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies send it what they make until it’s filled, and you’re paid as it goes. Only goods your own buildings made count.',
@@ -5668,7 +5678,7 @@ const HELP = [
     'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
   { art: () => icoArt('trophy'), t: 'Past Gold Hill', p: [
     'Your company keeps growing past Gold Hill: <b>six more levels</b>, up to the Tycoon of Millbrook at $10B. Each one opens something new (your HQ lists them).',
-    '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
+    '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods (made by your buildings or bought at the Market), and helps all your companies.',
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your companies): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>. <b>Any</b> of your companies can go public, including one another company owns: the first at Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). <b>Go private</b> buys every share back at today’s price plus 10%. A public company’s money can’t simply be moved to you (part of it is its shareholders’): pay a <b>special dividend</b> and your part goes into your home company.',
@@ -6730,7 +6740,7 @@ Object.assign(LIVE, {
   mgrp: a => { const [i, k] = a.split(':'), c = allCos()[+i]; return c ? money(mgrPrice(c, +k), false) : ''; },   // v0.29: a manager's price, as the company's worth moves
   // v0.21: supply lines
   lnr: k => { const L = lines()[+k]; return L ? rateTxt((L.rate || 0) * 60) : ''; },
-  lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused: different owners', cls: lineOk(L) ? 'olive' : 'red' }; },
+  lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused', cls: lineOk(L) ? 'olive' : 'red' }; },
 });
 function lnPick() { const l = allCos(), f = UI.ln || (UI.ln = { a: Math.min(1, l.length - 1), b: 0, p: '' }); f.a = clamp(f.a | 0, 0, l.length - 1); f.b = clamp(f.b | 0, 0, l.length - 1); return f; }
 function lineGoods(a, b) {   // what a can send b: what a makes, the goods b's factories use first
@@ -6882,19 +6892,19 @@ function mgrPart(c, i, conf) {
 }
 
 /* ---------- Supply lines ---------- */
-// lines worth adding: one of your companies makes a good another one uses (and buys), with the same owners, and no line yet
+// lines worth adding: one of your companies makes a good another one uses (and buys), and no line yet (v0.47: any owners)
 function lineIdeas() {
   const l = allCos(), out = [];
   for (const B of l) { const use = useRates(B);
     for (const p in use) { if (!(use[p] > 0)) continue;
-      for (const A of l) { if (A === B || famOf(A) !== famOf(B) || !activeProducts(A).has(p) || canLine(A, B, p)) continue;
+      for (const A of l) { if (A === B || !activeProducts(A).has(p) || canLine(A, B, p)) continue;
         const own = coFlows(B).made[p] * 60 || 0; if (own >= use[p]) continue;   // it makes all it needs itself
         out.push({ A, B, p, need: use[p] - own }); } } }
   return out.sort((x, y) => y.need * PRODUCTS[y.p].base - x.need * PRODUCTS[x.p].base).slice(0, 4);
 }
 function lineState(L) {
   const A = coById(L.a), B = coById(L.b);
-  if (!lineOk(L)) return { t: 'paused: they don’t have the same owners now', c: 'red' };
+  if (!lineOk(L)) return { t: 'paused: one of them isn’t yours now', c: 'red' };
   if (!(useRates(B)[L.p] > 0)) return { t: `${B.company} doesn’t use ${PRODUCTS[L.p].name}: stop it, or build something there that does`, c: 'red' };
   if (!activeProducts(A).has(L.p)) return { t: `${A.company} doesn’t make ${PRODUCTS[L.p].name} any more`, c: 'red' };
   return null;
@@ -6904,10 +6914,10 @@ function grpLinesTab() {
   const ideas = lineIdeas(), e = f.p ? canLine(A, B, f.p) : 'Pick what it carries';
   const opt = (k, sel, lab) => chips(k, l.map((c, i) => [i, esc(c.company)]), sel, lab);
   const rows = lines().map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; const st = lineState(L);
-    return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${PRODUCTS[L.p].name}: ${esc(a.company)} → ${esc(b.company)}</b><span>${st ? `<b class="${st.c}">${esc(st.t)}</b>` : `moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b>`}</span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
+    return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${PRODUCTS[L.p].name}: ${esc(a.company)} → ${esc(b.company)}</b><span>${st ? `<b class="${st.c}">${esc(st.t)}</b>` : `moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b>${lineSold(L) ? ` · <span class="gold">${esc(b.company)} pays market price</span>` : ''}`}</span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
   const sig = `lines|${lines().map(L => L.a + L.b + L.p + (lineState(L) ? lineState(L).t : '')).join()}|${ideas.map(x => x.A.company + x.B.company + x.p).join()}|${JSON.stringify(UI.ln || 0)}|${goods.join()}|${e}`;
   return { sig, html: `
-    <p class="m-sub">A line sends a good from one of your companies to another, free, as fast as it’s used there. From Level 3 the sender makes it <b>in bulk</b>, and goods made from your own goods all the way down sell for more (★).</p>
+    <p class="m-sub">A line sends a good from one of your companies to another as fast as it’s used there: free between companies with the same owners; between ones with different owners (two public companies, say) the one receiving pays the market price, so neither one’s shareholders lose. From Level 3 the sender makes it <b>in bulk</b>, and goods made from your own goods all the way down sell for more (★).</p>
     ${ideas.length ? `<section class="card"><h3>Worth adding</h3>${ideas.map(x => `<div class="lnrow">${iconImg(x.p, 22)}<div class="nm"><b>${PRODUCTS[x.p].name}: ${esc(x.A.company)} → ${esc(x.B.company)}</b><span>${esc(x.B.company)} uses ${rateTxt(x.need)} more than it makes, and buys the rest</span></div><button class="btn small" type="button" data-act="lnidea" data-a="${allCos().indexOf(x.A)}" data-b="${allCos().indexOf(x.B)}" data-p="${x.p}">Add</button></div>`).join('')}</section>` : ''}
     <section class="card"><h3>Your lines <span class="muted">${lines().length} of ${LINE_MAX}</span></h3>${rows || `<p class="muted" style="font-size:13px">None yet.${ideas.length ? '' : ' A line helps once one company makes a good another one uses: build those first.'}</p>`}</section>
     <details class="card"><summary><b>Add a line by hand</b></summary>
