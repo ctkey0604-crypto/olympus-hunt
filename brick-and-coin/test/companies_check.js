@@ -51,6 +51,35 @@ const page = process.argv[2] || path.join(__dirname, '..', 'public', 'index.html
   await ph.waitForTimeout(400); await ph.screenshot({ path: path.join(out, 'mgmt-phone-0.png') });
   const wide = await ph.evaluate(() => document.querySelector('#modal .sheet').scrollWidth > document.querySelector('#modal .sheet').clientWidth + 1);
   ok(!wide, 'on a sideways phone nothing runs off the side');
+
+  console.log('Loans between companies (v0.46)');
+  const ln = await p.evaluate(() => { const o = {}; running = false; WT = 1e6; worldReset(); newGame('Hartley Works', 'wood'); Object.assign(S, { tut: TUT_DONE, goal: GOALS.length, pubTut: 1, grpTut: 2, chainTut: 1, ordTut: 1, grpHow: 1 }); S.level = 5; S.cash = 2e7;
+    foundCo('Timber Co', 'wood', 2e6, 'me', 1); const [A, B] = allCos();
+    A.pub = { ticker: 'HW', own: 7e5, total: 1e6 }; B.pub = { ticker: 'TC', own: 6e5, total: 1e6 };   // both public: Move money can't
+    o.move = canMoveMoney(A, B); goCo(A);
+    const nw0 = netWorth(), v0 = allCos().map(c => withCo(c, companyValue)), l0 = allCos().map(c => withCo(c, levelValue)), a0 = A.cash, b0 = B.cash;
+    o.lend = lend(A, B, 5e6); o.moved = [Math.round(a0 - A.cash), Math.round(B.cash - b0)];
+    o.neutral = Math.abs(netWorth() - nw0) < 1 && allCos().every((c, i) => Math.abs(withCo(c, companyValue) - v0[i]) < 1 && Math.abs(withCo(c, levelValue) - l0[i]) < 1);
+    o.owes = [Math.round(icLent(A)), Math.round(icOwed(B))];
+    o.sell = canSell(B); o.close = (() => { B.pub = null; const e = closeCo(B); B.pub = { ticker: 'TC', own: 6e5, total: 1e6 }; return e; })();
+    // an hour of interest: Timber Co pays Hartley Works 1% of it
+    const ac = A.cash, bc = B.cash; withCo(B, () => icInterest(3600)); o.interest = [Math.round(A.cash - ac), Math.round(bc - B.cash)];
+    o.half = icRepay(0, 2.5e6); o.left = Math.round(icOwed(B)); o.all = icRepay(0, Infinity); o.gone = icLoans().length;
+    o.self = canLend(A, A); A.pub = null; B.pub = null; o.priv = canLend(A, B);
+    return o; });
+  console.log('  ' + JSON.stringify(ln));
+  ok(/public/.test(ln.move) && ln.lend === '' && ln.moved.join() === '5000000,5000000', 'between two public companies, Move money says no, but one can lend to the other: the money arrives at once');
+  ok(ln.neutral && ln.owes.join() === '5000000,5000000', 'lending changes no net worth, no company’s value and no level: the loan is in both');
+  ok(/loans/.test(ln.sell) && /loans/.test(ln.close), 'a company with loans can’t be sold or closed until they’re settled');
+  ok(ln.interest.join() === '50000,50000', `the borrower pays 1% an hour, to the lender (${ln.interest})`);
+  ok(ln.half === '' && ln.left === 2500000 && ln.all === '' && ln.gone === 0, 'it pays back half, then the rest, and the loan is gone');
+  ok(/different/.test(ln.self) && /Move money/.test(ln.priv), 'no loan to itself, nor where Move money works');
+  await p.evaluate(() => { const [A, B] = allCos(); A.pub = { ticker: 'HW', own: 7e5, total: 1e6 }; B.pub = { ticker: 'TC', own: 6e5, total: 1e6 }; A.cash = 4e6; goCo(A); begin(true); UI.gtab = 'cos'; UI.gsel = 0; UI.ic = null; openModal('group'); });
+  await p.waitForTimeout(300); await p.click('#mBody [data-act=iclend][data-v="0.5"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => icOwed(allCos()[1]) > 1e6 && /owes/.test($('#mBody').textContent)), 'the Lend card works by tapping, and lists the loan');
+  await p.evaluate(() => [...document.querySelectorAll('#mBody h3')].find(h => /Lend between/.test(h.textContent)).scrollIntoView()); await p.screenshot({ path: path.join(out, 'mgmt-loans.png') });
+  await p.click('#mBody [data-act=icpay][data-v="1"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => icLoans().length === 0), 'and Pay back all settles it');
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   console.log(fails ? `\n${fails} failed` : '\nAll good.'); await b.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log('STOPPED', e.message.slice(0, 600)); process.exit(1); });

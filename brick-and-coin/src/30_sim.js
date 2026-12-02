@@ -427,6 +427,7 @@ function companyValue() { return withSubs(townValue); }   // v0.19: and what it 
 function townValue() {
   let nw = S.cash;
   nw -= loanOf();   // v0.23: what it owes the Bank
+  nw += icLent() - icOwed();   // v0.46: and its loans with your other companies
   nw += ipoHeld();  // v0.24: investors' money still to come through
   for (const l of S.lots) if (l && l.b !== 'hq') nw += l.spent * .6;
   nw += ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5;
@@ -517,7 +518,7 @@ function step(dt) {
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
-  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) walletSweep(); } }   // v0.22: the orders board (v0.37: and no money left outside a company)
+  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) { walletSweep(); icTidy(); } } }   // v0.22: the orders board (v0.37: and no money left outside a company)
 }
 let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
@@ -527,6 +528,7 @@ function coStep(dt, rate) {
   if (!MANAGED || mgrTick()) stepProduction(dt, AWAY_RATE, AWAY_RATE === 1);   // left idle, the company runs like it does while closed (v0.05)
   stepUpkeep(dt, rate);
   payInterest(dt);   // v0.23: the Bank
+  icInterest(dt);    // v0.46: loans between your companies
   payRent(dt, RENT_RATE);
   S.divAcc += dt; if (S.divAcc >= 10) { if (AWAY_RATE === 1) payDividends(S.divAcc / 60); pubPayDividends(S.divAcc / 60); S.divAcc = 0; }
   S._sec = (S._sec || 0) + dt;
@@ -566,7 +568,7 @@ function coCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true;   // plain prices: no news, and no crowd (v0.07)
   PROFIT_OFF = true;                                              // v0.11: and none of it counts as this minute's profit
   for (let i = 0; i < stepN; i++) {
-    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt);   // v0.17: rent in full
+    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); icInterest(dt); payRent(dt);   // v0.17: rent in full
     for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; }
     sellSurplus();
   }
@@ -582,7 +584,7 @@ function groupCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
   try {
     for (let i = 0; i < stepN; i++) {
-      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
+      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); icInterest(dt); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
       lineStep(dt);
     }
   } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }

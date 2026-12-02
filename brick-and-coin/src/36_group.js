@@ -190,6 +190,7 @@ function closeCo(c) {
   if (c === mainCo()) return 'Your first company can’t be closed';
   if (c.pub) return 'Buy all its shares back first';
   if (subsOf(c).length) return `Close the companies ${c.company} owns first`;
+  if (icLent(c) >= 1 || icOwed(c) >= 1) return `${c.company} has loans with your other companies: settle them first`;   // v0.46
   const v = closeValue(c), G = grp(), P = parentOf(c); if (S === c) goCo(P || mainCo());
   G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else toYou(v); G.active = allCos().indexOf(S);
   holdMerge(P || homeCo() || mainCo(), c);   // v0.39: its shares in other players' companies stay yours (the server's are the player's)

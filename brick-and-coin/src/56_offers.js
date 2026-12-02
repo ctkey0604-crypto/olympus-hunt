@@ -88,6 +88,7 @@ function canSell(c, priv) {
   if (!c || (!priv && !c.pub)) return 'It isn’t public';
   if (allCos().length < 2) return 'You can only sell a company while you have another one: found one first (Your companies → New company)';
   if (subsOf(c).length) return `${c.company} owns other companies: close them first`;
+  if (icLent(c) >= 1 || icOwed(c) >= 1) return `${c.company} has loans with your other companies: settle them first (Your companies → Loans)`;   // v0.46
   return '';
 }
 async function offerAnswer(id, yes) {

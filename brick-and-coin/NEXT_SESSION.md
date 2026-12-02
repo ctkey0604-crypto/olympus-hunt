@@ -1,5 +1,13 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.46 (2 Dec, the owner: players "can't send money from my public company to another public company that they
+own"):** loans between your companies (`41_levels.js`: `lend`, `icRepay`, `icInterest`, `icTidy`, `ROOT.grp.loans`
+[{a: lender cid, b: borrower cid, amt}]). Only where Move money refuses (a public company on either side). 1% an hour
+(`ICL_RATE`), the borrower owes at most 4x its net worth (`ICL_MAX`); `townValue` adds what's lent and takes off what's owed,
+so lending moves no net worth, value or level; interest is the borrower's cost and the lender's profit. A company with loans
+can't be sold or closed. Screen: Your companies → "Lend between companies" under Move money (`loanCard`, chips `ic.`, acts
+`iclend`/`icpay`). Game only, no server change. Check: companies_check.
+
 **Done in v0.45 (2 Dec, the owner: the landmark panel "doesn't look very intuitive"):** `lmView` is a checklist: a row
 each for cash and every good (`.lmrow`: icon, "N of M", bar, a status chip from LIVE `lmstat`: ✓ in / ready: N / make more
 / N bought: don't count / no cash in X). The button's text is LIVE `lmbtn`, from `lmPreview(id)` (what a tap would put in,

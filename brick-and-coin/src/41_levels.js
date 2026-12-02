@@ -46,6 +46,44 @@ function borrow(amt) {
   S.loan = loanOf() + amt; S.cash += amt; return '';
 }
 function repay(amt) { amt = Math.min(amt, loanOf(), Math.max(0, S.cash)); if (!(amt >= 1)) return loanOf() ? 'Not enough cash' : 'You owe nothing'; S.loan = loanOf() - amt; S.cash -= amt; if (S.loan < 1) delete S.loan; return ''; }
+/* ---------- v0.46: loans between your companies ----------
+   Money can't simply move into or out of a public company (part of it is its shareholders'), so one of your companies can
+   lend to another: the borrower gets the money at once and pays the lender ICL_RATE interest until it pays it back. The loan
+   is in both values (owed to the lender, owed by the borrower), so lending changes no net worth and no level, and neither
+   company's shareholders lose. A borrower owes at most ICL_MAX times what it's worth. ROOT.grp.loans = [{ a: lender cid, b: borrower cid, amt }]. */
+const ICL_RATE = .01 / 60;   // a minute: 1% an hour, a third of the Bank's
+function icLoans() { return (ROOT && ROOT.grp && ROOT.grp.loans) || []; }
+function icLent(c = S) { let n = 0; if (c && c.cid) for (const L of icLoans()) if (L.a === c.cid) n += L.amt; return n; }
+function icOwed(c = S) { let n = 0; if (c && c.cid) for (const L of icLoans()) if (L.b === c.cid) n += L.amt; return n; }
+const ICL_MAX = 4;   // a borrower owes at most 4x what it's worth (with its loans taken off, which borrowing doesn't change)
+function icRoom(b) { return Math.max(0, ICL_MAX * withCo(b, townValue) - icOwed(b)); }
+function canLend(a, b) {
+  if (!a || !b || a === b) return 'Pick two different companies';
+  if (!allCos().includes(a) || !allCos().includes(b)) return 'No such company';
+  if (!canMoveMoney(a, b)) return `Use Move money: ${a.company}’s money can go straight to ${b.company}`;
+  if (a.cash < 1000) return `${a.company} has no cash to lend`;
+  if (icRoom(b) < 1000) return `${b.company} can’t borrow more: it owes ${ICL_MAX} times what it’s worth`;
+  return '';
+}
+function lend(a, b, amt) {
+  const e = canLend(a, b); if (e) return e;
+  amt = Math.min(amt, a.cash, icRoom(b)); if (!(amt >= 1000)) return 'Lend at least $1,000';
+  const G = grp(), la = coId(a), lb = coId(b); G.loans = G.loans || [];
+  const L = G.loans.find(x => x.a === la && x.b === lb) || (G.loans.push({ a: la, b: lb, amt: 0 }), G.loans[G.loans.length - 1]);
+  a.cash -= amt; b.cash += amt; L.amt += amt; return '';
+}
+function icRepay(k, amt) {
+  const L = icLoans()[k]; if (!L) return 'No such loan';
+  const A = coById(L.a), B = coById(L.b); if (!A || !B) return 'No such loan';
+  amt = Math.min(amt, L.amt, Math.max(0, B.cash)); if (!(amt >= 1)) return `${B.company} has no cash to pay back with`;
+  B.cash -= amt; A.cash += amt; L.amt -= amt; if (L.amt < 1) { A.cash += L.amt; B.cash -= L.amt; ROOT.grp.loans.splice(k, 1); }
+  return '';
+}
+function icInterest(dt) {   // S pays interest on what it owes; the lender's profit, the borrower's cost
+  if (!S.cid) return;
+  for (const L of icLoans()) if (L.b === S.cid) { const A = coById(L.a); if (!A) continue; const i = L.amt * ICL_RATE * dt / 60; S.cash -= i; addProfit(-i); A.cash += i; if (!PROFIT_OFF && A.prof) A.prof[A.profI] += i; }
+}
+function icTidy() { const G = ROOT && ROOT.grp; if (G && G.loans) G.loans = G.loans.filter(L => L.amt >= 1 && coById(L.a) && coById(L.b)); }   // a company gone: its loans go too
 function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOAN_RATE * dt / 60; S.cash -= i; addProfit(-i); }
 
 /* ---------- investors pay in parts (v0.24) ----------

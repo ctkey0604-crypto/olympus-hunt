@@ -282,12 +282,14 @@ function act(el) {
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
     case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
-    case 'chpick': { const k = el.dataset.pick, v = el.dataset.v; if (k.startsWith('mv.')) mvPick().f[k.slice(3)] = v; else if (k.startsWith('ln.')) { const f = lnPick(), n = k.slice(3); f[n] = n === 'p' ? v : +v; } break; }   // v0.31: the pixel pickers
+    case 'chpick': { const k = el.dataset.pick, v = el.dataset.v; if (k.startsWith('mv.')) mvPick().f[k.slice(3)] = v; else if (k.startsWith('ln.')) { const f = lnPick(), n = k.slice(3); f[n] = n === 'p' ? v : +v; } else if (k.startsWith('ic.')) icPick().f[k.slice(3)] = v; break; }   // v0.31: the pixel pickers
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
     case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
     case 'mvgo': { const { from, to } = mvPick(), have = from ? moneyIn(from) : 0, w = from === 'wallet' ? 'your money' : from && from.company, t = to === 'wallet' ? 'your money' : to && to.company; err = moveMoney(from, to, have * +el.dataset.v); if (!err) toast(`${money(have * +el.dataset.v, false)} moved from ${w} to ${t}`, 'good'); break; }
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
+    case 'iclend': { const { A, B } = icPick(), amt = Math.min(A.cash * +el.dataset.v, B ? icRoom(B) : 0); err = lend(A, B, amt); if (!err) { toast(`${A.company} lent ${money(amt, false)} to ${B.company}: ${(ICL_RATE * 6000).toFixed(0)}% an hour interest until it pays it back`, 'good', 4000); sfx('coins'); saveLocal(); } break; }   // v0.46
+    case 'icpay': { const L = icLoans()[+el.dataset.k], amt = L ? L.amt * +el.dataset.v : 0, B = L && coById(L.b), A = L && coById(L.a), c0 = B ? B.cash : 0; err = icRepay(+el.dataset.k, amt); if (!err) { toast(`${B.company} paid ${money(c0 - B.cash, false)} back to ${A.company}`, 'good'); sfx('coins'); saveLocal(); } break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
     case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); closeModal(); enterCo(c); setTimeout(() => toast(`${c.company} opens for business`, 'big', 3200), 250); sfx('level'); return; } break;   // v0.36: once the keyboard has gone

@@ -79,9 +79,9 @@ function grpCosTab(sel) {
   const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
-  const mv = l.length > 1 ? moveCard() : { html: '', sig: '' };
+  const mv = l.length > 1 ? moveCard() : { html: '', sig: '' }, ic = l.length > 1 ? loanCard() : { html: '', sig: '' };   // v0.46
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}|${ic.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
       <ul><li>Each company is <b>its own town</b>. The one you’re in runs at <b>full speed</b>; the others as fast as their manager: <b>half speed</b> with none. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
@@ -90,7 +90,7 @@ function grpCosTab(sel) {
     <div class="cogrid"><div class="coside">
       <div class="gsum"><span>Your net worth <b data-live="nw"></b></span>${wallet() >= 1 ? '<span>Your money <b class="gold" data-live="wallet"></b></span>' : homeCo() && l.length > 1 ? `<span>Home company <b class="gold">${esc(homeCo().company)}</b></span>` : ''}${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
       <div class="colist">${rows}</div>
-      ${mv.html}</div>
+      ${mv.html}${ic.html}</div>
     <div class="comain">${c ? coDetail(c, sel, conf) : ''}</div></div>` };   // v0.31: the list (and Move money) beside the one picked, on a wide screen
 }
 // one form for every money move: from, to, and how much of what's there
@@ -108,13 +108,34 @@ function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
   const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
-  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: money leaves it as dividends (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: lend it to another company (below), or pay a special dividend (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
     <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : '<span class="muted" style="font-size:12px">nowhere</span>'}</div>
     <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
+}
+// v0.46: loans between your companies, for money Move money can't move (into or out of a public company)
+function icPick() {
+  const l = allCos(), f = UI.ic || (UI.ic = { from: String(Math.max(0, l.indexOf(S))), to: '' });
+  if (!l[+f.from]) f.from = '0';
+  const A = l[+f.from], tos = l.map((_, i) => String(i)).filter(k => l[+k] !== A && !!canMoveMoney(A, l[+k]));
+  if (!tos.includes(f.to)) f.to = tos[0] || '';
+  return { f, A, B: l[+f.to] || null, tos };
+}
+function loanCard() {
+  const l = allCos(); if (!l.some(c => c.pub)) return { html: '', sig: '' };
+  const { f, A, B, tos } = icPick(), why = B ? canLend(A, B) : `Money from ${A.company} can go anywhere with Move money`, list = icLoans();
+  const rows = list.map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; return `<div class="mgrrow"><div class="nm"><b>${esc(b.company)} owes ${esc(a.company)} <span class="gold">${money(L.amt, false)}</span></b><span>pays ${money(L.amt * ICL_RATE * 60)} an hour interest</span></div>
+      <div class="mgrbtns"><button class="btn ghost small" type="button" data-act="icpay" data-k="${k}" data-v=".5">Pay back half</button><button class="btn small" type="button" data-act="icpay" data-k="${k}" data-v="1">Pay back all</button></div></div>`; }).join('');
+  const sig = `ic|${f.from}|${f.to}|${tos.join()}|${!!why}|${list.map(L => L.a + L.b + Math.round(L.amt)).join()}`;
+  return { sig, html: `<section class="card"><h3>Lend between companies</h3>
+    <p class="muted" style="font-size:12px">A public company’s money is partly its shareholders’, so it can’t simply move to another company. One can <b>lend</b> to another instead: the money arrives at once, and the borrower pays ${(ICL_RATE * 60 * 100).toFixed(0)}% an hour interest until it pays it back.</p>
+    <div class="pickrow"><span class="lab">From</span>${chips('ic.from', l.map((c, i) => [String(i), esc(c.company)]), f.from, 'Lender')}</div>
+    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('ic.to', tos.map(k => [k, esc(l[+k].company)]), f.to, 'Borrower') : '<span class="muted" style="font-size:12px">nowhere: use Move money</span>'}</div>
+    <div class="trade"><span class="lab">Lend</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="iclend" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of ${esc(A.company)}’s cash</span></div>
+    ${rows ? `<h4>Loans</h4>${rows}` : ''}</section>` };
 }
 function coDetail(c, i, conf) {
   const multi = allCos().length > 1, m = mgrOf(c), P = parentOf(c), me = c === S;
