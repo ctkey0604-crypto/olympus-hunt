@@ -302,7 +302,7 @@ function act(el) {
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} sent to ${P ? P.company : youWhere()}`, 'good'); break; }
     case 'coput': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = putMoney(c, (P ? P.cash : wallet() + (homeCo() && homeCo() !== c ? homeCo().cash : 0)) * +el.dataset.v); if (!err) toast(`${money(c.cash - w, false)} put into ${c.company}`, 'good'); break; }
     case 'coclose': { const k = 'close' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i], was = S; err = closeCo(c); if (!err) { toast(`${c.company} is closed`, 'good'); if (was === c) afterSwitch(); saveLocal(); netSaveNow(); } break; }
-    case 'pubbuy': { const v = el.dataset.v, H = mainCo(); pubAct(pubTrade(UI.pubSel, 'buy', v === 'all' ? H.cash : v === 'half' ? H.cash / 2 : +v), 'buy'); return; }   // v0.33: half, all
+    case 'pubbuy': { const v = el.dataset.v, H = S; pubAct(pubTrade(UI.pubSel, 'buy', v === 'all' ? H.cash : v === 'half' ? H.cash / 2 : +v), 'buy'); return; }   // v0.33: half, all
     case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(pubPick()), 'float'); return;   // v0.33
     // v0.30: offers for a whole company
     case 'ofrmake': if (UI.confirm !== 'ofr') { UI.confirm = 'ofr'; break; } UI.confirm = ''; pubAct(offerMake(UI.pubSel), 'buy'); return;
@@ -503,7 +503,7 @@ async function doLogin(create) {
 }
 // v0.09: Invest opens on your Portfolio once you own something, and on Stocks until then
 function openInvest() {
-  const owns = Object.values(S.hold).some(h => h.q > 0) || Object.keys(mainCo().pubHold || {}).length > 0 || S.props.some(p => p.own);
+  const owns = Object.values(S.hold).some(h => h.q > 0) || allCos().some(c => Object.keys(c.pubHold || {}).length > 0) || S.props.some(p => p.own);
   if (UI.investTab === 'portfolio' && !owns) UI.investTab = 'stocks';
   UI.pubCo = allCos().indexOf(S); UI.ipo = UI.flt = UI.divp = UI.tnd = null;   // v0.38: Your companies opens on the one you're in
   openModal('stocks');

@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.38';
+const VERSION = 'v0.39';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -829,6 +829,10 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.39', title: 'Your company pays', items: [
+    '<b>Buying a player’s shares</b> (Invest → Players) is paid with the cash of the company you’re in, and that company owns the shares: their dividends go to it, it sells them, and they count in its value. Shares you already had stay with your first company.',
+    '<b>An offer for a whole company</b> is paid by the company you’re in. If that one is public (or a public company owns it), its public company owns what it buys; otherwise it’s all yours. If the offer ends, the money goes back to the company that paid.',
+    'If you sell or close a company that holds shares, they move to another of your companies: they stay yours.'] },
   { v: 'v0.38', title: 'Every company can go public, and no more wallet', items: [
     '<b>Any of your companies can go public</b>, not just one: the first from Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). That includes a company another of your companies owns: the owner keeps the part you don’t sell.',
     '<b>Invest → Your companies</b> lists every company you own, public or not, and what each can do. Pick one to take it public, sell more shares, buy shares back, set its dividend or take an offer, without going there.',

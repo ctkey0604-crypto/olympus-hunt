@@ -293,23 +293,24 @@ async function sync(req, env, user) {
   return json({ ...publicMarket(m, user.display), crowd: others, savedAt: s ? now : undefined,
     credit: r2(Math.max(0, owed) + hold.credit), debit: debit > 0 ? r2(debit) : undefined, holdings: hold.list, mine: own ? mineOf(own) : null, paidOut: hold.paidOut, refund: refund ? r2(refund) : undefined, offers,
     inflow: inflow > 0 ? r2(inflow) : undefined,   // v0.33
-    mines: many ? mines : undefined, inflows: many ? inflows : undefined, refunds: many ? refunds : undefined });   // v0.38: each listing
+    mines: many ? mines : undefined, inflows: many ? inflows : undefined, refunds: many ? refunds : undefined,   // v0.38: each listing
+    credits: hold.byT });   // v0.39: dividends and buyouts by ticker (the game shares them between the companies that hold them)
 }
 // a player's holdings, settling what's owed (dividends per share since last seen; buyouts) into q
 async function holdingsOf(env, name, q) {
   const rows = (await env.DB.prepare('SELECT h.ticker, h.shares, h.cost, h.seen, l.dps, l.dead, l.company FROM holdings h JOIN listings l ON l.ticker = h.ticker WHERE h.holder = ?').bind(name).all()).results || [];
-  let credit = 0; const list = [], paidOut = [];
+  let credit = 0; const list = [], paidOut = [], byT = {};   // v0.39: byT = what each ticker paid
   for (const h of rows) {
     const div = h.shares * Math.max(0, h.dps - h.seen);
     if (h.dead != null) {   // the company closed: bought out at its last price
-      const cash = h.shares * h.dead + div; credit += cash; paidOut.push([h.ticker, h.company, r2(cash)]);
+      const cash = h.shares * h.dead + div; credit += cash; byT[h.ticker] = r2(cash); paidOut.push([h.ticker, h.company, r2(cash)]);
       q.push(env.DB.prepare('DELETE FROM holdings WHERE holder = ? AND ticker = ?').bind(name, h.ticker));
       continue;
     }
-    if (div > 0) { credit += div; q.push(env.DB.prepare('UPDATE holdings SET seen = ? WHERE holder = ? AND ticker = ?').bind(h.dps, name, h.ticker)); }
+    if (div > 0) { credit += div; byT[h.ticker] = r2(div); q.push(env.DB.prepare('UPDATE holdings SET seen = ? WHERE holder = ? AND ticker = ?').bind(h.dps, name, h.ticker)); }
     list.push([h.ticker, r4(h.shares), r2(h.cost)]);
   }
-  return { credit, list, paidOut };
+  return { credit, list, paidOut, byT };
 }
 function mineOf(L) { return { ticker: L.ticker, cid: L.cid || '', total: r4(L.total), own: r4(L.own), listed: L.listed, paid: r2(L.paid), divr: r4(divr(L)), divp: r4(L.divp == null ? divr(L) : L.divp), divt: L.divt || 0, raised: r2(L.raised || 0), issuet: L.issuet || 0, tp: r4(L.tp || 0), tn: r4(L.tn || 0), tt: L.tt || 0, locked: L.locked ? 1 : 0 }; }
 

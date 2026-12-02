@@ -71,7 +71,7 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); for (const k in C
       ['Solo', 'Solo Co', 5e5, 3, 0, 1, 0, 60, [['csolo', 'Solo Co', 3, 5e5, 9, 0, 0]]], ['Me', 'Hartley', 1, 1, 1, 2, 2, 0, [['cme', 'x', 1, 1, 0, 0, 0]]]];
     const pc = privCos(); o.list = pc.map(x => x.key).join();
     const T = offerTarget('@Bob:cbob2'); UI.ofrp = 50; o.amount = Math.round(offerQuote(T).amount); o.why = offerWhyNot(T);
-    o.by = offerBy(); A.pub = { ticker: 'HW', total: 1e6, own: 6e5, listed: 1, paid: 0, raised: 0, divr: .3, divp: .3, divt: 0, issuet: 0 }; UI.ofrBy = 'co'; o.by2 = offerBy() + ':' + (offerPayer() === A); UI.ofrBy = 'me'; o.by3 = offerBy(); A.pub = null;
+    o.by = (offerPayer() === A) + ':' + !offerOwner(); A.pub = { ticker: 'HW', total: 1e6, own: 6e5, listed: 1, paid: 0, raised: 0, divr: .3, divp: .3, divt: 0, issuet: 0 }; o.by2 = (offerPayer() === A) + ':' + (offerOwner() === A); goCo(B); o.by3 = (offerPayer() === B) + ':' + !offerOwner() + ':' + offerMoney(); goCo(A); A.pub = null;   // v0.39: the company you're in pays
     // seller: an offer for Side Co (not public) is accepted; the right company leaves and the whole price comes in
     NET.offers = [{ id: 7, role: 'seller', buyer: 'Bob', status: 'open', until: Date.now() + 1e6, ticker: '', cid: coId(B), company: 'Side Co', amount: 3e5 }];
     o.can = canSellFor(NET.offers[0]); o.co = offerCo(NET.offers[0]) === B;
@@ -81,7 +81,7 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); for (const k in C
   console.log('  ' + JSON.stringify(o));
   ok(o.list === '@Bob:cbob2', `only other players’ companies that aren’t public, and never a player’s only one (${o.list})`);
   ok(o.amount === 600000 && o.why === '', `50% over a $400k company: $${o.amount}`);
-  ok(o.by === 'me' && o.by2 === 'co:true' && o.by3 === 'me', 'who pays: you, or your public company if you pick it');
+  ok(o.by === 'true:true' && o.by2 === 'true:true' && /^true:true:/.test(o.by3), `who pays: always the company you’re in; a public one owns what it buys (${o.by} ${o.by2} ${o.by3})`);
   ok(o.can === '' && o.co, 'an offer for a company that isn’t public can be accepted, and finds the right company');
   ok(o.left === 'Hartley Works' && o.got === 3e5, `accepting hands over that company, and the whole price goes into your home company (+$${o.got})`);
   ok(/only sell a company while you have another/.test(o.only), 'and nobody can sell their only company');

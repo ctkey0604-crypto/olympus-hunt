@@ -23,10 +23,12 @@ function offAck(id) { netCall('/offer/done', { id }).catch(() => {}); }
 
 /* ---------- making one ---------- */
 // v0.35: who pays. 'co': your public company, which owns what it buys; 'me': you (the company you're in if it's all yours, or your home company: v0.37)
-function offerPubCo() { return S.pub ? S : listedCo(); }   // v0.38: the public company you're in, or your first
-function offerBy() { const P = offerPubCo(); return P && (UI.ofrBy === 'co' || (UI.ofrBy == null && S === P)) ? 'co' : 'me'; }
-function offerPayer() { return offerBy() === 'co' ? offerPubCo() : null; }
-function offerMoney() { const P = offerPayer(); return P ? Math.max(0, P.cash) : youHave(); }   // v0.37: or the company you're in if it's all yours, else your home company
+// v0.39: an offer is paid by the company you're in. What it buys is yours if that one is all yours; a public one (or one a
+// public company owns) buys for that public company, which owns it, so outside shareholders pay only for what's theirs.
+function offerBy() { return 'co'; }
+function offerPayer() { return S; }
+function offerOwner(P = S) { return P.pub ? P : parentOf(P); }   // who will own what it buys (null: you)
+function offerMoney() { return Math.max(0, S.cash); }
 function offerPrem() { return clamp(UI.ofrp == null ? 20 : UI.ofrp, OFFER_PREM[0] * 100, OFFER_PREM[1] * 100) / 100; }
 // v0.35: the other players' companies that aren't public, from the leaderboard (each player's game sends its list)
 function privCos() {
@@ -39,7 +41,7 @@ function privCos() {
 }
 function offerTarget(k) { return typeof k === 'string' && k[0] === '@' ? privCos().find(x => x.key === k) || null : pubListing(k); }
 function offerQuote(T) { if (T && T.priv) return { px: 0, value: T.value, amount: T.value * (1 + offerPrem()) }; const px = pubPrice(T), value = px * T.total; return { px, value, amount: value * (1 + offerPrem()) }; }
-function canOffer(L) { return offerWhyNot(L) || (offerMoney() < offerQuote(L).amount ? (offerBy() === 'co' ? `${S.company} doesn’t have that much cash` : `Not enough: ${youPayer() ? youPayer().company : 'you'} has ${money(offerMoney(), false)}`) : ''); }
+function canOffer(L) { return offerWhyNot(L) || (offerMoney() < offerQuote(L).amount ? `${S.company} has ${money(offerMoney(), false)}: not enough (an offer is paid by the company you’re in)` : ''); }
 function offerWhyNot(L) {   // everything but the money (that's checked on the tap, so the screen doesn't redraw while you slide)
   if (!NET.token) return 'Log in first (Menu → Online)';
   if (!L) return 'Pick a company';
@@ -53,10 +55,9 @@ async function offerMake(t) {
   const q = offerQuote(L), body = L.priv ? { seller: L.owner, cid: L.cid, prem: offerPrem(), value: L.value } : { ticker: t, prem: offerPrem(), price: q.px };
   let d; try { d = await netCall('/offer', body); }
   catch (er) { if (L.priv && er.status === 409 && er.data && er.data.value) { L.value = er.data.value; body.value = er.data.value; if (offerMoney() < offerQuote(L).amount) throw new Error('Its value went up: you don’t have enough now'); d = await netCall('/offer', body); } else throw er; }
-  const amt = d.amount, by = offerBy(), P = offerPayer();
-  if (P) P.cash -= amt;
-  else youPay(amt);   // taken out to you, as when founding (it doesn't move a level)
-  offState().out = { id: d.id, ticker: L.priv ? '' : t, cid: L.cid, co: L.co, owner: L.owner, amount: amt, by, payer: P ? coId(P) : null, until: d.until };
+  const amt = d.amount, P = S, put = allYours(P);
+  P.cash -= amt; if (put) P.put = (P.put || 0) - amt;   // taken out to you, as when founding (it doesn't move a level); a public company's is its own buy
+  offState().out = { id: d.id, ticker: L.priv ? '' : t, cid: L.cid, co: L.co, owner: L.owner, amount: amt, by: 'co', payer: coId(P), put, until: d.until };
   pushNews(`${mainCo().company} offers ${money(amt, false)} for all of ${L.co}`, 'you'); saveLocal(); netSaveNow();
   return `Offer made: ${money(amt, false)} for ${L.co}. ${L.owner} has a day to say yes`;
 }
@@ -101,7 +102,7 @@ function offerPack(c) {
 // seller: the company leaves, and your part of the price comes in (once)
 function offerSold(o) {
   if (offDone(o.id)) return;
-  const c = offerCo(o); if (c) coLeave(c);
+  const c = offerCo(o); if (c) { const to = allCos().find(x => x !== c && allYours(x)) || allCos().find(x => x !== c); holdMerge(to, c); coLeave(c); }   // v0.39: its shares in other players' companies stay yours
   const H = toYou(Math.max(0, o.gets || 0)); o.to = H ? H.company : ''; offMark(o.id);   // v0.37: into your home company
   pushNews(`You sold ${o.company} to ${o.buyer} for ${money(o.amount, false)}`, 'you'); saveLocal(); netSaveNow();
 }
@@ -110,7 +111,8 @@ function coLeave(c) {
   const G = ROOT.grp; if (!G) return;
   if (c === ROOT) {
     const n = G.cos.find(x => !x.subOf) || G.cos[0]; if (!n) return;
-    for (const k of OFFER_KEEP) if (k in ROOT) n[k] = ROOT[k];
+    const nh = n.pubHold; for (const k of OFFER_KEEP) if (k in ROOT) n[k] = ROOT[k];
+    if (nh) { const tmp = { pubHold: nh }; holdMerge(n, tmp); }   // v0.39: its own shares too
     G.cos = G.cos.filter(x => x !== n); n.grp = G; ROOT = n;
   } else G.cos = G.cos.filter(x => x !== c);
   if (G.lines && c.cid) G.lines = G.lines.filter(L => L.a !== c.cid && L.b !== c.cid);
@@ -127,7 +129,7 @@ function offerArrive(o) {   // the company you bought comes in (once)
   c.pub = null; c.pubHold = {}; for (const k of ['subOf', 'gid', 'cid']) delete c[k];
   while (allCos().some(x => x.company.toLowerCase() === c.company.toLowerCase())) c.company = c.company.slice(0, 21) + ' II';
   const out = offState().out, mine = out && out.id === o.id;
-  if (mine && out.by === 'co') { const P = allCos().find(x => x.cid === out.payer); if (P && P.pub) { P.gid = P.gid || 'g' + Math.floor(nowMs()).toString(36); c.subOf = P.gid; } }
+  if (mine && out.by === 'co') { const P0 = allCos().find(x => x.cid === out.payer), P = P0 && offerOwner(P0); if (P) { P.gid = P.gid || 'g' + Math.floor(nowMs()).toString(36); c.subOf = P.gid; } }   // v0.39: a public payer (or the public company that owns it) owns it
   grp().cos.push(c); withCo(c, adoptCo);
   if (mine) offState().out = null; offMark(o.id);
   pushNews(`${mainCo().company} buys ${c.company} from ${o.seller} for ${money(o.amount, false)}`, 'you');
@@ -139,7 +141,7 @@ function offerRefund(o) {   // turned down, ended or called off: the money comes
   const out = offState().out;
   if (out && out.id === o.id) {
     const P = out.by === 'co' ? allCos().find(x => x.cid === out.payer) : null;
-    const H = P ? null : toYou(out.amount); if (P) P.cash += out.amount;
+    const H = P ? null : toYou(out.amount); if (P) { P.cash += out.amount; if (out.put) P.put = (P.put || 0) + out.amount; }
     offState().out = null;
     pushNews(`Your offer for ${out.co} ${o.status === 'refused' ? 'was turned down' : o.status === 'expired' ? 'ran out' : 'ended'}: ${money(out.amount, false)} is back${P ? ` in ${P.company}` : H ? ` in ${H.company}` : ''}`, 'info');
   }
@@ -172,13 +174,12 @@ function offerCard(L) {
   if (out) return `<section class="card"><h3>Your offer</h3><p style="font-size:13px"><b class="gold">${money(out.amount, false)}</b> for all of <b>${esc(out.co)}</b>. ${esc(out.owner || 'Its owner')} decides. <span class="muted" data-live="ofrleft"></span></p>
     <p class="muted" style="font-size:12px">The money is set aside. It comes back if they say no, or when the day is up.${(L.priv ? out.cid !== L.cid : out.ticker !== L.ticker) ? ' One offer at a time.' : ''}</p>
     <div class="trade"><button class="btn ${conf === 'ofrx' ? 'danger' : 'ghost'} small" type="button" data-act="ofrcancel">${conf === 'ofrx' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`;
-  const e = offerWhyNot(L), by = offerBy(), P = offerPayer(), k = L.priv ? L.key : L.ticker, pubCo = offerPubCo();
+  const e = offerWhyNot(L), by = offerBy(), P = offerPayer(), k = L.priv ? L.key : L.ticker, pubCo = null;
   return `<section class="card"><h3>Buy the whole company</h3>
-    <p class="muted" style="font-size:13px">${L.priv ? `Offer to buy ${esc(L.co)}, one of ${esc(L.owner)}’s companies.` : `Offer to buy every share of ${esc(L.co)}.`} ${esc(L.owner)} decides within a day. On a yes it becomes one of your companies${P ? `, owned by ${esc(P.company)}` : ''}${L.priv ? ', with its buildings, cash and goods' : ', and everyone who holds its shares gets your price too'}.</p>
+    <p class="muted" style="font-size:13px">${L.priv ? `Offer to buy ${esc(L.co)}, one of ${esc(L.owner)}’s companies.` : `Offer to buy every share of ${esc(L.co)}.`} ${esc(L.owner)} decides within a day. On a yes it becomes one of your companies${offerOwner() ? `, owned by ${esc(offerOwner().company)}` : ''}${L.priv ? ', with its buildings, cash and goods' : ', and everyone who holds its shares gets your price too'}.</p>
     ${slide('ofrp', 'Offer', 'ofrp', OFFER_PREM[0] * 100, OFFER_PREM[1] * 100, 5, Math.round(offerPrem() * 100))}
-    ${pubCo ? `<div class="pickrow"><span class="lab">Who pays</span><div class="seg" role="group" aria-label="Who pays"><button type="button" data-act="ofrby" data-v="me" aria-pressed="${by === 'me'}">${esc(youPayer() ? youPayer().company : 'You')}</button><button type="button" data-act="ofrby" data-v="co" aria-pressed="${by === 'co'}">${esc(pubCo.company)}</button></div></div>` : ''}
     <div class="kv"><span>${L.priv ? 'What it’s worth (its owner’s game, last sync)' : 'Market value (every share at today’s price)'}</span><b data-live="${L.priv ? 'ofrval:' + k : 'pubcap:' + k}"></b><span>You offer</span><b class="gold" data-live="oframt:${k}"></b>
-      <span>Paid now from</span><b>${P ? `${esc(P.company)} (it will own it)` : youPayer() ? esc(youPayer().company) : 'your money'}</b></div>
+      <span>Paid now from</span><b>${esc(S.company)}${offerOwner() ? ` (${esc(offerOwner().company)} will own it)` : ' (it will be all yours)'}</b></div>
     <div class="trade"><button class="btn ${conf === 'ofr' ? 'danger' : 'gold'} small" type="button" data-act="ofrmake" ${e && conf !== 'ofr' ? `data-cost="0" data-block="${esc(e)}"` : ''}>${conf === 'ofr' ? 'Tap again: make the offer' : 'Make an offer'}</button></div>
     <p class="muted" style="font-size:12px">The money is set aside now, and comes back if they say no or don’t answer in a day.</p></section>`;
 }

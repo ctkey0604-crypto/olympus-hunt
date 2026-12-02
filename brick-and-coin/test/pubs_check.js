@@ -62,6 +62,31 @@ async function until(page, fn, ms = 20000) { const t = Date.now(); while (Date.n
   const after = await page.evaluate(t2 => ({ pubs: pubCos().map(c => c.company).join(), gone: !NET.listings.some(L => L.ticker === t2) }), t2);
   ok(after.pubs === 'Pia Works,Pia Mill', `after a sync the server agrees: ${after.pubs} public`);
 
+  console.log('Buying and offering with the company you’re in (v0.39)');
+  const api = async (p, body, tok) => { const r = await fetch(BASE + '/api' + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); return r.json(); };
+  const Q = (await api('/register', { name: 'Quinn_' + tag, password: 'secret1' })).token;
+  await api('/sync', { company: 'Quinn Quarry', nw: 2e6, level: 4, flow: {} }, Q);
+  const qi = await api('/ipo', { f: .3, div: .5, cid: 'cq1', company: 'Quinn Quarry', book: 1e6, profit: 5000, growth: 1, level: 4 }, Q), qt = qi.ticker;
+  ok(!!qt, `another player’s company is listed: ${qt}`);
+  await sleep(21000);   // the server's market list is worked out at most every 20 s
+  await page.evaluate(async () => { NET.lastSync = 0; await netSync(); goCo(allCos()[1]); afterSwitch(); });
+  const by = await page.evaluate(async t => { const T = S, c0 = T.cash, r0 = ROOT.cash; const msg = await pubTrade(t, 'buy', 20000);
+    return { msg, paid: Math.round(c0 - T.cash), root: Math.round(r0 - ROOT.cash), here: T.company, q: holdOf(T, t) ? holdOf(T, t).q : 0, rq: holdOf(ROOT, t) ? 1 : 0, sell: await pubTrade(t, 'sell', 1).catch(() => 'x'), err: await (async () => { goCo(ROOT); try { await pubTrade(t, 'sell', 1); return ''; } catch (e) { return e.message; } finally { goCo(T); } })() }; }, qt);
+  ok(by.here === 'Pia Two' && by.paid > 19000 && by.paid <= 20000 && Math.abs(by.root) < 1000 && by.q > 0 && !by.rq, `Pia Two buys ${qt} shares with its own cash ($${by.paid}); Pia Works pays nothing and owns none`);
+  ok(/owns none/.test(by.err), `Pia Works can’t sell shares Pia Two holds (“${by.err}”)`);
+  const buy2 = await page.evaluate(async t => { await pubTrade(t, 'buy', 20000); NET.lastSync = 0; await netSync(); return { two: holdOf(allCos()[1], t) ? holdOf(allCos()[1], t).q : 0, root: holdOf(ROOT, t) ? holdOf(ROOT, t).q : 0, total: holdTotal(t) }; }, qt);
+  ok(buy2.two > 0 && buy2.root === 0 && Math.abs(buy2.two - buy2.total) < 1e-6, 'after a sync the shares are still Pia Two’s');
+  await sleep(16000); await api('/sync', { company: 'Quinn Quarry', nw: 2e6, level: 4, flow: {}, pubs: [{ ticker: qt, company: 'Quinn Quarry', book: 1e6, profit: 5000, growth: 1, div: 3000 }], inflow: true }, Q);
+  const dv = await page.evaluate(async () => { const T = allCos()[1], a = T.pubDivIn || 0, b = ROOT.pubDivIn || 0; NET.lastSync = 0; await netSync(); return { two: (T.pubDivIn || 0) - a, root: (ROOT.pubDivIn || 0) - b }; });
+  ok(dv.two > 0 && dv.root === 0, `its dividends go to Pia Two ($${dv.two.toFixed(2)}), none to Pia Works`);
+  const of = await page.evaluate(async t => { const T = S, c0 = T.cash, r0 = ROOT.cash; UI.ofrp = 10; const m = await offerMake(t); return { m, paid: Math.round(c0 - T.cash), root: Math.round(r0 - ROOT.cash), out: offState().out }; }, qt);
+  ok(of.paid > 0 && Math.abs(of.root) < 1000 && of.out && of.out.payer === (await page.evaluate(() => allCos()[1].cid)), `an offer for all of ${qt} is paid by Pia Two ($${of.paid}), not Pia Works`);
+  const qo = (await api('/sync', { company: 'Quinn Quarry', nw: 2e6, level: 4, flow: {} }, Q)).offers.find(o => o.id === of.out.id);
+  await api('/offer/answer', { id: qo.id, accept: false }, Q);
+  ok(await until(page, () => { const ok = !offState().out; if (!ok) NET.lastSync = 0; return ok; }, 60000), 'Quinn says no');
+  const back = await page.evaluate(() => Math.round(allCos()[1].put || 0));
+  ok(await page.evaluate(paid => allCos()[1].cash > paid, of.paid), 'and the money comes back to Pia Two');
+
   console.log('A sideways phone');
   const ph = await b.newPage({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }); ph.on('pageerror', e => errs.push(e.message));
   await ph.goto(BASE + '/?nosplash'); await ph.waitForSelector('#start .title');

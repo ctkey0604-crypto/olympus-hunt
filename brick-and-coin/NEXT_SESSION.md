@@ -1,5 +1,17 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.39 (2 Dec, the owner: "when a player decides to make a purchase or an offer of another person's [company] it uses
+the money from the business that they are in"):** buying a player's shares and offers are paid by the company you're in (`S`).
+- Shares belong to the company that bought them (`c.pubHold`; before, all lived in your first company): `holdOf`, `holdTotal`
+  (the server's 10% stake is per player, so `buyRoomOf` counts all your companies), `pubTrade`/`pubTenderSell` use `S`.
+  The server keeps one holding per player; at sync the game shares out the count (more than it knows of: to the first
+  company, as old saves have them; fewer: scaled down). Dividends and buyouts come per ticker (server: sync `credits`, from
+  `holdingsOf` `byT`) and `payTicker` splits them by shares held. Selling or closing a company moves its shares to another of
+  yours (`holdMerge`).
+- Offers: `offerPayer()` = `S`, no "Who pays" choice. A public payer (or a company a public one owns: `offerOwner`) owns what
+  it buys; an all-yours payer's money comes out as `put` (doesn't move a level) and goes back as `put` if the offer ends.
+- Checks: new block in `pubs_check.js` (buy, sell, dividends, offer and refund from a second company); `shop_check` who pays.
+
 **Done in v0.38 (1 Dec, the owner said "All as .38" and to push without him): no wallet, and every company can go public.**
 (There is no v0.37: the wallet work started as v0.37 on branch `wip/v0.37-wallet` and shipped inside v0.38.)
 - No wallet (`36_group.js`): money that comes to you goes into your **home company**, `homeCo()` = your first company that's
