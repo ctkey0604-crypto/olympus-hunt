@@ -30,7 +30,11 @@ const CROWD_HALF = 300;            // seconds: how fast a burst of selling fades
 const ACTIVE = 30 * 60e3;          // a player's flow counts while they've synced in the last 30 minutes
 const ONLINE = 3 * 60e3;           // "online" on the leaderboard: synced in the last 3 minutes
 const AWAY = 5 * 60e3;             // v0.34: online but "away": the game is open, and nobody has touched it for 5 minutes (the game says how long)
-const BOARD_DAYS = 30;             // the leaderboard shows players seen in the last 30 days
+const BOARD_DAYS = 30;
+// Accounts kept off everything other players see: the leaderboard, the player count and who's online (the site owner's own
+// account, 2 Dec). Names as stored (lower case). The game itself works as usual for them.
+const HIDDEN = ['theowner'];
+const NOT_HIDDEN = `name NOT IN (${HIDDEN.map(() => '?').join(', ') || "''"})`;             // the leaderboard shows players seen in the last 30 days
 const AGG_EVERY = 20e3;            // work the totals out again at most this often
 const HIST_EVERY = 300e3, HIST_KEEP = 26 * 3600e3;   // v0.12: each listing's share price every 5 minutes, kept a day, for the charts
 const FLOW_CAP = 400;              // most building-level minutes of one good a player can report per minute
@@ -690,15 +694,15 @@ async function market(env, now) {
   if (MEM && now - MEM.t < AGG_EVERY / 2) return MEM;
   const row = await env.DB.prepare("SELECT v, t FROM meta WHERE k = 'market'").first();
   if (row && now - row.t < AGG_EVERY) { try { MEM = JSON.parse(row.v); return MEM; } catch (e) {} }
-  const act = (await env.DB.prepare('SELECT flow, flow_t, seen, active FROM players WHERE seen > ?').bind(now - ACTIVE).all()).results || [];
+  const act = (await env.DB.prepare('SELECT name, flow, flow_t, seen, active FROM players WHERE seen > ?').bind(now - ACTIVE).all()).results || [];
   const crowd = {}; let online = 0, away = 0;
   for (const r of act) {
-    const st = presence(r.seen, r.active, now)[0]; if (st === 2) online++; else if (st === 1) away++;   // v0.34: online = playing now
+    const st = presence(r.seen, r.active, now)[0]; if (HIDDEN.includes(r.name)) {} else if (st === 2) online++; else if (st === 1) away++;   // v0.34: online = playing now
     const f = decayFlow(parseFlow(r.flow), now - r.flow_t);
     for (const p in f) { const c = crowd[p] || (crowd[p] = [0, 0]); c[0] += f[p][0]; c[1] += f[p][1]; }
   }
-  const top = (await env.DB.prepare('SELECT display, company, nw, level, seen, active, cos, cos_list FROM players WHERE seen > ? AND company IS NOT NULL ORDER BY nw DESC LIMIT 25').bind(now - BOARD_DAYS * 86400e3).all()).results || [];
-  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE seen > ? AND company IS NOT NULL').bind(now - BOARD_DAYS * 86400e3).first();
+  const top = (await env.DB.prepare('SELECT display, company, nw, level, seen, active, cos, cos_list FROM players WHERE seen > ? AND company IS NOT NULL AND ' + NOT_HIDDEN + ' ORDER BY nw DESC LIMIT 25').bind(now - BOARD_DAYS * 86400e3, ...HIDDEN).all()).results || [];
+  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM players WHERE seen > ? AND company IS NOT NULL AND ' + NOT_HIDDEN).bind(now - BOARD_DAYS * 86400e3, ...HIDDEN).first();
   const lst = (await env.DB.prepare(`SELECT l.ticker, l.company, p.display, l.total, l.own, l.book, l.profit, l.growth, l.fb, l.fs, l.ft, l.paid, l.listed, p.seen, p.active, l.divr, l.divp, l.divt, l.tp, l.tn, l.tt, l.locked,
       (SELECT COALESCE(SUM(h.shares), 0) FROM holdings h WHERE h.ticker = l.ticker) AS held,
       (SELECT COUNT(*) FROM holdings h WHERE h.ticker = l.ticker) AS holders

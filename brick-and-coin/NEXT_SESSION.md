@@ -1,5 +1,11 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Server only, after v0.47 (2 Dec, the owner: "make my account private so it doesn't show up on the leader board or
+anything"):** `HIDDEN` in `server/index.js` (lower-case account names, now `['theowner']`) keeps those accounts off the
+leaderboard, the player count and the online/away counts. Their market flow still counts, and a listing would still show
+their name (Theowner has none). Their own game still shows them on their own board (the client adds you locally).
+Checked against wrangler dev: server, online and clash checks.
+
 **Done in v0.47 (2 Dec, the owner: "allow players to buy items to make the landmarks", and player quesionthegreat's supply
 lines between AuraMXNG.co and the MPEG companies wouldn't connect):** landmarks take any goods in storage (`lmStock` =
 inv, not `ownStock`); `lmGive` takes inv and lets `qinvFit` trim qinv, so bought ones go first and own-made stay for orders.
