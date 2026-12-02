@@ -37,6 +37,13 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
     const share = lmShare(pubCo), c1 = pubCo.cash; o.pubGive = lmGive('clock').err; o.share = Math.round(share * 1000) / 1000; o.pubPaid = Math.round(c1 - pubCo.cash); o.pubShould = Math.round(Math.min(c1, LANDMARKS[0].stages[1].cash * share));
     o.pubAgain = lmGive('clock').err; goCo(ROOT); pubCo.pub = null; o.mineAfter = lmGive('clock').err === '' && lmPart('clock').cash > o.pubPaid;
     closeCo(pubCo); ROOT.pub = { ticker: 'RT', own: 60000, total: 100000 }; o.onlyShare = lmShare(ROOT); ROOT.pub = null;
+    // v0.44: every company public: the fair share can't hold (nobody's left to pay the rest), so the public ones pay it all
+    { const st0 = lmStage('clock'); foundCo('Tiny Co', 'ore', 3e4, 'me', 1); const [A, B] = allCos(); A.pub = { ticker: 'AA', own: 7e5, total: 1e6 }; B.pub = { ticker: 'BB', own: 6e5, total: 1e6 };
+      const nd = LANDMARKS[0].stages[st0]; for (const q in nd.goods) { A.inv[q] = nd.goods[q]; A.qinv[q] = nd.goods[q]; } A.cash = nd.cash * 2; B.cash = 0;
+      goCo(A); const g = lmGive('clock'); o.allPub = { done: g.done, st: lmStage('clock') - st0, err: g.err };
+      // and a stage that's full but unfinished (as old saves could have) finishes on the next tap
+      const p2 = lmPart('clock'), n2 = LANDMARKS[0].stages[p2.st]; p2.cash = n2.cash; p2.goods = { ...n2.goods }; B.pub = null; const st1 = lmStage('clock'); A.cash = 0; for (const q in A.inv) A.inv[q] = 0;
+      const g2 = lmGive('clock'); o.fullDone = g2.done && lmStage('clock') === st1 + 1; A.pub = null; goCo(ROOT); closeCo(B); lmPart('clock').st = st0; lmPart('clock').cash = 0; lmPart('clock').goods = {}; }
     // save and load
     const sv = JSON.parse(serialize()); adopt(sv); o.saved = lmStage('clock') === 1 && ROOT.level === 7;
     // ten levels' worth of goals, at the end
@@ -56,6 +63,8 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
   ok(/put in its share/.test(r.pubAgain || '') && r.mineAfter, 'and no more: the rest comes from your companies that are all yours');
   ok(r.onlyShare === 1, 'a public company that’s all you own can pay for all of it');
   ok(/150 Furniture Set in storage were bought/.test(r.boughtWhy) && /Keep goods for it/.test(r.boughtWhy), `when only bought goods are there, it says so: “${r.boughtWhy}”`);
+  ok(r.allPub.done && r.allPub.st === 1, `with every company public, a big one pays it all and the stage finishes (${JSON.stringify(r.allPub)})`);
+  ok(r.fullDone, 'a stage that’s full but unfinished finishes on the next tap');
   ok(r.saved, 'landmarks and levels past 4 are saved');
   // the map: landmarks north of town
   await p.evaluate(() => { const L = LANDMARKS; ROOT.level = 9; for (const x of L) lmPart(x.id); lmPart('clock').st = 3; lmPart('station').st = 2; lmPart('opera').st = 1; lmPart('hall').st = 0; lmPart('tower').st = 3; S = ROOT; for (const c of allCos()) if (c !== S) closeCo(c); begin(true); });

@@ -1,5 +1,13 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.44 (2 Dec, the owner: "he has everything in and it's still doing it"):** a stage that could never finish.
+A public family pays at most `lmShare` of a stage (`lmRoom`), and an all-yours company pays the rest; since v0.38 every company
+can be public, and then nobody could pay the rest (reproduced: a big public company at 95% share, a small one with no cash:
+goods all in, cash $1.1M short, every tap refused). `lmFairShare()`: the cap applies only while some company is all yours.
+`lmFull`/`lmFinish`: a stage with everything in finishes on the next tap (and the cash test allows a hair of rounding);
+`lmcash` shows "to go" (money() rounding showed $29.996M as $30.00M). I couldn't see the player's save: if he still sees it,
+ask for his save code (Menu → Save code) to load locally. Checks: levels_check (all public; full-but-unfinished).
+
 **Done in v0.43 (2 Dec, the owner: a player "has enough resources for the Exhibition Hall but it still tells him nothing to be
 put in yet"):** a landmark takes only goods your own buildings made (`ownStock`: `qinv` capped by `inv`), but bought goods
 (Market, or factories' auto-buy of inputs) sit in the same storage and show in the Market's "you have". Reproduced: 2,000

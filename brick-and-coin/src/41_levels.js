@@ -98,8 +98,11 @@ function lmShare(c) {
   let a = 0, b = 0; for (const x of allCos()) { const v = Math.max(0, withCo(x, townValue)); b += v; if (famOf(x) === F) a += v; }
   return b > 0 ? a / b : 1;
 }
+// v0.44: only while one of your companies is all yours, which pays the rest. With every company public (possible since v0.38),
+// nobody could: a stage stayed a little short for good. Then the public companies pay all of it, as one did when it was all you owned.
+function lmFairShare() { return allCos().some(allYours); }
 function lmRoom(part, need, c, p) {   // what company c may still put in of this stage: cash (p undefined) or good p
-  const F = famOf(c); if (!F) return Infinity;
+  const F = famOf(c); if (!F || !lmFairShare()) return Infinity;
   const by = (part.by || {})[coId(F)] || {}, k = lmShare(c);
   return Math.max(0, p ? need.goods[p] * k - ((by.goods || {})[p] || 0) : need.cash * k - (by.cash || 0));
 }
@@ -111,6 +114,7 @@ function lmGive(id) {
   if (!lmOpen(L)) return { err: `Opens at Level ${L.lvl}` };
   const need = lmNeed(L); if (!need) return { err: 'It’s finished' };
   const part = lmPart(id); let gave = 0, cash = 0;
+  if (lmFull(need, part)) return lmFinish(L, part, 0, 0);   // v0.44: everything's in already: finish it (a stage could be left full but unfinished)
   const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
     const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
@@ -118,7 +122,11 @@ function lmGive(id) {
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
   if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : lmWhyNot(L) };
-  const done = part.cash >= need.cash - .5 && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p]);
+  return lmFinish(L, part, gave, cash);
+}
+function lmFull(need, part) { return part.cash >= need.cash - Math.max(.5, need.cash * 1e-9) && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p] - 1e-6); }
+function lmFinish(L, part, gave, cash) {
+  const done = lmFull(L.stages[part.st], part);
   if (done) { part.st++; part.cash = 0; part.goods = {}; part.by = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
   return { err: '', gave, cash, done, st: part.st };
 }
@@ -129,7 +137,7 @@ function lmWhyNot(L) {
   const need = lmNeed(L), part = lmPart(L.id), none = [], bought = [];
   for (const p in need.goods) { if ((part.goods[p] || 0) >= need.goods[p]) continue; const b = lmOwnBought(p).bought; (b >= 1 ? bought : none).push(b >= 1 ? `${qty(b)} ${PRODUCTS[p].name}` : PRODUCTS[p].name); }
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
-  const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash (cash comes from the company you’re in)` : '',
+  const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash, and ${money(need.cash - part.cash, false)} more is needed (cash comes from the company you’re in)` : '',
     none.length ? `none of your buildings’ ${and(none)} in storage` : '', bought.length ? `the ${and(bought)} in storage ${bought.length > 1 || !/^1 /.test(bought[0]) ? 'were' : 'was'} bought, and only goods your buildings made count` : ''].filter(Boolean);
   return `Nothing to put in yet: ${why.join('; ')}. Tick “Keep goods for it” and your buildings store what they make for it${part.hold ? ' (it’s ticked: give them a little time)' : ''}.`;
 }
