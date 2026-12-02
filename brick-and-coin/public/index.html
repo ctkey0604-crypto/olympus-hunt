@@ -694,7 +694,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.45';
+const VERSION = 'v0.46';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1522,6 +1522,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.46', title: 'Loans between your companies', items: [
+    '<b>Lend between companies</b> (Your companies, under Move money): a public company’s money is partly its shareholders’, so it can’t simply be moved to another company. Now one of your companies can <b>lend</b> to another: the money arrives at once, and the borrower pays 1% an hour interest until it pays it back (Pay back half or all, any time).',
+    'A loan changes no net worth and no level: it counts in both companies’ values, owed to one and by the other, so neither company’s shareholders lose. A company can borrow up to 4 times what it’s worth, and one with loans can’t be sold or closed until they’re settled.'] },
   { v: 'v0.45', title: 'A clearer landmark panel', items: [
     '<b>Landmarks, at a glance:</b> each stage is a checklist. Cash and every good have a bar and a status: <b>✓ in</b>, <b>ready</b> (how many go in on your next tap), <b>make more</b>, or how many bought ones <b>don’t count</b>.',
     'The button says exactly what a tap puts in (“Put in 120 Gift Hamper and $5.00M”), or “Nothing to put in yet”, and tapping it then says why.',
@@ -2998,6 +3001,7 @@ function companyValue() { return withSubs(townValue); }   // v0.19: and what it 
 function townValue() {
   let nw = S.cash;
   nw -= loanOf();   // v0.23: what it owes the Bank
+  nw += icLent() - icOwed();   // v0.46: and its loans with your other companies
   nw += ipoHeld();  // v0.24: investors' money still to come through
   for (const l of S.lots) if (l && l.b !== 'hq') nw += l.spent * .6;
   nw += ((S.spent.hq || 0) + (S.spent.wh || 0)) * .5;
@@ -3088,7 +3092,7 @@ function step(dt) {
   coStep(dt, AWAY_RATE);
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
-  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) walletSweep(); } }   // v0.22: the orders board (v0.37: and no money left outside a company)
+  ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) { walletSweep(); icTidy(); } } }   // v0.22: the orders board (v0.37: and no money left outside a company)
 }
 let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
@@ -3098,6 +3102,7 @@ function coStep(dt, rate) {
   if (!MANAGED || mgrTick()) stepProduction(dt, AWAY_RATE, AWAY_RATE === 1);   // left idle, the company runs like it does while closed (v0.05)
   stepUpkeep(dt, rate);
   payInterest(dt);   // v0.23: the Bank
+  icInterest(dt);    // v0.46: loans between your companies
   payRent(dt, RENT_RATE);
   S.divAcc += dt; if (S.divAcc >= 10) { if (AWAY_RATE === 1) payDividends(S.divAcc / 60); pubPayDividends(S.divAcc / 60); S.divAcc = 0; }
   S._sec = (S._sec || 0) + dt;
@@ -3137,7 +3142,7 @@ function coCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true;   // plain prices: no news, and no crowd (v0.07)
   PROFIT_OFF = true;                                              // v0.11: and none of it counts as this minute's profit
   for (let i = 0; i < stepN; i++) {
-    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt);   // v0.17: rent in full
+    stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); icInterest(dt); payRent(dt);   // v0.17: rent in full
     for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; }
     sellSurplus();
   }
@@ -3153,7 +3158,7 @@ function groupCatchUp(sec) {
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
   try {
     for (let i = 0; i < stepN; i++) {
-      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
+      for (const c of cos) withCo(c, () => { stepProduction(dt, OFFLINE_RATE); stepUpkeep(dt, OFFLINE_RATE); payInterest(dt); icInterest(dt); payRent(dt); for (const p of PIDS) { const M = S.market[p], k = Math.exp(-dt * Math.LN2 / 120); M.sat *= k; M.bp *= k; } sellSurplus(); });
       lineStep(dt);
     }
   } finally { [WS.mult, WS.speed, WS.noise] = keep; CROWD_OFF = false; }
@@ -4060,6 +4065,7 @@ function closeCo(c) {
   if (c === mainCo()) return 'Your first company can’t be closed';
   if (c.pub) return 'Buy all its shares back first';
   if (subsOf(c).length) return `Close the companies ${c.company} owns first`;
+  if (icLent(c) >= 1 || icOwed(c) >= 1) return `${c.company} has loans with your other companies: settle them first`;   // v0.46
   const v = closeValue(c), G = grp(), P = parentOf(c); if (S === c) goCo(P || mainCo());
   G.cos = G.cos.filter(x => x !== c); if (P) P.cash += v; else toYou(v); G.active = allCos().indexOf(S);
   holdMerge(P || homeCo() || mainCo(), c);   // v0.39: its shares in other players' companies stay yours (the server's are the player's)
@@ -4729,6 +4735,44 @@ function borrow(amt) {
   S.loan = loanOf() + amt; S.cash += amt; return '';
 }
 function repay(amt) { amt = Math.min(amt, loanOf(), Math.max(0, S.cash)); if (!(amt >= 1)) return loanOf() ? 'Not enough cash' : 'You owe nothing'; S.loan = loanOf() - amt; S.cash -= amt; if (S.loan < 1) delete S.loan; return ''; }
+/* ---------- v0.46: loans between your companies ----------
+   Money can't simply move into or out of a public company (part of it is its shareholders'), so one of your companies can
+   lend to another: the borrower gets the money at once and pays the lender ICL_RATE interest until it pays it back. The loan
+   is in both values (owed to the lender, owed by the borrower), so lending changes no net worth and no level, and neither
+   company's shareholders lose. A borrower owes at most ICL_MAX times what it's worth. ROOT.grp.loans = [{ a: lender cid, b: borrower cid, amt }]. */
+const ICL_RATE = .01 / 60;   // a minute: 1% an hour, a third of the Bank's
+function icLoans() { return (ROOT && ROOT.grp && ROOT.grp.loans) || []; }
+function icLent(c = S) { let n = 0; if (c && c.cid) for (const L of icLoans()) if (L.a === c.cid) n += L.amt; return n; }
+function icOwed(c = S) { let n = 0; if (c && c.cid) for (const L of icLoans()) if (L.b === c.cid) n += L.amt; return n; }
+const ICL_MAX = 4;   // a borrower owes at most 4x what it's worth (with its loans taken off, which borrowing doesn't change)
+function icRoom(b) { return Math.max(0, ICL_MAX * withCo(b, townValue) - icOwed(b)); }
+function canLend(a, b) {
+  if (!a || !b || a === b) return 'Pick two different companies';
+  if (!allCos().includes(a) || !allCos().includes(b)) return 'No such company';
+  if (!canMoveMoney(a, b)) return `Use Move money: ${a.company}’s money can go straight to ${b.company}`;
+  if (a.cash < 1000) return `${a.company} has no cash to lend`;
+  if (icRoom(b) < 1000) return `${b.company} can’t borrow more: it owes ${ICL_MAX} times what it’s worth`;
+  return '';
+}
+function lend(a, b, amt) {
+  const e = canLend(a, b); if (e) return e;
+  amt = Math.min(amt, a.cash, icRoom(b)); if (!(amt >= 1000)) return 'Lend at least $1,000';
+  const G = grp(), la = coId(a), lb = coId(b); G.loans = G.loans || [];
+  const L = G.loans.find(x => x.a === la && x.b === lb) || (G.loans.push({ a: la, b: lb, amt: 0 }), G.loans[G.loans.length - 1]);
+  a.cash -= amt; b.cash += amt; L.amt += amt; return '';
+}
+function icRepay(k, amt) {
+  const L = icLoans()[k]; if (!L) return 'No such loan';
+  const A = coById(L.a), B = coById(L.b); if (!A || !B) return 'No such loan';
+  amt = Math.min(amt, L.amt, Math.max(0, B.cash)); if (!(amt >= 1)) return `${B.company} has no cash to pay back with`;
+  B.cash -= amt; A.cash += amt; L.amt -= amt; if (L.amt < 1) { A.cash += L.amt; B.cash -= L.amt; ROOT.grp.loans.splice(k, 1); }
+  return '';
+}
+function icInterest(dt) {   // S pays interest on what it owes; the lender's profit, the borrower's cost
+  if (!S.cid) return;
+  for (const L of icLoans()) if (L.b === S.cid) { const A = coById(L.a); if (!A) continue; const i = L.amt * ICL_RATE * dt / 60; S.cash -= i; addProfit(-i); A.cash += i; if (!PROFIT_OFF && A.prof) A.prof[A.profI] += i; }
+}
+function icTidy() { const G = ROOT && ROOT.grp; if (G && G.loans) G.loans = G.loans.filter(L => L.amt >= 1 && coById(L.a) && coById(L.b)); }   // a company gone: its loans go too
 function payInterest(dt) { const L = loanOf(); if (!L) return; const i = L * LOAN_RATE * dt / 60; S.cash -= i; addProfit(-i); }
 
 /* ---------- investors pay in parts (v0.24) ----------
@@ -5611,7 +5655,7 @@ const HELP = [
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. Under <b>What it may do</b> you choose what it builds, whether it upgrades, adds HQ room, buys property or (★★★) replaces weak buildings, and how much cash it keeps. It never replaces a building unless you say yes. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. Money that comes to you (a company sold or closed, profit sent home, your own dividends) goes into your <b>home company</b>: your first one that’s all yours. <b>Move money</b> from one company to another; money moved in doesn’t count toward a company’s levels.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. Under <b>What it may do</b> you choose what it builds, whether it upgrades, adds HQ room, buys property or (★★★) replaces weak buildings, and how much cash it keeps. It never replaces a building unless you say yes. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. Money that comes to you (a company sold or closed, profit sent home, your own dividends) goes into your <b>home company</b>: your first one that’s all yours. <b>Move money</b> from one company to another; money moved in doesn’t count toward a company’s levels. A public company’s money can’t simply move (part of it is its shareholders’), but one company can <b>lend</b> to another: the borrower pays 1% an hour until it pays it back.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.',
     'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
@@ -6496,6 +6540,7 @@ function canSell(c, priv) {
   if (!c || (!priv && !c.pub)) return 'It isn’t public';
   if (allCos().length < 2) return 'You can only sell a company while you have another one: found one first (Your companies → New company)';
   if (subsOf(c).length) return `${c.company} owns other companies: close them first`;
+  if (icLent(c) >= 1 || icOwed(c) >= 1) return `${c.company} has loans with your other companies: settle them first (Your companies → Loans)`;   // v0.46
   return '';
 }
 async function offerAnswer(id, yes) {
@@ -6749,9 +6794,9 @@ function grpCosTab(sel) {
   const rows = l.map((x, i) => `<button type="button" class="corow2${i === sel ? ' sel' : ''}" data-act="gsel" data-i="${i}" aria-pressed="${i === sel}">
       <span class="nm"><b>${esc(x.company)}</b><span class="chip">Lv ${x.level}</span>${x.pub ? `<span class="chip blue">${esc(x.pub.ticker)}</span>` : ''}<small>${coStatus(x)}${parentOf(x) ? ` · owned by ${esc(parentOf(x).company)}` : ''}</small></span>
       <span class="fig"><b data-live="cop:${i}" data-base=""></b><small>cash <b data-live="coc:${i}"></b></small></span></button>`).join('');
-  const mv = l.length > 1 ? moveCard() : { html: '', sig: '' };
+  const mv = l.length > 1 ? moveCard() : { html: '', sig: '' }, ic = l.length > 1 ? loanCard() : { html: '', sig: '' };   // v0.46
   const hire = c && l.length > 1 ? MGR_STARS.map((T, k) => T ? (canHire(c, k) ? 0 : 1) : '').join('') : '';   // v0.29: which managers it can pay for now
-  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}`;
+  const sig = `cos|${sel}|${how}|${l.map(x => x.company + x.level + (x === S) + (x.pub ? x.pub.ticker : '') + (x.subOf || '') + (x.spec || '') + JSON.stringify(x.mgr || 0).replace(/"(paid|t|a|w|mv|rest)":[^,}]*/g, '')).join()}|${conf}|${c ? (c.specSet ? specCost(c) : '') : ''}|${hire}|${mv.sig}|${ic.sig}`;
   return { sig, html: `
     ${how ? `<section class="card howto"><div class="corow"><h3>How your companies work</h3><button class="btn small" type="button" data-act="grphow">Got it</button></div>
       <ul><li>Each company is <b>its own town</b>. The one you’re in runs at <b>full speed</b>; the others as fast as their manager: <b>half speed</b> with none. Switch with the names on the map${matchMedia('(pointer: coarse)').matches ? '' : ' or keys 1 to 5'}.</li>
@@ -6760,7 +6805,7 @@ function grpCosTab(sel) {
     <div class="cogrid"><div class="coside">
       <div class="gsum"><span>Your net worth <b data-live="nw"></b></span>${wallet() >= 1 ? '<span>Your money <b class="gold" data-live="wallet"></b></span>' : homeCo() && l.length > 1 ? `<span>Home company <b class="gold">${esc(homeCo().company)}</b></span>` : ''}${how ? '' : '<button class="linkbtn" type="button" data-act="grphow" data-v="0">How it works</button>'}</div>
       <div class="colist">${rows}</div>
-      ${mv.html}</div>
+      ${mv.html}${ic.html}</div>
     <div class="comain">${c ? coDetail(c, sel, conf) : ''}</div></div>` };   // v0.31: the list (and Move money) beside the one picked, on a wide screen
 }
 // one form for every money move: from, to, and how much of what's there
@@ -6778,13 +6823,34 @@ function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
   const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
-  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: money leaves it as dividends (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: lend it to another company (below), or pay a special dividend (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
     <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : '<span class="muted" style="font-size:12px">nowhere</span>'}</div>
     <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
+}
+// v0.46: loans between your companies, for money Move money can't move (into or out of a public company)
+function icPick() {
+  const l = allCos(), f = UI.ic || (UI.ic = { from: String(Math.max(0, l.indexOf(S))), to: '' });
+  if (!l[+f.from]) f.from = '0';
+  const A = l[+f.from], tos = l.map((_, i) => String(i)).filter(k => l[+k] !== A && !!canMoveMoney(A, l[+k]));
+  if (!tos.includes(f.to)) f.to = tos[0] || '';
+  return { f, A, B: l[+f.to] || null, tos };
+}
+function loanCard() {
+  const l = allCos(); if (!l.some(c => c.pub)) return { html: '', sig: '' };
+  const { f, A, B, tos } = icPick(), why = B ? canLend(A, B) : `Money from ${A.company} can go anywhere with Move money`, list = icLoans();
+  const rows = list.map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; return `<div class="mgrrow"><div class="nm"><b>${esc(b.company)} owes ${esc(a.company)} <span class="gold">${money(L.amt, false)}</span></b><span>pays ${money(L.amt * ICL_RATE * 60)} an hour interest</span></div>
+      <div class="mgrbtns"><button class="btn ghost small" type="button" data-act="icpay" data-k="${k}" data-v=".5">Pay back half</button><button class="btn small" type="button" data-act="icpay" data-k="${k}" data-v="1">Pay back all</button></div></div>`; }).join('');
+  const sig = `ic|${f.from}|${f.to}|${tos.join()}|${!!why}|${list.map(L => L.a + L.b + Math.round(L.amt)).join()}`;
+  return { sig, html: `<section class="card"><h3>Lend between companies</h3>
+    <p class="muted" style="font-size:12px">A public company’s money is partly its shareholders’, so it can’t simply move to another company. One can <b>lend</b> to another instead: the money arrives at once, and the borrower pays ${(ICL_RATE * 60 * 100).toFixed(0)}% an hour interest until it pays it back.</p>
+    <div class="pickrow"><span class="lab">From</span>${chips('ic.from', l.map((c, i) => [String(i), esc(c.company)]), f.from, 'Lender')}</div>
+    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('ic.to', tos.map(k => [k, esc(l[+k].company)]), f.to, 'Borrower') : '<span class="muted" style="font-size:12px">nowhere: use Move money</span>'}</div>
+    <div class="trade"><span class="lab">Lend</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="iclend" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of ${esc(A.company)}’s cash</span></div>
+    ${rows ? `<h4>Loans</h4>${rows}` : ''}</section>` };
 }
 function coDetail(c, i, conf) {
   const multi = allCos().length > 1, m = mgrOf(c), P = parentOf(c), me = c === S;
@@ -7447,12 +7513,14 @@ function act(el) {
     case 'chaintutdone': mainCo().chainTut = 1; updateCoach(); saveLocal(); return;   // v0.21
     // v0.19: your companies
     case 'group': mainCo().grpTut = 1; UI.gsel = null; openModal('group'); return;
-    case 'chpick': { const k = el.dataset.pick, v = el.dataset.v; if (k.startsWith('mv.')) mvPick().f[k.slice(3)] = v; else if (k.startsWith('ln.')) { const f = lnPick(), n = k.slice(3); f[n] = n === 'p' ? v : +v; } break; }   // v0.31: the pixel pickers
+    case 'chpick': { const k = el.dataset.pick, v = el.dataset.v; if (k.startsWith('mv.')) mvPick().f[k.slice(3)] = v; else if (k.startsWith('ln.')) { const f = lnPick(), n = k.slice(3); f[n] = n === 'p' ? v : +v; } else if (k.startsWith('ic.')) icPick().f[k.slice(3)] = v; break; }   // v0.31: the pixel pickers
     case 'gtab': UI.gtab = el.dataset.v; UI.confirm = ''; $('#modal .sheet').scrollTop = 0; break;   // v0.24
     case 'gsel': UI.gsel = +el.dataset.i; UI.confirm = ''; break;
     case 'grphow': mainCo().grpHow = el.dataset.v === '0' ? 0 : 1; saveLocal(); break;   // v0.28
     case 'mvgo': { const { from, to } = mvPick(), have = from ? moneyIn(from) : 0, w = from === 'wallet' ? 'your money' : from && from.company, t = to === 'wallet' ? 'your money' : to && to.company; err = moveMoney(from, to, have * +el.dataset.v); if (!err) toast(`${money(have * +el.dataset.v, false)} moved from ${w} to ${t}`, 'good'); break; }
     case 'lnidea': { const l = allCos(), A = l[+el.dataset.a], B = l[+el.dataset.b]; err = addLine(A, B, p); if (!err) toast(`Supply line: ${PRODUCTS[p].name} from ${A.company} to ${B.company}`, 'good'); break; }
+    case 'iclend': { const { A, B } = icPick(), amt = Math.min(A.cash * +el.dataset.v, B ? icRoom(B) : 0); err = lend(A, B, amt); if (!err) { toast(`${A.company} lent ${money(amt, false)} to ${B.company}: ${(ICL_RATE * 6000).toFixed(0)}% an hour interest until it pays it back`, 'good', 4000); sfx('coins'); saveLocal(); } break; }   // v0.46
+    case 'icpay': { const L = icLoans()[+el.dataset.k], amt = L ? L.amt * +el.dataset.v : 0, B = L && coById(L.b), A = L && coById(L.a), c0 = B ? B.cash : 0; err = icRepay(+el.dataset.k, amt); if (!err) { toast(`${B.company} paid ${money(c0 - B.cash, false)} back to ${A.company}`, 'good'); sfx('coins'); saveLocal(); } break; }
     case 'gogo': enterCo(allCos()[+el.dataset.i]); return;
     case 'grptutdone': mainCo().grpTut = Math.max(mainCo().grpTut || 0, allCos().length > 1 ? 2 : 1); updateCoach(); saveLocal(); return;
     case 'found': err = foundCo((UI.fnd.name || '').trim().replace(/\s+/g, ' '), UI.fnd.start, UI.fnd.amt, UI.fnd.by, UI.fnd.lv || 1); if (!err) { const c = allCos()[allCos().length - 1]; UI.fnd = null; UI.gtab = 'cos'; UI.gsel = null; if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); closeModal(); enterCo(c); setTimeout(() => toast(`${c.company} opens for business`, 'big', 3200), 250); sfx('level'); return; } break;   // v0.36: once the keyboard has gone
