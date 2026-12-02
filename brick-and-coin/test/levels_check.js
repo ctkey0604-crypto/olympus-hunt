@@ -30,6 +30,8 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
     o.give = lmGive('clock'); o.stage = lmStage('clock'); o.speedUp = +(bldSpeed('wood') / sp0).toFixed(3); o.lvKeeps = Math.abs(levelValue() - lvv) < 50; o.lvDiff = Math.round(levelValue() - lvv);
     // bought goods don't count
     S.inv.sofa = 150; S.qinv.sofa = 0; S.cash = 1e5; const g2 = lmGive('clock'); o.boughtGoods = (lmPart('clock').goods.sofa || 0) === 0;
+    // v0.43: and when that's all there is, it says so (it used to say only "Nothing to put in yet")
+    { const c0 = S.cash; S.cash = 0; lmPart('clock').cash = LANDMARKS[0].stages[1].cash; o.boughtWhy = lmGive('clock').err; lmPart('clock').cash = 1e5; S.cash = c0; }
     // v0.30: a public company pays at most its fair share (its part of what all your companies are worth); if it's all you own, all of it
     S.cash = 5e6; foundCo('Second Co', 'wood', 1e6); const pubCo = allCos()[1]; pubCo.pub = { ticker: 'SC', own: 50000, total: 100000 }; goCo(pubCo);
     const share = lmShare(pubCo), c1 = pubCo.cash; o.pubGive = lmGive('clock').err; o.share = Math.round(share * 1000) / 1000; o.pubPaid = Math.round(c1 - pubCo.cash); o.pubShould = Math.round(Math.min(c1, LANDMARKS[0].stages[1].cash * share));
@@ -53,6 +55,7 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
   ok(r.pubGive === '' && r.share > 0 && r.share < 1 && Math.abs(r.pubPaid - r.pubShould) <= 1, `a public company pays its fair share of a stage (${Math.round(r.share * 100)}%: ${r.pubPaid})`);
   ok(/put in its share/.test(r.pubAgain || '') && r.mineAfter, 'and no more: the rest comes from your companies that are all yours');
   ok(r.onlyShare === 1, 'a public company that’s all you own can pay for all of it');
+  ok(/150 Furniture Set in storage were bought/.test(r.boughtWhy) && /Keep goods for it/.test(r.boughtWhy), `when only bought goods are there, it says so: “${r.boughtWhy}”`);
   ok(r.saved, 'landmarks and levels past 4 are saved');
   // the map: landmarks north of town
   await p.evaluate(() => { const L = LANDMARKS; ROOT.level = 9; for (const x of L) lmPart(x.id); lmPart('clock').st = 3; lmPart('station').st = 2; lmPart('opera').st = 1; lmPart('hall').st = 0; lmPart('tower').st = 3; S = ROOT; for (const c of allCos()) if (c !== S) closeCo(c); begin(true); });

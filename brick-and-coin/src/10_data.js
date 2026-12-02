@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.42';
+const VERSION = 'v0.43';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -832,6 +832,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.43', title: 'Landmarks say what’s missing', items: [
+    '<b>Landmarks explain themselves.</b> A landmark takes only goods your own buildings made. Goods bought at the Market, or bought by factories short of their inputs, sit in the same storage, so a player could see 1,500 Canned Food and be told only “Nothing to put in yet”. Now each good on a landmark says how many are yours and how many bought ones don’t count, and the message says exactly what’s missing.',
+    'Tick <b>Keep goods for it</b> on a landmark and your buildings store what they make for it instead of selling it.'] },
   { v: 'v0.42', title: 'A more realistic stock market', items: [
     '<b>Prices move like real ones now.</b> Millbrook’s stocks and PixCoin used to bounce around a fixed level, so a rise was usually given back and holding didn’t pay (PixCoin lost 16% in November). Now they take a random walk with an <b>upward drift</b>: the riskier the asset, the more it climbs on average, and the bigger its swings. A rise is as likely to keep going as to fall back.',
     '<b>News sticks.</b> A headline still moves a price at once, and a little of that is a first rush that fades within the hour, but most of it stays for days instead of fading right back.',

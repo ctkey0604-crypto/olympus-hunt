@@ -1,5 +1,15 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.43 (2 Dec, the owner: a player "has enough resources for the Exhibition Hall but it still tells him nothing to be
+put in yet"):** a landmark takes only goods your own buildings made (`ownStock`: `qinv` capped by `inv`), but bought goods
+(Market, or factories' auto-buy of inputs) sit in the same storage and show in the Market's "you have". Reproduced: 2,000
+bought Gift Hampers, Canned Food and Lunch Boxes gave exactly "Nothing to put in yet: it takes cash, and goods your own
+buildings made, in storage". Now `lmWhyNot()` says per good what's missing and which bought ones don't count, and suggests
+Keep goods for it; the panel's per-good line shows "N of yours ready · M bought don't count" (`lmOwnBought`). The rule itself
+is unchanged (counting bought goods would make the goods part just more cash: ask the owner). Also seen: when storage is full,
+Auto sells own-made stock before bought stock (`sellStock`), so without Keep goods for it, storage drifts to bought goods.
+Check: levels_check.
+
 **Done in v0.42 (2 Dec, the owner: "why does stuff crash when you buy it, like the crypto? it's supposed to go up"; then "make
 the stock market engine more realistic ... balance further ... push it as v0.42"):** a random-walk market (`35_world.js`).
 - Why it "crashed": buying never moved Millbrook prices; they were value noise around a fixed level (mean-reverting), news

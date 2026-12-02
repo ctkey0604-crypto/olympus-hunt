@@ -117,10 +117,21 @@ function lmGive(id) {
     withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
-  if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : 'Nothing to put in yet: it takes cash, and goods your own buildings made, in storage' };
+  if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : lmWhyNot(L) };
   const done = part.cash >= need.cash - .5 && Object.keys(need.goods).every(p => (part.goods[p] || 0) >= need.goods[p]);
   if (done) { part.st++; part.cash = 0; part.goods = {}; part.by = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
   return { err: '', gave, cash, done, st: part.st };
+}
+// v0.43: why nothing went in, in plain words. Goods bought at the Market (or by factories short of inputs) sit in the same
+// storage and show in the Market's "you have", but a landmark takes only what your own buildings made: say so, per good.
+function lmOwnBought(p) { let own = 0, all = 0; for (const c of lmPayers()) { own += ownStock(c, p); all += Math.max(0, c.inv[p] || 0); } return { own, bought: Math.max(0, all - own) }; }
+function lmWhyNot(L) {
+  const need = lmNeed(L), part = lmPart(L.id), none = [], bought = [];
+  for (const p in need.goods) { if ((part.goods[p] || 0) >= need.goods[p]) continue; const b = lmOwnBought(p).bought; (b >= 1 ? bought : none).push(b >= 1 ? `${qty(b)} ${PRODUCTS[p].name}` : PRODUCTS[p].name); }
+  const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+  const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash (cash comes from the company you’re in)` : '',
+    none.length ? `none of your buildings’ ${and(none)} in storage` : '', bought.length ? `the ${and(bought)} in storage ${bought.length > 1 || !/^1 /.test(bought[0]) ? 'were' : 'was'} bought, and only goods your buildings made count` : ''].filter(Boolean);
+  return `Nothing to put in yet: ${why.join('; ')}. Tick “Keep goods for it” and your buildings store what they make for it${part.hold ? ' (it’s ticked: give them a little time)' : ''}.`;
 }
 // a taken landmark keeps goods back like a taken order does (ROOT.lm[id].hold)
 function lmHold(p) { let n = 0; for (const L of LANDMARKS) { const part = lmOf()[L.id], need = lmNeed(L); if (part && part.hold && need && need.goods[p]) n += Math.max(0, need.goods[p] - (part.goods[p] || 0)); } return n; }
