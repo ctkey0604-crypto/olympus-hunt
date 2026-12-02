@@ -15,7 +15,7 @@ Object.assign(LIVE, {
   mgrp: a => { const [i, k] = a.split(':'), c = allCos()[+i]; return c ? money(mgrPrice(c, +k), false) : ''; },   // v0.29: a manager's price, as the company's worth moves
   // v0.21: supply lines
   lnr: k => { const L = lines()[+k]; return L ? rateTxt((L.rate || 0) * 60) : ''; },
-  lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused: different owners', cls: lineOk(L) ? 'olive' : 'red' }; },
+  lns: k => { const L = lines()[+k]; if (!L) return ''; const s = (L.short || 0) * 60; return s >= .5 ? { text: `short ${rateTxt(s)}`, cls: 'red' } : { text: lineOk(L) ? 'enough' : 'paused', cls: lineOk(L) ? 'olive' : 'red' }; },
 });
 function lnPick() { const l = allCos(), f = UI.ln || (UI.ln = { a: Math.min(1, l.length - 1), b: 0, p: '' }); f.a = clamp(f.a | 0, 0, l.length - 1); f.b = clamp(f.b | 0, 0, l.length - 1); return f; }
 function lineGoods(a, b) {   // what a can send b: what a makes, the goods b's factories use first
@@ -167,19 +167,19 @@ function mgrPart(c, i, conf) {
 }
 
 /* ---------- Supply lines ---------- */
-// lines worth adding: one of your companies makes a good another one uses (and buys), with the same owners, and no line yet
+// lines worth adding: one of your companies makes a good another one uses (and buys), and no line yet (v0.47: any owners)
 function lineIdeas() {
   const l = allCos(), out = [];
   for (const B of l) { const use = useRates(B);
     for (const p in use) { if (!(use[p] > 0)) continue;
-      for (const A of l) { if (A === B || famOf(A) !== famOf(B) || !activeProducts(A).has(p) || canLine(A, B, p)) continue;
+      for (const A of l) { if (A === B || !activeProducts(A).has(p) || canLine(A, B, p)) continue;
         const own = coFlows(B).made[p] * 60 || 0; if (own >= use[p]) continue;   // it makes all it needs itself
         out.push({ A, B, p, need: use[p] - own }); } } }
   return out.sort((x, y) => y.need * PRODUCTS[y.p].base - x.need * PRODUCTS[x.p].base).slice(0, 4);
 }
 function lineState(L) {
   const A = coById(L.a), B = coById(L.b);
-  if (!lineOk(L)) return { t: 'paused: they don’t have the same owners now', c: 'red' };
+  if (!lineOk(L)) return { t: 'paused: one of them isn’t yours now', c: 'red' };
   if (!(useRates(B)[L.p] > 0)) return { t: `${B.company} doesn’t use ${PRODUCTS[L.p].name}: stop it, or build something there that does`, c: 'red' };
   if (!activeProducts(A).has(L.p)) return { t: `${A.company} doesn’t make ${PRODUCTS[L.p].name} any more`, c: 'red' };
   return null;
@@ -189,10 +189,10 @@ function grpLinesTab() {
   const ideas = lineIdeas(), e = f.p ? canLine(A, B, f.p) : 'Pick what it carries';
   const opt = (k, sel, lab) => chips(k, l.map((c, i) => [i, esc(c.company)]), sel, lab);
   const rows = lines().map((L, k) => { const a = coById(L.a), b = coById(L.b); if (!a || !b) return ''; const st = lineState(L);
-    return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${PRODUCTS[L.p].name}: ${esc(a.company)} → ${esc(b.company)}</b><span>${st ? `<b class="${st.c}">${esc(st.t)}</b>` : `moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b>`}</span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
+    return `<div class="lnrow">${iconImg(L.p, 22)}<div class="nm"><b>${PRODUCTS[L.p].name}: ${esc(a.company)} → ${esc(b.company)}</b><span>${st ? `<b class="${st.c}">${esc(st.t)}</b>` : `moving <b data-live="lnr:${k}"></b> · <b data-live="lns:${k}" data-base=""></b>${lineSold(L) ? ` · <span class="gold">${esc(b.company)} pays market price</span>` : ''}`}</span></div><button class="btn ghost small" type="button" data-act="lndrop" data-k="${k}">Stop</button></div>`; }).join('');
   const sig = `lines|${lines().map(L => L.a + L.b + L.p + (lineState(L) ? lineState(L).t : '')).join()}|${ideas.map(x => x.A.company + x.B.company + x.p).join()}|${JSON.stringify(UI.ln || 0)}|${goods.join()}|${e}`;
   return { sig, html: `
-    <p class="m-sub">A line sends a good from one of your companies to another, free, as fast as it’s used there. From Level 3 the sender makes it <b>in bulk</b>, and goods made from your own goods all the way down sell for more (★).</p>
+    <p class="m-sub">A line sends a good from one of your companies to another as fast as it’s used there: free between companies with the same owners; between ones with different owners (two public companies, say) the one receiving pays the market price, so neither one’s shareholders lose. From Level 3 the sender makes it <b>in bulk</b>, and goods made from your own goods all the way down sell for more (★).</p>
     ${ideas.length ? `<section class="card"><h3>Worth adding</h3>${ideas.map(x => `<div class="lnrow">${iconImg(x.p, 22)}<div class="nm"><b>${PRODUCTS[x.p].name}: ${esc(x.A.company)} → ${esc(x.B.company)}</b><span>${esc(x.B.company)} uses ${rateTxt(x.need)} more than it makes, and buys the rest</span></div><button class="btn small" type="button" data-act="lnidea" data-a="${allCos().indexOf(x.A)}" data-b="${allCos().indexOf(x.B)}" data-p="${x.p}">Add</button></div>`).join('')}</section>` : ''}
     <section class="card"><h3>Your lines <span class="muted">${lines().length} of ${LINE_MAX}</span></h3>${rows || `<p class="muted" style="font-size:13px">None yet.${ideas.length ? '' : ' A line helps once one company makes a good another one uses: build those first.'}</p>`}</section>
     <details class="card"><summary><b>Add a line by hand</b></summary>

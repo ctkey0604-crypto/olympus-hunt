@@ -1,5 +1,13 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.47 (2 Dec, the owner: "allow players to buy items to make the landmarks", and player quesionthegreat's supply
+lines between AuraMXNG.co and the MPEG companies wouldn't connect):** landmarks take any goods in storage (`lmStock` =
+inv, not `ownStock`); `lmGive` takes inv and lets `qinvFit` trim qinv, so bought ones go first and own-made stay for orders.
+keepBuffer: orders still hold own-made + extra, landmarks hold just `lmHold`. Supply lines: `lineOk` no longer needs the same
+owners (`famOf`); `lineSold(L)` = different families, and then `lineStep` caps the move at what B's cash buys and B pays A
+`withCo(A, price)` per unit (B's cost, A's profit and sales, `L.paid`). Same-family lines stay free. Game only. Checks:
+chain_check (cross-owner line pays), levels_check (bought goods count, bought first).
+
 **Done in v0.46 (2 Dec, the owner: players "can't send money from my public company to another public company that they
 own"):** loans between your companies (`41_levels.js`: `lend`, `icRepay`, `icInterest`, `icTidy`, `ROOT.grp.loans`
 [{a: lender cid, b: borrower cid, amt}]). Only where Move money refuses (a public company on either side). 1% an hour

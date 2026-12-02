@@ -98,7 +98,7 @@ const LIVE = {
   hchg(w) { const H = S.house; const c = w === '1d' ? changeOf(H.h300 || [], 287) : w === '4h' ? changeOf(H.h60, 239) : w === '10m' ? changeOf(H.h10, 59) : changeOf(H.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   revalue: () => money(propertyValue(), false), rerent: () => money(rentPerMin()) + '/min',
   loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
-  lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; const ob = lmOwnBought(p), have = ob.own; return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} of yours ready of ${qty(left)} more${ob.bought >= 1 && have < left ? ` · ${qty(ob.bought)} bought don’t count` : ''}`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
+  lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; const ob = lmOwnBought(p), have = ob.own + ob.bought; return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
   gbar(a, el) { const P = goalProgress(curGoal(mainCo())); el.style.width = P ? clamp(P.have / P.need, 0, 1) * 100 + '%' : '0'; },   // v0.31
   gprog() { const P = goalProgress(curGoal(mainCo())); return P ? `${money(P.have, false)} of ${money(P.need, false)}: what the company’s worth, plus all you’ve put into your HQ, storage, research and landmarks` : ''; },
   ghint() { return hintTxt(saveHint()); },
@@ -109,7 +109,7 @@ const LIVE = {
     if (!p) { const left = need.cash - part.cash; return left <= Math.max(.5, need.cash * 1e-9) ? { text: '✓ in', cls: 'olive' } : pv.cash >= 1 ? { text: `ready: ${money(pv.cash, false)}`, cls: 'gold' } : { text: S.cash < 1 ? `no cash in ${S.company}` : 'its share is in', cls: 'dim' }; }
     const left = need.goods[p] - (part.goods[p] || 0); if (left <= 0) return { text: '✓ in', cls: 'olive' };
     if (pv.goods[p]) return { text: `ready: ${qty(pv.goods[p])}`, cls: 'gold' };
-    const b = lmOwnBought(p).bought; return b >= 1 ? { text: `${qty(b)} bought: don’t count`, cls: 'red' } : { text: 'make more', cls: 'dim' };
+    return { text: 'make or buy more', cls: 'dim' };
   },
   lmnum(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const part = lmPart(id);
     return p ? `${qty(Math.min(part.goods[p] || 0, need.goods[p]))} of ${qty(need.goods[p])}` : `${money(part.cash, false)} of ${money(need.cash, false)}`; },
@@ -357,7 +357,7 @@ function lmView(k) {
       <button class="btn gold wide" type="button" data-act="lmgive" data-k="${L.id}" data-cost="0" data-live="lmbtn:${L.id}" data-base="btn gold wide">Put in what you have</button>
       <div class="pickrow lmkeep"><span class="lab">Store goods for it</span><div class="seg" role="group" aria-label="Store goods for it"><button type="button" data-act="lmholdset" data-k="${L.id}" data-v="1" aria-pressed="${!!part.hold}">On</button><button type="button" data-act="lmholdset" data-k="${L.id}" data-v="0" aria-pressed="${!part.hold}">Off</button></div></div>
       <p class="muted" style="font-size:12px">${part.hold ? 'On: your buildings keep what they make of these goods for it, instead of selling it.' : 'Off: your buildings sell what they make as usual. Turn it on to save these goods up for it.'}</p>
-      <details class="how"><summary>What counts</summary><p class="muted" style="font-size:12px">Goods your own buildings made, from any of your companies. Goods bought at the Market (or bought by factories short of inputs) don’t count. Cash comes from the company you’re in.${mine ? '' : share >= .995 ? (lmFairShare() ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ' None of your companies is all yours, so your public companies pay for all of it.') : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth).`} What goes in counts toward your next level, like research.</p></details></section>`
+      <details class="how"><summary>What counts</summary><p class="muted" style="font-size:12px">Goods in storage in any of your companies, made by your buildings or bought at the Market (bought ones go in first, so what you made stays for orders). Cash comes from the company you’re in.${mine ? '' : share >= .995 ? (lmFairShare() ? ` ${esc(S.company)} is public, and it’s all of what you own, so it can pay for all of it.` : ' None of your companies is all yours, so your public companies pay for all of it.') : ` ${esc(S.company)} is public, so it pays at most its fair share: ${Math.round(share * 100)}% of each stage (its part of what all your companies are worth).`} What goes in counts toward your next level, like research.</p></details></section>`
       : '<span class="chip gold">Finished: it helps all your companies</span>'}
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
@@ -778,7 +778,7 @@ const HELP = [
     'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
     'From <b>Level 3</b>, what a building makes <b>for your own factories</b> (and your supply lines) comes out <b>in bulk</b>: a Lumber Camp can feed a whole row of sawmills. What’s sold is made as before.',
-    'A <b>supply line</b> (Your companies) sends a good from one of your companies to another, free, as fast as it’s used. So one town can make what another needs.',
+    'A <b>supply line</b> (Your companies) sends a good from one of your companies to another as fast as it’s used, free between companies with the same owners. Between ones with different owners (two public companies, say) the one receiving pays the market price. So one town can make what another needs.',
     'Goods made from your own goods <b>all the way down</b> sell for more: up to +55% for a Grand Piano, with ★ stars. Each company can pick a <b>speciality</b> at Level 3.'] },
   { art: () => icoArt('hamper'), t: 'Orders and mastery', p: [
     'From <b>Level 2</b>, customers send <b>orders</b> (O): so many of something by a time, for well over the price. <b>Take</b> one and your companies send it what they make until it’s filled, and you’re paid as it goes. Only goods your own buildings made count.',
@@ -786,7 +786,7 @@ const HELP = [
     'From <b>Level 3</b>, every good you make builds <b>mastery</b>: each level makes its buildings 2% faster, in all your companies, with no top.'] },
   { art: () => icoArt('trophy'), t: 'Past Gold Hill', p: [
     'Your company keeps growing past Gold Hill: <b>six more levels</b>, up to the Tycoon of Millbrook at $10B. Each one opens something new (your HQ lists them).',
-    '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
+    '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods (made by your buildings or bought at the Market), and helps all your companies.',
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
     'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your companies): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>. <b>Any</b> of your companies can go public, including one another company owns: the first at Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). <b>Go private</b> buys every share back at today’s price plus 10%. A public company’s money can’t simply be moved to you (part of it is its shareholders’): pay a <b>special dividend</b> and your part goes into your home company.',

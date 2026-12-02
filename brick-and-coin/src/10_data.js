@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.46';
+const VERSION = 'v0.47';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -832,6 +832,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.47', title: 'Buy goods for landmarks; supply lines between any of your companies', items: [
+    '<b>Landmarks take bought goods.</b> Goods you buy at the Market now count, as well as what your buildings make. Bought ones go in first, so what you made stays for orders.',
+    '<b>Supply lines between any two of your companies.</b> A line between companies with different owners (two public companies, or one and a company it doesn’t own) used to be paused. Now it runs: the company receiving pays the market price for what arrives, so neither one’s shareholders lose. Lines between companies with the same owners stay free.'] },
   { v: 'v0.46', title: 'Loans between your companies', items: [
     '<b>Lend between companies</b> (Your companies, under Move money): a public company’s money is partly its shareholders’, so it can’t simply be moved to another company. Now one of your companies can <b>lend</b> to another: the money arrives at once, and the borrower pays 1% an hour interest until it pays it back (Pay back half or all, any time).',
     'A loan changes no net worth and no level: it counts in both companies’ values, owed to one and by the other, so neither company’s shareholders lose. A company can borrow up to 4 times what it’s worth, and one with loans can’t be sold or closed until they’re settled.'] },

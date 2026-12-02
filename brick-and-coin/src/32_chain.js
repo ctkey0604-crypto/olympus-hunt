@@ -6,7 +6,7 @@
      (S.feed): a store only your factories and supply lines draw from. It can't be sold, so the market and the early game are
      as they were. A building's cycle splits: the part that fills the feed runs in bulk, the rest is sold as before.
    - Supply lines: one of your companies sends a good to another (ROOT.grp.lines), free, into its feed. Only between
-     companies with the same owners (all yours, or a public company and the ones it owns), so no value slips past
+     companies with the same owners (free), or (v0.47) with different owners, where the receiver pays market price, so no value slips past
      shareholders. Each line shows what's moving and what's short.
    - Quality: a good made from your own goods all the way down (in this company or sent by a line) sells for more, up to
      QUAL_BONUS for its level, with a star rating. Only what your buildings made gets it: bought goods resell at the price.
@@ -98,7 +98,10 @@ function coId(c) { if (!c.cid) c.cid = 'c' + Math.floor(nowMs()).toString(36) + 
 function coById(id) { return allCos().find(c => c.cid === id) || null; }
 function lines() { return (ROOT && ROOT.grp && ROOT.grp.lines) || []; }
 function famOf(c) { return c.pub ? c : parentOf(c) || null; }   // who owns it: you (null), or a public company and its shareholders
-function lineOk(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && A !== B && famOf(A) === famOf(B); }
+function lineOk(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && A !== B; }   // v0.47: any two of your companies (it was: the same owners only)
+// v0.47: a line between companies with different owners (each public one, with what it owns, is its own owner) is a sale: the
+// receiving company pays the sending one the market price, so neither one's shareholders give the other anything
+function lineSold(L) { const A = coById(L.a), B = coById(L.b); return !!A && !!B && famOf(A) !== famOf(B); }
 function linesInto(c, p) { return lines().filter(L => L.b === c.cid && L.p === p && lineOk(L)); }
 function lineOutRate(p, c = S) {   // units a minute your lines from this company carry away of a good (what the other end uses)
   if (!c.cid) return 0; let r = 0;
@@ -108,7 +111,6 @@ function lineOutRate(p, c = S) {   // units a minute your lines from this compan
 function canLine(a, b, p) {
   if (!a || !b) return 'Pick both companies';
   if (a === b) return 'Pick two different companies';
-  if (famOf(a) !== famOf(b)) return 'Lines only run between companies with the same owners';
   if (!PRODUCTS[p]) return 'Pick what it carries';
   if (lines().length >= LINE_MAX) return `${LINE_MAX} lines at most`;
   if (lines().some(L => L.a === a.cid && L.b === b.cid && L.p === p)) return 'That line runs already';
@@ -128,11 +130,13 @@ function lineStep(dt) {
     const A = coById(L.a), B = coById(L.b), p = L.p, use = (useRates(B)[p] || 0) / Math.max(1, linesInto(B, p).length);
     const want = Math.max(0, FEED_MIN * use - feedOf(p, B));
     const keepA = FEED_MIN * (useRates(A)[p] || 0), spare = feedOf(p, A) + Math.max(0, (A.inv[p] || 0) - keepA);
-    const q = Math.min(want, spare);
+    let q = Math.min(want, spare), px = 0;
+    if (q > 0 && famOf(A) !== famOf(B)) { px = withCo(A, () => price(p)); q = Math.min(q, Math.max(0, B.cash) / Math.max(1e-9, px)); }   // v0.47: B buys it from A, as far as its cash goes
     if (q > 0) {
       const f = Math.min(feedOf(p, A), q); if (f > 0) { A.feed[p] -= f; if (A.feed[p] <= 1e-9) delete A.feed[p]; }
       const r = q - f; if (r > 0) { A.inv[p] -= r; if (A.inv[p] <= 1e-9) delete A.inv[p]; qinvFit(p, A); }
       feedAdd(p, q, B);
+      if (px > 0) { const pay = q * px; B.cash -= pay; A.cash += pay; if (!PROFIT_OFF) { if (B.prof) B.prof[B.profI] -= pay; if (A.prof) A.prof[A.profI] += pay; } A.stats.sales = (A.stats.sales || 0) + pay; L.paid = (L.paid || 0) + pay; }
     }
     L.rate = (L.rate || 0) + (q / T - (L.rate || 0)) * k;                                   // units a second
     L.short = Math.max(0, use / 60 - L.rate) * (feedOf(p, B) < use * .5 ? 1 : 0);             // what the other end still lacks (only while its feed runs low)

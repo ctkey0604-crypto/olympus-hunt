@@ -27,7 +27,12 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') 
     const save = serialize(); o.saveHasLines = JSON.parse(save).grp.lines.length === 3; o.saveSize = save.length;
     adopt(JSON.parse(save)); const [A2, F2] = allCos(); o.loadLines = lines().length === 3 && lineOk(lines()[0]) && A2.spec === 'wood' && feedOf('planks', A2) > 0;
     const cs = allCos().map(c => c.cash); const away = offlineCatchUp(3600); o.away = away && Math.round(away.earned); o.awayBoth = allCos().every((c, i) => c.cash > cs[i]); o.awayText = awayText(away);
-    A2.pub = { ticker: 'XX', own: 50000, total: 100000 }; o.crossFam = canLine(F2, A2, 'iron'); o.crossPaused = !lineOk(lines()[0]); A2.pub = null;
+    A2.pub = { ticker: 'XX', own: 50000, total: 100000 }; o.crossFam = canLine(F2, A2, 'iron'); o.crossOk = lineOk(lines()[0]) && lineSold(lines()[0]);
+    // v0.47: a line between different owners runs, and the receiver pays the sender the market price for what arrives
+    { const L = lines()[0], LA = coById(L.a), LB = coById(L.b), ca = LA.cash, cb = LB.cash, fb = feedOf(L.p, LB); LB.cash = Math.max(LB.cash, 1e6); const cb2 = LB.cash; for (const x of lines()) x.paid = 0;
+      let ga = 0, gb = 0; for (let i = 0; i < 40; i++) { withCo(LB, () => stepProduction(1, 1)); const a0 = LA.cash, b0 = LB.cash; lineStep(1); ga += LA.cash - a0; gb += b0 - LB.cash; }
+      o.crossPaid = Math.round(L.paid); const all = lines().reduce((n, x) => n + (x.paid || 0), 0); o.crossCash = Math.abs(ga - all) < 1 && Math.abs(gb - all) < 1; }
+    A2.pub = null;
     goCo(A2); closeCo(F2); o.closeDrops = lines().length === 0;
     const sc = specCost(A2); o.specChange = [sc > 0, setSpec(A2, 'metal') === '' && A2.spec === 'metal'];
     return o; });
@@ -42,7 +47,7 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') 
   ok(Math.abs(r.ownSellRatio - (1 + r.bonusNow)) < .03, `own-made goods sell for the quality price (${r.ownSellRatio} vs 1+${r.bonusNow})`);
   ok(r.saveHasLines && r.loadLines, `save and load keep lines, specialities and the feed (save ${r.saveSize} chars)`);
   ok(r.awayBoth && r.away > 0, 'an hour away with lines: both companies earn (' + r.awayText + ')');
-  ok(/same owners/.test(r.crossFam) && r.crossPaused, 'no lines between a public company and one that’s all yours');
+  ok(!/same owners/.test(r.crossFam || '') && r.crossOk && r.crossPaid > 0 && r.crossCash, `a line between a public company and one that’s all yours runs, and the receiver pays market price (${r.crossPaid}; ${r.crossFam || 'can add'})`);
   ok(r.closeDrops, 'closing a company drops its lines');
   ok(r.specChange[0] && r.specChange[1], 'changing speciality later costs money');
   await p.evaluate(() => { S = ROOT; for (const c of allCos()) if (c !== S) closeCo(c); S.level = 4; S.cash = 5e8; foundCo('Timber Co', 'wood', 2e6, 'me', 3); const [A, T] = allCos(); withCo(T, () => { for (const q of ['wood', 'planks', 'charcoal']) S.unlocked[q] = true; S.lots[13] = { b: 'planks', lv: 2, prog: 0, running: false, stall: '', autoBuy: true, spent: 600 }; S.lots[14] = { b: 'wood', lv: 3, prog: 0, running: false, stall: '', autoBuy: true, spent: 600 }; }); A.lots[13] = { b: 'chair', lv: 2, prog: 0, running: false, stall: '', autoBuy: true, spent: 600 }; A.unlocked.chair = true; addLine(T, A, 'planks'); setSpec(A, 'wood'); });

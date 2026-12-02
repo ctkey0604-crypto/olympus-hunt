@@ -28,8 +28,11 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
     for (const q in need.goods) { S.inv[q] = need.goods[q]; S.qinv[q] = need.goods[q]; }
     S.cash = 2e6; const sp0 = bldSpeed('wood'), lvv = levelValue();
     o.give = lmGive('clock'); o.stage = lmStage('clock'); o.speedUp = +(bldSpeed('wood') / sp0).toFixed(3); o.lvKeeps = Math.abs(levelValue() - lvv) < 50; o.lvDiff = Math.round(levelValue() - lvv);
-    // bought goods don't count
-    S.inv.sofa = 150; S.qinv.sofa = 0; S.cash = 1e5; const g2 = lmGive('clock'); o.boughtGoods = (lmPart('clock').goods.sofa || 0) === 0;
+    // v0.47: bought goods count too (the owner: "allow players to buy items to make the landmarks")
+    S.inv.sofa = 100; S.qinv.sofa = 0; S.cash = 1e5; const g2 = lmGive('clock'); o.boughtGoods = (lmPart('clock').goods.sofa || 0) > 0;
+    // bought ones go first: what your buildings made stays
+    { const P = lmPart('clock'), left = LANDMARKS[0].stages[1].goods.sofa - (P.goods.sofa || 0); S.inv.sofa = left + 10; S.qinv.sofa = 10; lmGive('clock'); o.boughtFirst = [Math.round(S.inv.sofa || 0), Math.round(S.qinv.sofa || 0)].join(); }
+    S.inv = {}; S.qinv = {};
     // v0.43: and when that's all there is, it says so (it used to say only "Nothing to put in yet")
     { const c0 = S.cash; S.cash = 0; lmPart('clock').cash = LANDMARKS[0].stages[1].cash; o.boughtWhy = lmGive('clock').err; lmPart('clock').cash = 1e5; S.cash = c0; }
     // v0.30: a public company pays at most its fair share (its part of what all your companies are worth); if it's all you own, all of it
@@ -58,11 +61,12 @@ const dir = path.join(__dirname, 'out'); require('fs').mkdirSync(dir, { recursiv
   ok(/won’t lend/.test(r.again) && r.paidOff, 'no lending past 30%, and a loan can be paid off');
   ok(r.open && r.give.done && r.stage === 1, 'a landmark stage finishes with its cash and goods');
   ok(Math.abs(r.speedUp - 1.03) < .001 && r.lvKeeps, `the Clock Tower's first stage makes every building 3% faster (${r.speedUp}), and what went in still counts toward levels`);
-  ok(r.boughtGoods, 'bought goods can’t go into a landmark');
+  ok(r.boughtGoods, 'bought goods go into a landmark (v0.47)');
+  ok(r.boughtFirst === '10,10', `bought ones go in first; what your buildings made stays (${r.boughtFirst})`);
   ok(r.pubGive === '' && r.share > 0 && r.share < 1 && Math.abs(r.pubPaid - r.pubShould) <= 1, `a public company pays its fair share of a stage (${Math.round(r.share * 100)}%: ${r.pubPaid})`);
   ok(/put in its share/.test(r.pubAgain || '') && r.mineAfter, 'and no more: the rest comes from your companies that are all yours');
   ok(r.onlyShare === 1, 'a public company that’s all you own can pay for all of it');
-  ok(/150 Furniture Set in storage were bought/.test(r.boughtWhy) && /Store goods for it/.test(r.boughtWhy), `when only bought goods are there, it says so: “${r.boughtWhy}”`);
+  ok(/no .*in storage: make them, or buy them at the Market/.test(r.boughtWhy) && /Store goods for it/.test(r.boughtWhy), `when nothing’s there, it says to make or buy it: “${r.boughtWhy}”`);
   ok(r.allPub.done && r.allPub.st === 1, `with every company public, a big one pays it all and the stage finishes (${JSON.stringify(r.allPub)})`);
   ok(r.fullDone, 'a stage that’s full but unfinished finishes on the next tap');
   ok(r.saved, 'landmarks and levels past 4 are saved');

@@ -7,7 +7,7 @@
      see the same Millbrook. Players go to TOP_LEVEL.
    - The Bank (Level 7): a company can borrow against what it's worth and pays interest by the minute. A loan is a debt
      in its value, so borrowing never opens a level or lifts a share price.
-   - Landmarks: great buildings north of town, built in three stages that take goods (made by your own buildings) as well
+   - Landmarks: great buildings north of town, built in three stages that take goods (made or bought, v0.47) as well
      as cash. Each stage helps all your companies. A public company pays at most its fair share (v0.30: lmShare),
      so its shareholders never pay for what helps only your other companies.
    ========================================================================== */
@@ -145,7 +145,10 @@ function lmRoom(part, need, c, p) {   // what company c may still put in of this
   return Math.max(0, p ? need.goods[p] * k - ((by.goods || {})[p] || 0) : need.cash * k - (by.cash || 0));
 }
 function lmNote(part, c, p, n) { const F = famOf(c); if (!F) return; part.by = part.by || {}; const by = part.by[coId(F)] || (part.by[coId(F)] = { cash: 0, goods: {} }); if (p) by.goods[p] = (by.goods[p] || 0) + n; else by.cash += n; }
-// put in what you can: cash from the company you're in, goods your own buildings made from every company (a public one up to
+// v0.47: goods in storage, made or bought (the owner: "allow players to buy items to make the landmarks"); bought ones go first,
+// so what your buildings made stays for orders (which take only those). lmStock: what a company has of a good for a landmark.
+function lmStock(c, p) { return Math.max(0, c.inv[p] || 0); }
+// put in what you can: cash from the company you're in, goods from every company's storage (a public one up to
 // its share). Returns what went in; the stage finishes once it's all there.
 function lmGive(id) {
   const L = LANDMARKS.find(x => x.id === id); if (!L) return { err: 'No such landmark' };
@@ -155,8 +158,8 @@ function lmGive(id) {
   if (lmFull(need, part)) return lmFinish(L, part, 0, 0);   // v0.44: everything's in already: finish it (a stage could be left full but unfinished)
   const c = Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)); if (c > 0) { S.cash -= c; S.spent.lm = (S.spent.lm || 0) + c; part.cash += c; cash = c; lmNote(part, S, null, c); }
   for (const p in need.goods) for (const co of lmPayers()) {
-    const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), ownStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
-    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; S.qinv[p] -= q; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
+    const q = Math.floor(Math.min(need.goods[p] - (part.goods[p] || 0), lmStock(co, p), lmRoom(part, need, co, p))); if (q <= 0) continue;
+    withCo(co, () => { S.spent.lm = (S.spent.lm || 0) + q * price(p) * .9; S.inv[p] -= q; if (S.inv[p] <= 1e-9) delete S.inv[p]; qinvFit(p); if (S._iv != null) S._iv -= q * PRODUCTS[p].base; });   // bought ones first: qinvFit keeps what's left your own   // what they were worth still counts toward levels (v0.31: and it isn't a loss in the profit figure)
     part.goods[p] = (part.goods[p] || 0) + q; gave += q; lmNote(part, co, p, q);
   }
   if (!gave && !cash) return { err: famOf(S) && lmRoom(part, need, S) < 1 && need.cash > part.cash + .5 ? `${S.company} has put in its share (${Math.round(lmShare(S) * 100)}%) of this stage: the rest comes from your companies that are all yours` : lmWhyNot(L) };
@@ -168,16 +171,16 @@ function lmFinish(L, part, gave, cash) {
   if (done) { part.st++; part.cash = 0; part.goods = {}; part.by = {}; pushNews(`${mainCo().company} finishes stage ${part.st} of the ${L.name}.`, 'you'); STEADY_MEMO = null; }
   return { err: '', gave, cash, done, st: part.st };
 }
-// v0.43: why nothing went in, in plain words. Goods bought at the Market (or by factories short of inputs) sit in the same
-// storage and show in the Market's "you have", but a landmark takes only what your own buildings made: say so, per good.
+// v0.43: why nothing went in, in plain words (v0.47: bought goods count now)
 function lmOwnBought(p) { let own = 0, all = 0; for (const c of lmPayers()) { own += ownStock(c, p); all += Math.max(0, c.inv[p] || 0); } return { own, bought: Math.max(0, all - own) }; }
 function lmWhyNot(L) {
-  const need = lmNeed(L), part = lmPart(L.id), none = [], bought = [];
-  for (const p in need.goods) { if ((part.goods[p] || 0) >= need.goods[p]) continue; const b = lmOwnBought(p).bought; (b >= 1 ? bought : none).push(b >= 1 ? `${qty(b)} ${PRODUCTS[p].name}` : PRODUCTS[p].name); }
+  const need = lmNeed(L), part = lmPart(L.id), none = [];
+  for (const p in need.goods) if ((part.goods[p] || 0) < need.goods[p] && lmOwnBought(p).own + lmOwnBought(p).bought < 1) none.push(PRODUCTS[p].name);
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   const why = [need.cash > part.cash + .5 && S.cash < 1 ? `${S.company} has no cash, and ${money(need.cash - part.cash, false)} more is needed (cash comes from the company you’re in)` : '',
-    none.length ? `none of your buildings’ ${and(none)} in storage` : '', bought.length ? `the ${and(bought)} in storage ${bought.length > 1 || !/^1 /.test(bought[0]) ? 'were' : 'was'} bought, and only goods your buildings made count` : ''].filter(Boolean);
-  return `Nothing to put in yet: ${why.join('; ')}. ${part.hold ? 'Store goods for it is on: give your buildings a little time.' : 'Turn on Store goods for it and your buildings save what they make for it.'}`;
+    none.length ? `no ${and(none)} in storage: make them, or buy them at the Market` : ''].filter(Boolean);
+  if (!why.length && famOf(S)) why.push(`${S.company} has put in its share; the rest comes from your other companies`);
+  return `Nothing to put in yet: ${why.join('; ')}.${part.hold ? '' : ' Turn on Store goods for it and your buildings save what they make for it.'}`;
 }
 // v0.45: what a tap would put in right now, without putting it in (the panel's button says it), as lmGive works it out
 function lmPreview(id) {
@@ -185,7 +188,7 @@ function lmPreview(id) {
   const part = lmPart(id), goods = {};
   const cash = Math.max(0, Math.min(need.cash - part.cash, Math.max(0, S.cash), lmRoom(part, need, S)));
   for (const p in need.goods) { let left = need.goods[p] - (part.goods[p] || 0), n = 0;
-    for (const co of lmPayers()) { if (left < 1) break; const q = Math.floor(Math.min(left, ownStock(co, p), lmRoom(part, need, co, p))); if (q > 0) { n += q; left -= q; } }
+    for (const co of lmPayers()) { if (left < 1) break; const q = Math.floor(Math.min(left, lmStock(co, p), lmRoom(part, need, co, p))); if (q > 0) { n += q; left -= q; } }
     if (n > 0) goods[p] = n; }
   return { cash, goods, full: lmFull(need, part) };
 }
