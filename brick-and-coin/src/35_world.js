@@ -123,7 +123,7 @@ function eventsBetween(t0, t1) {
   if (sims.length) { for (const e of sims) out.push(e); out.sort((a, b) => a.t - b.t); }
   return out;
 }
-const EV_KEEP = 3 * 86400 + 5 * 3600;   // how far back events still matter (4 fade times: 3 days for PixCoin) plus the 4-hour charts
+const EV_KEEP = 4 * 86400 + 5 * 3600;   // how far back events still matter (4 fade times: 4 days for news since v0.42) plus the 4-hour charts
 
 /* ---------- the world at one moment ---------- */
 // jump sums: how much the news of the last hours still moves each thing
@@ -139,8 +139,126 @@ function jumpSums(t, evs) {
   }
   return J;
 }
-// prices of every asset, the housing index and the market at world time t (evs must cover the hours before t)
+/* ---------- v0.42: the random-walk market ----------
+   Up to v0.41 every price was noise around a fixed level (value noise up to 3 days, plus news that faded right back): a rise
+   was usually given back, so buying after one, or holding, lost (PixCoin fell 16% in November, and players said things
+   "crash when you buy"). From MKT_SWITCH on, prices move like real ones: a random walk (a Brownian path built from the world
+   seed, the same everywhere, worked out for any second without replaying history), a drift up that grows with the risk
+   (ASSET_MU), swings that come in calm and nervous spells, and news that mostly sticks (a quarter of a shock is overreaction
+   that fades within the hour; the rest fades over days). It starts from each price as it was at MKT_SWITCH, so nothing
+   jumps. So that a world running for months can't run off to absurd prices, a walk is eased once it has gone a long way
+   (STRETCH: about 30x for a stock, 200x for PixCoin, either way: a year or more away); within that, it's a plain walk. Homes keep the old model. */
+const MKT_SWITCH = 2728800;   // 2 Dec 2026, 14:00 UTC (world seconds): v0.42 went live just before
+const RW = { sigM: .015, sigSec: { wood: .01, food: .01, metal: .01, tech: .02 }, sigPxc: .08, own: .6, salt: 28, hype: .25, tauHype: 3600, tauNews: 86400, news: .2, newsPxc: .35,   // news: how much of an old-sized shock lands (they stick now)
+  STRETCH: { stock: Math.log(30), crypto: Math.log(200) } };
+// a Brownian path for stream s, in days (sd 1 after one day), at world time t. Day ends: a running sum of daily steps (kept);
+// inside a day: a Brownian bridge, halved 14 times (down to about 5 s), then a straight line. With vol, the in-day steps are
+// bigger in nervous spells and smaller in calm ones.
+const BW_DAY = 86400, BW_LV = 14, BW_SUM = new Map();
+function bwDay(s, d) {   // the path at the start of day d (d >= 0)
+  let a = BW_SUM.get(s); if (!a) BW_SUM.set(s, a = [0]);
+  while (a.length <= d) a.push(a[a.length - 1] + hn(5000 + s, a.length - 1));
+  return a[d];
+}
+const BW_VOL_MEAN = 1.17;   // what volMul averages, so a day's swing stays what it says
+function volMul(t) { return Math.exp(.35 * vn(3, t, 1800)) * bearVol(t) / BW_VOL_MEAN; }
+function bw(s, t, vol) {
+  const d = Math.floor(t / BW_DAY); let a = d * BW_DAY, b = a + BW_DAY, wa = bwDay(s, d), wb = bwDay(s, d + 1), node = 1;
+  for (let lv = 0; lv < BW_LV; lv++) {
+    const m = (a + b) / 2, z = hn(6000 + s, d * 32768 + node) * Math.sqrt((b - a) / BW_DAY / 4) * (vol ? volMul(m) : 1), wm = (wa + wb) / 2 + z;
+    if (t < m) { b = m; wb = wm; node = node * 2; } else { a = m; wa = wm; node = node * 2 + 1; }
+  }
+  return wa + (wb - wa) * (t - a) / (b - a);
+}
+const BW_AT_SWITCH = new Map();
+function bwFrom(s, t, vol) { s += RW.salt * 256; let z = BW_AT_SWITCH.get(s); if (z == null) BW_AT_SWITCH.set(s, z = bw(s, MKT_SWITCH, vol)); return bw(s, t, vol) - z; }
+// news since v0.42: a quarter of it fades within the hour (the first rush), the rest over days. Worked out from running sums
+// (jumpPre: one pass over the news list, kept until it changes), so a price is a quick search, not a pass over every headline.
+const JP = { evs: null, n: -1, last: NaN, d: null };
+function jumpPre(evs) {
+  const n = evs.length, last = n ? evs[n - 1].t : 0;
+  if (JP.evs === evs && JP.n === n && JP.last === last) return JP.d;
+  if (n && last - evs[0].t > 150 * 3600) { JP.evs = evs; JP.n = n; JP.last = last; return JP.d = null; }   // a long list (tests): the sums would overflow, so add up every headline
+  const keys = {}, ramps = [];
+  for (const e of evs) for (const j of e.jumps) { if (j[3]) ramps.push([e.t, j[0], j[1], j[2], j[3]]); else (keys[j[0]] || (keys[j[0]] = [])).push(e.t, j[1]); }
+  const d = { last, ramps, k: {} };
+  for (const k in keys) {
+    const a = keys[k], m = a.length / 2, T = new Float64Array(m), H = new Float64Array(m + 1), N = new Float64Array(m + 1), O = new Float64Array(m + 1);
+    for (let i = 0; i < m; i++) { const te = a[2 * i], x = a[2 * i + 1]; T[i] = te; H[i + 1] = H[i] + x * Math.exp((te - last) / RW.tauHype); N[i + 1] = N[i] + x * Math.exp((te - last) / RW.tauNews); O[i + 1] = O[i] + x * Math.exp((te - last) / TAU.house); }
+    d.k[k] = { T, H, N, O };
+  }
+  JP.evs = evs; JP.n = n; JP.last = last; JP.d = d; return d;
+}
+function firstAtLeast(T, t) { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] < t) lo = m + 1; else hi = m; } return lo; }
+function firstAfter(T, t) { let lo = 0, hi = T.length; while (lo < hi) { const m = (lo + hi) >> 1; if (T[m] <= t) lo = m + 1; else hi = m; } return lo; }
+function jumpSums2Slow(t, evs) {
+  const J = { mkt: 0 };
+  for (const e of evs) {
+    if (e.t > t) break;
+    const age = t - e.t; if (age > 4 * RW.tauNews) continue;
+    for (const [k, x, tau, ramp] of e.jumps) {
+      if (k === 'house') continue;
+      const r = ramp ? Math.min(1, age / ramp) : 1, a = Math.max(0, age - ramp);
+      J[k] = (J[k] || 0) + x * (k === 'PXC' ? RW.newsPxc : k === 'mkt' ? 1 : RW.news) * r * (RW.hype * Math.exp(-a / RW.tauHype) + (1 - RW.hype) * Math.exp(-a / RW.tauNews));
+    }
+  }
+  return J;
+}
+function jumpSums2(t, evs) {
+  const d = jumpPre(evs); if (!d) return jumpSums2Slow(t, evs);
+  const J = { mkt: 0 }, fh = Math.exp((d.last - t) / RW.tauHype), fn = Math.exp((d.last - t) / RW.tauNews), cut = t - 4 * RW.tauNews;
+  for (const k in d.k) {
+    if (k === 'house') continue;
+    const q = d.k[k], i = firstAfter(q.T, t), i0 = firstAtLeast(q.T, cut); if (i <= i0) continue;
+    J[k] = (J[k] || 0) + (k === 'PXC' ? RW.newsPxc : k === 'mkt' ? 1 : RW.news) * (RW.hype * fh * (q.H[i] - q.H[i0]) + (1 - RW.hype) * fn * (q.N[i] - q.N[i0]));
+  }
+  for (const [te, k, x, , ramp] of d.ramps) {   // the nervous spells (slide in over their length)
+    if (te > t || k === 'house') continue; const age = t - te; if (age > 4 * RW.tauNews) continue;
+    const a = Math.max(0, age - ramp);
+    J[k] = (J[k] || 0) + x * (k === 'PXC' ? RW.newsPxc : k === 'mkt' ? 1 : RW.news) * Math.min(1, age / ramp) * (RW.hype * Math.exp(-a / RW.tauHype) + (1 - RW.hype) * Math.exp(-a / RW.tauNews));
+  }
+  return J;
+}
+// the old model's news, for homes (and the market part they follow): the same as jumpSums, from the running sums
+function houseJumps(t, evs) {
+  const d = jumpPre(evs); if (!d) { const o = jumpSums(t, evs); return { mkt: o.mkt, house: o.house }; }
+  const J = { mkt: 0, house: 0 }, q = d.k.house;
+  if (q) { const i = firstAfter(q.T, t), i0 = firstAtLeast(q.T, t - 4 * TAU.house); if (i > i0) J.house = Math.exp((d.last - t) / TAU.house) * (q.O[i] - q.O[i0]); }
+  for (const [te, k, x, tau, ramp] of d.ramps) { if (k !== 'mkt' || te > t) continue; const age = t - te; if (age > 4 * tau) continue; J.mkt += x * Math.min(1, age / ramp) * Math.exp(-Math.max(0, age - ramp) / tau); }
+  return J;
+}
+const stretch = (x, A) => A * Math.tanh(x / A);
+// each asset's log price at the switch, less the news then (so the new model starts exactly where the old one was)
+let MKT_BASE = null;
+function mktBase() {
+  if (MKT_BASE) return MKT_BASE;
+  const evs = eventsBetween(MKT_SWITCH - EV_KEEP, MKT_SWITCH), old = marketAtOld(MKT_SWITCH, evs).p, J = jumpSums2(MKT_SWITCH, evs), B = {};
+  ASSETS.forEach(a => { if (!a.index) B[a.t] = Math.log(old[a.t]) - (J[a.t] || 0) - (a.crypto ? .4 : a.beta) * J.mkt; });
+  return MKT_BASE = B;
+}
 function marketAt(t, evs) {
+  if (t < MKT_SWITCH) return marketAtOld(t, evs);
+  const B = mktBase(), J = jumpSums2(t, evs), days = (t - MKT_SWITCH) / 86400;
+  const M = RW.sigM * bwFrom(1000, t, true), sec = {};
+  SECTORS.forEach((s, k) => { sec[s] = RW.sigSec[s] * bwFrom(1010 + k, t, true); });
+  const p = {}; let idx = 0;
+  ASSETS.forEach((a, k) => {
+    if (a.index) return;
+    const mu = ASSET_MU[a.risk] || .003, own = (a.crypto ? RW.sigPxc : a.vol * RW.own) * bwFrom(1100 + k, t, !!a.crypto);   // own: a company's own swing per day, a share of its listed vol
+    const x = mu * days + (a.crypto ? .4 * M : a.beta * M + a.gamma * sec[a.sector]) + own;
+    p[a.t] = Math.exp(B[a.t] + stretch(x, a.crypto ? RW.STRETCH.crypto : RW.STRETCH.stock) + (J[a.t] || 0) + (a.crypto ? .4 : a.beta) * J.mkt);
+    if (!a.crypto) idx += a.shares * p[a.t];
+  });
+  p.MB10 = idx / IDX_DIV;
+  return { p, house: houseAt(t, evs) };
+}
+// homes: as before v0.42
+function houseAt(t, evs) {
+  const J = houseJumps(t, evs), slow = fbm(2, t, MKT_SIG, OCT_S) + J.mkt;
+  return clamp(Math.exp(TREND * t + .25 * slow + fbm(140, t, .008 / 60, [960, 3840, 15360, 61440, 245760]) + J.house), .4, 6);
+}
+// prices of every asset, the housing index and the market at world time t (evs must cover the hours before t): the model up to v0.41
+function marketAtOld(t, evs) {
   const J = jumpSums(t, evs), vol = Math.exp(.35 * vn(3, t, 1800)) * bearVol(t);
   const mkt = fbm(1, t, MKT_SIG, OCT_F) * vol + fbm(2, t, MKT_SIG, OCT_S) + J.mkt, slow = fbm(2, t, MKT_SIG, OCT_S) + J.mkt, trend = TREND * t;
   const sec = {}; SECTORS.forEach((s, k) => { sec[s] = fbm(20 + k, t, SECTOR_SIG[s], OCT_SEC); });
@@ -297,9 +415,9 @@ function worldSnapshot(t) {
 
 /* ---------- keeping the live world up to date ---------- */
 // WS is what the game reads: S.assets, S.house and S.rivals point at its parts (they're never saved).
-const WS = { ready: false, sec: null, evs: [], evFrom: 0, evTo: -1, assets: {}, house: { i: 1, h10: [], h60: [] }, rivals: RIVALS.map(r => ({ name: r.name, nw: r.nw })),
+const WS = { ready: false, sec: null, evs: [], evFrom: 0, evTo: -1, assets: {}, house: { i: 1, h10: [], h60: [], h300: [] }, rivals: RIVALS.map(r => ({ name: r.name, nw: r.nw })),
   noise: {}, mult: {}, speed: {}, i10: 0, i60: 0, lastNews: -1 };
-for (const a of ASSETS) WS.assets[a.t] = { p: a.p0, h10: [], h60: [] };
+for (const a of ASSETS) WS.assets[a.t] = { p: a.p0, h10: [], h60: [], h300: [] };   // v0.42: h300, a day in 5-minute steps
 function attachWorld() { if (!WS.ready) worldReset(); S.assets = WS.assets; S.house = WS.house; S.rivals = WS.rivals; }
 // keep the event list covering [now − EV_KEEP, now]
 function worldEventsTo(t) {
@@ -314,11 +432,11 @@ function worldEventsTo(t) {
 function worldReset() {
   const s = Math.floor(WT);
   WS.ready = true; WS.sec = null; WS.evFrom = Infinity; worldEventsTo(s);
-  for (const a of ASSETS) { WS.assets[a.t].h10 = []; WS.assets[a.t].h60 = []; }
-  WS.house.h10 = []; WS.house.h60 = [];
+  for (const a of ASSETS) { WS.assets[a.t].h10 = []; WS.assets[a.t].h60 = []; WS.assets[a.t].h300 = []; }
+  WS.house.h10 = []; WS.house.h60 = []; WS.house.h300 = [];
   const fill = (key, step, n) => { const top = Math.floor(s / step); for (let k = n - 1; k >= 0; k--) { const m = marketAt((top - k) * step, WS.evs); for (const a of ASSETS) WS.assets[a.t][key].push(+m.p[a.t].toPrecision(6)); WS.house[key].push(+m.house.toPrecision(6)); } };
-  fill('h10', 10, 360); fill('h60', 60, 240);
-  WS.i10 = Math.floor(s / 10); WS.i60 = Math.floor(s / 60);
+  fill('h10', 10, 360); fill('h60', 60, 240); fill('h300', 300, 288);
+  WS.i10 = Math.floor(s / 10); WS.i60 = Math.floor(s / 60); WS.i300 = Math.floor(s / 300);
   worldTick();
 }
 // once a world second: today's prices, rivals, goods swings and news effects; a chart point every 10 s and 60 s
@@ -335,6 +453,7 @@ function worldTick() {
   const push = (arr, v, max) => { arr.push(+v.toPrecision(6)); if (arr.length > max) arr.shift(); };
   if (Math.floor(s / 10) > WS.i10) { WS.i10 = Math.floor(s / 10); for (const a of ASSETS) push(WS.assets[a.t].h10, m.p[a.t], 360); push(WS.house.h10, m.house, 360); }
   if (Math.floor(s / 60) > WS.i60) { WS.i60 = Math.floor(s / 60); for (const a of ASSETS) push(WS.assets[a.t].h60, m.p[a.t], 240); push(WS.house.h60, m.house, 240); }
+  if (Math.floor(s / 300) > WS.i300) { WS.i300 = Math.floor(s / 300); for (const a of ASSETS) push(WS.assets[a.t].h300, m.p[a.t], 288); push(WS.house.h300, m.house, 288); }
   const last = worldNews(1)[0];
   if (last && last.wt !== WS.lastNews) { const first = WS.lastNews < 0; WS.lastNews = last.wt; if (!first && LOG.onNews) LOG.onNews(last.text, last.kind); }
 }

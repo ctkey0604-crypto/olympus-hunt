@@ -1,5 +1,25 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.42 (2 Dec, the owner: "why does stuff crash when you buy it, like the crypto? it's supposed to go up"; then "make
+the stock market engine more realistic ... balance further ... push it as v0.42"):** a random-walk market (`35_world.js`).
+- Why it "crashed": buying never moved Millbrook prices; they were value noise around a fixed level (mean-reverting), news
+  jumps faded right back (τ 12 h), the hourly swings were huge (index ~4%/h, PixCoin ~10%/h) and PixCoin fell 16% in Nov.
+- From `MKT_SWITCH` (2 Dec 14:00 UTC, world 2728800) `marketAt` = each asset's log price at the switch (`mktBase`: the old
+  model's price less the news then, so nothing jumps) + `stretch`(drift `ASSET_MU` by risk × days + β·market + γ·sector +
+  own walk) + news. Walks: `bw()` = a Brownian path from the seed (daily steps summed, then a 14-level Brownian bridge inside
+  the day; nervous/calm spells scale the in-day steps, `volMul`); `RW` holds the sizes (market 1.5%/day, sectors 1-2%,
+  own = 0.6 × the asset's listed vol, PixCoin 8%). `RW.salt` = 28 picks the walk seed: the first seed (0) gave a 1-in-25
+  slump for the next half year (mean z −1.4); 28 is ordinary (mean z +0.2, no asset below −0.5σ, monthly dips to −1.7σ).
+  News (`jumpSums2`): scaled to 20% (PixCoin 35%) of the old sizes since it sticks now; a quarter fades in an hour, the rest
+  over a day (`RW.tauNews`), `EV_KEEP` 4 days. Running sums (`jumpPre`) make it fast (cold start 0.7 s → 0.08 s); a list
+  over 150 h (tests) adds every headline instead. `stretch` = A·tanh(x/A) (30× stocks, 200× PixCoin) so a world running
+  for months can't run off. Homes keep the old model (`houseAt`, `houseJumps`).
+- Measured (`test/market_numbers.js`, 120 days from the switch): index ~1%/h, stocks 1-1.3%/h, Nova 2.1%/h, PixCoin
+  3.2%/h; hour-to-hour correlation ~−0.07; a week held pays after fees for every asset; buying after a crash headline
+  loses to fees within 6 h. `market_check.js` now reports from a day after the switch.
+- UI: a 1d chart (`h300`, a day in 5-minute steps), and a line under Trade about the fee and the trend.
+- Old tabs (v0.41 and before) keep the old prices after the switch until they reload.
+
 **Done in v0.41 (2 Dec, the owner: "why can't public companies send money to your main one", and players complained managers
 "changing certain builds when it wasn't their current strategy"):**
 - Manager rules per company (`mgrRules`, `setMgrRule`, `c.mgr.rules`, act `mrule`; the "What it may do" fold-out in
@@ -380,6 +400,7 @@ node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old sa
 node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
 node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
 node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
+node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk market: swings, drift, no give-back, flips vs fees
 node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
 node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)

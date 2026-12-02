@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.41';
+const VERSION = 'v0.42';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -728,6 +728,9 @@ const PLOT_WHERE = k => PLOTS[k].y > HILL.y ? 'on Gold Hill' : PLOTS[k].x < 0 ? 
 // medium 7%; the growth stock and PixCoin none. Each company pays out ASSET_PAYOUT of its profit, so its profit is shown as
 // dividends ÷ that. Prices are untouched (they come from the shared world).
 const ASSET_PAYOUT = 0.4;
+// v0.42: what each asset climbs by on average (log, per day) under the random-walk market (35_world.js, marketAt): the riskier
+// the asset, the more it pays for the swings. Real markets pay you for holding risk; Millbrook's do now too.
+const ASSET_MU = { Low: .0025, Medium: .0035, High: .01, Extreme: .012 };
 const ASSETS = [
   { t:'MB10', name:'Millbrook 10 Index', owner:null, kind:'Index fund', risk:'Low', icon:'index', p0:100, yld:0.04 / 60, index:true,
     about:'Holds every listed company, weighted by size. Moves with the whole market: slow, steady, usually up over time.' },
@@ -739,7 +742,7 @@ const ASSETS = [
   { t:'GLDN', name:'Golden Grain Co.', owner:'GrainGary', kind:'Stock', risk:'Low', icon:'wheat', sector:'food', p0:45, shares:2.0e6, beta:.7, gamma:.8, vol:.018, jump:1/12000, jsize:.03, yld:.05 / 60 },
   { t:'NOVA', name:'Nova Robotics', owner:'RoboRita', kind:'Growth stock', risk:'High', icon:'robot', sector:'tech', p0:140, shares:2.0e6, beta:1.8, gamma:1, vol:.07, jump:1/2400, jsize:.06, yld:0 },
   { t:'PXC',  name:'PixCoin', owner:null, kind:'Crypto', risk:'Extreme', icon:'pxc', p0:8400, crypto:true, yld:0,
-    about:'A cryptocurrency. No company and no dividends behind it, just what people will pay. Huge swings both ways, sudden crashes and hype runs.' },
+    about:'A cryptocurrency. No company and no dividends behind it, just what people will pay. It tends to climb over weeks, but with huge swings both ways, sudden crashes and hype runs.' },
 ];
 const FEE = { stock:0.005, crypto:0.01 };
 
@@ -829,6 +832,12 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.42', title: 'A more realistic stock market', items: [
+    '<b>Prices move like real ones now.</b> Millbrook’s stocks and PixCoin used to bounce around a fixed level, so a rise was usually given back and holding didn’t pay (PixCoin lost 16% in November). Now they take a random walk with an <b>upward drift</b>: the riskier the asset, the more it climbs on average, and the bigger its swings. A rise is as likely to keep going as to fall back.',
+    '<b>News sticks.</b> A headline still moves a price at once, and a little of that is a first rush that fades within the hour, but most of it stays for days instead of fading right back.',
+    '<b>Calmer, clearer swings:</b> the index moves about 1% an hour, ordinary stocks a little more, Nova about 2% and PixCoin about 3%. Nervous spells still come and go.',
+    '<b>A 1-day chart</b> (1d) shows the trend, and the Trade card says what the fee means: you start that much down.',
+    'Nothing jumped: every price carried on from where it was when the change came in (2 December, 14:00 UTC). Buying or selling Millbrook’s stocks never moves their price; it’s the same for everyone.'] },
   { v: 'v0.41', title: 'Managers do what you say, money from public companies', items: [
     '<b>Tell a manager what it may do</b> (Your companies → a company → Manager → What it may do): build only what the company makes now, anything researched, or research new products too; upgrade or not; add HQ room or not; buy property or not; keep 10%, 25% or 50% of the town’s value in cash.',
     '<b>Managers no longer replace your buildings</b> unless you say yes (a ★★★ Director used to swap out buildings it thought were weak, even when they were part of your plan). They never tear anything down.',

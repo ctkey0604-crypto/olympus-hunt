@@ -82,7 +82,7 @@ const LIVE = {
   aprice: t => money(S.assets[t].p),
   acap: t => { const a = asset(t); return a.shares ? money(a.shares * S.assets[t].p, false) : '—'; },   // v0.33: what the company is worth
   aprof: t => { const a = asset(t); return a.shares && a.yld ? money(a.shares * S.assets[t].p * a.yld / ASSET_PAYOUT) + '/min' : '—'; },
-  achg(arg) { const [t, w] = arg.split('|'); const A = S.assets[t]; const c = w === '4h' ? changeOf(A.h60, 239) : w === '10m' ? changeOf(A.h10, 59) : changeOf(A.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
+  achg(arg) { const [t, w] = arg.split('|'); const A = S.assets[t]; const c = w === '1d' ? changeOf(A.h300 || [], 287) : w === '4h' ? changeOf(A.h60, 239) : w === '10m' ? changeOf(A.h10, 59) : changeOf(A.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   hq: t => { const h = S.hold[t]; return h && h.q > 0 ? (h.q < 1 ? h.q.toFixed(4) : qty(h.q)) : '0'; },
   hval: t => { const h = S.hold[t]; return money(h ? h.q * S.assets[t].p : 0); },
   hpl(t) { const h = S.hold[t]; if (!h || h.q <= 0) return { text: '—', cls: 'muted' }; const v = h.q * S.assets[t].p - h.cost; return { text: (v >= 0 ? '+' : '') + money(v) + ' (' + pctTxt(v / h.cost) + ')', cls: v >= 0 ? 'olive' : 'red' }; },
@@ -95,7 +95,7 @@ const LIVE = {
   pback: k => { const h = (S.props[+k].own ? propValue(+k) : propBuyPrice(+k)) / propRent(+k) / 60; return h < 10 ? h.toFixed(1) + ' hours of rent' : Math.round(h) + ' hours of rent'; },
   pyld: k => (propRent(+k) * 60 / propValue(+k) * 100).toFixed(1) + '% of its value per hour',
   pgain(k) { k = +k; const p = S.props[k]; if (!p.own) return ''; const v = propSellPrice(k) - p.paid; return { text: (v >= 0 ? '+' : '') + money(v, false), cls: v >= 0 ? 'olive' : 'red' }; },
-  hchg(w) { const H = S.house; const c = w === '4h' ? changeOf(H.h60, 239) : w === '10m' ? changeOf(H.h10, 59) : changeOf(H.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
+  hchg(w) { const H = S.house; const c = w === '1d' ? changeOf(H.h300 || [], 287) : w === '4h' ? changeOf(H.h60, 239) : w === '10m' ? changeOf(H.h10, 59) : changeOf(H.h10, 359); return { text: pctTxt(c), cls: c >= 0 ? 'olive' : 'red' }; },
   revalue: () => money(propertyValue(), false), rerent: () => money(rentPerMin()) + '/min',
   loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
   lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; let have = 0; for (const c of lmPayers()) have += ownStock(c, p); return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
@@ -484,7 +484,7 @@ const MODAL = {
           <div class="st-detail">
             <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>Housing market</h2><span class="muted">Average home price in Millbrook</span></div>
               <div style="text-align:right"><span data-live="hchg:${tf}" data-base=""></span> <span class="muted" style="font-size:12px">${tf}</span></div></div>
-            <div style="display:flex;justify-content:flex-end"><div class="seg" role="group" aria-label="Chart range">${['10m', '1h', '4h'].map(v => `<button type="button" data-act="sttf" data-v="${v}" aria-pressed="${tf === v}">${v}</button>`).join('')}</div></div>
+            <div style="display:flex;justify-content:flex-end"><div class="seg" role="group" aria-label="Chart range">${['10m', '1h', '4h', '1d'].map(v => `<button type="button" data-act="sttf" data-v="${v}" aria-pressed="${tf === v}">${v}</button>`).join('')}</div></div>
             <canvas id="stChart" class="st-chart" role="img" aria-label="Housing market chart"></canvas>
             <div class="stat-grid">
               <div class="stat"><span>You own</span><b>${S.props.filter(p => p.own).length} of ${PLOTS.length}</b></div>
@@ -508,7 +508,7 @@ const MODAL = {
         <div class="st-detail">
           <div class="side-head">${iconImg(a.icon, 54)}<div style="flex:1"><h2>${a.name}</h2><span class="muted">${sub} · ${a.t}</span></div>
             <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="aprice:${t}"></b><br><span data-live="achg:${t}|${tf}" data-base=""></span> <span class="muted" style="font-size:12px">${tf}</span></div></div>
-          <div style="display:flex;justify-content:flex-end"><div class="seg" role="group" aria-label="Chart range">${['10m', '1h', '4h'].map(v => `<button type="button" data-act="sttf" data-v="${v}" aria-pressed="${tf === v}">${v}</button>`).join('')}</div></div>
+          <div style="display:flex;justify-content:flex-end"><div class="seg" role="group" aria-label="Chart range">${['10m', '1h', '4h', '1d'].map(v => `<button type="button" data-act="sttf" data-v="${v}" aria-pressed="${tf === v}">${v}</button>`).join('')}</div></div>
           <canvas id="stChart" class="st-chart" role="img" aria-label="${a.name} price chart"></canvas>
           <div class="stat-grid">
             ${a.shares ? `<div class="stat"><span>Company value</span><b data-live="acap:${t}"></b></div>
@@ -522,7 +522,8 @@ const MODAL = {
           <section class="card"><h3>Trade <span class="muted">cash <b data-live="cash"></b> · ${fee}% fee</span></h3>
             <div class="trade"><span class="muted" style="font-size:13px">Buy</span>${buyAmts(S.cash).map(v => `<button class="btn small" type="button" data-act="stbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')}
               <button class="btn small" type="button" data-act="stbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="stbuy" data-v="all">All</button></div>
-            <div class="trade"><span class="muted" style="font-size:13px">Sell</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="stsell" data-v="${v}">${l}</button>`).join('')}</div></section>
+            <div class="trade"><span class="muted" style="font-size:13px">Sell</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="stsell" data-v="${v}">${l}</button>`).join('')}</div>
+            <p class="muted" style="font-size:12px">The ${fee}% fee means you start ${fee}% down. Prices climb over days on average, more for riskier ones${a.risk === 'Extreme' ? `, but ${a.name} can lose a quarter in a day` : a.risk === 'High' ? `, but ${a.name} can lose a tenth in a day` : ''}: the 1d chart shows the trend.</p></section>
           <p class="muted" style="font-size:13px">${a.about || `A company run by ${a.owner}. Its price follows the whole market, the ${a.sector === 'tech' ? 'tech' : a.sector} business and its own news.`}</p></div></div>` };
   },
   board() {   // v0.07: real players only. Simulated companies live in the town's news, never here.
@@ -594,8 +595,8 @@ function drawStockChart() {
   if (UI.investTab === 'players') return drawSmoothChart(c, pubSeries(UI.pubSel, UI.pubTF || '1d'));   // v0.13: a player's company
   let h;
   {
-    const A = UI.investTab === 're' ? { p: S.house.i, h10: S.house.h10, h60: S.house.h60 } : S.assets[UI.stockSel], tf = UI.stockTF;
-    h = (tf === '10m' ? A.h10.slice(-60) : tf === '1h' ? A.h10.slice(-360) : A.h60.slice(-240)).concat([A.p]);
+    const A = UI.investTab === 're' ? { p: S.house.i, h10: S.house.h10, h60: S.house.h60, h300: S.house.h300 } : S.assets[UI.stockSel], tf = UI.stockTF;
+    h = (tf === '10m' ? A.h10.slice(-60) : tf === '1h' ? A.h10.slice(-360) : tf === '1d' ? (A.h300 || []).slice(-288) : A.h60.slice(-240)).concat([A.p]);   // v0.42: a day
   }
   const ctx = c.getContext('2d'); ctx.clearRect(0, 0, W, H);
   if (h.length < 2) return;
@@ -745,7 +746,7 @@ const HELP = [
     `<b>Market Row</b> at ${money(LEVELS[2].nw, false)}, <b>Industrial Park</b> at ${money(LEVELS[3].nw, false)}, <b>Gold Hill</b> at ${money(LEVELS[4].nw, false)}.`,
     'Follow the <b>goals</b> for cash rewards: they point you to each new thing as it opens, show how far a level has got, and say what you’re saving for.'] },
   { art: () => icoArt('bars'), t: 'Markets', p: [
-    'Sell a lot of one thing and its <b>price drops</b>, so spread out. Booms and slumps in the news move prices too. Pick how many the Market’s <b>Buy</b> and <b>Sell</b> move at a time, up to <b>Max</b> (all your storage and cash allow).',
+    'Sell a lot of one thing and its <b>price drops</b>, so spread out. Booms and slumps in the news move prices too. In <b>Invest</b>, Millbrook’s stocks and PixCoin climb over days on average (the riskier, the more, with bigger swings), and buying or selling them never moves their price. Pick how many the Market’s <b>Buy</b> and <b>Sell</b> move at a time, up to <b>Max</b> (all your storage and cash allow).',
     'Your <b>profit</b> counts goods made into storage at their normal price, so holding them back for a better price isn’t a loss.',
     '<b>Invest</b> (S) in Millbrook’s companies (dividends of 4% to 7% an hour), the index fund or PixCoin, and buy homes that pay <b>rent</b>.',
     'The stock market and the news are <b>the same for every player</b>, live.'] },

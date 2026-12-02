@@ -19,7 +19,7 @@ if (!fs.existsSync(PAGE)) { console.error('No build found. Run: python3 brick-an
   const browser = await chromium.launch(), page = await browser.newPage();
   await page.goto('file://' + PAGE);
   console.log(await page.evaluate(D => {
-    const T0 = 60 * 86400, evs = eventsBetween(T0 - EV_KEEP, T0 + (D + 2) * 86400), cache = new Map(), H = [1, 3, 6, 12, 24], out = [];
+    const T0 = Math.max(60 * 86400, MKT_SWITCH + 86400),   /* v0.42: the random-walk market (market_numbers.js checks it) */ evs = eventsBetween(T0 - EV_KEEP, T0 + (D + 2) * 86400), cache = new Map(), H = [1, 3, 6, 12, 24], out = [];
     const at = t => { t = Math.floor(t / 60) * 60; if (!cache.has(t)) cache.set(t, marketAt(t, evs)); return cache.get(t); };
     const px = (t, k) => k === 'house' ? at(t).house : at(t).p[k];
     const avg = a => a.reduce((x, y) => x + y, 0) / a.length, sd = a => { const m = avg(a); return Math.sqrt(avg(a.map(x => (x - m) ** 2))); };
