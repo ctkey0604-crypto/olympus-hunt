@@ -173,12 +173,13 @@ async function untilTrue(page, fn, ms = 30000) { const end = Date.now() + ms; wh
   check(pkg && pkg.company === 'Carol Timber' && !pkg.grp && !pkg.lm && !pkg.pub, 'Dave’s game gets Carol Timber: the company alone (no wallet, landmarks or listing)');
   await api('/offer/done', { id: dof.id }, D);
   // Carol offers for Dave Lumber; Dave says no; her money comes back
-  await page.evaluate(() => { grp().wallet += 3e6; S.level = 4; });
+  await page.evaluate(() => { S.cash += 3e6; S.put = (S.put || 0) + 3e6; S.level = 4; });   // v0.39: the company she's in pays
   await page.click('[data-act="itab"][data-v="players"]'); await sleep(400);
   await page.click(`[data-act="pubsel"][data-t="${dip.ticker}"]`); await sleep(400);
-  const wb = await page.evaluate(() => myMoney());
+  const wb = await page.evaluate(() => { window.__t = []; const o = toast; window.toast = (...a) => { __t.push(a[0]); return o(...a); }; return myMoney(); });
   await page.click('[data-act="ofrmake"]'); await sleep(200); await page.click('[data-act="ofrmake"]');
-  check(await untilTrue(page, () => !!(mainCo().offers && mainCo().offers.out), 10000), 'Carol makes an offer for Dave Lumber from Invest → Players');
+  const made = await untilTrue(page, () => !!(mainCo().offers && mainCo().offers.out), 10000);
+  check(made, 'Carol makes an offer for Dave Lumber from Invest → Players' + (made ? '' : ` (${await page.evaluate(() => [...document.querySelectorAll('#toasts .toast')].map(t => t.textContent).join(' | ') + ' · cash ' + Math.round(S.cash) + ' in ' + S.company + ' · why: ' + canOffer(offerTarget(UI.pubSel)) + ' · out: ' + JSON.stringify(offState()) + ' · said: ' + (window.__t || []).join(' | '))})`));
   const outO = await page.evaluate(wb => ({ out: mainCo().offers.out, spent: wb - myMoney() }), wb);
   check(Math.abs(outO.spent - outO.out.amount) < 1, `the money is set aside at once ($${Math.round(outO.spent)})`);
   await sleep(400); await page.screenshot({ path: path.join(OUT, 'online_offer_out.png') });

@@ -253,7 +253,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv' && a !== 'pubspec') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -271,6 +271,7 @@ function act(el) {
     case 'ipo': if (UI.confirm !== 'ipo') { UI.confirm = 'ipo'; break; } UI.confirm = ''; pubAct(pubGoPublic(pubPick()), 'ipo'); return;
     case 'pubco': UI.pubCo = +el.dataset.i; UI.confirm = ''; UI.ipo = UI.flt = UI.divp = UI.tnd = null; break;   // v0.38: pick a company in Invest → Your companies
     case 'pubgo': { const c = allCos().find(x => x.pub && x.pub.ticker === el.dataset.t); UI.investTab = 'mine'; if (c) UI.pubCo = allCos().indexOf(c); UI.flt = UI.divp = UI.tnd = null; break; }
+    case 'pubspec': { const f = +el.dataset.v, k = 'spec' + f; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = pubSpecial(f, pubPick()); if (!err) { toast(UI.specMsg, 'good', 4000); sfx('coins'); } break; }   // v0.41
     case 'pubpriv': if (UI.confirm !== 'priv') { UI.confirm = 'priv'; break; } UI.confirm = ''; pubAct(pubPrivate(pubPick()), 'ipo'); return;
     case 'pubfloat': { const c = pubPick(), [v, now] = withCo(c, () => [fltPick() / 100, 1 - ownFrac()]); if (Math.abs(v - now) < .0051) { toast('Slide it first', 'bad'); return; } if (UI.confirm !== 'float') { UI.confirm = 'float'; break; } UI.confirm = ''; pubAct(pubFloat(v, c), 'float'); return; }
     case 'pubdiv': { const c = pubPick(); pubAct(pubDividend(withCo(c, divPick) / 100, c), 'div'); return; }   // v0.18
@@ -297,6 +298,7 @@ function act(el) {
     case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
+    case 'mrule': { const c = allCos()[+el.dataset.i]; err = setMgrRule(c, el.dataset.k, el.dataset.v); mgrOf(c).rulesOpen = 1; if (!err) saveLocal(); break; }   // v0.41
     case 'mhire': { const c = allCos()[+el.dataset.i], k = +el.dataset.v, was = mgrStar(c); err = hireMgr(c, k); if (!err) { toast(`${c.company} ${was ? 'promotes its manager to' : 'hires a'} ${mgrStarTxt(k)} ${MGR_STARS[k].name}`, 'good'); sfx('upgrade'); saveLocal(); } break; }   // v0.29
     case 'mfire': { const k = 'mfire' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i]; err = fireMgr(c); if (!err) { toast(`${c.company} lets its manager go`, 'good'); saveLocal(); } break; }
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} sent to ${P ? P.company : youWhere()}`, 'good'); break; }
@@ -418,6 +420,8 @@ document.addEventListener('click', e => {
   }
   act(el);
 });
+// v0.41: the managers' fold-out remembers being open (the screen redraws under it)
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('mgrrules')) { const c = allCos()[+d.dataset.i]; if (c && !!mgrOf(c).rulesOpen !== d.open) mgrOf(c).rulesOpen = d.open ? 1 : 0; } }, true);
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.pick && el.dataset.pick.startsWith('mv.')) { const { f } = mvPick(); f[el.dataset.pick.slice(3)] = el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.28

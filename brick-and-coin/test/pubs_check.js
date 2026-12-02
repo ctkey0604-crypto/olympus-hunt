@@ -62,6 +62,18 @@ async function until(page, fn, ms = 20000) { const t = Date.now(); while (Date.n
   const after = await page.evaluate(t2 => ({ pubs: pubCos().map(c => c.company).join(), gone: !NET.listings.some(L => L.ticker === t2) }), t2);
   ok(after.pubs === 'Pia Works,Pia Mill', `after a sync the server agrees: ${after.pubs} public`);
 
+  console.log('A special dividend (v0.41)');
+  const sp = await page.evaluate(async () => {
+    const H = homeCo(), h0 = H.cash, r0 = ROOT.cash, own = ownFrac(ROOT), paid0 = ROOT.pub.paid || 0, nw0 = netWorth();
+    const e = pubSpecial(.25, ROOT), D = r0 - ROOT.cash, got = H.cash - h0, nw1 = netWorth();
+    NET.lastSync = 0; await netSync();
+    return { e, home: H.company, D, got, own, out: NET.specials[ROOT.pub.ticker] || 0, paid: (ROOT.pub.paid || 0) - paid0, nwMove: Math.abs(nw1 - nw0) / nw0, bad: pubSpecial(.25, allCos()[1]) };
+  });
+  ok(sp.e === '' && sp.home === 'Pia Two' && Math.abs(sp.got - sp.D * sp.own) < 1, `Pia Works pays a special dividend: ${Math.round(sp.own * 100)}% of $${Math.round(sp.D)} ($${Math.round(sp.got)}) goes into ${sp.home}`);
+  ok(Math.abs(sp.paid - sp.D * (1 - sp.own)) < 2 && sp.out === 0, `the shareholders’ part ($${Math.round(sp.paid)}) reaches the server at the next sync`);
+  ok(sp.nwMove < .01, `your net worth hardly moves: it was yours already (${(sp.nwMove * 100).toFixed(2)}%)`);
+  ok(/isn’t public/.test(sp.bad), 'a private company has no dividend to pay');
+
   console.log('Buying and offering with the company you’re in (v0.39)');
   const api = async (p, body, tok) => { const r = await fetch(BASE + '/api' + p, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(tok ? { Authorization: 'Bearer ' + tok } : {}) }, body: body ? JSON.stringify(body) : undefined }); return r.json(); };
   const Q = (await api('/register', { name: 'Quinn_' + tag, password: 'secret1' })).token;

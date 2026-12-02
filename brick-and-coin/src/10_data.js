@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.40';
+const VERSION = 'v0.41';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -829,6 +829,10 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.41', title: 'Managers do what you say, money from public companies', items: [
+    '<b>Tell a manager what it may do</b> (Your companies → a company → Manager → What it may do): build only what the company makes now, anything researched, or research new products too; upgrade or not; add HQ room or not; buy property or not; keep 10%, 25% or 50% of the town’s value in cash.',
+    '<b>Managers no longer replace your buildings</b> unless you say yes (a ★★★ Director used to swap out buildings it thought were weak, even when they were part of your plan). They never tear anything down.',
+    '<b>Money from a public company:</b> it can’t simply be moved to you, because part of it belongs to its shareholders. Now you can pay a <b>special dividend</b> (Invest → Your companies, 10%, 25% or 50% of its cash): your part goes straight into your home company, and the shareholders get theirs. Like moving money, it doesn’t change any level.'] },
   { v: 'v0.40', title: 'The news scrolls', items: [
     '<b>The news ticker scrolls</b> along the bottom, on phones and computers: the latest headlines from Millbrook and your own company, in a loop. It used to show one and a half, cut off with “…”.',
     'It pauses while your mouse is over it, stays still when everything fits, and stays still if your device is set to reduce motion.'] },

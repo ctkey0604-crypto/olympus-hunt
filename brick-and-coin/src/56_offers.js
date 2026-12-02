@@ -54,7 +54,13 @@ async function offerMake(t) {
   const L = offerTarget(t), e = canOffer(L); if (e) throw new Error(e);
   const q = offerQuote(L), body = L.priv ? { seller: L.owner, cid: L.cid, prem: offerPrem(), value: L.value } : { ticker: t, prem: offerPrem(), price: q.px };
   let d; try { d = await netCall('/offer', body); }
-  catch (er) { if (L.priv && er.status === 409 && er.data && er.data.value) { L.value = er.data.value; body.value = er.data.value; if (offerMoney() < offerQuote(L).amount) throw new Error('Its value went up: you don’t have enough now'); d = await netCall('/offer', body); } else throw er; }
+  catch (er) {
+    if (L.priv && er.status === 409 && er.data && er.data.value) { L.value = er.data.value; body.value = er.data.value; if (offerMoney() < offerQuote(L).amount) throw new Error('Its value went up: you don’t have enough now'); d = await netCall('/offer', body); }
+    else if (!L.priv && er.status === 409 && er.data && er.data.price > 0) {   // v0.41: the price had moved: once more at the server's (the share list here can be a little behind)
+      body.price = er.data.price; const amt = er.data.price * L.total * (1 + offerPrem()); if (offerMoney() < amt) throw new Error(`The price went up: it’s ${money(amt, false)} now, more than ${S.company} has`);
+      d = await netCall('/offer', body);
+    } else throw er;
+  }
   const amt = d.amount, P = S, put = allYours(P);
   P.cash -= amt; if (put) P.put = (P.put || 0) - amt;   // taken out to you, as when founding (it doesn't move a level); a public company's is its own buy
   offState().out = { id: d.id, ticker: L.priv ? '' : t, cid: L.cid, co: L.co, owner: L.owner, amount: amt, by: 'co', payer: coId(P), put, until: d.until };

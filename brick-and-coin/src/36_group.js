@@ -225,6 +225,20 @@ function mgrSecond() {
   m.mv = Math.min(MGR_ACTS[k], (+m.mv || 0) + MGR_ACTS[k] / MGR_EVERY);
   if (m.mv >= 1 - 1e-9) { if (mgrMove(k)) m.mv -= 1; else { m.mv = 0; m.rest = MGR_EVERY - 1; } }
 }
+/* v0.41: what a manager may do, per company (players: a Director swapped out buildings that were part of their plan). what:
+   'same' builds only products the company makes now, 'have' anything it has researched, 'new' may research more (★★ and up).
+   swap (★★★): replace buildings that drag; off unless you allow it. keep: % of the town's value it keeps back in cash. */
+const MGR_KEEP = [10, 25, 50];
+function mgrRules(c) {
+  const m = mgrOf(c), r = m.rules || (m.rules = {}), k = mgrStar(c);
+  return { what: r.what === 'same' || r.what === 'have' || (r.what === 'new' && k >= 2) ? r.what : k >= 2 ? 'new' : 'have',
+    up: r.up !== false, hq: r.hq !== false, swap: k >= 3 && r.swap === true, prop: k >= 2 && r.prop !== false, keep: MGR_KEEP.includes(r.keep) ? r.keep : 10 };
+}
+function setMgrRule(c, key, v) {
+  const r = mgrOf(c).rules || (mgrOf(c).rules = {});
+  if (key === 'what') r.what = v; else if (key === 'keep') r.keep = +v; else if (['up', 'hq', 'swap', 'prop'].includes(key)) r[key] = v === '1'; else return 'No such rule';
+  mgrOf(c).w = 0; return '';
+}
 /* ---------- hiring (v0.29) ---------- */
 function mgrCost(c, k) { const T = MGR_STARS[k]; return T ? Math.max(T.min, T.share * Math.max(0, withCo(c, townValue))) : 0; }
 function mgrPrice(c, k) { return Math.max(0, mgrCost(c, k) - mgrCost(c, mgrStar(c))); }   // promoting pays the difference
@@ -253,26 +267,27 @@ function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} 
 // one it can afford. (Spending at once filled a $100k company with bread and pasta: $6M after 3 hours, against $40M saving up.)
 function mgrGrow(k = 2) { for (let i = 0; i < MGR_ACTS[k]; i++) if (!mgrMove(k)) break; }   // v0.34: several moves a turn, while there's money
 function mgrMove(k) {   // one move; false when there's nothing to do now (or it's saving up)
-  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return false;   // what it keeps back: factories buy their materials with it
+  const m = mgrOf(S), R = mgrRules(S), free = S.cash - Math.max(2500, townValue() * R.keep / 100); if (free <= 0) return false;   // what it keeps back: factories buy their materials with it (v0.41: you pick how much)
   const plan = MGR_PLAN[k] > 0 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN[k] * Math.max(0, profitSteady()) : free;
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; } }
+  if (!hqRoom() && R.hq) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; } }
   const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0, bc = 0;
   const consider = (r, f, c) => { if (r > br) { br = r; best = f; bc = c; } };
   if (room && lot >= 0) for (const p of PIDS) {
-    if (!S.unlocked[p] && (k < 2 || !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q])))) continue;
+    if (R.what === 'same' && act.size && !act.has(p)) continue;   // v0.41: only what it makes now
+    if (!S.unlocked[p] && (R.what !== 'new' || !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q])))) continue;
     if (!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) continue;
     const res = S.unlocked[p] ? 0 : researchCost(p), c = buildCost(p) + res; if (c > reach) continue;
     const g = steadyGain(lot, p, 1); consider(g / (buildCost(p) + slot + res / 3), () => { if (res) unlock(p); build(lot, p); }, c);
   }
-  if (room) S.lots.forEach((l, i) => { const c = l && l.b !== 'hq' && l.lv < MAX_BLD_LV ? upgradeCost(l) : Infinity; if (c <= reach) consider(steadyGain(i, l.b, l.lv + 1) / (c + slot), () => upgrade(i), c); });
-  if (k >= 3 && (lot < 0 || !room)) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays
+  if (room && R.up) S.lots.forEach((l, i) => { const c = l && l.b !== 'hq' && l.lv < MAX_BLD_LV ? upgradeCost(l) : Infinity; if (c <= reach) consider(steadyGain(i, l.b, l.lv + 1) / (c + slot), () => upgrade(i), c); });
+  if (R.swap && (lot < 0 || !room)) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays (v0.41: only if you allow it)
     if (!l || l.b === 'hq') return;
-    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
+    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p) && (R.what !== 'same' || act.has(p))) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
   });
-  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; }
+  if (!room && !best && R.hq && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; }
   if (best && bc > free) { m.w = (m.w | 0) + 1; return false; }   // it waits for the better buy
   if (best) { best(); STEADY_MEMO = null; m.w = 0; return true; }
-  if (k < 2) return false;
+  if (k < 2 || !R.prop) return false;
   // v0.24: a town with nothing left worth building puts its spare cash into property (rent), best return first
   let pk = -1, pr = 0, reno = false;
   for (let k = 0; k < S.props.length; k++) {

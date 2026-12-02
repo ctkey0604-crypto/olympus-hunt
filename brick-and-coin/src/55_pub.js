@@ -197,8 +197,10 @@ function pubTake(d) {
     for (const t of ts) {
       const L = pubListing(t), p = L ? pubPrice(L) : 0, want = srv[t] ? srv[t].q : 0, have = holdTotal(t);
       if (!(want > 0)) { for (const c of allCos()) if (c.pubHold) delete c.pubHold[t]; continue; }
-      if (have > want + 1e-6) { const k = want / have; for (const c of allCos()) { const h = holdOf(c, t); if (h) { h.q *= k; h.cost *= k; } } }
-      else if (want > have + 1e-6) { H.pubHold = H.pubHold || {}; const h = H.pubHold[t] || (H.pubHold[t] = { q: 0, cost: 0, p }); let c0 = 0; for (const c of allCos()) { const g = holdOf(c, t); if (g) c0 += g.cost; } h.q += want - have; h.cost += Math.max(0, srv[t].cost - c0); }
+      const tol = Math.max(.01, want * 1e-6);   // the server rounds to 4 decimals: no reshuffle for that
+      if (have > want + tol) { const k = want / have; for (const c of allCos()) { const h = holdOf(c, t); if (h) { h.q *= k; h.cost *= k; } } }
+      else if (want > have + tol) { const T = allCos().filter(c => holdOf(c, t)).sort((a, b) => b.pubHold[t].q - a.pubHold[t].q)[0] || H;   // to whichever holds most (none: the first)
+        T.pubHold = T.pubHold || {}; const h = T.pubHold[t] || (T.pubHold[t] = { q: 0, cost: 0, p }); let c0 = 0; for (const c of allCos()) { const g = holdOf(c, t); if (g) c0 += g.cost; } h.q += want - have; h.cost += Math.max(0, srv[t].cost - c0); }
       for (const c of allCos()) { const h = holdOf(c, t); if (h && p) h.p = p; else if (c.pubHold && c.pubHold[t] && !(c.pubHold[t].q > 0)) delete c.pubHold[t]; }
     }
   }
@@ -316,6 +318,27 @@ async function pubPrivate(c = S) {
     pushNews(`${S.company} goes private: ${qty(d.shares)} ${t} shares bought back for ${money(d.cost, false)}`, 'up');
     saveLocal(); netSaveNow();
     return `${S.company} is private again: ${money(d.cost, false)} paid for every share outside`;
+  });
+}
+// v0.41: a special dividend: a one-off payout from a public company's cash. Its money can't simply be sent to you, because part
+// of it is its shareholders'; a dividend pays everyone their part at once. Yours goes to your home company (or, for a public
+// company another one owns, to its owner); the shareholders' goes with the next sync. Like moving money, it changes no level.
+const SPECIAL_PICKS = [.1, .25, .5];
+function specialQuote(f) { const D = Math.max(0, S.cash) * f, out = 1 - ownFrac(); return { D, outside: D * out, mine: D * (1 - out) }; }
+function pubSpecial(f, c = S) {
+  if (!NET.token) return 'Log in first (Menu → Online): dividends go through the server';
+  return withCo(c, () => {
+    if (!S.pub) return `${S.company} isn’t public`;
+    if (!SPECIAL_PICKS.includes(f)) return 'Pick how much';
+    const q = specialQuote(f); if (q.D < 1) return `${S.company} has no cash to pay out`;
+    const P = parentOf(S), t = S.pub.ticker;
+    S.cash -= q.D; S.put = (S.put || 0) - q.D; S.pub.paid = (S.pub.paid || 0) + q.outside;
+    NET.specials[t] = (NET.specials[t] || 0) + q.outside;
+    if (P) { P.cash += q.mine; P.put = (P.put || 0) + q.mine; } const H = P ? null : toYou(q.mine);
+    pushNews(`${S.company} pays a special dividend of ${money(q.D, false)}: ${money(q.mine, false)} of it is yours`, 'up');
+    NET.lastSync = 0; saveLocal();
+    UI.specMsg = `${money(q.mine, false)} went into ${P ? P.company : H ? H.company : 'your own money'}; shareholders get ${money(q.outside, false)}`;
+    return '';
   });
 }
 // v0.18: the dividend, and offers to buy shares from the players who hold them
@@ -529,7 +552,7 @@ function pubOneView() {
   const L = pubMineL(), out = 1 - ownFrac(), t = S.pub.ticker, held = L.held || 0, now = nowMs(), rq = reclaimQuote(), lk = !!S.pub.locked;   // v0.33
   const wait = (S.pub.issuet || 0) + ISSUE_WAIT - now, dwait = (S.pub.divt || 0) + DIV_WAIT - now, offer = S.pub.tn > 0 && S.pub.tt > now, twait = (S.pub.tt || 0) - now, o = UI.tnd || (UI.tnd = { p: 10, q: 100 });
   const pq = privateQuote(), P = parentOf(S);
-  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, html: `
+  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${cashBand(S.cash)}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, html: `
     <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(S.company)}</h2><span class="muted">public as <b>${t}</b> since ${new Date(S.pub.listed).toLocaleDateString()}</span></div>
       <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="mypx"></b><br><span class="muted" style="font-size:12px">a share</span></div></div>
     <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Market value', '', 'mycap')}${pubStat('Market vs company', '', 'myprem')}${pubStat('Profit trend', '', 'mytrend')}
@@ -547,6 +570,9 @@ function pubOneView() {
       ${slide('divp', 'Pay out', 'divv', 0, DIV_MAX * 100, 5, divPick())}
       <label class="check"><input type="checkbox" data-act="takediv" ${S.takeDiv ? 'checked' : ''}> Take my own part too (${Math.round(divRate(S.pub) * (1 - out) * 1000) / 10}% of profit), into ${esc(P ? P.company : youWhere())}${S.takeDiv ? '' : '. Off: it stays in the company'}</label>
       <div class="trade"><button class="btn ghost small" type="button" data-act="pubdiv" ${dwait > 0 ? `data-cost="0" data-block="You can change it again in ${leftMin(dwait)}"` : ''}>Set the dividend</button></div></section>
+    <section class="card"><h3>Send money to ${esc(P ? P.company : youWhere())}</h3><p class="muted" style="font-size:13px">A public company’s money is partly its shareholders’ (${Math.round(out * 1000) / 10}% of ${esc(S.company)} is theirs), so it can’t simply be moved to you. A <b>special dividend</b> pays everyone their part at once: yours (${Math.round((1 - out) * 1000) / 10}%) goes into ${esc(P ? P.company : youWhere())}, the rest to the shareholders. The share price drops by what’s paid out, so nobody loses.</p>
+      <div class="trade"><span class="lab">Pay out</span>${SPECIAL_PICKS.map(f => { const q = specialQuote(f), k = 'spec' + f; return `<button class="btn ${conf === k ? 'danger' : 'ghost'} small" type="button" data-act="pubspec" data-v="${f}" ${q.D < 1 ? 'data-cost="0" data-block="No cash to pay out"' : ''}>${conf === k ? `Tap again: you get ${money(q.mine, false)}` : `${Math.round(f * 100)}% of its cash`}</button>`; }).join('')}</div>
+      <p class="muted" style="font-size:12px">${esc(S.company)} has <b data-live="cash"></b>. It doesn’t change its level progress, like moving money.</p></section>
     ${offer ? `<section class="card"><h3>Your offer to players</h3><p style="font-size:13px"><b class="gold">${money(S.pub.tp)}</b> a share. <span class="muted" data-live="tleft:mine"></span></p><p class="muted" style="font-size:12px">What isn’t used comes back to you when it ends.</p>
       <div class="trade"><button class="btn ${conf === 'tend' ? 'danger' : 'ghost'} small" type="button" data-act="pubtend">${conf === 'tend' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`
     : held > 1e-3 ? `<section class="card"><h3>Buy shares from players</h3><p class="muted" style="font-size:13px">Offer the players who hold ${t} a price for a day. Shares you buy are cancelled, so you own more. You pay for all of it up front, and what isn’t used comes back.</p>

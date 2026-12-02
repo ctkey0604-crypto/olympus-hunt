@@ -1,5 +1,17 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.41 (2 Dec, the owner: "why can't public companies send money to your main one", and players complained managers
+"changing certain builds when it wasn't their current strategy"):**
+- Manager rules per company (`mgrRules`, `setMgrRule`, `c.mgr.rules`, act `mrule`; the "What it may do" fold-out in
+  `mgrRulesHTML`): builds 'same' (only products it makes now) / 'have' (anything researched) / 'new' (researches, ★★+);
+  upgrades, HQ room, property (★★+) yes/no; replace weak buildings (★★★) **off by default** (it was always on for a
+  Director); keeps 10/25/50% of town value in cash (`MGR_KEEP`). `mgrMove` follows them. Never tears anything down.
+- Public company → you: a **special dividend** (`pubSpecial`, 10/25/50% of its cash, Invest → Your companies). Your part goes
+  to the home company (or a sub's owner) as `put`; the shareholders' part goes in the next sync as `pubs[].special` (server
+  adds it to `div`, capped at the company's value, counted even when the sync comes too soon). Value-neutral.
+- Offers for a listed company retry once at the server's price on "The price moved" (`offerMake`).
+- Checks: managers_check (rules), pubs_check (special dividend), online_check funded through the company you're in.
+
 **Done in v0.40 (2 Dec, the owner: "make sure the news scrolls properly on both phones and web"):** the ticker (`renderTicker`
 in `50_ui.js`) shows all the latest headlines in a CSS loop (`.tk-track` with two copies of `.tk-run`, moved by -50%,
 `--tk-dur` from the width at 40 px/s, `fitTicker()` on resize and font load). Rebuilt only when the news changes (`TICK.key`),

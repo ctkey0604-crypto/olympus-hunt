@@ -49,7 +49,21 @@ function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? `Send pro
 function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || (!c.pub && c !== homeCo())); }   // a public company pays dividends instead; your home company is where it would send to
 function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
-  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${esc(P ? P.company : youWhere())}` : MGR_SAYS[mgrStar(c)];
+  if (o === 'home' && !c.pub && c !== homeCo()) return `keeps enough to run on and sends the rest to ${esc(P ? P.company : youWhere())}`;
+  const R = mgrRules(c), k = mgrStar(c), does = [R.up && 'upgrades its buildings', R.what === 'same' ? 'builds only what it makes now' : R.what === 'have' ? 'builds what it has researched' : 'builds and researches new products',
+    R.hq && 'adds HQ room', R.swap && 'swaps out buildings that drag', R.prop && 'buys property when there’s nothing left to build'].filter(Boolean);
+  return `${does.slice(0, -1).join(', ')}${does.length > 1 ? ' and ' : ''}${does[does.length - 1]}${k >= 3 ? ', saving up for the best buys' : ''}, keeping ${R.keep}% of the town’s value in cash${R.swap ? '' : '. It never replaces a building'}`;
+}
+// v0.41: what you let it do (players: it swapped out buildings that were part of their plan)
+function mgrRulesHTML(c, i) {
+  const R = mgrRules(c), k = mgrStar(c), b = (key, v, txt, on, lock) => `<button type="button" data-act="mrule" data-i="${i}" data-k="${key}" data-v="${v}" aria-pressed="${on}" ${lock ? `data-cost="0" data-block="${esc(lock)}"` : ''}>${txt}</button>`;
+  const tog = (key, txt, lock) => `<div class="pickrow"><span class="lab">${txt}</span><div class="seg" role="group" aria-label="${txt}">${b(key, '1', 'Yes', !lock && R[key], lock)}${b(key, '0', 'No', !lock && !R[key], lock)}</div></div>`;
+  const need = n => k < n ? `A ${mgrStarTxt(n)} ${MGR_STARS[n].name} can do this` : '';
+  return `<details class="mgrrules" data-i="${i}"${mgrOf(c).rulesOpen ? ' open' : ''}><summary class="muted" style="font-size:12px;cursor:pointer">What it may do</summary>
+    <div class="pickrow"><span class="lab">Builds</span><div class="seg wrap" role="group" aria-label="What it builds">${b('what', 'same', 'Only what it makes now', R.what === 'same')}${b('what', 'have', 'Anything researched', R.what === 'have')}${b('what', 'new', 'Researches new ones too', R.what === 'new', need(2))}</div></div>
+    ${tog('up', 'Upgrades buildings')}${tog('hq', 'Adds HQ room')}${tog('swap', 'Replaces weak buildings', need(3))}${tog('prop', 'Buys property', need(2))}
+    <div class="pickrow"><span class="lab">Keeps in cash</span><div class="seg" role="group" aria-label="Keeps in cash">${MGR_KEEP.map(v => b('keep', v, v + '% of its value', R.keep === v)).join('')}</div></div>
+    <p class="muted" style="font-size:12px">It never tears anything down, and it only replaces a building if you say yes above.</p></details>`;
 }
 const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already makes',
   'upgrades, builds and researches new products; with nothing left to build, it buys property',
@@ -126,7 +140,8 @@ function mgrPart(c, i, conf) {
   return `<h4>Manager</h4>
     <div class="mgrrow"><div class="nm"><b>${stars(k)} ${T.name}</b><span>${N ? `A ${N.name} ${N.does.charAt(0).toLowerCase() + N.does.slice(1)}` : 'The best manager there is'}</span></div></div>
     <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o || (o === 'grow' && !(m.order === 'home' && !c.pub))}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">While you’re in another company, it runs it at <b>${Math.round(MGR_SPEED[k] * 100)}%</b> speed and ${mgrSays(c)}, for ${MGR_PAY[k] * 100}% of the profit (paid so far: ${money(m.paid || 0, false)}).${me ? ' While you’re here, you run it yourself at full speed, and pay it nothing.' : ''}</p>
+    <p class="muted" style="font-size:12px">While you’re in another company, it runs it at <b>${Math.round(MGR_SPEED[k] * 100)}%</b> speed and ${mgrSays(c)}; for ${MGR_PAY[k] * 100}% of the profit (paid so far: ${money(m.paid || 0, false)}).${me ? ' While you’re here, you run it yourself at full speed, and pay it nothing.' : ''}</p>
+    ${m.order === 'home' && !c.pub && c !== homeCo() ? '' : mgrRulesHTML(c, i)}
     <div class="mgrbtns">${N ? buy(k + 1, `Promote to ${mgrStarTxt(k + 1)} ${N.name} · `, 'gold') : ''}<button class="btn ${sure ? 'danger' : 'ghost'} small" type="button" data-act="mfire" data-i="${i}">${sure ? 'Tap again: let them go (no refund)' : 'Let go'}</button></div>`;
 }
 

@@ -273,7 +273,8 @@ async function sync(req, env, user) {
   for (const L of owns) {
     const e = many ? b.pubs.find(x => x && x.ticker === L.ticker) : L.ticker === row.ticker ? b : null;
     if (e) {
-      const out = L.total - L.own, div = counts ? Math.min(Math.max(0, +e.div || 0), Math.max(0, num(e.profit)) * 5 + 1) : 0;
+      // v0.41: plus a special dividend (a one-off payout from its cash, at most what it's worth), counted however soon the sync
+      const out = L.total - L.own, div = (counts ? Math.min(Math.max(0, +e.div || 0), Math.max(0, num(e.profit)) * 5 + 1) : 0) + (many ? Math.min(Math.max(0, +e.special || 0), Math.max(0, num(e.book))) : 0);
       // v0.33: money players paid for new shares goes to the company now (it's in the value at once: the game's figure doesn't have it yet)
       const inf = b.inflow === true && L.inflow > 0 ? L.inflow : 0;   // only to a game that knows to collect it (one from before keeps it waiting)
       q.push(env.DB.prepare('UPDATE listings SET book = ?, profit = ?, growth = ?, company = ?, dps = dps + ?, paid = paid + ?, inflow = MAX(0, inflow - ?) WHERE ticker = ?')
