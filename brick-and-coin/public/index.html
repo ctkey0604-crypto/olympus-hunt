@@ -178,8 +178,17 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 #side{width:350px;flex:none;overflow-y:auto;background:var(--glaze-2);box-shadow:-2px 0 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
 #bottom{background:var(--glaze-2);box-shadow:0 -2px 0 var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:5}
 #ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap;overflow:hidden}
-#ticker .tk-new{overflow:hidden;text-overflow:ellipsis}
-#ticker .tk-old{color:var(--bone-mute);overflow:hidden;text-overflow:ellipsis}
+/* v0.40: the news scrolls: the latest headlines in a loop (two copies side by side, moved by half), still when they all fit */
+#ticker .tk-track{display:flex;width:max-content;will-change:transform}
+#ticker .tk-run{display:inline-flex;align-items:center;gap:10px;padding-right:56px;flex:none}
+#ticker .tk-item{display:inline-flex;align-items:center;gap:6px}
+#ticker .tk-item.old .tk-txt{color:var(--bone-dim)}
+#ticker .tk-sep{color:var(--bone-mute)}
+#ticker .tk-track.go{animation:tkroll var(--tk-dur,30s) linear infinite}
+#ticker:hover .tk-track.go{animation-play-state:paused}
+#ticker.rolling{-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent);mask-image:linear-gradient(90deg,transparent,#000 14px,#000 calc(100% - 22px),transparent)}
+@keyframes tkroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){#ticker .tk-track.go{animation:none}}
 #nav{display:flex;flex-wrap:wrap;gap:8px}
 #nav .btn img{margin:-6px 0}
 #nav .btn{position:relative}#nav .btn.dim{opacity:.55}#nav .badge{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--pink);color:#fff;font:700 11px/18px var(--font-ui);font-style:normal;text-align:center;box-shadow:0 0 0 2px #000}
@@ -683,7 +692,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.39';
+const VERSION = 'v0.40';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1508,6 +1517,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.40', title: 'The news scrolls', items: [
+    '<b>The news ticker scrolls</b> along the bottom, on phones and computers: the latest headlines from Millbrook and your own company, in a loop. It used to show one and a half, cut off with “…”.',
+    'It pauses while your mouse is over it, stays still when everything fits, and stays still if your device is set to reduce motion.'] },
   { v: 'v0.39', title: 'Your company pays', items: [
     '<b>Buying a player’s shares</b> (Invest → Players) is paid with the cash of the company you’re in, and that company owns the shares: their dividends go to it, it sells them, and they count in its value. Shares you already had stay with your first company.',
     '<b>An offer for a whole company</b> is paid by the company you’re in. If that one is public (or a public company owns it), its public company owns what it buys; otherwise it’s all yours. If the offer ends, the money goes back to the company that paid.',
@@ -5319,8 +5331,26 @@ function renderTicker() {   // the world's headlines and the company's own news,
   const n = worldNews(3).concat(S.news.slice(0, 3).map(x => ({ text: x.text, kind: x.kind, wt: x.wt == null ? -1e12 : x.wt }))).sort((a, b) => b.wt - a.wt);
   if (!n.length) return;
   const chip = k => k === 'up' ? '<span class="chip olive">UP</span>' : k === 'down' ? '<span class="chip red">DOWN</span>' : k === 'you' ? '<span class="chip gold">YOU</span>' : '<span class="chip blue">NEWS</span>';
-  $('#ticker').innerHTML = `${chip(n[0].kind)}<span class="tk-new">${esc(n[0].text)}</span>${n[1] ? `<span class="tk-old">· ${esc(n[1].text)}</span>` : ''}`;
+  // v0.40: all of them, scrolling (it used to show the newest and one more, cut off with "…"). Rebuilt only when they change,
+  // so the scroll doesn't jump back every time something else redraws.
+  const box = $('#ticker'), key = n.map(x => x.kind + x.text).join('|');
+  if (key === TICK.key && box.querySelector('.tk-run')) return; TICK.key = key;
+  box.innerHTML = `<div class="tk-track"><span class="tk-run">${n.map((x, i) => `<span class="tk-item${i ? ' old' : ''}">${chip(x.kind)}<span class="tk-txt">${esc(x.text)}</span></span>`).join('<span class="tk-sep">·</span>')}</span></div>`;
+  fitTicker();
 }
+// scroll only if it doesn't fit: a second copy follows the first, and the pair moves left by one copy's width, at a reading pace
+const TICK = { key: '', w: 0, room: 0, speed: 40 };   // speed: pixels a second
+function fitTicker() {
+  const box = $('#ticker'), tr = box && box.querySelector('.tk-track'), run = tr && tr.querySelector('.tk-run'); if (!run) return;
+  const w = run.offsetWidth, room = box.clientWidth; if (!room) return;   // hidden: done again when it shows
+  if (w === TICK.w && room === TICK.room && tr.dataset.done) return; TICK.w = w; TICK.room = room; tr.dataset.done = 1;
+  tr.querySelectorAll('.tk-run.dup').forEach(e => e.remove()); tr.classList.remove('go'); box.classList.remove('rolling');
+  if (w <= room) return; box.classList.add('rolling');   // soft edges while it moves
+  const d = run.cloneNode(true); d.classList.add('dup'); d.setAttribute('aria-hidden', 'true'); tr.appendChild(d);
+  tr.style.setProperty('--tk-dur', Math.max(10, w / TICK.speed).toFixed(1) + 's'); void tr.offsetWidth; tr.classList.add('go');
+}
+addEventListener('resize', () => { clearTimeout(TICK.t); TICK.t = setTimeout(fitTicker, 150); });
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { TICK.w = 0; fitTicker(); });
 // v0.31: a screen that isn't open yet, or has nothing in it yet: a picture, what it's for, and (for a level) how far off it is
 function lockCard(icon, title, text, lv) {
   const L = lv && LEVELS[lv], v = L ? Math.min(1, Math.max(0, levelValue() / L.nw)) : 0;
@@ -7394,7 +7424,7 @@ function afterSwitch() {
   for (const k in popAcc) delete popAcc[k]; POPS.length = 0; document.querySelectorAll('#overlay .pop').forEach(e => e.remove());
   setSheet(false); afterLoad(); updateCoach(); const p = lotXY(HQ_LOT); centerOn(TX + p.x + LOT / 2, TY + p.y + LOT / 2, false);
 }
-function afterLoad() { UI.sideSig = ''; UI.modalSig = ''; drawBackground(S.level); renderTicker(); renderZoneLabels(); updateTop(); renderSide(true); renderGoalPill(); }
+function afterLoad() { UI.sideSig = ''; UI.modalSig = ''; drawBackground(S.level); TICK.key = ''; renderTicker(); renderZoneLabels(); updateTop(); renderSide(true); renderGoalPill(); }
 function begin(loaded) {
   mainCo().settings = AUD.set;   // sound settings belong to the device (SOUND_KEY); the save keeps a copy for older versions
   clearInterval(titleTimer);
