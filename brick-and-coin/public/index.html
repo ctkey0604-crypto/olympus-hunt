@@ -93,6 +93,7 @@ p{margin:0}
 .cogrid{display:flex;flex-direction:column;gap:12px}.howto+.cogrid{margin-top:14px}.coside{display:flex;flex-direction:column;min-width:0}.comain{min-width:0}.coside>.colist{margin-bottom:12px}
 @media (min-width:760px){.cogrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.coside>.colist:last-child{margin-bottom:0}}   /* v0.31: list beside the one picked */
 .pickrow{display:flex;align-items:center;gap:8px;min-width:0}.pickrow>.lab{flex:none;width:42px;font-size:12px;color:var(--bone-dim)}.pickrow .seg{flex:1;min-width:0}
+.mgrrules{display:flex;flex-direction:column;gap:6px}.mgrrules>summary{margin-bottom:2px}.mgrrules .pickrow{flex-wrap:wrap;row-gap:4px}.mgrrules .pickrow>.lab{width:150px;white-space:nowrap}.mgrrules .pickrow .seg{flex:1 1 220px}   /* v0.41 */
 .chips button{display:inline-flex;align-items:center;gap:4px}
 .corow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;border:0;border-radius:var(--rad);padding:8px 10px;background:var(--glaze-2);color:var(--bone);cursor:pointer;box-shadow:inset 0 0 0 2px var(--line)}
 .corow2:hover{box-shadow:inset 0 0 0 2px var(--bone-mute)}.corow2.sel{box-shadow:inset 0 0 0 2px var(--gold);background:var(--glaze-3)}
@@ -692,7 +693,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.40';
+const VERSION = 'v0.41';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1517,6 +1518,10 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.41', title: 'Managers do what you say, money from public companies', items: [
+    '<b>Tell a manager what it may do</b> (Your companies → a company → Manager → What it may do): build only what the company makes now, anything researched, or research new products too; upgrade or not; add HQ room or not; buy property or not; keep 10%, 25% or 50% of the town’s value in cash.',
+    '<b>Managers no longer replace your buildings</b> unless you say yes (a ★★★ Director used to swap out buildings it thought were weak, even when they were part of your plan). They never tear anything down.',
+    '<b>Money from a public company:</b> it can’t simply be moved to you, because part of it belongs to its shareholders. Now you can pay a <b>special dividend</b> (Invest → Your companies, 10%, 25% or 50% of its cash): your part goes straight into your home company, and the shareholders get theirs. Like moving money, it doesn’t change any level.'] },
   { v: 'v0.40', title: 'The news scrolls', items: [
     '<b>The news ticker scrolls</b> along the bottom, on phones and computers: the latest headlines from Millbrook and your own company, in a loop. It used to show one and a half, cut off with “…”.',
     'It pauses while your mouse is over it, stays still when everything fits, and stays still if your device is set to reduce motion.'] },
@@ -3951,6 +3956,20 @@ function mgrSecond() {
   m.mv = Math.min(MGR_ACTS[k], (+m.mv || 0) + MGR_ACTS[k] / MGR_EVERY);
   if (m.mv >= 1 - 1e-9) { if (mgrMove(k)) m.mv -= 1; else { m.mv = 0; m.rest = MGR_EVERY - 1; } }
 }
+/* v0.41: what a manager may do, per company (players: a Director swapped out buildings that were part of their plan). what:
+   'same' builds only products the company makes now, 'have' anything it has researched, 'new' may research more (★★ and up).
+   swap (★★★): replace buildings that drag; off unless you allow it. keep: % of the town's value it keeps back in cash. */
+const MGR_KEEP = [10, 25, 50];
+function mgrRules(c) {
+  const m = mgrOf(c), r = m.rules || (m.rules = {}), k = mgrStar(c);
+  return { what: r.what === 'same' || r.what === 'have' || (r.what === 'new' && k >= 2) ? r.what : k >= 2 ? 'new' : 'have',
+    up: r.up !== false, hq: r.hq !== false, swap: k >= 3 && r.swap === true, prop: k >= 2 && r.prop !== false, keep: MGR_KEEP.includes(r.keep) ? r.keep : 10 };
+}
+function setMgrRule(c, key, v) {
+  const r = mgrOf(c).rules || (mgrOf(c).rules = {});
+  if (key === 'what') r.what = v; else if (key === 'keep') r.keep = +v; else if (['up', 'hq', 'swap', 'prop'].includes(key)) r[key] = v === '1'; else return 'No such rule';
+  mgrOf(c).w = 0; return '';
+}
 /* ---------- hiring (v0.29) ---------- */
 function mgrCost(c, k) { const T = MGR_STARS[k]; return T ? Math.max(T.min, T.share * Math.max(0, withCo(c, townValue))) : 0; }
 function mgrPrice(c, k) { return Math.max(0, mgrCost(c, k) - mgrCost(c, mgrStar(c))); }   // promoting pays the difference
@@ -3979,26 +3998,27 @@ function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} 
 // one it can afford. (Spending at once filled a $100k company with bread and pasta: $6M after 3 hours, against $40M saving up.)
 function mgrGrow(k = 2) { for (let i = 0; i < MGR_ACTS[k]; i++) if (!mgrMove(k)) break; }   // v0.34: several moves a turn, while there's money
 function mgrMove(k) {   // one move; false when there's nothing to do now (or it's saving up)
-  const m = mgrOf(S), free = S.cash - Math.max(2500, townValue() * .1); if (free <= 0) return false;   // what it keeps back: factories buy their materials with it
+  const m = mgrOf(S), R = mgrRules(S), free = S.cash - Math.max(2500, townValue() * R.keep / 100); if (free <= 0) return false;   // what it keeps back: factories buy their materials with it (v0.41: you pick how much)
   const plan = MGR_PLAN[k] > 0 && (m.w | 0) < MGR_WAIT, reach = plan ? free + MGR_PLAN[k] * Math.max(0, profitSteady()) : free;
-  if (!hqRoom()) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; } }
+  if (!hqRoom() && R.hq) { if (S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; } }
   const act = activeProducts(), slot = slotPrice(), room = hqRoom(), lot = freeLot(); let best = null, br = 0, bc = 0;
   const consider = (r, f, c) => { if (r > br) { br = r; best = f; bc = c; } };
   if (room && lot >= 0) for (const p of PIDS) {
-    if (!S.unlocked[p] && (k < 2 || !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q])))) continue;
+    if (R.what === 'same' && act.size && !act.has(p)) continue;   // v0.41: only what it makes now
+    if (!S.unlocked[p] && (R.what !== 'new' || !(PRODUCTS[p].ring <= S.level && Object.keys(PRODUCTS[p].rec).some(q => S.unlocked[q])))) continue;
     if (!act.has(p) && act.size >= MAX_ACTIVE_PRODUCTS) continue;
     const res = S.unlocked[p] ? 0 : researchCost(p), c = buildCost(p) + res; if (c > reach) continue;
     const g = steadyGain(lot, p, 1); consider(g / (buildCost(p) + slot + res / 3), () => { if (res) unlock(p); build(lot, p); }, c);
   }
-  if (room) S.lots.forEach((l, i) => { const c = l && l.b !== 'hq' && l.lv < MAX_BLD_LV ? upgradeCost(l) : Infinity; if (c <= reach) consider(steadyGain(i, l.b, l.lv + 1) / (c + slot), () => upgrade(i), c); });
-  if (k >= 3 && (lot < 0 || !room)) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays
+  if (room && R.up) S.lots.forEach((l, i) => { const c = l && l.b !== 'hq' && l.lv < MAX_BLD_LV ? upgradeCost(l) : Infinity; if (c <= reach) consider(steadyGain(i, l.b, l.lv + 1) / (c + slot), () => upgrade(i), c); });
+  if (R.swap && (lot < 0 || !room)) S.lots.forEach((l, i) => {   // a full town: swap what drags for what pays (v0.41: only if you allow it)
     if (!l || l.b === 'hq') return;
-    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p)) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
+    for (const p of PIDS) if (S.unlocked[p] && p !== l.b && !canReplace(i, p) && (R.what !== 'same' || act.has(p))) { const c = replaceCost(i, p); if (c <= reach) consider(steadyGain(i, p, 1) / (Math.max(c, buildCost(p) * .25) + slot), () => replaceBld(i, p), c); }
   });
-  if (!room && !best && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; }
+  if (!room && !best && R.hq && S.hqLv < HQ_COST.length && free >= hqQuote(1).cost) { upgradeHQ(1); m.w = 0; return true; }
   if (best && bc > free) { m.w = (m.w | 0) + 1; return false; }   // it waits for the better buy
   if (best) { best(); STEADY_MEMO = null; m.w = 0; return true; }
-  if (k < 2) return false;
+  if (k < 2 || !R.prop) return false;
   // v0.24: a town with nothing left worth building puts its spare cash into property (rent), best return first
   let pk = -1, pr = 0, reno = false;
   for (let k = 0; k < S.props.length; k++) {
@@ -4031,7 +4051,7 @@ const NET_API = /^https?:$/.test(location.protocol) ? '/api' : '';   // a page o
 const SYNC_EVERY = 60, SAVE_EVERY = 180, GUEST_EVERY = 120;            // seconds
 const NET = { name: null, token: null, crowd: {}, crowdWT: 0, online: 0, players: 0, board: [], flow: {},
   lastSync: 0, lastSave: 0, busy: false, down: 0, cloud: undefined, said: {},
-  listings: [], div: 0, divs: {},   // v0.08: the public companies, and dividends this company has paid since the last sync
+  listings: [], div: 0, divs: {}, specials: {},   // v0.08: the public companies, and dividends this company has paid since the last sync
   away: 0, tab: (Math.random().toString(36).slice(2, 12) + '00000000').slice(0, 10), base: undefined, cloudAt: undefined, clash: null };   // v0.34
 let CROWD_OFF = false;   // true while working out time away (plain prices)
 
@@ -4122,14 +4142,14 @@ function netClearSave() { if (NET.token) netCall('/save', { clear: true }).catch
 async function netSync(withSave) {
   if (!NET.token || NET.busy || !S || NET.clash) return;
   NET.busy = true; const t0 = Date.now();
-  const flow = NET.flow, divs = NET.divs; NET.flow = {}; NET.divs = {};
+  const flow = NET.flow, divs = NET.divs, specials = NET.specials; NET.flow = {}; NET.divs = {}; NET.specials = {};
   const body = { ...netBody(), flow, inflow: true, debit: true, list: netList() };
-  for (const e of body.pubs) e.div = divs[e.ticker] || 0;   // v0.38: what each paid since the last sync
+  for (const e of body.pubs) { e.div = divs[e.ticker] || 0; if (specials[e.ticker] > 0) e.special = specials[e.ticker]; }   // v0.38: what each paid since the last sync (v0.41: and special dividends)
   body.div = listedCo() ? divs[listedCo().pub.ticker] || 0 : 0;   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
   try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {
-    if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } for (const t in divs) NET.divs[t] = (NET.divs[t] || 0) + divs[t]; }   // goes in the next report
+    if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } for (const t in divs) NET.divs[t] = (NET.divs[t] || 0) + divs[t]; for (const t in specials) NET.specials[t] = (NET.specials[t] || 0) + specials[t]; }   // goes in the next report
     if (e.status === 409 && e.data && e.data.clash) { NET.busy = false; netClashed(e.data.clash); return; }
     NET.down++;
   }
@@ -5402,7 +5422,7 @@ const HELP = [
   { art: () => bigArt(buildingPreview('hq', 3)), t: 'Several companies', p: [
     'At <b>Level 3</b> you can found a second company, at Level 5 a third, Level 6 a fourth and Level 8 a fifth: tap the <b>▾ at the top left</b>. Each has its own town, HQ and products. Give it enough and it can <b>start at Level 2 or 3</b>.',
     'Tap a name on the map (or press <b>1</b> to <b>5</b>) to switch. The one you’re in runs at <b>full speed</b>; the others as fast as their <b>manager</b>: half speed with none, 70% with a ★, 85% with a ★★, full speed with a ★★★. The <b>leaderboard</b> counts them all: your part of each.',
-    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. Money that comes to you (a company sold or closed, profit sent home, your own dividends) goes into your <b>home company</b>: your first one that’s all yours. <b>Move money</b> from one company to another; money moved in doesn’t count toward a company’s levels.',
+    'For one you’re not in, <b>hire a manager</b> to <b>grow it</b> or <b>send profit home</b>. You hire one from that company’s cash: a <b>★ Assistant</b> builds what it already makes, a <b>★★ Manager</b> also researches new products, a <b>★★★ Director</b> also saves up for the best buys (one Director at a time). Each makes several moves at once when it has money to spend. Under <b>What it may do</b> you choose what it builds, whether it upgrades, adds HQ room, buys property or (★★★) replaces weak buildings, and how much cash it keeps. It never replaces a building unless you say yes. While it runs the company it takes a <b>salary</b> of 5%, 10% or 20% of the profit. Without one, it runs at half speed, as you left it. Money that comes to you (a company sold or closed, profit sent home, your own dividends) goes into your <b>home company</b>: your first one that’s all yours. <b>Move money</b> from one company to another; money moved in doesn’t count toward a company’s levels.',
     'A <b>public</b> company can found one with <b>its own money</b>, and owns it: your part is the same as your part of that company.',
     'The <b>Business shop</b> (Your companies → Shop) sells upgrades: a sales team, a bulk buyer, a maintenance crew and automation, three levels each. Each company pays for its own; <b>All companies</b> buys the next level everywhere at once.'] },
   { art: () => bigArt(buildingPreview('sofa', 4)), t: 'Working together', p: [
@@ -5418,7 +5438,7 @@ const HELP = [
     '<b>Landmarks</b> rise north of town from Level 4. Tap one: each of its three stages takes cash and goods your own buildings made, and helps all your companies.',
     'From <b>Level 7</b> the Bank lends against your company, at 3% an hour.'] },
   { art: () => icoArt('house'), t: 'Going public', p: [
-    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your companies): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>. <b>Any</b> of your companies can go public, including one another company owns: the first at Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). <b>Go private</b> buys every share back at today’s price plus 10%.',
+    'At Level 3, worth $100,000, your company can <b>go public</b> (Invest → Your companies): sell <b>5% to 49%</b> of it to investors in new shares. The money goes into the company, <b>all at once</b>. <b>Any</b> of your companies can go public, including one another company owns: the first at Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). <b>Go private</b> buys every share back at today’s price plus 10%. A public company’s money can’t simply be moved to you (part of it is its shareholders’): pay a <b>special dividend</b> and your part goes into your home company.',
     '<b>Investors set the price</b>: 10% under what it’s worth, and the bank keeps 5%. You pick the <b>ticker</b> and the <b>dividend</b>: how much of the profit you pay out.',
     'What you sold belongs to the shareholders, with their share of the profit. You keep more than half, so you always run it. The leaderboard counts <b>your part</b>, and investors’ money doesn’t count toward the next level.',
     'Players buy <b>new shares</b> from your company too, and their money comes into it, while you keep 51%. Sold more than 49% before the rules changed? <b>Take back control</b> in Invest → Your companies: buy investors’ shares back at what they paid, up to 51%, once. After that the company sells no new shares.'] },
@@ -5782,8 +5802,10 @@ function pubTake(d) {
     for (const t of ts) {
       const L = pubListing(t), p = L ? pubPrice(L) : 0, want = srv[t] ? srv[t].q : 0, have = holdTotal(t);
       if (!(want > 0)) { for (const c of allCos()) if (c.pubHold) delete c.pubHold[t]; continue; }
-      if (have > want + 1e-6) { const k = want / have; for (const c of allCos()) { const h = holdOf(c, t); if (h) { h.q *= k; h.cost *= k; } } }
-      else if (want > have + 1e-6) { H.pubHold = H.pubHold || {}; const h = H.pubHold[t] || (H.pubHold[t] = { q: 0, cost: 0, p }); let c0 = 0; for (const c of allCos()) { const g = holdOf(c, t); if (g) c0 += g.cost; } h.q += want - have; h.cost += Math.max(0, srv[t].cost - c0); }
+      const tol = Math.max(.01, want * 1e-6);   // the server rounds to 4 decimals: no reshuffle for that
+      if (have > want + tol) { const k = want / have; for (const c of allCos()) { const h = holdOf(c, t); if (h) { h.q *= k; h.cost *= k; } } }
+      else if (want > have + tol) { const T = allCos().filter(c => holdOf(c, t)).sort((a, b) => b.pubHold[t].q - a.pubHold[t].q)[0] || H;   // to whichever holds most (none: the first)
+        T.pubHold = T.pubHold || {}; const h = T.pubHold[t] || (T.pubHold[t] = { q: 0, cost: 0, p }); let c0 = 0; for (const c of allCos()) { const g = holdOf(c, t); if (g) c0 += g.cost; } h.q += want - have; h.cost += Math.max(0, srv[t].cost - c0); }
       for (const c of allCos()) { const h = holdOf(c, t); if (h && p) h.p = p; else if (c.pubHold && c.pubHold[t] && !(c.pubHold[t].q > 0)) delete c.pubHold[t]; }
     }
   }
@@ -5901,6 +5923,27 @@ async function pubPrivate(c = S) {
     pushNews(`${S.company} goes private: ${qty(d.shares)} ${t} shares bought back for ${money(d.cost, false)}`, 'up');
     saveLocal(); netSaveNow();
     return `${S.company} is private again: ${money(d.cost, false)} paid for every share outside`;
+  });
+}
+// v0.41: a special dividend: a one-off payout from a public company's cash. Its money can't simply be sent to you, because part
+// of it is its shareholders'; a dividend pays everyone their part at once. Yours goes to your home company (or, for a public
+// company another one owns, to its owner); the shareholders' goes with the next sync. Like moving money, it changes no level.
+const SPECIAL_PICKS = [.1, .25, .5];
+function specialQuote(f) { const D = Math.max(0, S.cash) * f, out = 1 - ownFrac(); return { D, outside: D * out, mine: D * (1 - out) }; }
+function pubSpecial(f, c = S) {
+  if (!NET.token) return 'Log in first (Menu → Online): dividends go through the server';
+  return withCo(c, () => {
+    if (!S.pub) return `${S.company} isn’t public`;
+    if (!SPECIAL_PICKS.includes(f)) return 'Pick how much';
+    const q = specialQuote(f); if (q.D < 1) return `${S.company} has no cash to pay out`;
+    const P = parentOf(S), t = S.pub.ticker;
+    S.cash -= q.D; S.put = (S.put || 0) - q.D; S.pub.paid = (S.pub.paid || 0) + q.outside;
+    NET.specials[t] = (NET.specials[t] || 0) + q.outside;
+    if (P) { P.cash += q.mine; P.put = (P.put || 0) + q.mine; } const H = P ? null : toYou(q.mine);
+    pushNews(`${S.company} pays a special dividend of ${money(q.D, false)}: ${money(q.mine, false)} of it is yours`, 'up');
+    NET.lastSync = 0; saveLocal();
+    UI.specMsg = `${money(q.mine, false)} went into ${P ? P.company : H ? H.company : 'your own money'}; shareholders get ${money(q.outside, false)}`;
+    return '';
   });
 }
 // v0.18: the dividend, and offers to buy shares from the players who hold them
@@ -6114,7 +6157,7 @@ function pubOneView() {
   const L = pubMineL(), out = 1 - ownFrac(), t = S.pub.ticker, held = L.held || 0, now = nowMs(), rq = reclaimQuote(), lk = !!S.pub.locked;   // v0.33
   const wait = (S.pub.issuet || 0) + ISSUE_WAIT - now, dwait = (S.pub.divt || 0) + DIV_WAIT - now, offer = S.pub.tn > 0 && S.pub.tt > now, twait = (S.pub.tt || 0) - now, o = UI.tnd || (UI.tnd = { p: 10, q: 100 });
   const pq = privateQuote(), P = parentOf(S);
-  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, html: `
+  return { sig: `mine|pub|${t}|${S.pub.total}|${S.pub.own}|${conf}|${cashBand(S.cash)}|${held}|${S.pub.divr}|${offer ? S.pub.tp : twait > 0}|${wait > 0}|${dwait > 0}|${S.takeDiv ? 1 : 0}|${offersFor().map(o => o.id + canSellFor(o)).join()}|${canSell(S)}|${lk}|${rq ? Math.round(rq.n) : ''}`, html: `
     <div class="side-head">${iconImg('house', 54)}<div style="flex:1"><h2>${esc(S.company)}</h2><span class="muted">public as <b>${t}</b> since ${new Date(S.pub.listed).toLocaleDateString()}</span></div>
       <div style="text-align:right"><b class="num gold" style="font-size:30px;line-height:1" data-live="mypx"></b><br><span class="muted" style="font-size:12px">a share</span></div></div>
     <div class="stat-grid">${pubStat('Company value', '', 'mycv')}${pubStat('Market value', '', 'mycap')}${pubStat('Market vs company', '', 'myprem')}${pubStat('Profit trend', '', 'mytrend')}
@@ -6132,6 +6175,9 @@ function pubOneView() {
       ${slide('divp', 'Pay out', 'divv', 0, DIV_MAX * 100, 5, divPick())}
       <label class="check"><input type="checkbox" data-act="takediv" ${S.takeDiv ? 'checked' : ''}> Take my own part too (${Math.round(divRate(S.pub) * (1 - out) * 1000) / 10}% of profit), into ${esc(P ? P.company : youWhere())}${S.takeDiv ? '' : '. Off: it stays in the company'}</label>
       <div class="trade"><button class="btn ghost small" type="button" data-act="pubdiv" ${dwait > 0 ? `data-cost="0" data-block="You can change it again in ${leftMin(dwait)}"` : ''}>Set the dividend</button></div></section>
+    <section class="card"><h3>Send money to ${esc(P ? P.company : youWhere())}</h3><p class="muted" style="font-size:13px">A public company’s money is partly its shareholders’ (${Math.round(out * 1000) / 10}% of ${esc(S.company)} is theirs), so it can’t simply be moved to you. A <b>special dividend</b> pays everyone their part at once: yours (${Math.round((1 - out) * 1000) / 10}%) goes into ${esc(P ? P.company : youWhere())}, the rest to the shareholders. The share price drops by what’s paid out, so nobody loses.</p>
+      <div class="trade"><span class="lab">Pay out</span>${SPECIAL_PICKS.map(f => { const q = specialQuote(f), k = 'spec' + f; return `<button class="btn ${conf === k ? 'danger' : 'ghost'} small" type="button" data-act="pubspec" data-v="${f}" ${q.D < 1 ? 'data-cost="0" data-block="No cash to pay out"' : ''}>${conf === k ? `Tap again: you get ${money(q.mine, false)}` : `${Math.round(f * 100)}% of its cash`}</button>`; }).join('')}</div>
+      <p class="muted" style="font-size:12px">${esc(S.company)} has <b data-live="cash"></b>. It doesn’t change its level progress, like moving money.</p></section>
     ${offer ? `<section class="card"><h3>Your offer to players</h3><p style="font-size:13px"><b class="gold">${money(S.pub.tp)}</b> a share. <span class="muted" data-live="tleft:mine"></span></p><p class="muted" style="font-size:12px">What isn’t used comes back to you when it ends.</p>
       <div class="trade"><button class="btn ${conf === 'tend' ? 'danger' : 'ghost'} small" type="button" data-act="pubtend">${conf === 'tend' ? 'Tap again: call it off' : 'Call it off'}</button></div></section>`
     : held > 1e-3 ? `<section class="card"><h3>Buy shares from players</h3><p class="muted" style="font-size:13px">Offer the players who hold ${t} a price for a day. Shares you buy are cancelled, so you own more. You pay for all of it up front, and what isn’t used comes back.</p>
@@ -6227,7 +6273,13 @@ async function offerMake(t) {
   const L = offerTarget(t), e = canOffer(L); if (e) throw new Error(e);
   const q = offerQuote(L), body = L.priv ? { seller: L.owner, cid: L.cid, prem: offerPrem(), value: L.value } : { ticker: t, prem: offerPrem(), price: q.px };
   let d; try { d = await netCall('/offer', body); }
-  catch (er) { if (L.priv && er.status === 409 && er.data && er.data.value) { L.value = er.data.value; body.value = er.data.value; if (offerMoney() < offerQuote(L).amount) throw new Error('Its value went up: you don’t have enough now'); d = await netCall('/offer', body); } else throw er; }
+  catch (er) {
+    if (L.priv && er.status === 409 && er.data && er.data.value) { L.value = er.data.value; body.value = er.data.value; if (offerMoney() < offerQuote(L).amount) throw new Error('Its value went up: you don’t have enough now'); d = await netCall('/offer', body); }
+    else if (!L.priv && er.status === 409 && er.data && er.data.price > 0) {   // v0.41: the price had moved: once more at the server's (the share list here can be a little behind)
+      body.price = er.data.price; const amt = er.data.price * L.total * (1 + offerPrem()); if (offerMoney() < amt) throw new Error(`The price went up: it’s ${money(amt, false)} now, more than ${S.company} has`);
+      d = await netCall('/offer', body);
+    } else throw er;
+  }
   const amt = d.amount, P = S, put = allYours(P);
   P.cash -= amt; if (put) P.put = (P.put || 0) - amt;   // taken out to you, as when founding (it doesn't move a level); a public company's is its own buy
   offState().out = { id: d.id, ticker: L.priv ? '' : t, cid: L.cid, co: L.co, owner: L.owner, amount: amt, by: 'co', payer: coId(P), put, until: d.until };
@@ -6478,7 +6530,21 @@ function mgrLabel(c, o) { const P = parentOf(c); return o === 'home' ? `Send pro
 function mgrOrders(c) { return Object.keys(MGR_ORDERS).filter(o => o !== 'home' || (!c.pub && c !== homeCo())); }   // a public company pays dividends instead; your home company is where it would send to
 function mgrSays(c) {
   const o = mgrOf(c).order, P = parentOf(c);
-  return o === 'home' && !c.pub ? `keeps enough to run on and sends the rest to ${esc(P ? P.company : youWhere())}` : MGR_SAYS[mgrStar(c)];
+  if (o === 'home' && !c.pub && c !== homeCo()) return `keeps enough to run on and sends the rest to ${esc(P ? P.company : youWhere())}`;
+  const R = mgrRules(c), k = mgrStar(c), does = [R.up && 'upgrades its buildings', R.what === 'same' ? 'builds only what it makes now' : R.what === 'have' ? 'builds what it has researched' : 'builds and researches new products',
+    R.hq && 'adds HQ room', R.swap && 'swaps out buildings that drag', R.prop && 'buys property when there’s nothing left to build'].filter(Boolean);
+  return `${does.slice(0, -1).join(', ')}${does.length > 1 ? ' and ' : ''}${does[does.length - 1]}${k >= 3 ? ', saving up for the best buys' : ''}, keeping ${R.keep}% of the town’s value in cash${R.swap ? '' : '. It never replaces a building'}`;
+}
+// v0.41: what you let it do (players: it swapped out buildings that were part of their plan)
+function mgrRulesHTML(c, i) {
+  const R = mgrRules(c), k = mgrStar(c), b = (key, v, txt, on, lock) => `<button type="button" data-act="mrule" data-i="${i}" data-k="${key}" data-v="${v}" aria-pressed="${on}" ${lock ? `data-cost="0" data-block="${esc(lock)}"` : ''}>${txt}</button>`;
+  const tog = (key, txt, lock) => `<div class="pickrow"><span class="lab">${txt}</span><div class="seg" role="group" aria-label="${txt}">${b(key, '1', 'Yes', !lock && R[key], lock)}${b(key, '0', 'No', !lock && !R[key], lock)}</div></div>`;
+  const need = n => k < n ? `A ${mgrStarTxt(n)} ${MGR_STARS[n].name} can do this` : '';
+  return `<details class="mgrrules" data-i="${i}"${mgrOf(c).rulesOpen ? ' open' : ''}><summary class="muted" style="font-size:12px;cursor:pointer">What it may do</summary>
+    <div class="pickrow"><span class="lab">Builds</span><div class="seg wrap" role="group" aria-label="What it builds">${b('what', 'same', 'Only what it makes now', R.what === 'same')}${b('what', 'have', 'Anything researched', R.what === 'have')}${b('what', 'new', 'Researches new ones too', R.what === 'new', need(2))}</div></div>
+    ${tog('up', 'Upgrades buildings')}${tog('hq', 'Adds HQ room')}${tog('swap', 'Replaces weak buildings', need(3))}${tog('prop', 'Buys property', need(2))}
+    <div class="pickrow"><span class="lab">Keeps in cash</span><div class="seg" role="group" aria-label="Keeps in cash">${MGR_KEEP.map(v => b('keep', v, v + '% of its value', R.keep === v)).join('')}</div></div>
+    <p class="muted" style="font-size:12px">It never tears anything down, and it only replaces a building if you say yes above.</p></details>`;
 }
 const MGR_SAYS = ['', 'upgrades its buildings and builds more of what it already makes',
   'upgrades, builds and researches new products; with nothing left to build, it buys property',
@@ -6555,7 +6621,8 @@ function mgrPart(c, i, conf) {
   return `<h4>Manager</h4>
     <div class="mgrrow"><div class="nm"><b>${stars(k)} ${T.name}</b><span>${N ? `A ${N.name} ${N.does.charAt(0).toLowerCase() + N.does.slice(1)}` : 'The best manager there is'}</span></div></div>
     <div class="seg wrap" role="group" aria-label="What its manager does">${mgrOrders(c).map(o => `<button type="button" data-act="morder" data-i="${i}" data-v="${o}" aria-pressed="${m.order === o || (o === 'grow' && !(m.order === 'home' && !c.pub))}">${mgrLabel(c, o)}</button>`).join('')}</div>
-    <p class="muted" style="font-size:12px">While you’re in another company, it runs it at <b>${Math.round(MGR_SPEED[k] * 100)}%</b> speed and ${mgrSays(c)}, for ${MGR_PAY[k] * 100}% of the profit (paid so far: ${money(m.paid || 0, false)}).${me ? ' While you’re here, you run it yourself at full speed, and pay it nothing.' : ''}</p>
+    <p class="muted" style="font-size:12px">While you’re in another company, it runs it at <b>${Math.round(MGR_SPEED[k] * 100)}%</b> speed and ${mgrSays(c)}; for ${MGR_PAY[k] * 100}% of the profit (paid so far: ${money(m.paid || 0, false)}).${me ? ' While you’re here, you run it yourself at full speed, and pay it nothing.' : ''}</p>
+    ${m.order === 'home' && !c.pub && c !== homeCo() ? '' : mgrRulesHTML(c, i)}
     <div class="mgrbtns">${N ? buy(k + 1, `Promote to ${mgrStarTxt(k + 1)} ${N.name} · `, 'gold') : ''}<button class="btn ${sure ? 'danger' : 'ghost'} small" type="button" data-act="mfire" data-i="${i}">${sure ? 'Tap again: let them go (no refund)' : 'Let go'}</button></div>`;
 }
 
@@ -7162,7 +7229,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv' && a !== 'pubspec') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -7180,6 +7247,7 @@ function act(el) {
     case 'ipo': if (UI.confirm !== 'ipo') { UI.confirm = 'ipo'; break; } UI.confirm = ''; pubAct(pubGoPublic(pubPick()), 'ipo'); return;
     case 'pubco': UI.pubCo = +el.dataset.i; UI.confirm = ''; UI.ipo = UI.flt = UI.divp = UI.tnd = null; break;   // v0.38: pick a company in Invest → Your companies
     case 'pubgo': { const c = allCos().find(x => x.pub && x.pub.ticker === el.dataset.t); UI.investTab = 'mine'; if (c) UI.pubCo = allCos().indexOf(c); UI.flt = UI.divp = UI.tnd = null; break; }
+    case 'pubspec': { const f = +el.dataset.v, k = 'spec' + f; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; err = pubSpecial(f, pubPick()); if (!err) { toast(UI.specMsg, 'good', 4000); sfx('coins'); } break; }   // v0.41
     case 'pubpriv': if (UI.confirm !== 'priv') { UI.confirm = 'priv'; break; } UI.confirm = ''; pubAct(pubPrivate(pubPick()), 'ipo'); return;
     case 'pubfloat': { const c = pubPick(), [v, now] = withCo(c, () => [fltPick() / 100, 1 - ownFrac()]); if (Math.abs(v - now) < .0051) { toast('Slide it first', 'bad'); return; } if (UI.confirm !== 'float') { UI.confirm = 'float'; break; } UI.confirm = ''; pubAct(pubFloat(v, c), 'float'); return; }
     case 'pubdiv': { const c = pubPick(); pubAct(pubDividend(withCo(c, divPick) / 100, c), 'div'); return; }   // v0.18
@@ -7206,6 +7274,7 @@ function act(el) {
     case 'lnadd': { const l = allCos(), f = lnPick(); err = addLine(l[f.a], l[f.b], f.p); if (!err) toast(`Supply line: ${PRODUCTS[f.p].name} from ${l[f.a].company} to ${l[f.b].company}`, 'good'); break; }
     case 'lndrop': err = dropLine(+el.dataset.k); break;
     case 'morder': mgrOf(allCos()[+el.dataset.i]).order = el.dataset.v; break;
+    case 'mrule': { const c = allCos()[+el.dataset.i]; err = setMgrRule(c, el.dataset.k, el.dataset.v); mgrOf(c).rulesOpen = 1; if (!err) saveLocal(); break; }   // v0.41
     case 'mhire': { const c = allCos()[+el.dataset.i], k = +el.dataset.v, was = mgrStar(c); err = hireMgr(c, k); if (!err) { toast(`${c.company} ${was ? 'promotes its manager to' : 'hires a'} ${mgrStarTxt(k)} ${MGR_STARS[k].name}`, 'good'); sfx('upgrade'); saveLocal(); } break; }   // v0.29
     case 'mfire': { const k = 'mfire' + el.dataset.i; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; const c = allCos()[+el.dataset.i]; err = fireMgr(c); if (!err) { toast(`${c.company} lets its manager go`, 'good'); saveLocal(); } break; }
     case 'cotake': { const c = el.dataset.i != null ? allCos()[+el.dataset.i] : S, P = parentOf(c), w = c.cash; err = takeMoney(c, w * +el.dataset.v); if (!err) toast(`${money(w - c.cash, false)} sent to ${P ? P.company : youWhere()}`, 'good'); break; }
@@ -7327,6 +7396,8 @@ document.addEventListener('click', e => {
   }
   act(el);
 });
+// v0.41: the managers' fold-out remembers being open (the screen redraws under it)
+document.addEventListener('toggle', e => { const d = e.target; if (d && d.classList && d.classList.contains('mgrrules')) { const c = allCos()[+d.dataset.i]; if (c && !!mgrOf(c).rulesOpen !== d.open) mgrOf(c).rulesOpen = d.open ? 1 : 0; } }, true);
 document.addEventListener('change', e => {
   const el = e.target; if (!el.dataset) return;
   if (el.dataset.pick && el.dataset.pick.startsWith('mv.')) { const { f } = mvPick(); f[el.dataset.pick.slice(3)] = el.value; sfx('tap'); UI.modalSig = ''; renderModal(); return; }   // v0.28
