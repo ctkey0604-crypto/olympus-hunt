@@ -12,7 +12,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 const SAVE_V = 4;                 // save format: 1 = v0.01-v0.03, 2 = v0.04 (Gold Hill), 3 = v0.05 (shared world), 4 = v0.08 (public companies). adopt() brings older saves up to date.
 function newGame(company, start) {
-  S = ROOT = blankCo(company, start);
+  S = ROOT = blankCo(company, start); ROOT.born = Date.now();   // v0.48: tells two companies of the same name apart (earlier saves)
   if (!WS.ready) WT = worldNow();
   attachWorld(); prefillGoodsHist();
   pushNews('Welcome to Millbrook. ' + company + ' opens for business.', 'info');
@@ -601,11 +601,34 @@ function awayText(r) { const m = r.sec / 60; return `While you were away (${m < 
 function plainCo(c) { const { assets, house, rivals, grp: g, ...own } = c; return own; }
 function serialize() {
   const R = mainCo(); R.savedAt = nowMs(); const o = plainCo(R);
-  if (NET.token) { o.netTab = NET.tab; o.netBase = NET.base; } else { delete o.netTab; delete o.netBase; }   // v0.34: which copy wrote it, built on which server save
+  if (NET.token) { o.netTab = NET.tab; o.netBase = NET.base; o.netAcct = (NET.name || '').toLowerCase(); } else { delete o.netTab; delete o.netBase; delete o.netAcct; }   // (v0.48: and whose)   // v0.34: which copy wrote it, built on which server save
   if (R.grp) o.grp = { ...R.grp, active: Math.max(0, allCos().indexOf(S)), cos: R.grp.cos.map(plainCo) };
   return JSON.stringify(o);
 }
-function saveLocal() { if (!S || NET.clash) return false; try { localStorage.setItem(SAVE_KEY, serialize()); return true; } catch (e) { return false; } }
+function saveLocal() {
+  if (!S || NET.clash) return false;
+  try {
+    const id = saveId(mainCo());
+    if (LOCAL_ID !== id) { const old = localStorage.getItem(SAVE_KEY); if (old) { let oid = ''; try { oid = saveId(JSON.parse(old)); } catch (e) {} if (oid !== id) bakLocalPush(old, 'new'); } LOCAL_ID = id; }   // v0.48: another company's save is about to go
+    localStorage.setItem(SAVE_KEY, serialize()); return true;
+  } catch (e) { return false; }
+}
+/* v0.48: earlier saves in this browser (the owner: players "accidentally overriding save files"). Before this browser's save is
+   replaced by a different company (a new one, the other one of two, a save code, Start over, an earlier save, the newer copy
+   from another device), it's kept here: the BAK_LOCAL newest. The server keeps its own (GET /api/backups). Title page "saves". */
+const BAK_KEY = SAVE_KEY + '_bak', BAK_LOCAL = 5;
+let LOCAL_ID;   // which company this browser's save is (saveId), once known
+function saveId(o) { return o ? `${o.company}|${o.start}|${o.born || ''}` : ''; }
+function bakLocalList() { try { const a = JSON.parse(localStorage.getItem(BAK_KEY) || '[]'); return Array.isArray(a) ? a.filter(b => b && typeof b.save === 'string') : []; } catch (e) { return []; } }
+function bakLocalPush(str, why) {
+  let o; try { o = JSON.parse(str); } catch (e) { return; } if (!o || !o.company) return;
+  const a = bakLocalList(); if (a[0] && a[0].save === str) return;
+  a.unshift({ t: o.savedAt || Date.now(), company: o.company, level: o.level || 1, cos: 1 + ((o.grp && o.grp.cos && o.grp.cos.length) || 0), cash: o.cash || 0, why, acct: o.netAcct || null, save: str });
+  while (a.length > BAK_LOCAL) a.pop();
+  for (;;) { try { localStorage.setItem(BAK_KEY, JSON.stringify(a)); return; } catch (e) { if (a.length <= 1) return; a.pop(); } }   // full: keep fewer
+}
+function bakLocalDrop(acct) { try { localStorage.setItem(BAK_KEY, JSON.stringify(bakLocalList().filter(b => b.acct !== acct))); } catch (e) {} }   // sold a company: no getting it back
+function bakLocalNow(why) { try { const cur = localStorage.getItem(SAVE_KEY); if (cur) bakLocalPush(cur, why); } catch (e) {} }
 function loadLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function adopt(obj) {
   ROOT = obj; if (ROOT.grp) { ROOT.grp.cos = (Array.isArray(ROOT.grp.cos) ? ROOT.grp.cos : []).filter(c => c && Array.isArray(c.lots) && c.company).slice(0, GRP_MAX - 1); ROOT.grp.wallet = Math.max(0, +ROOT.grp.wallet || 0); }

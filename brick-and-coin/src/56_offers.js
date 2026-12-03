@@ -109,6 +109,7 @@ function offerPack(c) {
 // seller: the company leaves, and your part of the price comes in (once)
 function offerSold(o) {
   if (offDone(o.id)) return;
+  if (NET.name) bakLocalDrop(NET.name.toLowerCase());   // v0.48: earlier saves still have it: they go (the server drops its own)
   const c = offerCo(o); if (c) { const to = allCos().find(x => x !== c && allYours(x)) || allCos().find(x => x !== c); holdMerge(to, c); coLeave(c); }   // v0.39: its shares in other players' companies stay yours
   const H = toYou(Math.max(0, o.gets || 0)); o.to = H ? H.company : ''; offMark(o.id);   // v0.37: into your home company
   pushNews(`You sold ${o.company} to ${o.buyer} for ${money(o.amount, false)}`, 'you'); saveLocal(); netSaveNow();

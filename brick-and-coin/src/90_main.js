@@ -253,11 +253,11 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'tearall' && a !== 'pubpriv' && a !== 'pubspec') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'bakuse' && a !== 'tearall' && a !== 'pubpriv' && a !== 'pubspec') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
-    case 'tpage': UI.confirm = ''; renderTitle(el.dataset.v); { const f = $('#tbox .tpanel input, #tbox .tbtn'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus({ preventScroll: true }); } return;
+    case 'tpage': UI.confirm = ''; if (el.dataset.v === 'saves') bakOnlineFetch(); renderTitle(el.dataset.v); { const f = $('#tbox .tpanel input, #tbox .tbtn'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus({ preventScroll: true }); } return;
     case 'helppg': UI.helpPg += +el.dataset.v; if (!running) { renderTitle(); return; } break;
     case 'mtab': UI.mtab = el.dataset.v; break;
     case 'mainmenu': saveLocal(); netSaveNow(); closeModal(); selectLot(-1); running = false; showTitle(); return;
@@ -321,8 +321,21 @@ function act(el) {
     case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
     // v0.34: this copy was behind another tab or device (the "Saved somewhere else" page): load the newer one, or keep this one
     case 'clashload': { const e = $('#clashErr'); if (e) e.textContent = 'Loading…';
-      netFetchSave().then(() => { if (!NET.cloud || !NET.cloud.company) throw new Error('There’s no company saved online any more.'); NET.clash = null; UI.confirm = ''; NET.base = NET.cloudAt; adopt(JSON.parse(JSON.stringify(NET.cloud))); begin(true); })
+      netFetchSave().then(() => { if (!NET.cloud || !NET.cloud.company) throw new Error('There’s no company saved online any more.'); if (S) bakLocalPush(serialize(), 'older'); LOCAL_ID = saveId(NET.cloud); NET.clash = null; UI.confirm = ''; NET.base = NET.cloudAt; adopt(JSON.parse(JSON.stringify(NET.cloud))); begin(true); })
         .catch(er => { if (e) e.textContent = er.message; sfx('error'); }); return; }
+    case 'bakuse': {   // v0.48: restore an earlier save (two taps); what's here now becomes an earlier save itself
+      const v = el.dataset.v; if (UI.confirm !== 'bak' + v) { UI.confirm = 'bak' + v; sfx('tap'); renderTitle('saves'); return; } UI.confirm = '';
+      const e = $('#bakErr'), go = str => {
+        const o = JSON.parse(str); if (!o || !o.company) throw new Error('That save didn’t load.');
+        bakLocalNow('restore'); NET.base = NET.cloudAt; NET.clash = null; NET.restore = true;
+        adopt(o); mainCo().savedAt = nowMs(); LOCAL_ID = saveId(mainCo()); saveLocal(); netSaveNow(false, true); sfx('goal'); begin(false);
+        toast(`${mainCo().company} is back`, 'good', 3000);
+      };
+      try {
+        if (v[0] === 'l') { const b = bakLocalList()[+v.slice(2)]; if (!b) throw new Error('That earlier save is gone.'); go(b.save); }
+        else { if (e) e.textContent = 'Loading…'; netCall('/backups?id=' + +v.slice(2)).then(d => go(d.save)).catch(er => { if (e) e.textContent = er.message; sfx('error'); }); }
+      } catch (er) { if (e) e.textContent = er.message; sfx('error'); }
+      return; }
     case 'clashkeep': { if (UI.confirm !== 'clashkeep') { UI.confirm = 'clashkeep'; sfx('tap'); renderTitle('clash'); return; } UI.confirm = ''; const e = $('#clashErr'); if (e) e.textContent = 'Saving…';
       netSaveNow(false, true).then(ok => { if (ok) { saveLocal(); begin(false); } else { if (e) e.textContent = 'Couldn’t reach the server. Try again in a moment.'; sfx('error'); } }); return; }
     case 'tutdone': S.tut = TUT_DONE; updateCoach(); saveLocal(); return;
@@ -397,11 +410,11 @@ function act(el) {
       return;
     }
     case 'loadsave': {
-      try { const o = decodeSave($('#loadBox').value); adopt(o); saveLocal(); closeModal(); UI.sel = null; afterLoad(); toast('Save loaded', 'good'); }
+      try { const o = decodeSave($('#loadBox').value); saveLocal(); bakLocalNow('code'); LOCAL_ID = saveId(o); adopt(o); saveLocal(); closeModal(); UI.sel = null; afterLoad(); toast('Save loaded', 'good'); }
       catch (e) { toast('That save code didn’t work', 'bad'); }
       return;
     }
-    case 'reset': if (UI.confirm === 'reset') { UI.confirm = ''; try { localStorage.removeItem(SAVE_KEY); } catch (e) {} netClearSave(); running = false; closeModal(); S = ROOT = null; showTitle('new'); return; } UI.confirm = 'reset'; break;
+    case 'reset': if (UI.confirm === 'reset') { UI.confirm = ''; saveLocal(); bakLocalNow('over'); LOCAL_ID = ''; /* v0.48: kept under Earlier saves */ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} netClearSave(); running = false; closeModal(); S = ROOT = null; showTitle('new'); return; } UI.confirm = 'reset'; break;
     case 'pick': UI.startPick = p; for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', b.dataset.p === p); return;
     case 'continue': {   // no save before begin(): saving stamps the time, and time away is worked out from it
       const go = () => { if (running) return; el.disabled = false; refreshTitleSave(); const o = TITLE_SAVE; if (o === 'both') { renderTitle('pick'); return; } if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } };
@@ -493,8 +506,8 @@ function startNew() {
   const ex = TITLE_SAVE === 'both' ? NET.cloud : TITLE_SAVE;
   if (ex && UI.confirm !== 'tnew') { UI.confirm = 'tnew'; sfx('tap'); $('#tgo').textContent = `Tap again to replace ${ex.company}`; $('#tgo').classList.replace('gold', 'danger'); return; }
   UI.confirm = '';
-  NET.base = NET.cloudAt; NET.clash = null;   // v0.34: a new company replaces the one online, on purpose
-  newGame(name, UI.startPick); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); begin(false);
+  NET.base = NET.cloudAt; NET.clash = null; NET.fresh = true;   // v0.34: a new company replaces the one online, on purpose (v0.48: kept as an earlier save)
+  bakLocalNow('new'); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); begin(false);
 }
 // v0.07: log in or create an account from the starting menu's Play Online page
 async function doLogin(create) {

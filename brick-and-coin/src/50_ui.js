@@ -585,7 +585,7 @@ const MODAL = {
         <label class="muted" style="font-size:13px" for="loadBox">Paste a save code here to import it</label><textarea id="loadBox" class="savebox" spellcheck="false"></textarea>
         <button class="btn ghost" type="button" data-act="loadsave" style="align-self:flex-start">Import save code</button>
         <section class="card" style="margin-top:8px"><h3 style="font:600 15px/1.2 var(--font-ui);color:var(--bone)">Start over</h3><p class="muted" style="font-size:13px">Deletes ${allCos().length > 1 ? 'all your companies, ' : ''}${esc(S.company)} and its save for good. Export a save code first if you might want it back.</p>
-          <div class="trade"><button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="reset">${conf ? `Tap again to delete ${allCos().length > 1 ? 'all of them' : esc(S.company)}` : 'Start a new company'}</button>
+          <div class="trade"><button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="reset">${conf ? `Tap again to start over (${allCos().length > 1 ? 'they go' : esc(S.company) + ' goes'} to Earlier saves)` : 'Start a new company'}</button>
           ${conf ? '<button class="btn ghost" type="button" data-act="resetno">Keep my company</button>' : ''}</div></section>`;
     } else if (tab === 'online') {   // v0.07
       const ago = NET.lastSave ? Math.max(0, Math.round((Date.now() - NET.lastSave) / 60000)) : -1;
@@ -799,7 +799,7 @@ const HELP = [
     'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your companies: you decide.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
-    'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device.',
+    'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device. When a save is replaced (a new company, Start over, a save code, a copy from another device), the old one is kept under <b>Earlier saves</b> on the main menu, so you can get it back.',
     'Online, your company is saved on the server. If it’s open on two devices or tabs, the one that’s behind <b>stops</b> and asks which copy to keep, so an old copy never overwrites a newer one.',
     'The <b>leaderboard</b> shows who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played.'] },
 ];
@@ -829,6 +829,9 @@ const START_INFO = {
   wheat: { leads: 'Flour, Bread, Pasta, Lunch Boxes, Canned Food, Gift Hampers' },
   ore: { leads: 'Iron, Nails, Steel, Tools, Motor Cars' },
 };
+// v0.48: why an earlier save was kept
+const BAK_WHY = { new: 'replaced by another company', kept: 'replaced by another copy', older: 'replaced by a newer copy', over: 'Start over', restore: 'replaced by an earlier save', code: 'replaced by a save code' };
+function bakOnlineFetch() { if (!NET.token) return; UI.bakOnl = undefined; netCall('/backups').then(d => { UI.bakOnl = Array.isArray(d.list) ? d.list : []; }, () => { UI.bakOnl = []; }).then(() => { if (UI.tpage === 'saves' && !running) renderTitle('saves'); }); }
 let TITLE_SAVE = null, TITLE_TOWN = null;   // the company saved in this browser (shown on Continue), the backdrop picture
 const TPAGES = {
   new() {
@@ -840,7 +843,7 @@ const TPAGES = {
       <div class="muted" style="font-size:14px">Pick your starting material. It decides your first direction. You can branch out later.</div>
       <div class="picks">${cards}</div>
       <div class="start-err" id="startErr"></div>
-      ${ex ? `<div class="twarn">This replaces ${esc(ex.company)} ${NET.token ? 'online and in this browser' : 'in this browser'}. To keep it, open it and export its save code first (Menu → Save &amp; Transfer).</div>` : ''}
+      ${ex ? `<div class="twarn">This replaces ${esc(ex.company)} ${NET.token ? 'online and in this browser' : 'in this browser'}. You can get it back from <b>Earlier saves</b> on the main menu.</div>` : ''}
       <div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button>
         <button class="btn gold" type="submit" id="tgo" style="font-size:18px;padding:12px 28px">Open for business</button></div></form>`;
   },
@@ -859,7 +862,7 @@ const TPAGES = {
   },
   pick() {   // v0.07: the account's online company and this browser's are different companies
     const L = loadLocal(), C = NET.cloud, card = (o, v, where) => o ? `<button type="button" class="tbtn" data-act="usesave" data-v="${v}">${where}<small>${esc(o.company)} · Lv ${o.level} · ${money(o.cash, false)}</small></button>` : '';
-    return `<h2>Which company?</h2><p class="muted" style="font-size:14px">Your account has a company saved online, and this browser has a different one. Pick the one to play: the other is replaced the next time the game saves. To keep it, open it first and export its save code (Menu → Save &amp; Transfer).</p>
+    return `<h2>Which company?</h2><p class="muted" style="font-size:14px">Your account has a company saved online, and this browser has a different one. Pick the one to play. The other one isn’t lost: it’s kept under <b>Earlier saves</b> on the main menu.</p>
       <nav class="tmenu" aria-label="Companies">${card(C, 'cloud', 'Online')}${card(L, 'local', 'This browser')}</nav>
       <div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`;
   },
@@ -869,8 +872,20 @@ const TPAGES = {
     return `<h2>Saved somewhere else</h2><p class="muted" style="font-size:14px">Another tab or device saved <b>${esc(c.company || 'your company')}</b> ${when}, after this copy was opened. So that one copy can’t overwrite the other, this one has stopped. Pick the one to carry on with.</p>
       <nav class="tmenu" aria-label="Which copy">
         <button type="button" class="tbtn main" data-act="clashload">Load the newer copy<small>${esc(c.company || '')} · Lv ${c.level || '?'} · ${money(c.nw || 0, false)}${c.cos > 1 ? ` · ${c.cos} companies` : ''} · saved ${when}</small></button>
-        ${R ? `<button type="button" class="tbtn" data-act="clashkeep">${sure ? 'Tap again to replace it' : 'Keep this copy instead'}<small>${sure ? 'The newer copy is lost' : `${esc(R.company)} · Lv ${topLevel()} · ${money(netWorth(), false)}${allCos().length > 1 ? ` · ${allCos().length} companies` : ''}`}</small></button>` : ''}</nav>
+        ${R ? `<button type="button" class="tbtn" data-act="clashkeep">${sure ? 'Tap again to replace it' : 'Keep this copy instead'}<small>${sure ? 'The newer copy goes to Earlier saves' : `${esc(R.company)} · Lv ${topLevel()} · ${money(netWorth(), false)}${allCos().length > 1 ? ` · ${allCos().length} companies` : ''}`}</small></button>` : ''}</nav>
       <div class="start-err" id="clashErr"></div>`;
+  },
+  saves() {   // v0.48: earlier saves: this browser's and (logged in) the server's, newest first
+    const me = (NET.name || '').toLowerCase(), loc = bakLocalList().map((b, i) => ({ ...b, k: 'l:' + i })).filter(b => !NET.token || !b.acct);   // logged in: the server has your account's own, and another account's stay with it
+    const onl = NET.token ? (UI.bakOnl || []).map(b => ({ ...b, k: 'o:' + b.id })) : [];
+    const row = (b, where) => { const sure = UI.confirm === 'bak' + b.k, ago = Math.max(0, Math.round((nowMs() - b.t) / 60000));
+      return `<button type="button" class="tbtn${sure ? ' danger' : ''}" data-act="bakuse" data-v="${b.k}">${sure ? `Tap again to play ${esc(b.company)}` : `${esc(b.company)} · Lv ${b.level || 1}${b.cos > 1 ? ` · ${b.cos} companies` : ''}${b.nw ? ` · ${money(b.nw, false)}` : ''}`}
+        <small>${sure ? `What you have now is kept here instead` : `${where} · ${BAK_WHY[b.why] || 'replaced'} ${ago < 1 ? 'just now' : agoTxt(ago) + ' ago'}`}</small></button>`; };
+    const list = [...onl.map(b => row(b, 'Online')), ...loc.map(b => row(b, 'This browser'))].join('');
+    return `<h2>Earlier saves</h2><p class="muted" style="font-size:14px">When a company’s save is replaced (a new company, the other of two, Start over, a save code, a copy from another device), the one it replaced is kept here for a while. Tap one to play it again.</p>
+      <nav class="tmenu" aria-label="Earlier saves">${list || `<p class="muted" style="font-size:14px">${NET.token && UI.bakOnl === undefined ? 'Loading…' : 'None yet: nothing has been replaced.'}</p>`}</nav>
+      <div class="start-err" id="bakErr"></div>
+      <div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`;
   },
   help() { return `<h2>How to play</h2>${helpHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Main menu</button></div>`; },
   settings() { return `<h2>Settings</h2>${settingsHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`; },
@@ -895,6 +910,7 @@ function renderTitle(page) {
     <button type="button" class="tbtn ${ex || both ? '' : 'main'}" data-act="tpage" data-v="new">New Company</button>
     <button type="button" class="tbtn" data-act="tpage" data-v="help">How to Play</button>
     <button type="button" class="tbtn" data-act="tpage" data-v="settings">Settings</button>
+    ${NET.token || bakLocalList().length ? '<button type="button" class="tbtn" data-act="tpage" data-v="saves">Earlier saves<small>Get back a company that was replaced</small></button>' : ''}
     <button type="button" class="tbtn" data-act="tpage" data-v="news">What's New${newsUnseen() ? '<span class="tnew chip gold">NEW</span>' : ''}</button>
     ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button></div>`
       : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}</nav>`;

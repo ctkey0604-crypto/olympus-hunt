@@ -105,6 +105,10 @@ function schema(env) {
       co TEXT, buyer_done INTEGER NOT NULL DEFAULT 0, seller_done INTEGER NOT NULL DEFAULT 0)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS offers_buyer ON offers(buyer)'),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS offers_seller ON offers(seller)'),
+    // v0.48: earlier saves: the save as it was just before something replaced it (another company, Start over, a copy kept over it)
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS save_bak (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, t INTEGER NOT NULL, company TEXT,
+      level INTEGER, nw REAL, cos INTEGER, why TEXT, save TEXT NOT NULL)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS save_bak_name ON save_bak(name)'),
   ]).then(async () => {   // v0.11: a listing's profit trend (added to tables made before it)
     const cols = (await env.DB.prepare('PRAGMA table_info(listings)').all()).results || [];
     if (!cols.some(c => c.name === 'growth')) await env.DB.prepare('ALTER TABLE listings ADD COLUMN growth REAL NOT NULL DEFAULT 1').run();
@@ -159,11 +163,18 @@ async function api(req, env, path, method) {
     if (!s) return json({ error: 'No save sent.' }, 400);
     const clash = saveClash(await env.DB.prepare(`SELECT ${CLASH_COLS} FROM players WHERE name = ?`).bind(user.name).first(), b);
     if (clash) return json({ error: CLASH_SAYS, clash }, 409);   // v0.34
-    await env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, save_tab = ?, company = ?, nw = ?, level = ?, seen = ?, active = ?, cos = ? WHERE name = ?')
-      .bind(s, now, tabOf(b), str(b.company, 24), num(b.nw), lvl(b.level), b.left === true ? now - ONLINE : now, activeAt(b, now), cosOf(b), user.name).run();   // (leaving: offline at once)
+    const row = await env.DB.prepare(`SELECT ${CLASH_COLS} FROM players WHERE name = ?`).bind(user.name).first(), why = bakWhy(row, b, s);
+    await env.DB.batch([...(why ? bakStmts(env, user.name, why) : []), env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, save_tab = ?, company = ?, nw = ?, level = ?, seen = ?, active = ?, cos = ? WHERE name = ?')
+      .bind(s, now, tabOf(b), str(b.company, 24), num(b.nw), lvl(b.level), b.left === true ? now - ONLINE : now, activeAt(b, now), cosOf(b), user.name)]);   // (leaving: offline at once)
     return json({ ok: true, savedAt: now });
   }
   if (path === '/api/sync' && method === 'POST') return sync(req, env, user);
+  if (path === '/api/backups' && method === 'GET') {   // v0.48: earlier saves, newest first (with ?id=: that one's save)
+    const id = Math.floor(+new URL(req.url).searchParams.get('id'));
+    if (id > 0) { const r = await env.DB.prepare('SELECT save, t FROM save_bak WHERE id = ? AND name = ?').bind(id, user.name).first(); return r ? json({ save: r.save, t: r.t }) : json({ error: 'That earlier save is gone.' }, 404); }
+    const rs = (await env.DB.prepare('SELECT id, t, company, level, nw, cos, why FROM save_bak WHERE name = ? ORDER BY id DESC').bind(user.name).all()).results || [];
+    return json({ list: rs.map(r => ({ id: r.id, t: r.t, company: r.company, level: r.level, nw: Math.round(r.nw || 0), cos: r.cos || 1, why: r.why })) });
+  }
   if (path === '/api/ipo' && method === 'POST') return ipo(req, env, user);
   if (path === '/api/float' && method === 'POST') return float(req, env, user);
   if (path === '/api/reclaim' && method === 'POST') return reclaim(req, env, user);          // v0.33: take back control
@@ -220,7 +231,7 @@ async function authed(req, env) {
 // today's price, or its fair one if players have pushed it above that (paid to them the next time their game syncs).
 async function startOver(env, user, now) {
   const Ls = (await env.DB.prepare('SELECT * FROM listings WHERE owner = ? AND dead IS NULL').bind(user.name).all()).results || [];   // v0.38: all of them
-  const q = [env.DB.prepare('UPDATE players SET save = NULL, saved_at = ?, company = NULL, nw = 0, level = 1, ticker = NULL WHERE name = ?').bind(now, user.name)];
+  const q = [...bakStmts(env, user.name, 'over'), env.DB.prepare('UPDATE players SET save = NULL, saved_at = ?, company = NULL, nw = 0, level = 1, ticker = NULL WHERE name = ?').bind(now, user.name)];   // v0.48: kept as an earlier save
   for (const L of Ls) q.push(env.DB.prepare('UPDATE listings SET dead = ? WHERE ticker = ?').bind(r4(ownerPrice(L, now, true)), L.ticker), offersEnd(env, L.ticker));
   const L = Ls[0];
   // v0.30: offers this player made go with the save (there's no game left to take the money back), and nothing comes to it
@@ -266,7 +277,7 @@ async function sync(req, env, user) {
   const sets = ['company = ?', 'nw = ?', 'level = ?', 'seen = ?', 'active = ?', 'flow = ?', 'flow_t = ?', owed < 0 && !debit ? 'credit = credit' : 'credit = 0', 'cos = ?'],
     vals = [str(b.company, 24), num(b.nw), lvl(b.level), now, activeAt(b, now), JSON.stringify(roundFlow(flow)), now, cosOf(b)];
   if (counts) { sets.push('last_sync = ?'); vals.push(now); }
-  if (s) { sets.push('save = ?', 'saved_at = ?', 'save_tab = ?'); vals.push(s, now, tabOf(b)); }
+  if (s) { sets.push('save = ?', 'saved_at = ?', 'save_tab = ?'); vals.push(s, now, tabOf(b)); const why = bakWhy(row, b, s); if (why) q.push(...bakStmts(env, user.name, why)); }   // v0.48
   const cl = cosListOf(b); if (cl) { sets.push('cos_list = ?'); vals.push(cl); }   // v0.35
   q.push(env.DB.prepare(`UPDATE players SET ${sets.join(', ')} WHERE name = ?`).bind(...vals, user.name));
   // v0.08, an owner: the company's value and profit (they set its share price) and the dividends it paid since the last sync
@@ -651,7 +662,7 @@ async function offerAnswer(req, env, user) {
   if (!o.ticker) {   // v0.35: a company that isn't public: the whole price to its owner, and other offers for it end
     const d = await env.DB.prepare("UPDATE offers SET status = 'sold', co = ?, gets = amount WHERE id = ? AND status = 'open'").bind(co, id).run();
     if (!(d.meta && d.meta.changes === 1)) return json({ error: 'That offer just changed. Try again.' }, 409);
-    await env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE seller = ? AND cid = ? AND status = 'open'").bind(user.name, o.cid).run();
+    await env.DB.batch([env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE seller = ? AND cid = ? AND status = 'open'").bind(user.name, o.cid), env.DB.prepare('DELETE FROM save_bak WHERE name = ?').bind(user.name)]);   // v0.48: sold: no getting it back
     return json({ ok: true, gets: r2(o.amount) });
   }
   const L = await env.DB.prepare('SELECT * FROM listings WHERE ticker = ? AND dead IS NULL AND owner = ?').bind(o.ticker, user.name).first();
@@ -663,7 +674,7 @@ async function offerAnswer(req, env, user) {
     env.DB.prepare('UPDATE players SET ticker = (SELECT l.ticker FROM listings l WHERE l.owner = ? AND l.dead IS NULL AND l.ticker != ? ORDER BY l.listed LIMIT 1), credit = credit + ? WHERE name = ? AND changes() = 1').bind(user.name, o.ticker, back, user.name),
   ]);
   if (!(done[0].meta && done[0].meta.changes === 1 && done[1].meta && done[1].meta.changes === 1)) return json({ error: 'That offer just changed. Try again.' }, 409);
-  await env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE ticker = ? AND status = 'open'").bind(o.ticker).run();   // the other bidders get theirs back
+  await env.DB.batch([env.DB.prepare("UPDATE offers SET status = 'cancelled' WHERE ticker = ? AND status = 'open'").bind(o.ticker), env.DB.prepare('DELETE FROM save_bak WHERE name = ?').bind(user.name)]);   // the other bidders get theirs back (v0.48: and the seller's earlier saves go)
   MEM = null;
   return json({ ok: true, gets: r2(gets) });
 }
@@ -740,6 +751,23 @@ const str = (x, n) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, n) 
 // (base: the saved_at it knows). Refused, so a tab left open can't put an old company over a newer one (on 1 Dec one did). The
 // player picks which to keep (force). A game from before v0.34 sends no base: taken as before.
 const CLASH_COLS = 'saved_at, save_tab, save IS NOT NULL AS has, company, nw, level, cos';
+/* v0.48: earlier saves (the owner: players "accidentally overriding save files"). Before a save is replaced by a different
+   company (a new one, the other one picked on a second device or browser), by a copy kept over a newer one, by Start over or
+   by restoring an earlier save, the save as it was goes into save_bak: the BAK_KEEP newest per player. Only then, not as you
+   play: an older copy of the same company would undo trades the server has already settled (shares, offers). Selling a
+   company to another player drops the seller's earlier saves, so it can't be sold and then got back. */
+const BAK_KEEP = 10;
+function bakWhy(row, b, s) {
+  if (!row || !row.has || !s) return null;
+  if (b.restore === true) return 'restore';
+  if (b.fresh === true) return 'new';   // a new company, even of the same name
+  if (b.force === true) return 'kept';
+  return str(b.company, 24) !== row.company ? 'new' : null;
+}
+function bakStmts(env, name, why) {
+  return [env.DB.prepare('INSERT INTO save_bak (name, t, company, level, nw, cos, why, save) SELECT name, saved_at, company, level, nw, cos, ?, save FROM players WHERE name = ? AND save IS NOT NULL').bind(why, name),
+    env.DB.prepare('DELETE FROM save_bak WHERE name = ? AND id NOT IN (SELECT id FROM save_bak WHERE name = ? ORDER BY id DESC LIMIT ?)').bind(name, name, BAK_KEEP)];
+}
 const CLASH_SAYS = 'Your company was saved from another device or tab since this copy was opened.';
 function saveClash(row, b) {
   if (!row || !row.has || typeof b.base !== 'number' || b.force === true) return null;

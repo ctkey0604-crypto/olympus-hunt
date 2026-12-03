@@ -1,5 +1,18 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.48 (3 Dec, the owner: "fix the issues with accidentally overriding save files"):** earlier saves. Server:
+table `save_bak` (newest `BAK_KEEP` = 10 per player); `bakWhy` decides on each save/sync whether the save being replaced is
+kept: a different company name, `fresh` (a new company, any name), `force` (a copy kept over a newer one), `restore`, and
+Start over (`startOver`). Never as you play: an older copy of the same company would undo trades the server already settled.
+Selling a company (`offerAnswer`) deletes the seller's earlier saves, so it can't be sold and got back. `GET /api/backups`
+(list) and `?id=` (the save). Game (`30_sim.js`): `saveLocal` keeps this browser's save in `BAK_KEY` (5 newest) when a
+different company (`saveId`: company|start|born) replaces it; also before Start over, a save code, the newer copy on the
+clash page and a restore (`bakLocalNow`). Saves carry `netAcct`; logged in, only guest local copies are listed (the
+server has the account's own; another account's stay with it). Title page `saves` (Earlier saves), two-tap `bakuse`:
+adopts it, `NET.restore` + forced save, `begin(false)`. Texts on New company, the pick page, the clash page and Start over
+now point at Earlier saves. Checks: `test/saves_check.js` (local; with a server URL as 2nd arg, the server's side too),
+server/online/clash checks against wrangler dev.
+
 **Server only, after v0.47 (2 Dec, the owner: "make my account private so it doesn't show up on the leader board or
 anything"):** `HIDDEN` in `server/index.js` (lower-case account names, now `['theowner']`) keeps those accounts off the
 leaderboard, the player count and the online/away counts. Their market flow still counts, and a listing would still show

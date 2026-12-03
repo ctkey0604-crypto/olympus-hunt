@@ -95,12 +95,12 @@ function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () 
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
 function netSaveNow(leaving, force) {
   if (!NET.token || !S || !NET_API || (NET.clash && !force)) return Promise.resolve(false);   // v0.34: a copy that's behind doesn't save
-  const save = serialize(), body = JSON.stringify({ ...netBody(), save, left: !!leaving || undefined, force: !!force || undefined });   // (leaving: shown offline at once)
+  const save = serialize(), body = JSON.stringify({ ...netBody(), save, left: !!leaving || undefined, force: !!force || undefined, fresh: NET.fresh || undefined, restore: NET.restore || undefined });   // (v0.48: a new company or an earlier save: the server keeps the old one)   // (leaving: shown offline at once)
   try {
     return fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
       .then(async r => {
         const d = await r.json().catch(() => ({}));
-        if (r.ok) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; return true; }
+        if (r.ok) { NET.fresh = NET.restore = false; NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; return true; }
         if (r.status === 409 && d.clash) netClashed(d.clash); else if (r.status === 401) netForget();
         return false;
       }, () => false);
