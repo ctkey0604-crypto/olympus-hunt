@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.48';
+const VERSION = 'v0.49';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -832,6 +832,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.49', title: 'Steadier buttons; old listings closed', items: [
+    '<b>Buttons don’t slip away.</b> The screen no longer redraws under a button while you’re pressing it, so a tap or click always lands (Sell all on a Chromebook could miss, or hit the row below). In the Market’s <b>Your goods</b>, a good you had stays listed while the Market is open, so the rows don’t jump when one runs out.',
+    '<b>Old listings closed.</b> When you start a new company over a public one, its listing used to stay on the stock market under your name. Now it closes on its own (about 10 minutes after your game stops having it): its shareholders are bought out at its price, as with Start over.'] },
   { v: 'v0.48', title: 'Earlier saves: get back a company that was replaced', items: [
     '<b>Earlier saves</b> (main menu): when your save is replaced (a new company, picking the other of two companies, Start over, a save code, or a copy from another device kept over it), the one it replaced is kept. Tap it to play it again, and what you had is kept in its place.',
     'Logged in, the server keeps the last 10 for your account, so they’re there on any device; this browser keeps its last 5 too. A company you sell to another player can’t be got back this way.'] },

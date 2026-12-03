@@ -118,7 +118,7 @@ function schema(env) {
       ['issuet', 'INTEGER NOT NULL DEFAULT 0'], ['tp', 'REAL NOT NULL DEFAULT 0'], ['tn', 'REAL NOT NULL DEFAULT 0'], ['tt', 'INTEGER NOT NULL DEFAULT 0']])
       if (!cols.some(x => x.name === c)) await env.DB.prepare(`ALTER TABLE listings ADD COLUMN ${c} ${def}`).run();
     // v0.33: locked = the owner took back control (no new shares, ever); inflow = money from players' new shares, on its way to the company
-    for (const [c, def] of [['locked', 'INTEGER NOT NULL DEFAULT 0'], ['inflow', 'REAL NOT NULL DEFAULT 0']])
+    for (const [c, def] of [['locked', 'INTEGER NOT NULL DEFAULT 0'], ['inflow', 'REAL NOT NULL DEFAULT 0'], ['lost', 'INTEGER NOT NULL DEFAULT 0']])   // v0.48: lost, below
       if (!cols.some(x => x.name === c)) await env.DB.prepare(`ALTER TABLE listings ADD COLUMN ${c} ${def}`).run();
     // v0.30: how many companies a player has, for the leaderboard ("Hartley Works and 2 more")
     // v0.34: which copy of the game (a tab) wrote the save, and when the player last touched the game (seen = when it last synced)
@@ -287,6 +287,12 @@ async function sync(req, env, user) {
   const owns = (await env.DB.prepare('SELECT * FROM listings WHERE owner = ? AND dead IS NULL ORDER BY listed').bind(user.name).all()).results || [];
   for (const L of owns) {
     const e = many ? b.pubs.find(x => x && x.ticker === L.ticker) : L.ticker === row.ticker ? b : null;
+    if (many && !e && L.listed < now - slow(env, LOST_AFTER)) {   // v0.48
+      if (!L.lost) q.push(env.DB.prepare('UPDATE listings SET lost = ? WHERE ticker = ?').bind(now, L.ticker));
+      else if (now - L.lost >= slow(env, LOST_AFTER)) { q.push(env.DB.prepare('UPDATE listings SET dead = ?, tn = 0 WHERE ticker = ? AND dead IS NULL').bind(r4(ownerPrice(L, now, true)), L.ticker), offersEnd(env, L.ticker)); if (L.ticker === row.ticker) q.push(tickerNext(env, user.name, L.ticker));
+        if (L.tn > 0) { const r = L.tn * L.tp * (1 + BUYBACK_FEE); refunds[L.ticker] = r2(r); refund += r; }   // its buyback offer's money comes back
+        MEM = null; continue; }
+    } else if (L.lost) q.push(env.DB.prepare('UPDATE listings SET lost = 0 WHERE ticker = ?').bind(L.ticker));
     if (e) {
       // v0.41: plus a special dividend (a one-off payout from its cash, at most what it's worth), counted however soon the sync
       const out = L.total - L.own, div = (counts ? Math.min(Math.max(0, +e.div || 0), Math.max(0, num(e.profit)) * 5 + 1) : 0) + (many ? Math.min(Math.max(0, +e.special || 0), Math.max(0, num(e.book))) : 0);
@@ -757,6 +763,12 @@ const CLASH_COLS = 'saved_at, save_tab, save IS NOT NULL AS has, company, nw, le
    play: an older copy of the same company would undo trades the server has already settled (shares, offers). Selling a
    company to another player drops the seller's earlier saves, so it can't be sold and then got back. */
 const BAK_KEEP = 10;
+/* v0.48: a listing its owner's game no longer has (the owner started a new company over it, or picked another one: Odysseus's
+   four and one of JNF's stayed on the market under their names, frozen). A game from v0.38 on reports every public company it
+   has (b.pubs); a listing missing from those reports for LOST_AFTER, since the first one that missed it, is closed as Start
+   over closes one: its shareholders are bought out (paid on their next sync) and its offers end. The wait keeps a sync that
+   crossed a new listing on the way from closing it. */
+const LOST_AFTER = 10 * 60e3;
 function bakWhy(row, b, s) {
   if (!row || !row.has || !s) return null;
   if (b.restore === true) return 'restore';

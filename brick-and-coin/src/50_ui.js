@@ -388,22 +388,30 @@ function propView(k) {
 }
 function renderSide(force) {
   const v = sideView();
+  if (!force && v.sig !== UI.sideSig && pressing()) return;   // v0.48: not under a finger or a mouse button that's down
   if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; el.innerHTML = '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html; updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
   updateLive($('#side'));
 }
 
 /* ---------- modals ---------- */
-function openModal(kind) { UI.modal = kind; UI.modalSig = ''; UI.confirm = ''; $('#modal').hidden = false; renderModal(true); const b = $('#modal .m-head .btn'); if (b) b.focus({ preventScroll: true }); }
+function openModal(kind) { if (kind === 'market') UI.mktKeep = null; UI.modal = kind; UI.modalSig = ''; UI.confirm = ''; $('#modal').hidden = false; renderModal(true); const b = $('#modal .m-head .btn'); if (b) b.focus({ preventScroll: true }); }
 function closeModal() { UI.modal = null; $('#modal').hidden = true; }
 // v0.27: someone typing in a box on this screen (a company name, a ticker, a save code): it isn't redrawn under them, which
 // lost the box's focus, and closed the keyboard on a phone, every time the money on the screen changed
+// v0.48: a button being pressed isn't redrawn away: a tap (or click) whose press and release land on two different drawings of
+// the screen is lost, or lands on whatever moved under it. A player's Chromebook lost the Market's Sell all taps this way.
+// Between pointerdown and its click (at most 1.5 s), redraws wait; the numbers (data-live) still update.
+let PRESS_T = 0;
+for (const ev of ['pointerdown']) addEventListener(ev, e => { if (e.target && e.target.closest && e.target.closest('#modal, #side')) PRESS_T = performance.now(); }, true);
+for (const ev of ['click', 'pointercancel', 'dragstart']) addEventListener(ev, () => { PRESS_T = 0; }, true);   // (the click itself redraws at once; a press that never clicks waits 1.5 s at most)
+function pressing() { return PRESS_T > 0 && performance.now() - PRESS_T < 1500; }
 function typingIn(root) { const a = document.activeElement; return !!a && !!root && root.contains(a) && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|password|email|)$/.test(a.type))); }
 // v0.38: Invest → Your companies shows the company picked there, which needn't be the one you're in
 function modalLive() { if (UI.modal === 'stocks' && UI.investTab === 'mine') withCo(pubPick(), () => updateLive($('#mBody'))); else updateLive($('#mBody')); }
 function renderModal(force) {
   if (!UI.modal) return;
   const v = MODAL[UI.modal]();
-  if (!force && v.sig !== UI.modalSig && typingIn($('#mBody'))) { modalLive(); return; }
+  if (!force && v.sig !== UI.modalSig && (typingIn($('#mBody')) || pressing())) { modalLive(); return; }
   if (force || v.sig !== UI.modalSig) {
     const sh = $('#modal .sheet'), top = sh.scrollTop, box = $('#loadBox'), typed = box ? box.value : '';   // v0.04: a pasted save code survives the redraw
     $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
@@ -464,7 +472,10 @@ const MODAL = {
       after() { const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (innerWidth <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
   },
   market() {
-    const f = UI.mktFilter, list = PIDS.filter(p => f === 'all' || S.unlocked[p] || (S.inv[p] || 0) > 0);
+    // v0.48: "Your goods" holds still: a good you had once stays listed while the Market is open (inputs your factories buy and
+    // use up came and went, and the rows below jumped under the player's finger)
+    const keep = UI.mktKeep || (UI.mktKeep = new Set()); for (const p of PIDS) if ((S.inv[p] || 0) >= 1) keep.add(p);
+    const f = UI.mktFilter, list = PIDS.filter(p => f === 'all' || S.unlocked[p] || keep.has(p));
     const mq = mktQ(), ql = mq === 'max' ? 'max' : qty(mq), sig = `mkt|${f}|${list.join()}|${JSON.stringify(S.flow)}|${mq}`;   // v0.35: how many at a time
     const rows = list.map(p => {
       const P = PRODUCTS[p], own = S.unlocked[p];

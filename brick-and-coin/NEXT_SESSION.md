@@ -1,5 +1,15 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.49 (3 Dec, the owner: Odysseus's companies all show as public "but he hasn't actually gone public", and "the
+Sell all buttons acting kind of buggy on one player's Chromebook"):** (1) Odysseus started new companies over his public ones
+(same names); the old listings (OLDY, OKC, OADY, OSRS, and JNF's JPNF) stayed live under his name, frozen. Server `sync`: a
+listing a v0.38+ game (b.pubs) doesn't report gets `listings.lost` = now; still missing after `LOST_AFTER` (10 min, DEV_FAST
+4 s) it's closed like Start over (dead = ownerPrice, offers end, ticker moves on, a buyback offer's money refunded). Reported
+again: lost = 0. Those five close on their owners' next syncs. Check: `test/lost_check.js` (wrangler dev). (2) Market "Your
+goods" listed goods with inv > 0, so inputs bought and used up came and went and the rows jumped; now `UI.mktKeep` keeps a
+good listed while the Market is open. And `pressing()` (50_ui.js): between a pointerdown in #modal/#side and its click (1.5 s
+at most), renderModal/renderSide don't rebuild (numbers still update). Check: `test/press_check.js`.
+
 **Done in v0.48 (3 Dec, the owner: "fix the issues with accidentally overriding save files"):** earlier saves. Server:
 table `save_bak` (newest `BAK_KEEP` = 10 per player); `bakWhy` decides on each save/sync whether the save being replaced is
 kept: a different company name, `fresh` (a new company, any name), `force` (a copy kept over a newer one), `restore`, and
