@@ -694,7 +694,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.49';
+const VERSION = 'v0.50';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1522,6 +1522,10 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.50', title: 'Your first company’s name, everywhere', items: [
+    '<b>The leaderboard shows your first company</b> (and how many more), as your save does. It showed your first <b>public</b> one, so a player whose biggest company isn’t public was listed under a small one.',
+    '<b>Earlier saves are only kept when something really replaces your save.</b> Taking one of your other companies public, or private, used to keep a copy “replaced by another company” for nothing. The “Saved somewhere else” page now names both copies the same way, too.',
+    '<b>Move money</b> from a company that’s all yours, when all your others are public, now says to lend to them instead of just “nowhere”.'] },
   { v: 'v0.49', title: 'Steadier buttons; old listings closed', items: [
     '<b>Buttons don’t slip away.</b> The screen no longer redraws under a button while you’re pressing it, so a tap or click always lands (Sell all on a Chromebook could miss, or hit the row below). In the Market’s <b>Your goods</b>, a good you had stays listed while the Market is open, so the rows don’t jump when one runs out.',
     '<b>Old listings closed.</b> When you start a new company over a public one, its listing used to stay on the stock market under your name. Now it closes on its own (about 10 minutes after your game stops having it): its shareholders are bought out at its price, as with Start over.'] },
@@ -4302,12 +4306,15 @@ function netClashed(c) {
   if (running) { running = false; closeModal(); selectLot(-1); for (const t of document.querySelectorAll('#toasts > *')) t.remove(); showTitle('clash'); }   // (banners off: they'd cover it)
 }
 // v0.19: your net worth is everything you own; the value and profit are the public company's, if one of yours is (else your first)
-function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length,
+// v0.50: the name is always your first company's (the save's own). It was the first public one: Odysseus showed on the
+// leaderboard as his $34M public company, not his $3.5B first one, the "Saved somewhere else" page named the two copies
+// differently, and taking another company public changed the name, so the server kept an earlier save "replaced by another company".
+function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), company: mainCo().company, nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length,
   pubs: pubCos().map(c => withCo(c, () => ({ ticker: c.pub.ticker, company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 }))) }; }   // v0.38: every public company   // v0.30: how many companies, for the leaderboard
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
 function netSaveNow(leaving, force) {
   if (!NET.token || !S || !NET_API || (NET.clash && !force)) return Promise.resolve(false);   // v0.34: a copy that's behind doesn't save
-  const save = serialize(), body = JSON.stringify({ ...netBody(), save, left: !!leaving || undefined, force: !!force || undefined, fresh: NET.fresh || undefined, restore: NET.restore || undefined });   // (v0.48: a new company or an earlier save: the server keeps the old one)   // (leaving: shown offline at once)
+  const save = serialize(), body = JSON.stringify({ ...netBody(), save, list: netList(), left: !!leaving || undefined, force: !!force || undefined, fresh: NET.fresh || undefined, restore: NET.restore || undefined });   // (v0.50: list, so the server knows it's the same first company)   // (v0.48: a new company or an earlier save: the server keeps the old one)   // (leaving: shown offline at once)
   try {
     return fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
       .then(async r => {
@@ -5479,8 +5486,8 @@ const MODAL = {
           <p class="muted" style="font-size:13px">${a.about || `A company run by ${a.owner}. Its price follows the whole market, the ${a.sector === 'tech' ? 'tech' : a.sector} business and its own news.`}</p></div></div>` };
   },
   board() {   // v0.07: real players only. Simulated companies live in the town's news, never here.
-    // v0.30: every row alike: the player, then their company (the public one if any, as the server has it) and how many more, and their best level
-    const me = netWorth(), you = { name: NET.name || 'You', co: (listedCo() || mainCo()).company, nw: me, lv: topLevel(), cos: allCos().length, you: true, player: !!NET.token };
+    // v0.30: every row alike: the player, then their company and how many more, and their best level (v0.50: the first company, as the server has it; it was the public one)
+    const me = netWorth(), you = { name: NET.name || 'You', co: mainCo().company, nw: me, lv: topLevel(), cos: allCos().length, you: true, player: !!NET.token };
     const all = netOthers().concat([you]);
     all.sort((a, b) => b.nw - a.nw);
     const at = all.findIndex(x => x.you), show = all.map((x, k) => ({ x, k })).filter(({ k }) => k < 10 || Math.abs(k - at) <= 2);
@@ -6878,7 +6885,7 @@ function grpCosTab(sel) {
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
   const l = allCos(), f = UI.mv || (UI.mv = { from: String(Math.max(0, l.indexOf(allYours(S) ? S : homeCo() || S))), to: '' }), w = wallet() >= 1;   // v0.37: no wallet (only money left over when no company was all yours)
-  const at = k => k === 'w' ? 'wallet' : l[+k] || null;
+  const at = k => k === 'w' ? 'wallet' : k === '' ? null : l[+k] || null;   // v0.50: '' is nowhere (+'' is 0: it was your first company, so the reasons below never showed)
   if (!at(f.from) || (f.from === 'w' && !w)) f.from = '0';
   const fromP = at(f.from), tos = [...(w ? ['w'] : []), ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
   if (!tos.includes(f.to)) f.to = tos[0] || '';
@@ -6890,11 +6897,12 @@ function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
   const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
-  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: lend it to another company (below), or pay a special dividend (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
+  // v0.50: from a company that's all yours when every other one is public (Odysseus: four public, one not), say what does work
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: lend it to another company (below), or pay a special dividend (Invest → Your companies)` : l.length > 1 && l.every(c => c === from || c.pub) ? `Your other companies are public, so your own money can’t go into them: ${from.company} can lend to one instead (below)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
-    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : '<span class="muted" style="font-size:12px">nowhere</span>'}</div>
+    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : `<span class="muted" style="font-size:12px">${from && from !== 'wallet' && !from.pub && l.length > 1 && l.every(c => c === from || c.pub) ? 'none: your others are public (lend below)' : 'nowhere'}</span>`}</div>
     <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }
