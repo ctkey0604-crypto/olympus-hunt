@@ -29,6 +29,26 @@ $35M and $2M/min each; the copy's tickers came out OLDY, OGDY, OIDY, OKM, as his
   A sync less than 15 s after the last one drops its regular dividends (`counts`), after the game took them out of the
   company: small, and only players holding shares would notice.
 - Check: `test/names_check.js` (wrangler dev). All §6 checks, the server checks and the playtest passed.
+- Then the owner: his "money on hand can be significantly more than his net worth", and "the net worth goal isn't matching
+  what his actual net worth is". Same cause: `levelValue()` leaves out `c.put` (money that came in: `toYou` puts his own part
+  of every dividend, regular and special, into the home company as put) and `pub.raised`. His four listings have paid
+  $1.79B to outside shareholders (`paid`), so his own part (up to about $1.86B: all of a special's 51%, and a regular
+  dividend's only with "Take my own part", off by default) sits in Odysseus LLC as put: worth $3.5B and still Level 8, it
+  counts under $2.5B toward Level 9, so at least $1B of it is put. On a laptop "Level 9: $1.6B of $2.5B" sits right under "Net
+  worth $3.6B"; on a phone net worth isn't in the top bar at all and that line sits beside his cash. **The rule is kept**
+  (§ balance rules: money moved between your companies never opens a level). Now the screens say it: `lvOut()`/`lvOutTxt(need)`
+  (30_sim.js; quiet under 2% of the level, or a quarter of what counts), `goalProgress` returns the company it measured
+  (`co`), `goalOut(P)` = "Odysseus LLC, not counting $1.86B from your other companies" (the goal pill's small line, in place
+  of "Saving for"), `#lvNext` and the lock cards add it, the top bar's tip says what net worth and the bar each count, and
+  Your companies has "To Level 9" for each company with the note under it (`colv`, `colvo`). How to Play's "Open the town"
+  says it. If he'd rather your own dividends counted toward the home company's level, that's a rule change (a special
+  dividend would then need the payer to lose the level credit it keeps now, or lending to a public company and paying it
+  back out as specials would pump a level).
+  Seen, not changed: a regular dividend's own part (`pubPayDividends`, takeDiv) lowers the **payer's** level progress (no
+  `S.put -= mine`), while a special keeps it (`S.put -= q.D`); a public company owned by another sends its owner its part
+  without `put`, so that one does count toward the owner's level. Neither touches Odysseus's goal (his payers are far from
+  Level 9). Cash above net worth can also be a Bank loan (`loan`): cash includes it, net worth takes it off; the top bar
+  doesn't say. Check: `test/levelnote_check.js` (no server).
 
 **Done in v0.49 (3 Dec, the owner: Odysseus's companies all show as public "but he hasn't actually gone public", and "the
 Sell all buttons acting kind of buggy on one player's Chromebook"):** (1) Odysseus started new companies over his public ones
@@ -503,6 +523,7 @@ node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk mar
 node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
 node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
 node brick-and-coin/test/names_check.js URL          # v0.50 named after the first company; no earlier save for going public (needs wrangler dev)
+node brick-and-coin/test/levelnote_check.js          # v0.50 levels say what they leave out (money from your other companies, investors')
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
 node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
 ```

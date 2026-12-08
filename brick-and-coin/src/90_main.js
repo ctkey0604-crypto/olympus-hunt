@@ -147,7 +147,7 @@ function floatText(i, text) {
   $('#overlay').appendChild(el); setTimeout(() => el.remove(), 1150);
 }
 function renderGoalPill() {
-  const g = curGoal(mainCo()), el = $('#goalPill'), P = goalProgress(g), h = S === mainCo() ? hintTxt(saveHint()) : '';   // v0.31: level goals say how far you've got, and what you're saving for
+  const g = curGoal(mainCo()), el = $('#goalPill'), P = goalProgress(g), h = goalOut(P) || (S === mainCo() ? hintTxt(saveHint()) : '');   // v0.31: level goals say how far you've got, and what you're saving for (v0.50: or which company it is, and what it leaves out)
   const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
   const key = txt + '|' + h;
   if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }

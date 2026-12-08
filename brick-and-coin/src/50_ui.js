@@ -100,7 +100,7 @@ const LIVE = {
   loan: () => loanOf() ? `${money(loanOf(), false)} · ${money(loanOf() * LOAN_RATE)}/min interest` : 'nothing', loanroom: () => money(loanRoom(), false),   // v0.23
   lmgoods(arg) { const [id, p] = arg.split('|'), L = LANDMARKS.find(x => x.id === id), need = L && lmNeed(L); if (!need) return ''; const got = lmPart(id).goods[p] || 0, left = need.goods[p] - got; const ob = lmOwnBought(p), have = ob.own + ob.bought; return { text: left <= 0 ? 'all in' : `${qty(got)} in · ${qty(Math.floor(Math.min(have, left)))} ready of ${qty(left)} more`, cls: left <= 0 ? 'olive' : have >= left ? 'olive' : have >= 1 ? 'gold' : 'muted' }; },
   gbar(a, el) { const P = goalProgress(curGoal(mainCo())); el.style.width = P ? clamp(P.have / P.need, 0, 1) * 100 + '%' : '0'; },   // v0.31
-  gprog() { const P = goalProgress(curGoal(mainCo())); return P ? `${money(P.have, false)} of ${money(P.need, false)}: what the company’s worth, plus all you’ve put into your HQ, storage, research and landmarks` : ''; },
+  gprog() { const P = goalProgress(curGoal(mainCo())), o = goalOut(P); return P ? `${money(P.have, false)} of ${money(P.need, false)}: what ${allCos().length > 1 ? P.co.company + '’s' : 'the company’s'} worth, plus all you’ve put into your HQ, storage, research and landmarks${o ? `, ${o.slice(o.indexOf('not counting'))}` : ''}` : ''; },   // (v0.50: which company, and what it leaves out)
   ghint() { return hintTxt(saveHint()); },
   // v0.45: the landmark checklist: each row's status, and the button saying what a tap puts in (or why nothing)
   lmstat(arg) {
@@ -157,8 +157,13 @@ function updateTop() {
   const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
   const nw = netWorth(); $('#nw').textContent = money(nw, false);
   const L = S.level, bar = $('#lvBar');
-  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; }
+  // v0.50: the bar under your net worth is this company's, in the money levels count: it says what that leaves out (Odysseus
+  // read Level 9's "... of $2.5B", well under his "Net worth $3.6B", as a goal that didn't match), and the tip says what each is
+  let out = '';
+  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); out = lvOutTxt(b); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}${out ? `, ${out}` : ''}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; }
   else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; $('#lvShort').textContent = `Level ${TOP_LEVEL}: Tycoon`; }
+  const tip = `Net worth: your part of all your companies. The bar: ${L < TOP_LEVEL ? `Level ${L + 1} opens when ${S.company}’s` : `${S.company}’s`} value, plus all it’s put into its HQ, storage, research and landmarks${L < TOP_LEVEL ? `, reaches ${money(LEVELS[L + 1].nw, false)}` : ''}. Money that came from your other companies or investors doesn’t count${out ? ` (${out.replace('not counting ', '')})` : ''}`;
+  const st = $('#lvBarWrap').parentNode; if (st.title !== tip) st.title = tip;
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
   $('#cap').textContent = `${capUsed()} / ${capMax()}`;
   { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on && mainCo().orders ? mainCo().orders.list.filter(o => !o.took && !o.seen && WT <= o.due).length : 0;   /* v0.31: open, not taken, not seen (it counted every one since you last looked) */ ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
@@ -737,7 +742,7 @@ if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { TI
 function lockCard(icon, title, text, lv) {
   const L = lv && LEVELS[lv], v = L ? Math.min(1, Math.max(0, levelValue() / L.nw)) : 0;
   return `<section class="card lockcard">${iconImg(icon, 54)}<div><h3>${title}</h3><p class="muted">${text}</p>
-    ${L && S.level < lv ? `<div class="bar"><i style="width:calc(${(v * 100).toFixed(1)}% - 2px)"></i></div><small class="muted">${money(levelValue(), false)} of ${money(L.nw, false)} for Level ${lv} (${L.name})</small>` : ''}</div></section>`;
+    ${L && S.level < lv ? `<div class="bar"><i style="width:calc(${(v * 100).toFixed(1)}% - 2px)"></i></div><small class="muted">${money(levelValue(), false)} of ${money(L.nw, false)} for Level ${lv} (${L.name})${(o => o ? `, ${o}` : '')(lvOutTxt(L.nw))}</small>` : ''}</div></section>`;   // (v0.50: and what it leaves out)
 }
 function renderNav() {
   const b = (act, icon, label, short, key) => `<button class="btn ghost" type="button" data-act="${act}" aria-label="${label}" title="${label}">${iconImg(icon, 36)}<span class="lg">${label}</span><span class="sm">${short}</span> <kbd>${key}</kbd></button>`;
@@ -773,7 +778,7 @@ const HELP = [
     'You can make <b>5 different products</b> at once, so pick a direction.',
     'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },
   { art: () => icoArt('trophy'), t: 'Open the town', p: [
-    'Growing your <b>company</b> opens new parts of town: its value, plus all you put into your HQ, storage and research.',
+    'Growing your <b>company</b> opens new parts of town: its value, plus all you put into your HQ, storage, research and landmarks. Money that comes in from <b>elsewhere</b> (your other companies, your own dividends, investors) doesn’t count, only what the company makes with it, so a level can trail your <b>net worth</b>, which counts it all.',
     `<b>Market Row</b> at ${money(LEVELS[2].nw, false)}, <b>Industrial Park</b> at ${money(LEVELS[3].nw, false)}, <b>Gold Hill</b> at ${money(LEVELS[4].nw, false)}.`,
     'Follow the <b>goals</b> for cash rewards: they point you to each new thing as it opens, show how far a level has got, and say what you’re saving for.'] },
   { art: () => icoArt('bars'), t: 'Markets', p: [

@@ -832,7 +832,8 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v0.50', title: 'Your first company’s name, everywhere', items: [
+  { v: 'v0.50', title: 'Your first company’s name, and what levels count', items: [
+    '<b>Levels say what they leave out.</b> A level counts what that company has made: money that comes in from your other companies (your own dividends included) or from investors doesn’t count. So a company full of dividends could read “Level 9: $1.4B of $2.5B” next to a net worth of $3.4B, with nothing saying why. The goal, the bar at the top and Your companies now say so: “not counting $1.9B from your other companies”, with the company’s name. Your companies also shows each company’s way to its next level.',
     '<b>The leaderboard shows your first company</b> (and how many more), as your save does. It showed your first <b>public</b> one, so a player whose biggest company isn’t public was listed under a small one.',
     '<b>Earlier saves are only kept when something really replaces your save.</b> Taking one of your other companies public, or private, used to keep a copy “replaced by another company” for nothing. The “Saved somewhere else” page now names both copies the same way, too.',
     '<b>Move money</b> from a company that’s all yours, when all your others are public, now says to lend to them instead of just “nowhere”.'] },

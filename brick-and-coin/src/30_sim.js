@@ -443,6 +443,16 @@ function levelValue() { return companyValue() + ((S.spent.hq || 0) + (S.spent.wh
 // v0.20: money put into a company and spent on its buildings no longer sets it back: a building counts 60% of its cost in the
 // company's value, so a new company given $3M went backwards with every building it bought, and sat at Level 2 for hours
 function putBuilt() { if (!(S.put > 0)) return 0; let b = 0; for (const l of S.lots) if (l && l.b !== 'hq') b += l.spent || 0; return Math.min(b, S.put) * .4; }
+// v0.50: what levelValue() leaves out, so the screens can say it: money that came in from your other companies (or was sent to
+// you) and investors' money. Odysseus: over $1B of dividends from his four public companies went into his first one, so, worth
+// $3.5B, it still read under $2.5B for Level 9 right under a net worth of $3.6B, which looked like a goal that didn't match.
+function lvOut() { return { moved: Math.max(0, (S.put || 0) - putBuilt()), inv: S.pub ? Math.max(0, S.pub.raised || 0) : 0 }; }
+function lvOutTxt(need) {   // "not counting $1.6B from your other companies", or '' when it's too little to matter for a level at need
+  const o = lvOut(), a = [], min = need ? Math.min(need * .02, Math.max(0, levelValue()) * .25) : 0;
+  if (o.moved >= Math.max(1, min)) a.push(`${moneyS(o.moved)} ${allCos().length > 1 ? 'from your other companies' : 'sent to you'}`);
+  if (o.inv >= Math.max(1, min)) a.push(`${moneyS(o.inv)} from investors`);
+  return a.length ? `not counting ${a.join(' or ')}` : '';
+}
 // rank among the real players (v0.07: the leaderboard is players only)
 function playerRank(s = S) { const nw = netWorth(); let r = 1; for (const x of netOthers()) if (x.nw > nw) r++; return r; }
 function checkLevel() {
@@ -486,10 +496,17 @@ function checkGoals() {
   else if (!c.side && S.gskip.length) { S.gskip.shift(); S.gsince = null; }   // its turn: the oldest one that stepped aside shows again
 }
 // what a level goal has got to, in the money levels count: "$563,000 of $1,000,000"
-function goalProgress(g) {
+function goalProgress(g) {   // (v0.50: and which company, so the screens can name it and say what it leaves out)
   if (!g || !(g.lv || g.nw)) return null;
-  const need = g.nw || LEVELS[g.lv].nw, have = g.lv > 4 ? Math.max(...allCos().map(c => withCo(c, levelValue))) : withCo(mainCo(), levelValue);
-  return { have, need };
+  const need = g.nw || LEVELS[g.lv].nw; let have = -Infinity, co = null;
+  for (const c of g.lv > 4 ? allCos() : [mainCo()]) { const v = withCo(c, levelValue); if (v > have) { have = v; co = c; } }
+  return { have, need, co };
+}
+// v0.50: "Odysseus LLC, not counting $1.6B from your other companies": what a level goal's money leaves out, when it's enough to
+// notice (2% of the goal, or a quarter of what counts), with the company's name when there's more than one
+function goalOut(P) {
+  const t = P && P.co && P.have < P.need ? withCo(P.co, () => lvOutTxt(P.need)) : '';
+  return !t ? '' : allCos().length > 1 ? `${P.co.company}, ${t}` : t[0].toUpperCase() + t.slice(1);
 }
 
 /* ---------------------------------------------------------------- news */

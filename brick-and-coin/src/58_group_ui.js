@@ -8,6 +8,9 @@ Object.assign(LIVE, {
   wallet: () => money(wallet(), false),
   cow: i => { const c = allCos()[+i]; return c ? money(withCo(c, companyValue), false) : ''; },
   coc: i => { const c = allCos()[+i]; return c ? money(c.cash, false) : ''; },
+  // v0.50: how far each company is toward its next level, and what that leaves out (money from your other companies, investors')
+  colv: i => { const c = allCos()[+i]; return !c ? '' : withCo(c, () => { const L = LEVELS[S.level + 1]; return L ? `${money(levelValue(), false)} of ${money(L.nw, false)}` : 'Tycoon of Millbrook'; }); },
+  colvo(i, el) { const c = allCos()[+i], L = c && LEVELS[c.level + 1], o = L ? withCo(c, () => lvOutTxt(L.nw)) : ''; el.hidden = !o; return o ? `${o[0].toUpperCase() + o.slice(1)}: money that comes in from elsewhere doesn’t count toward a level, only what the company makes with it.` : ''; },
   cop(i) { const c = allCos()[+i]; if (!c) return ''; const v = withCo(c, profitMade); return { text: (v >= 0 ? '+' : '') + money(v) + '/min', cls: v >= 0 ? 'olive' : 'red' }; },
   fndamt: () => money(fndPick().amt, false), fndhave: () => money(foundMoney(fndPick().by), false),
   coclv: i => { const c = allCos()[+i]; return c ? money(closeValue(c), false) : ''; },
@@ -142,7 +145,7 @@ function coDetail(c, i, conf) {
   const multi = allCos().length > 1, m = mgrOf(c), P = parentOf(c), me = c === S;
   return `<section class="card codetail">
     <div class="corow"><h3>${esc(c.company)} <span class="muted">Level ${c.level} · ${LEVELS[c.level].name}</span></h3>${me ? '<span class="chip gold">YOU’RE HERE</span>' : `<button class="btn small gold" type="button" data-act="gogo" data-i="${i}">Go there</button>`}</div>
-    <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b><span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>
+    <div class="kv"><span>Worth${subsOf(c).length ? ', with what it owns' : ''}</span><b data-live="cow:${i}"></b><span>Cash</span><b data-live="coc:${i}"></b><span>Profit</span><b data-live="cop:${i}" data-base=""></b>${c.level < TOP_LEVEL ? `<span>To Level ${c.level + 1}</span><b data-live="colv:${i}"></b>` : ''}<span>Yours</span><b>${P ? `${pcTxt(P)}, through ${esc(P.company)}` : c.pub ? `${pcTxt(c)} (public as ${c.pub.ticker})` : 'all of it'}</b></div>${c.level < TOP_LEVEL ? `<p class="muted" style="font-size:12px" data-live="colvo:${i}" hidden></p>` : ''}
     ${multi ? mgrPart(c, i, conf) : ''}
     <h4>Speciality</h4>${c.level < SPEC_LEVEL ? `<p class="muted" style="font-size:12px">Opens at Level ${SPEC_LEVEL}.</p>` : `
     <div class="seg wrap" role="group" aria-label="Speciality">${Object.keys(SPECS).map(k => `<button type="button" data-act="spec" data-i="${i}" data-v="${k}" aria-pressed="${c.spec === k}">${iconImg(SPECS[k].icon, 16)} ${SPECS[k].name}</button>`).join('')}</div>
