@@ -1,5 +1,35 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**v0.50 (8 Dec, the owner: Odysseus "is complaining about some bugs ... look for quirks in his account", and "he said the
+managers kind of suck, but if they're balanced, don't do anything to them"):** no save of his was available (saves are served
+only to their own account), so I read his public data (`/api/market`, `/api/pubhist`) and played a copy of his account
+against `wrangler dev` (Odysseus LLC private and first, $3.5B, $4.6M/min; four Level 8 companies public at 49%, about
+$35M and $2M/min each; the copy's tickers came out OLDY, OGDY, OIDY, OKM, as his did).
+- Fixed: the name a game sends (`netBody().company`, players.company) is the **first company** (`mainCo()`); it was the first
+  public one. He showed on the leaderboard as "Odysseus LLP and 4 more" (a $34M company) instead of Odysseus LLC; the
+  "Saved somewhere else" page named the server's copy LLP and this one LLC; and taking a company public that isn't the first
+  changed the name, so `bakWhy` kept an earlier save "replaced by another company" for nothing (reproduced: the copy got one
+  when its four companies listed; he very likely has one from 4 Dec, and playing it brings back a copy whose companies aren't
+  public). Server: `bakWhy` also says nothing's new when the first company's id (`cos_list[0][0]`, against `b.list[0][0]`) is
+  the same, so the one change of name when he updates keeps nothing; `/api/save` bodies now carry `list` too.
+- Fixed: Move money from a company that's all yours when every other one is public said "To: nowhere" and nothing else, and
+  `mvPick`'s `at('')` returned the first company (`+''` is 0), so the reasons under it never showed and Move tapped into "Pick
+  two different places". Now: "none: your others are public (lend below)", the buttons are blocked with the reason.
+- Managers: **balanced, left alone.** Four copies of one production town stepped side by side in the same world
+  (`mgrclone.js` in the session scratchpad, not in the repo): earnings against no manager ★ 1.29-1.33×, ★★ 1.46-1.53×,
+  ★★★ 1.53-1.64×, as their speed and salary say (1.33 / 1.53 / 1.60). Payback of the hire is (0.12 / 0.38 / 1.0) × value ÷
+  profit minutes of play away from that company: about 20 minutes for a Director in one of his public companies. Back-to-back
+  runs are useless (the world's prices drift more than the managers' effect), and a town whose income is mostly rent makes
+  managers look worse than none: rent isn't sped up but the salary (5/10/20% of `profitPerMin()`) counts it. Rent tops out
+  near $75k/min a company, a few % of a big player's profit, so I left it; a choice for him if he wants it (pay on profit less
+  rent, as `profSteady`'s managed scaling already treats rent).
+- Seen, not changed: his four share prices jump about 4× when he comes back (offline earnings arrive at once) and drop back as
+  he takes the cash out (special dividends at 49% outside cost him almost a dollar to shareholders for each one he moves;
+  a loan moves it at no cost). All four listings show $5M-$29M of players' buying and selling on 6 Dec, nobody holds any now.
+  A sync less than 15 s after the last one drops its regular dividends (`counts`), after the game took them out of the
+  company: small, and only players holding shares would notice.
+- Check: `test/names_check.js` (wrangler dev). All §6 checks, the server checks and the playtest passed.
+
 **Done in v0.49 (3 Dec, the owner: Odysseus's companies all show as public "but he hasn't actually gone public", and "the
 Sell all buttons acting kind of buggy on one player's Chromebook"):** (1) Odysseus started new companies over his public ones
 (same names); the old listings (OLDY, OKC, OADY, OSRS, and JNF's JPNF) stayed live under his name, frozen. Server `sync`: a
@@ -472,6 +502,7 @@ node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scr
 node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk market: swings, drift, no give-back, flips vs fees
 node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
 node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
+node brick-and-coin/test/names_check.js URL          # v0.50 named after the first company; no earlier save for going public (needs wrangler dev)
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
 node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
 ```

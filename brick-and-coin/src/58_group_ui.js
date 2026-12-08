@@ -96,7 +96,7 @@ function grpCosTab(sel) {
 // one form for every money move: from, to, and how much of what's there
 function mvPick() {
   const l = allCos(), f = UI.mv || (UI.mv = { from: String(Math.max(0, l.indexOf(allYours(S) ? S : homeCo() || S))), to: '' }), w = wallet() >= 1;   // v0.37: no wallet (only money left over when no company was all yours)
-  const at = k => k === 'w' ? 'wallet' : l[+k] || null;
+  const at = k => k === 'w' ? 'wallet' : k === '' ? null : l[+k] || null;   // v0.50: '' is nowhere (+'' is 0: it was your first company, so the reasons below never showed)
   if (!at(f.from) || (f.from === 'w' && !w)) f.from = '0';
   const fromP = at(f.from), tos = [...(w ? ['w'] : []), ...l.map((_, i) => String(i))].filter(k => k !== f.from && !canMoveMoney(fromP, at(k)));
   if (!tos.includes(f.to)) f.to = tos[0] || '';
@@ -108,11 +108,12 @@ function moveCard() {
   const l = allCos(), { f, from, to, tos } = mvPick();
   const name = k => k === 'w' ? `Your money` : esc(l[+k].company);
   const froms = [...(wallet() >= 1 ? ['w'] : []), ...l.map((_, i) => String(i))];
-  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: lend it to another company (below), or pay a special dividend (Invest → Your companies)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
+  // v0.50: from a company that's all yours when every other one is public (Odysseus: four public, one not), say what does work
+  const why = !to ? (from === 'wallet' ? 'Nothing it can go into' : from.pub ? `${from.company} is public: lend it to another company (below), or pay a special dividend (Invest → Your companies)` : l.length > 1 && l.every(c => c === from || c.pub) ? `Your other companies are public, so your own money can’t go into them: ${from.company} can lend to one instead (below)` : 'Nowhere this money can go') : moneyIn(from) < 1 ? (from === 'wallet' ? 'Nothing there' : `${from.company} has no cash`) : '';
   const sig = `mv|${f.from}|${f.to}|${tos.join()}|${!!why}`;
   return { sig, html: `<section class="card"><h3>Move money</h3>
     <div class="pickrow"><span class="lab">From</span>${chips('mv.from', froms.map(k => [k, name(k)]), f.from, 'From')}</div>
-    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : '<span class="muted" style="font-size:12px">nowhere</span>'}</div>
+    <div class="pickrow"><span class="lab">To</span>${tos.length ? chips('mv.to', tos.map(k => [k, name(k)]), f.to, 'To') : `<span class="muted" style="font-size:12px">${from && from !== 'wallet' && !from.pub && l.length > 1 && l.every(c => c === from || c.pub) ? 'none: your others are public (lend below)' : 'nowhere'}</span>`}</div>
     <div class="trade"><span class="lab">Move</span>${[[.25, '25%'], [.5, 'Half'], [1, 'All']].map(([v, t]) => `<button class="btn ghost small" type="button" data-act="mvgo" data-v="${v}" ${why ? `data-cost="0" data-block="${esc(why)}"` : ''}>${t}</button>`).join('')}<span class="lab">of <b data-live="mvhave"></b></span></div>
     <p class="muted" style="font-size:12px">${why ? esc(why) + '. ' : ''}Money moved into a company doesn’t count toward its next level; what it makes with it does. A public company’s money leaves it as dividends instead.</p></section>` };
 }

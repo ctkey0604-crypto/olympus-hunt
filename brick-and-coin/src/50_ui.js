@@ -558,8 +558,8 @@ const MODAL = {
           <p class="muted" style="font-size:13px">${a.about || `A company run by ${a.owner}. Its price follows the whole market, the ${a.sector === 'tech' ? 'tech' : a.sector} business and its own news.`}</p></div></div>` };
   },
   board() {   // v0.07: real players only. Simulated companies live in the town's news, never here.
-    // v0.30: every row alike: the player, then their company (the public one if any, as the server has it) and how many more, and their best level
-    const me = netWorth(), you = { name: NET.name || 'You', co: (listedCo() || mainCo()).company, nw: me, lv: topLevel(), cos: allCos().length, you: true, player: !!NET.token };
+    // v0.30: every row alike: the player, then their company and how many more, and their best level (v0.50: the first company, as the server has it; it was the public one)
+    const me = netWorth(), you = { name: NET.name || 'You', co: mainCo().company, nw: me, lv: topLevel(), cos: allCos().length, you: true, player: !!NET.token };
     const all = netOthers().concat([you]);
     all.sort((a, b) => b.nw - a.nw);
     const at = all.findIndex(x => x.you), show = all.map((x, k) => ({ x, k })).filter(({ k }) => k < 10 || Math.abs(k - at) <= 2);

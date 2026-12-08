@@ -756,7 +756,7 @@ const str = (x, n) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, n) 
 // v0.34: a save from a copy of the game that's behind: another tab or device has saved since the copy this one started from
 // (base: the saved_at it knows). Refused, so a tab left open can't put an old company over a newer one (on 1 Dec one did). The
 // player picks which to keep (force). A game from before v0.34 sends no base: taken as before.
-const CLASH_COLS = 'saved_at, save_tab, save IS NOT NULL AS has, company, nw, level, cos';
+const CLASH_COLS = 'saved_at, save_tab, save IS NOT NULL AS has, company, nw, level, cos, cos_list';   // (v0.50: cos_list, for bakWhy)
 /* v0.48: earlier saves (the owner: players "accidentally overriding save files"). Before a save is replaced by a different
    company (a new one, the other one picked on a second device or browser), by a copy kept over a newer one, by Start over or
    by restoring an earlier save, the save as it was goes into save_bak: the BAK_KEEP newest per player. Only then, not as you
@@ -774,7 +774,11 @@ function bakWhy(row, b, s) {
   if (b.restore === true) return 'restore';
   if (b.fresh === true) return 'new';   // a new company, even of the same name
   if (b.force === true) return 'kept';
-  return str(b.company, 24) !== row.company ? 'new' : null;
+  if (str(b.company, 24) === row.company) return null;
+  // v0.50: the same first company under another name is the same save. Games before v0.50 named a save after its first public
+  // company, so taking another company public (and, once, updating to v0.50) looked like a new company and kept a copy for nothing.
+  const was = parseList(row.cos_list)[0], to = Array.isArray(b.list) && Array.isArray(b.list[0]) ? b.list[0] : null;
+  return was && to && typeof to[0] === 'string' && to[0] === was[0] ? null : 'new';
 }
 function bakStmts(env, name, why) {
   return [env.DB.prepare('INSERT INTO save_bak (name, t, company, level, nw, cos, why, save) SELECT name, saved_at, company, level, nw, cos, ?, save FROM players WHERE name = ? AND save IS NOT NULL').bind(why, name),

@@ -90,12 +90,15 @@ function netClashed(c) {
   if (running) { running = false; closeModal(); selectLot(-1); for (const t of document.querySelectorAll('#toasts > *')) t.remove(); showTitle('clash'); }   // (banners off: they'd cover it)
 }
 // v0.19: your net worth is everything you own; the value and profit are the public company's, if one of yours is (else your first)
-function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length,
+// v0.50: the name is always your first company's (the save's own). It was the first public one: Odysseus showed on the
+// leaderboard as his $34M public company, not his $3.5B first one, the "Saved somewhere else" page named the two copies
+// differently, and taking another company public changed the name, so the server kept an earlier save "replaced by another company".
+function netBody() { return { ...netWho(), ...withCo(listedCo() || mainCo(), () => ({ book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 })), company: mainCo().company, nw: Math.round(netWorth()), level: topLevel(), cos: allCos().length,
   pubs: pubCos().map(c => withCo(c, () => ({ ticker: c.pub.ticker, company: S.company, book: Math.round(companyValue()), profit: Math.round(steadyAll() * 100) / 100, growth: Math.round(growthAll() * 1000) / 1000 }))) }; }   // v0.38: every public company   // v0.30: how many companies, for the leaderboard
 // send the save now (leaving, the main menu, a new company). keepalive lets it finish after the page closes.
 function netSaveNow(leaving, force) {
   if (!NET.token || !S || !NET_API || (NET.clash && !force)) return Promise.resolve(false);   // v0.34: a copy that's behind doesn't save
-  const save = serialize(), body = JSON.stringify({ ...netBody(), save, left: !!leaving || undefined, force: !!force || undefined, fresh: NET.fresh || undefined, restore: NET.restore || undefined });   // (v0.48: a new company or an earlier save: the server keeps the old one)   // (leaving: shown offline at once)
+  const save = serialize(), body = JSON.stringify({ ...netBody(), save, list: netList(), left: !!leaving || undefined, force: !!force || undefined, fresh: NET.fresh || undefined, restore: NET.restore || undefined });   // (v0.50: list, so the server knows it's the same first company)   // (v0.48: a new company or an earlier save: the server keeps the old one)   // (leaving: shown offline at once)
   try {
     return fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
       .then(async r => {

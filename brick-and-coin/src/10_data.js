@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.49';
+const VERSION = 'v0.50';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -832,6 +832,10 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.50', title: 'Your first company’s name, everywhere', items: [
+    '<b>The leaderboard shows your first company</b> (and how many more), as your save does. It showed your first <b>public</b> one, so a player whose biggest company isn’t public was listed under a small one.',
+    '<b>Earlier saves are only kept when something really replaces your save.</b> Taking one of your other companies public, or private, used to keep a copy “replaced by another company” for nothing. The “Saved somewhere else” page now names both copies the same way, too.',
+    '<b>Move money</b> from a company that’s all yours, when all your others are public, now says to lend to them instead of just “nowhere”.'] },
   { v: 'v0.49', title: 'Steadier buttons; old listings closed', items: [
     '<b>Buttons don’t slip away.</b> The screen no longer redraws under a button while you’re pressing it, so a tap or click always lands (Sell all on a Chromebook could miss, or hit the row below). In the Market’s <b>Your goods</b>, a good you had stays listed while the Market is open, so the rows don’t jump when one runs out.',
     '<b>Old listings closed.</b> When you start a new company over a public one, its listing used to stay on the stock market under your name. Now it closes on its own (about 10 minutes after your game stops having it): its shareholders are bought out at its price, as with Start over.'] },
