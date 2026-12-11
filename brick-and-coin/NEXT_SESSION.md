@@ -1,43 +1,206 @@
-# Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
+# Brick & Coin: notes for the next session
 
-**Done in v0.50 (11 Dec, the owner: finish the game's mechanics, UI and flow; "a community section like Olympus hunt";
-"the what new tab cleaned up so it looks more professional"; Levels 5–10 = "Taller buildings"; buy the made-up companies =
-"Yes, build it"; "Let Theowner have a dashboard like Olympus hunt"; "make the made up companies more realistic in the way
-they work so buying them out is seamless and allow new ai companies to pop up and grow so we don't run out and let them be
-intelligent enough to not be low-balled or scammed by players"; shipping = "Push live when tested"):**
-(1) **Community** (`src/62_community.js`, ported from Olympus Hunt's 94_forum/94_vote): title page `community` and
-`MODAL.community` (Menu → Community), Discussion (threads, replies, the owner pins/deletes) and Community voting (one vote
-per round, change it any time, not your own, comments). Server: tables `forum_t`, `forum_r`, `ideas`, `idea_votes`,
-`idea_com`, `comm_gap` (slow-down: a thread a minute, a reply/comment/idea every 10 s), `daily`; rude words and links
-refused (`isRude`/`cleanPost`, from Olympus Hunt). Routes in `communityPublic` / `communityAuthed`. (2) **The owner's
-dashboard** (`OW`/`owRender` in 62_community.js; title page `owner`, `MODAL.owner`, "· Dashboard" on the title's account
-line and in the Menu, only for `theowner`): accounts, playing now, played today/week/month, levels chart, community counts,
-14 days of visits (`/api/hit`: visit/play/new once a day per browser, `netHit`, Chicago days), the players table with
-presence, and each player's earlier saves with Put back (keeps the current save as an earlier one, `save_tab='owner'`).
-`GET /api/owner`, `/owner/backups?name=`, `POST /owner/restore`, `/owner/pin`, `/owner/ideas`. (3) **What's New**
-redesigned (`wnHTML`, `.wn2`): a rail of versions by month and release notes with a tag per item (`k` in WHATS_NEW: new,
-imp, fix, bal, note; one per item, in order) and dates from git; also in Menu → What's New. Title menu: Continue / New, then a
-2×2 grid (How to Play, Community, What's New, Settings). (4) **Taller buildings**: `bldMax(c)` = 5, +1 a level from Level 5
-(Lv 11 at 10); `hqTop(c)` = 9 HQ upgrades +1 a level (HQ_CAP/HQ_COST extended to 517 slots, $400M); `UPGRADE_MULT` to Lv 11.
-Sprites: `SPR_H` 136, Lv 6+ towers (`towerH`), turrets from 8, a spire and beacon from 10. Lv ≤ 5 looks as before.
-(5) **Made-up companies for sale** (`src/56b_simco.js`; stream in 35_world.js): from `SIM2_AT` (9 Dec) a new stream
-(`sim2Of`, n ≥ `SIM2_N` = 100000): one every 4 h, 4–21 days, 1 in 5 bust, $30k–$12M; names in turn (`(m*97) % 400`) so
-none repeat among those alive. v1 sims born before stay exactly as they were (`simEach` walks both). News only, never
-prices (sim events have `jumps: []`), so the shared world is unchanged. `simTerms` (per sim, per 10 min `SIM_Q`): the company
-itself (`simBuild`/`simLay`: of the main product's chain prefixes × building levels × counts, the layout with the best
-`steadyNet` within ~1.4× its value, Main Street first, HQ room slot by slot; cash = value − the rest, so `townValue` = its
-worth exactly), `cost` (to set it up yourself), `fair` = max(now, last-24h average, 6 h ahead, cost), ask = fair × (1.25 +
-growth ≤ .2 + hot .1; retiring 1.1) + min(25% of fair, 15 min of profit). Haggling `simOffer`: ≥ ask deal; ≥ hidden walk-away
-(91–96%, retiring 86–90%) deal at the offer; ≥ 85% (retiring 78%) a counter (10 min, walk-away +2% a round, 3 rounds then
-half an hour off); below: insult, 30 min lockout and +5% for a day (`ROOT.grp.simTalk`). Not for sale: under an hour old, or
-going bust within a day. `simBuy`: payer = the company you're in (as offers: put moves, so no level), owner = `offerOwner`;
-server `POST /api/simbuy` (table `sim_buys`, sid PK, first wins; 409 says who), market payload `sims` → `simBuysTake` →
-`SIM_BOUGHT` (hidden from `simsAlive`, its later news dropped, "X buys Y" in the news). Own buys in `ROOT.grp.simBuys`
-(file mode, and loaded in `begin`). The new company: `put` = price, level = the sim's, no manager, `simFrom`, profit seeded.
-Invest → **For sale** tab (`simSaleView`, chart = 2-hour average). Goal `cos2` and the Level 3 coach mention it.
-Checks: `test/simco_check.js` (game, file mode), `test/community_check.js` (wrangler dev: forum, ideas, dashboard,
-simbuy). All §6 checks, the playtest, server/online/clash/pubs/lost checks passed. (The playtest's first-sale step can fail
-if it runs while other heavy tests run: run it alone.)
+Updated 11 Dec 2026, after **v0.50** went live at brickncoin.com (`main` at 573bddc; both Cloudflare builds green; the
+live page is byte-for-byte the repo's `public/index.html`; olympushunt.com unchanged). Read §0 and §1 before changing
+anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works (written up to v0.24;
+§3 below maps what came after). `BRICKNCOIN_SETUP_HANDOUT.md` is how the site was first set up.
+
+## 0. Start here
+
+- **No job is waiting.** On 11 Dec the owner (Connor) asked to finish Brick & Coin's gameplay, UI and flow "because I'm
+  wanting to move on to more game ideas". v0.50 did everything he listed. The next session may be about a new game; if
+  it's about Brick & Coin, ask him what he wants. §2 is a menu to offer him, not a brief.
+- **v0.50 in short:** Community (Discussion and voting with comments), the owner's dashboard (`theowner` only), a
+  redesigned What's New, taller buildings for Levels 5–10, and made-up companies you can buy (Invest → For sale) that
+  price themselves and can't be lowballed. New ones open every 4 hours, so they don't run out. Details in §5.
+- **The upload rule is back to normal.** "Push live when tested" was for v0.50 only. From now on, ask before every push
+  to `main` (§1).
+- **The live database wasn't touched by hand.** v0.50's server only added tables, which `schema()` creates on first use:
+  `forum_t`, `forum_r`, `ideas`, `idea_votes`, `idea_com`, `comm_gap`, `daily`, `sim_buys`.
+- He's cost-conscious and likes short messages: lead with what changed and what he should do.
+
+## 1. Rules from the owner (still in force)
+
+- **Ask before every upload to `main`.** A push to `main` goes live on brickncoin.com within about two minutes
+  (Cloudflare Workers Builds, Worker `brickncoin`, root directory `brick-and-coin`, rebuilds when `brick-and-coin/*` changes).
+  Pushing to any other branch also needs a yes, unless the session's own instructions name a branch to work on. Show what
+  you'll upload and wait. (He has lifted this for single releases before: "push it without my permission" for v0.36,
+  "Push live when tested" for v0.50. Each time it was for that release only.)
+- **Anything visual: screenshot first, then his OK.** Keep the existing pixel style (`Painter.box` buildings, dark outlines,
+  shadows down-right). Gold Hill stays as drawn.
+- **Update the tutorial, How to Play and What's New with every change** (he asked for this).
+- Never touch Olympus Hunt (repo root `public/`, `src/`, `wrangler.jsonc`, `game-src/`), its database, or the server and
+  database unless he says yes. Never edit data in the live D1 database without his yes in the chat. Never ask him for
+  passwords or tokens.
+- Old saves must keep loading: new fields get defaults in `adopt()` / `adoptCo()` (`30_sim.js`); never change `SAVE_KEY`.
+- He plays on a phone a lot: test a sideways phone (844x390, touch) as well as a laptop.
+- Commits: use Claude's identity (`git config user.email noreply@anthropic.com`, `user.name Claude`) so GitHub shows them as
+  Verified. One commit for `src/` (+ tests, notes), one for the built `public/index.html`.
+
+**Balance rules that must hold** (there are tests for most):
+- Money moved between your own companies never counts as profit, raises a share price or opens a level
+  (`takeMoney`/`putMoney`/`moveMoney`, `c.put`, `putBuilt()`). Buying a made-up company is the same: the price moves as
+  `put`, so it opens no level.
+- Nothing that helps all your companies may be paid for by a public company's shareholders (see `famOf`, `allYours`).
+- The shared world must stay identical for every player on every version: simulated companies and world maths stop at
+  `MAX_LEVEL` = 4 (`35_world.js`); players go to `TOP_LEVEL` = 10. Don't change anything the world is computed from. Made-up
+  companies' news never moves prices (`jumps: []`), and a bought one is hidden through the server's `sim_buys` list, not by
+  changing the world.
+- Made-up companies never sell for less than it would cost to set the company up yourself (`simTerms`: `fair` includes
+  `cost`), so buying one can't be a shortcut that's cheaper than playing.
+- Old saves must load and keep working (`adopt()`, `adoptCo()` in `30_sim.js`; fixtures in `test/fixtures/`).
+- The first 15 minutes don't change: the playtest bot reaches Level 2 at about minute 14 (prices depend on the real clock,
+  so compare versions run at the same moment: `--bot-only --page`).
+
+## 2. Open items (a menu for him; none is started)
+
+- **The link preview is old.** `public/og.png` (the picture a shared brickncoin.com link shows) is a screenshot of the
+  starting menu from v0.28; the menu changed in v0.50 (the 2×2 grid). `node brick-and-coin/tools/site_images.js` remakes
+  it and the icons. Look at it before committing.
+- **Levels 5–10 pacing** ($5M … $10B) hasn't been checked by playing. Taller buildings (v0.50) give a full town room to
+  grow, but no test has played much past Level 5. The orders board's sizes and rewards were tuned by script.
+- **Gift Hampers dominate Level 4**, and one product on every lot beats spreading (v0.31 notes): a balance decision for him.
+- **Landmarks on the leaderboard** need a server column: ask first.
+- **Made-up companies for sale: watch how they play.** In tests the asking prices came out at about 2–3× what a company is
+  worth today (it never sells below what it would cost you to set up), paying back in 20–60 minutes of its profit. The dials
+  are the constants at the top of `src/56b_simco.js` (`SIM_PREM`, `SIM_EARN`, `SIM_LOWBALL`, `SIM_LOCK`, …). Changing them
+  changes no save. Who bought what is in the server's `sim_buys` table (buyer, price, time); the owner's dashboard doesn't
+  show it yet, which would be a small add.
+- **"Building boom" headlines can repeat** several times in the news. It happened before v0.50 too; not looked into.
+- Only the game checks the one-day wait after going private; the server doesn't.
+- Banners can sit over a full-screen window's intro text on a phone (minor).
+- The `wip/v0.37-wallet` branch (shipped inside v0.38) can be deleted, with his yes.
+- Bigger ideas never built: contracts or an order book between players; email password recovery for accounts (needs
+  Olympus Hunt's server); the server handing out the world seed bit by bit (anyone reading the page's code could work
+  out tomorrow's news; see the deeper reference's "Known loose ends").
+
+## 3. Where the code is (what came after the deeper reference)
+
+`BRICK_AND_COIN_HANDOFF.md` maps the files as of v0.24. The parts added or grown since:
+
+| File | What's in it now |
+|---|---|
+| `src/30_sim.js` | Also: `profitMade()` (the top bar's profit), goals by id, `bldMax`/`hqTop` (taller buildings), this browser's earlier saves (`BAK_KEY`), tearing down (`tearDown`). |
+| `src/32_chain.js` | Bulk and the feed, supply lines (`lineStep`; `lineSold` pays between different owners), quality (`qualCalc`), specialities. |
+| `src/35_world.js` | The world. The random-walk market from `MKT_SWITCH` (v0.42). Made-up companies: v1 (`SIM_EVERY`, 6 h) and, from `SIM2_AT` (9 Dec), v2 (`sim2Of`, every 4 h, n ≥ `SIM2_N`), walked together by `simEach`. |
+| `src/36_group.js` | Several companies, the home company (`homeCo`, `toYou`), Move money, managers (stars, `MGR_SPEED`, `MGR_ACTS`, `mgrRules`). |
+| `src/37_net.js` | Sync and saves with the server, one copy at a time (`NET.tab`, `NET.base`); `netTake` passes the server's bought made-up companies to `simBuysTake`. |
+| `src/39_orders.js`, `src/59_orders_ui.js` | Orders and mastery. |
+| `src/41_levels.js` | Levels 5–10, the Bank, loans between your companies (`lend`), landmarks (`lmGive`, `lmPreview`; the panel `lmView` is in `50_ui.js`). |
+| `src/55_pub.js` | Public companies: several per player, Go private, special dividends, share charts (`pubSeries`). |
+| `src/56_offers.js` | Offers between players for a whole company. |
+| `src/56b_simco.js` | Made-up companies for sale: pricing (`simTerms`), haggling (`simOffer`), the company you get (`simBuild`, `simLay`), buying (`simBuy`), the For sale tab (`simSaleView`). It adds to `LIVE`, so it must sort after `50_ui.js`. |
+| `src/57_shop.js` | The Business shop. |
+| `src/58_group_ui.js` | The Your companies screen. |
+| `src/62_community.js` | Community (Discussion, voting) and the owner's dashboard (`OW`, `owRender`); daily visit counts (`netHit`). |
+| `server/index.js` | Tables: players, sessions, meta, listings, holdings, pub_hist, offers, save_bak, forum_t, forum_r, ideas, idea_votes, idea_com, comm_gap, daily, sim_buys. `HIDDEN` keeps accounts off the leaderboard; `OWNER` = `theowner` gets the dashboard. |
+
+## 4. Build, test, ship
+
+```
+python3 brick-and-coin/build.py                      # joins src/ into public/index.html (+ dist/artifact.html, not uploaded)
+node brick-and-coin/test/playtest.js                 # the full playtest, ~5 min; screenshots in test/out/
+node brick-and-coin/test/companies_check.js          # companies, home company, Move money, loans, managers
+node brick-and-coin/test/chain_check.js              # bulk, supply lines, quality, specialities
+node brick-and-coin/test/orders_check.js             # orders and mastery
+node brick-and-coin/test/levels_check.js             # Levels 5–10, the Bank, landmarks, taller buildings
+node brick-and-coin/test/investors_check.js          # IPO money in parts
+node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
+node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
+node brick-and-coin/test/offers_check.js             # v0.30 offers between players (game side)
+node brick-and-coin/test/managers_check.js           # managers: stars, speed, rules, salary, slots
+node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
+node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
+node brick-and-coin/test/saves_check.js              # v0.48 earlier saves (add a server URL as 2nd arg for the server side)
+node brick-and-coin/test/press_check.js              # v0.49 panels don't rebuild under a finger
+node brick-and-coin/test/simco_check.js              # v0.50 made-up companies for sale: the stream, prices, haggling, buying, layout
+node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk market: swings, drift, no give-back, flips vs fees
+node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
+node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
+# against a local server (wrangler dev, below), URL = http://localhost:8787:
+node brick-and-coin/test/server_check.js URL         # the API
+node brick-and-coin/test/online_check.js URL         # the online game in a browser
+node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers)
+node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private
+node brick-and-coin/test/lost_check.js URL           # v0.49 listings a game stopped reporting get closed
+node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owner's dashboard, /api/simbuy
+```
+- Playwright and Chromium are preinstalled in Claude's cloud sessions (`require('playwright')`). Pages open as files and
+  play offline; `?nosplash` skips the splash. The game's functions are globals: drive it with `page.evaluate`
+  (`window.__game` at the end of `90_main.js` exports what the tests need).
+- **Run the heavy checks one at a time.** The playtest's first-sale and tutorial steps failed when it ran alongside the
+  server checks, and passed alone.
+- **Known flaky check:** the playtest's "Grand Piano ... makes money doing it" depends on live world prices at that minute.
+  If it fails, run the previous build at the same moment (`--page`); identical numbers mean it's the market, not you.
+- **Comparing with the live build:** `git show HEAD:brick-and-coin/public/index.html > <scratch>/old.html`, then
+  `--page <scratch>/old.html`. Don't `git stash` to do it: a chained command that fails before the pop leaves work stashed.
+- **The local server** (needed if you touch `server/` or the save format): in a cloud session, `npm i wrangler@4.45.0`
+  in a scratch folder, and a config like the repo's `wrangler.jsonc` for brick-and-coin but with no `services`, `"main"`
+  and `"assets"` pointing at this checkout, a D1 binding `DB` with any id, and
+  `"vars": { "DEV_LOGIN": "1", "DEV_FAST": "1" }`; then `npx wrangler dev -c that.jsonc --persist-to <fresh dir> --port 8787`.
+  Any name logs in with password `secret1`. Use a fresh `--persist-to` for each full run: test players pile up on the
+  leaderboard and break `online_check.js`. On Windows keep the `--persist-to` path short.
+- **Shipping, after his yes:** bump `VERSION` in `src/10_data.js` and add a `WHATS_NEW` entry (same file; each item gets a
+  tag in `k`: new, imp, fix, bal, note). Check `origin/main` hasn't moved, push, then watch
+  `gh api repos/ctkey0604-crypto/olympus-hunt/commits/<sha>/check-runs` until `Workers Builds: brickncoin` succeeds, and
+  `curl -s https://brickncoin.com/ | cmp - brick-and-coin/public/index.html` to prove the live page is what you tested.
+  Check `https://olympushunt.com/` still matches the repo's `public/index.html`.
+- **If the Cloudflare build fails at once, wait.** On 11 Dec both Workers Builds failed within a second, then Cloudflare
+  retried them by itself and both succeeded about two minutes later. If one stays failed, the check run's details link
+  opens its log in the Cloudflare dashboard (his login) with a Retry build button. Never push an empty commit to kick it.
+  `npx wrangler deploy --dry-run -c brick-and-coin/wrangler.jsonc` checks the bundle locally.
+- Write file edits with the editing tools or small scripts written to a file; inline heredocs containing JavaScript have
+  tripped the session's command safety check before.
+
+## 5. What each version did (newest first)
+
+The briefs this file used to carry (the manager system, 30 Nov; quality of life for v0.36, 1 Dec; the buyouts plan) are
+all done. They're in this file's git history if you need the reasoning.
+
+**v0.50 (11 Dec): Community, the owner's dashboard, What's New, taller buildings, made-up companies for sale.** His words:
+finish the game's mechanics, UI and flow; "a community section like Olympus hunt"; "the what new tab cleaned up so it looks
+more professional"; Levels 5–10 = "Taller buildings"; buying the made-up companies = "Yes, build it"; "Let Theowner have a
+dashboard like Olympus hunt"; "make the made up companies more realistic in the way they work so buying them out is
+seamless and allow new ai companies to pop up and grow so we don't run out and let them be intelligent enough to not be
+low-balled or scammed by players"; shipping = "Push live when tested".
+- **Community** (`src/62_community.js`, ported from Olympus Hunt's 94_forum/94_vote): title page `community` and
+  `MODAL.community` (Menu → Community). Discussion (threads, replies; the owner pins and deletes) and Community voting (one
+  vote per round, change it any time, not your own idea, comments). Reading needs no account. Server: tables `forum_t`,
+  `forum_r`, `ideas`, `idea_votes`, `idea_com`, `comm_gap` (slow-down: a thread a minute, a reply, comment or idea every
+  10 s), `daily`; rude words and links refused (`isRude`/`cleanPost`, from Olympus Hunt). Routes in `communityPublic` /
+  `communityAuthed`.
+- **The owner's dashboard** (`OW`/`owRender` in `62_community.js`; title page `owner`, `MODAL.owner`, "· Dashboard" on the
+  title's account line and in the Menu, only for `theowner`): accounts, playing now, played today/week/month, a levels
+  chart, community counts, 14 days of visits (`/api/hit`: visit/play/new once a day per browser, `netHit`, Chicago days),
+  the players table with presence, and each player's earlier saves with Put back (keeps the current save as an earlier one,
+  `save_tab='owner'`). `GET /api/owner`, `/owner/backups?name=`, `POST /owner/restore`, `/owner/pin`, `/owner/ideas`.
+- **What's New** redesigned (`wnHTML`, `.wn2`): a rail of versions by month, and release notes with a tag per item (`k` in
+  `WHATS_NEW`: new, imp, fix, bal, note; one per item, in order) and dates from git. Also in Menu → What's New. Title menu:
+  Continue / New, then a 2×2 grid (How to Play, Community, What's New, Settings).
+- **Taller buildings:** `bldMax(c)` = 5, +1 a level from Level 5 (Lv 11 at 10); `hqTop(c)` = 9 HQ upgrades +1 a level
+  (`HQ_CAP`/`HQ_COST` extended to 517 slots, $400M); `UPGRADE_MULT` to Lv 11. Sprites: `SPR_H` 136, Lv 6+ towers
+  (`towerH`), turrets from 8, a spire and beacon from 10. Lv ≤ 5 looks as before.
+- **Made-up companies for sale** (`src/56b_simco.js`; the stream in `35_world.js`):
+  - From `SIM2_AT` (9 Dec) a new stream (`sim2Of`, n ≥ `SIM2_N` = 100000): one every 4 h, lasting 4–21 days, 1 in 5 goes
+    bust, $30k–$12M. Names come in turn (`(m*97) % 400`), so none repeat among those alive. v1 companies born before stay
+    exactly as they were (`simEach` walks both). News only, never prices (`jumps: []`), so the shared world is unchanged.
+  - `simTerms` (per company, per 10 min, `SIM_Q`) builds the company itself (`simBuild`/`simLay`: of the main product's
+    chain prefixes × building levels × counts, the layout with the best `steadyNet` within ~1.4× its value; Main Street
+    first, HQ room slot by slot; cash = value − the rest, so `townValue` equals its worth exactly). Also `cost` (to set it up
+    yourself) and `fair` = max(now, last-24h average, 6 h ahead, cost). Ask = fair × (1.25 + growth up to .2 + .1 if its
+    product is hot; 1.1 if it's retiring) + min(25% of fair, 15 min of profit). Not for sale: under an hour old, or going
+    bust within a day.
+  - Haggling (`simOffer`): at or over the ask, a deal; at or over a hidden walk-away (91–96%; retiring 86–90%), a deal at the
+    offer; at or over 85% (retiring 78%), a counter (valid 10 min; walk-away +2% a round; after 3 rounds, half an hour off);
+    below that, an insult: 30 min locked out and +5% for a day. State in `ROOT.grp.simTalk`.
+  - `simBuy`: the payer is the company you're in (as with offers: `put` moves, so no level); the owner is `offerOwner`.
+    Server `POST /api/simbuy` (table `sim_buys`, `sid` primary key, first one wins; a 409 says who). The market payload's
+    `sims` → `simBuysTake` → `SIM_BOUGHT`: hidden from `simsAlive`, its later news dropped, "X buys Y" in the news. Your own
+    buys are also kept in `ROOT.grp.simBuys` (file mode, and loaded in `begin`). The new company: `put` = price, level = the
+    made-up company's, no manager, `simFrom`, profit seeded.
+  - Invest → **For sale** tab (`simSaleView`; the chart is a 2-hour average). Goal `cos2` and the Level 3 coach mention it.
+- Checks: `test/simco_check.js` (game, file mode), `test/community_check.js` (wrangler dev: forum, ideas, dashboard,
+  simbuy). Every check in §4 passed, plus a two-browser test of two players racing for the same company.
 
 **Done in v0.49 (3 Dec, the owner: Odysseus's companies all show as public "but he hasn't actually gone public", and "the
 Sell all buttons acting kind of buggy on one player's Chromebook"):** (1) Odysseus started new companies over his public ones
@@ -178,13 +341,13 @@ the money from the business that they are in"):** buying a player's shares and o
 - Invest → **Your companies** (was Your company): a list of every company (`pubCoList`, `UI.pubCo`, `pubPick()`), the picked
   one rendered under `withCo` (`pubOneView`, `modalLive()` for its live numbers); every action takes the company.
 - Tests: `test/pubs_check.js` (new, against wrangler dev), new v0.38 block in `server_check.js`; companies, offers, shop,
-  managers, online and playtest moved off the wallet. All §6 checks, the playtest, server/online/clash/pubs checks passed
+  managers, online and playtest moved off the wallet. All §4 checks, the playtest, server/online/clash/pubs checks passed
   (fresh `--persist-to`).
 - Not done: a server-side check of the one-day wait after going private (the game enforces it); the `wip/v0.37-wallet`
   branch can be deleted.
 
-
-**Done in v0.36 (1 Dec, pushed without asking as he said): all four §0 items, plus one found by playing.**
+**Done in v0.36 (1 Dec, pushed without asking as he said): quality of life** (he asked to "work on quality of life ...
+such as making it easier to delete structures"): the four items he was given, plus one found by playing.
 - Tear down: a hammer button at the map's bottom right (or D) turns on Tear down mode (`tearMode()`, `UI.tear`, red corners
   on every building, a bar with Done); one tap tears a building down (`tearTap()` → `tearDown()` in `30_sim.js`). A banner
   has **Undo** for 6 s (`TEAR.undo`, `undoTear()`: refused if the lot was built on, the money was spent, the company changed,
@@ -200,36 +363,9 @@ the money from the business that they are in"):** buying a player's shares and o
 - `profitSteady()`/`profitLong()`: fed money + goods into storage (`stockTick()` now runs before the averages). Measurement
   only. A test town holding goods after a build: old steady fell 283k → 172k/min while the top bar said 900k; new rises toward it.
 - Sideways phone: `selectLot` brings a lot into view vertically too (one picked from a list was off screen).
-- `test/qol_check.js` (new). All §6 game checks and the playtest passed; server untouched, so no wrangler run.
-- Left: the §0 "not this time" list; toasts can sit over a full-screen modal's intro text on a phone (minor).
-
-**If you're the session started on 1 Dec to do quality of life: your brief is §0 just below. Read it, then the rest of this file.**
-
-## 0. The job now: quality of life, as v0.36 (the owner is away: push it without asking)
-
-The owner, 1 Dec, after v0.35: *"work on quality of life ... such as making it easier to delete structures along with other
-things we mentioned that you haven't finished and just push it without my permission on a new version because I won't be
-there"*. So for this job **the "ask before every upload" rule in §1 is lifted**: build, test, push to `main` as **v0.36**,
-check it went live (§6), and leave a short note at the top of this file saying what you did. Everything else in §1 holds
-(never touch Olympus Hunt; no passwords or tokens; update the tutorial, How to Play and What's New; keep the pixel style;
-take screenshots and look at them yourself, since he can't OK them). Don't change the server or database unless a QoL item
-truly needs it; if it does, test with `server_check.js`, `online_check.js` and `clash_check.js` against `wrangler dev` (§6).
-Don't rebalance anything (no prices, speeds, salaries or levels): that's his to decide. Keep each change small and safe.
-
-Do these, in this order (play the game in Playwright first, on a laptop size and a sideways phone, 844x390, to feel each one):
-1. **Tearing buildings down is fiddly.** Today: tap a building, scroll its side panel to *Tear down*, tap twice
-   (`demolish()` in `30_sim.js`, the button in `50_ui.js` ~line 291, act `demolish` in `90_main.js`). Make it easy: e.g. a
-   *Tear down* mode on the map (a toggle; then one tap on a building tears it down, with a small undo toast for a few seconds,
-   or a quick confirm), and/or *Tear down all of one kind* in the HQ (next to Replace all), and/or tear down from the Production
-   or building list. Refunds stay `TEAR_DOWN` of what was spent. Never the HQ. Works by touch.
-2. **The "opens for business" banner covers the cash** in the top bar when a company is founded (§2, v0.29 note). Move it.
-3. **Share charts** have gaps when nobody plays and freeze for a moment when opened (§5).
-4. **`profitSteady()`** reads hugely negative for 10+ minutes after a big build (§2, v0.31 "Spotted, not fixed"). It moves
-   share prices, so only fix the measurement (feed it `profitMade()`-style figures as v0.31 did for the top bar), and say so.
-5. Then whatever else you find that a player trips over: buttons that are hard to hit on a phone, screens that scroll the
-   wrong way, numbers that read wrong, things a new player can't find. List what you fixed in What's New.
-Not this time (they need his decisions): buying simulated companies (§3b.1), Levels 5-10 adding to the map, landmarks on the
-leaderboard (needs a server column), Gift Hampers' balance.
+- `test/qol_check.js` (new). All §4 game checks and the playtest passed; server untouched, so no wrangler run.
+- Left then: buying made-up companies, Levels 5-10 adding to the map (both done in v0.50), landmarks on the
+  leaderboard, Gift Hampers' balance; toasts can sit over a full-screen modal's intro text on a phone (minor).
 
 **Done in v0.35 (1 Dec, pushed without asking as he said): offers for any company, a Business shop, Market amounts.**
 - Offers: Invest → Players also lists other players' companies that aren't public ("Not public: offers only", `privCos()` in
@@ -247,66 +383,65 @@ leaderboard (needs a server column), Gift Hampers' balance.
   level in each that can pay.
 - Market: "At a time" 1 / 10 / 50 / 100 / 500 / 1,000 / 5,000 / Max for Buy and Sell (`MKT_QS`, `mainCo().mktQ`, `maxBuy()`).
 
-Written 30 Nov 2026, when **v0.28** went live at brickncoin.com; updated for v0.29, v0.30 and v0.31 (same day). Read this whole file before changing anything. It's
-self-contained; `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works, and its "The late
-game" section covers v0.20 to v0.24.
+**Done in v0.34 (1 Dec): managers that matter, one copy at a time, who's playing** (the owner: "rebalance the manager system
+and fix bugs", "look at real player stats ... and use that to make balancing", "a better system for seeing when someone is afk
+or inactive"; he said to push without asking).
+- Real saves (the 15 players seen in a week, loaded into the game; scripts `analyze_real.js`, `income_real.js` in the session
+  scratchpad, not in the repo): the top players (L6-L7, 4 companies, $47M-$266M in about a day) hire **no managers**. They build
+  every company out themselves and, since v0.28, every company ran at full speed with nobody in it, so each extra company was
+  one more full town (one player made 93% of his profit from three). Only the owner had managers, and his Directors were weak:
+  a manager made **one move every 10 s**, so a Director with $5M upgraded one building level (or bought one slot of HQ room) at
+  a time and took over an hour to finish a town.
+- `MGR_SPEED` = [.5, .7, .85, 1]: a company you're not in runs at its manager's speed (none 50%, ★ 70%, ★★ 85%, ★★★ 100%),
+  through the old `mgrSpeed()`/`mgrTick()` machinery. Salaries unchanged (5/10/20%). `MGR_ACTS` = [0, 2, 5, 10] moves per
+  10 s, spread out by `mgrSecond()` (one a second at most, `m.mv`; nothing to do or saving up: `m.rest` = 9 s) because ten at
+  once cost 80-150 ms on a full town. `mgrMove()` is one move (returns false when there's nothing); `mgrGrow(k)` does a burst
+  (tests). `MGR_PLAN` = [0, 0, 2, 10] (★★ saves 2 minutes now). Measured on real saves, 10 game minutes, managers sending profit
+  home: the two players living off extra companies lose ~45% with no managers, ~21% with ★★ in each; players whose first
+  company earns most lose 1-3%. From $100k in 3 h: ★ $0.25M, ★★ $3.2M, ★★★ $27M. Tried and dropped: a level ceiling per star
+  (a full town keeps earning anyway).
+- One copy at a time (`NET.tab`, `NET.base`, server `saveClash()`, players columns `save_tab`, `active`): a sync or save from a
+  copy built on an older server save than the latest, from another tab, gets 409 `clash`; the game stops on the title's
+  "Saved somewhere else" page (`TPAGES.clash`, acts `clashload` / `clashkeep` + `force`). Saves carry `netTab`/`netBase`, and
+  `pickSave()` prefers the server's copy over a browser copy built on an older one. A game from before sends no base: taken as
+  before. `test/clash_check.js` (two browsers against `wrangler dev`) and new blocks in `server_check.js`.
+- Who's playing: syncs send `idle` (seconds since input); the server keeps `active`. Board rows add [6] playing 2 / away 1
+  (open, untouched 5 min: `AWAY`) / offline 0 and [7] minutes since played; listings add [23], [24]. [4] / [14] (what older
+  games show as online) is now "playing". A save on leaving (`left`) shows offline at once. Inactive: 3 days, faded.
+- A charge the server holds for a game (players.credit below 0) goes only to a game that sends `debit: true`, once, from its
+  public company (`pubTake`). Used for the owner's Take back control by hand: $4,579,180.31 (what ICNS's `raised` was lowered
+  by), set after the deploy.
 
-## 1. Rules from the owner (still in force)
-
-- **Ask before every upload to `main`.** A push to `main` goes live on brickncoin.com within about two minutes
-  (Cloudflare Workers Builds, Worker `brickncoin`, root directory `brick-and-coin`, rebuilds when `brick-and-coin/*` changes).
-  Pushing to any other branch also needs a yes. Show what you'll upload and wait.
-- **Anything visual: screenshot first, then his OK.** Keep the existing pixel style (`Painter.box` buildings, dark outlines,
-  shadows down-right). Gold Hill stays as drawn.
-- **Update the tutorial, How to Play and What's New with every change** (he asked for this).
-- Never touch Olympus Hunt (repo root `public/`, `src/`, `wrangler.jsonc`, `game-src/`), its database, or the server and
-  database unless he says yes. Never ask him for passwords or tokens.
-- He plays on a phone a lot, is cost-conscious, and prefers short messages: lead with what changed and what he should do.
-- Commits: use Claude's identity (`git config user.email noreply@anthropic.com`, `user.name Claude`) so GitHub shows them as
-  Verified. One commit for `src/` (+ tests), one for the built `public/index.html`.
-
-## 2. The job
-
-The owner, in his words: *"I would like there to be a hire manager system that's balanced, cuz right now it's just like
-autopilot and you don't even have to do anything ... it just seems unfinished."* Earlier: *"the management system and what
-each manager does is a little weird"*, *"this update is so unfinished and unintuitive"*, and the late game *"falls on its
-face once you get to the millions"* (largely fixed in v0.20–v0.24, see §4).
-
-So:
-1. **Design a manager system with real choices and trade-offs**, and balance it. Today's managers are free robots that play
-   as well as the best player (they use the same long-run profit model as Best pick), for a flat 10% of profit.
-2. **Make the game feel finished**: find the rough edges a player hits (play it, on a phone size too) and fix them.
-
-3. **Buyouts: buying other companies outright** (he asked, 30 Nov: *"I want there to be a system where you can buy out
-   other people's companies, I don't see it so far in my gameplay"*). See §3b. Design it together with managers: a company
-   you buy needs running.
-
-**Done in v0.29 (30 Nov):** the owner picked a simple version of 1: managers are **hired once with stars**, paid from the
-company's own cash (★ Assistant 2% of its worth, min $5k: upgrades and builds what it already makes; ★★ Manager 10%, min
-$25k: also researches and buys property; ★★★ Director 30%, min $250k: also saves up for the best buys and replaces weak
-buildings). Promote = pay the difference; Let go = no refund; no cut of the profit; the cost counts toward levels like
-research (`S.spent.mgr`); old managers became ★★ free. `test/managers_check.js` checks it (a $100k company after 3 game
-hours: none $0.1M, ★ $0.35M, ★★ $3.3M, ★★★ $50M). The old grow manager was short-sighted (spent every 10 s, so it never
-reached Gold Hill goods); the Director's saving up (`MGR_PLAN`) fixes that. §3 below describes v0.28. Still to do: buyouts
-(§3b) and the rough edges in §5 (plus: a newly founded company's "opens for business" banner covers the cash in the top bar).
-
-**Done in v0.30 (30 Nov): going public made realistic, and offers between players** (he found going public "unrealistic and
-odd": selling 90% raised about 6x a company's worth from thin air, and the richest player bought up every listing).
-- IPO: at most 49% (`PUB_MAX`, game and server), investors set the price (10% under fair value, bank 5%; the game no longer
-  sends `m`), all the money at once (`ipoPay`; `S.ipoHeld` from v0.24-v0.29 sales still drips out). A company sold past 49%
-  before keeps it: buyback only. One simple Go public screen.
-- One player holds at most 25% of a company (`STAKE_MAX`, checked in the server's `/api/shares`).
-- Landmarks: a public company pays up to its fair share (`lmShare`: its family's part of all your companies' value; all of
-  it if it's everything you own). Tracked per stage in `lm[id].by`.
-- Offers (`56_offers.js`, server `offerMake/Cancel/Answer/Done`, table `offers`): 10-100% over market value, open a day,
-  money set aside by the buyer's game, owner says yes/no (never hostile: owners keep 51%+), not your only company or one that
-  owns others. On a yes the seller's game sends the company alone (`offerPack` strips `OFFER_KEEP`), the listing dies at the
-  offer price per share (holders paid at sync), the buyer's game picks it up at sync and acks (`/offer/done`). Selling your
-  first company promotes the next one (`coLeave`). Checks: `offers_check.js` (game), `server_check.js` and `online_check.js`
-  (against `wrangler dev`; on Windows keep `--persist-to` short or SQLite can't open its file).
-- Leaderboard: every row is player name, then "Company and N more · best LV" (players column `cos`, sent with each sync and
-  save as `cos`; a game from before counts as 1). The header says what net worth counts.
-- Still to do: buying simulated companies (§3b.1); hostile takeovers stay off by design.
+**Done in v0.33 (1 Dec): fairer shares, fairer companies** (the owner: the stock system "isn't very well balanced", the
+made-up companies feel "unfinished and unbalanced compared to real players", and making companies is "just a race as to who
+can make the most of them and hire a director". He said to push v0.33 without asking.)
+- Measured first (live market, 1 Dec): a player's shares earned 35-240% an hour (dividends + the value the owner's retained
+  profit adds), the made-up stocks 1-2.4%. Buyers got rich on owners' work, and the money they paid went to nobody.
+- Players buy **new shares** from the company (server `trade()` buy branch, `buyRoom()`; game `buyRoomOf()`): what they pay goes
+  to it, as listings column `inflow`, paid to the owner's game at its next sync (`d.inflow` in `pubTake`, not profit) and
+  added to the listing's book at once. Sells still go to Millbrook's investors. Limits, counted after the new shares: the
+  owner keeps 51% (`PUB_MAX`), one player 10% (`STAKE_MAX`, was 25%), all players 20% (`PLAYERS_MAX`). Bigger stakes from
+  before stay. A two-account pump (buy new, sell to investors) is bounded by the 49% cap: at most a 49% IPO at market price.
+- **Take back control** (`/api/reclaim`, `reclaimQuote()`/`pubReclaim()`): a company sold past 49% under the old rules buys
+  investors' shares back at raised / shares outside, until the owner has 51%, once; then listings column `locked` = 1 and it
+  sells no new shares (float issue and players' buys refused). Market rows carry it at index 22.
+- Made-up stocks (`ASSETS`): dividends 4%/h (index), 5%/h (low risk), 7%/h (medium); NOVA and PixCoin none. Prices untouched
+  (shared world). The Stocks screen shows company value (shares x price), profit (dividends / `ASSET_PAYOUT` 0.4), payout.
+- Buy buttons grow with cash (`buyAmts()`: the three biggest round amounts you can pay) plus Half and All, on both screens.
+- Companies: managers take a salary (`MGR_PAY`: 5/10/20% of profit, from `mgrSecond()`, kept in `c.mgr.paid`); one Director
+  at a time (`canHire`); slots by level (`GRP_SLOT_LV`: 2nd L3, 3rd L5, 4th L6, 5th L8; was L3, L4, $10M, $50M). A $100k company
+  after 3 game hours: ★★ $3.3M -> $2.0M, ★★★ $50M -> $31M (salary alone isn't a big nerf; the one-Director rule and the slots
+  end the race). Tried and dropped: acting every 30 s (made ★★ stronger: $14.5M), saving 3 min not 10 ($22M).
+- Tests: server_check.js (new: inflow, 51%, 20%, 10%; old tests moved to the new rules), managers_check.js (salary, one
+  Director, slots), companies/playtest adjusted. Take back control was checked against a local server with the listing edited
+  to an old 90% sale (the script isn't in the repo). Note: server_check.js run again and again against the same local
+  database pushes Alice off the top-25 leaderboard (its test players pile up): use a fresh `--persist-to`.
+- Live database, by hand, 1 Dec (with the owner's say-so): Theowner's save was restored (a stale tab saved an old copy over
+  it at 8:06 AM CST); ICNS was set to 51% owned (`own` 502,895 of 986,069, `raised` lowered by the $4.58M it would have cost,
+  `issuet` set to year 2100 to stop new sales until v0.33's lock existed: after the deploy it's set back and `locked` = 1).
+  The $4.58M wasn't taken from Theowner's cash (it needs his game closed): ask the owner if he wants it.
+- Not done (done in v0.34, above): the server still takes any save over a newer one (a stale tab can do it again). Fix: refuse a save older than
+  the one stored, or ask the game to reload first. Ask before changing the server.
 
 **Done in v0.31 (30 Nov): polish** (he said the game "feels... unfinished"; he was sent a 10-item list and said fix them all).
 - The font: Pixelify Sans drew the "fi" ligature as a broken glyph ("proAt", "Arst", "Aashing") everywhere. `*{font-variant-ligatures:none}`.
@@ -340,8 +475,8 @@ odd": selling 90% raised about 6x a company's worth from thin air, and the riche
     you have, or, with no product goal, the cheapest useful buy when nothing is in reach; time from `profitMade()`.
   - **Orders badge**: open, untaken orders not yet seen (`o.seen`, set when the Orders screen opens).
   - Checked by the new `test/goals_check.js`. The playtest bot follows goals by id now.
-  - Not built: **Levels 5–10 add nothing to the map** (after ~5½ hours a one-company town is full). Options went to the owner:
-    taller buildings, new districts, or perk buildings. See his answer before building.
+  - Not built then: **Levels 5–10 add nothing to the map** (after ~5½ hours a one-company town is full). He picked taller
+    buildings; done in v0.50.
 - Not done, and why: **Best pick spreading** — measured with `test/bestpick_numbers.js`, one product on every lot really is
   best (Level 4: $202k/min vs $134k for five spread), so forcing a spread would cost players a third. Hampers win because
   their chain is shallowest (canned/lunchbox/books), so own-made inputs earn the quality bonus soonest. That's a balance
@@ -350,131 +485,34 @@ odd": selling 90% raised about 6x a company's worth from thin air, and the riche
   build it reads hugely negative for 10+ minutes (−$1.7M on a $1M/min town). Worth feeding it `profitMade()` too, but it moves
   share prices: check with him.
 
-**Done in v0.33 (1 Dec): fairer shares, fairer companies** (the owner: the stock system "isn't very well balanced", the
-made-up companies feel "unfinished and unbalanced compared to real players", and making companies is "just a race as to who
-can make the most of them and hire a director". He said to push v0.33 without asking.)
-- Measured first (live market, 1 Dec): a player's shares earned 35-240% an hour (dividends + the value the owner's retained
-  profit adds), the made-up stocks 1-2.4%. Buyers got rich on owners' work, and the money they paid went to nobody.
-- Players buy **new shares** from the company (server `trade()` buy branch, `buyRoom()`; game `buyRoomOf()`): what they pay goes
-  to it, as listings column `inflow`, paid to the owner's game at its next sync (`d.inflow` in `pubTake`, not profit) and
-  added to the listing's book at once. Sells still go to Millbrook's investors. Limits, counted after the new shares: the
-  owner keeps 51% (`PUB_MAX`), one player 10% (`STAKE_MAX`, was 25%), all players 20% (`PLAYERS_MAX`). Bigger stakes from
-  before stay. A two-account pump (buy new, sell to investors) is bounded by the 49% cap: at most a 49% IPO at market price.
-- **Take back control** (`/api/reclaim`, `reclaimQuote()`/`pubReclaim()`): a company sold past 49% under the old rules buys
-  investors' shares back at raised / shares outside, until the owner has 51%, once; then listings column `locked` = 1 and it
-  sells no new shares (float issue and players' buys refused). Market rows carry it at index 22.
-- Made-up stocks (`ASSETS`): dividends 4%/h (index), 5%/h (low risk), 7%/h (medium); NOVA and PixCoin none. Prices untouched
-  (shared world). The Stocks screen shows company value (shares x price), profit (dividends / `ASSET_PAYOUT` 0.4), payout.
-- Buy buttons grow with cash (`buyAmts()`: the three biggest round amounts you can pay) plus Half and All, on both screens.
-- Companies: managers take a salary (`MGR_PAY`: 5/10/20% of profit, from `mgrSecond()`, kept in `c.mgr.paid`); one Director
-  at a time (`canHire`); slots by level (`GRP_SLOT_LV`: 2nd L3, 3rd L5, 4th L6, 5th L8; was L3, L4, $10M, $50M). A $100k company
-  after 3 game hours: ★★ $3.3M -> $2.0M, ★★★ $50M -> $31M (salary alone isn't a big nerf; the one-Director rule and the slots
-  end the race). Tried and dropped: acting every 30 s (made ★★ stronger: $14.5M), saving 3 min not 10 ($22M).
-- Tests: server_check.js (new: inflow, 51%, 20%, 10%; old tests moved to the new rules), managers_check.js (salary, one
-  Director, slots), companies/playtest adjusted. Take back control was checked against a local server with the listing edited
-  to an old 90% sale (the script isn't in the repo). Note: server_check.js run again and again against the same local
-  database pushes Alice off the top-25 leaderboard (its test players pile up): use a fresh `--persist-to`.
-- Live database, by hand, 1 Dec (with the owner's say-so): Theowner's save was restored (a stale tab saved an old copy over
-  it at 8:06 AM CST); ICNS was set to 51% owned (`own` 502,895 of 986,069, `raised` lowered by the $4.58M it would have cost,
-  `issuet` set to year 2100 to stop new sales until v0.33's lock existed: after the deploy it's set back and `locked` = 1).
-  The $4.58M wasn't taken from Theowner's cash (it needs his game closed): ask the owner if he wants it.
-- Not done (done in v0.34, below): the server still takes any save over a newer one (a stale tab can do it again). Fix: refuse a save older than
-  the one stored, or ask the game to reload first. Ask before changing the server.
+**Done in v0.30 (30 Nov): going public made realistic, and offers between players** (he found going public "unrealistic and
+odd": selling 90% raised about 6x a company's worth from thin air, and the richest player bought up every listing).
+- IPO: at most 49% (`PUB_MAX`, game and server), investors set the price (10% under fair value, bank 5%; the game no longer
+  sends `m`), all the money at once (`ipoPay`; `S.ipoHeld` from v0.24-v0.29 sales still drips out). A company sold past 49%
+  before keeps it: buyback only. One simple Go public screen.
+- One player holds at most 25% of a company (`STAKE_MAX`, checked in the server's `/api/shares`).
+- Landmarks: a public company pays up to its fair share (`lmShare`: its family's part of all your companies' value; all of
+  it if it's everything you own). Tracked per stage in `lm[id].by`.
+- Offers (`56_offers.js`, server `offerMake/Cancel/Answer/Done`, table `offers`): 10-100% over market value, open a day,
+  money set aside by the buyer's game, owner says yes/no (never hostile: owners keep 51%+), not your only company or one that
+  owns others. On a yes the seller's game sends the company alone (`offerPack` strips `OFFER_KEEP`), the listing dies at the
+  offer price per share (holders paid at sync), the buyer's game picks it up at sync and acks (`/offer/done`). Selling your
+  first company promotes the next one (`coLeave`). Checks: `offers_check.js` (game), `server_check.js` and `online_check.js`
+  (against `wrangler dev`; on Windows keep `--persist-to` short or SQLite can't open its file).
+- Leaderboard: every row is player name, then "Company and N more · best LV" (players column `cos`, sent with each sync and
+  save as `cos`; a game from before counts as 1). The header says what net worth counts.
+- Still to do then: buying simulated companies (done in v0.50); hostile takeovers stay off by design.
 
-**Done in v0.34 (1 Dec): managers that matter, one copy at a time, who's playing** (the owner: "rebalance the manager system
-and fix bugs", "look at real player stats ... and use that to make balancing", "a better system for seeing when someone is afk
-or inactive"; he said to push without asking).
-- Real saves (the 15 players seen in a week, loaded into the game; scripts `analyze_real.js`, `income_real.js` in the session
-  scratchpad, not in the repo): the top players (L6-L7, 4 companies, $47M-$266M in about a day) hire **no managers**. They build
-  every company out themselves and, since v0.28, every company ran at full speed with nobody in it, so each extra company was
-  one more full town (one player made 93% of his profit from three). Only the owner had managers, and his Directors were weak:
-  a manager made **one move every 10 s**, so a Director with $5M upgraded one building level (or bought one slot of HQ room) at
-  a time and took over an hour to finish a town.
-- `MGR_SPEED` = [.5, .7, .85, 1]: a company you're not in runs at its manager's speed (none 50%, ★ 70%, ★★ 85%, ★★★ 100%),
-  through the old `mgrSpeed()`/`mgrTick()` machinery. Salaries unchanged (5/10/20%). `MGR_ACTS` = [0, 2, 5, 10] moves per
-  10 s, spread out by `mgrSecond()` (one a second at most, `m.mv`; nothing to do or saving up: `m.rest` = 9 s) because ten at
-  once cost 80-150 ms on a full town. `mgrMove()` is one move (returns false when there's nothing); `mgrGrow(k)` does a burst
-  (tests). `MGR_PLAN` = [0, 0, 2, 10] (★★ saves 2 minutes now). Measured on real saves, 10 game minutes, managers sending profit
-  home: the two players living off extra companies lose ~45% with no managers, ~21% with ★★ in each; players whose first
-  company earns most lose 1-3%. From $100k in 3 h: ★ $0.25M, ★★ $3.2M, ★★★ $27M. Tried and dropped: a level ceiling per star
-  (a full town keeps earning anyway).
-- One copy at a time (`NET.tab`, `NET.base`, server `saveClash()`, players columns `save_tab`, `active`): a sync or save from a
-  copy built on an older server save than the latest, from another tab, gets 409 `clash`; the game stops on the title's
-  "Saved somewhere else" page (`TPAGES.clash`, acts `clashload` / `clashkeep` + `force`). Saves carry `netTab`/`netBase`, and
-  `pickSave()` prefers the server's copy over a browser copy built on an older one. A game from before sends no base: taken as
-  before. `test/clash_check.js` (two browsers against `wrangler dev`) and new blocks in `server_check.js`.
-- Who's playing: syncs send `idle` (seconds since input); the server keeps `active`. Board rows add [6] playing 2 / away 1
-  (open, untouched 5 min: `AWAY`) / offline 0 and [7] minutes since played; listings add [23], [24]. [4] / [14] (what older
-  games show as online) is now "playing". A save on leaving (`left`) shows offline at once. Inactive: 3 days, faded.
-- A charge the server holds for a game (players.credit below 0) goes only to a game that sends `debit: true`, once, from its
-  public company (`pubTake`). Used for the owner's Take back control by hand: $4,579,180.31 (what ICNS's `raised` was lowered
-  by), set after the deploy.
+**Done in v0.29 (30 Nov):** the owner picked a simple version of the manager system: managers are **hired once with stars**, paid from the
+company's own cash (★ Assistant 2% of its worth, min $5k: upgrades and builds what it already makes; ★★ Manager 10%, min
+$25k: also researches and buys property; ★★★ Director 30%, min $250k: also saves up for the best buys and replaces weak
+buildings). Promote = pay the difference; Let go = no refund; no cut of the profit; the cost counts toward levels like
+research (`S.spent.mgr`); old managers became ★★ free. `test/managers_check.js` checks it (a $100k company after 3 game
+hours: none $0.1M, ★ $0.35M, ★★ $3.3M, ★★★ $50M). The old grow manager was short-sighted (spent every 10 s, so it never
+reached Gold Hill goods); the Director's saving up (`MGR_PLAN`) fixes that. Still to do then: buyouts
+(done: v0.30, v0.35, v0.50) and rough edges (plus: a newly founded company's "opens for business" banner covers the cash in the top bar).
 
-**Start by playing, then propose, then build.** Give him 2–3 short options for the manager system (what you hire, what it
-costs, what it does better or worse than you), with your pick and the numbers behind it. Build only after he picks. Then
-the same for buyouts.
-
-## 3. How managers work now (v0.28) — the code to change
-
-All in `src/36_group.js` (rules) and `src/58_group_ui.js` (the Your companies screen, Companies tab, `coDetail`).
-- Every company runs at **full speed**, the one you're in or not (`mgrSpeed()` returns 1; `MANAGED` is still the flag for
-  "this company is being run for you" inside `withCo`). Up to v0.27 a company you weren't in ran at 60%, and managers were
-  trained to 100%; that was removed because it felt like a punishment.
-- `c.mgr.order`: `'hold'` = **No manager** (runs as you left it, no fee); `'grow'` = **Grow it**; `'home'` = **Send profit
-  to you** (to your wallet, or to the owning company). Keys kept for old saves. Labels in `MGR_ORDERS`, `mgrLabel()`.
-- A hired manager acts **only while you're in another company** and the game isn't idle (`mgrSecond()`, every
-  `MGR_EVERY` = 10 s) and takes `MGR_FEE` = 10% of that company's profit.
-- **Grow it** (`mgrGrow()`): keeps back max($2,500, 10% of town value), then makes the single best move by long-run profit
-  per dollar (`steadyGain`): HQ room when full, Best pick on an empty lot, an upgrade, research, or (full town) a replace;
-  with nothing left, buys and renovates property.
-- **Send profit to you**: keeps max($2,000, 5% of town value), sends the rest home.
-- New companies start on Grow it (`foundCo`).
-
-**Why it feels like autopilot:** a manager is costless to get, never wrong, needs no input, and a Grow it manager will take
-a new company with $3M from Level 1 to Level 6 in two hours on its own (`test/bestpick_numbers.js`). Some directions to weigh
-(yours to judge, not decisions): hire from a small pool of candidates with different skills and salaries ($/min, paid even
-when profit is low); skill that shows in decisions (a cheap manager picks worse builds or wastes money; a good one is close
-to optimal); manager focus or traits (builder, trader who sells nearer the top of a swing, foreman for speed, accountant
-for upkeep); experience that grows with time; budgets or goals you set (spend up to $X, reach Level N, keep $Y);
-managers that can quit or ask for raises. Keep the player better than an average manager, so doing it yourself pays.
-Keep it readable on a phone: one card per company, one or two decisions.
-
-**Balance rules that must hold** (there are tests for most):
-- Money moved between your own companies never counts as profit, raises a share price or opens a level
-  (`takeMoney`/`putMoney`/`moveMoney`, `c.put`, `putBuilt()`).
-- Nothing that helps all your companies may be paid for by a public company's shareholders (see `famOf`, `allYours`).
-- The shared world must stay identical for every player on every version: simulated companies and world maths stop at
-  `MAX_LEVEL` = 4 (`35_world.js`); players go to `TOP_LEVEL` = 10. Don't change anything the world is computed from.
-- Old saves must load and keep working (`adopt()`, `adoptCo()` in `30_sim.js`; fixtures in `test/fixtures/`).
-- The first 15 minutes don't change: the playtest bot reaches Level 2 at about minute 14 (prices depend on the real clock,
-  so compare versions run at the same moment: `--bot-only --page`).
-
-## 3b. Buyouts (not built yet)
-
-**What exists:** in Invest → Players you can buy *shares* of a real player's company once its owner has taken it public
-(`55_pub.js`, server routes `/api/shares`, `/api/tender`, `/api/tender/sell`), and an owner can offer to buy back shares
-from the players who hold them. There is no way to take a whole company over. It was designed on 23 Nov as steps 3 and 4 of
-a companies plan (simulated companies to buy; player offers and takeovers) and never built.
-
-**Two kinds of target:**
-1. **Simulated companies** (`35_world.js`, "simulated companies (v0.07)", `simOf`, `simLevel`): the made-up tycoons in the
-   shared world's news (e.g. Ashford Timber, Granger Farms). They're always there, which matters because there are few
-   real players yet, so build this first. It can be client-only: pay its value plus a premium and it becomes one of your
-   companies (the 5-company limit, `GRP_MAX`, applies), with a town and products to match what it made. **Watch the shared
-   world:** every player computes the same simulated companies from the clock, so you can't remove one for everybody without
-   the server. Decide how a bought one shows up (e.g. it carries on in others' news, and in yours it's marked as yours).
-   Price it from the world's own numbers for that company, so nobody gets one cheap by timing a slump.
-2. **Real players' companies:** needs new server routes and database columns in `server/index.js` (an offer, the owner's
-   accept or refuse, handing over control and its save), so **ask him before touching the server or the live database**,
-   and test with `server_check.js` and `online_check.js` against a local `wrangler dev`. Fairness rules he cared about:
-   nobody loses their last company; a hostile takeover only of a company that sold enough shares that it can be outvoted
-   (or only with the owner's yes); the owner is paid fairly; no money loop that lets two friends pump each other.
-
-**Rules that must still hold:** a bought company's price is real money leaving you (no free value); it doesn't open a level
-or lift a share price by itself (as with money moved between companies); a public company buying one uses its own money and
-owns it (`famOf`, `subOf`), so outside shareholders never pay for something that only helps your other companies.
-
-## 4. Where the game is (v0.19 → v0.28, all live)
+**v0.19 → v0.28, in short:**
 
 - v0.19 several companies (up to 5) · v0.20 Best pick and the grow manager use a long-run profit model; Upgrade all,
   Replace all, founding at Level 2/3 · v0.21 bulk for your own factories (`S.feed`), supply lines, quality stars,
@@ -485,51 +523,3 @@ owns it (`famOf`, `subOf`), so outside shareholders never pay for something that
   v0.28 a How-it-works card, your **wallet**, one **Move money** form, every company at full speed, managers optional.
 - Measured late game (v0.24, `test/late_numbers.js`): an own supply chain earns 1.33–1.49× a building that buys its inputs;
   a second town that supplies the first adds +160%; a third adds about $876k/min.
-
-## 5. Other unfinished things he has hit or will (pick what matters with him)
-
-- (v0.31 fixed the dropdowns, the long companies screen, the Market on phones and the missing sounds.)
-- Share charts have gaps when nobody plays and freeze for a moment when opened.
-- Landmarks aren't on the leaderboard (needs a server column: ask); buying simulated companies (§3b.1) isn't built.
-- Levels 5–10 pacing ($5M … $10B) hasn't been checked by playing; the orders board's sizes and rewards were tuned by script.
-- Gift Hampers dominate Level 4 (see v0.31 above): a balance decision for him.
-
-## 6. Build, test, ship
-
-```
-python3 brick-and-coin/build.py                      # joins src/ into public/index.html (+ dist/artifact.html, not uploaded)
-node brick-and-coin/test/playtest.js                 # the full playtest, ~5 min; screenshots in test/out/
-node brick-and-coin/test/companies_check.js          # v0.28 companies, wallet, Move money, managers
-node brick-and-coin/test/chain_check.js              # bulk, supply lines, quality, specialities
-node brick-and-coin/test/orders_check.js             # orders and mastery
-node brick-and-coin/test/levels_check.js             # Levels 5–10, the Bank, landmarks
-node brick-and-coin/test/investors_check.js          # IPO money in parts
-node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
-node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
-node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
-node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
-node brick-and-coin/test/simco_check.js              # v0.50 made-up companies for sale: the stream, prices, haggling, buying
-node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owner's dashboard, /api/simbuy (needs wrangler dev)
-node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk market: swings, drift, no give-back, flips vs fees
-node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
-node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)
-node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
-node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
-```
-- Playwright and Chromium are preinstalled in Claude's cloud sessions (`require('playwright')`). Pages open as files and
-  play offline; `?nosplash` skips the splash. The game's functions are globals: drive it with `page.evaluate`.
-- **Known flaky check:** the playtest's "Grand Piano ... makes money doing it" depends on live world prices at that minute.
-  If it fails, run the previous build at the same moment (`--page`); identical numbers mean it's the market, not you.
-- The server tests (`server_check.js`, `online_check.js`) need a local `wrangler dev` (see their headers).
-  In a cloud session: `npm i wrangler@4.45.0` in a scratch folder, and a config like the repo's `wrangler.jsonc` for
-  brick-and-coin but with no `services`, `"main"` and `"assets"` pointing at this checkout, a D1 binding `DB` with any id, and
-  `"vars": { "DEV_LOGIN": "1", "DEV_FAST": "1" }`; then `npx wrangler dev -c that.jsonc --persist-to <fresh dir> --port 8787`.
-  Use a fresh `--persist-to` for each full run: test players pile up on the leaderboard and break `online_check.js`. Only needed if
-  you touch `server/` or the save format.
-- **Shipping, after his yes:** check `origin/main` hasn't moved, push, then watch
-  `gh api repos/ctkey0604-crypto/olympus-hunt/commits/<sha>/check-runs` until `Workers Builds: brickncoin` succeeds, and
-  `curl -s https://brickncoin.com/ | cmp - brick-and-coin/public/index.html` to prove the live page is what you tested.
-  Check `https://olympushunt.com/` still matches the repo's `public/index.html`.
-- Bump `VERSION` in `src/10_data.js` and add a `WHATS_NEW` entry (same file) for every release.
-- Write file edits with the editing tools or small scripts written to a file; inline heredocs containing JavaScript have
-  tripped the session's command safety check before.

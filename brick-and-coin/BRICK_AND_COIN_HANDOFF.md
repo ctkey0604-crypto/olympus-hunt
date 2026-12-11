@@ -1,6 +1,7 @@
 # Brick & Coin: how to keep building it
 
-An Inspirapixel business tycoon, currently **v0.24**, made for **brickncoin.com**. You run a company in the pixel town of Millbrook: build producers on lots, turn raw goods into better goods, trade on a live market, invest in stocks, PixCoin and real estate, and climb a leaderboard of tycoons. The whole game is one self-contained web page. Art is drawn in code, music and sound are synthesized in code, and saves live in the browser, and on the server for players who log in (v0.07).
+An Inspirapixel business tycoon, made for **brickncoin.com** (live: **v0.50**, 11 Dec 2026). This file was written up to
+v0.24; `NEXT_SESSION.md` covers v0.25 to v0.50, maps the files added since, and lists what's open. You run a company in the pixel town of Millbrook: build producers on lots, turn raw goods into better goods, trade on a live market, invest in stocks, PixCoin and real estate, and climb a leaderboard of tycoons. The whole game is one self-contained web page. Art is drawn in code, music and sound are synthesized in code, and saves live in the browser, and on the server for players who log in (v0.07).
 
 Since v0.05 the **market is one shared world**:
 - Stock prices, PixCoin, the index fund, home prices, rival fortunes, every news headline, booms, slumps and weather are the same for every player at the same moment, live.
@@ -15,7 +16,7 @@ Since v0.05 the **market is one shared world**:
    companies in the news. Still to do from the original v0.07 list: the server handing out the world seed bit by bit
    (see "Known loose ends").
 5. v0.08 going public (done): sell up to 49% in an IPO, other players buy and sell the shares, dividends, buybacks.
-   Still to do: selling your **whole company**, to another player or back to the game to start fresh.
+   Selling a **whole company** to another player came in v0.30 and v0.35; buying a made-up one in v0.50.
 5b. Next for accounts (needs Olympus Hunt's server, where accounts live): an optional, encouraged email for password
    recovery (verified by a link; "forgot password" sends a one-time reset link), and an opt-in mailing list.
 6. Then the order book and delivery contracts between players.
@@ -127,7 +128,7 @@ The bot is a rough player, so use its numbers to compare versions, not as real p
 - **Changing it:** changing `WORLD.seed`, the epoch or the models gives everyone a new world as soon as they load the new version. A player on an old cached page would see the old world until they reload.
 - **Per player:** your own selling and buying pressure on goods prices (it fades with a 2-minute half-life) hits your own price hardest.
 - **The crowd (v0.07):** on top of that, everyone's selling and buying adds up on the server (see "Online" below).
-- **Simulated companies (v0.07):** one opens about every 6 hours (`SIM_EVERY`); each has its own pace (hours played per hour, mostly low), its own ceiling ($20k to $5M, mostly low) and its own end (sells up after 3–14 days, or three in ten go bust). Their net worth follows a curve fitted to the bot's pace (about $10k after 30 minutes played, $100k after 3 hours, $1M after a long day). About 25–30 are around at once, median about $100k, a handful over $1M. Their openings, moves to new areas and endings are news. The leaderboard marks them SIM.
+- **Simulated companies (v0.07):** one opens about every 6 hours (`SIM_EVERY`); each has its own pace (hours played per hour, mostly low), its own ceiling ($20k to $5M, mostly low) and its own end (sells up after 3–14 days, or three in ten go bust). Their net worth follows a curve fitted to the bot's pace (about $10k after 30 minutes played, $100k after 3 hours, $1M after a long day). About 25–30 are around at once, median about $100k, a handful over $1M. Their openings, moves to new areas and endings are news. The leaderboard marks them SIM. From 9 Dec 2026 (v0.50) a second stream opens one every 4 hours (`sim2Of`), and players can buy them (Invest → For sale, `src/56b_simco.js`); see `NEXT_SESSION.md`.
 
 ## Online (v0.07: `server/index.js` and `src/37_net.js`)
 
@@ -273,7 +274,7 @@ from Level 3 up and left the first hour alone (Level 2 still at about minute 14 
 
 - **The future can be read from the code.** Because the world is a pure function of time and a seed that's in the page, someone reading the code could work out tomorrow's prices and news. The fix is for the server to hand out seeds bit by bit; but a seed for a whole day still lets a cheater see that day's news, so it needs short blocks (a few minutes, sent with the sync) plus hour keys for the past, which changes every hash in `35_world.js` and the shared-world tests.
 - **Net worth on the players' leaderboard comes from the player's own game,** like everything else in a browser game; a doctored game could claim more. The owner could add a way to remove an account from the board.
-- **Two devices at once on one account:** the last save wins.
+- **Two devices at once on one account:** fixed in v0.34 (one copy at a time: the other copy stops on a "Saved somewhere else" page).
 - **A stuck company:** one whose every building needs materials it doesn't make, and has no cash, waits until the player sells something or tears a building down. A hint would help.
 - `40_audio.js` mentions a `test/audio_levels.py` loudness check that wasn't part of the v0.03 file.
 - `LIVE.goalbar` in `50_ui.js` is an unused stub.
@@ -284,7 +285,7 @@ from Level 3 up and left the first hour alone (Level 2 still at about minute 14 
 **v0.31: Polish** - the "fi" glyph fix, a profit figure that counts goods made into storage (`profitMade`), banners under the
 top bar, Your companies side by side with pixel pickers, the Market fits a sideways phone, locked-screen cards, new sounds;
 goals by id in the order features open (`S.gdone`), level progress in the money levels count, "Saving for", the orders badge.
-v0.25 to v0.30 are in `NEXT_SESSION.md`.
+v0.25 to v0.50 are in `NEXT_SESSION.md`.
 
 **v0.24: Investors pay in parts** - a quarter of IPO and new-share money now, the rest as the company earns (see The late game).
 
