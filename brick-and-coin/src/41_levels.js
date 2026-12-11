@@ -13,12 +13,12 @@
    ========================================================================== */
 const TOP_LEVEL = 10;
 const LEVEL_PERKS = {
-  5:  { name: 'Harbour',        perk: 'Export orders: one more order at a time, half as big again, paying 10% more' },
-  6:  { name: 'Railway',        perk: 'Bulk for your own factories runs half as big again' },
-  7:  { name: 'Bank Street',    perk: 'The Bank: borrow against your company, at 3% an hour' },
-  8:  { name: 'Research Lab',   perk: 'Mastery comes twice as fast and gives 3% a level (not 2%)' },
-  9:  { name: 'Grand Exchange', perk: 'Your goods go to buyers far away: your selling moves Millbrook’s prices half as much' },
-  10: { name: 'Tycoon Row',     perk: 'Every building runs 10% faster. You are the Tycoon of Millbrook' },
+  5:  { name: 'Harbour',        perk: 'Taller buildings: up to Lv 6, with HQ room to match. Export orders: one more order at a time, half as big again, paying 10% more' },
+  6:  { name: 'Railway',        perk: 'Buildings up to Lv 7. Bulk for your own factories runs half as big again' },
+  7:  { name: 'Bank Street',    perk: 'Buildings up to Lv 8. The Bank: borrow against your company, at 3% an hour' },
+  8:  { name: 'Research Lab',   perk: 'Buildings up to Lv 9. Mastery comes twice as fast and gives 3% a level (not 2%)' },
+  9:  { name: 'Grand Exchange', perk: 'Buildings up to Lv 10. Your goods go to buyers far away: your selling moves Millbrook’s prices half as much' },
+  10: { name: 'Tycoon Row',     perk: 'Buildings up to Lv 11. Every building runs 10% faster. You are the Tycoon of Millbrook' },
 };
 for (let L = 5; L <= TOP_LEVEL; L++) LEVELS[L] = { n: L, name: LEVEL_PERKS[L].name, nw: [0, 0, 0, 0, 0, 5e6, 25e6, 1e8, 5e8, 2.5e9, 1e10][L] };
 MARKET_SIZE.push(5.5, 7, 9, 11, 13.5, 16);   // NPC demand keeps growing with the company's level

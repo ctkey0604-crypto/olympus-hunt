@@ -42,9 +42,14 @@ function capMax() { let n = HQ_CAP[S.hqLv]; const k = hqPart(); for (let i = 0; 
 // the next n things the HQ sells: how many there are, the slots they add and what they cost
 function hqQuote(n = 1) {
   let lv = S.hqLv, i = hqPart(), slots = 0, cost = 0, got = 0;
-  while (got < n && lv < HQ_COST.length) { const [q, c] = HQ_UNITS[lv][i]; slots += q; cost += c; got++; if (++i >= HQ_UNITS[lv].length) { lv++; i = 0; } }
+  while (got < n && lv < hqTop()) { const [q, c] = HQ_UNITS[lv][i]; slots += q; cost += c; got++; if (++i >= HQ_UNITS[lv].length) { lv++; i = 0; } }
   return { n: got, slots, cost };
 }
+// v0.50, taller buildings: from Level 5 a company's buildings go one level higher per level (Level 10: Lv 11), and its HQ can
+// grow to match (one more upgrade per level, each a storey of the whole town)
+function bldMax(c = S) { return Math.min(MAX_BLD_TOP, MAX_BLD_LV + Math.max(0, (c.level || 1) - MAX_LEVEL)); }
+function hqTop(c = S) { return Math.min(HQ_COST.length, HQ_BASE_TOP + Math.max(0, (c.level || 1) - MAX_LEVEL)); }
+function hqMaxed() { return S.hqLv >= hqTop(); }
 function hqRoom() { return capUsed() < capMax(); }   // v0.16: a full HQ takes no more building levels (they only slowed everything down)
 function efficiency() { const u = capUsed(), m = capMax(); return u > m ? m / u : 1; }
 function whUsed() { let n = 0; for (const p in S.inv) n += S.inv[p]; return n; }
@@ -109,7 +114,7 @@ function usualProfit(p, act = activeProducts()) {
   const P = PRODUCTS[p]; let v = P.out * P.base; for (const q in P.rec) v -= P.rec[q] * PRODUCTS[q].base * (act.has(q) ? 1 : factoryMarkup());
   return v * 60 / P.sec * boostMult() - UPKEEP[tierOf(p)];
 }
-function slotPrice() { if (S.hqLv >= HQ_COST.length) return HQ_UNITS[HQ_COST.length - 1].slice(-1)[0][1]; const Q = hqQuote(1); return Q.cost / Q.slots; }
+function slotPrice() { if (hqMaxed()) return HQ_UNITS[Math.max(0, hqTop() - 1)].slice(-1)[0][1]; const Q = hqQuote(1); return Q.cost / Q.slots; }
 /* v0.20: the long run. What a company makes once its own selling and buying have moved prices as far as they go: how much of
    each good it sells and buys a second, priced the way the market really prices it (this company's own pressure, plus what
    all your companies and the other players do to the shared price), at usual prices otherwise. Best pick, the Upgrade
@@ -177,8 +182,8 @@ function saveHint() {
     if (list.length) { const p = list[0]; opts.push({ what: own ? `a ${PRODUCTS[p].bld}` : PRODUCTS[p].name, cost: buildCost(p) + (own ? 0 : researchCost(p)), goal: 1 }); }   // its research and first building
   }
   if (lot && room) { const p = bestPick(PIDS.filter(x => S.unlocked[x]), act, true); if (p) opts.push({ what: `a ${PRODUCTS[p].bld}`, cost: buildCost(p) }); }
-  if (room) { let c = Infinity; for (const l of S.lots) if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV) c = Math.min(c, upgradeCost(l)); if (c < Infinity) opts.push({ what: 'an upgrade', cost: c }); }
-  else if (S.hqLv < HQ_COST.length) opts.push({ what: 'more room in your HQ', cost: hqUpgradeCost() });
+  if (room) { let c = Infinity; for (const l of S.lots) if (l && l.b !== 'hq' && l.lv < bldMax()) c = Math.min(c, upgradeCost(l)); if (c < Infinity) opts.push({ what: 'an upgrade', cost: c }); }
+  else if (!hqMaxed()) opts.push({ what: 'more room in your HQ', cost: hqUpgradeCost() });
   { const r = PIDS.filter(canGet).sort((a, b) => researchCost(a) - researchCost(b))[0]; if (r) opts.push({ what: `${PRODUCTS[r].name} research`, cost: researchCost(r) }); }
   const goal = opts.find(x => x.goal && x.cost > S.cash);
   if (!goal && (!opts.length || opts.some(o => o.cost <= S.cash))) return null;   // something worth buying is in reach
@@ -190,7 +195,7 @@ function hintTxt(h) { return h ? `Saving for ${h.what}: ${money(h.cost, false)}$
 // v0.20: one level more on every building that's worth it, best first, as far as the cash and the HQ's room go
 function upgradeAllPlan(cash = S.cash) {
   const slot = slotPrice(), c = [];
-  S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < MAX_BLD_LV) { const g = steadyGain(i, l.b, l.lv + 1); if (g > 0) c.push({ i, cost: upgradeCost(l), r: g / (upgradeCost(l) + slot) }); } });
+  S.lots.forEach((l, i) => { if (l && l.b !== 'hq' && l.lv < bldMax()) { const g = steadyGain(i, l.b, l.lv + 1); if (g > 0) c.push({ i, cost: upgradeCost(l), r: g / (upgradeCost(l) + slot) }); } });
   c.sort((a, b) => b.r - a.r);
   const out = []; let room = capMax() - capUsed(), cost = 0;
   for (const x of c) { if (room <= 0) break; if (cost + x.cost > cash) continue; out.push(x.i); cost += x.cost; room--; }
@@ -348,7 +353,7 @@ function build(i, p) {
   S.cash -= buildCost(p); S.lots[i] = { b: p, lv: 1, prog: 0, running: false, stall: '', autoBuy: buysPay(p), spent: buildCost(p) };
   S.stats.built++; return '';
 }
-function canUpgrade(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; if (l.lv >= MAX_BLD_LV) return 'Max level'; if (!hqRoom()) return HQ_FULL; if (S.cash < upgradeCost(l)) return 'Not enough cash'; return ''; }
+function canUpgrade(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; if (l.lv >= bldMax()) return bldMax() < MAX_BLD_TOP ? `Max level: Level ${Math.max(5, S.level + 1)} lets buildings grow taller` : 'Max level'; if (!hqRoom()) return HQ_FULL; if (S.cash < upgradeCost(l)) return 'Not enough cash'; return ''; }
 function upgrade(i) { const e = canUpgrade(i); if (e) return e; const l = S.lots[i], c = upgradeCost(l); S.cash -= c; l.spent += c; l.lv++; return ''; }
 function demolish(i) { const l = S.lots[i]; if (!l || l.b === 'hq') return 'No building'; S.cash += Math.round(l.spent * TEAR_DOWN); S.lots[i] = null; return ''; }
 // v0.36: tear down several at once (never the HQ), and put them back as they were (the banner's Undo, for a few seconds)
@@ -401,7 +406,7 @@ function replaceAll(from, to) {
   return '';
 }
 function upgradeHQ(n = 1) {
-  if (S.hqLv >= HQ_COST.length) return 'HQ is maxed';
+  if (hqMaxed()) return hqTop() < HQ_COST.length ? `HQ is full: Level ${Math.max(5, S.level + 1)} adds a storey of room` : 'HQ is maxed';
   const Q = hqQuote(n); if (S.cash < Q.cost) return 'Not enough cash';
   S.cash -= Q.cost; S.spent.hq = (S.spent.hq || 0) + Q.cost;
   let lv = S.hqLv, i = hqPart() + Q.n; while (lv < HQ_COST.length && i >= HQ_UNITS[lv].length) { i -= HQ_UNITS[lv].length; lv++; }

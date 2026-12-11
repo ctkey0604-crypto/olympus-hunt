@@ -167,7 +167,7 @@ function updateTop() {
   const waiting = S.lots.filter(l => l && l.b !== 'hq' && l.stall && l.stall !== 'storage full').length, note = $('#capNote');
   note.textContent = capUsed() > capMax() ? `Over the limit: all factories at ${Math.round(efficiency() * 100)}% speed`
     : waiting ? `${waiting} waiting for materials: tap to see`
-    : capUsed() >= capMax() && S.hqLv < HQ_COST.length ? `Full: ${hqQuote(1).slots > 1 ? `upgrade HQ for ${hqQuote(1).slots} more` : 'add a slot'} (${money(hqUpgradeCost(), false)})`
+    : capUsed() >= capMax() && !hqMaxed() ? `Full: ${hqQuote(1).slots > 1 ? `upgrade HQ for ${hqQuote(1).slots} more` : 'add a slot'} (${money(hqUpgradeCost(), false)})`
     : 'each building level uses one';
   note.classList.toggle('red', capUsed() > capMax() || waiting > 0);
   $('#wh').textContent = `${qty(whUsed())} / ${whMax()}`;
@@ -243,12 +243,12 @@ function lockedView(i) {
 }
 // buy HQ room: a whole upgrade early on, then a slot (or a few) at a time
 function hqBtns() {
-  if (S.hqLv >= HQ_COST.length) return '<span class="chip gold">HQ fully upgraded</span>';
+  if (hqMaxed()) return hqTop() < HQ_COST.length ? `<span class="chip gold">HQ full for now</span> <span class="muted" style="font-size:12px">Level ${Math.max(5, S.level + 1)} adds a storey of room</span>` : '<span class="chip gold">HQ fully upgraded</span>';
   const q = hqQuote(1), b = (n, cls) => { const Q = hqQuote(n); return `<button class="btn ${cls}" type="button" data-act="hqup" data-n="${n}" data-cost="${Q.cost}">+${Q.slots} slot${Q.slots === 1 ? '' : 's'} · ${money(Q.cost, false)}</button>`; };
   if (q.slots > 1) return `<button class="btn" type="button" data-act="hqup" data-n="1" data-cost="${q.cost}">Upgrade HQ to ${capMax() + q.slots} slots · ${money(q.cost, false)}</button>`;
   return `<div class="hqbuy">${b(1, '')}${hqQuote(5).n > 1 ? b(5, 'ghost') : ''}</div>`;
 }
-function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${S.hqLv < HQ_COST.length ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${S.hqLv < HQ_COST.length ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
+function hqFullCard() { return `<section class="card"><h3>Your HQ is full <span class="muted" data-live="capt"></span></h3><p class="muted" style="font-size:13px">${!hqMaxed() ? 'Add room, or' : 'Open a building to'} <b>replace</b> ${!hqMaxed() ? 'a building with a better one (tap it on the map)' : 'it with a better one'}.</p>${hqBtns()}</section>`; }
 function hqView() {
   const sig = `hq|${S.hqLv}|${hqPart()}|${S.whLv}|${S.level}|${capUsed() > capMax()}|${countBuildings()}|${UI.confirm}|${[...activeProducts()].map(p => p + lotsOf(p).length).join()}|${hqRoom()}|${freeLot() >= 0}|${!!loanOf()}|${lmStages()}|${topLevel()}`;
   const whNext = S.whLv < WH_COST.length;
@@ -276,17 +276,17 @@ function hqView() {
     <button class="btn ghost wide" type="button" data-act="deselect">Back</button>` };
 }
 function bldView(i, l) {
-  const P = PRODUCTS[l.b], up = l.lv < MAX_BLD_LV, uc = up ? upgradeCost(l) : 0, conf = UI.confirm === 'tearall' + l.b, nKind = lotsOf(l.b).length;
+  const P = PRODUCTS[l.b], up = l.lv < bldMax(), uc = up ? upgradeCost(l) : 0, conf = UI.confirm === 'tearall' + l.b, nKind = lotsOf(l.b).length;
   const stallKind = !l.stall ? '' : l.stall === 'storage full' ? 'full' : l.stall.startsWith('needs') ? 'needs' : 'price';
   const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}|${nKind}`;
   let fix = '';
   if (stallKind === 'needs') { const miss = Object.keys(P.rec).filter(q => (S.inv[q] || 0) < P.rec[q]); const canMake = miss.filter(q => S.unlocked[q]).map(q => PRODUCTS[q].bld);
     fix = `<section class="card"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
   if (stallKind === 'full') fix = `<section class="card"><h3>Storage is full</h3><button class="btn gold" type="button" data-act="flow" data-p="${l.b}" data-v="auto">Sell the extra automatically</button></section>`;
-  const pips = Array.from({ length: MAX_BLD_LV }, (_, k) => `<i class="${k < l.lv ? 'on' : ''}"></i>`).join('');
+  const pips = Array.from({ length: bldMax() }, (_, k) => `<i class="${k < l.lv ? 'on' : ''}"></i>`).join('');
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview(l.b, l.lv)}" alt=""><div><h2>${P.bld}</h2>
-      <span class="muted">Makes ${P.name} · Level ${P.ring} product</span><div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="pips" aria-label="Level ${l.lv} of ${MAX_BLD_LV}">${pips}</span><span class="muted" style="font-size:12px">Lv ${l.lv}</span></div></div></div>
+      <span class="muted">Makes ${P.name} · Level ${P.ring} product</span><div style="display:flex;gap:6px;align-items:center;margin-top:4px"><span class="pips" aria-label="Level ${l.lv} of ${bldMax()}">${pips}</span><span class="muted" style="font-size:12px">Lv ${l.lv}</span></div></div></div>
     <p data-live="status:${i}" data-base="status"></p>
     <div class="bar olive"><i data-live="prog:${i}"></i></div>
     ${fix}
@@ -306,7 +306,7 @@ function bldView(i, l) {
       ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((factoryMarkup() - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
     ${full ? hqFullCard() : ''}
-    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown'][l.lv - 1]} next.</span>` : '<span class="chip gold">Max level: fully decked out</span>'}
+    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown', 'a taller tower', 'a taller tower', 'two side turrets', 'taller turrets', 'a gold spire', 'the tallest spire'][l.lv - 1]} next.</span>` : bldMax() < MAX_BLD_TOP ? `<span class="chip gold">Max level for now</span><span class="muted" style="font-size:12px">${S.level < 5 ? 'From Level 5, every level lets buildings grow one level taller' : `Level ${S.level + 1} lets it grow to Lv ${bldMax() + 1}`}.</span>` : '<span class="chip gold">Max level: the tallest in Millbrook</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
     <div class="trade"><button class="btn ghost" type="button" data-act="demolish" style="flex:1">Tear down · ${money(l.spent * TEAR_DOWN, false)} back</button>${nKind > 1 ? `<button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${l.b}" style="flex:1">${conf ? `Tap again: all ${nKind}` : `All ${nKind} of them`}</button>` : ''}</div>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
@@ -496,11 +496,12 @@ const MODAL = {
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
   stocks() {
-    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['mine', 'Your companies']]
+    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['sale', 'For sale'], ['mine', 'Your companies']]
       .map(([v, l]) => `<button type="button" data-act="itab" data-v="${v}" aria-pressed="${it === v}">${l}</button>`).join('')}</div>`;
     if (it === 'portfolio') return portfolioView(tabs);  // v0.09 (55_pub.js)
     if (it === 'players') return pubPlayersView(tabs);   // v0.08 (55_pub.js)
     if (it === 'mine') return pubMineView(tabs);
+    if (it === 'sale') return simSaleView(tabs);   // v0.50: the made-up companies (56b_simco.js)
     if (UI.investTab === 're') {
       const tf = UI.stockTF, own = S.props.map(p => p.own ? p.reno : 0).join('');
       const rows = PLOTS.map((pl, k) => {
@@ -580,14 +581,16 @@ const MODAL = {
   },
   menu() {   // v0.06: sections down the side
     const tab = UI.mtab, conf = UI.confirm === 'reset';
-    const tabs = [['help', 'How to Play'], ['settings', 'Settings'], ['save', 'Save & Transfer'], ['online', 'Online'], ['about', 'About']];
+    const tabs = [['help', 'How to Play'], ['settings', 'Settings'], ['save', 'Save & Transfer'], ['online', 'Online'], ['news', 'What’s New'], ['about', 'About']];
     const stat = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     const nav = `<nav class="mnav" aria-label="Menu sections"><button class="btn gold" type="button" data-act="close">Resume</button>
       ${tabs.map(([v, l]) => `<button type="button" class="mtab" data-act="mtab" data-v="${v}" aria-pressed="${tab === v}">${l}</button>`).join('')}
+      <button type="button" class="mtab" data-act="community">Community</button>${cmOwner() ? '<button type="button" class="mtab" data-act="owner">Dashboard</button>' : ''}
       <hr><button type="button" class="mtab" data-act="mainmenu">Main Menu</button></nav>`;
     let pane = '';
     if (tab === 'help') pane = `<h3>How to Play</h3>${helpHTML()}${tutActive() ? '' : '<button class="btn ghost small" type="button" data-act="tutreplay" style="align-self:flex-start">Replay the tutorial</button>'}`;
     else if (tab === 'settings') pane = `<h3>Settings</h3>${settingsHTML()}`;
+    else if (tab === 'news') { seenNews(); pane = `<h3>What’s New</h3>${wnHTML()}`; }   // v0.50
     else if (tab === 'save') {
       let saved = false; try { saved = !!localStorage.getItem(SAVE_KEY); } catch (e) {}
       pane = `<h3>Save &amp; Transfer</h3>
@@ -624,6 +627,7 @@ function drawStockChart() {
   const W = Math.max(120, Math.floor(c.clientWidth / 2)), H = 120;
   if (c.width !== W) { c.width = W; c.height = H; }
   if (UI.investTab === 'players') return drawSmoothChart(c, pubSeries(UI.pubSel, UI.pubTF || '1d'));   // v0.13: a player's company
+  if (UI.investTab === 'sale') return drawSmoothChart(c, simSeries(UI.simSel));   // v0.50: a made-up one, for sale
   let h;
   {
     const A = UI.investTab === 're' ? { p: S.house.i, h10: S.house.h10, h60: S.house.h60, h300: S.house.h300 } : S.assets[UI.stockSel], tf = UI.stockTF;
@@ -771,6 +775,7 @@ const HELP = [
     'To <b>tear down</b> buildings, tap the <b>hammer</b> at the bottom right of the map (or press D), then tap each one; you get 40% of what it cost back, and <b>Undo</b> puts it back for a few seconds. Your HQ’s Tear down card takes away all of one kind at once.',
     'Your HQ can also <b>upgrade all</b> and fill every empty lot with <b>Best pick</b> in one tap. Best pick counts how your own selling lowers prices.',
     'You can make <b>5 different products</b> at once, so pick a direction.',
+    'Buildings go up to <b>Lv 5</b>. From <b>Level 5</b> they can grow one level higher for each level (Lv 11 at Level 10), and your HQ can add a storey of room to match.',
     'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },
   { art: () => icoArt('trophy'), t: 'Open the town', p: [
     'Growing your <b>company</b> opens new parts of town: its value, plus all you put into your HQ, storage and research.',
@@ -808,11 +813,19 @@ const HELP = [
     'Buy <b>other players’ shares</b> in Invest → Players, with the cash of the company you’re in, which owns them and gets their dividends: they’re <b>new shares</b>, so the money goes to that company. The owner always keeps 51%; you can own up to <b>10%</b> of a company, all players together 20%. You get your part of the dividends, even while you’re away. A big order moves the price as it goes through.',
     '<b>Buy a whole company:</b> any of a player’s companies, public or not (Invest → Players), paid by the company you’re in (a public one owns what it buys). Offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it becomes one of your companies, and its shareholders get your price too. On a no, your money comes back.',
     'An owner can <b>offer</b> players a price for their shares, or <b>buy shares back</b> from investors. Offers for your own company show up in Invest → Your companies: you decide.'] },
+  { art: () => icoArt('house'), t: 'Companies for sale', p: [
+    'Millbrook’s other companies, run by people who aren’t players, open every few hours and grow at their own pace. <b>Invest → For sale</b> lists them, with what each makes, its buildings, cash and profit.',
+    '<b>Buy one</b> and it becomes one of your companies, just as you saw it (you need room for another company). The company you’re in pays; a public one owns what it buys. It comes without a manager.',
+    'Owners know what their company is worth: they ask at least what it would cost you to set it up, more for a business that’s running and growing, and some of its profit. You can <b>haggle</b>: they may take a little less, or say what they would take. Offer far too little and they won’t talk to you for half an hour. Each one can be bought once: first come, first served.'] },
   { art: () => icoArt('coin'), t: 'While you’re away', p: [
     'Closed, or left untouched for 10 minutes, your company keeps running at <b>25% speed</b> for up to 2 hours. <b>Rent</b> from your property keeps coming in full, for up to 8.',
     'Your game saves itself in this browser. A <b>save code</b> (Menu → Save &amp; Transfer) moves your company to another device. When a save is replaced (a new company, Start over, a save code, a copy from another device), the old one is kept under <b>Earlier saves</b> on the main menu, so you can get it back.',
     'Online, your company is saved on the server. If it’s open on two devices or tabs, the one that’s behind <b>stops</b> and asks which copy to keep, so an old copy never overwrites a newer one.',
     'The <b>leaderboard</b> shows who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played.'] },
+  { art: () => icoArt('bars'), t: 'Community', p: [
+    '<b>Community</b> (main menu, or Menu → Community) is where players talk. The <b>Discussion</b> board is for questions, tips and news; posts from the game’s maker are marked.',
+    'In <b>Community voting</b>, suggest an idea for the game, vote for the one you want most (you can change your vote), and comment on any of them.',
+    'Log in (Menu → Online) to post. Keep it friendly: rude words and links aren’t allowed.'] },
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
@@ -900,11 +913,9 @@ const TPAGES = {
   },
   help() { return `<h2>How to play</h2>${helpHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Main menu</button></div>`; },
   settings() { return `<h2>Settings</h2>${settingsHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`; },
-  news() {   // What's New: the patch notes, newest first (WHATS_NEW in 10_data.js); reading it clears the NEW badge
+  news() {   // What's New (v0.50: release notes with a list of releases beside the one picked); reading it clears the NEW badge
     seenNews();
-    return `<h2>What's new</h2><div class="wn">${WHATS_NEW.map((r, i) => `<section><h3>${r.v} · ${r.title}${i === 0 ? ' <span class="chip gold">NEW</span>' : ''}</h3>
-      <ul>${r.items.map(x => `<li>${x}</li>`).join('')}</ul></section>`).join('')}</div>
-      <div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`;
+    return `<h2>What’s new</h2>${wnHTML()}<div class="tfoot"><button class="btn ghost" type="button" data-act="tpage" data-v="home">Back</button></div>`;
   },
 };
 function renderTitle(page) {
@@ -919,15 +930,20 @@ function renderTitle(page) {
     ${ex ? `<button type="button" class="tbtn main" data-act="continue">Continue<small>${esc(ex.company)} · Lv ${ex.level} ${LEVELS[ex.level] ? LEVELS[ex.level].name : ''} · ${money(ex.cash, false)}${NET.token ? ' · online' : ''}</small></button>` : ''}
     ${both ? '<button type="button" class="tbtn main" data-act="tpage" data-v="pick">Continue<small>Choose a company</small></button>' : ''}
     <button type="button" class="tbtn ${ex || both ? '' : 'main'}" data-act="tpage" data-v="new">New Company</button>
-    <button type="button" class="tbtn" data-act="tpage" data-v="help">How to Play</button>
-    <button type="button" class="tbtn" data-act="tpage" data-v="settings">Settings</button>
+    <div class="tgrid">
+      <button type="button" class="tbtn" data-act="tpage" data-v="help">How to Play</button>
+      <button type="button" class="tbtn" data-act="tpage" data-v="community">Community</button>
+      <button type="button" class="tbtn" data-act="tpage" data-v="news">What's New${newsUnseen() ? '<span class="tnew chip gold">NEW</span>' : ''}</button>
+      <button type="button" class="tbtn" data-act="tpage" data-v="settings">Settings</button>
+    </div>
     ${NET.token || bakLocalList().length ? '<button type="button" class="tbtn" data-act="tpage" data-v="saves">Earlier saves<small>Get back a company that was replaced</small></button>' : ''}
-    <button type="button" class="tbtn" data-act="tpage" data-v="news">What's New${newsUnseen() ? '<span class="tnew chip gold">NEW</span>' : ''}</button>
-    ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button></div>`
+    ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button>${cmOwner() ? ' · <button type="button" class="linkbtn" data-act="tpage" data-v="owner">Dashboard</button>' : ''}</div>`
       : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}</nav>`;
   const box = $('#tbox');
   box.className = 'tbox' + (pg === 'home' ? '' : ' sub');
-  box.innerHTML = head + (pg === 'home' ? home : `<section class="tpanel">${TPAGES[pg]()}</section>`);
+  box.innerHTML = head + (pg === 'home' ? home : `<section class="tpanel${pg === 'owner' || pg === 'news' ? ' wide' : ''}">${TPAGES[pg]()}</section>`);
+  if (pg === 'community') cmStart();   // v0.50
+  if (pg === 'owner') owLoad();
   if (pg === 'new') $('#startForm').addEventListener('submit', e => { e.preventDefault(); startNew(); });
   if (pg === 'account' && $('#acctForm')) $('#acctForm').addEventListener('submit', e => { e.preventDefault(); doLogin(false); });
   renderTitleMarket();
@@ -936,6 +952,39 @@ function renderTitle(page) {
 const NEWS_KEY = 'inspirapixel_bizgame_seen';
 function newsUnseen() { try { return localStorage.getItem(NEWS_KEY) !== WHATS_NEW[0].v; } catch (e) { return false; } }
 function seenNews() { try { localStorage.setItem(NEWS_KEY, WHATS_NEW[0].v); } catch (e) {} }
+/* v0.50: What's New, laid out like release notes (the owner: "cleaned up so it looks more professional"). Releases down the side
+   (on a phone, along the top), grouped by month; the one picked on the right: its title, date and a tag on every change (New,
+   Improved, Fixed, Balance, Note: WHATS_NEW[].k, one per item), each change's bold lead as its heading. Picking another only
+   redraws the notes (#wnBody), so the list keeps its place. Used by the main menu and the game's Menu. */
+const WN_TAGS = { new: ['New', 'olive'], imp: ['Improved', 'blue'], fix: ['Fixed', 'red'], bal: ['Balance', 'violet'], note: ['Note', 'dim'] };
+const WN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+function wnDate(d, long) { if (!d) return ''; const [y, m, dd] = d.split('-').map(Number); return long ? `${WN_MONTHS[m - 1]} ${dd}, ${y}` : `${WN_MONTHS[m - 1].slice(0, 3)} ${dd}`; }
+function wnGroup(r) { if (!r.date) return 'Earlier updates'; const [y, m] = r.date.split('-').map(Number); return `${WN_MONTHS[m - 1]} ${y}`; }
+function wnTags(r) { return (r.k || '').split(' ').filter(Boolean); }
+function wnNotes(v) {
+  const r = WHATS_NEW.find(x => x.v === v) || WHATS_NEW[0], tags = wnTags(r), count = {};
+  for (const t of tags) count[t] = (count[t] || 0) + 1;
+  const sum = ['new', 'imp', 'fix', 'bal'].filter(t => count[t]).map(t => `${count[t]} ${WN_TAGS[t][0].toLowerCase()}`).join(' · ');
+  const item = (x, i) => { const t = WN_TAGS[tags[i]] || WN_TAGS.new, m = x.match(/^<b>([\s\S]*?)<\/b>\s*([\s\S]*)$/);
+    const head = m ? m[1].replace(/[:.]\s*$/, '') : '', body = m ? m[2].replace(/^[a-z]/, c => c.toUpperCase()) : x;
+    return `<li class="wn-item"><span class="chip ${t[1]} wn-tag">${t[0]}</span><div>${head ? `<b class="wn-h">${head}</b>` : ''}${body ? `<p>${body}</p>` : ''}</div></li>`; };
+  return `<header class="wn-top"><div class="wn-meta"><span class="chip gold">${r.v}</span>${r === WHATS_NEW[0] ? '<span class="chip olive">Latest</span>' : ''}${r.date ? `<span class="muted">${wnDate(r.date, true)}</span>` : ''}</div>
+      <h3>${r.title}</h3>${sum ? `<p class="muted wn-sum">${sum}</p>` : ''}</header><ul class="wn-list">${r.items.map(item).join('')}</ul>`;
+}
+function wnHTML() {
+  const sel = UI.wnSel && WHATS_NEW.some(r => r.v === UI.wnSel) ? UI.wnSel : WHATS_NEW[0].v; let g = '', rail = '';
+  for (const r of WHATS_NEW) {
+    const grp = wnGroup(r); if (grp !== g) { g = grp; rail += `<li class="wn-grp">${grp}</li>`; }
+    rail += `<li><button type="button" class="wn-rel${r.v === sel ? ' on' : ''}" data-wn="${r.v}" aria-pressed="${r.v === sel}"><span class="wn-v">${r.v}</span><span class="wn-t">${r.title}</span>${r.date ? `<span class="wn-d">${wnDate(r.date)}</span>` : ''}</button></li>`;
+  }
+  return `<div class="wn2"><nav class="wn-rail" aria-label="Releases"><ul>${rail}</ul></nav><article class="wn-body" id="wnBody">${wnNotes(sel)}</article></div>`;
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-wn]'); if (!b) return;
+  UI.wnSel = b.dataset.wn; sfx('tap');
+  document.querySelectorAll('.wn-rel').forEach(x => { const on = x.dataset.wn === UI.wnSel; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+  const body = $('#wnBody'); if (body) { body.innerHTML = wnNotes(UI.wnSel); body.scrollTop = 0; }
+});
 // the live market along the bottom: the same prices and news every player sees right now
 function renderTitleMarket() {
   const el = $('#tmarket'); if (!el || !WS.ready) return;

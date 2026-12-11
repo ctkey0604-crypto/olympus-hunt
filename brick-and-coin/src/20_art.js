@@ -117,7 +117,7 @@ function Painter(ctx, ox = 0, oy = 0) {
 }
 
 /* ---------- building sprites (body is cached, anim is drawn every frame) ---------- */
-const SPR_W = 52, SPR_H = 86, SPR_OX = 6, SPR_OY = 40;   // sprite canvas origin = lot's top-left (room above for towers)
+const SPR_W = 52, SPR_H = 136, SPR_OX = 6, SPR_OY = 90;   // sprite canvas origin = lot's top-left (room above for towers; v0.50: taller, for Lv 6-11)
 const ROOF = {
   clay:['#cf6a2f','#e8874a','#86391a'], slate:['#5a6270','#8a93a0','#4a5060'], darkslate:['#4a5060','#6b707a','#30343c'],
   brown:['#725935','#8a6a40','#5a3a22'], green:['#4a6a2a','#6a8a3c','#2e461b'], blue:['#2f5f8f','#5b9bd5','#1f4468'],
@@ -431,6 +431,8 @@ function miniCar(P, x, y, c, d) {
 
 /* ---------- level looks: every building gets fancier as it levels up ----------
    Lv 2 street lamps · Lv 3 banner flags on the roof · Lv 4 gold roof trim · Lv 5 a gold crown (and sparkles).
+   v0.50, taller buildings (Levels 5-10 raise the cap to Lv 11): the tower grows a storey a level, Lv 8 adds two side
+   turrets, Lv 10 a gold spire with a beacon.
    ANCHOR = [roof left x, roof top y, roof right x, has a plain rectangular roof] in lot pixels. */
 const ANCHOR = { hq:[2,6,38,1,'clay','stone'], wood:[2,10,26,1,'green','wood'], wheat:[22,-2,39,1,'barn','barnred'], ore:[9,4,31,0,'brown','wood'],
   planks:[2,8,30,1,'slate','wood'], flour:[13,9,27,0,'brown','stone'], charcoal:[4,15,24,0,'darkslate','brick'], chair:[4,6,36,1,'blue','plaster'],
@@ -448,8 +450,15 @@ function evolveBack(P, type, lv) {
     if (lv >= 4) chimney(P, x0 + 3, top - 11, 6, 14);  // with its own smokestack
     P.box(x0 + 2, top, w - 4, h, lv >= 4 ? 8 : 7, roof, wall, { style: wk === 'metal' || wk === 'grey' ? 'metal' : 'stone', win: lv >= 4 ? [4, w - 14] : [], lit: true, doorW: 0, winY: 1 });
   }
-  if (lv >= 5) {                                      // a gold-roofed tower in the middle
-    P.box(cx - 7, y0 - 30, 14, 30, 8, GOLD_ROOF, wall, { style: 'stone', win: [5], win2: [5], winY: 2, win2Y: 9, lit: true, doorW: 0 });
+  if (lv >= 8) for (const sx of [x0 + 1, x1 - 10]) {  // v0.50: Lv 8+: two side turrets, taller with each level
+    const th = 18 + 5 * (lv - 8), ty = y0 - th + 2;
+    P.box(sx, ty, 9, th, 5, roof, wall, { style: 'stone', win: [], doorW: 0 });
+    for (let yy = ty + 7; yy < y0 - 2; yy += 6) { P.r(sx + 3, yy, 3, 3, K); P.r(sx + 4, yy + 1, 1, 1, '#ffd463'); }
+  }
+  if (lv >= 5) {                                      // a gold-roofed tower in the middle (v0.50: a storey taller with each level past 5)
+    const th = towerH(lv), ty = y0 - th;
+    P.box(cx - 7, ty, 14, th, 8, GOLD_ROOF, wall, { style: 'stone', win: [5], win2: [5], winY: 2, win2Y: 9, lit: true, doorW: 0 });
+    for (let yy = ty + 26; yy < y0 - 3; yy += 7) { P.r(cx - 3, yy, 6, 4, K); P.r(cx - 2, yy + 1, 4, 2, '#ffd463'); P.r(cx - 2, yy + 1, 4, 1, '#fff6d8'); }
   }
   if (lv >= 2) P.box(x1 - 13, y0 - 7, 13, 13, 6, roof, wall, { style: 'wood', win: [], doorW: 0 });   // an annex shed
 }
@@ -463,21 +472,27 @@ function decorate(P, type, lv) {
     if (rect) { P.r(x0 + 1, y0, x1 - x0 - 2, 1, '#ebc152'); P.r(x0, y0 + 1, 1, 4, '#ebc152'); P.r(x1 - 1, y0 + 1, 1, 4, '#ebc152'); P.p(x0 + 1, y0, '#ffd463'); }
     else { const cx = Math.round((x0 + x1) / 2); P.r(cx - 5, y0 + 2, 10, 6, K); P.r(cx - 4, y0 + 3, 8, 4, '#ebc152'); P.r(cx - 4, y0 + 3, 8, 1, '#ffd463'); }
   }
+  if (lv >= 10) {                                     // v0.50: Lv 10+: a gold spire with a beacon on top of the crown
+    const cx = Math.round((x0 + x1) / 2), y = y0 - towerH(lv) - 9;
+    P.r(cx - 1, y - 12, 3, 12, K); P.r(cx, y - 11, 1, 11, '#ebc152'); P.r(cx - 2, y - 15, 5, 4, K); P.r(cx - 1, y - 14, 3, 2, '#d9493b');
+  }
   if (lv >= 5) {
-    const cx = Math.round((x0 + x1) / 2), y = y0 - 39;
+    const cx = Math.round((x0 + x1) / 2), y = y0 - towerH(lv) - 9;
     P.r(cx - 5, y - 1, 11, 8, K);
     P.r(cx - 4, y + 2, 9, 4, '#ebc152'); P.r(cx - 4, y + 2, 9, 1, '#ffd463');
     for (const dx of [-4, 0, 4]) { P.r(cx + dx, y, 1, 2, '#ebc152'); P.p(cx + dx, y - 1, K); }
     P.p(cx, y + 3, '#d9493b'); P.p(cx - 3, y + 4, '#5b9bd5'); P.p(cx + 3, y + 4, '#9bbb55');
   }
 }
+function towerH(lv) { return 30 + 7 * Math.max(0, Math.min(lv, 11) - 5); }   // v0.50: the Lv 5+ tower's height
 function decorAnim(P, type, lv, t) {
   const [x0, y0, x1] = ANCHOR[type] || [2, 6, 38];
+  if (lv >= 10 && Math.sin(t * 4) > .2) { const cx = Math.round((x0 + x1) / 2), y = y0 - towerH(lv) - 9; P.r(cx - 1, y - 14, 3, 2, '#ff8a7a'); P.p(cx, y - 14, '#fff6d8'); }
   if (lv >= 2) { const on = Math.sin(t * 3) > -.6; for (const x of [-2, 39]) { P.p(x + 1, 24, on ? '#fff6d8' : '#ffd463'); } }
   if (lv >= 3) for (const px of [x0 + 2, x1 - 3]) { const w = Math.sin(t * 5 + px) > 0; P.p(px + 6, y0 - 7 + (w ? 1 : 0), w ? '#d9493b' : K); }
   if (lv >= 5) for (let k = 0; k < 3; k++) {
     const ph = (t * 1.3 + k * .33) % 1; if (ph > .45) continue;
-    const sx = Math.round(4 + ((k * 13 + Math.floor(t * 1.3 + k * .33) * 7) % 32)), sy = Math.round(y0 - 34 + ((k * 11 + Math.floor(t * 1.3) * 5) % 50));
+    const sx = Math.round(4 + ((k * 13 + Math.floor(t * 1.3 + k * .33) * 7) % 32)), sy = Math.round(y0 - towerH(lv) - 4 + ((k * 11 + Math.floor(t * 1.3) * 5) % (towerH(lv) + 20)));
     const c = ph < .2 ? '#fff6d8' : '#ffd463'; P.p(sx, sy, c); if (ph < .3) { P.p(sx - 1, sy, '#ebc152'); P.p(sx + 1, sy, '#ebc152'); P.p(sx, sy - 1, '#ebc152'); P.p(sx, sy + 1, '#ebc152'); }
   }
 }

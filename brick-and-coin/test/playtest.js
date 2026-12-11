@@ -209,7 +209,7 @@ let URL;
   await page.click('[data-act=tpage][data-v=home]');
   check(await page.isVisible('[data-act=tpage][data-v=news] .tnew'), "What's New shows a NEW badge on a first visit");
   await page.click('[data-act=tpage][data-v=news]');
-  check(await page.evaluate(() => $('.wn h3').textContent.startsWith(VERSION)), "What's New opens on this version's notes");
+  check(await page.evaluate(() => $('.wn-meta .chip').textContent === VERSION && $('.wn-top h3').textContent === WHATS_NEW[0].title), "What's New opens on this version's notes");   // v0.50: release notes
   await shot(page, '01b-whats-new');
   await page.click('[data-act=tpage][data-v=home]');
   check(!await page.isVisible('[data-act=tpage][data-v=news] .tnew'), 'and the badge goes once they are read');

@@ -253,7 +253,7 @@ const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: '
 function act(el) {
   const a = el.dataset.act, p = el.dataset.p, snd = ACT_SND[a]; let err = '';
   if (!snd) sfx('tap');
-  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'bakuse' && a !== 'tearall' && a !== 'pubpriv' && a !== 'pubspec') UI.confirm = '';
+  if (a !== 'demolish' && a !== 'replace' && a !== 'reset' && a !== 'psell' && a !== 'ipo' && a !== 'pubfloat' && a !== 'reclaim' && a !== 'pubtender' && a !== 'pubtend' && a !== 'coclose' && a !== 'odrop' && a !== 'mfire' && a !== 'ofrmake' && a !== 'ofrcancel' && a !== 'ofryes' && a !== 'clashkeep' && a !== 'bakuse' && a !== 'tearall' && a !== 'pubpriv' && a !== 'pubspec' && a !== 'simoffer' && a !== 'simask' && a !== 'simcounter') UI.confirm = '';
   switch (a) {
     case 'sound': toggleAllSound(); renderSoundBtn(); sfx('tap'); saveSound(); saveLocal(); UI.modalSig = ''; return;
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
@@ -309,6 +309,10 @@ function act(el) {
     case 'pubbuy': { const v = el.dataset.v, H = S; pubAct(pubTrade(UI.pubSel, 'buy', v === 'all' ? H.cash : v === 'half' ? H.cash / 2 : +v), 'buy'); return; }   // v0.33: half, all
     case 'reclaim': if (UI.confirm !== 'reclaim') { UI.confirm = 'reclaim'; break; } UI.confirm = ''; pubAct(pubReclaim(pubPick()), 'float'); return;   // v0.33
     // v0.30: offers for a whole company
+    case 'simsel': UI.simSel = el.dataset.t; if (isPhone()) $('#modal .sheet').scrollTop = 0; break;   // v0.50: the made-up companies for sale
+    case 'simoffer': if (UI.confirm !== 'simo') { UI.confirm = 'simo'; break; } UI.confirm = ''; pubAct(simTalkAct('offer'), 'buy'); return;
+    case 'simask': if (UI.confirm !== 'sima') { UI.confirm = 'sima'; break; } UI.confirm = ''; pubAct(simTalkAct('ask'), 'buy'); return;
+    case 'simcounter': if (UI.confirm !== 'simc') { UI.confirm = 'simc'; break; } UI.confirm = ''; pubAct(simTalkAct('counter'), 'buy'); return;
     case 'ofrmake': if (UI.confirm !== 'ofr') { UI.confirm = 'ofr'; break; } UI.confirm = ''; pubAct(offerMake(UI.pubSel), 'buy'); return;
     case 'ofrcancel': if (UI.confirm !== 'ofrx') { UI.confirm = 'ofrx'; break; } UI.confirm = ''; pubAct(offerCancel(), 'sell'); return;
     case 'ofryes': { const k = 'ofry' + el.dataset.k; if (UI.confirm !== k) { UI.confirm = k; break; } UI.confirm = ''; pubAct(offerAnswer(+el.dataset.k, true).then(m => { if (running) afterSwitch(); return m; }), 'ipo'); return; }
@@ -343,6 +347,8 @@ function act(el) {
     case 'resetno': break;
     case 'close': closeModal(); return;
     case 'menu': openModal('menu'); return;
+    case 'community': openModal('community'); return;   // v0.50
+    case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;
     case 'market': openModal('market'); return;
@@ -507,7 +513,7 @@ function startNew() {
   if (ex && UI.confirm !== 'tnew') { UI.confirm = 'tnew'; sfx('tap'); $('#tgo').textContent = `Tap again to replace ${ex.company}`; $('#tgo').classList.replace('gold', 'danger'); return; }
   UI.confirm = '';
   NET.base = NET.cloudAt; NET.clash = null; NET.fresh = true;   // v0.34: a new company replaces the one online, on purpose (v0.48: kept as an earlier save)
-  bakLocalNow('new'); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); begin(false);
+  bakLocalNow('new'); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); netHit('new'); begin(false);
 }
 // v0.07: log in or create an account from the starting menu's Play Online page
 async function doLogin(create) {
@@ -542,7 +548,7 @@ function begin(loaded) {
   $('#start').hidden = true; $('#app').hidden = false;
   UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
   musicStart();
-  WT = worldNow(); worldReset(); prefillGoodsHist(); renderTicker();
+  WT = worldNow(); worldReset(); simBuysTake(null); prefillGoodsHist(); renderTicker();   // v0.50: the made-up companies you've bought
   lastInput = nowMs(); idleFrom = null;
   if (loaded) {   // time away is measured on the server's clock once it has answered (so moving a device's clock doesn't pay)
     const savedAt = mainCo().savedAt || nowMs();
@@ -552,6 +558,7 @@ function begin(loaded) {
     });
   }
   NET.lastSync = 0; NET.lastSave = 0;   // tell the server (or ask it) straight away
+  netHit('play');   // v0.50: the owner's daily counts
   if (!running) { running = true; lastFrame = 0; requestAnimationFrame(frame); }
 }
 function boot() {
@@ -560,12 +567,13 @@ function boot() {
   const existing = loadLocal();
   applyAudioSettings(loadSound() || (existing && existing.settings));   // this device's sound settings (an older save's, the first time)
   showTitle();
+  netHit('visit');   // v0.50: once a day per browser, for the owner's dashboard
   SPLASH.done.then(() => { if (!running) musicStart(); });   // the menu music once the splash has gone (that press lets the browser play sound)
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (running) resize(); });
   addEventListener('resize', () => { if (!running && !$('#start').hidden) paintTitleTown(); });
 }
 // test hook for automated playtests
 window.__game = { get S() { return S; }, CAM, step, build, upgrade, unlock, upgradeHQ, upgradeWH, netWorth, price, buyAsset, sellAsset, playerRank, capUsed, capMax, efficiency, profitPerMin, AUD, sfx, TUT,
-  get ROOT() { return ROOT; }, allCos, withCo, NET, netTake, crowdMult, crowdOthersMult, simBoard, simsAlive, sellGoods, companyValue, pubPrice, pubListing, ownFrac };
+  get ROOT() { return ROOT; }, allCos, withCo, NET, netTake, crowdMult, crowdOthersMult, simBoard, simsAlive, sellGoods, simCo, simTerms, simQuote, simOffer, simBuy, simTalkAct, simBySid, simSid, simBuysTake, SIM_BOUGHT, simOf, companyValue, pubPrice, pubListing, ownFrac };
 boot();
 

@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.49';
+const VERSION = 'v0.50';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -557,8 +557,8 @@ function tierOf(p) { const P = PRODUCTS[p]; return P.raw ? 0 : P.ring; }
 const BUILD_COST = [250, 600, 3000, 15000, 60000];
 const UPKEEP     = [3, 5, 12, 35, 90];
 const RESEARCH   = [400, 800, 4000, 20000, 100000];
-const UPGRADE_MULT = [1.0, 1.5, 2.2, 3.2];      // cost of Lv1→2, 2→3, 3→4, 4→5 (× build cost)
-const MAX_BLD_LV = 5;
+const UPGRADE_MULT = [1.0, 1.5, 2.2, 3.2, 4.8, 7.2, 10.8, 16.2, 24.3, 36.5];   // cost of Lv1→2, 2→3, 3→4, 4→5 (× build cost); v0.50: then on to Lv 11, half as dear again each time
+const MAX_BLD_LV = 5, MAX_BLD_TOP = 11;   // v0.50, taller buildings: the cap is 5 to Level 4, then one more each level (Level 10: Lv 11): bldMax()
 const MAX_ACTIVE_PRODUCTS = 5;
 
 const BLURB = {
@@ -595,8 +595,9 @@ const LEVELS = [
 ];
 const MAX_LEVEL = 4;                     // v0.04 adds Gold Hill
 const MARKET_SIZE = [0, 1, 1.6, 2.5, 4]; // NPC demand grows with your level
-const HQ_CAP  = [10, 18, 28, 40, 56, 78, 110, 160, 200, 235];   // v0.09: more room for factories (was 6, 12, 20, 30, 45, 65, 95, 140); v0.14: two more upgrades, up to a full town (47 lots x 5 levels)
-const HQ_COST = [800, 3000, 9000, 25000, 70000, 200000, 600000, 1000000, 1600000];   // v0.09: cheaper (was 1000, 4000, 12000, 35000, 100000, 300000, 900000)
+const HQ_CAP  = [10, 18, 28, 40, 56, 78, 110, 160, 200, 235, 282, 329, 376, 423, 470, 517];   // v0.50: + a storey of the whole town (47) per level from 5, for taller buildings   // v0.09: more room for factories (was 6, 12, 20, 30, 45, 65, 95, 140); v0.14: two more upgrades, up to a full town (47 lots x 5 levels)
+const HQ_COST = [800, 3000, 9000, 25000, 70000, 200000, 600000, 1000000, 1600000, 4e6, 10e6, 25e6, 60e6, 150e6, 400e6];   // v0.50: the last six open at Levels 5 to 10 (hqTop())
+const HQ_BASE_TOP = 9;   // the HQ upgrades open to every company (to 235 slots: a full town of Lv 5 buildings)   // v0.09: cheaper (was 1000, 4000, 12000, 35000, 100000, 300000, 900000)
 // v0.16: from 40 slots up, HQ room is bought a slot at a time. Within each upgrade a slot climbs from 0.7 to 1.3 times its
 // average price, and they add up to exactly the old price. hqLv stays the number of whole upgrades, so older saves mean what
 // they always did; the slots of the next one bought so far are in S.hqPart (see capMax()).
@@ -795,7 +796,7 @@ const GOALS = [
   { id:'lv3', lv:3, text:'Grow your company to $100,000 to open Industrial Park.', reward:5000, done:s => s.level >= 3 },
   { id:'lv3prod', text:'Build a Level 3 product.', reward:10000, done:s => s.lots.some(l => l && l.b !== 'hq' && PRODUCTS[l.b].ring === 3) },
   { id:'spec', side:1, text:'Pick a speciality for your company: tap ▾ at the top left, then Your companies. The first is free.', reward:5000, done:() => allCos().some(c => c.spec) },
-  { id:'cos2', side:1, text:'Found a second company: tap ▾ at the top left, then New company.', reward:25000, done:() => allCos().length >= 2 },
+  { id:'cos2', side:1, text:'Found a second company (tap ▾ at the top left, then New company), or buy one in Invest → For sale.', reward:25000, done:() => allCos().length >= 2 },
   { id:'ord3', side:1, text:'Deliver 3 orders (O).', reward:25000, done:() => !!mainCo().orders && mainCo().orders.done >= 3 },
   { id:'line', side:1, text:'Run a supply line between two of your companies (Your companies).', reward:30000, done:() => lines().length >= 1 },
   { id:'half', nw:4e5, text:'Grow your company to $400,000: on the way to Gold Hill.', reward:15000, done:s => s.level >= 4 || levelValue() >= 4e5 },
@@ -832,46 +833,53 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v0.49', title: 'Steadier buttons; old listings closed', items: [
+  { v: 'v0.50', date: '2026-12-11', k: 'new new imp new imp imp', title: 'Community, companies for sale and taller buildings', items: [
+    '<b>Community.</b> A new Community page (main menu, or Menu → Community) with a <b>Discussion</b> board for questions, tips and news, and <b>Community voting</b>: suggest ideas for the game, vote for the ones you want most, and talk them over. Log in to post.',
+    '<b>Buy Millbrook’s other companies.</b> Invest → <b>For sale</b> lists the companies run by people who aren’t players, with what each makes, its buildings, cash and profit. Buy one and it becomes one of your companies, just as you saw it. Their owners know what their company is worth and haggle a little, but offer far too little and they won’t talk to you for half an hour. Each one can be bought once: first come, first served.',
+    '<b>More companies in town, and real ones.</b> A new one opens about every 4 hours (every 6 before), runs for up to three weeks and can grow bigger. Each has its own buildings, goods and cash now, laid out the way a sensible owner would to make the most money.',
+    '<b>Taller buildings.</b> From Level 5 your buildings can grow one level higher for each level (up to Lv 11 at Level 10), and your HQ can add a storey of room to match. From Lv 6 they’re towers, with turrets from Lv 8 and a gold spire from Lv 10.',
+    '<b>A cleaner What’s New</b> (this page): updates grouped by month, newest first, with a label on each change. It’s in the in-game Menu too.',
+    '<b>A tidier main menu:</b> How to Play, Community, What’s New and Settings sit together under Continue.'] },
+  { v: 'v0.49', date: '2026-12-03', k: 'fix fix', title: 'Steadier buttons; old listings closed', items: [
     '<b>Buttons don’t slip away.</b> The screen no longer redraws under a button while you’re pressing it, so a tap or click always lands (Sell all on a Chromebook could miss, or hit the row below). In the Market’s <b>Your goods</b>, a good you had stays listed while the Market is open, so the rows don’t jump when one runs out.',
     '<b>Old listings closed.</b> When you start a new company over a public one, its listing used to stay on the stock market under your name. Now it closes on its own (about 10 minutes after your game stops having it): its shareholders are bought out at its price, as with Start over.'] },
-  { v: 'v0.48', title: 'Earlier saves: get back a company that was replaced', items: [
+  { v: 'v0.48', date: '2026-12-03', k: 'new imp', title: 'Earlier saves: get back a company that was replaced', items: [
     '<b>Earlier saves</b> (main menu): when your save is replaced (a new company, picking the other of two companies, Start over, a save code, or a copy from another device kept over it), the one it replaced is kept. Tap it to play it again, and what you had is kept in its place.',
     'Logged in, the server keeps the last 10 for your account, so they’re there on any device; this browser keeps its last 5 too. A company you sell to another player can’t be got back this way.'] },
-  { v: 'v0.47', title: 'Buy goods for landmarks; supply lines between any of your companies', items: [
+  { v: 'v0.47', date: '2026-12-02', k: 'new new', title: 'Buy goods for landmarks; supply lines between any of your companies', items: [
     '<b>Landmarks take bought goods.</b> Goods you buy at the Market now count, as well as what your buildings make. Bought ones go in first, so what you made stays for orders.',
     '<b>Supply lines between any two of your companies.</b> A line between companies with different owners (two public companies, or one and a company it doesn’t own) used to be paused. Now it runs: the company receiving pays the market price for what arrives, so neither one’s shareholders lose. Lines between companies with the same owners stay free.'] },
-  { v: 'v0.46', title: 'Loans between your companies', items: [
+  { v: 'v0.46', date: '2026-12-02', k: 'new note', title: 'Loans between your companies', items: [
     '<b>Lend between companies</b> (Your companies, under Move money): a public company’s money is partly its shareholders’, so it can’t simply be moved to another company. Now one of your companies can <b>lend</b> to another: the money arrives at once, and the borrower pays 1% an hour interest until it pays it back (Pay back half or all, any time).',
     'A loan changes no net worth and no level: it counts in both companies’ values, owed to one and by the other, so neither company’s shareholders lose. A company can borrow up to 4 times what it’s worth, and one with loans can’t be sold or closed until they’re settled.'] },
-  { v: 'v0.45', title: 'A clearer landmark panel', items: [
+  { v: 'v0.45', date: '2026-12-02', k: 'imp imp imp', title: 'A clearer landmark panel', items: [
     '<b>Landmarks, at a glance:</b> each stage is a checklist. Cash and every good have a bar and a status: <b>✓ in</b>, <b>ready</b> (how many go in on your next tap), <b>make more</b>, or how many bought ones <b>don’t count</b>.',
     'The button says exactly what a tap puts in (“Put in 120 Gift Hamper and $5.00M”), or “Nothing to put in yet”, and tapping it then says why.',
     '<b>Store goods for it</b> is an On/Off switch (it was the “Keep goods for it” tick box), with a line saying what it does. The rules are under <b>What counts</b>.'] },
-  { v: 'v0.44', title: 'Landmarks finish', items: [
+  { v: 'v0.44', date: '2026-12-02', k: 'fix fix', title: 'Landmarks finish', items: [
     '<b>Fixed: a landmark stage that could never finish.</b> A public company pays at most its fair share of a stage, and a company that’s all yours pays the rest. With every company public, nobody could pay the rest, so a stage stayed a little short for good, with every tap saying “Nothing to put in yet”. Now, when none of your companies is all yours, your public companies pay all of it.',
     'A stage that has everything in finishes as soon as you tap <b>Put in what you have</b>, and the cash line says how much is still to go (it could show “$30.00M of $30.00M” while a few thousand dollars were missing).'] },
-  { v: 'v0.43', title: 'Landmarks say what’s missing', items: [
+  { v: 'v0.43', date: '2026-12-02', k: 'imp note', title: 'Landmarks say what’s missing', items: [
     '<b>Landmarks explain themselves.</b> A landmark takes only goods your own buildings made. Goods bought at the Market, or bought by factories short of their inputs, sit in the same storage, so a player could see 1,500 Canned Food and be told only “Nothing to put in yet”. Now each good on a landmark says how many are yours and how many bought ones don’t count, and the message says exactly what’s missing.',
     'Turn on <b>Store goods for it</b> on a landmark and your buildings store what they make for it instead of selling it.'] },
-  { v: 'v0.42', title: 'A more realistic stock market', items: [
+  { v: 'v0.42', date: '2026-12-02', k: 'bal bal bal new note', title: 'A more realistic stock market', items: [
     '<b>Prices move like real ones now.</b> Millbrook’s stocks and PixCoin used to bounce around a fixed level, so a rise was usually given back and holding didn’t pay (PixCoin lost 16% in November). Now they take a random walk with an <b>upward drift</b>: the riskier the asset, the more it climbs on average, and the bigger its swings. A rise is as likely to keep going as to fall back.',
     '<b>News sticks.</b> A headline still moves a price at once, and a little of that is a first rush that fades within the hour, but most of it stays for days instead of fading right back.',
     '<b>Calmer, clearer swings:</b> the index moves about 1% an hour, ordinary stocks a little more, Nova about 2% and PixCoin about 3%. Nervous spells still come and go.',
     '<b>A 1-day chart</b> (1d) shows the trend, and the Trade card says what the fee means: you start that much down.',
     'Nothing jumped: every price carried on from where it was when the change came in (2 December, 14:00 UTC). Buying or selling Millbrook’s stocks never moves their price; it’s the same for everyone.'] },
-  { v: 'v0.41', title: 'Managers do what you say, money from public companies', items: [
+  { v: 'v0.41', date: '2026-12-02', k: 'new fix new', title: 'Managers do what you say, money from public companies', items: [
     '<b>Tell a manager what it may do</b> (Your companies → a company → Manager → What it may do): build only what the company makes now, anything researched, or research new products too; upgrade or not; add HQ room or not; buy property or not; keep 10%, 25% or 50% of the town’s value in cash.',
     '<b>Managers no longer replace your buildings</b> unless you say yes (a ★★★ Director used to swap out buildings it thought were weak, even when they were part of your plan). They never tear anything down.',
     '<b>Money from a public company:</b> it can’t simply be moved to you, because part of it belongs to its shareholders. Now you can pay a <b>special dividend</b> (Invest → Your companies, 10%, 25% or 50% of its cash): your part goes straight into your home company, and the shareholders get theirs. Like moving money, it doesn’t change any level.'] },
-  { v: 'v0.40', title: 'The news scrolls', items: [
+  { v: 'v0.40', date: '2026-12-02', k: 'fix note', title: 'The news scrolls', items: [
     '<b>The news ticker scrolls</b> along the bottom, on phones and computers: the latest headlines from Millbrook and your own company, in a loop. It used to show one and a half, cut off with “…”.',
     'It pauses while your mouse is over it, stays still when everything fits, and stays still if your device is set to reduce motion.'] },
-  { v: 'v0.39', title: 'Your company pays', items: [
+  { v: 'v0.39', date: '2026-12-02', k: 'imp imp note', title: 'Your company pays', items: [
     '<b>Buying a player’s shares</b> (Invest → Players) is paid with the cash of the company you’re in, and that company owns the shares: their dividends go to it, it sells them, and they count in its value. Shares you already had stay with your first company.',
     '<b>An offer for a whole company</b> is paid by the company you’re in. If that one is public (or a public company owns it), its public company owns what it buys; otherwise it’s all yours. If the offer ends, the money goes back to the company that paid.',
     'If you sell or close a company that holds shares, they move to another of your companies: they stay yours.'] },
-  { v: 'v0.38', title: 'Every company can go public, and no more wallet', items: [
+  { v: 'v0.38', date: '2026-12-01', k: 'new new new imp note note imp note note', title: 'Every company can go public, and no more wallet', items: [
     '<b>Any of your companies can go public</b>, not just one: the first from Level 3, a second at Level 5, a third at 6, a fourth at 7 and a fifth at 8 (your best company’s level). That includes a company another of your companies owns: the owner keeps the part you don’t sell.',
     '<b>Invest → Your companies</b> lists every company you own, public or not, and what each can do. Pick one to take it public, sell more shares, buy shares back, set its dividend or take an offer, without going there.',
     '<b>Go private:</b> buy back every share outside at today’s price plus 10%. Millbrook’s investors are paid at once, and players who hold its shares at their next sync. It can list again after a day.',
@@ -881,7 +889,7 @@ const WHATS_NEW = [
     '<b>Move money</b> is now simply from one company to another.',
     'A public company never receives your own money (its shareholders would get part of it). If every company you have is public, money waits for you until one isn’t, and Move money shows it as “Your money”.',
     'Money doesn’t move between a public company and one it owns once that one is public too: each has its own shareholders.'] },
-  { v: 'v0.36', title: 'Easier tearing down, smoother charts', items: [
+  { v: 'v0.36', date: '2026-12-01', k: 'imp new new fix fix fix fix', title: 'Easier tearing down, smoother charts', items: [
     '<b>Tear down, made easy:</b> tap the <b>hammer</b> at the bottom right of the map (or press <b>D</b>), then tap buildings to tear them down, one tap each. Tap <b>Done</b> when you’re finished. Your HQ always stays.',
     '<b>Undo:</b> for a few seconds after you tear something down, the banner has an <b>Undo</b> button that puts it back exactly as it was (you give back the money you got for it).',
     '<b>Tear down all of one kind:</b> from the HQ’s new Tear down card, or a building’s <b>All of them</b> button. A building’s own Tear down is now one tap, with the same Undo.',
@@ -889,17 +897,17 @@ const WHATS_NEW = [
     '<b>Steadier share prices after a big build:</b> the profit investors value a company on now counts goods put into storage at their normal price, as the top bar has since v0.31. Right after a big build it used to read far below what the company really makes for 10 minutes or more. Only the measurement changed, nothing else.',
     '<b>Banners stay clear of your cash:</b> the “opens for business” banner waits for the phone’s keyboard to close, and banners keep their place under the top bar when the screen changes size.',
     '<b>On a sideways phone,</b> a building picked from a list or from the top bar’s Factories is brought into view above and below too, not only sideways.'] },
-  { v: 'v0.35', title: 'Offers for any company, a Business shop', items: [
+  { v: 'v0.35', date: '2026-12-01', k: 'new new new new', title: 'Offers for any company, a Business shop', items: [
     '<b>Offer for any company:</b> Invest → Players now lists every player’s companies that aren’t public too (“Not public: offers only”). Pick the one you want, offer 10% to 100% over what it’s worth, and its owner decides within a day; all the money goes to them. Offers for your own companies, public or not, show up in Invest → Your company.',
     '<b>Who pays:</b> if you have a public company, pick whether an offer is paid from your wallet (it’s all yours) or by that company (it owns what it buys).',
     '<b>Business shop</b> (Your companies → Shop): a <b>sales team</b> (sell for up to 6% more), a <b>bulk buyer</b> (factories pay as little as 6% over the price for materials, not 15%), a <b>maintenance crew</b> (up to 45% less upkeep) and <b>automation</b> (buildings up to 9% faster). Three levels each; each company pays for its own, and <b>All companies</b> buys the next level everywhere at once.',
     '<b>Buy as many as you like:</b> the Market’s Buy and Sell buttons move 1, 10, 50, 100, 500, 1,000 or 5,000 at a time, or <b>Max</b>: as much as your storage and cash allow.'] },
-  { v: 'v0.34', title: 'Managers that matter, one copy at a time', items: [
+  { v: 'v0.34', date: '2026-12-01', k: 'bal bal new new', title: 'Managers that matter, one copy at a time', items: [
     '<b>Managers matter:</b> players’ real saves showed every company running at full speed with nobody in it, so a fourth company was just one more full town (one player made 93% of their profit that way), and one player in six had a manager. Now the company you’re in runs at full speed, and the others as fast as their manager: <b>half speed with none</b>, ★ Assistant 70%, ★★ Manager 85%, ★★★ Director 100%. Salaries stay 5%, 10% and 20% of the profit.',
     '<b>Managers keep up:</b> a manager made one move every 10 seconds, so a Director with millions to spend upgraded one building at a time and took over an hour to finish a town. Now a ★ makes up to 2 moves at once, a ★★ 5 and a ★★★ 10. A ★★ also saves up a little for a better buy, instead of the first thing it can pay for.',
     '<b>One copy at a time:</b> if your company is open on two devices or tabs, the one that’s behind stops and asks which copy to keep. A tab left open can no longer put an old copy over your newer one.',
     '<b>Who’s playing:</b> the leaderboard and Invest → Players show who’s <b>playing</b> now, who’s <b>away</b> (the game is open, but nobody has touched it for 5 minutes), and when everyone else last played. Players gone for 3 days fade out as inactive.'] },
-  { v: 'v0.33', title: 'Fairer shares, fairer companies', items: [
+  { v: 'v0.33', date: '2026-12-01', k: 'bal bal bal bal bal new bal imp', title: 'Fairer shares, fairer companies', items: [
     '<b>Managers take a salary:</b> while one runs a company it takes a share of that company’s profit: ★ Assistant 5%, ★★ Manager 10%, ★★★ Director 20%. A Director played about as well as you, for one payment, so the best way to play was five companies with a Director each.',
     '<b>One ★★★ Director at a time.</b> If you have more than one already, they stay.',
     '<b>More companies come with levels:</b> a second at Level 3, a third at Level 5, a fourth at Level 6 and a fifth at Level 8. Companies you have stay yours.',
@@ -908,7 +916,7 @@ const WHATS_NEW = [
     '<b>Take back control:</b> a company that sold more than 49% under the old rules can buy its investors’ shares back <b>at what they paid</b>, until its owner has 51% again (Invest → Your company). Once only: after that it can’t sell new shares.',
     '<b>Millbrook’s companies are real companies:</b> each stock shows the company’s value, its profit and how much of it it pays out, and their dividends are <b>4% to 7% an hour</b> (they were 1% to 2.4%). The growth stock and PixCoin still pay none.',
     '<b>Bigger buy buttons:</b> the amounts grow with your cash, with Half and All, for Millbrook’s companies and players’ shares alike.'] },
-  { v: 'v0.31', title: 'Polish', items: [
+  { v: 'v0.31', date: '2026-11-30', k: 'imp imp new new fix fix imp imp imp imp new', title: 'Polish', items: [
     '<b>Goals that keep up:</b> orders, a speciality, a second company and supply lines now come up as soon as they open (Levels 2 and 3), not after Gold Hill. A goal you’d rather leave steps aside after 20 minutes, and it never holds up the level goals.',
     '<b>Levels say what counts:</b> level goals, and the bar at the top on a phone, show how far you’ve got in the money levels use: what your company is worth plus all you’ve put into your HQ, storage, research and landmarks. That’s more than your net worth.',
     '<b>Saving for:</b> when your next step costs more than you have, the goal says what you’re saving for and about how long it takes.',
@@ -921,7 +929,7 @@ const WHATS_NEW = [
     '<b>Screens that aren’t open yet</b> (Orders, a second company) say what they’re for and how far off they are. A landmark you haven’t started shows what it will look like.',
     '<b>New sounds</b> for moving money, taking and delivering orders, building landmarks, offers for your company, and an order running out.',
   ] },
-  { v: 'v0.30', title: 'Going public, for real', items: [
+  { v: 'v0.30', date: '2026-11-30', k: 'bal bal new new bal note imp', title: 'Going public, for real', items: [
     '<b>Going public works like it does in real life.</b> You sell <b>at most 49%</b>, so you always own more than half and run it. Investors set the price (10% under what it’s worth) and pay <b>all at once</b>. Selling 90% used to raise about six times a company’s worth from thin air.',
     '<b>One player can own at most 25%</b> of another player’s company, so nobody can buy up every listing.',
     '<b>Buy a whole company:</b> in Invest → Players, offer its owner 10% to 100% over its market value. They have a day to say yes. On a yes it’s yours, and its shareholders get your price too. On a no, your money comes back.',
@@ -930,28 +938,28 @@ const WHATS_NEW = [
     'Already sold more than 49%? You keep it as it is: you can buy back, but not sell more.',
     '<b>A clearer leaderboard:</b> every row shows the player, then their company and how many more they have (“Hartley Works and 2 more”), and their best level. It says what net worth counts: your wallet plus your part of every company.',
   ] },
-  { v: 'v0.29', title: 'Hire your managers', items: [
+  { v: 'v0.29', date: '2026-11-30', k: 'new note note note imp', title: 'Hire your managers', items: [
     '<b>Managers have stars, and you hire them.</b> A <b>★ Assistant</b> upgrades and builds what a company already makes. A <b>★★ Manager</b> also researches new products and buys property. A <b>★★★ Director</b> also saves up for the best buys and swaps out weak buildings.',
     'You <b>pay once</b>, from that company’s cash: 2%, 10% or 30% of what it’s worth (at least $5,000, $25,000 or $250,000). <b>Promote</b> one later by paying the difference. There’s no cut of the profit any more.',
     'A new company starts with <b>no manager</b>, and runs as you left it until you hire one: <b>Your companies</b>, tap the company.',
     'Managers you already had stay on as <b>★★ Managers</b>, free.',
     'A Director doesn’t spend every dollar the moment it has it, so it reaches the best buildings: a new company it runs ends up several times bigger than under the old manager.',
   ] },
-  { v: 'v0.28', title: 'Clearer companies', items: [
+  { v: 'v0.28', date: '2026-11-30', k: 'imp new bal imp', title: 'Clearer companies', items: [
     '<b>Your companies</b> starts with a short <b>How your companies work</b>, and each company says what it’s doing right now: you’re here, or its manager’s speed and orders.',
     '<b>Your wallet</b> (it was “your own money”) and one <b>Move money</b> form: from, to, how much. Money goes straight from one of your companies to another in one step.',
     '<b>Every company runs at full speed</b>, the one you’re in or not. No more 60%, and no training managers.',
     '<b>Managers are optional</b>: for a company you’re not in, hire one to <b>Grow it</b> or <b>Send profit to you</b>, for 10% of its profit. Without one, it runs as you left it, for free. A new company starts with a Grow it manager.',
   ] },
-  { v: 'v0.27', title: 'Easier orders', items: [
+  { v: 'v0.27', k: 'imp imp imp', title: 'Easier orders', items: [
     '<b>Orders fill themselves</b>: take one and your companies send it what they make, every second, until it’s done. You’re paid as it goes. No more delivering by hand, and no pile in your warehouse.',
     'Each order says <b>how fast you make</b> what it wants and <b>about how long</b> it will take, and warns you before you take one you can’t finish in time.',
     'A taken order gets its goods even if the product is set to Sell, and orders start a little smaller.',
   ] },
-  { v: 'v0.26', title: 'Landmarks redrawn', items: [
+  { v: 'v0.26', k: 'imp', title: 'Landmarks redrawn', items: [
     'The five <b>landmarks</b> are drawn like the rest of Millbrook now: roofs seen from above, front walls and shadows, standing on the grass. An open plot has corner posts, a sign and a pile of materials until work starts.',
   ] },
-  { v: 'v0.25', title: 'Tidied up', items: [
+  { v: 'v0.25', k: 'imp imp imp imp fix imp', title: 'Tidied up', items: [
     '<b>Your companies</b> is now three tabs: <b>Companies</b> (a short list; tap one for its manager, speciality and money), <b>Supply lines</b> and <b>New company</b>.',
     '<b>Supply lines</b> suggests the lines worth adding, with one tap, and says plainly when a line carries something the other company doesn’t use.',
     '<b>Orders</b> only ask for goods your companies make.',
@@ -959,29 +967,29 @@ const WHATS_NEW = [
     'A <b>2</b> that no longer looks like an 8. Trees no longer poke into the landmark plots.',
     'Clearer building panel (quality says how to earn it), a shorter level card on your HQ, and one note when a level opens instead of three.',
   ] },
-  { v: 'v0.24', title: 'Investors pay in parts', items: [
+  { v: 'v0.24', k: 'bal note', title: 'Investors pay in parts', items: [
     'Money from <b>going public</b> or selling new shares now comes <b>in parts</b>: a quarter at once, and the rest as your company earns. Each $1 of profit brings $2 more, and at least a little comes every minute.',
     'Money still to come counts in your company’s value and share price all along, and Invest → Your company shows it. Going public is still how you grow fast. It no longer buys a finished town in one tap.',
   ] },
-  { v: 'v0.23', title: 'Bigger goals', items: [
+  { v: 'v0.23', k: 'new new new new', title: 'Bigger goals', items: [
     '<b>Six new levels</b> past Gold Hill, each opening something: the <b>Harbour</b> ($5M, export orders), the <b>Railway</b> ($25M, bigger bulk and better managers), <b>Bank Street</b> ($100M, loans), the <b>Research Lab</b> ($500M, faster mastery), the <b>Grand Exchange</b> ($2.5B) and <b>Tycoon Row</b> ($10B).',
     '<b>Landmarks</b> north of town: the Clock Tower, Grand Station, Opera House, Exhibition Hall and Tycoon Tower. Each is built in three stages from cash and goods your own buildings made, rises in town as you go, and helps all your companies.',
     '<b>The Bank</b> (Level 7): borrow against your company at 3% an hour.',
     '<b>Ten new goals</b>, all the way to Tycoon of Millbrook.',
   ] },
-  { v: 'v0.22', title: 'Orders', items: [
+  { v: 'v0.22', k: 'new new new', title: 'Orders', items: [
     '<b>Orders</b> (O): from Level 2, customers ask for so many of something by a time, and pay 1.3 to 2.2 times the price. Take one and your companies keep what it needs in storage, so a <b>bigger warehouse</b> pays off. Deliver from all your companies at once.',
     'Delivering builds <b>reputation</b>: from local shops up to royal warrants, with bigger orders for more kinds of goods, and up to six at a time. The biggest need goods from more than one town.',
     '<b>Mastery</b>: from Level 3, every good you make builds mastery. Each level makes its buildings 2% faster in all your companies, and there is no top.',
   ] },
-  { v: 'v0.21', title: 'Working together', items: [
+  { v: 'v0.21', k: 'new new new new imp', title: 'Working together', items: [
     '<b>Bulk for your own factories</b>: from Level 3, what a building makes for your own factories comes out in bulk (up to 30 times as much for raw goods, 20 for planks, flour and charcoal, 10 for Level 2 goods, 5 for Level 3). A few feeders now supply a whole row of factories. What you sell is made as before.',
     '<b>Supply lines</b> (Your companies): send a good from one of your companies to another, free, as fast as its factories use it. Each line shows what’s moving and what’s short.',
     '<b>Quality</b>: goods made from your own goods all the way down sell for more, up to +10% (Level 2 goods), +25% (Level 3) and +55% (Level 4), with stars on each product. Goods you buy and resell don’t count.',
     '<b>Specialities</b>: from Level 3 each company picks one: Wood, Food or Metal goods made 25% faster, Trade (materials at 5% over the price, not 15%) or Property (30% more rent). The first pick is free.',
     'Best pick and the grow manager count all of it.',
   ] },
-  { v: 'v0.20', title: 'Straight answers', items: [
+  { v: 'v0.20', k: 'fix new new new fix imp', title: 'Straight answers', items: [
     '<b>Best pick tells the truth in big towns</b>: it now counts how your own selling lowers a price and your buying raises your materials, so it spreads across products instead of putting one thing on every lot. Build cards show what a building <b>adds</b> to your profit in the long run.',
     '<b>Upgrade all</b> and <b>Build Best pick on every empty lot</b>, on your HQ: one tap does what took dozens.',
     '<b>Replace all</b>: swap every building of one kind for another in one go.',
@@ -989,27 +997,27 @@ const WHATS_NEW = [
     'Money put into a company and spent on buildings <b>no longer sets it back</b> toward its next level.',
     'The <b>grow</b> manager weighs everything it could do by what it adds, and replaces buildings that drag.',
   ] },
-  { v: 'v0.19', title: 'More than one company', items: [
+  { v: 'v0.19', k: 'new new new new note', title: 'More than one company', items: [
     '<b>Found a second company</b> at Level 3, a third at Level 4, and up to five: tap the ▾ at the top left. Each has its own town, HQ and five products.',
     '<b>Switch in one tap.</b> The one you’re in runs at full speed; the others run under a <b>manager</b> at 60%, trained up to 100%, for a tenth of their profit. Tell each to hold, grow, or send its money home.',
     '<b>Your own money:</b> what your companies send home, and your dividends from a public one if you take them. Use it to found companies or move it into one.',
     '<b>A public company can found companies too</b>, with its own money. It owns them, so your part of them is your part of it.',
     'Your net worth is your own money and your part of every company.',
   ] },
-  { v: 'v0.18', title: 'Your terms', items: [
+  { v: 'v0.18', k: 'new new new bal imp', title: 'Your terms', items: [
     '<b>Go public your way</b> (Invest → Your company): sell 5% to 90%, pick the price, the ticker and how much of the profit you pay out. A lower price sells every share; a higher one is better per share, but some may not sell. You always run your company.',
     '<b>Change your dividend</b> any time, from 0% to 80% of profit. Investors pay more for a company that pays more, once they believe it (about half a day).',
     '<b>Buy shares back from players</b>: offer up to 25% over the price, for a day. Their shares are cancelled, so you own more of the company.',
     'Money from investors no longer counts toward the next level. <b>What you make with it does.</b>',
     'A short guide when your company can go public, and new pages in How to Play.',
   ] },
-  { v: 'v0.17', title: 'Landlord', items: [
+  { v: 'v0.17', k: 'bal new imp bal', title: 'Landlord', items: [
     '<b>Rents are four times higher</b>: at normal prices a property now pays for itself in about 4 to 6 hours (it was 16 to 24).',
     '<b>Rent while you’re away</b>: property pays in full for up to 8 hours while the game is closed or left idle. Factories still run at 25% for up to 2 hours, so factories earn while you play and property earns while you don’t.',
     'Each property shows <b>how long it takes to pay for itself</b>.',
     '<b>Fairer share trading</b>: an order for a player’s shares now pays the average price along the way as it moves the market, and owners sell or buy back at the fair price. Buying and selling straight back no longer makes money.',
   ] },
-  { v: 'v0.16', title: 'Smoother growth', items: [
+  { v: 'v0.16', k: 'fix new fix new bal imp', title: 'Smoother growth', items: [
     '<b>Reaching Level 2 no longer cuts your income</b>: the startup boost now fades out over 15 minutes instead of ending at once.',
     '<b>HQ room a slot at a time</b>: from 40 slots up you buy one slot (or five) whenever you can afford it, for the same total price. No more waiting on one huge upgrade.',
     '<b>A full HQ takes no more buildings</b>: going over the limit only slowed everything down. If you’re already over, you keep what you have.',
@@ -1017,20 +1025,20 @@ const WHATS_NEW = [
     '<b>Investing counts</b>: what you put into your HQ, storage and research now counts in full towards the next level. (Net worth and share prices are unchanged.)',
     '<b>Best pick</b> now counts the HQ room a building takes, so it points to what really earns the most. It kept suggesting raw materials, even at Level 4.',
   ] },
-  { v: 'v0.15', title: 'Cheaper materials', items: [
+  { v: 'v0.15', k: 'bal fix', title: 'Cheaper materials', items: [
     '<b>Cheaper materials</b>: a factory that buys its own materials now pays 15% over the market price (it was 30%). Buying by hand still costs 30% more.',
     'Leaving the game open and idle no longer makes your company <b>look like it’s failing</b>: the steady profit and trend investors see stay as you left them until you’re back. The town still runs at 25% speed while you’re idle.',
   ] },
-  { v: 'v0.14', title: 'Room for a full town', items: [
+  { v: 'v0.14', k: 'new', title: 'Room for a full town', items: [
     '<b>Two more HQ upgrades</b>: room for 200 building levels, then 235, enough for every lot in town at its highest level (it stopped at 160).',
   ] },
-  { v: 'v0.13', title: 'Smoother charts', items: [
+  { v: 'v0.13', k: 'imp', title: 'Smoother charts', items: [
     'Players’ share charts are <b>smooth and live</b>: the price every 10 seconds while you play (kept in this browser for 4 hours), joined up with the server’s 5-minute prices for the rest of the day.',
   ] },
-  { v: 'v0.12', title: 'Share charts', items: [
+  { v: 'v0.12', k: 'new', title: 'Share charts', items: [
     '<b>Price charts for players’ companies</b> in Invest → Players, yours included: the share price over the last 4 hours or day, every 5 minutes.',
   ] },
-  { v: 'v0.11', title: 'Smarter Millbrook', items: [
+  { v: 'v0.11', k: 'imp imp imp fix imp imp', title: 'Smarter Millbrook', items: [
     '<b>Smarter selling</b>: an Auto product whose price is well below normal (a slump, or players dumping it) now waits in storage and sells, a little at a time, once the price recovers. The Market says when it is holding.',
     '<b>Smarter buying</b>: a factory that buys its materials waits out a price spike when buying would lose money, and stocks up when a material is cheap.',
     '<b>Smarter rivals</b>: Millbrook’s other companies each make a main product, switch to whatever is selling best, run flat out in a boom and cut back in a slump, and their fortunes follow their prices. Booms and slumps ease as they pile in or pull out.',
@@ -1038,13 +1046,13 @@ const WHATS_NEW = [
     'Once you’re public, <b>Invest → Players</b> shows your company too, marked YOU, as other players see it.',
     '<b>Smarter investors</b>: a company whose profit is climbing is worth more than one whose profit is sliding, and investors buy the dips and sell the spikes, so a share pushed far from its fair price comes back sooner.',
   ] },
-  { v: 'v0.10', title: 'Fair shares', items: [
+  { v: 'v0.10', k: 'bal bal imp imp', title: 'Fair shares', items: [
     '<b>Share prices that add up</b>: investors now pay what a company is worth plus 15 minutes of its steady profit, at most 25% more. Before, they paid up to three times its worth, so a public company’s market value ran far ahead of its owner’s net worth.',
     'Companies are valued on their <b>steady profit</b> (about the last 10 minutes), so one big sale or a bulk buy of materials no longer swings a share price.',
     'Your company (Invest) shows how the share price is worked out, the market value next to the company value, and how many shares you own.',
     '<b>Clearer numbers</b>: every 5 now looks like a 5, not an S.',
   ] },
-  { v: 'v0.09', title: 'Smoother', items: [
+  { v: 'v0.09', k: 'bal new new new imp imp imp', title: 'Smoother', items: [
     'A more <b>realistic market</b>: Millbrook’s buyers are a big market, so your own steady selling barely moves a price any more (a busy factory line used to cut its own price in half). Dumping a huge pile at once still pushes it down for a couple of minutes, and what all the players do together sets the trends.',
     '<b>More room for factories</b>: your HQ starts with room for 10 building levels (was 6), and every upgrade adds more for less.',
     'A new <b>Portfolio</b> page (Invest → Portfolio): everything you own, what it’s worth, how it’s done and what it pays you, in one list.',
@@ -1052,19 +1060,19 @@ const WHATS_NEW = [
     'New factories buy their missing materials from the market by default, when that still makes a profit.',
     'The top bar tells you when factories are waiting for materials (tap it to go to one) or when your HQ is full.',
     'Upgrade buttons show how much more profit the upgrade brings.'] },
-  { v: 'v0.08', title: 'Going public', items: [
+  { v: 'v0.08', k: 'new note new note note fix', title: 'Going public', items: [
     'Take your company <b>public</b> (Invest → Your company) once it reaches Level 3: sell 10% to 49% of it in new shares and the cash goes straight into the company to grow with. You keep the rest.',
     'Investors value a company at what it’s worth plus up to an hour of its profit. Your share price then moves with your company, the market’s mood, and players buying and selling it.',
     'Buy <b>other players’ companies</b> (Invest → Players): a public company pays 30% of its profit as dividends, and shareholders get their part, even while you’re away.',
     'Later you can sell more shares (up to 49% outside) or buy shares back from Millbrook’s investors.',
     'Your <b>net worth</b> is now your part of your company; areas of town still open with the whole company’s value.',
     'The stray white posts on Gold Hill are gone.'] },
-  { v: 'v0.07', title: 'Online', items: [
+  { v: 'v0.07', k: 'new new new new', title: 'Online', items: [
     'Play <b>online</b>: log into your <b>Inspirapixel account</b> (one account for every Inspirapixel game, the same as your Olympus Hunt account: just a name and a password) and your company is saved on the server, so you can pick it up on any device. Playing without an account still works, saved in your browser.',
     'A <b>shared market</b>: when players sell a lot of the same good its price drops a little for everyone, and buying pushes it up. One player barely moves it; a crowd can move it up to 30%, and it recovers over about 15 minutes. The Market shows how much players are moving each price.',
     'The <b>leaderboard</b> is real players only, with a green dot for who’s online now.',
     '<b>Simulated companies</b> come and go in the news like real ones: new ones open, grow, move into new areas of town, and some go bust. They never appear on the leaderboard.'] },
-  { v: 'v0.06', title: 'Menus', items: [
+  { v: 'v0.06', k: 'new new new new new imp fix', title: 'Menus', items: [
     'The <b>Inspirapixel</b> logo plays when the game starts.',
     'A new <b>starting menu</b>: Millbrook drifts by behind the logo, with Continue, New Company, How to Play, Settings and this page.',
     'A <b>live market</b> strip on the starting menu shows the stock prices and latest news every player sees right now.',
@@ -1072,19 +1080,19 @@ const WHATS_NEW = [
     '<b>How to Play</b> is now six short illustrated pages.',
     'Sound settings stay with your device.',
     'Buttons you can’t afford no longer flash before they turn grey.'] },
-  { v: 'v0.05', title: 'One shared world', items: [
+  { v: 'v0.05', k: 'new bal bal imp', title: 'One shared world', items: [
     'The <b>stock market</b>, PixCoin, home prices, rival tycoons, the news, booms and slumps are now <b>the same for every player</b>, live.',
     'Time away is fairer: closed, or left untouched for 10 minutes, your company runs at <b>25% speed for up to 2 hours</b>.',
     'A calmer market: shares wander around fair prices instead of climbing forever, and news shocks fade slowly.',
     'Smaller saves, and save codes are about 4 times shorter.'] },
-  { v: 'v0.04', title: 'Gold Hill', items: [
+  { v: 'v0.04', k: 'new new new fix fix bal', title: 'Gold Hill', items: [
     '<b>Gold Hill</b> opens at $1,000,000 net worth: a golden hill south of town with 12 new lots and its own tune.',
     'Three new products: the <b>Grand Piano</b>, the <b>Gift Hamper</b> and the <b>Motor Car</b>.',
     'Two <b>Hilltop Villas</b> to buy on Gold Hill.',
     'Profit numbers now count materials you buy at the price you pay.',
     'Buildings waiting for materials no longer cost upkeep.',
     'Nails and Tools sell for more.'] },
-  { v: 'v0.03', title: 'Where it started', items: [
+  { v: 'v0.03', k: 'new', title: 'Where it started', items: [
     'Millbrook: Main Street, Market Row and Industrial Park, 18 products, a live market, stocks, PixCoin, real estate, goals and a tutorial.'] },
 ];
 

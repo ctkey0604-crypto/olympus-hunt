@@ -129,6 +129,7 @@ function netTake(d) {
   NET.crowd = d.crowd || {}; NET.crowdWT = (d.t || d.now || nowMs()) / 1000 - WORLD.epoch;
   NET.online = d.online || 0; NET.away = d.away || 0; NET.players = d.players || 0; NET.board = Array.isArray(d.board) ? d.board : [];
   NET.listings = Array.isArray(d.listings) ? d.listings.map(pubParse) : [];
+  if (Array.isArray(d.sims)) simBuysTake(d.sims);   // v0.50: made-up companies players have bought
   if (!S) return;
   if (d.offers) offersTake(d.offers);   // v0.30: offers for whole companies (56_offers.js), before the listing: a sold one's is gone
   pubTake(d);   // v0.08: this company's listing, its holdings, dividends and buyouts (38_pub.js)

@@ -1,5 +1,44 @@
 # Brick & Coin: next session — quality of life (v0.36), then a finished-feeling game
 
+**Done in v0.50 (11 Dec, the owner: finish the game's mechanics, UI and flow; "a community section like Olympus hunt";
+"the what new tab cleaned up so it looks more professional"; Levels 5–10 = "Taller buildings"; buy the made-up companies =
+"Yes, build it"; "Let Theowner have a dashboard like Olympus hunt"; "make the made up companies more realistic in the way
+they work so buying them out is seamless and allow new ai companies to pop up and grow so we don't run out and let them be
+intelligent enough to not be low-balled or scammed by players"; shipping = "Push live when tested"):**
+(1) **Community** (`src/62_community.js`, ported from Olympus Hunt's 94_forum/94_vote): title page `community` and
+`MODAL.community` (Menu → Community), Discussion (threads, replies, the owner pins/deletes) and Community voting (one vote
+per round, change it any time, not your own, comments). Server: tables `forum_t`, `forum_r`, `ideas`, `idea_votes`,
+`idea_com`, `comm_gap` (slow-down: a thread a minute, a reply/comment/idea every 10 s), `daily`; rude words and links
+refused (`isRude`/`cleanPost`, from Olympus Hunt). Routes in `communityPublic` / `communityAuthed`. (2) **The owner's
+dashboard** (`OW`/`owRender` in 62_community.js; title page `owner`, `MODAL.owner`, "· Dashboard" on the title's account
+line and in the Menu, only for `theowner`): accounts, playing now, played today/week/month, levels chart, community counts,
+14 days of visits (`/api/hit`: visit/play/new once a day per browser, `netHit`, Chicago days), the players table with
+presence, and each player's earlier saves with Put back (keeps the current save as an earlier one, `save_tab='owner'`).
+`GET /api/owner`, `/owner/backups?name=`, `POST /owner/restore`, `/owner/pin`, `/owner/ideas`. (3) **What's New**
+redesigned (`wnHTML`, `.wn2`): a rail of versions by month and release notes with a tag per item (`k` in WHATS_NEW: new,
+imp, fix, bal, note; one per item, in order) and dates from git; also in Menu → What's New. Title menu: Continue / New, then a
+2×2 grid (How to Play, Community, What's New, Settings). (4) **Taller buildings**: `bldMax(c)` = 5, +1 a level from Level 5
+(Lv 11 at 10); `hqTop(c)` = 9 HQ upgrades +1 a level (HQ_CAP/HQ_COST extended to 517 slots, $400M); `UPGRADE_MULT` to Lv 11.
+Sprites: `SPR_H` 136, Lv 6+ towers (`towerH`), turrets from 8, a spire and beacon from 10. Lv ≤ 5 looks as before.
+(5) **Made-up companies for sale** (`src/56b_simco.js`; stream in 35_world.js): from `SIM2_AT` (9 Dec) a new stream
+(`sim2Of`, n ≥ `SIM2_N` = 100000): one every 4 h, 4–21 days, 1 in 5 bust, $30k–$12M; names in turn (`(m*97) % 400`) so
+none repeat among those alive. v1 sims born before stay exactly as they were (`simEach` walks both). News only, never
+prices (sim events have `jumps: []`), so the shared world is unchanged. `simTerms` (per sim, per 10 min `SIM_Q`): the company
+itself (`simBuild`/`simLay`: of the main product's chain prefixes × building levels × counts, the layout with the best
+`steadyNet` within ~1.4× its value, Main Street first, HQ room slot by slot; cash = value − the rest, so `townValue` = its
+worth exactly), `cost` (to set it up yourself), `fair` = max(now, last-24h average, 6 h ahead, cost), ask = fair × (1.25 +
+growth ≤ .2 + hot .1; retiring 1.1) + min(25% of fair, 15 min of profit). Haggling `simOffer`: ≥ ask deal; ≥ hidden walk-away
+(91–96%, retiring 86–90%) deal at the offer; ≥ 85% (retiring 78%) a counter (10 min, walk-away +2% a round, 3 rounds then
+half an hour off); below: insult, 30 min lockout and +5% for a day (`ROOT.grp.simTalk`). Not for sale: under an hour old, or
+going bust within a day. `simBuy`: payer = the company you're in (as offers: put moves, so no level), owner = `offerOwner`;
+server `POST /api/simbuy` (table `sim_buys`, sid PK, first wins; 409 says who), market payload `sims` → `simBuysTake` →
+`SIM_BOUGHT` (hidden from `simsAlive`, its later news dropped, "X buys Y" in the news). Own buys in `ROOT.grp.simBuys`
+(file mode, and loaded in `begin`). The new company: `put` = price, level = the sim's, no manager, `simFrom`, profit seeded.
+Invest → **For sale** tab (`simSaleView`, chart = 2-hour average). Goal `cos2` and the Level 3 coach mention it.
+Checks: `test/simco_check.js` (game, file mode), `test/community_check.js` (wrangler dev: forum, ideas, dashboard,
+simbuy). All §6 checks, the playtest, server/online/clash/pubs/lost checks passed. (The playtest's first-sale step can fail
+if it runs while other heavy tests run: run it alone.)
+
 **Done in v0.49 (3 Dec, the owner: Odysseus's companies all show as public "but he hasn't actually gone public", and "the
 Sell all buttons acting kind of buggy on one player's Chromebook"):** (1) Odysseus started new companies over his public ones
 (same names); the old listings (OLDY, OKC, OADY, OSRS, and JNF's JPNF) stayed live under his name, frozen. Server `sync`: a
@@ -469,6 +508,8 @@ node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old sa
 node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
 node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
 node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
+node brick-and-coin/test/simco_check.js              # v0.50 made-up companies for sale: the stream, prices, haggling, buying
+node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owner's dashboard, /api/simbuy (needs wrangler dev)
 node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk market: swings, drift, no give-back, flips vs fees
 node brick-and-coin/test/pubs_check.js URL           # v0.38 several public companies, Go private (needs wrangler dev)
 node brick-and-coin/test/clash_check.js URL          # v0.34 one copy at a time, who's playing (two browsers, needs wrangler dev)

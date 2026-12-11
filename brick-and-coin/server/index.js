@@ -109,6 +109,23 @@ function schema(env) {
     env.DB.prepare(`CREATE TABLE IF NOT EXISTS save_bak (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, t INTEGER NOT NULL, company TEXT,
       level INTEGER, nw REAL, cos INTEGER, why TEXT, save TEXT NOT NULL)`),
     env.DB.prepare('CREATE INDEX IF NOT EXISTS save_bak_name ON save_bak(name)'),
+    // v0.50: Community (Discussion: forum_t posts, forum_r replies; voting: ideas, idea_votes, idea_com), rate limits, daily counts
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS forum_t (id TEXT PRIMARY KEY, who TEXT NOT NULL, name TEXT NOT NULL, title TEXT NOT NULL, text TEXT NOT NULL,
+      at INTEGER NOT NULL, last INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, pin INTEGER NOT NULL DEFAULT 0)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS forum_t_last ON forum_t(pin, last)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS forum_r (id TEXT PRIMARY KEY, tid TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS forum_r_tid ON forum_r(tid)'),
+    env.DB.prepare(`CREATE TABLE IF NOT EXISTS ideas (id TEXT PRIMARY KEY, round INTEGER NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL,
+      at INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0, c INTEGER NOT NULL DEFAULT 0)`),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS ideas_round ON ideas(round, who)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS idea_votes (round INTEGER NOT NULL, voter TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (round, voter))'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idea_votes_id ON idea_votes(id)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS idea_com (id TEXT PRIMARY KEY, idea TEXT NOT NULL, who TEXT NOT NULL, name TEXT NOT NULL, text TEXT NOT NULL, at INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE INDEX IF NOT EXISTS idea_com_idea ON idea_com(idea)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS comm_gap (k TEXT PRIMARY KEY, t INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS daily (day TEXT NOT NULL, k TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, k))'),
+    // v0.50: the made-up companies players have bought (each one once: first come, first served)
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS sim_buys (sid TEXT PRIMARY KEY, buyer TEXT NOT NULL, display TEXT NOT NULL, company TEXT NOT NULL, price REAL NOT NULL, at INTEGER NOT NULL)'),
   ]).then(async () => {   // v0.11: a listing's profit trend (added to tables made before it)
     const cols = (await env.DB.prepare('PRAGMA table_info(listings)').all()).results || [];
     if (!cols.some(c => c.name === 'growth')) await env.DB.prepare('ALTER TABLE listings ADD COLUMN growth REAL NOT NULL DEFAULT 1').run();
@@ -145,9 +162,11 @@ async function api(req, env, path, method) {
     return json({ t, every: HIST_EVERY, pts: rows.map(r => [r.t, r4(r.px)]) });
   }
   if ((path === '/api/login' || path === '/api/register') && method === 'POST') return signIn(req, env, path === '/api/register');
+  { const r = await communityPublic(req, env, path, method); if (r) return r; }   // v0.50: Community (reading needs no account), daily counts
 
   const user = await authed(req, env);
   if (!user) return json({ error: 'Please log in again.' }, 401);
+  if (path.startsWith('/api/forum') || path.startsWith('/api/ideas') || path.startsWith('/api/owner')) { const r = await communityAuthed(req, env, path, method, user); if (r) return r; }
   if (path === '/api/me' && method === 'GET') {
     const r = await env.DB.prepare('SELECT company, level, nw, saved_at, ticker FROM players WHERE name = ?').bind(user.name).first();
     return json({ name: user.display, company: r && r.company, level: r && r.level, nw: r && r.nw, savedAt: r && r.saved_at || 0, ticker: r && r.ticker });
@@ -183,6 +202,7 @@ async function api(req, env, path, method) {
   if (path === '/api/dividend' && method === 'POST') return dividend(req, env, user);       // v0.18
   if (path === '/api/tender' && method === 'POST') return tender(req, env, user);
   if (path === '/api/tender/sell' && method === 'POST') return tenderSell(req, env, user);
+  if (path === '/api/simbuy' && method === 'POST') return simBuy(req, env, user);            // v0.50: buying a made-up company
   if (path === '/api/offer' && method === 'POST') return offerMake(req, env, user);          // v0.30: offers for a whole company
   if (path === '/api/offer/cancel' && method === 'POST') return offerCancel(req, env, user);
   if (path === '/api/offer/answer' && method === 'POST') return offerAnswer(req, env, user);
@@ -724,11 +744,13 @@ async function market(env, now) {
       (SELECT COALESCE(SUM(h.shares), 0) FROM holdings h WHERE h.ticker = l.ticker) AS held,
       (SELECT COUNT(*) FROM holdings h WHERE h.ticker = l.ticker) AS holders
     FROM listings l JOIN players p ON p.name = l.owner WHERE l.dead IS NULL ORDER BY l.book DESC LIMIT 40`).all()).results || [];
+  const sb = (await env.DB.prepare('SELECT sid, display, company, at FROM sim_buys WHERE at > ? ORDER BY at').bind(now - SIM_BUY_KEEP).all()).results || [];   // v0.50
   MEM = { t: now, crowd: roundFlow(crowd), online, away, players: total ? total.n : top.length,
     // v0.30: and how many companies; v0.34: [4] is 1 only while they're playing (a game from before shows that as online), then
     // playing 2 / away 1 / offline 0, and the minutes since they last touched the game
     board: top.map(r => { const [st, m] = presence(r.seen, r.active, now); return [r.display, r.company, Math.round(r.nw), r.level, st === 2 ? 1 : 0, r.cos || 1, st, m, parseList(r.cos_list)]; }),   // v0.35: [8] their companies
     // a listing: ticker, company, owner, shares, owner's shares, value, profit/min, buying, selling (both $, at ft), ft, dividends paid, listed, players' shares, holders, owner online, profit trend (v0.11), dividend rate, what it was, when it changed, offer to players: price, shares left, until (v0.18), owner took back control (v0.33), the owner playing / away / offline and minutes since (v0.34)
+    sims: sb.map(r => [r.sid, r.display, r.company, r.at]),   // v0.50: made-up companies players have bought: which, who, what they call it, when
     listings: lst.map(L => { const [st, m] = presence(L.seen, L.active, now); return [L.ticker, L.company, L.display, r4(L.total), r4(L.own), r2(L.book), r2(L.profit), r2(L.fb), r2(L.fs), L.ft, r2(L.paid), L.listed, r4(L.held), L.holders, st === 2 ? 1 : 0, r4(L.growth == null ? 1 : L.growth), r4(divr(L)), r4(L.divp == null ? divr(L) : L.divp), L.divt || 0, r4(L.tp || 0), r4(L.tn > 0 && L.tt > now ? L.tn : 0), L.tt || 0, L.locked ? 1 : 0, st, m]; }) };
   await env.DB.prepare("INSERT INTO meta (k, v, t) VALUES ('market', ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, t = excluded.t").bind(JSON.stringify(MEM), now).run();
   // v0.12: once every 5 minutes, each listing's share price for the charts (before the market's mood and the company's own
@@ -742,7 +764,7 @@ async function market(env, now) {
   return MEM;
 }
 let HIST_T = 0;
-function publicMarket(m, me) { return { now: Date.now(), t: m.t, crowd: m.crowd, online: m.online, away: m.away || 0, players: m.players, board: m.board, listings: m.listings || [], me }; }
+function publicMarket(m, me) { return { now: Date.now(), t: m.t, crowd: m.crowd, online: m.online, away: m.away || 0, players: m.players, board: m.board, listings: m.listings || [], sims: m.sims || [], me }; }
 
 /* ---------- helpers ---------- */
 function parseFlow(s) { try { const o = JSON.parse(s || '{}'); return o && typeof o === 'object' ? o : {}; } catch (e) { return {}; } }
@@ -813,3 +835,271 @@ async function readJson(req) { try { return await req.json(); } catch (e) { retu
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');
 async function sha256(s) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
 function randomB64(n) { return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(n)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+
+/* ============================================================================
+   v0.50: Community (the owner: "a community section like Olympus Hunt") and the owner's dashboard.
+   - Discussion: one board of posts and replies. Anyone can read; logged in, you can post, reply and take your own down.
+   - Community voting: each round, one idea per account and one vote per account (not for your own, can be changed), with
+     comments under each idea. The owner opens or closes it, takes an idea down, or starts a new round once the winner is in.
+   - Kids play this, so what's posted is filtered (rude words, no links), as on Olympus Hunt (cleanPost there).
+   - The owner (Theowner) can take anything down and pin a post, and has a dashboard (GET /api/owner): who plays, how far they
+     are, the market, the community, daily counts (guests included: one /api/hit per browser per day), and each player's
+     earlier saves, with Put back. Game progress only: sessions and tokens are never read.
+   Tables: forum_t, forum_r, ideas, idea_votes, idea_com, comm_gap (rate limits), daily (counts); the round and open/closed
+   live in meta (sg:round, sg:on).
+   ========================================================================== */
+const OWNER = 'theowner';
+const FORUM_GAP = 60e3, REPLY_GAP = 10e3, FORUM_SHOW = 60, REPLY_MAX = 300, POST_MAX = 600, THREAD_FULL = 300;
+const IDEA_MIN = 8, IDEA_MAX = 150, IDEA_GAP = 60e3, IDEA_SHOW = 100, IDEA_COMS = 200;
+const CID = /^[a-z0-9]{6,16}$/;    // a post's, reply's, idea's or comment's id
+const HIT_EVENTS = ['visit', 'play', 'new'], DAILY_KEEP = 60;
+const RUDE_WORD = /^(f+u+c*k|fck|fk$|sh+i+t(?!ake)|sht$|b+i+t+c+h|btch|c+u+n+t|n+i+g+g|niga$|f+a+g|d+i+c+k|cocks?$|cocksuck|puss(y|ie)|wh+o+r+e|slut|rapes?$|raped$|rapist|raping|porn|nazi|retard|ass$|asses$|asshole|dumbass|jackass|bastard|kys$|penis|vagina|boob|tits?$|sex|cum$|dildo|nudes?$|horny$)/;
+const RUDE_SQUASHED = /n+i+g+g+(a|e|u|h)|f+u+c+k|kill+(ur|your)sel|c+u+n+t/;
+const POST_LINKS = /https?:|www\.|\b[a-z0-9-]+\.(com|net|org|gg|io|xyz|co|me|tv|ly|app|dev)\b/i;
+function isRude(text) {
+  const plain = text.toLowerCase().replace(/[1!|]/g, 'i').replace(/0/g, 'o').replace(/3/g, 'e').replace(/[@4]/g, 'a').replace(/[5$]/g, 's');
+  return plain.split(/[^a-z*]+/).some(w => (w = w.replace(/\*/g, '')) && RUDE_WORD.test(w)) || RUDE_SQUASHED.test(plain.replace(/[^a-z]/g, ''));
+}
+// Anything a player writes for others to read. lines: keeps line breaks (posts, replies, comments), otherwise one line.
+function cleanPost(v, min, max, lines = false) {
+  if (typeof v !== 'string') return { error: 'Write something first.' };
+  const text = (lines ? v.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f\u2028\u2029]/g, ' ').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n')
+    : v.replace(/[\u0000-\u001f\u007f\u2028\u2029]/g, ' ').replace(/\s+/g, ' ')).trim().slice(0, max);
+  if (text.length < min) return { error: 'That’s too short. Say a bit more.', short: true };
+  if (POST_LINKS.test(text)) return { error: 'No links, please.' };
+  if (isRude(text)) return { error: 'Keep it clean. That has a word that isn’t allowed here.' };
+  return { text };
+}
+function newId() { const a = crypto.getRandomValues(new Uint8Array(10)); return [...a].map(x => 'abcdefghijklmnopqrstuvwxyz0123456789'[x % 36]).join(''); }
+const isOwner = u => !!u && u.name === OWNER;
+async function metaGet(env, k, def) { const r = await env.DB.prepare('SELECT v FROM meta WHERE k = ?').bind(k).first(); return r ? JSON.parse(r.v) : def; }
+const metaPut = (env, k, v) => env.DB.prepare('INSERT INTO meta (k, v, t) VALUES (?, ?, ?) ON CONFLICT(k) DO UPDATE SET v = excluded.v, t = excluded.t').bind(k, JSON.stringify(v), Date.now());
+// one post a minute, one reply every few seconds, per account (the owner too, so a slip of the finger can't double-post)
+async function gapOk(env, who, kind, ms) {
+  const k = who + ':' + kind, now = Date.now(), r = await env.DB.prepare('SELECT t FROM comm_gap WHERE k = ?').bind(k).first();
+  if (r && now - r.t < ms) return false;
+  await env.DB.prepare('INSERT INTO comm_gap (k, t) VALUES (?, ?) ON CONFLICT(k) DO UPDATE SET t = excluded.t').bind(k, now).run();
+  return true;
+}
+const err = (e, s = 400) => json({ error: e }, s);
+
+/* ---------- Discussion ---------- */
+async function forumList(env) {
+  const now = Date.now(), all = (await env.DB.prepare('SELECT id, name, who, title, at, last, n, pin FROM forum_t ORDER BY pin DESC, last DESC LIMIT ?').bind(FORUM_SHOW).all()).results || [];
+  const total = await env.DB.prepare('SELECT COUNT(*) AS n FROM forum_t').first();
+  return { now, total: total ? total.n : all.length, threads: all.map(t => ({ id: t.id, name: t.name, title: t.title, at: t.at, last: t.last, n: t.n, pin: t.pin ? 1 : undefined, dev: t.who === OWNER || undefined })) };
+}
+async function forumThread(env, id, who) {
+  const t = CID.test(id) && await env.DB.prepare('SELECT * FROM forum_t WHERE id = ?').bind(id).first();
+  if (!t) return { error: 'That post was taken down.' };
+  const rs = (await env.DB.prepare('SELECT id, who, name, text, at FROM forum_r WHERE tid = ? ORDER BY at').bind(id).all()).results || [];
+  const mine = o => o.who === who || undefined, dev = o => o.who === OWNER || undefined;
+  return { now: Date.now(), thread: { id: t.id, name: t.name, title: t.title, text: t.text, at: t.at, n: t.n, pin: t.pin ? 1 : undefined, yours: mine(t), dev: dev(t) },
+    replies: rs.map(r => ({ id: r.id, name: r.name, text: r.text, at: r.at, yours: mine(r), dev: dev(r) })) };
+}
+async function forumPost(env, u, b) {
+  const a = cleanPost(b.title, 4, 60); if (a.error) return { error: a.short ? 'Give your post a longer title.' : a.error };
+  const c = cleanPost(b.text, 10, POST_MAX, true); if (c.error) return c;
+  if (!(await gapOk(env, u.name, 't', FORUM_GAP))) return { error: 'Wait a minute before starting another post.' };
+  const id = newId(), now = Date.now();
+  await env.DB.prepare('INSERT INTO forum_t (id, who, name, title, text, at, last, n, pin) VALUES (?, ?, ?, ?, ?, ?, ?, 0, 0)').bind(id, u.name, u.display, a.text, c.text, now, now).run();
+  return forumThread(env, id, u.name);
+}
+async function forumReply(env, u, b) {
+  const id = String(b.id || ''), t = CID.test(id) && await env.DB.prepare('SELECT n FROM forum_t WHERE id = ?').bind(id).first();
+  if (!t) return { error: 'That post was taken down.' };
+  const c = cleanPost(b.text, 2, REPLY_MAX, true); if (c.error) return c;
+  if (t.n >= THREAD_FULL) return { error: 'This post is full. Start a new one.' };
+  if (!(await gapOk(env, u.name, 'r', REPLY_GAP))) return { error: 'Slow down a little, then try again.' };
+  const now = Date.now();
+  await env.DB.batch([env.DB.prepare('INSERT INTO forum_r (id, tid, who, name, text, at) VALUES (?, ?, ?, ?, ?, ?)').bind(newId(), id, u.name, u.display, c.text, now),
+    env.DB.prepare('UPDATE forum_t SET n = n + 1, last = ? WHERE id = ?').bind(now, id)]);
+  return forumThread(env, id, u.name);
+}
+async function forumDelete(env, u, b) {
+  const id = String(b.id || ''), rid = String(b.rid || ''), t = CID.test(id) && await env.DB.prepare('SELECT who FROM forum_t WHERE id = ?').bind(id).first();
+  if (!t) return { error: 'That post was taken down.' };
+  if (rid) {
+    const r = CID.test(rid) && await env.DB.prepare('SELECT who FROM forum_r WHERE id = ? AND tid = ?').bind(rid, id).first();
+    if (!r) return { error: 'That reply is already gone.' };
+    if (r.who !== u.name && !isOwner(u)) return { error: 'That isn’t yours.' };
+    await env.DB.batch([env.DB.prepare('DELETE FROM forum_r WHERE id = ?').bind(rid), env.DB.prepare('UPDATE forum_t SET n = MAX(0, n - 1) WHERE id = ?').bind(id)]);
+    return forumThread(env, id, u.name);
+  }
+  if (t.who !== u.name && !isOwner(u)) return { error: 'That isn’t yours.' };
+  await env.DB.batch([env.DB.prepare('DELETE FROM forum_r WHERE tid = ?').bind(id), env.DB.prepare('DELETE FROM forum_t WHERE id = ?').bind(id)]);
+  return forumList(env);
+}
+
+/* ---------- Community voting ---------- */
+async function ideasState(env) { return { on: await metaGet(env, 'sg:on', true), round: await metaGet(env, 'sg:round', 1) }; }
+async function ideasList(env, who, all = false) {
+  const { on, round } = await ideasState(env);
+  const posts = (await env.DB.prepare('SELECT id, who, name, text, at, n, c FROM ideas WHERE round = ? ORDER BY n DESC, at ASC').bind(round).all()).results || [];
+  let mine = who ? await env.DB.prepare('SELECT id FROM idea_votes WHERE round = ? AND voter = ?').bind(round, who).first() : null;
+  mine = mine && posts.some(p => p.id === mine.id) ? mine.id : null;
+  const shown = all ? posts : posts.slice(0, IDEA_SHOW), own = who && posts.find(p => p.who === who);
+  if (own && !shown.includes(own)) shown.push(own);
+  return { on, round, mine, total: posts.length, posts: shown.map(p => ({ id: p.id, name: p.name, text: p.text, n: p.n, c: p.c, at: p.at, yours: p.who === who || undefined, dev: p.who === OWNER || undefined })) };
+}
+async function ideaPost(env, u, b) {
+  const { on, round } = await ideasState(env); if (!on) return { error: 'Community voting is closed right now.' };
+  const t = cleanPost(b.text, IDEA_MIN, IDEA_MAX); if (t.error) return { error: t.short ? 'That’s too short. Say a bit more about your idea.' : t.error };
+  if (await env.DB.prepare('SELECT 1 FROM ideas WHERE round = ? AND who = ?').bind(round, u.name).first()) return { error: 'You already have an idea up. Take it down first to post a different one.' };
+  if (!(await gapOk(env, u.name, 'i', IDEA_GAP))) return { error: 'Wait a minute before posting again.' };
+  await env.DB.prepare('INSERT INTO ideas (id, round, who, name, text, at, n, c) VALUES (?, ?, ?, ?, ?, ?, 0, 0)').bind(newId(), round, u.name, u.display, t.text, Date.now()).run();
+  return ideasList(env, u.name);
+}
+async function ideaVote(env, u, b) {
+  const { on, round } = await ideasState(env); if (!on) return { error: 'Community voting is closed right now.' };
+  const id = String(b.id || ''), p = CID.test(id) && await env.DB.prepare('SELECT who FROM ideas WHERE id = ? AND round = ?').bind(id, round).first();
+  if (!p) return { error: 'That idea was taken down.' };
+  if (p.who === u.name) return { error: 'You can’t vote for your own idea.' };
+  const old = await env.DB.prepare('SELECT id FROM idea_votes WHERE round = ? AND voter = ?').bind(round, u.name).first();
+  if (!old || old.id !== id) await env.DB.batch([
+    ...(old ? [env.DB.prepare('UPDATE ideas SET n = MAX(0, n - 1) WHERE id = ?').bind(old.id)] : []),
+    env.DB.prepare('INSERT INTO idea_votes (round, voter, id) VALUES (?, ?, ?) ON CONFLICT(round, voter) DO UPDATE SET id = excluded.id').bind(round, u.name, id),
+    env.DB.prepare('UPDATE ideas SET n = n + 1 WHERE id = ?').bind(id)]);
+  return ideasList(env, u.name);
+}
+// an idea goes with its votes (those players can vote again) and its comments
+const ideaGone = (env, id) => [env.DB.prepare('DELETE FROM idea_votes WHERE id = ?').bind(id), env.DB.prepare('DELETE FROM idea_com WHERE idea = ?').bind(id), env.DB.prepare('DELETE FROM ideas WHERE id = ?').bind(id)];
+async function ideaDelete(env, u) {
+  const { round } = await ideasState(env), p = await env.DB.prepare('SELECT id FROM ideas WHERE round = ? AND who = ?').bind(round, u.name).first();
+  if (!p) return { error: 'You don’t have an idea up.' };
+  await env.DB.batch(ideaGone(env, p.id));
+  return ideasList(env, u.name);
+}
+async function ideaComments(env, id, who) {
+  const p = CID.test(id) && await env.DB.prepare('SELECT id FROM ideas WHERE id = ?').bind(id).first();
+  if (!p) return { error: 'That idea was taken down.' };
+  const cs = (await env.DB.prepare('SELECT id, who, name, text, at FROM idea_com WHERE idea = ? ORDER BY at').bind(id).all()).results || [];
+  return { id, now: Date.now(), comments: cs.map(c => ({ id: c.id, name: c.name, text: c.text, at: c.at, yours: c.who === who || undefined, dev: c.who === OWNER || undefined })) };
+}
+async function ideaComment(env, u, b) {
+  const { on } = await ideasState(env); if (!on) return { error: 'Community voting is closed right now.' };
+  const id = String(b.id || ''), p = CID.test(id) && await env.DB.prepare('SELECT c FROM ideas WHERE id = ?').bind(id).first();
+  if (!p) return { error: 'That idea was taken down.' };
+  const t = cleanPost(b.text, 2, REPLY_MAX, true); if (t.error) return t;
+  if (p.c >= IDEA_COMS) return { error: 'This idea has all the comments it can take.' };
+  if (!(await gapOk(env, u.name, 'r', REPLY_GAP))) return { error: 'Slow down a little, then try again.' };
+  await env.DB.batch([env.DB.prepare('INSERT INTO idea_com (id, idea, who, name, text, at) VALUES (?, ?, ?, ?, ?, ?)').bind(newId(), id, u.name, u.display, t.text, Date.now()),
+    env.DB.prepare('UPDATE ideas SET c = c + 1 WHERE id = ?').bind(id)]);
+  return ideaComments(env, id, u.name);
+}
+async function ideaUncomment(env, u, b) {
+  const id = String(b.id || ''), cid = String(b.cid || ''), c = CID.test(cid) && await env.DB.prepare('SELECT who FROM idea_com WHERE id = ? AND idea = ?').bind(cid, id).first();
+  if (!c) return { error: 'That comment is already gone.' };
+  if (c.who !== u.name && !isOwner(u)) return { error: 'That isn’t yours.' };
+  await env.DB.batch([env.DB.prepare('DELETE FROM idea_com WHERE id = ?').bind(cid), env.DB.prepare('UPDATE ideas SET c = MAX(0, c - 1) WHERE id = ?').bind(id)]);
+  return ideaComments(env, id, u.name);
+}
+
+/* ---------- daily counts (everyone, guests included: one per browser per day per event) ---------- */
+// The game sends at most one of each a day (it remembers in the browser). Chicago time, like Olympus Hunt's.
+function dayKey(now = Date.now()) { return new Date(now - 6 * 3600e3).toISOString().slice(0, 10); }
+async function hit(env, b, u) {
+  const e = String(b && b.e || ''); if (!HIT_EVENTS.includes(e) || isOwner(u)) return json({ ok: true });
+  const d = dayKey(), ks = [e, e + ':' + (u ? 'acct' : 'guest')];
+  if (e === 'visit') { ks.push(b.phone ? 'visit:phone' : 'visit:desk'); if (b.ret) ks.push('visit:ret'); }
+  await env.DB.batch(ks.map(k => env.DB.prepare('INSERT INTO daily (day, k, n) VALUES (?, ?, 1) ON CONFLICT(day, k) DO UPDATE SET n = n + 1').bind(d, k)));
+  if (Math.random() < .02) await env.DB.prepare('DELETE FROM daily WHERE day < ?').bind(dayKey(Date.now() - DAILY_KEEP * 86400e3)).run();
+  return json({ ok: true });
+}
+
+/* ---------- the owner's dashboard ---------- */
+async function ownerReport(env) {
+  const now = Date.now();
+  const players = (await env.DB.prepare(`SELECT p.name, p.display, p.company, p.nw, p.level, p.cos, p.created, p.seen, p.active, p.saved_at, p.ticker,
+      (SELECT COUNT(*) FROM save_bak b WHERE b.name = p.name) AS baks,
+      (SELECT COUNT(*) FROM listings l WHERE l.owner = p.name AND l.dead IS NULL) AS pubs
+    FROM players p ORDER BY p.seen DESC LIMIT 600`).all()).results || [];
+  const q = sql => env.DB.prepare(sql).first();
+  const [listed, offers, threads, replies, round] = await Promise.all([q('SELECT COUNT(*) AS n FROM listings WHERE dead IS NULL'), q("SELECT COUNT(*) AS n FROM offers WHERE status = 'open'"),
+    q('SELECT COUNT(*) AS n FROM forum_t'), q('SELECT COUNT(*) AS n FROM forum_r'), metaGet(env, 'sg:round', 1)]);
+  const ideas = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(n), 0) AS v FROM ideas WHERE round = ?').bind(round).first();
+  const days = (await env.DB.prepare('SELECT day, k, n FROM daily WHERE day >= ? ORDER BY day DESC').bind(dayKey(now - 30 * 86400e3)).all()).results || [];
+  const byDay = {}; for (const r of days) (byDay[r.day] || (byDay[r.day] = { day: r.day }))[r.k] = r.n;
+  return { now, players: players.map(p => ({ ...p, presence: presence(p.seen, p.active, now) })), listed: listed.n, offers: offers.n,
+    community: { threads: threads.n, replies: replies.n, ideas: ideas.n, votes: ideas.v, round }, days: Object.values(byDay).sort((a, b) => a.day < b.day ? 1 : -1) };
+}
+async function ownerBackups(env, name) {
+  const p = await env.DB.prepare('SELECT name, display, company, level, nw, cos, saved_at FROM players WHERE name = ?').bind(name).first();
+  if (!p) return { error: 'No such player.' };
+  const list = (await env.DB.prepare('SELECT id, t, company, level, nw, cos, why FROM save_bak WHERE name = ? ORDER BY id DESC').bind(name).all()).results || [];
+  return { name: p.name, display: p.display, now: { company: p.company, level: p.level, nw: Math.round(p.nw || 0), cos: p.cos || 1, t: p.saved_at },
+    list: list.map(r => ({ id: r.id, t: r.t, company: r.company, level: r.level, nw: Math.round(r.nw || 0), cos: r.cos || 1, why: r.why })) };
+}
+// Put an earlier save back as a player's save. The one it replaces is kept as an earlier save ('owner'), so it can be undone the same
+// way. save_tab 'owner': a copy of the game they have open is behind now, so it stops on "Saved somewhere else" and loads this one.
+async function ownerRestore(env, name, id) {
+  const r = await env.DB.prepare('SELECT * FROM save_bak WHERE id = ? AND name = ?').bind(id, name).first();
+  if (!r) return { error: 'That earlier save is gone.' };
+  const now = Date.now();
+  await env.DB.batch([...bakStmts(env, name, 'owner'), env.DB.prepare('DELETE FROM save_bak WHERE id = ?').bind(id),
+    env.DB.prepare("UPDATE players SET save = ?, saved_at = ?, save_tab = 'owner', company = ?, level = ?, nw = ?, cos = ? WHERE name = ?").bind(r.save, now, r.company, r.level || 1, r.nw || 0, r.cos || 1, name)]);
+  MEM = null;
+  return ownerBackups(env, name);
+}
+
+/* ---------- the routes (called from api() before and after logging in) ---------- */
+async function communityPublic(req, env, path, method) {
+  if (path === '/api/hit' && method === 'POST') return hit(env, await readJson(req), await authed(req, env));
+  if (method !== 'GET') return null;
+  if (path === '/api/forum') return json(await forumList(env));
+  if (path === '/api/ideas') { const u = await authed(req, env); return json({ ...(await ideasList(env, u && u.name)), owner: isOwner(u) || undefined }); }
+  let m = path.match(/^\/api\/forum\/t\/([a-z0-9]{6,16})$/);
+  if (m) { const u = await authed(req, env), r = await forumThread(env, m[1], u && u.name); return json(r, r.error ? 404 : 200); }
+  m = path.match(/^\/api\/ideas\/c\/([a-z0-9]{6,16})$/);
+  if (m) { const u = await authed(req, env), r = await ideaComments(env, m[1], u && u.name); return json(r, r.error ? 404 : 200); }
+  return null;
+}
+async function communityAuthed(req, env, path, method, u) {
+  if (method !== 'POST' && !path.startsWith('/api/owner')) return null;
+  const done = r => json(r, r.error ? 400 : 200);
+  if (path.startsWith('/api/owner')) {
+    if (!isOwner(u)) return err('Not found.', 404);
+    if (path === '/api/owner' && method === 'GET') return json(await ownerReport(env));
+    if (path === '/api/owner/backups' && method === 'GET') { const r = await ownerBackups(env, String(new URL(req.url).searchParams.get('name') || '').toLowerCase()); return json(r, r.error ? 404 : 200); }
+    if (method !== 'POST') return null;
+    const b = await readJson(req);
+    if (path === '/api/owner/restore') return done(await ownerRestore(env, String(b.name || '').toLowerCase(), Math.floor(+b.id) || 0));
+    if (path === '/api/owner/pin') { const id = String(b.id || ''); if (!CID.test(id)) return err('Which post?'); await env.DB.prepare('UPDATE forum_t SET pin = CASE WHEN pin = 1 THEN 0 ELSE 1 END WHERE id = ?').bind(id).run(); return json(await forumList(env)); }
+    if (path === '/api/owner/ideas') {
+      const act = String(b.do || ''), { round } = await ideasState(env);
+      if (act === 'on' || act === 'off') await metaPut(env, 'sg:on', act === 'on').run();
+      else if (act === 'delete') { const id = String(b.id || ''); if (CID.test(id)) await env.DB.batch(ideaGone(env, id)); }
+      else if (act === 'round') await env.DB.batch([metaPut(env, 'sg:round', round + 1), env.DB.prepare('DELETE FROM idea_votes WHERE round <= ?').bind(round),
+        env.DB.prepare('DELETE FROM idea_com WHERE idea IN (SELECT id FROM ideas WHERE round <= ?)').bind(round), env.DB.prepare('DELETE FROM ideas WHERE round <= ?').bind(round)]);
+      else if (act !== 'list') return err('Unknown action.');
+      return json({ ...(await ideasList(env, u.name, true)), owner: true });
+    }
+    return null;
+  }
+  if (path === '/api/forum') return done(await forumPost(env, u, await readJson(req)));
+  if (path === '/api/forum/reply') return done(await forumReply(env, u, await readJson(req)));
+  if (path === '/api/forum/delete') return done(await forumDelete(env, u, await readJson(req)));
+  if (path === '/api/ideas') return done(await ideaPost(env, u, await readJson(req)));
+  if (path === '/api/ideas/vote') return done(await ideaVote(env, u, await readJson(req)));
+  if (path === '/api/ideas/delete') return done(await ideaDelete(env, u));
+  if (path === '/api/ideas/comment') return done(await ideaComment(env, u, await readJson(req)));
+  if (path === '/api/ideas/uncomment') return done(await ideaUncomment(env, u, await readJson(req)));
+  return null;
+}
+
+/* ---------- v0.50: buying a made-up company ----------
+   The made-up companies are worked out by every game from the world clock, so the game prices them and runs the talks. The
+   server only makes sure each one is bought once: the first game to ask gets it, and every game hides it from then on. */
+const SIM_BUY_KEEP = 45 * 86400e3, SIM_ID = /^s\d{1,7}$/;
+async function simBuy(req, env, user) {
+  const b = await req.json().catch(() => ({})), sid = String(b.sid || ''), co = String(b.co || '').slice(0, 40), price = num(b.price);
+  if (!SIM_ID.test(sid) || co.length < 2 || !(price > 0)) return json({ error: 'Bad request.' }, 400);
+  const now = Date.now();
+  const r = await env.DB.prepare('INSERT OR IGNORE INTO sim_buys (sid, buyer, display, company, price, at) VALUES (?, ?, ?, ?, ?, ?)').bind(sid, user.name, user.display || user.name, co, price, now).run();
+  if (!(r.meta && r.meta.changes)) {
+    const w = await env.DB.prepare('SELECT display FROM sim_buys WHERE sid = ?').bind(sid).first();
+    return json({ error: `${w ? w.display : 'Another player'} just bought ${co}.`, gone: 1, who: w ? w.display : '' }, 409);
+  }
+  MEM = null; await env.DB.prepare("UPDATE meta SET t = 0 WHERE k = 'market'").run();   // everyone hears at their next sync
+  return json({ ok: true, at: now });
+}

@@ -291,8 +291,33 @@ function rivalsAt(t, p) {
    player sees the same ones, and they're marked as simulated on the leaderboard. */
 const SIM_EVERY = 6 * 3600, SIM_LIFE = 14 * 86400;   // one opens about every 6 h (about 25 around at once); none lasts over 14 days
 const SIM_MEMO = new Map();
+/* v0.50: more of them, for longer, and they can be bought (42_simco.js). From 9 Dec 2026 a new one opens about every 4 hours
+   (every 6 before), lives 4 to 21 days (two weeks at most before), goes bust a little less often (one in five, three in ten
+   before) and can grow bigger ($30k to $12M). Their names don't repeat among those around at once. The ones that opened before
+   carry on as they were. One a player buys leaves the stream then: the news says who bought it, and it's theirs from then on. */
+const SIM2_AT = 3283200, SIM2_EVERY = 4 * 3600, SIM2_LIFE = 22 * 86400, SIM2_N = 100000, SIM1_END = Math.floor(SIM2_AT / SIM_EVERY);
+const SIM2_SUR = SIM_SUR.concat(['Ainsley', 'Beckett', 'Calloway', 'Darrow', 'Ellery', 'Fenwick', 'Garrick', 'Hartwell', 'Ingram', 'Jessop', 'Kingsley',
+  'Lockwood', 'Marlowe', 'Newbury', 'Osgood', 'Prescott', 'Quill', 'Rowntree', 'Sutton', 'Thorne', 'Upton', 'Vickery', 'Wexley', 'Yates', 'Ashby', 'Bellamy']);
+const SIM2_KIND = { wood: SIM_KIND.wood.concat(['Joinery', 'Carpentry', 'Forest Products', 'Sawyers']), wheat: SIM_KIND.wheat.concat(['Provisions', 'Kitchens', 'Harvest Co.', 'Milling']),
+  ore: SIM_KIND.ore.concat(['Foundry', 'Steel', 'Engineering', 'Smelting']) };
+function sim2Of(n) {
+  const m = n - SIM2_N, u = k => hu(1700 + k, m), pick = (a, k) => a[Math.floor(u(k) * a.length)];
+  const branch = ['wood', 'wheat', 'ore'][Math.floor(u(1) * 3)], busts = u(3) < .2, born = SIM2_AT + m * SIM2_EVERY + Math.floor(u(0) * SIM2_EVERY);
+  const first = pick(SIM_FIRST, 5), tag = pick(SIM_TAG, 6), style = u(7);
+  const name = style < .4 ? first + tag : style < .7 ? (first + tag).toLowerCase() + (10 + Math.floor(u(8) * 89)) : first + '_' + tag;
+  const NS = SIM2_SUR.length, c = (m * 97) % (NS * 8);   // 400 names in turn: no two of those around at once share one
+  return { n, born, branch, busts, name, co: SIM2_SUR[c % NS] + ' ' + SIM2_KIND[branch][Math.floor(c / NS)],
+    k: .2 + 1.2 * u(2) * u(2), cap: 3e4 * Math.pow(400, Math.pow(u(11), 1.3)),
+    end: born + (busts ? 3600 * (10 + 140 * u(4)) : 86400 * (4 + 17 * u(4))) };
+}
+// every made-up company that could be open at some time in [t0, t1]
+function simEach(t0, t1, fn) {
+  for (let n = Math.max(0, Math.floor((t0 - SIM_LIFE) / SIM_EVERY) - 1); n <= Math.min(SIM1_END - 1, Math.floor(t1 / SIM_EVERY)); n++) fn(simOf(n));
+  if (t1 >= SIM2_AT) for (let m = Math.max(0, Math.floor((t0 - SIM2_LIFE - SIM2_AT) / SIM2_EVERY) - 1); m <= Math.floor((t1 - SIM2_AT) / SIM2_EVERY); m++) fn(simOf(SIM2_N + m));
+}
 function simOf(n) {
   let s = SIM_MEMO.get(n); if (s) return s;
+  if (n >= SIM2_N) { s = sim2Of(n); SIM_MEMO.set(n, s); if (SIM_MEMO.size > 900) SIM_MEMO.delete(SIM_MEMO.keys().next().value); return s; }
   const u = k => hu(700 + k, n), pick = (a, k) => a[Math.floor(u(k) * a.length)];
   const branch = ['wood', 'wheat', 'ore'][Math.floor(u(1) * 3)], busts = u(3) < .3, born = n * SIM_EVERY + Math.floor(u(0) * SIM_EVERY);
   const first = pick(SIM_FIRST, 5), tag = pick(SIM_TAG, 6), style = u(7);
@@ -357,7 +382,7 @@ function simNw(s, t) {
 function simLevel(nw) { let L = 1; while (L < MAX_LEVEL && nw >= LEVELS[L + 1].nw) L++; return L; }
 function simsAlive(t) {
   const out = [];
-  for (let n = Math.max(0, Math.floor((t - SIM_LIFE) / SIM_EVERY) - 1); n <= Math.floor(t / SIM_EVERY); n++) { const s = simOf(n); if (t >= s.born && t < s.end) out.push(s); }
+  simEach(t, t, s => { if (t >= s.born && t < s.end && !simGone(s, t)) out.push(s); });   // v0.50: not one a player has bought
   return out;
 }
 // the simulated companies right now, with their net worth and level (kept for 5 s: the leaderboard reads it often)
@@ -370,9 +395,10 @@ function simBoard(t) {
 // their news: opening, each new area of town, and selling up or going bust
 const SIM_AREA = { 2: 'grows into Market Row', 3: 'builds in the Industrial Park', 4: 'moves up to Gold Hill' };
 function simEventsBetween(t0, t1) {
-  const out = [], ev = (t, text, kind) => { if (t >= t0 && t <= t1) out.push({ t, j: -1, text, kind, jumps: [] }); };
-  for (let n = Math.max(0, Math.floor((t0 - SIM_LIFE) / SIM_EVERY) - 1); n <= Math.floor(t1 / SIM_EVERY); n++) {
-    const s = simOf(n); if (s.end < t0 || s.born > t1) continue;
+  const out = [];
+  simEach(t0, t1, s => {
+    if (s.end < t0 || s.born > t1) return;
+    const b = simBuyOf(s), ev = (t, text, kind) => { if (t >= t0 && t <= t1 && !(b && t > b.wt)) out.push({ t, j: -1, text, kind, jumps: [], sim: s.n }); };   // v0.50: none after it's bought
     ev(s.born, `New in town: ${s.co} opens on Main Street`, 'info');
     simProd(s, t1);   // v0.11: its product switches
     for (let k = 1; k < s.plan.length; k++) { const x = s.plan[k]; ev(x.t, `${s.co} switches to ${PRODUCTS[x.p].name.toLowerCase()}${x.up >= 3 ? `: prices are up ${x.up}%` : ''}`, 'info'); }
@@ -382,7 +408,8 @@ function simEventsBetween(t0, t1) {
       if (t < s.end - (s.busts ? 7200 : 0)) ev(t, `${s.co} ${SIM_AREA[L]}`, 'up');
     }
     ev(s.end, s.busts ? `${s.co} goes bust` : `${s.name} sells ${s.co} and retires`, s.busts ? 'down' : 'info');
-  }
+    if (b && b.wt >= t0 && b.wt <= t1 && b.wt < s.end) out.push(simBuyEvent(s, b));
+  });
   return out;
 }
 
