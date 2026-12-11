@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.50';
+const VERSION = 'v0.51';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -833,6 +833,9 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.51', date: '2026-12-11', k: 'new bal', title: 'A Director in every company', items: [
+    '<b>Directors everywhere.</b> You can hire a ★★★ Director in each of your companies now (it was one at a time). Your Directors from before stay as they are.',
+    '<b>Directors are in demand.</b> Each one asks for more of its company’s profit than the last: 20% for your first, then 25%, 30%, 35%. A Director keeps the salary it was hired at, so hiring another never changes what the others take. Directors pay most in companies that are still growing; in one that’s fully built, a ★★ Manager (85% speed for 10%) often pays better than a third or fourth Director.'] },
   { v: 'v0.50', date: '2026-12-11', k: 'new new imp new imp imp', title: 'Community, companies for sale and taller buildings', items: [
     '<b>Community.</b> A new Community page (main menu, or Menu → Community) with a <b>Discussion</b> board for questions, tips and news, and <b>Community voting</b>: suggest ideas for the game, vote for the ones you want most, and talk them over. Log in to post.',
     '<b>Buy Millbrook’s other companies.</b> Invest → <b>For sale</b> lists the companies run by people who aren’t players, with what each makes, its buildings, cash and profit. Buy one and it becomes one of your companies, just as you saw it. Their owners know what their company is worth and haggle a little, but offer far too little and they won’t talk to you for half an hour. Each one can be bought once: first come, first served.',

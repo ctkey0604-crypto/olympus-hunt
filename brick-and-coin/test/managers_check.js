@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /* Brick & Coin v0.29 managers: hired once, with the company's own cash, in stars (★ Assistant, ★★ Manager, ★★★ Director).
    The price is a share of what the company is worth (at least $5k / $25k / $250k); promoting pays the difference; letting one
-   go refunds nothing. v0.33: each takes a salary (5% / 10% / 20% of the company's profit while it runs it), one Director at a time, and each company more takes a level. Hiring never opens a level or sets one back. Each star does more, and a
+   go refunds nothing. v0.33: each takes a salary (5% / 10% / 20% of the company's profit while it runs it), and each company more takes a level. v0.51: a Director in any company (it was one at a time); each asks 5% more than the last (20%, 25%, 30%, 35%), kept from when it's hired. Hiring never opens a level or sets one back. Each star does more, and a
    company grows faster for it. A manager only acts while you're in another company. Old managers become ★★, free. The
    hiring card works by tapping on a sideways phone.
 
@@ -62,10 +62,37 @@ const fresh = () => { running = false; WT = 1e6; worldReset(); for (const k in C
   ok([1, 2, 3].every(k => grow[k].paid > 0), `v0.33: each takes its salary from the profit ($${[1, 2, 3].map(k => Math.round(grow[k].paid / 1e3) + 'k').join(', ')} in 3 hours)`);
   const rules = await p.evaluate(() => { const o = {}; fresh(); S.cash = 1e8;
     o.slots = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(L => { S.level = L; return coSlots(); }).join('');
-    S.level = 6; o.f = foundCo('B Co', 'wood', 1e6, 'me', 1) + foundCo('C Co', 'ore', 1e6, 'me', 1); const [A, B, C] = allCos(); goCo(A);
-    o.d1 = hireMgr(B, 3); o.d2 = hireMgr(C, 3); o.m2 = hireMgr(C, 2); o.why = (S.level = 6, nextSlotWhy()); return o; });
+    S.level = 8; o.f = ['B', 'C', 'D', 'E'].map((n, j) => foundCo(n + ' Co', ['wood', 'ore', 'wheat', 'wood'][j], 1e6, 'me', 1)).join(''); const [A, B, C, D, E] = allCos(); goCo(A);
+    o.first = Math.round(dirPayNext(B) * 100);
+    o.d = [hireMgr(B, 3), hireMgr(C, 3), hireMgr(D, 2), hireMgr(D, 3), hireMgr(E, 3)].join('');   // D: a ★★ promoted
+    o.pays = [B, C, D, E].map(x => Math.round(mgrPay(x) * 100)).join('/');
+    fireMgr(B); o.after = [C, D, E].map(x => Math.round(mgrPay(x) * 100)).join('/'); o.next = Math.round(dirPayNext(B) * 100);
+    o.card = mgrPart(B, 1, '').replace(/<[^>]+>/g, ''); o.cardC = mgrPart(C, 2, '').replace(/<[^>]+>/g, '');
+    hireMgr(B, 2); o.promo = mgrPart(B, 1, '').replace(/<[^>]+>/g, '');
+    const pp = window.profitPerMin; window.profitPerMin = () => 6000; C.mgr.t = MGR_EVERY - 1; const c0 = C.mgr.paid; withCo(C, mgrSecond); o.charged = Math.round(C.mgr.paid - c0); window.profitPerMin = pp;
+    delete E.mgr.pay; o.oldDir = Math.round(mgrPay(E) * 100); o.ppl = Math.round(mgrPay(D) * 100);
+    o.why = (S.level = 6, nextSlotWhy()); return o; });
+  console.log('  ' + JSON.stringify({ ...rules, card: rules.card.slice(-140), cardC: undefined, promo: undefined }));
   ok(rules.slots === '1122344555', `v0.33: a 2nd company at Level 3, a 3rd at 5, a 4th at 6, a 5th at 8 (${rules.slots})`);
-  ok(rules.f === '' && rules.d1 === '' && /one at a time/.test(rules.d2) && rules.m2 === '', `v0.33: one ★★★ Director at a time (${rules.d2})`);
+  ok(rules.f === '' && rules.d === '' && rules.first === 20, 'v0.51: a ★★★ Director in every company (a ★★ can be promoted too)');
+  ok(rules.pays === '20/25/30/35', `v0.51: each Director asks 5% more than the last (${rules.pays})`);
+  ok(rules.after === '25/30/35' && rules.next === 35, `letting one go changes no other Director’s salary; the next would take ${rules.next}% (3 others)`);
+  ok(rules.charged === 250, `its own salary is what it takes: 25% of $6,000/min for 10 s = $250 (${rules.charged})`);
+  ok(rules.oldDir === 20, 'a Director from before v0.51 takes 20%');
+  ok(/★★★ 35% of the profit/.test(rules.card) && /you have 3/.test(rules.card) && /salary: 25% of the profit/.test(rules.cardC), 'the hiring card says what a Director here would take, and a Director’s card says its own salary');
+  ok(/Director .*for 35% of the profit/.test(rules.promo), 'a ★★’s card says what it would take as a Director');
+
+  console.log('Several Directors, balanced (v0.51: four more companies, $500k each at Level 2, three game hours)');
+  const bal = await p.evaluate(() => { const res = {};
+    for (const [name, stars, flat] of [['old', [3, 2, 2, 2]], ['now', [3, 3, 3, 3]], ['flat', [3, 3, 3, 3], 1]]) {
+      fresh(); S.level = 8; S.cash = 1e8; ['wheat', 'ore', 'wood', 'wheat'].forEach((q, j) => foundCo('Co ' + j, q, 5e5, 'me', 2)); goCo(ROOT);
+      const cos = allCos().slice(1); cos.forEach((T, j) => hireMgr(T, stars[j])); if (flat) cos.forEach(T => { T.mgr.pay = .2; });
+      for (let t = 0; t < 180 * 300; t++) step(.2);
+      res[name] = Math.round(cos.reduce((a, T) => a + withCo(T, companyValue), 0)); }
+    return res; });
+  console.log(`    1 Director + 3 ★★ (the old limit) $${(bal.old / 1e6).toFixed(1)}M · 4 Directors $${(bal.now / 1e6).toFixed(1)}M · 4 Directors all at 20% $${(bal.flat / 1e6).toFixed(1)}M`);
+  ok(bal.now > bal.old * 1.1, 'more Directors grow young companies faster than the old limit allowed');
+  ok(bal.now < bal.flat * .9 && bal.now < bal.old * 1.5, 'but their rising salaries keep it well under four Directors at 20%, and under 1.5× the old limit');
 
   const here = await p.evaluate(() => { fresh(); S.level = 3; S.cash = 2e5; foundCo('Second', 'wheat', 1e5, 'me', 1); const T = allCos()[1]; T.mgr = { star: 3, order: 'grow', paid: 0, t: 0 }; goCo(T);   // you're in it
     const was = S === T; for (let t = 0; t < 2 * 300; t++) step(.2); return { was, built: T.lots.filter(l => l && l.b !== 'hq').length }; });

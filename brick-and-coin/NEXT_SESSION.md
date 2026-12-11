@@ -1,15 +1,19 @@
 # Brick & Coin: notes for the next session
 
-Updated 11 Dec 2026, after **v0.50** went live at brickncoin.com (`main` at 573bddc; both Cloudflare builds green; the
-live page is byte-for-byte the repo's `public/index.html`; olympushunt.com unchanged). Read §0 and §1 before changing
+Updated 11 Dec 2026. **v0.50** is live at brickncoin.com (`main` at 573bddc; both Cloudflare builds green; the live page
+is byte-for-byte the repo's `public/index.html`; olympushunt.com unchanged). **v0.51** (Directors in every company) is built
+and tested on branch `claude/practical-cori-d6flc7`, waiting for his yes to go live. Read §0 and §1 before changing
 anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works (written up to v0.24;
 §3 below maps what came after). `BRICKNCOIN_SETUP_HANDOUT.md` is how the site was first set up.
 
 ## 0. Start here
 
 - **No job is waiting.** On 11 Dec the owner (Connor) asked to finish Brick & Coin's gameplay, UI and flow "because I'm
-  wanting to move on to more game ideas". v0.50 did everything he listed. The next session may be about a new game; if
-  it's about Brick & Coin, ask him what he wants. §2 is a menu to offer him, not a brief.
+  wanting to move on to more game ideas". v0.50 did everything he listed, and v0.51 (same day) lets you hire a Director in
+  every company. The next session may be about a new game; if it's about Brick & Coin, ask him what he wants. §2 is a
+  menu to offer him, not a brief.
+- **v0.51 in short:** no more one Director at a time. Each Director's salary is 20% of its company's profit plus 5% for
+  every Director you already have, kept from when it's hired (`c.mgr.pay`). Details and the numbers in §5.
 - **v0.50 in short:** Community (Discussion and voting with comments), the owner's dashboard (`theowner` only), a
   redesigned What's New, taller buildings for Levels 5–10, and made-up companies you can buy (Invest → For sale) that
   price themselves and can't be lowballed. New ones open every 4 hours, so they don't run out. Details in §5.
@@ -83,7 +87,7 @@ anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for 
 | `src/30_sim.js` | Also: `profitMade()` (the top bar's profit), goals by id, `bldMax`/`hqTop` (taller buildings), this browser's earlier saves (`BAK_KEY`), tearing down (`tearDown`). |
 | `src/32_chain.js` | Bulk and the feed, supply lines (`lineStep`; `lineSold` pays between different owners), quality (`qualCalc`), specialities. |
 | `src/35_world.js` | The world. The random-walk market from `MKT_SWITCH` (v0.42). Made-up companies: v1 (`SIM_EVERY`, 6 h) and, from `SIM2_AT` (9 Dec), v2 (`sim2Of`, every 4 h, n ≥ `SIM2_N`), walked together by `simEach`. |
-| `src/36_group.js` | Several companies, the home company (`homeCo`, `toYou`), Move money, managers (stars, `MGR_SPEED`, `MGR_ACTS`, `mgrRules`). |
+| `src/36_group.js` | Several companies, the home company (`homeCo`, `toYou`), Move money, managers (stars, `MGR_SPEED`, `MGR_ACTS`, `mgrRules`; v0.51: `mgrPay`, `dirPayNext`, `DIR_STEP`). |
 | `src/37_net.js` | Sync and saves with the server, one copy at a time (`NET.tab`, `NET.base`); `netTake` passes the server's bought made-up companies to `simBuysTake`. |
 | `src/39_orders.js`, `src/59_orders_ui.js` | Orders and mastery. |
 | `src/41_levels.js` | Levels 5–10, the Bank, loans between your companies (`lend`), landmarks (`lmGive`, `lmPreview`; the panel `lmView` is in `50_ui.js`). |
@@ -108,7 +112,7 @@ node brick-and-coin/test/investors_check.js          # IPO money in parts
 node brick-and-coin/test/goals_check.js              # v0.31 goals by id, old saves, side goals, level progress, saving for, orders badge
 node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Market amounts, offers for a company that isn't public
 node brick-and-coin/test/offers_check.js             # v0.30 offers between players (game side)
-node brick-and-coin/test/managers_check.js           # managers: stars, speed, rules, salary, slots
+node brick-and-coin/test/managers_check.js           # managers: stars, speed, rules, salary, slots; v0.51 several Directors and their balance
 node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
 node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
 node brick-and-coin/test/saves_check.js              # v0.48 earlier saves (add a server URL as 2nd arg for the server side)
@@ -156,6 +160,22 @@ node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owne
 
 The briefs this file used to carry (the manager system, 30 Nov; quality of life for v0.36, 1 Dec; the buyouts plan) are
 all done. They're in this file's git history if you need the reasoning.
+
+**v0.51 (11 Dec): a Director in every company.** His words: "I want you to be able to have directors on the other companies
+while maintaining a balance".
+- `canHire` no longer refuses a second ★★★ (v0.33 allowed one at a time). The balance is the salary: `hireMgr` sets
+  `c.mgr.pay` = `dirPayNext(c)` = 20% + `DIR_STEP` (5%) × the Directors you have in other companies, so 20%, 25%, 30%, 35%
+  (40% for a fifth). `mgrPay(c)` is what `mgrSecond` charges; a Director from before (no `pay`) takes 20%. Letting one go
+  (`fireMgr`) changes no other's salary. Set at hiring, not counted live, so hiring one never raises what another company
+  pays (a public company's shareholders would otherwise pay for your other companies' Directors).
+- Measured (four more companies, three game hours; `managers_check.js` runs the first): from $500k each at Level 2, the old
+  limit (1 Director + 3 ★★) made $53M, 4 ★★ $34M, 4 Directors at a flat 20% $86M (too strong), at 20/25/30/35% $71M. From
+  $1.5M each at Level 3: $147M, $132M, $156M, $155M (2 Directors: $158M). A fully built town nets 100% less the salary
+  under a Director and 85% × 90% = 76.5% under a ★★, so a third or fourth Director pays only while a company grows.
+- Screens: the hiring card lists the ★★★ salary a Director hired there would take and why ("you have 2"); a ★★'s card says
+  what it would take as a Director; a running manager's card says "Its salary: N%". How to Play and What's New updated.
+- Side note: the single-Director growth in `managers_check.js` reads $15.6M now (older notes say $27M); v0.50 gives the
+  same, so it changed in some earlier version, not here.
 
 **v0.50 (11 Dec): Community, the owner's dashboard, What's New, taller buildings, made-up companies for sale.** His words:
 finish the game's mechanics, UI and flow; "a community section like Olympus hunt"; "the what new tab cleaned up so it looks

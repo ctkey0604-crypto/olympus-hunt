@@ -34,6 +34,18 @@ const MGR_STARS = [null,
 // played about as well as the best player, for one payment, so five companies with a Director each grew on their own. And only
 // one Director at a time: more than one from before stay, but no new one until there's none.
 const MGR_PAY = [0, .05, .10, .20];
+// v0.51 (the owner: "have directors on the other companies while maintaining a balance"): a Director in any company, but each asks
+// more: 20% of its company's profit, plus 5% for every Director you already have (DIR_STEP), set when it's hired (c.mgr.pay). Four
+// more companies, three game hours (managers_check.js has the first case): from $500k each at Level 2, the old limit (1 Director +
+// 3 ★★) made $53M, 4 ★★ $34M, 4 Directors at 20% $86M (too strong), at 20/25/30/35% $71M; from $1.5M at Level 3, $147M, $132M,
+// $156M and $155M (2 Directors: $158M).
+// A full town nets 100% less the salary under a Director, and 85% × 90% = 76.5% under a ★★, so a third or fourth Director pays
+// only while its company is growing. Set at hiring, not from how many you have now, so hiring one never raises what another
+// company pays (a public company's shareholders would pay for your other companies' Directors).
+const DIR_STEP = .05;
+function dirCount(not) { return allCos().filter(x => x !== not && mgrStar(x) === 3).length; }
+function dirPayNext(c) { return Math.round((MGR_PAY[3] + DIR_STEP * dirCount(c)) * 100) / 100; }   // what a Director hired for c now would take
+function mgrPay(c) { const k = mgrStar(c), p = +mgrOf(c).pay; return k === 3 && p > 0 ? p : MGR_PAY[k]; }   // a Director from before v0.51 takes 20%
 // v0.34, from players' real saves (1 Dec): every company ran at full speed with nobody in it, so a third or fourth company was
 // simply one more full town (one player made 93% of his profit from three he'd built out in a few hours), and one player in six
 // had hired a manager. Now a company you're not in runs as fast as whoever minds it: nobody 50%, ★ 70%, ★★ 85%, ★★★ 100%.
@@ -215,7 +227,7 @@ function mgrSecond() {
   m.t = (m.t || 0) + 1;
   if (m.t >= MGR_EVERY) {
     m.t = 0;
-    const pay = MGR_PAY[k] * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making
+    const pay = mgrPay(S) * Math.max(0, profitPerMin()) * MGR_EVERY / 60;   // v0.33: its share of the profit it's making (v0.51: a Director's is its own)
     if (pay > 0) { S.cash -= pay; addProfit(-pay); m.paid = (m.paid || 0) + pay; }
     if (home) { const keep = Math.max(2000, townValue() * .05); if (S.cash > keep + 1) takeMoney(S, S.cash - keep); }
   }
@@ -247,19 +259,18 @@ function canHire(c, k) {
   if (!c || !allCos().includes(c)) return 'No such company';
   if (!(k >= 1 && k < MGR_STARS.length)) return 'No such manager';
   if (k <= mgrStar(c)) return `${c.company} already has a ${'★'.repeat(mgrStar(c))} ${MGR_STARS[mgrStar(c)].name}`;
-  const dir = k === 3 && allCos().find(x => x !== c && mgrStar(x) === 3);   // v0.33: one Director at a time
-  if (dir) return `${dir.company} has your ★★★ Director: you can have one at a time`;
   if (c.cash < mgrPrice(c, k)) return `Not enough cash in ${c.company} for a ${MGR_STARS[k].name} yet: move money in, or let it grow`;
   return '';
 }
 function hireMgr(c, k) {
   const e = canHire(c, k); if (e) return e;
   const p = mgrPrice(c, k), m = mgrOf(c);
+  if (k === 3) m.pay = dirPayNext(c); else delete m.pay;   // v0.51: a Director's salary, set now
   c.cash -= p; c.spent = c.spent || {}; c.spent.mgr = (c.spent.mgr || 0) + p;   // counts toward its levels, like research
   m.star = k; m.paid = (m.paid || 0) + p; m.t = 0; m.w = 0; m.mv = 0; m.rest = 0; if (!MGR_ORDERS[m.order] || (m.order === 'home' && c.pub)) m.order = 'grow';
   return '';
 }
-function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} has no manager`; m.star = 0; m.w = 0; return ''; }
+function fireMgr(c) { const m = mgrOf(c); if (!mgrStar(c)) return `${c.company} has no manager`; m.star = 0; m.w = 0; delete m.pay; return ''; }
 // v0.20: the grow manager weighs everything it could do by what it adds to the company's long-run profit for what it costs (the
 // HQ room it takes included): build Best pick, upgrade, research a better product, or replace a building that drags. It used
 // to put the same product on every lot, and a company given millions sat at Level 2 with its money unspent.
