@@ -63,7 +63,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 #coins b{color:var(--gold);font-weight:600;min-width:1.5em}
 .coin{width:18px;height:18px;shape-rendering:crispEdges;flex:none}
 #coins.bump b{animation:bump .5s}
-@media (max-width:760px){#tabs{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#tabs button{justify-content:center;padding:0 6px;white-space:nowrap}}
+#gems b{color:#8fe0f8;font-weight:600;min-width:1.5em}
+#gems svg{width:18px;height:16px;shape-rendering:crispEdges}
+#gems.bump b{animation:bump .5s}
+#gems.drop b{animation:drop .45s}
+@keyframes drop{30%{transform:scale(.75);color:#fff}}
+@media (max-width:760px){#tabs{order:3;flex:1 1 100%;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
+  #tabs button{flex:1 0 auto;justify-content:center;padding:0 8px;white-space:nowrap}}
+@media (max-width:480px){#tabs #prog{display:none}#gems{padding:0 10px}#tabs{gap:2px;padding:3px}#tabs button{font-size:13px;padding:0 6px}}
 #bBack[hidden]{display:none}
 @media (max-width:480px){.brand b{font-size:24px}.brand span{display:none}.lead{gap:8px}#bBack{padding:0 12px}#coins{padding:0 10px}#tabs button{font-size:14px;gap:4px}#top{gap:8px}}
 .pill,.icon,.btn{min-height:44px;border:0;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #000;
@@ -215,6 +222,95 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 @media (max-width:560px){.brand b{font-size:26px}.brand span{font-size:13px}.pill{padding:0 12px}}
 @media (prefers-reduced-motion:reduce){.tag.on{animation:none;opacity:1}#prog.bump{animation:none}}
+
+/* the shop: power-ups for each game, selling spares for gems, forging missing cards */
+.seg{display:inline-flex;gap:4px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);padding:4px;margin:4px 0 14px;flex-wrap:wrap}
+.seg button{min-height:40px;border:0;background:none;color:var(--bone-dim);font:500 16px var(--ui);padding:0 14px;display:inline-flex;align-items:center;gap:6px}
+.seg button[aria-pressed=true]{background:var(--clay);color:#1a0d06;box-shadow:inset 0 0 0 2px var(--clay-hi)}
+.seg button i{font-style:normal;font-size:13px;color:var(--gold)}
+.seg button[aria-pressed=true] i{color:#1a0d06}
+.gemtag{display:inline-flex;align-items:center;gap:4px;color:#8fe0f8;font-weight:600;white-space:nowrap}
+.gemtag svg{width:14px;height:12px;shape-rendering:crispEdges}
+.lead-p{margin:-4px 0 16px;color:var(--bone-dim);max-width:680px}
+.lead-p b{color:var(--bone);font-weight:500}
+.pugrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:10px}
+.pu{display:grid;grid-template-columns:56px minmax(0,1fr);grid-template-rows:auto 1fr auto;column-gap:12px;row-gap:6px;padding:12px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line)}
+.pu canvas{grid-row:1/3;width:56px;height:56px;image-rendering:pixelated;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line)}
+.pu h4{margin:0;font:400 26px/1 var(--display);color:var(--bone)}
+.pu p{margin:0;color:var(--bone-dim);font-size:15px}
+.pu .row{grid-column:1/3;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:4px}
+.pu .lim{font-size:14px;color:var(--bone-mute)}
+.pu .lim b{color:var(--bone-dim);font-weight:500}
+.pu.used{opacity:.62}
+.pu.bought{animation:glow 1.2s ease-out}
+@keyframes glow{0%{box-shadow:inset 0 0 0 2px var(--gold),0 0 0 0 #ebc15299}50%{box-shadow:inset 0 0 0 2px var(--gold),0 0 22px 6px #ebc15266}100%{box-shadow:inset 0 0 0 2px var(--line),0 0 0 0 #0000}}
+.btn.buy{min-height:44px;font-weight:600}
+.btn.armed{background:var(--gold);color:#1a0d06;box-shadow:inset 0 0 0 2px #fff2b8,0 3px 0 #8f6c1c,0 4px 0 #000}
+.btn:disabled{opacity:.5;cursor:default;transform:none}
+.waiting{margin:0 0 14px;padding:10px 14px;background:#10201f;box-shadow:inset 0 0 0 2px #2c6a60;color:var(--bone);max-width:680px}
+.sellbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;margin:0 0 16px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line)}
+.sellbar p{margin:0;color:var(--bone)}
+.sellbar .acts{display:flex;gap:8px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,112px),1fr));gap:16px 12px;margin-bottom:26px}
+.tile{position:relative;border:0;padding:0;background:none;display:flex;flex-direction:column;gap:6px;align-items:stretch;color:var(--bone);font:inherit;text-align:center}
+.tile canvas{width:100%;aspect-ratio:5/7;height:auto;display:block;border-radius:4px;box-shadow:0 4px 12px #000a;transition:transform .12s}
+.tile:hover canvas{transform:translateY(-3px)}
+.tile .n{position:absolute;right:-4px;top:-6px;font:500 14px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.tile .f{position:absolute;left:-4px;top:-6px;font:500 13px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.tile small{font-size:14px;color:var(--bone-dim);display:flex;justify-content:center;gap:4px;align-items:center}
+.tile .ask{position:absolute;left:0;right:0;top:0;aspect-ratio:5/7;display:none;place-items:center;align-content:center;gap:6px;padding:8px;border-radius:4px;
+  background:#0d0908e0;box-shadow:inset 0 0 0 2px var(--gold);color:var(--bone);font-size:15px;line-height:1.25}
+.tile .ask b{color:var(--gold);font-weight:600}
+.tile.armed .ask{display:grid}
+.tile.poor canvas{opacity:.55}
+.tile.gone{animation:gone .5s forwards}
+@keyframes gone{to{opacity:0;transform:scale(.6)}}
+.sec-h{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:6px 0 10px;font:400 28px/1 var(--display);color:var(--bone)}
+.sec-h small{font:400 15px var(--ui);color:var(--bone-dim)}
+.empty{padding:18px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);color:var(--bone-dim);max-width:680px;margin-bottom:22px}
+.empty b{color:var(--bone);font-weight:500}
+.fly{position:fixed;z-index:95;pointer-events:none;border-radius:4px;image-rendering:pixelated}
+.plus{position:fixed;z-index:96;pointer-events:none;font:600 18px var(--ui);color:#8fe0f8;text-shadow:2px 2px 0 #000}
+
+/* trades */
+.offer{padding:12px 14px;margin:0 0 10px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);display:grid;gap:10px;max-width:900px}
+.offer.in{box-shadow:inset 0 0 0 2px var(--gold)}
+.offer .who{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--bone-dim)}
+.offer .who b{color:var(--bone);font-weight:500}
+.sides{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
+.side h5{margin:0 0 6px;font:500 14px var(--ui);color:var(--bone-mute)}
+.minis{display:flex;gap:6px;flex-wrap:wrap}
+.mini{position:relative;width:54px;border:0;padding:0;background:none}
+.mini canvas{width:54px;height:auto;aspect-ratio:5/7;display:block;border-radius:3px;box-shadow:0 2px 6px #000a}
+.mini .f{position:absolute;left:-3px;bottom:-4px;font:500 11px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff);color:#1a0d06;padding:2px 3px}
+.swapmark{font:400 30px/1 var(--display);color:var(--gold)}
+.offer .acts{display:flex;gap:8px;flex-wrap:wrap}
+.compose{padding:14px;margin:0 0 22px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--gold);display:grid;gap:12px}
+.find{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.find input{min-height:44px;font:16px var(--ui);color:var(--bone);background:var(--glaze);border:0;box-shadow:inset 0 0 0 2px var(--line);padding:0 12px;min-width:0;flex:1 1 180px;max-width:320px}
+.find input:focus{outline:2px solid var(--gold)}
+.meter{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.meter .bar2{height:12px;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line);position:relative}
+.meter .bar2 i{position:absolute;top:0;bottom:0;background:var(--olive)}
+.meter.bad .bar2 i{background:var(--blood)}
+.meter em{font-style:normal;color:var(--bone-dim);font-size:14px;white-space:nowrap}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:10px 8px;max-height:300px;overflow:auto;touch-action:pan-y;padding:6px 6px 2px 2px}
+.pick .mini{width:auto}
+.pick .mini canvas{width:100%}
+.pick .mini .n{position:absolute;right:-3px;top:-4px;font:500 12px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:2px 4px}
+.pick .mini.on canvas{outline:3px solid var(--gold);outline-offset:1px}
+.pick .mini.on::after{content:'';position:absolute;inset:0;background:#ebc15226;border-radius:3px}
+.picked{min-height:84px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px;background:var(--glaze);box-shadow:inset 0 0 0 2px var(--line)}
+.picked:empty::before{content:attr(data-empty);color:var(--bone-mute);font-size:14px}
+.past{display:grid;gap:4px;max-width:900px;color:var(--bone-dim);font-size:15px}
+.past div{padding:6px 10px;background:var(--glaze-2)}
+.past b{color:var(--bone);font-weight:500}
+.progress{display:grid;gap:8px;max-width:420px;margin-top:10px}
+.progress div{display:grid;grid-template-columns:9em minmax(0,1fr) 5em;gap:10px;align-items:center;color:var(--bone-dim);font-size:15px}
+.progress s{display:block;height:10px;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line);text-decoration:none;position:relative}
+.progress s i{position:absolute;inset:0 auto 0 0;background:var(--gold)}
+@media (max-width:600px){.sides{grid-template-columns:minmax(0,1fr)}.swapmark{transform:rotate(90deg);justify-self:center}.mini{width:48px}.mini canvas{width:48px}}
+@media (prefers-reduced-motion:reduce){.pu.bought,.tile.gone{animation:none}}
 </style>
 </head>
 <body>
@@ -247,9 +343,12 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button type="button" role="tab" data-tab="packs" aria-selected="true">Packs</button>
     <button type="button" role="tab" data-tab="library" aria-selected="false" id="bLibrary">Library <i id="prog">0/60</i></button>
     <button type="button" role="tab" data-tab="ach" aria-selected="false" id="bAch">Achievements<i class="dot" id="achDot" hidden></i></button>
+    <button type="button" role="tab" data-tab="shop" aria-selected="false" id="bShop">Shop</button>
+    <button type="button" role="tab" data-tab="trades" aria-selected="false" id="bTrades">Trades<i class="dot" id="tradeDot" hidden></i></button>
   </nav>
   <div class="tools">
     <button class="pill" id="coins" aria-label="Your coins"><svg class="coin" viewBox="0 0 9 9" aria-hidden="true"><path fill="#140d0b" d="M3 0h3v1H3zM1 1h2v1H1zM6 1h2v1H6zM0 3h1v3H0zM8 3h1v3H8zM1 2h1v1H1zM7 2h1v1H7zM1 6h1v1H1zM7 6h1v1H7zM1 7h2v1H1zM6 7h2v1H6zM3 8h3v1H3z"/><path fill="#ebc152" d="M3 1h3v1H3zM2 2h5v5H2zM1 3h1v3H1zM7 3h1v3H7zM3 7h3v1H3z"/><path fill="#fff2b8" d="M3 2h1v1H3zM2 3h1v2H2z"/><path fill="#8f6c1c" d="M4 3h1v3H4zM6 5h1v1H6zM5 6h1v1H5z"/></svg><b id="coinN">0</b></button>
+    <button class="pill" id="gems" aria-label="Your gems"><svg class="gem" viewBox="0 0 9 8" aria-hidden="true"><path fill="#140d0b" d="M2 0h5v1H2zM1 1h1v1H1zM7 1h1v1H7zM0 2h1v2H0zM8 2h1v2H8zM1 4h1v1H1zM7 4h1v1H7zM2 5h1v1H2zM6 5h1v1H6zM3 6h1v1H3zM5 6h1v1H5zM4 7h1v1H4z"/><path fill="#5bc8e8" d="M2 1h5v1H2zM1 2h7v2H1zM2 4h5v1H2zM3 5h3v1H3zM4 6h1v1H4z"/><path fill="#d8f6ff" d="M2 1h2v1H2zM1 2h1v1H1zM3 2h1v2H3z"/><path fill="#2c7aa0" d="M6 2h2v2H6zM5 4h2v1H5zM5 5h1v1H5z"/></svg><b id="gemN">0</b></button>
     <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
       <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
         <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
@@ -271,6 +370,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <section class="sheet" id="achSheet" hidden aria-label="Achievements">
   <div class="wrap" id="achBody"></div>
+</section>
+
+<section class="sheet" id="shopSheet" hidden aria-label="Shop">
+  <div class="wrap" id="shopBody"></div>
+</section>
+
+<section class="sheet" id="tradeSheet" hidden aria-label="Trades">
+  <div class="wrap" id="tradeBody"></div>
 </section>
 
 <section id="inspect" hidden aria-label="Card up close">
@@ -1773,6 +1880,38 @@ const FOIL = .05;                       // any card, any slot
 const PACK_PRICE = 100;                 // coins, for every series
 const PITY = 40;                        // a player who opens PITY - 1 packs of a set without a Mythic gets one in the next
 
+/* ---- gems (PLAN.md section 4): spare cards sell for gems; gems forge missing cards and buy power-ups ----
+   Balance (node olympus-cards/tools/pack_sim.js): a player has about 70 gems after 10 packs, 450 after 30, then makes about
+   30 a pack, which is about 35 a day in each game once the achievements are done. Power-ups cost about 3 gems for each minute
+   of play they save: a small one is about a day's gems, a weekly one about four or five days'. */
+const SELL = { C: 1, U: 3, R: 10, E: 30, M: 120 };    // gems for one spare
+const FOIL_SELL = 3;                                   // a foil spare sells for three times as much
+const FORGE = { C: 10, U: 25, R: 60, E: 150, M: 500 }; // gems to make a card you don't have yet
+
+// Power-ups, bought with gems. Buying one makes a grant on the server; the game it's for applies it the next time it can,
+// and keeps the grant's id in its save so it can never apply twice. A limit is per day or per week (midnight UTC; weeks start
+// on Monday). Brick & Coin's never give cash or shares and never touch the market: they only speed up your own company.
+const POWERUPS = {
+  oh: [
+    { id: 'oh_potions',  name: 'Potion bundle',     gems: 25,  limit: 3, per: 'day',  icon: 'potion', text: 'One of each potion: health, strength and speed, up to the three of each you can carry.' },
+    { id: 'oh_purse',    name: 'Purse of drachmae', gems: 30,  limit: 2, per: 'day',  icon: 'purse',  text: 'Drachmae worth about one hunt’s pay on your rank.' },
+    { id: 'oh_crate',    name: 'Material crate',    gems: 45,  limit: 1, per: 'day',  icon: 'crate',  text: 'Five parts from hunts you’ve cleared on your rank.' },
+    { id: 'oh_blessing', name: 'Hestia’s blessing', gems: 25,  limit: 1, per: 'day',  icon: 'flame',  text: 'Get back up once the next time you fall in a hunt (not in the Coliseum). It waits if a blessing is already on you.' },
+    { id: 'oh_favour',   name: 'Titan’s Favour',    gems: 150, limit: 1, per: 'week', icon: 'titan',  text: 'Double parts from the next 5 hunts you win.' },
+  ],
+  bc: [
+    { id: 'bc_rush',     name: 'Rush',              gems: 30,  limit: 3, per: 'day',  icon: 'bolt',   text: 'Your buildings run twice as fast for your next 10 minutes of play.' },
+    { id: 'bc_orders',   name: 'New orders',        gems: 20,  limit: 3, per: 'day',  icon: 'scroll', text: 'Every empty slot on the orders board fills right away (from Level 2).' },
+    { id: 'bc_overtime', name: 'Overtime',          gems: 45,  limit: 1, per: 'day',  icon: 'moon',   text: 'The next time you close the game, your companies keep earning for up to 4 hours instead of 2.' },
+    { id: 'bc_golden',   name: 'Golden Hour',       gems: 150, limit: 1, per: 'week', icon: 'sun',    text: 'Your buildings run twice as fast for your next hour of play.' },
+  ],
+};
+const POWERUP = Object.fromEntries(Object.values(POWERUPS).flat().map(p => [p.id, p]));
+
+// Trades between players: card for card (no coins or gems), spares only, up to 5 cards a side, and close in value (tradeFair).
+// Both players need some play behind them, so a new account can't pass its welcome packs on.
+const TRADE = { max: 5, perDay: 5, open: 10, days: 3, minPacks: 5, minEarned: 300 };
+
 // Olympus Hunt, Series I: Olympus. Sprites are Olympus Hunt's own (olympus-cards/build.py copies its art code).
 // spr: the sprite (when it isn't the id). bg: the scene behind the art (SCENES in olympus-cards/src/20_cards.js).
 // grp: the god chapter it first turns up in, for collections. big: drawn bigger in the game, so a step bigger on its card.
@@ -1938,6 +2077,15 @@ function cardOdds(c) {
 }
 function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
 function foilOdds() { return 1 - (1 - FOIL) ** SLOTS.length; }
+// What of a card a player may sell or trade: every copy but one, and the one kept is a foil if they have a foil.
+function spareOf(n, f) {
+  n = Math.max(0, Math.floor(n) || 0); f = Math.max(0, Math.min(n, Math.floor(f) || 0));
+  return f > 0 ? { plain: n - f, foil: f - 1 } : { plain: Math.max(0, n - 1), foil: 0 };
+}
+const cardValue = (id, foil) => SELL[CARD[id].r] * (foil ? FOIL_SELL : 1);      // in gems, as a spare sells
+const tradeValue = list => list.reduce((n, c) => n + cardValue(c.id, c.foil), 0);
+// Neither side may be worth more than about twice the other (a little slack so Commons can be swapped two for one).
+const tradeFair = (a, b) => a > 0 && b > 0 && Math.max(a, b) <= 2 * Math.min(a, b) + 3;
 function oneIn(p) { const n = 1 / p; return n < 1.5 ? 'nearly every pack' : `about 1 in ${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} packs`; }
 
 function pickRar(slot, rnd) {
@@ -1965,7 +2113,7 @@ function rollPack(set, rnd, force) {
      shows what it's told. The player's sign-in is the game's (same site, same browser).
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
-const VERSION = '0.4';
+const VERSION = '0.5';
 const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
 const SET = CFG.sets[0];                 // the pack first on show (this game's own)
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
@@ -1975,7 +2123,7 @@ const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000 }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null }; }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -1993,14 +2141,85 @@ function loadSave() {
 function storeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {} }
 
 /* ---- the bank ----
-   load() -> { coins, gems, own: {id: {n, f}}, ach, daily, weekly, guest, welcome, caught }
+   load() -> { coins, gems, own: {id: {n, f}}, ach, daily, weekly, guest, welcome, caught, power, trades }
    open(set) -> { pull: [{id, foil, isNew}], coins }      reroll(i) -> the same as load()
+   sell(cards) -> { sold, got, gems, own }   forge(id) -> { id, gems }   buy(item) -> { grant, gems, power }
+   trades() -> { ready, why, incoming, outgoing, past, ... }   spares(name) -> { name, ready, spares }
+   offer(to, give, get), accept(id), decline(id), cancel(id) -> trades() (accept also { own, got, gave })
    Errors come back as an Error with a plain message (and .status). */
+const fail = (msg, status = 400) => Object.assign(new Error(msg), { status });
+const DAY_MS = 86400000;
+// The test page's pretend trading partner: her library is 30 packs, the same every time.
+function pythiaOwn(s) {
+  if (s.pythia) return s.pythia;
+  let a = 7; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const own = {};
+  for (let i = 0; i < 30; i++) for (const p of rollPack(i % 2 ? 'bc1' : 'oh1', rnd)) { const o = own[p.id] || (own[p.id] = { n: 0, f: 0 }); o.n++; if (p.foil) o.f++; }
+  return (s.pythia = own);
+}
+function localPower(s, now = Date.now()) {
+  const used = {};
+  for (const [id, P] of Object.entries(POWERUP)) {
+    const since = P.per === 'week' ? now - ((new Date(now).getUTCDay() + 6) % 7) * DAY_MS - now % DAY_MS : now - now % DAY_MS;
+    used[id] = { n: (s.power[id] || []).filter(t => t >= since).length, reset: (P.per === 'week' ? since + 7 * DAY_MS : since + DAY_MS) - now };
+  }
+  return { used, waiting: {} };
+}
 const LocalBank = {
   async load() {
     const s = G.save;
-    return { local: true, coins: s.coins, gems: 0, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [] };
+    return { local: true, coins: s.coins, gems: s.gems, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
   },
+  async sell(cards) {
+    const s = G.save, own = s.own; let got = 0, sold = 0;
+    for (const x of cards) { const o = own[x.id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('You can only sell spares: one of every card stays in your Library.', 409); }
+    for (const x of cards) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
+    s.gems += got; storeSave(s);
+    return { sold, got, gems: s.gems, own: Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]])) };
+  },
+  async forge(id) {
+    const s = G.save, c = CARD[id], price = FORGE[c.r];
+    if (s.own[id] && s.own[id].n > 0) throw fail('You have that card already. The forge only makes cards you’re missing.', 409);
+    if (s.gems < price) throw fail(`Forging a ${c.name} takes ${price} gems. You have ${s.gems}.`, 402);
+    s.gems -= price; s.own[id] = { n: 1, f: 0, t: Date.now() }; storeSave(s);
+    return { id, gems: s.gems };
+  },
+  async buy(item) {
+    const s = G.save, P = POWERUP[item], pw = localPower(s);
+    if (pw.used[item].n >= P.limit) throw fail(`That’s all the ${P.name} you can have ${P.per === 'week' ? 'this week' : 'today'}.`, 429);
+    if (s.gems < P.gems) throw fail(`${P.name} is ${P.gems} gems. You have ${s.gems}.`, 402);
+    s.gems -= P.gems; (s.power[item] = s.power[item] || []).push(Date.now()); storeSave(s);
+    return { grant: { id: 'local', item, game: item.slice(0, 2) }, gems: s.gems, power: localPower(s) };
+  },
+  async trades() {
+    const s = G.save, list = s.trades.slice(-12).reverse();
+    return { me: 'you', ready: true, local: true, today: 0, rules: TRADE, expires: TRADE.days * DAY_MS, incoming: [], outgoing: list.filter(t => t.status === 'open'), past: list.filter(t => t.status !== 'open') };
+  },
+  async spares(name) {
+    if (name.trim().toLowerCase() !== 'pythia') throw fail('On this test page the only other player is Pythia. Type her name.', 404);
+    const own = pythiaOwn(G.save);
+    return { name: 'pythia', ready: true, spares: Object.entries(own).map(([id, o]) => ({ id, ...spareOf(o.n, o.f) })).filter(x => x.plain + x.foil > 0) };
+  },
+  async offer(to, give, get) {
+    const s = G.save, them = pythiaOwn(s), has = (own, list) => { const t = {}; for (const c of list) { const k = c.id + (c.foil ? '*' : ''); t[k] = (t[k] || 0) + 1; }
+      return Object.entries(t).every(([k, n]) => { const id = k.replace('*', ''), o = own[id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); return n <= (k.endsWith('*') ? sp.foil : sp.plain); }); };
+    if (!tradeFair(tradeValue(give), tradeValue(get))) throw fail('That trade is too one-sided. Make the two sides closer in value.');
+    if (!has(s.own, give)) throw fail('You can only trade spares: one of every card stays in your Library.', 409);
+    if (!has(them, get)) throw fail('pythia doesn’t have those spares.', 409);
+    const t = { id: 'l' + Date.now(), from: 'you', to: 'pythia', give, get, status: 'open', at: Date.now() };
+    s.trades.push(t); storeSave(s);
+    // she thinks about it for a moment, then takes any fair trade
+    setTimeout(() => {
+      if (t.status !== 'open') return;
+      const move = (from, to, list) => { for (const c of list) { const o = from[c.id]; o.n--; if (c.foil) o.f--; const q = to[c.id] || (to[c.id] = { n: 0, f: 0, t: Date.now() }); q.n++; if (c.foil) q.f++; } };
+      move(s.own, them, give); move(them, s.own, get); t.status = 'done'; t.done = Date.now(); storeSave(s);
+      if (typeof tradeSettled === 'function') tradeSettled(t);
+    }, 1800);
+    return this.trades();
+  },
+  async accept() { throw fail('That offer isn’t open any more.', 409); },
+  async decline() { throw fail('That offer isn’t open any more.', 409); },
+  async cancel(id) { const t = G.save.trades.find(x => x.id === id && x.status === 'open'); if (!t) throw fail('That offer isn’t open any more.', 409); t.status = 'cancelled'; storeSave(G.save); return this.trades(); },
   async open(set) {
     const s = G.save;
     if (s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
@@ -2045,6 +2264,15 @@ const ServerBank = {
   },
   async open(set) { return this.call('POST', `/open?game=${CFG.game}`, { set }); },
   async reroll(i) { return this.shape(await this.call('POST', `/reroll?game=${CFG.game}`, { i })); },
+  async sell(cards) { return this.call('POST', `/sell?game=${CFG.game}`, { cards }); },
+  async forge(id) { return this.call('POST', `/forge?game=${CFG.game}`, { id }); },
+  async buy(item) { return this.call('POST', `/buy?game=${CFG.game}`, { item }); },
+  async trades() { return this.call('GET', `/trades?game=${CFG.game}`); },
+  async spares(name) { return this.call('GET', `/trades/spares?game=${CFG.game}&name=${encodeURIComponent(name.trim().toLowerCase())}`); },
+  async offer(to, give, get) { return this.call('POST', `/trades/offer?game=${CFG.game}`, { to, give, get }); },
+  async accept(id) { return this.call('POST', `/trades/accept?game=${CFG.game}`, { id }); },
+  async decline(id) { return this.call('POST', `/trades/decline?game=${CFG.game}`, { id }); },
+  async cancel(id) { return this.call('POST', `/trades/cancel?game=${CFG.game}`, { id }); },
 };
 const Bank = CFG.api ? ServerBank : LocalBank;
 function ownedCount(own = G.own, set = null) { return (set ? setCards(set) : CARDS).filter(c => own[c.id]).length; }
@@ -2788,6 +3016,38 @@ const SFX = {
     }
   },
   dup() { if (live()) pluck(now() + .05, NOTE(60), .06, .3); },
+  /* ---- the shop and trades (step 4): every action has its own sound ---- */
+  arm() { if (!live()) return; const t = now(); tone(t, 'square', 880, .035, .035, 880); tone(t + .05, 'square', 1175, .05, .035, 1175); },   // "tap again to confirm"
+  no() { if (!live()) return; const t = now(); tone(t, 'square', 190, .09, .05, 150); tone(t + .1, 'square', 150, .14, .05, 110); },       // refused: a soft low buzz
+  pick(on) { if (live()) tone(now(), 'triangle', on ? 990 : 660, .07, .07, on ? 1320 : 495); },                                              // a card picked for a trade, or put back
+  gem(i = 0) {                                    // one gem: a bright glassy ping, a step higher each time
+    if (!live()) return; const t = now() + i * .055, f = NOTE(84 + [0, 2, 4, 7, 9, 12, 14, 16][i % 8]);
+    tone(t, 'sine', f, .25, .07, f); tone(t, 'sine', f * 2.01, .12, .025, f * 2.01); hiss(t, .04, .04, 'highpass', 7000, 9000);
+  },
+  sell(n = 1) {                                   // cards into the brazier: a whoosh, a crackle of flame, then the gems
+    if (!live()) return; const t = now(), k = Math.min(8, Math.max(1, n));
+    hiss(t, .3, .18, 'bandpass', 600, 2200, .8);
+    for (let i = 0; i < 6; i++) hiss(t + .08 + i * .045 + Math.random() * .03, .05, .12, 'bandpass', 1500 + Math.random() * 2500, 900, 2);
+    tone(t + .05, 'sine', 110, .3, .18, 70);
+    for (let i = 0; i < k; i++) SFX.gem(i + 4);
+  },
+  forge() {                                       // three blows on the anvil, then the new card shimmers
+    if (!live()) return; const t = now();
+    [0, .26, .52].forEach((d, i) => { const f = 330 - i * 20; [[1, .14], [2.4, .06], [3.9, .04], [5.6, .025]].forEach(([m, v]) => tone(t + d, 'square', f * m, .32 / Math.sqrt(m), v, f * m * .99, .001)); hiss(t + d, .07, .2, 'highpass', 2500, 6000); tone(t + d, 'sine', 90, .12, .2, 50); });
+    [72, 76, 79, 84].forEach((n, i) => bell(t + .85 + i * .07, NOTE(n), .06, 1.2));
+  },
+  buy() {                                         // a power-up: a rising chime and a puff of light
+    if (!live()) return; const t = now();
+    [64, 68, 71, 76, 80].forEach((n, i) => pluck(t + i * .05, NOTE(n), .11, .8)); bell(t + .26, NOTE(88), .07, 1.6);
+    hiss(t, .35, .12, 'bandpass', 800, 5000, .8);
+  },
+  sent() { if (!live()) return; const t = now(); SFX.slide(); bell(t + .25, NOTE(79), .06, 1); },                     // an offer goes out
+  traded() {                                      // a trade goes through: two plucks pass each other, then a chord
+    if (!live()) return; const t = now();
+    [[67, 74], [74, 67], [71, 79]].forEach(([a, b2], i) => { pluck(t + i * .09, NOTE(a), .11, .7); pluck(t + i * .09 + .03, NOTE(b2), .09, .7); });
+    [67, 71, 74, 79].forEach(n => bell(t + .32, NOTE(n), .045, 1.6)); hiss(t, .3, .08, 'highpass', 5000, 9000);
+  },
+  declined() { if (!live()) return; const t = now(); pluck(t, NOTE(64), .09, .5); pluck(t + .1, NOTE(60), .09, .7); },
   drop() { if (!live()) return; const t = now(); hiss(t, .3, .14, 'bandpass', 2400, 600, .8); tone(t + .26, 'sine', 140, .12, .25, 60); },
 };
 /* ============================== MOTION ====================================
@@ -3387,6 +3647,380 @@ async function swapBounty(i, btn) {
   try { applyState(await Bank.reroll(i)); SFX.tap(); achRender(); }
   catch (e) { note(e.message); btn.disabled = false; }
 }
+/* ============================== THE SHOP ==================================
+   Gems come from selling spare cards. They buy power-ups for either game, and forge cards you're missing. Every action
+   that spends asks once more first ("tap again"), and every action has its own sound and a little movement: a sold card
+   flies into the gem counter, the forge rings three times and shows you the new card, a power-up glows when it's bought.
+   The numbers live in shared/cards_data.js (SELL, FORGE, POWERUPS); the bank (server) checks every one of them.
+   ========================================================================== */
+const SHOP = { tab: 'power', game: null, armed: null, armT: 0, busy: false };
+
+/* ---- the power-ups' pictures: 12x12 pixel art, drawn 4x ---- */
+const PU_PAL = { k: '#140d0b', c: '#c9a46b', R: '#d9493b', O: '#e9a030', T: '#57c2b0', w: '#fff6d8', B: '#8a5a34', b: '#b07a48', Y: '#ebc152', y: '#8f6c1c',
+  W: '#c9904a', d: '#6b4a22', F: '#e86a2b', S: '#85735d', P: '#f0e4cc', p: '#b9a78b', M: '#f0ecd8', m: '#b9b0a0', G: '#5b9bd5' };
+const PU_ART = {
+  potion: ['............', '.cc..cc..cc.', '.kk..kk..kk.', '.kk..kk..kk.', 'kRRkkOOkkTTk', 'kwRkkwOkkwTk', 'kRRkkOOkkTTk', 'kRRkkOOkkTTk', 'kRRkkOOkkTTk', '.kk..kk..kk.', '............', '............'],
+  purse:  ['....kkkk....', '...kYYYYk...', '....kkkk....', '...kBBBBk...', '..kBbBBBBk..', '.kBbBBBBBBk.', '.kBBYYYYBBk.', '.kBBYyyYBBk.', '.kBBYYYYBBk.', '.kBBBBBBBBk.', '..kkkkkkkk..', '............'],
+  crate:  ['............', '.kkkkkkkkkk.', '.kWWWWWWWWk.', '.kdkkkkkkdk.', '.kWkWWWWkWk.', '.kWWkWWkWWk.', '.kWWWkkWWWk.', '.kWWkWWkWWk.', '.kWkWWWWkWk.', '.kdkkkkkkdk.', '.kkkkkkkkkk.', '............'],
+  flame:  ['.....F......', '....FF......', '....FYF.....', '...FYYF..F..', '..FYYwYF.F..', '..FYwwYFFF..', '.FYYwwwYYF..', '.FYwwwwwYF..', '.FYYwwwYYF..', '..FYYYYYF...', '..kkkkkkkk..', '.kSSSSSSSSk.'],
+  titan:  ['............', '............', '.k...k...k..', 'kYk.kYk.kYk.', 'kYYkYYYkYYk.', 'kYYYYYYYYYk.', 'kYRYYGYYRYk.', 'kYYYYYYYYYk.', 'kkkkkkkkkkk.', 'kyyyyyyyyyk.', 'kkkkkkkkkkk.', '............'],
+  bolt:   ['......kkkk..', '.....kYYk...', '....kYYk....', '...kYYk.....', '..kYYYkkk...', '..kYYYYYYk..', '...kkkYYk...', '.....kYYk...', '....kYYk....', '...kYYk.....', '...kYk......', '...kk.......'],
+  scroll: ['............', '.kkkkkkkkk..', 'kPPPPPPPPPk.', '.kPPPPPPPk..', '.kPppppPPk..', '.kPPPPPPPk..', '.kPpppPPPk..', '.kPPPPPPPk..', '.kPpppppPk..', '.kPPPPPPPk..', 'kPPPPPPPPPk.', '.kkkkkkkkk..'],
+  moon:   ['....kkkk....', '..kkMMMk....', '.kMMMMk.....', '.kMMMk......', 'kMMMMk...k..', 'kMmMMk..kYk.', 'kMMMMk...k..', 'kMMMMMk.....', '.kMMmMMk..kk', '.kMMMMMMkkMk', '..kkMMMMMMk.', '....kkkkkk..'],
+  sun:    ['.....OO.....', '.O...OO...O.', '..O......O..', '....kkkk....', '...kYYYYk...', 'OO.kYwwYk.OO', 'OO.kYwYYk.OO', '...kYYYYk...', '....kkkk....', '..O......O..', '.O...OO...O.', '.....OO.....'],
+};
+function puIcon(name) {
+  const c = mkCanvas(56, 56), x = c.getContext('2d'), art = PU_ART[name] || PU_ART.crate;
+  art.forEach((row, j) => [...row].forEach((ch, i) => { if (ch !== '.') { x.fillStyle = PU_PAL[ch]; x.fillRect(4 + i * 4, 4 + j * 4, 4, 4); } }));
+  return c;
+}
+
+const gemSvg = () => document.querySelector('#gems .gem').outerHTML;
+const gemTag = n => `<span class="gemtag">${Number(n).toLocaleString('en-US')}${gemSvg()}</span>`;
+const fmtLeft = ms => { const h = Math.floor(ms / 3600000); return h >= 24 ? `${Math.ceil(ms / 86400000)} days` : h ? `${h}h` : `${Math.max(1, Math.ceil(ms / 60000))} min`; };
+
+// "Tap again": the first tap on something that spends arms it; a second tap within a few seconds does it.
+function armed(key) {
+  if (SHOP.armed === key) { SHOP.armed = null; clearTimeout(SHOP.armT); return true; }
+  SHOP.armed = key; clearTimeout(SHOP.armT); SFX.arm();
+  SHOP.armT = setTimeout(() => { SHOP.armed = null; if (G.tab === 'shop') shopRender(); }, 3800);
+  return false;
+}
+function refuse(text) { SFX.no(); note(text, 3600); }
+
+// what of the library could be sold: a tile for plain spares and one for foil spares, per card
+function spareTiles(set) {
+  const out = [];
+  for (const c of setCards(set)) {
+    const o = G.own[c.id]; if (!o) continue;
+    const sp = spareOf(o.n, o.f);
+    if (sp.plain) out.push({ id: c.id, foil: false, n: sp.plain, gems: SELL[c.r] });
+    if (sp.foil) out.push({ id: c.id, foil: true, n: sp.foil, gems: SELL[c.r] * FOIL_SELL });
+  }
+  return out;
+}
+
+function shopRender() {
+  const box = $('shopBody'), gems = G.gems;
+  const tiles = CFG.sets.flatMap(spareTiles), nSpare = tiles.reduce((n, t) => n + t.n, 0);
+  const seg = [['power', 'Power-ups'], ['sell', `Sell spares${nSpare ? ` <i>${nSpare}</i>` : ''}`], ['forge', 'Forge']]
+    .map(([k, t]) => `<button type="button" data-shop="${k}" aria-pressed="${SHOP.tab === k}">${t}</button>`).join('');
+  const head = `<div class="ach-head"><div><h2>Shop</h2><p>You have ${gemTag(gems)} · gems come from selling spare cards</p></div></div><div class="seg" role="group" aria-label="Shop">${seg}</div>`;
+  if (G.guest) { box.innerHTML = head + `<div class="guest"><h3>Log in to use the shop</h3><p>Sell spare cards for gems, then spend them on power-ups in both games, or forge cards you’re missing. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account.</p></div>`; return; }
+  box.innerHTML = head + (SHOP.tab === 'sell' ? sellHtml(tiles, nSpare) : SHOP.tab === 'forge' ? forgeHtml() : powerHtml());
+  if (SHOP.tab === 'power') for (const el of box.querySelectorAll('[data-icon]')) el.replaceWith(Object.assign(puIcon(el.dataset.icon), { className: '' }));
+  for (const el of box.querySelectorAll('[data-card]')) {
+    const id = el.dataset.card, cv = el.dataset.miss ? cardMissing(id) : cardFront(id, el.dataset.foil === '1');
+    el.replaceWith(copyCv(cv));
+  }
+}
+
+/* ---- power-ups ---- */
+function powerHtml() {
+  const game = SHOP.game || CFG.game || 'oh', P = G.power || { used: {}, waiting: {} }, info = GAME_INFO[game];
+  const sw = `<div class="ach-switch" role="group" aria-label="Which game">${['oh', 'bc'].map(g => `<button type="button" data-pgame="${g}" aria-pressed="${g === game}">${GAME_INFO[g].name}</button>`).join('')}</div>`;
+  const where = G.state && G.state.local ? 'On this test page they go nowhere: in the games they arrive the next time you play.'
+    : game === CFG.game ? `A power-up you buy here arrives in ${info.name} in a moment.` : `A power-up you buy here waits in ${info.name} and arrives the next time you play it.`;
+  const wait = (P.waiting || {})[game] || 0;
+  return sw + `<p class="lead-p">${where} Limits reset at midnight UTC, and the weekly ones on Monday.</p>`
+    + (wait ? `<p class="waiting">${wait} power-up${wait > 1 ? 's are' : ' is'} waiting in ${info.name}. ${game === CFG.game ? 'It arrives in a moment.' : 'Play it to use them.'}</p>` : '')
+    + `<div class="pugrid">${POWERUPS[game].map(p => {
+      const u = (P.used || {})[p.id] || { n: 0, reset: 0 }, left = Math.max(0, p.limit - u.n), when = p.per === 'week' ? 'this week' : 'today';
+      const lim = left ? `<b>${left} of ${p.limit}</b> left ${when}` : `None left ${when} · more in ${fmtLeft(u.reset)}`;
+      const arm = SHOP.armed === 'buy:' + p.id;
+      return `<div class="pu${left ? '' : ' used'}" data-pu="${p.id}"><i data-icon="${p.icon}"></i><h4>${esc(p.name)}</h4><p>${esc(p.text)}</p>`
+        + `<div class="row"><span class="lim">${lim}</span><button class="btn buy${arm ? ' armed' : ''}" type="button" data-buy="${p.id}"${left ? '' : ' disabled'}>`
+        + (arm ? `Buy for ${p.gems}?` : left ? `Buy · ${gemTag(p.gems)}` : 'Used') + `</button></div></div>`;
+    }).join('')}</div>`;
+}
+async function buyPowerup(id, btn) {
+  const P = POWERUP[id], u = ((G.power || {}).used || {})[id] || { n: 0 };
+  if (u.n >= P.limit) return refuse(`That’s all the ${P.name} you can have ${P.per === 'week' ? 'this week' : 'today'}.`);
+  if (G.gems < P.gems) return refuse(`${P.name} is ${P.gems} gems: you need ${P.gems - G.gems} more. Sell some spares to get gems.`);
+  if (!armed('buy:' + id)) return shopRender();
+  if (SHOP.busy) return; SHOP.busy = true; btn.disabled = true;
+  try {
+    const r = await Bank.buy(id);
+    G.power = r.power || G.power; setGems(r.gems, 'drop'); SFX.buy();
+    const here = P.game === CFG.game || id.slice(0, 2) === CFG.game, game = GAME_INFO[id.slice(0, 2)].name;
+    note(G.state && G.state.local ? `${P.name} bought (on the test page it goes nowhere).` : here ? `${P.name} bought: it arrives in ${game} in a moment.` : `${P.name} bought: it’s waiting for you in ${game}.`, 4200);
+    if (EMBED) try { parent.postMessage({ tc: 'grant', game: id.slice(0, 2) }, location.origin); } catch (e) {}
+    shopRender();
+    const card = $('shopBody').querySelector(`[data-pu="${id}"]`); if (card) { card.classList.add('bought'); burstAt(card, ['#ebc152', '#fff2b8', '#8fe0f8']); }
+  } catch (e) { refuse(e.message); shopRender(); }
+  finally { SHOP.busy = false; }
+}
+
+/* ---- selling spares ---- */
+function sellHtml(tiles, nSpare) {
+  if (!nSpare) return `<p class="empty">No spares yet. When a pack gives you a card you already have, the extra copy is a <b>spare</b>: sell it here for gems. One of every card always stays in your Library.</p>`;
+  const worth = tiles.reduce((n, t) => n + t.n * t.gems, 0), arm = SHOP.armed === 'sellall';
+  let out = `<div class="sellbar"><p>You have <b>${nSpare} spare${nSpare > 1 ? 's' : ''}</b> worth ${gemTag(worth)}. One of every card always stays in your Library.</p>`
+    + `<div class="acts"><button class="btn main${arm ? ' armed' : ''}" type="button" data-sellall>${arm ? `Sell all ${nSpare} for ${worth}?` : 'Sell all spares'}</button>${arm ? '<button class="btn" type="button" data-unarm>Keep them</button>' : ''}</div></div>`
+    + `<p class="lead-p">Each spare sells for ${RARS.map(r => `${RAR[r].name} ${SELL[r]}`).join(' · ')} gems, and a foil one for ${FOIL_SELL} times as much. Tap a card to sell one.</p>`;
+  for (const set of CFG.sets) {
+    const ts = tiles.filter(t => CARD[t.id].set === set); if (!ts.length) continue;
+    out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${ts.reduce((n, t) => n + t.n, 0)} spares</small></h3><div class="tiles">`
+      + ts.map(t => { const key = `sell:${t.id}:${t.foil ? 1 : 0}`, arm = SHOP.armed === key;
+        return `<button class="tile${arm ? ' armed' : ''}" type="button" data-sell="${t.id}" data-foil="${t.foil ? 1 : 0}" aria-label="${esc(CARD[t.id].name)}${t.foil ? ', foil' : ''}: ${t.n} spare${t.n > 1 ? 's' : ''}, ${t.gems} gems each">`
+          + `<i data-card="${t.id}" data-foil="${t.foil ? 1 : 0}"></i><span class="n">×${t.n}</span>${t.foil ? '<span class="f">Foil</span>' : ''}`
+          + `<small>+${gemTag(t.gems)} each</small><span class="ask">Sell one for <b>${t.gems} gems</b>?<br>Tap again</span></button>`; }).join('') + '</div>';
+  }
+  return out;
+}
+async function sellSome(list, els) {
+  if (SHOP.busy) return; SHOP.busy = true;
+  try {
+    const r = await Bank.sell(list);
+    for (const [id, [n, f]] of Object.entries(r.own || {})) { if (n > 0) G.own[id] = Object.assign(G.own[id] || {}, { n, f }); else delete G.own[id]; }
+    els.forEach((el, i) => setTimeout(() => flyToGems(el), i * 70));
+    SFX.sell(r.sold);
+    setTimeout(() => { setGems(r.gems, 'bump'); plusAt($('gems'), `+${r.got}`); shopRender(); }, Math.min(900, 380 + els.length * 70));
+    note(`Sold ${r.sold} spare${r.sold > 1 ? 's' : ''} for ${r.got} gems.`);
+    $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  } catch (e) { refuse(e.message); refresh(); }
+  finally { SHOP.busy = false; }
+}
+function sellOne(btn) {
+  const id = btn.dataset.sell, foil = btn.dataset.foil === '1', key = `sell:${id}:${foil ? 1 : 0}`;
+  if (!armed(key)) return shopRender();
+  sellSome([{ id, plain: foil ? 0 : 1, foil: foil ? 1 : 0 }], [btn.querySelector('canvas')]);
+}
+function sellAll() {
+  if (!armed('sellall')) return shopRender();
+  const tiles = CFG.sets.flatMap(spareTiles), list = {};
+  for (const t of tiles) { const x = list[t.id] || (list[t.id] = { id: t.id, plain: 0, foil: 0 }); if (t.foil) x.foil += t.n; else x.plain += t.n; }
+  sellSome(Object.values(list), [...$('shopBody').querySelectorAll('.tile canvas')].slice(0, 14));
+}
+
+/* ---- the forge ---- */
+function forgeHtml() {
+  let out = `<p class="lead-p">Make a card you’re missing. It goes straight into your Library. Forging costs ${RARS.map(r => `${RAR[r].name} ${FORGE[r]}`).join(' · ')} gems.</p>`, any = false;
+  for (const set of CFG.sets) {
+    const miss = setCards(set).filter(c => !G.own[c.id]); if (!miss.length) continue; any = true;
+    out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${miss.length} missing</small></h3><div class="tiles">`
+      + miss.map(c => { const price = FORGE[c.r], key = 'forge:' + c.id, arm = SHOP.armed === key;
+        return `<button class="tile${arm ? ' armed' : ''}${G.gems < price ? ' poor' : ''}" type="button" data-forge="${c.id}" aria-label="Forge card ${c.no}, ${RAR[c.r].name}, for ${price} gems">`
+          + `<i data-card="${c.id}" data-miss="1"></i><small>${gemTag(price)}</small><span class="ask">Forge this ${RAR[c.r].name} for <b>${price} gems</b>?<br>Tap again</span></button>`; }).join('') + '</div>';
+  }
+  return any ? out : out + `<p class="empty"><b>You have every card.</b> There’s nothing to forge.</p>`;
+}
+async function forgeOne(btn) {
+  const id = btn.dataset.forge, c = CARD[id], price = FORGE[c.r];
+  if (G.gems < price) return refuse(`Forging this ${RAR[c.r].name} takes ${price} gems: you need ${price - G.gems} more.`);
+  if (!armed('forge:' + id)) return shopRender();
+  if (SHOP.busy) return; SHOP.busy = true;
+  try {
+    const r = await Bank.forge(id);
+    G.own[id] = { n: 1, f: 0, t: Date.now() }; setGems(r.gems, 'drop'); SFX.forge();
+    btn.classList.add('gone'); burstAt(btn, ['#ff8a2b', '#ffd463', '#fff6d8']);
+    $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+    setTimeout(() => { shopRender(); inspectOpen(id, false); SFX.reveal(c.r); note(`Forged: ${c.name}. It’s in your Library now.`); }, 900);
+  } catch (e) { refuse(e.message); refresh(); }
+  finally { setTimeout(() => { SHOP.busy = false; }, 900); }
+}
+
+/* ---- the little movements ---- */
+function flyToGems(cv) {
+  if (!cv || REDUCED) return;
+  const a = cv.getBoundingClientRect(), b = $('gems').getBoundingClientRect(), f = copyCv(cv);
+  f.className = 'fly'; Object.assign(f.style, { left: a.left + 'px', top: a.top + 'px', width: a.width + 'px', height: a.height + 'px' });
+  document.body.appendChild(f);
+  const dx = b.left + b.width / 2 - (a.left + a.width / 2), dy = b.top + b.height / 2 - (a.top + a.height / 2);
+  f.animate([{ transform: 'translate(0,0) scale(1) rotate(0)', opacity: 1 }, { transform: `translate(${dx * .4}px,${dy * .4 - 40}px) scale(.6) rotate(-8deg)`, opacity: 1, offset: .45 },
+    { transform: `translate(${dx}px,${dy}px) scale(.12) rotate(10deg)`, opacity: .2 }], { duration: 560, easing: 'cubic-bezier(.5,0,.6,1)' }).onfinish = () => f.remove();
+}
+function plusAt(el, text) {
+  if (REDUCED) return;
+  const r = el.getBoundingClientRect(), p = document.createElement('div');
+  p.className = 'plus'; p.textContent = text; Object.assign(p.style, { left: r.left + r.width / 2 - 14 + 'px', top: r.bottom + 4 + 'px' });
+  document.body.appendChild(p);
+  p.animate([{ transform: 'translateY(0)', opacity: 1 }, { transform: 'translateY(18px)', opacity: 0 }], { duration: 1100, easing: 'ease-out' }).onfinish = () => p.remove();
+}
+// a puff of pixel sparks around an element (the page's particle canvas sits under the sheets, so these are little divs)
+function burstAt(el, cols) {
+  if (REDUCED) return;
+  const r = el.getBoundingClientRect(), n = LITE ? 8 : 16;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'), a = Math.random() * Math.PI * 2, v = 30 + Math.random() * 60;
+    Object.assign(d.style, { position: 'fixed', zIndex: 96, pointerEvents: 'none', width: '6px', height: '6px', background: cols[i % cols.length],
+      left: r.left + r.width / 2 + 'px', top: r.top + r.height / 2 + 'px' });
+    document.body.appendChild(d);
+    d.animate([{ transform: 'translate(0,0)', opacity: 1 }, { transform: `translate(${Math.cos(a) * v}px,${Math.sin(a) * v - 10}px)`, opacity: 0 }], { duration: 500 + Math.random() * 300, easing: 'ease-out' }).onfinish = () => d.remove();
+  }
+}
+
+function shopClick(e) {
+  const t = e.target;
+  const tab = t.closest('[data-shop]'); if (tab) { SHOP.tab = tab.dataset.shop; SHOP.armed = null; SFX.tap(); shopRender(); return; }
+  const g = t.closest('[data-pgame]'); if (g) { SHOP.game = g.dataset.pgame; SHOP.armed = null; SFX.tap(); shopRender(); return; }
+  const b = t.closest('[data-buy]'); if (b) return buyPowerup(b.dataset.buy, b);
+  if (t.closest('[data-sellall]')) return sellAll();
+  if (t.closest('[data-unarm]')) { SHOP.armed = null; SFX.tap(); return shopRender(); }
+  const s = t.closest('[data-sell]'); if (s) return sellOne(s);
+  const f = t.closest('[data-forge]'); if (f) return forgeOne(f);
+}
+/* ============================== TRADES ====================================
+   Swap spare cards with another player, card for card: no coins or gems change hands. Find a player by their account
+   name, pick up to five of your spares and up to five of theirs, and send the offer; the meter says whether the two sides
+   are close enough in value (tradeFair). Offers for you can be accepted (tap twice) or declined. The bank checks every
+   rule again and swaps the cards in one go, so a trade either happens whole or not at all.
+   On the test page the only other player is Pythia, who takes any fair offer after a moment.
+   ========================================================================== */
+const TR = { data: null, loading: false, compose: false, name: '', them: null, give: [], get: [], busy: false, armed: null, armT: 0 };
+
+async function tradesLoad() {
+  if (G.guest) { tradesRender(); return; }
+  TR.loading = true; if (!TR.data) tradesRender();
+  try { TR.data = await Bank.trades(); } catch (e) { note(e.message); }
+  TR.loading = false;
+  if (G.state) G.state.trades = TR.data ? TR.data.incoming.length : 0;
+  $('tradeDot').hidden = !(TR.data && TR.data.incoming.length);
+  if (G.tab === 'trades') tradesRender();
+}
+// a small card: one canvas, foil marked; data-look opens it up close
+function mini(c, extra = '') {
+  return `<button class="mini" type="button" data-look="${c.id}" data-foil="${c.foil ? 1 : 0}" ${extra} aria-label="${esc(CARD[c.id].name)}${c.foil ? ', foil' : ''}"><i data-card="${c.id}" data-foil="${c.foil ? 1 : 0}"></i>${c.foil ? '<span class="f">Foil</span>' : ''}</button>`;
+}
+const hoursLeft = (at, ms) => fmtLeft(Math.max(0, at + ms - Date.now()));
+
+function tradesRender() {
+  const box = $('tradeBody'), d = TR.data;
+  const head = (p = '') => `<div class="ach-head"><div><h2>Trades</h2><p>${p || 'Swap spare cards with other players, card for card.'}</p></div>`
+    + (d && d.ready && !TR.compose ? '<button class="btn main" type="button" data-tr="new">New trade</button>' : '') + '</div>';
+  if (G.guest) { box.innerHTML = head() + `<div class="guest"><h3>Log in to trade</h3><p>Trade your spare cards with other Inspirapixel players, from either game. Log in to ${esc(CFG.gameName || 'the game')} with your account.</p></div>`; return; }
+  if (!d) { box.innerHTML = head(TR.loading ? 'Loading…' : 'Couldn’t load your trades.'); return; }
+  if (!d.ready) {
+    const R = d.rules || TRADE, bar = (k, have, need) => `<div><span>${k}</span><s><i style="width:${Math.min(100, have / need * 100)}%"></i></s><em>${Math.min(have, need)} / ${need}</em></div>`;
+    box.innerHTML = head() + `<div class="guest"><h3>Trading opens soon</h3><p>${esc(d.why)}</p><div class="progress">${bar('Packs opened', d.packs, R.minPacks)}${bar('Coins from playing', d.earned, R.minEarned)}</div></div>`;
+    return mountCards(box);
+  }
+  const R = d.rules || TRADE;
+  let out = head(`Swap spare cards with other players, card for card. Up to ${R.max} cards a side, ${R.perDay} trades a day (${d.today} today). Offers last ${R.days} days.`);
+  if (d.local) out += `<p class="waiting">This is the test page: the only other player here is <b>Pythia</b>. She takes any fair offer.</p>`;
+  if (TR.compose) out += composeHtml();
+  const myHas = c => { const o = G.own[c.id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); return c.foil ? sp.foil > 0 : sp.plain > 0; };
+  out += `<h3 class="sec-h">Offers for you<small>${d.incoming.length || 'none right now'}</small></h3>`
+    + d.incoming.map(t => { const can = t.get.every(myHas), arm = TR.armed === 'accept:' + t.id;
+      return `<div class="offer in"><div class="who"><span>From <b>${esc(t.from)}</b></span><span>${hoursLeft(t.at, d.expires)} left</span></div>`
+        + `<div class="sides"><div class="side"><h5>You get</h5><div class="minis">${t.give.map(c => mini(c)).join('')}</div></div><div class="swapmark">for</div>`
+        + `<div class="side"><h5>You give</h5><div class="minis">${t.get.map(c => mini(c)).join('')}</div></div></div>`
+        + `<div class="acts"><button class="btn main${arm ? ' armed' : ''}" type="button" data-tr="accept" data-id="${t.id}"${can ? '' : ' disabled'}>${arm ? 'Tap again to trade' : can ? 'Accept' : 'You don’t have those spares'}</button>`
+        + `<button class="btn" type="button" data-tr="decline" data-id="${t.id}">Decline</button></div></div>`; }).join('');
+  out += `<h3 class="sec-h">Your offers<small>${d.outgoing.length || 'none waiting'}</small></h3>`
+    + d.outgoing.map(t => `<div class="offer"><div class="who"><span>To <b>${esc(t.to)}</b> · waiting for an answer</span><span>${hoursLeft(t.at, d.expires)} left</span></div>`
+      + `<div class="sides"><div class="side"><h5>You give</h5><div class="minis">${t.give.map(c => mini(c)).join('')}</div></div><div class="swapmark">for</div>`
+      + `<div class="side"><h5>You get</h5><div class="minis">${t.get.map(c => mini(c)).join('')}</div></div></div>`
+      + `<div class="acts"><button class="btn" type="button" data-tr="cancel" data-id="${t.id}">Cancel offer</button></div></div>`).join('');
+  if (d.past.length) {
+    const how = { done: 'Traded', declined: 'Declined', cancelled: 'Cancelled', expired: 'Ran out of time', failed: 'Called off (the spares were gone)' };
+    out += `<h3 class="sec-h">Lately</h3><div class="past">` + d.past.map(t => {
+      const mine = t.from === (d.me || 'you'), other = mine ? t.to : t.from, gave = mine ? t.give : t.get, got = mine ? t.get : t.give;
+      return `<div><b>${how[t.status] || t.status}</b> with ${esc(other)}: ${gave.map(c => esc(CARD[c.id].name)).join(', ')} for ${got.map(c => esc(CARD[c.id].name)).join(', ')}</div>`;
+    }).join('') + '</div>';
+  }
+  box.innerHTML = out;
+  mountCards(box);
+  const inp = $('trName'); if (inp && TR.focus) { TR.focus = false; inp.focus(); }
+}
+function mountCards(box) { for (const el of box.querySelectorAll('[data-card]')) el.replaceWith(copyCv(el.dataset.miss ? cardMissing(el.dataset.card) : cardFront(el.dataset.card, el.dataset.foil === '1'))); }
+
+/* ---- making an offer ---- */
+function composeHtml() {
+  let out = `<div class="compose"><h3 class="sec-h">New trade</h3><form class="find" data-find><input id="trName" placeholder="Player’s name" value="${esc(TR.name)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-label="Player’s name">`
+    + `<button class="btn" type="submit">Find</button><button class="btn" type="button" data-tr="close">Cancel</button></form>`;
+  const T = TR.them;
+  if (T) {
+    const vg = tradeValue(TR.give), vt = tradeValue(TR.get), fair = tradeFair(vg, vt), both = TR.give.length && TR.get.length;
+    const total = Math.max(1, vg + vt);
+    out += `<div class="sides"><div class="side"><h5>You give (${TR.give.length}/${TRADE.max}) · worth ${vg}</h5><div class="picked" data-empty="Pick from your spares below">${TR.give.map((c, i) => mini(c, `data-unpick="give:${i}"`)).join('')}</div></div>`
+      + `<div class="swapmark">for</div><div class="side"><h5>You get (${TR.get.length}/${TRADE.max}) · worth ${vt}</h5><div class="picked" data-empty="Pick from ${esc(T.name)}’s spares below">${TR.get.map((c, i) => mini(c, `data-unpick="get:${i}"`)).join('')}</div></div></div>`
+      + `<div class="meter${both && !fair ? ' bad' : ''}"><em>Yours ${vg}</em><span class="bar2"><i style="left:0;width:${vg / total * 100}%"></i></span><em>Theirs ${vt}</em></div>`
+      + `<p class="lead-p" style="margin:0">${!both ? 'Pick at least one card on each side. Values are what the cards sell for, in gems.' : fair ? 'That’s a fair trade.' : 'Too one-sided: neither side can be worth more than about twice the other.'}</p>`
+      + `<div><button class="btn main" type="button" data-tr="send"${both && fair ? '' : ' disabled'}>Send offer to ${esc(T.name)}</button></div>`
+      + `<h3 class="sec-h">Your spares<small>tap to add</small></h3><div class="pick">${pickHtml(mySpares(), TR.give, 'give')}</div>`
+      + `<h3 class="sec-h">${esc(T.name)}’s spares<small>tap to add</small></h3><div class="pick">${T.spares.length ? pickHtml(T.spares, TR.get, 'get') : `<p class="lead-p">${esc(T.name)} has no spares right now.</p>`}</div>`;
+  }
+  return out + '</div>';
+}
+function mySpares() {
+  const out = [];
+  for (const c of CARDS) { const o = G.own[c.id]; if (o) { const sp = spareOf(o.n, o.f); if (sp.plain + sp.foil) out.push({ id: c.id, ...sp }); } }
+  return out;
+}
+// every spare as a card to pick; the badge says how many more of it can still go in
+function pickHtml(list, chosen, side) {
+  return list.flatMap(s => [[s, false, s.plain], [s, true, s.foil]].filter(x => x[2] > 0).map(([s2, foil, n]) => {
+    const used = chosen.filter(c => c.id === s2.id && c.foil === foil).length, left = n - used;
+    return mini({ id: s2.id, foil }, `data-pick="${side}" data-id="${s2.id}" data-f="${foil ? 1 : 0}"${left ? '' : ' disabled'}`).replace('</button>', `<span class="n">${left}</span></button>`)
+      .replace('class="mini"', `class="mini${used ? ' on' : ''}"`);
+  })).join('');
+}
+async function tradeFind(name) {
+  name = String(name || '').trim(); TR.name = name;
+  if (!name) return refuse('Type the name of the player you want to trade with.');
+  try { const r = await Bank.spares(name); TR.them = r; TR.give = []; TR.get = []; SFX.tap(); if (!r.ready) note(`${r.name} can’t trade yet: they need ${TRADE.minPacks} packs opened and ${TRADE.minEarned} coins earned by playing.`, 4500); }
+  catch (e) { refuse(e.message); }
+  tradesRender();
+}
+function tradePick(side, id, foil) {
+  const list = side === 'give' ? TR.give : TR.get;
+  if (list.length >= TRADE.max) return refuse(`Up to ${TRADE.max} cards a side.`);
+  list.push({ id, foil }); SFX.pick(true); tradesRender();
+}
+function tradeUnpick(side, i) { (side === 'give' ? TR.give : TR.get).splice(i, 1); SFX.pick(false); tradesRender(); }
+async function tradeSend() {
+  if (TR.busy) return; TR.busy = true;
+  try {
+    TR.data = await Bank.offer(TR.them.name, TR.give, TR.get);
+    SFX.sent(); note(`Offer sent to ${TR.them.name}. It waits for their answer for ${TRADE.days} days.`, 4200);
+    TR.compose = false; TR.them = null; TR.give = []; TR.get = [];
+  } catch (e) { refuse(e.message); }
+  TR.busy = false; tradesRender();
+}
+async function tradeAct(act, id) {
+  if (act === 'accept') {
+    if (TR.armed !== 'accept:' + id) { TR.armed = 'accept:' + id; SFX.arm(); clearTimeout(TR.armT); TR.armT = setTimeout(() => { TR.armed = null; if (G.tab === 'trades') tradesRender(); }, 3800); return tradesRender(); }
+    TR.armed = null;
+  }
+  if (TR.busy) return; TR.busy = true;
+  try {
+    const r = await Bank[act](id);
+    TR.data = r;
+    if (act === 'accept') {
+      for (const [cid, [n, f]] of Object.entries(r.own || {})) { if (n > 0) G.own[cid] = Object.assign(G.own[cid] || {}, { n, f }); else delete G.own[cid]; }
+      SFX.traded(); note(`Traded! You got ${r.got.map(c => CARD[c.id].name).join(', ')}.`, 4200);
+      $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+    } else if (act === 'decline') { SFX.declined(); note('Offer declined.'); }
+    else { SFX.declined(); note('Offer cancelled.'); }
+  } catch (e) { refuse(e.message); await tradesLoad(); }
+  TR.busy = false;
+  if (G.state) G.state.trades = TR.data ? TR.data.incoming.length : 0;
+  $('tradeDot').hidden = !(TR.data && TR.data.incoming.length);
+  tradesRender();
+}
+// the test page's pretend player answered (LocalBank)
+function tradeSettled(t) {
+  SFX.traded(); note(`Pythia took your offer: you got ${t.get.map(c => CARD[c.id].name).join(', ')}.`, 4200);
+  $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  if (G.tab === 'trades') tradesLoad(); else if (G.tab === 'shop') shopRender(); else if (G.tab === 'library') libraryRender();
+}
+
+function tradeClick(e) {
+  const t = e.target;
+  const b = t.closest('[data-tr]');
+  if (b) {
+    const a = b.dataset.tr;
+    if (a === 'new') { TR.compose = true; TR.focus = true; SFX.tap(); return tradesRender(); }
+    if (a === 'close') { TR.compose = false; TR.them = null; TR.give = []; TR.get = []; SFX.tap(); return tradesRender(); }
+    if (a === 'send') return tradeSend();
+    return tradeAct(a, b.dataset.id);
+  }
+  const p = t.closest('[data-pick]'); if (p) return tradePick(p.dataset.pick, p.dataset.id, p.dataset.f === '1');
+  const u = t.closest('[data-unpick]'); if (u) { const [side, i] = u.dataset.unpick.split(':'); return tradeUnpick(side, Number(i)); }
+  const l = t.closest('[data-look]'); if (l) return inspectOpen(l.dataset.look, l.dataset.foil === '1');
+}
+function tradeSubmit(e) { if (e.target.closest('[data-find]')) { e.preventDefault(); tradeFind($('trName').value); } }
 /* ============================== MAIN ======================================
    The page's state (G), the layout (L: where everything sits for this screen size), the tabs, input, and start-up.
    Positions in L are offsets from the middle of the screen, which is where every card and the pack are anchored.
@@ -3394,7 +4028,7 @@ async function swapBounty(i, btn) {
    many coins there are now (postMessage).
    ========================================================================== */
 const G = {
-  mode: 'boot', save: loadSave(), own: {}, coins: 0, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  mode: 'boot', save: loadSave(), own: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
   set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
@@ -3499,17 +4133,23 @@ function setCoins(n, bump) {
   if (EMBED) try { parent.postMessage({ tc: 'coins', coins: n }, location.origin); } catch (e) {}
   setButtons();
 }
+// gems: 'bump' when they go up, 'drop' when they're spent
+function setGems(n, how) {
+  G.gems = n; $('gemN').textContent = n.toLocaleString('en-US');
+  if (how) { const g = $('gems'); g.classList.remove('bump', 'drop'); void g.offsetWidth; g.classList.add(how); }
+}
 let noteT = 0;
 function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => n.classList.remove('on'), ms); }
 
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
   G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
-  setCoins(st.coins || 0);
+  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power;
   $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  $('tradeDot').hidden = !(st.trades > 0);
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
   $('achDot').hidden = !(st.caught && st.caught.length) && !owed;
-  if (G.tab === 'library') libraryRender(); else if (G.tab === 'ach') achRender();
+  if (G.tab === 'library') libraryRender(); else if (G.tab === 'ach') achRender(); else if (G.tab === 'shop') shopRender();
   setHint();
 }
 
@@ -3518,13 +4158,16 @@ function showTab(tab) {
   if (G.tab === tab) return;
   if (INS.k) inspectClose();
   G.tab = tab;
-  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-  $('library').hidden = tab !== 'library'; $('achSheet').hidden = tab !== 'ach';
+  for (const b of document.querySelectorAll('#tabs button')) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); if (b.dataset.tab === tab) try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+  $('library').hidden = tab !== 'library'; $('achSheet').hidden = tab !== 'ach'; $('shopSheet').hidden = tab !== 'shop'; $('tradeSheet').hidden = tab !== 'trades';
   if (tab === 'library') { libraryRender(); $('library').scrollTop = 0; }
   if (tab === 'ach') { achRender(); $('achSheet').scrollTop = 0; $('achDot').hidden = true; }
+  if (tab === 'shop') { SHOP.armed = null; shopRender(); $('shopSheet').scrollTop = 0; }
+  if (tab === 'trades') { TR.armed = null; tradesRender(); tradesLoad(); $('tradeSheet').scrollTop = 0; }
   if (tab === 'packs' && G.mode === 'summary') { /* the cards wait where they were */ }
   SFX.whoosh(.08, .2, 600, 1800);
   try { history.replaceState(null, '', tab === 'packs' ? location.pathname + location.search : '#' + (tab === 'ach' ? 'achievements' : tab)); } catch (e) {}
+  if (EMBED) try { parent.postMessage({ tc: 'tab', tab }, location.origin); } catch (e) {}
 }
 // back to the game (or nowhere, on the standalone page)
 function closeCards() {
@@ -3601,6 +4244,10 @@ function bindInput() {
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { sndInit(); showTab(b.dataset.tab); };
   $('bLibrary2').onclick = () => { sndInit(); showTab('library'); };
   $('coins').onclick = () => { sndInit(); showTab('ach'); };
+  $('gems').onclick = () => { sndInit(); showTab('shop'); };
+  $('shopBody').onclick = e => { sndInit(); shopClick(e); };
+  $('tradeBody').onclick = e => { sndInit(); tradeClick(e); };
+  $('tradeBody').addEventListener('submit', tradeSubmit);
   $('bBack').onclick = closeCards;
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
@@ -3615,6 +4262,7 @@ function bindInput() {
   });
   addEventListener('keydown', e => {
     sndInit();
+    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; }   // typing a player's name
     if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.tab !== 'packs') showTab('packs'); else closeCards(); return; }
     if (INS.k || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -3658,12 +4306,13 @@ function start(data) {
   const begin = () => {
     if (begun) return; begun = true; relayout(); newPack();
     const h = location.hash; if (h === '#library') showTab('library'); else if (h === '#achievements' || h === '#ach') showTab('ach');
+    else if (h === '#shop') showTab('shop'); else if (h === '#trades') showTab('trades');
   };
   Promise.race([Promise.all([fonts, loaded]), new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 }

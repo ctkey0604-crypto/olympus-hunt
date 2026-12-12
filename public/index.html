@@ -3656,7 +3656,9 @@ function newSave() {
            finishTime: 0,                                           // play time, in seconds, when Typhon first fell (the leaderboard tab for it is gone; the server still reads it)
            hero: 'boy',                                             // 'boy' or 'girl', picked in Options
            north: 0, northEnd: false,                               // the North (85_vindheim.js): how far its story has got, and Fenrir's credits seen
-           town: 'akros' };                                         // the town you were in last ('akros' or 'vindheim'): Continue takes you back there
+           town: 'akros',                                           // the town you were in last ('akros' or 'vindheim'): Continue takes you back there
+           cardGrants: [],                                          // Trading Cards power-ups this save has had (grant ids: each applies once, 94_cards.js)
+           favour: 0 };                                             // Titan's Favour: won hunts left that give double parts
 }
 // How a save's hero looks: the armor worn, and boy or girl (for heroFrames).
 const heroLook = s => ({ ...s.equip, girl: s.hero === 'girl' });
@@ -3718,6 +3720,8 @@ function sanitize(s) {
   out.north = out.cleared[TYPHON_Q] ? clamp(Math.floor(num(s.north, 0)), 0, 3) : 0;
   out.northEnd = s.northEnd === true && !!out.cleared[FENRIR_Q];
   out.town = s.town === 'vindheim' && out.north >= 3 ? 'vindheim' : 'akros';   // (saves from before this start in Akros)
+  out.cardGrants = arr(s.cardGrants).filter(x => typeof x === 'string' && /^g[0-9a-f]{18}$/.test(x)).slice(-100);   // (1.2: Trading Cards power-ups)
+  out.favour = clamp(Math.floor(num(s.favour, 0)), 0, 50);
   // (1.1's traders had a purse, saved as purse and purseAt. The market has none now, so those are left behind.)
   return out;
 }
@@ -10548,6 +10552,7 @@ function resumeVillage() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   Input.down.clear(); Input.endFrame();
   hudMode('village'); tutGoal(); netSendInfo(); inviteJoin();
+  TC.grantDue = true;                                    // Trading Cards power-ups bought meanwhile arrive now (94_cards.js)
 }
 const oracleOnline = () => !!(Store.api && navigator.onLine !== false && !G.oracleHints);
 function interactPressed() { return Input.hit('guard') || Input.hit('attack') || Input.enter; }
@@ -12977,7 +12982,7 @@ function cardsOpen(hash = '') {
 function cardsClose() {
   if (!TC.open) return;
   TC.open = false; Music.duck(!!G.paused);
-  $('cardsLayer').hidden = true; if (TC.frame) TC.frame.remove(); TC.frame = null;
+  $('cardsLayer').hidden = true; if (TC.frame) TC.frame.remove(); TC.frame = null; TC.grantDue = true;
   if (!$('scrTitle').hidden) { cardsTitle(); $('btnCards').focus({ preventScroll: true }); }
 }
 // The page says when it's done, and how many coins there are now (it's on this site: anything else is ignored).
@@ -12985,6 +12990,7 @@ addEventListener('message', ev => {
   if (ev.origin !== location.origin || !TC.frame || ev.source !== TC.frame.contentWindow) return;
   const d = ev.data || {};
   if (d.tc === 'close') cardsClose();
+  else if (d.tc === 'grant' && d.game === 'oh') TC.grantDue = true;           // a power-up was bought: it arrives once the page closes
   else if (d.tc === 'coins' && typeof d.coins === 'number') { TC.peek = Object.assign(TC.peek || {}, { coins: d.coins, gift: 0 }); cardsBanner(); }
 });
 $('btnCards').onclick = () => cardsOpen();
@@ -13031,6 +13037,60 @@ setInterval(() => {                                               // a hunt star
 }, 250);
 $('coinToast').onclick = () => { clearTimeout(TC.toastT); TC.toasts = []; TC.toastOn = false; $('coinToast').classList.remove('on'); $('coinToast').hidden = true; cardsOpen('#achievements'); };
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-cards]'); if (b) cardsOpen(b.dataset.cards); });
+
+/* ---- power-ups bought with gems (Trading Cards step 4) ----
+   The card bank keeps a grant for every power-up bought for Olympus Hunt. The game asks for them when it's safe (in
+   town, not in a hunt, with a save loaded), applies each to the save, keeps the grant's id in the save (s.cardGrants) so
+   it can never apply twice, saves, and tells the bank they're done. One that can't apply yet waits: a blessing while one
+   is already on you, a crate before you've cleared a hunt on your rank, potions when the bag is full. */
+let grantBusy = false, grantAt = 0;
+async function cardsGrants() {
+  if (!cardsOn() || !Store.user || !G.save || q || grantBusy || TC.open || !(G.mode === 'village' || G.mode === 'panel')) return;
+  TC.grantDue = false; grantBusy = true; grantAt = Date.now();
+  try {
+    const r = await Store.call('GET', 'cards/grants?game=oh'), list = r && Array.isArray(r.grants) ? r.grants : [];
+    if (!list.length || !G.save || q) return;
+    const s = G.save, done = [], said = [];
+    if (!Array.isArray(s.cardGrants)) s.cardGrants = [];
+    for (const g of list) {
+      if (s.cardGrants.includes(g.id)) { done.push(g.id); continue; }   // applied before, but the bank never heard
+      const msg = applyGrant(s, g.item); if (!msg) continue;           // can't apply yet: it waits for next time
+      s.cardGrants.push(g.id); done.push(g.id); said.push(msg);
+    }
+    if (!done.length) return;
+    s.cardGrants = s.cardGrants.slice(-100);
+    persist(true);
+    if (G.mode === 'panel') renderHub();
+    said.forEach((m, i) => setTimeout(() => { toast(m, 3400); Sound.play('blessing'); }, i * 1600));
+    Store.call('POST', 'cards/grants/done', { ids: done }).catch(() => {});
+  } catch (e) {} finally { grantBusy = false; }
+}
+// Drachmae worth about one hunt's pay on your rank: the best plain (not a god's) hunt you've cleared there.
+function grantPurse(s) {
+  const pays = QUESTS.filter(qd => s.cleared[qd.id] && qd.rank === s.rank && !qd.boss && !qd.north && !qd.endless).map(qd => qd.reward);
+  return Math.round((pays.length ? Math.max(...pays) : huntPay(RANKS[s.rank].off + 1)) / 10) * 10;
+}
+// Five parts from hunts you've cleared on your rank, the common ones more often (as hunting gives them).
+function grantCrate(s) {
+  const ids = [...new Set(QUESTS.filter(qd => s.cleared[qd.id] && qd.rank === s.rank && !qd.north).flatMap(questParts))].filter(id => partItem(id) && !partItem(id).trophy);
+  if (!ids.length) return null;
+  const w = ids.map(id => [0, 6, 4, 2, 1][partItem(id).rarity || 1] || 1), tot = w.reduce((a, b) => a + b, 0), got = {};
+  for (let i = 0; i < 5; i++) { let x = Math.random() * tot, k = 0; while ((x -= w[k]) > 0) k++; got[ids[k]] = (got[ids[k]] || 0) + 1; }
+  for (const [id, n] of Object.entries(got)) s.inv[id] = (s.inv[id] || 0) + n;
+  return Object.entries(got).map(([id, n]) => `${n > 1 ? n + ' ' : ''}${partItem(id).name}`).join(', ');
+}
+function applyGrant(s, item) {
+  if (item === 'oh_potions') {
+    let n = 0; for (const id of Object.keys(POTIONS)) if ((s.potions[id] || 0) < POTION_MAX) { s.potions[id] = (s.potions[id] || 0) + 1; n++; }
+    return n ? 'Power-up: a potion bundle is in your bag' : null;
+  }
+  if (item === 'oh_purse') { const pay = grantPurse(s); s.money += pay; return `Power-up: a purse of ${fmtMoney(pay)} drachmae`; }
+  if (item === 'oh_crate') { const got = grantCrate(s); return got ? `Power-up: a material crate (${got})` : null; }
+  if (item === 'oh_blessing') { if (s.blessing) return null; s.blessing = true; s.blessGod = 'hestia'; return 'Power-up: Hestia will get you back up once in your next hunt'; }
+  if (item === 'oh_favour') { s.favour = Math.min(50, (s.favour || 0) + 5); return 'Power-up: Titan’s Favour: double parts from your next 5 hunts won'; }
+  return null;
+}
+setInterval(() => { if (TC.grantDue || Date.now() - grantAt > 120000) cardsGrants(); }, 3000);
 /* ============================== THE COMMUNITY BOARD ============================== */
 // Two sides, picked with the switch at the top: Discussion (below) and Community voting (the ideas, in 94_vote.js).
 // Discussion is one general board: start a post, reply to one, or take your own down. Anyone can read; signing in
@@ -13182,6 +13242,9 @@ const NEWS = [
       'Packs cost 100 coins. You earn coins by playing: beating gods and Titans, reaching new ranks, the North and the Endless Hunt, plus three bounties a day and one a week. Your first visit brings 300 coins to start.',
       'Coins pop up as you earn them. During a hunt they wait for the results screen.',
       'Your Library keeps every card you’ve found, with the odds for each pack. Cards and coins belong to your Inspirapixel account, so log in to earn them.',
+      'The Shop: sell spare cards for gems, then spend them on power-ups: a potion bundle, a purse of drachmae, a material crate, Hestia’s blessing, and once a week Titan’s Favour (double parts from your next 5 hunts won). Power-ups arrive the next time you’re in town.',
+      'The forge: missing a card? Make it with gems.',
+      'Trades: swap spare cards with other players, card for card. One of every card always stays in your Library.',
     ],
     changed: [
       'The banner on the title screen is for Trading Cards now.',
@@ -14473,6 +14536,9 @@ function finishQuest(win) {
   const statueWas = d.boss ? godRank(d.boss) : 9, readyWas = rankReady(), allGodsWas = allGodsDone(0), finaleWas = finaleReady(), typhonWas = typhonReady();
   G.lastQuest = d.id; G.lastNorth = !!d.north; CG.gameplay(false); tutEnd(win);
   if (win) for (const k of q.pickups) if (k.item !== '@heal') q.loot[k.item] = (q.loot[k.item] || 0) + 1;
+  // Titan's Favour (a Trading Cards power-up): a hunt won with parts gives twice as many, for its next few wins
+  const favoured = win && s.favour > 0 && !d.practice && !q.pv && Object.keys(q.loot).length > 0;
+  if (favoured) { for (const k of Object.keys(q.loot)) q.loot[k] *= 2; s.favour--; }
   for (const [k, v] of Object.entries(q.loot)) s.inv[k] = (s.inv[k] || 0) + v;
   s.money += q.chestMoney;
   if (q.chestFound) s.chests[d.id] = true;
@@ -14517,6 +14583,7 @@ function finishQuest(win) {
       <li><b>Hestia’s hearth</b> in the temple gets you back on your feet once if you fall.</li>
       <li><b>Better armor</b> from Dion’s forge means monsters hurt less.</li></ul></div>`;
   const loot = Object.entries(q.loot);
+  if (favoured) setTimeout(() => { toast(`Titan’s Favour: double parts!${s.favour ? ` ${s.favour} more hunt${s.favour > 1 ? 's' : ''} to go.` : ''}`, 3200); Sound.play('blessing'); }, 600);
   $('resLoot').innerHTML = loot.length ? loot.map(([id, n]) => `<div class="res-item"><img alt="" src="${icon(id)}"><span class="r${ITEMS[id].rarity}">${esc(ITEMS[id].name)}</span><b>×${n}</b></div>`).join('') : `<div class="muted">Nothing this time.</div>`;
   $('resNote').textContent = run ? `You cleared ${run.cleared} wave${run.cleared === 1 ? '' : 's'}. The pay and every part you picked up are yours.`
     : win ? (d.north ? 'Your parts are in your chest and the drachmae are in your purse. Visit Brokk’s forge in Vindheim to see what you can make.' : 'Your parts are in the chest at home and the drachmae are in your purse. Visit Dion at the Forge to see what you can craft.')
