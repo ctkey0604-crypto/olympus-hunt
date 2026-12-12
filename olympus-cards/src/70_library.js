@@ -24,11 +24,6 @@ function libraryOpen() {
     const p = rarOdds(r), m = RAR[r];
     return `<div><span style="color:${m.rank ? m.base : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${m.base}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
   }).join('') + `<div><span>Foil</span><s style="width:${(1 - (1 - FOIL) ** SLOTS.length) * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / (1 - (1 - FOIL) ** SLOTS.length))}</em></div>`;
-  const best = G.save.best ? CARD[G.save.best] : null;
-  document.getElementById('bStats').textContent = G.save.packs
-    ? `${G.save.packs} pack${G.save.packs > 1 ? 's' : ''} opened.${best ? ` Best pull so far: ${best.name} (${RAR[best.r].name}).` : ''}`
-    : 'No packs opened yet.';
-  const rb = document.getElementById('bReset'); rb.classList.remove('armed'); rb.textContent = 'Erase this library';
   sh.hidden = false; sh.scrollTop = 0;
   document.getElementById('bClose').focus({ preventScroll: true });
   SFX.whoosh(.1, .25, 600, 1800);
@@ -36,11 +31,6 @@ function libraryOpen() {
 function libraryClose() {
   if (!G.library) return;
   G.library = false; document.getElementById('library').hidden = true; SFX.tap();
-}
-function libraryReset(btn) {
-  if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = 'Tap again to erase every card'; return; }
-  const mute = G.save.mute; G.save = blankSave(); G.save.mute = mute; storeSave(G.save);
-  G.library = false; libraryOpen(); bumpProg();
 }
 
 /* ---- one card, up close ---- */

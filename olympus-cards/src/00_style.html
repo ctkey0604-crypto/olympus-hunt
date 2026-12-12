@@ -65,17 +65,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .card.solo .front{transform:none}
 .aura{position:absolute;inset:-22% -26%;border-radius:40%;background:radial-gradient(closest-side,var(--glow,#fff) 0,var(--glow,#fff) 58%,#0000 100%);opacity:0;
   transform:translateZ(-1px);pointer-events:none}
-/* foil: banded rainbow that slides as the card tilts, and a glare where the light hits */
-.holo,.glare,.spark{position:absolute;inset:0;pointer-events:none}
+/* foil: banded rainbow that slides as the card tilts, and a glare where the light hits. Only these move: the art stays still. */
+.holo,.glare{position:absolute;inset:0;pointer-events:none}
 .holo{opacity:0;mix-blend-mode:color-dodge;background:repeating-linear-gradient(118deg,#c05048 0 1.4%,#c0a040 1.4% 2.8%,#60b058 2.8% 4.2%,#3e98a8 4.2% 5.6%,#5068c8 5.6% 7%,#a060c0 7% 8.4%);
   background-size:300% 300%;background-position:calc(30% + var(--mx,.5)*40%) calc(30% + var(--my,.5)*40%)}
 .glare{mix-blend-mode:overlay;opacity:var(--go,0);background:radial-gradient(circle at calc(var(--mx,.5)*100%) calc(var(--my,.5)*100%),#fff 0,#fff6 18%,#0000 52%)}
-.spark{opacity:0;mix-blend-mode:color-dodge;background-image:var(--sparkimg);background-size:calc(var(--cw)*.5) auto;image-rendering:pixelated;
-  background-position:calc(var(--mx,.5)*-40%) calc(var(--my,.5)*-40%)}
 .card[data-h=art] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.14 + var(--hyp,0)*.3)}
 .card[data-h=art2] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.2 + var(--hyp,0)*.36)}
 .card[data-h=full] .holo{opacity:calc(.12 + var(--hyp,0)*.26)}
-.card[data-h=full] .spark{opacity:calc(.45 + var(--hyp,0)*.55)}
 .card[data-foil] .holo{clip-path:none;opacity:calc(.16 + var(--hyp,0)*.3)}
 .tag{position:absolute;right:6%;top:-3.5%;transform:translateZ(2px) rotate(6deg);font:400 calc(var(--cw)*.085)/1 var(--display);padding:.12em .35em .02em;
   background:var(--clay);color:#1a0d06;box-shadow:0 0 0 2px #1a0d06,3px 3px 0 #000;opacity:0;pointer-events:none;letter-spacing:.04em}
@@ -114,14 +111,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 .slot .f{position:absolute;left:-4px;bottom:-6px;font:500 14px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
 .slot:hover canvas{transform:translateY(-3px)}
 .slot.miss{cursor:default}
-.bfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:34px;padding-top:22px;box-shadow:inset 0 2px 0 var(--line)}
-.bfoot h3{margin:0 0 10px;font:400 30px/1 var(--display);color:var(--bone)}
-.bfoot p{margin:0 0 8px;color:var(--bone-dim);font-size:16px}
-.odds{display:grid;gap:7px}
-.odds div{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:16px}
+.bfoot{margin-top:28px;padding-top:18px;box-shadow:inset 0 2px 0 var(--line)}
+.bfoot h3{margin:0 0 6px;font:400 28px/1 var(--display);color:var(--bone)}
+.bfoot p{margin:0 0 12px;max-width:600px;color:var(--bone-dim);font-size:16px}
+.odds{display:grid;gap:6px;max-width:600px}
+.odds div{display:grid;grid-template-columns:6.5em minmax(0,1fr) 6em;gap:10px;align-items:center;font-size:16px}
 .odds s{display:block;height:12px;text-decoration:none;box-shadow:inset 0 -3px 0 #0005}
 .odds em{font-style:normal;color:var(--bone-dim);text-align:right}
-#bReset.armed{background:var(--blood);color:#1a0d06}
 
 /* looking at one card up close */
 #inspect{position:fixed;inset:0;z-index:60;background:#000000d9;animation:fade .2s ease-out;display:flex;align-items:center;justify-content:center;perspective:1200px;touch-action:none}

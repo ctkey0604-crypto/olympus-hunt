@@ -1,7 +1,7 @@
 /* ============================== DATA ======================================
    Every card, rarity and pull rate. Most balancing happens here.
    ========================================================================== */
-const VERSION = '0.2';
+const VERSION = '0.3';
 const SAVE_KEY = 'oh-cards-v1';
 
 // Rarities. Each is a frame material, from pottery clay up to ichor (the golden blood of the gods).

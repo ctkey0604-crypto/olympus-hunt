@@ -2,8 +2,10 @@
 // Plays the prototype in a headless browser and saves screenshots to test/out/.
 //   node olympus-cards/test/check.js            (after python3 olympus-cards/build.py)
 // Checks: the pack appears; dragging across its top tears it; five cards come out and turn over one tap at a time;
-// the summary, library and close-up open; a forced Mythic (#mythic) gets its full reveal; a phone held upright works;
-// no errors in the console. Exits 1 on any failure.
+// the summary, library and close-up open; every creature is drawn at the same scale; the library shows the pack odds
+// and nothing else under the cards; no card has a glitter layer (only the foil and glare move); a forced Mythic
+// (#mythic) gets its full reveal; a Chromebook and a phone held upright and sideways work; no errors in the console.
+// Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 
@@ -63,6 +65,8 @@ async function tapThrough(page, shots, prefix) {
     return c.toDataURL();
   });
   fs.writeFileSync(path.join(OUT, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'));
+  const odd = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => c.r !== 'M' && art.artScale(c) !== art.SPR_K).map(c => c.id); });
+  ok(odd.length === 0, 'every creature is drawn at the same scale' + (odd.length ? ': not ' + odd.join(', ') : ''));
   await tear(page);
   await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
   ok(true, 'dragging across the top tears the pack');
@@ -77,6 +81,10 @@ async function tapThrough(page, shots, prefix) {
   await page.click('#bLibrary2'); await wait(500);
   await page.screenshot({ path: path.join(OUT, 'd5-library.png'), fullPage: false });
   ok(await page.evaluate(() => document.querySelectorAll('#grid .slot').length === 25), 'the library has 25 slots');
+  ok(await page.evaluate(() => document.querySelectorAll('#odds > div').length === 6 && document.getElementById('odds').offsetHeight > 0), 'the library shows the pack odds');
+  ok(await page.evaluate(() => !document.getElementById('bReset') && !document.getElementById('bStats') && document.querySelectorAll('.bfoot h3').length === 1), 'no erase button or pack stats left in the library');
+  await page.evaluate(() => { const s = document.getElementById('library'); s.scrollTop = s.scrollHeight; }); await wait(200);
+  await page.screenshot({ path: path.join(OUT, 'd5b-library-odds.png') });
   await page.click('#grid .slot:not(.miss)'); await wait(700);
   await page.mouse.move(800, 300); await wait(400);
   await page.screenshot({ path: path.join(OUT, 'd6-closeup.png') });
@@ -99,6 +107,11 @@ async function tapThrough(page, shots, prefix) {
   await page.waitForFunction(() => window.__cards.G.idx === 5 && window.__cards.G.shown && !window.__cards.G.busy, null, { timeout: 6000 });
   await wait(250); await page.screenshot({ path: path.join(OUT, 'm2-mythic.png') });
   await page.mouse.move(760, 260); await wait(500); await page.screenshot({ path: path.join(OUT, 'm3-mythic-tilt.png') });
+  ok(await page.evaluate(() => document.querySelectorAll('.spark').length === 0 && [...document.querySelectorAll('.card .front')].every(f => [...f.children].every(e => e.matches('canvas, .holo, .glare')))), 'cards have only the foil and glare over the art, no glitter');
+  await page.keyboard.press('Space'); await page.waitForFunction(() => window.__cards.G.mode === 'summary', null, { timeout: 6000 }); await wait(900);
+  await page.evaluate(() => window.__cards.inspectOpen('zeus', false)); await wait(700);
+  await page.mouse.move(900, 250); await wait(400); await page.screenshot({ path: path.join(OUT, 'm4-mythic-closeup.png') });
+  await page.mouse.move(420, 560); await wait(400); await page.screenshot({ path: path.join(OUT, 'm5-mythic-closeup-tilt.png') });
   await page.context().close();
 
   console.log('Chromebook: a click opens the pack, and the close-up never shows a card back');
@@ -117,11 +130,25 @@ async function tapThrough(page, shots, prefix) {
   ok(true, 'the Open pack button opens it');
   await page.click('#bLibrary'); await wait(400);
   ok(await page.evaluate(() => document.querySelector('#library h2').textContent === 'Library'), 'it is called the Library');
+  await page.screenshot({ path: path.join(OUT, 'c2b-library.png') });
   await page.click('#grid .slot:not(.miss)'); await wait(40);
   await page.screenshot({ path: path.join(OUT, 'c3-closeup-opening.png') });
   ok(await page.evaluate(() => { const c = document.querySelector('#inspect .card'); return c && !c.querySelector('.back') && c.classList.contains('solo'); }), 'the close-up card has a front only');
   await wait(600); await page.screenshot({ path: path.join(OUT, 'c4-closeup.png') });
   await page.context().close();
+
+  console.log('An old save (v0.2, with its pack count and best pull) still loads');
+  {
+    const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
+    await ctx.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('oh-cards-v1', JSON.stringify({ v: 1, own: { zeus: { n: 2, f: 1, t: 1 }, crab: { n: 3, f: 0, t: 1 } }, packs: 4, mute: true, best: 'zeus' })); } });
+    const pg = await ctx.newPage();
+    pg.on('pageerror', e => errors.push(String(e)));
+    await pg.goto(PAGE); await pg.waitForFunction(() => window.__cards && window.__cards.G.mode === 'pack', null, { timeout: 8000 });
+    ok(await pg.evaluate(() => document.getElementById('prog').textContent === '2/25' && window.__cards.G.save.packs === 4 && window.__cards.G.save.mute === true), 'the old save’s cards, pack count and sound setting load');
+    await pg.click('#bLibrary'); await wait(400);
+    ok(await pg.evaluate(() => document.querySelectorAll('#grid .slot:not(.miss)').length === 2 && /×3/.test(document.querySelector('#grid .slot[data-id=crab]').textContent)), 'the library shows them, with counts');
+    await ctx.close();
+  }
 
   console.log('Phone, upright');
   page = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '#epic');
@@ -133,6 +160,9 @@ async function tapThrough(page, shots, prefix) {
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways on a phone');
   await page.click('#bLibrary'); await wait(500);
   await page.screenshot({ path: path.join(OUT, 'p4-library.png') });
+  await page.evaluate(() => { const s = document.getElementById('library'); s.scrollTop = s.scrollHeight; }); await wait(200);
+  await page.screenshot({ path: path.join(OUT, 'p5-library-odds.png') });
+  ok(await page.evaluate(() => { const o = document.getElementById('odds').getBoundingClientRect(); return o.right <= innerWidth && o.width > 200; }), 'the odds fit an upright phone');
   await page.context().close();
 
   console.log('Phone, sideways');
@@ -142,6 +172,10 @@ async function tapThrough(page, shots, prefix) {
   await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
   await tapThrough(page, [4], 'l2');
   await page.screenshot({ path: path.join(OUT, 'l3-summary.png') });
+  await page.click('#bLibrary2'); await wait(500);
+  await page.screenshot({ path: path.join(OUT, 'l4-library.png') });
+  await page.evaluate(() => { const s = document.getElementById('library'); s.scrollTop = s.scrollHeight; }); await wait(200);
+  await page.screenshot({ path: path.join(OUT, 'l5-library-odds.png') });
   await page.context().close();
 
   await browser.close();

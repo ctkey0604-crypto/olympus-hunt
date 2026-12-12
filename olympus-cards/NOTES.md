@@ -1,4 +1,4 @@
-# Olympus Hunt Cards: the pack-opening prototype (v0.2)
+# Olympus Hunt Cards: the pack-opening prototype (v0.3)
 
 **What comes next is in `PLAN.md`:** Trading Cards in both games, coins, gems, achievements, the shop and new sets.
 
@@ -18,6 +18,9 @@ pack's last card that rarity, to see the big reveals without waiting for the odd
   Mythic freezes time for a moment when it lands.
 - **Library** (L): all 25 cards by number, with shadows for the ones you haven't found. Tap a card to tilt it in the
   light. The pull rates are at the bottom. The library is saved in this browser only.
+- **Cards** (v0.3): every creature is drawn at the same scale (`SPR_K` = 2 in `src/20_cards.js`), as in the game, so a
+  Crab is small and a Cyclops fills the window. Mythics are full art at their own step (`FULL_K` = 3): the figure
+  stands on the words' panel (`FULL`), so no words sit on the art. Only the foil and the glare move over a card.
 - M mutes the sound. Esc closes the library or a close-up.
 
 ## Where things live
@@ -35,7 +38,7 @@ pack's last card that rarity, to see the big reveals without waiting for the odd
 | `src/70_library.js` | The library and the close-up. |
 | `src/90_main.js` | State, layout for each screen size, input, start-up. `window.__cards` is a test hook: keep it. |
 | `build.py` | Joins `src/` into `public/index.html`. **The sprites are Olympus Hunt's**: it copies the sprite code out of `game-src/20_art.js` and `25_titan_art.js`, so changing a sprite there changes its card. |
-| `test/check.js` | Plays it in a headless browser on a desktop, an upright phone and a sideways phone. Screenshots go in `test/out/`. |
+| `test/check.js` | Plays it in a headless browser on a desktop, a Chromebook, an upright phone and a sideways phone, and loads an old save. `test/out/sheet.png` shows every card. Screenshots go in `test/out/`. |
 
 ```bash
 python3 olympus-cards/build.py

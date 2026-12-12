@@ -42,7 +42,9 @@ release.**
 
 Already done: the lightning "power" number and the rarity pips are gone, and the foot of each card names its rarity.
 
-Still to do:
+**Done in v0.3, 12 Dec** (all four items below; `test/check.js` checks them, and the artifact is republished).
+
+The list as it was:
 - **Library:** remove the "Your packs" column, meaning `#bStats`, the prototype note, `#bReset` "Erase this library",
   and `libraryReset()`. Keep the pack odds, because players should always see them; tighten that section.
 - **Mythic and full-art cards:** remove the `.spark` glitter layer, which slides with the pointer and looks like snow.
