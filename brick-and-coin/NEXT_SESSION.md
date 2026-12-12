@@ -7,6 +7,14 @@ anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for 
 
 ## 0. Start here
 
+- **12 Dec 2026, later: v0.52 went live** (Connor: "Put it live"), together with Olympus Hunt 1.2: **Trading Cards** in
+  both games. Brick & Coin's side: a Trading Cards button on the start menu and a tab in the Menu (`src/63_cards.js`), the
+  card calls passed on to Olympus Hunt's server (`cardsPass`/`cardsSync` in `server/index.js`), Series I · Millbrook, and
+  power-ups bought with gems (Rush and Golden Hour in `rushMult`, Overtime in `offlineCap`, New orders in
+  `ordersFillNow`; they only speed up your own company). The plan and how it's built: `olympus-cards/PLAN.md` and
+  `NOTES.md`. **Brick & Coin's cards need the `CARDS_KEY` secret** on both Workers (PLAN.md section 8); until it's set,
+  its Trading Cards page says they aren't switched on.
+
 - **No job is waiting.** On 11 Dec the owner (Connor) asked to finish Brick & Coin's gameplay, UI and flow "because I'm
   wanting to move on to more game ideas". v0.50 did everything he listed, and v0.51 (12 Dec) lets you hire a Director in
   every company. The next session may be about a new game; if it's about Brick & Coin, ask him what he wants. §2 is a

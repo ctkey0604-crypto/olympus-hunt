@@ -321,6 +321,7 @@ play.
 
    Bump `VERSION` and add `WHATS_NEW`. Deploy with his yes.
 4. **Both games:** the Shop (sell and forge), Power-ups with grants, collections, set rewards and the welcome gift.
+   **Steps 2-4 went live on 12 Dec 2026** (Olympus Hunt 1.2 and Brick & Coin v0.52, pushed to `main` with Connor's yes).
    Built on 12 Dec 2026 (cloud session, branch `claude/sweet-hypatia-btjnfz`): the Shop (sell spares, forge), Power-ups
    with grants in both games, and player Trades (added at Connor's request). Still to do: collections and set rewards,
    and cosmetics. The welcome gift came in step 2.
