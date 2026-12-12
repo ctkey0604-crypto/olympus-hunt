@@ -4,6 +4,8 @@
   Cache-Control: no-cache
 /index.html
   Cache-Control: no-cache
+/turned.html
+  Cache-Control: no-cache
 # Icons and the link-preview picture can be kept for a day.
 /*.png
   Cache-Control: public, max-age=86400

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brick &amp; Coin</title>
+<meta name="theme-color" content="#140d0b">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+/* Brick & Coin is a landscape game. On a phone held upright (written by hand, v0.52; see build.py's TURN) the game runs in
+   this frame turned 90 degrees, so it shows sideways whatever the phone's auto-rotate is set to. Turn the phone for real and
+   the frame straightens out; the game carries on. */
+html,body{margin:0;height:100%;background:#140d0b;overflow:hidden;overscroll-behavior:none}
+#g{position:fixed;top:0;left:0;border:0;display:block;width:100vw;height:100vh;height:100dvh}
+@media (orientation:portrait){#g{width:100vh;width:100dvh;height:100vw;transform:translateX(100vw) rotate(90deg);transform-origin:0 0}}
+</style>
+</head>
+<body>
+<iframe id="g" title="Brick &amp; Coin" allow="autoplay; fullscreen"></iframe>
+<script>
+{
+  const q = new URLSearchParams(location.search); q.set('inframe', '1');
+  const g = document.getElementById('g');
+  g.src = '/?' + q.toString() + location.hash;
+  g.addEventListener('load', () => { try { g.contentWindow.focus(); } catch (e) {} });
+}
+</script>
+</body>
+</html>

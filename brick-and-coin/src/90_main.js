@@ -255,8 +255,9 @@ function turnSideways() {
   try {
     const req = el.requestFullscreen || el.webkitRequestFullscreen, full = d.fullscreenElement || d.webkitFullscreenElement;
     const go = full || !req ? Promise.resolve() : req.call(el, { navigationUI: 'hide' });
-    Promise.resolve(go).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : Promise.reject()).catch(say);
-  } catch (e) { say(); }
+    Promise.resolve(go).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : Promise.reject()).catch(turnOver);
+  } catch (e) { turnOver(); }
+  function turnOver() { if (window.top !== window || !/^https?:$/.test(location.protocol)) return say(); try { saveLocal(); } catch (e) {} location.replace('/turned.html' + location.search); }
 }
 document.getElementById('rotate').addEventListener('click', e => { if (!e.target.closest('[data-act]')) turnSideways(); });   // a tap anywhere on it
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
