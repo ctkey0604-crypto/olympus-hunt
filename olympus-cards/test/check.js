@@ -1,0 +1,129 @@
+#!/usr/bin/env node
+// Plays the prototype in a headless browser and saves screenshots to test/out/.
+//   node olympus-cards/test/check.js            (after python3 olympus-cards/build.py)
+// Checks: the pack appears; dragging across its top tears it; five cards come out and turn over one tap at a time;
+// the summary, binder and close-up open; a forced Mythic (#mythic) gets its full reveal; a phone held upright works;
+// no errors in the console. Exits 1 on any failure.
+const { chromium } = require('playwright');
+const path = require('path'), fs = require('fs');
+
+const PAGE = 'file://' + path.resolve(__dirname, '..', 'public', 'index.html');
+const OUT = path.join(__dirname, 'out'); fs.mkdirSync(OUT, { recursive: true });
+const errors = [], fails = [];
+const ok = (cond, what) => { console.log((cond ? '  ok   ' : '  FAIL ') + what); if (!cond) fails.push(what); };
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+async function open(browser, opts, hash = '') {
+  const ctx = await browser.newContext(opts), page = await ctx.newPage();
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(PAGE + hash);
+  await page.waitForFunction(() => window.__cards && window.__cards.G.mode === 'pack', null, { timeout: 8000 });
+  await wait(900);
+  return page;
+}
+const mode = page => page.evaluate(() => window.__cards.G.mode);
+async function tear(page) {
+  const r = await page.evaluate(() => { const b = document.getElementById('pack').getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; });
+  const y = r.y + r.h * (15 / 150);
+  await page.mouse.move(r.x + 6, y); await page.mouse.down();
+  for (let i = 1; i <= 24; i++) { await page.mouse.move(r.x + 6 + (r.w - 6) * i / 24, y + Math.sin(i) * 2); await wait(16); }
+  await page.mouse.up();
+}
+async function tapThrough(page, shots, prefix) {
+  for (let i = 0; i < 5; i++) {
+    await page.waitForFunction(() => !window.__cards.G.busy, null, { timeout: 6000 });
+    await page.mouse.click(page.viewportSize().width / 2, page.viewportSize().height * .4);
+    await page.waitForFunction(n => window.__cards.G.shown && window.__cards.G.idx === n && !window.__cards.G.busy, i + 1, { timeout: 6000 });
+    await wait(500);
+    if (shots.includes(i)) await page.screenshot({ path: path.join(OUT, `${prefix}-card${i + 1}.png`) });
+  }
+  await page.waitForFunction(() => !window.__cards.G.busy);
+  await page.mouse.click(page.viewportSize().width / 2, page.viewportSize().height * .4);
+  await page.waitForFunction(() => window.__cards.G.mode === 'summary', null, { timeout: 6000 });
+  await wait(900);
+}
+
+(async () => {
+  const proxy = process.env.https_proxy || process.env.HTTPS_PROXY;
+  const browser = await chromium.launch(proxy ? { proxy: { server: proxy } } : {});
+
+  console.log('Desktop: tear, turn five, summary, binder, close-up');
+  let page = await open(browser, { viewport: { width: 1280, height: 800 } });
+  const fontsOk = await page.evaluate(() => document.fonts.check('10px "Jersey 10"'));
+  console.log(`  (web fonts ${fontsOk ? 'loaded' : 'NOT loaded: screenshots use fallback fonts'})`);
+  await page.screenshot({ path: path.join(OUT, 'd1-pack.png') });
+  // a contact sheet of every card front, the back, a missing slot and the pack
+  const sheet = await page.evaluate(() => {
+    const { CARDS, art } = window.__cards, cw = 90 * 4, ch = 126 * 4, cols = 7, gap = 24;
+    const c = document.createElement('canvas'); c.width = cols * (cw + gap) + gap; c.height = 5 * (ch + gap) + gap;
+    const x = c.getContext('2d'); x.fillStyle = '#130d0b'; x.fillRect(0, 0, c.width, c.height);
+    const all = [...CARDS.map(k => art.cardFront(k.id, false)), art.cardFront('cerberus', true), art.cardBack(), art.cardMissing('zeus'), art.packImage()];
+    all.forEach((cv, i) => { const px = gap + (i % cols) * (cw + gap), py = gap + Math.floor(i / cols) * (ch + gap); const s = Math.min(cw / cv.width, ch / cv.height); x.drawImage(cv, px, py, cv.width * s, cv.height * s); });
+    return c.toDataURL();
+  });
+  fs.writeFileSync(path.join(OUT, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'));
+  await tear(page);
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  ok(true, 'dragging across the top tears the pack');
+  await wait(700);
+  await page.screenshot({ path: path.join(OUT, 'd2-stack.png') });
+  ok(await page.evaluate(() => window.__cards.G.cards.length === 5), 'five cards came out');
+  ok(await page.evaluate(() => window.__cards.G.save.packs === 1 && Object.keys(window.__cards.G.save.own).length >= 4), 'the cards went into the binder at the tear');
+  await tapThrough(page, [0, 4], 'd3');
+  ok(true, 'tapping turns the cards one at a time, then shows the summary');
+  await page.screenshot({ path: path.join(OUT, 'd4-summary.png') });
+  ok(await page.evaluate(() => getComputedStyle(document.getElementById('acts')).opacity === '1'), 'the summary shows its buttons');
+  await page.click('#bBinder2'); await wait(500);
+  await page.screenshot({ path: path.join(OUT, 'd5-binder.png'), fullPage: false });
+  ok(await page.evaluate(() => document.querySelectorAll('#grid .slot').length === 25), 'the binder has 25 slots');
+  await page.click('#grid .slot:not(.miss)'); await wait(700);
+  await page.mouse.move(800, 300); await wait(400);
+  await page.screenshot({ path: path.join(OUT, 'd6-closeup.png') });
+  ok(await page.evaluate(() => !document.getElementById('inspect').hidden), 'a card opens up close');
+  await page.keyboard.press('Escape'); await wait(300); await page.keyboard.press('Escape'); await wait(300);
+  await page.click('#bAgain');
+  await page.waitForFunction(() => window.__cards.G.mode === 'pack', null, { timeout: 5000 });
+  ok(true, 'Open another pack brings a new pack');
+  await page.context().close();
+
+  console.log('Desktop: a forced Mythic, opened with the keyboard');
+  page = await open(browser, { viewport: { width: 1280, height: 800 } }, '#mythic');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  ok(await page.evaluate(() => window.__cards.G.pull[4].id === 'zeus' || window.__cards.G.pull[4].id === 'cronus'), 'the last card is a Mythic');
+  await wait(600);
+  for (let i = 0; i < 4; i++) { await page.waitForFunction(() => !window.__cards.G.busy); await page.keyboard.press('Space'); await wait(450); }
+  await page.waitForFunction(() => !window.__cards.G.busy); await page.keyboard.press('Space');
+  await wait(900); await page.screenshot({ path: path.join(OUT, 'm1-tell.png') });
+  await page.waitForFunction(() => window.__cards.G.idx === 5 && window.__cards.G.shown && !window.__cards.G.busy, null, { timeout: 6000 });
+  await wait(250); await page.screenshot({ path: path.join(OUT, 'm2-mythic.png') });
+  await page.mouse.move(760, 260); await wait(500); await page.screenshot({ path: path.join(OUT, 'm3-mythic-tilt.png') });
+  await page.context().close();
+
+  console.log('Phone, upright');
+  page = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '#epic');
+  await page.screenshot({ path: path.join(OUT, 'p1-pack.png') });
+  await tear(page);
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  await tapThrough(page, [1, 4], 'p2');
+  await page.screenshot({ path: path.join(OUT, 'p3-summary.png') });
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways on a phone');
+  await page.click('#bBinder'); await wait(500);
+  await page.screenshot({ path: path.join(OUT, 'p4-binder.png') });
+  await page.context().close();
+
+  console.log('Phone, sideways');
+  page = await open(browser, { viewport: { width: 844, height: 390 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  await page.screenshot({ path: path.join(OUT, 'l1-pack.png') });
+  await tear(page);
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  await tapThrough(page, [4], 'l2');
+  await page.screenshot({ path: path.join(OUT, 'l3-summary.png') });
+  await page.context().close();
+
+  await browser.close();
+  ok(errors.length === 0, 'no console errors' + (errors.length ? ':\n    ' + [...new Set(errors)].join('\n    ') : ''));
+  console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');
+  process.exit(fails.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
