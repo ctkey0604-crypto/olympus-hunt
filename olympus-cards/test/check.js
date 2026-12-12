@@ -151,7 +151,7 @@ async function tapThrough(page, shots, prefix) {
   console.log('An old v0.2 library still loads; no coins, no pack');
   {
     const ctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
-    await ctx.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('oh-cards-v1', JSON.stringify({ v: 1, own: { zeus: { n: 2, f: 1, t: 1 }, crab: { n: 3, f: 0, t: 1 }, boar: { n: 1, f: 0, t: 1 }, cronus: { n: 1, f: 0, t: 1 } }, packs: 4, mute: true, best: 'zeus' })); } });
+    await ctx.addInitScript(() => { if (!sessionStorage.seeded) { sessionStorage.seeded = 1; localStorage.setItem('oh-cards-v1', JSON.stringify({ v: 1, own: { zeus: { n: 2, f: 1, t: 1 }, crab: { n: 3, f: 0, t: 1 }, boar: { n: 1, f: 0, t: 1 }, cronus: { n: 1, f: 0, t: 1 } }, packs: 4, mute: true, best: 'cronus' })); } });
     const pg = await ctx.newPage();
     pg.on('pageerror', e => errors.push(String(e)));
     await pg.goto(PAGE); await pg.waitForFunction(() => window.__cards && window.__cards.G.mode === 'pack', null, { timeout: 8000 });
@@ -166,6 +166,10 @@ async function tapThrough(page, shots, prefix) {
     await pg.click('#bOpen'); await wait(400);
     ok(await pg.evaluate(() => window.__cards.G.tab === 'ach' && window.__cards.G.mode === 'pack' && window.__cards.G.coins === 40), 'and the button opens Achievements, spending nothing');
     await pg.screenshot({ path: path.join(OUT, 'o1-no-coins.png') });
+    // its best pull was Cronus, who left Series I: with coins again, a pack must open (it threw "reading 'r'" before)
+    await pg.evaluate(async () => { window.__cards.G.save.coins = 1000; await window.__cards.refresh(); });
+    await pg.click('[data-tab=packs]'); await wait(300); await pg.click('#bOpen');
+    ok(await pg.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 }).then(() => true, () => false), 'a pack opens even though the old save’s best pull was Cronus');
     await ctx.close();
   }
 
