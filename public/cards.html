@@ -64,6 +64,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .coin{width:18px;height:18px;shape-rendering:crispEdges;flex:none}
 #coins.bump b{animation:bump .5s}
 @media (max-width:760px){#tabs{order:3;flex:1 1 100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}#tabs button{justify-content:center;padding:0 6px;white-space:nowrap}}
+#bBack[hidden]{display:none}
 @media (max-width:480px){.brand b{font-size:24px}.brand span{display:none}.lead{gap:8px}#bBack{padding:0 12px}#coins{padding:0 10px}#tabs button{font-size:14px;gap:4px}#top{gap:8px}}
 .pill,.icon,.btn{min-height:44px;border:0;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #000;
   padding:0 16px;font-size:16px;font-weight:500;color:var(--bone);display:inline-flex;align-items:center;gap:8px;border-radius:2px}
@@ -1970,7 +1971,7 @@ const SET = CFG.sets[0];                 // the pack first on show (this game's 
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
 const setCards = set => SETS[set].cards;
 const GAME_INFO = { oh: { name: 'Olympus Hunt', url: 'https://olympushunt.com' }, bc: { name: 'Brick & Coin', url: 'https://brickncoin.com' } };
-const EMBED = window.parent !== window;  // opened inside the game (an overlay), rather than on its own
+const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game (an overlay); not the test page in a viewer's frame
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
@@ -1982,6 +1983,8 @@ function loadSave() {
       const out = Object.assign(blankSave(), s);
       if (out.own.boar && !out.own.calydon) out.own.calydon = out.own.boar;     // v0.2's Calydonian Boar had the id boar
       for (const id of Object.keys(out.own)) if (!CARD[id]) delete out.own[id];  // (Cronus left Series I for Series II)
+      if (out.best === 'boar') out.best = 'calydon';                              // the best pull too: a v0.2 save whose best
+      if (out.best && !CARD[out.best]) out.best = null;                           // was Cronus broke every pack after it
       return out;
     }
   } catch (e) {}
@@ -2007,7 +2010,8 @@ const LocalBank = {
       p.isNew = !s.own[p.id] && !seen.has(p.id); seen.add(p.id);
       const o = s.own[p.id] || (s.own[p.id] = { n: 0, f: 0, t });
       o.n++; if (p.foil) o.f++;
-      if (!s.best || RAR[CARD[p.id].r].rank > RAR[CARD[s.best].r].rank) s.best = p.id;
+      const rank = id => (CARD[id] ? RAR[CARD[id].r].rank : -1);
+      if (rank(p.id) > rank(s.best)) s.best = p.id;
     }
     s.coins -= PACK_PRICE; s.packs++; storeSave(s);
     return { pull, coins: s.coins };
