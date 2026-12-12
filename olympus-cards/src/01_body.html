@@ -1,0 +1,59 @@
+<canvas id="bg"></canvas>
+<div id="lamp"></div>
+<div id="stage">
+  <div id="packShadow"></div>
+  <div id="pack" role="button" tabindex="0" aria-label="Card pack. Drag across the top edge, or press Space, to tear it open."><canvas id="packCv"></canvas></div>
+  <div id="cap"><b></b><span></span></div>
+  <div id="hint"></div>
+  <button class="btn main" id="bOpen">Open pack</button>
+  <div id="acts">
+    <button class="btn main" id="bAgain">Open another pack</button>
+    <button class="btn" id="bLibrary2">Library</button>
+  </div>
+  <button class="btn" id="skip">Reveal all</button>
+</div>
+<div id="dim"></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="sbp" style="position:fixed;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none"></div>
+
+<header id="top">
+  <div class="brand"><b>Olympus Hunt</b><span>Cards · Series I: Olympus</span></div>
+  <div class="tools">
+    <button class="pill" id="bLibrary">Library <i id="prog">0/25</i></button>
+    <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
+      <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
+        <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
+        <path class="off" fill="currentColor" d="M7 3h1v1H7zM8 4h1v1H8zM9 5h1v1H9zM10 6h1v1h-1zM10 3h1v1h-1zM9 4h1v1H9zM8 6h1v1H8zM7 7h1v1H7z" style="display:none"/></svg>
+    </button>
+  </div>
+</header>
+
+<section class="sheet" id="library" hidden aria-label="Library">
+  <div class="wrap">
+    <div class="bhead">
+      <div><h2>Library</h2><p id="bProg"></p></div>
+      <button class="btn" id="bClose">Back to packs</button>
+    </div>
+    <div class="bar" id="bBar"></div>
+    <div id="grid"></div>
+    <div class="bfoot">
+      <div>
+        <h3>What's in a pack</h3>
+        <p>Five cards. Three Commons, then a card that's usually Uncommon, then one Rare or better, always last. Any card can come out Foil.</p>
+        <div class="odds" id="odds"></div>
+      </div>
+      <div>
+        <h3>Your packs</h3>
+        <p id="bStats"></p>
+        <p>This prototype keeps your library in this browser only. In the real game the server opens every pack, so nobody can edit in a Zeus.</p>
+        <button class="btn" id="bReset">Erase this library</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="inspect" hidden aria-label="Card up close">
+  <div id="insInfo"><b></b><span></span></div>
+  <button class="btn" id="insClose">Close</button>
+</section>

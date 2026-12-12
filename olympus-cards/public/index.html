@@ -1,0 +1,1835 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Olympus Hunt Cards</title>
+<meta name="claude:search" content="A pack-opening card game prototype set in the world of Olympus Hunt. Tear open a foil pack with a tap, or drag across its top to rip it yourself, flip five pixel-art cards of monsters, gods and Titans, and collect all 25 in your library. Rarer cards glow before they turn over and have holographic foil that follows the pointer.">
+<meta name="theme-color" content="#130d0b">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+10&family=Pixelify+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Olympus Hunt Cards. Same colours and fonts as Olympus Hunt (game-src/00_style.html), so it reads as the same studio. */
+@font-face{font-family:"Inspirapixel Digits";font-style:normal;font-weight:400;font-display:swap;unicode-range:U+0030-0039;src:url(data:font/woff2;base64,d09GMgABAAAAAANUAA4AAAAAB9AAAAL+AAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQuADQRCAqFHIQRATYCJAMeCxgABCAFhFoHIBs2BiieA27TvDrhVCjh1BmOpDQS4f75wT/vfuh9SUo/KSIM0AKg2oRCOH4sq2YUqrkpALz/tTbniEW49GlmTSqXMJ05sVmXTCMFvFL3bQbn+fobf+4W1qSSYZREHvFLAmv8z3yyzX/62oHT6c7DgN8TTzyRvde1fym7l+LEGlAHD2VpmiX4QSWt6aAiFrhvKrasvSkCkQJFtDcOLmCEA/wHAAKRKjUMpG3q6AUWzKIgp11V6iwxMMPcAyd7WvTT5heVu9A/Ov7rkNOid7r67wXsrXlAAL01gBKWSDyBDAIFzCUrQQHAsMBEOgtmAGCABRksgQxOCXAcgd4GLa0/AiBqNiAeQBZIAU+AtwCAAwCGiJh4q2UWFwoKQnxGhkMmgLtmTSGyXon4iti42rCmEhHFy+MBUFEFHAKvFySG0SDDIFrrNiSwtY3bOmkjBKuQTRRCea21mhl6JwaFDZWAJw6heDeuLjg8BJS0dfD6yx7ph6hOzZ8mTm+q3o+FD75oOfKQaEjNBUgbcrqdea3OAPVDWRNn3qokcRORzcxUvZcywMInzVz/9sG/78qIEJuU3+2aq7rl2ETTll3+PxuvM7cmffvJDSWsztH7Au4BN3iCoJMnlBH55WRr9W7sxpJI2fnkgwvuDnD8DwLCknMb1m0DX0esfQF4VnxwA4DnNd8+DPQm0RwDIJYBIHzrgHkQwuAapJLcfPPmmoO9XGSgN6x+ioBXwAKQ6lzkhBLNCcAijJikyqLJSPLUZA15YXKaUmWKkZfVplgN2WtM0pXrLoKQB4qEH3uczZHyqGSKgNCmRZtWJVZTMGE5VYIZVJKUsEqPxScs57Fp2EBAGBUKKGwepNTkZG3r8O1ojm6jYsdCfWs2sZnWbSFoZ4HEOhdfjS6a7Vk7VJ6egNeFCSrjMt8ZJgsZejybmrTU5X5LHYdr9+2yhGDJqsQ0uFGhw4muxTfQo7JZhB2MJTYYIKvD7y56yOCtFIeorFGihrXbPiNbt0zDgWvsPaNKKk//0wYA) format("woff2")}
+@font-face{font-family:"Inspirapixel Digits";font-style:normal;font-weight:500;font-display:swap;unicode-range:U+0030-0039;src:url(data:font/woff2;base64,d09GMgABAAAAAANsAA4AAAAAB8AAAAMWAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADQRCAqFBIQRATYCJAMeCxgABCAFhGYHIBs+BkiuB2xjseHP7AaB7bR2ApUdXSqD8L6d5h8T/IP7vZ6bpJS8X2RFjA5I0aZYqNmxsVVipIDU2BHZ83NDLJnEVxGrUlnCrE6+HDOlZVKB5z/u27nvF62AaRyHCQWcR75RonGTNr5hFuDb/9PS5/3gLU/QenEmAelaVL8JeIInlFe9RXIU2IADCQOinFc+EZTj+0tzk1T+09dOXE7bE2xs8RB/1Q/q3tqLsjkpDgMroKVFY2lYZGNaYJ5C7YK0Qwv6fDspAl6hYtqOJSnUOMB/ACDglalgkPHq++1tgCFIZbGran0xhrmZO7jRHkcvTX4pLAX6z/Ffhb8GncOdfz/YoxxAAD1qoJQlkkggk0AhczisNgvAEEClLwAGWJDJEsjklALHEehs0ND6SQBEzQJIAJANUsET8BkAOAAzI2LyiZaZuqiwkMTMTBuIKO6YVXkbFCOUZ2di/WqcxycoEOapcsljcQhOEZPvDSMkQiBTsp0IKfXcQZAHlUnbGBEc5Yf4+HFoH0r5bXYMZaAYNIHaNoRSEHOPmwG3XoQu8ovRPvm1+k8cK4fJpvSkB4uyDirMvV8RsJjDkmfu/9q5MyMweh5IMyPkiPkwX/ubPI+EiEpGOUlXV95cCuZV+2+uH/VCoGI34WksdQbaFSXK1aYfNX0xCc+2GKj71W35cEtOR1yavjjg2hcEhJwL/jR6virad4A3yyIA3q6enr465hI54hkAwoe2mzvA0TsAKXA3m7tXC2xzn027VnkVgaCQBSD2Mu+6Io2SgHP6ailzrjaSPVVbfd6pnbqUqePkZ0UdrybHqmRtuWcmiPKAas7/3DCX5ysAghQhTRo0aVRqhcSQBZBhLMB9kWUqRzifH3B9MLqGeYNiEckVIGQFzUCp7wmt1bsOAfrlmGZul8u2sA84JpJZUNkz18hkW9cDARWFM2QECKuFrhghZlEFVuo0lIluc07+wJ0NCfV6zDS0guoirZZrDTt/GbgchN+QrmqPMat9c/kX6QLg8cg5hssyv+slwsI8xd4L85rf54AxQMxWBMD/rBUA) format("woff2")}
+@font-face{font-family:"Inspirapixel Digits";font-style:normal;font-weight:600;font-display:swap;unicode-range:U+0030-0039;src:url(data:font/woff2;base64,d09GMgABAAAAAANYAA4AAAAAB8QAAAMDAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADQRCAqFBIQRATYCJAMeCxgABCAFhGoHIBtCBiieg3FDX2KdbYi4UtdaDNE/xcN/a6/3zWxyktn9KQIIh5LIE0iyrCpUWUbYlhWQAnK13au1vSEJKom5iKlV23dpjRKYTouEzNTcZlL6bm1LYdE1KeJZLHNUWiOZZuJH8r++duiauk6waPEh3kctyiooaZZJ4+HA9kALHkXpdDbB9oHxzK2xBCNfjhimp8g1Qurz7aoCxVhR+NbtkgwFVdACBIrpYgiIXujE3nYBRdAtoUqLks5H6k9XcT0ZOvHRYn/ZMcA/Ov7b0NdC9bz9/518NybBBMSz1I+JSCH0CAyFYyzi5OG8DUMSEDnthiEhYyhSYCjKRJhKJbCqhYWt9pUAIVoGINRgOMxAmLf4A6gASQghHQuz1FTN2LENNXSoAYmBXaJEyXV01KnYV+eyo6soUUetBpgRicII1GENERez1NFAsCj2RoOqWXWojoIYKuSOxgDhIKNEqcBOtFH28jsEhQDhKyLgECPB1BNulJ17XsaN182XeWHO/t0A6E8pa3Z1x4HRDQpQW8nNuLBX/iYG77+YJcZVvzMxCDJ/0tXAgj2LhfLmTb70LvcPvDGuumbqx2k8G3xeo1ma3lsRX/5MYM7u7Gny4x/3ALQG+2IsGPdwAiGJvHEh4u3gNDkHNwPGd3me81LDzeH8FygQxJ+HPy+89h+V83f4OqERIYxvM/8H69rTyDSG6ZZA8KX96Tki0J4Cl6mqXn4g7dCOvXWmnT4ER20sEoSwqbiAFFUvnlLQh+k++qTPO3223k9fmR+cvsvokPXd5kah67M8dnZBEy/vIxsYX1soVB4dh8EyIQU5BXnICQsgOxwXEHFoHuToTmYAlToFDzxnrOuzmFgKHQrGzAZqrjI0ZCMMDgPw+oeMJ4UkCwj0gcmV5fLTkbi5MVVxdHcCLyIjHGM7wwFgWER3uryMnGabNrb71LEmi4hj0jP6wY0glS1yAQto4ChkiIOuprVGTrr96ioNTzqOSgxmUCKizLI3MLK2JlauwHv+liMg4QwoRC8k0GaxDA==) format("woff2")}
+@font-face{font-family:"Inspirapixel Digits";font-style:normal;font-weight:700;font-display:swap;unicode-range:U+0030-0039;src:url(data:font/woff2;base64,d09GMgABAAAAAANgAA4AAAAAB7wAAAMLAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADQRCAqFBIQRATYCJAMeCxgABCAFhGIHIBs6BkguB2wiw6Or1CgyOpzjon0POTa/i6Y0/J8L/sn9Ps9NspS8v8iKEC2gg7a6K1QlsDCVnZU1AhWTJLha24MnMonZilg1TWb5zpc3b4HUIf77G7/n9qxmUgk0sTzyiBNpgujPfLK7uVzKmkLzQi2LRiGbXHKoV6BQW/Vd21cW5RBq7GSVnH0xo+d/fe3B5bQ9wcYWD/FXXWPbWlhUNCdgGFgBLY62p0WBpWNaYJi5NZZg0Gt7jCg9ZVwmUZ9vB0XAK1RM22Jpoc4B/gMAAa9MBYNM1jjK3Raa4HQAV+3mNnFweaYGzq2T6KfJL2oq2H+OTw5/GnROl/+FvTQDBNBbN1DKEkkkkEmgkDnXm50BwHRQRy4YYGGX7forTilwHIHOBg2tHwIgalYgAUA2SAUPgC8AgAMAhogYYohlFhcVFi6JmZkjynQu062agQ2KEcqzNTf9anuAT1AglMkKyeNZhKCIcL1RhEQIJqLNjAjTcntD44GejI0RwYGf4uOPsTHkxm8yY8AADDuBZEFIhTH3OO+RP0wpyUew51+eFD57jbsLieT8BVTlfNn2T7qR0kVvwf5ZqYqCwPjoSM99DwUS+cqLfoPL5puJUegWSaEygtxYVIZ/pKe+bagZJh0q1AI2FOlMumGJB4kl/OZZqrE71F7LhXUw3dEBzv5BQHh9qzxZn86/9kr2PeBFSSkA7yq+6u0bLXMMBvEMAOFDe80HsPQOQdTmioU7tYJ5btLrG9lVBIJCFoDoMu9YiUYScALslVLmRGkke6i0+rxXOnUpU8bJz4oyXk0OFMnactVIEOXOeTgS89gwlycXQIoWAU0aNGlUaoUmgAUoI1iQlAPLCEdYLg64vgQWsGhQLKK5AsRfIRgxbU9ooj60D6FfjlED21y2oV1IEiKZIZXZD7VNek0PChCAs2AEElYL3QlKzEIExuo02CW7zbk425uSIA/oB3SCGgLtS2iNmL8KuRyA31JUfab1Gz9c8RlMAHk8/wAjZBk89RJlaN7B0Yfwmt9lw2XhSgD4nyYK) format("woff2")}
+@font-face{font-family:"Inspirapixel Digits D";font-style:normal;font-weight:400;font-display:swap;size-adjust:83.3%;unicode-range:U+0030-0039;src:url(data:font/woff2;base64,d09GMgABAAAAAANsAA4AAAAAB8AAAAMWAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGyAcKgZgP1NUQVQqADQRCAqFBIQRATYCJAMeCxgABCAFhGYHIBs+BkiuB2xjseHP7AaB7bR2ApUdXSqD8L6d5h8T/IP7vZ6bpJS8X2RFjA5I0aZYqNmxsVVipIDU2BHZ83NDLJnEVxGrUlnCrE6+HDOlZVKB5z/u27nvF62AaRyHCQWcR75RonGTNr5hFuDb/9PS5/3gLU/QenEmAelaVL8JeIInlFe9RXIU2IADCQOinFc+EZTj+0tzk1T+09dOXE7bE2xs8RB/1Q/q3tqLsjkpDgMroKVFY2lYZGNaYJ5C7YK0Qwv6fDspAl6hYtqOJSnUOMB/ACDglalgkPHq++1tgCFIZbGran0xhrmZO7jRHkcvTX4pLAX6z/Ffhb8GncOdfz/YoxxAAD1qoJQlkkggk0AhczisNgvAEEClLwAGWJDJEsjklALHEehs0ND6SQBEzQJIAJANUsET8BkAOAAzI2LyiZaZuqiwkMTMTBuIKO6YVXkbFCOUZ2di/WqcxycoEOapcsljcQhOEZPvDSMkQiBTsp0IKfXcQZAHlUnbGBEc5Yf4+HFoH0r5bXYMZaAYNIHaNoRSEHOPmwG3XoQu8ovRPvm1+k8cK4fJpvSkB4uyDirMvV8RsJjDkmfu/9q5MyMweh5IMyPkiPkwX/ubPI+EiEpGOUlXV95cCuZV+2+uH/VCoGI34WksdQbaFSXK1aYfNX0xCc+2GKj71W35cEtOR1yavjjg2hcEhJwL/jR6virad4A3yyIA3q6enr465hI54hkAwoe2mzvA0TsAKXA3m7tXC2xzn027VnkVgaCQBSD2Mu+6Io2SgHP6ailzrjaSPVVbfd6pnbqUqePkZ0UdrybHqmRtuWcmiPKAas7/3DCX5ysAghQhTRo0aVRqhcSQBZBhLMB9kWUqRzifH3B9MLqGeYNiEckVIGQFzUCp7wmt1bsOAfrlmGZul8u2sA84JpJZUNkz18hkW9cDARWFM2QECKuFrhghZlEFVuo0lIluc07+wJ0NCfV6zDS0guoirZZrDTt/GbgchN+QrmqPMat9c/kX6QLg8cg5hssyv+slwsI8xd4L85rf54AxQMxWBMD/rBUA) format("woff2")}
+:root{color-scheme:dark;
+  --glaze:#130d0b;--glaze-2:#1d1411;--glaze-3:#2a1e19;--line:#3e2c24;
+  --clay:#cf6a2f;--clay-hi:#e8874a;--clay-lo:#86391a;
+  --bone:#f0e4cc;--bone-dim:#b9a78b;--bone-mute:#85735d;
+  --gold:#ebc152;--aegean:#5b9bd5;--olive:#9bbb55;--blood:#d9493b;
+  --display:"Inspirapixel Digits D","Jersey 10","Pixelify Sans",ui-monospace,monospace;
+  --ui:"Inspirapixel Digits","Pixelify Sans",ui-monospace,"Courier New",monospace;
+  --cw:260px;--pw:300px;--top:max(10px,env(safe-area-inset-top,0px));
+}
+:root[data-theme]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--glaze);color:var(--bone);font:16px/1.4 var(--ui);overflow:hidden;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* the room: a pixel temple at night (drawn by drawRoom), a pool of lamplight, and a dimmer for big reveals */
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#lamp{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 48% at 50% 50%,#ffb05a1f,#0000 70%)}
+#dim{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .4s;
+  background:radial-gradient(ellipse 34% 40% at 50% 45%,#0000 40%,#000000f2 100%)}
+#stage{position:fixed;inset:0;perspective:1400px;overflow:hidden}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;z-index:30}
+#flash{position:fixed;inset:0;background:#fff6d8;opacity:0;pointer-events:none;z-index:31}
+
+/* top bar */
+#top{position:fixed;left:0;right:0;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:var(--top) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+#top>*{pointer-events:auto}
+.brand{display:flex;flex-direction:column;line-height:1}
+.brand b{font:400 32px/.9 var(--display);color:var(--clay);letter-spacing:.02em;text-shadow:3px 3px 0 #000}
+.brand span{font-size:14px;color:var(--bone-dim);margin-top:4px}
+.tools{display:flex;gap:8px;align-items:center}
+.pill,.icon,.btn{min-height:44px;border:0;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #000;
+  padding:0 16px;font-size:16px;font-weight:500;color:var(--bone);display:inline-flex;align-items:center;gap:8px;border-radius:2px}
+.pill i{font-style:normal;color:var(--gold)}
+.icon{width:44px;padding:0;justify-content:center}
+.icon svg{width:22px;height:22px;shape-rendering:crispEdges}
+.pill:hover,.icon:hover,.btn:hover{background:#352620}
+.pill:active,.icon:active,.btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px var(--line),0 1px 0 #000}
+.btn.main{background:var(--clay);box-shadow:inset 0 0 0 2px var(--clay-hi),0 3px 0 var(--clay-lo),0 4px 0 #000;color:#1a0d06;font-weight:600}
+.btn.main:hover{background:var(--clay-hi)}
+#prog.bump{animation:bump .5s}
+@keyframes fade{from{background:#0000}}
+@keyframes bump{30%{transform:scale(1.5);color:#fff}}
+
+/* the pack */
+#pack{position:absolute;left:50%;top:50%;width:var(--pw);height:calc(var(--pw)*1.5);margin:calc(var(--pw)*-.75) 0 0 calc(var(--pw)*-.5);
+  z-index:5;will-change:transform;cursor:grab;touch-action:none}
+#pack canvas{display:block;image-rendering:pixelated;pointer-events:none}
+#packShadow{position:absolute;left:50%;top:50%;width:calc(var(--pw)*1.2);height:calc(var(--pw)*.32);margin-left:calc(var(--pw)*-.6);
+  background:radial-gradient(closest-side,#000a,#0000);pointer-events:none;z-index:1;will-change:transform,opacity}
+
+/* a card: two faces that turn over. Its transform (place, tilt, turn) is set every frame by the motion code. */
+.card{position:absolute;left:50%;top:50%;width:var(--cw);height:calc(var(--cw)*1.4);margin:calc(var(--cw)*-.7) 0 0 calc(var(--cw)*-.5);
+  transform-style:preserve-3d;will-change:transform;touch-action:none;cursor:pointer}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:calc(var(--cw)*.025);overflow:hidden;
+  box-shadow:0 calc(var(--cw)*.04) calc(var(--cw)*.09) #000b}
+.face canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.front{transform:rotateY(180deg)}
+.card.solo .front{transform:none}
+.aura{position:absolute;inset:-22% -26%;border-radius:40%;background:radial-gradient(closest-side,var(--glow,#fff) 0,var(--glow,#fff) 58%,#0000 100%);opacity:0;
+  transform:translateZ(-1px);pointer-events:none}
+/* foil: banded rainbow that slides as the card tilts, and a glare where the light hits */
+.holo,.glare,.spark{position:absolute;inset:0;pointer-events:none}
+.holo{opacity:0;mix-blend-mode:color-dodge;background:repeating-linear-gradient(118deg,#c05048 0 1.4%,#c0a040 1.4% 2.8%,#60b058 2.8% 4.2%,#3e98a8 4.2% 5.6%,#5068c8 5.6% 7%,#a060c0 7% 8.4%);
+  background-size:300% 300%;background-position:calc(30% + var(--mx,.5)*40%) calc(30% + var(--my,.5)*40%)}
+.glare{mix-blend-mode:overlay;opacity:var(--go,0);background:radial-gradient(circle at calc(var(--mx,.5)*100%) calc(var(--my,.5)*100%),#fff 0,#fff6 18%,#0000 52%)}
+.spark{opacity:0;mix-blend-mode:color-dodge;background-image:var(--sparkimg);background-size:calc(var(--cw)*.5) auto;image-rendering:pixelated;
+  background-position:calc(var(--mx,.5)*-40%) calc(var(--my,.5)*-40%)}
+.card[data-h=art] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.14 + var(--hyp,0)*.3)}
+.card[data-h=art2] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.2 + var(--hyp,0)*.36)}
+.card[data-h=full] .holo{opacity:calc(.12 + var(--hyp,0)*.26)}
+.card[data-h=full] .spark{opacity:calc(.45 + var(--hyp,0)*.55)}
+.card[data-foil] .holo{clip-path:none;opacity:calc(.16 + var(--hyp,0)*.3)}
+.tag{position:absolute;right:6%;top:-3.5%;transform:translateZ(2px) rotate(6deg);font:400 calc(var(--cw)*.085)/1 var(--display);padding:.12em .35em .02em;
+  background:var(--clay);color:#1a0d06;box-shadow:0 0 0 2px #1a0d06,3px 3px 0 #000;opacity:0;pointer-events:none;letter-spacing:.04em}
+.tag.on{animation:stamp .45s cubic-bezier(.2,1.8,.4,1) forwards}
+@keyframes stamp{from{opacity:0;transform:translateZ(2px) rotate(-14deg) scale(2.4)}to{opacity:1;transform:translateZ(2px) rotate(6deg) scale(1)}}
+
+/* words under the card being shown, the hint line, the buttons after a pack */
+#cap{position:absolute;left:0;right:0;text-align:center;padding:0 16px;pointer-events:none;z-index:20;opacity:0;transition:opacity .2s}
+#cap b{display:block;font:400 clamp(30px,5vw,44px)/1 var(--display);letter-spacing:.02em}
+#cap span{font-size:16px;color:var(--bone-dim)}
+#hint{position:absolute;left:16px;right:16px;text-align:center;font-size:16px;color:var(--bone-dim);pointer-events:none;z-index:20;transition:opacity .3s}
+#hint b{color:var(--gold);font-weight:500}
+#acts{position:absolute;left:16px;right:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#acts.on{opacity:1;pointer-events:auto}
+#bOpen{position:absolute;left:0;right:0;margin:0 auto;width:max-content;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#bOpen.on{opacity:1;pointer-events:auto}
+#skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#skip.on{opacity:1;pointer-events:auto}
+
+/* the library */
+.sheet{position:fixed;inset:0;z-index:50;background:#0d0908;overflow:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;
+  padding:calc(var(--top) + 8px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.sheet[hidden]{display:none}
+.wrap{max-width:1120px;margin:0 auto}
+.bhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.bhead h2{margin:0;font:400 clamp(40px,6vw,52px)/1 var(--display);color:var(--bone)}
+.bhead p{margin:4px 0 0;color:var(--bone-dim)}
+.bhead p b{color:var(--gold);font-weight:500}
+.bar{height:10px;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line);margin-bottom:22px;display:flex}
+.bar i{display:block;height:100%}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:14px 12px}
+.slot{position:relative;border:0;padding:0;background:none;aspect-ratio:5/7;border-radius:4px}
+.slot canvas{width:100%;height:100%;display:block;border-radius:4px;box-shadow:0 4px 12px #000a}
+.slot.miss canvas{box-shadow:none;opacity:.85}
+.slot .n{position:absolute;right:-4px;top:-6px;font:500 14px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.slot .f{position:absolute;left:-4px;bottom:-6px;font:500 14px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.slot:hover canvas{transform:translateY(-3px)}
+.slot.miss{cursor:default}
+.bfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:34px;padding-top:22px;box-shadow:inset 0 2px 0 var(--line)}
+.bfoot h3{margin:0 0 10px;font:400 30px/1 var(--display);color:var(--bone)}
+.bfoot p{margin:0 0 8px;color:var(--bone-dim);font-size:16px}
+.odds{display:grid;gap:7px}
+.odds div{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:16px}
+.odds s{display:block;height:12px;text-decoration:none;box-shadow:inset 0 -3px 0 #0005}
+.odds em{font-style:normal;color:var(--bone-dim);text-align:right}
+#bReset.armed{background:var(--blood);color:#1a0d06}
+
+/* looking at one card up close */
+#inspect{position:fixed;inset:0;z-index:60;background:#000000d9;animation:fade .2s ease-out;display:flex;align-items:center;justify-content:center;perspective:1200px;touch-action:none}
+#inspect[hidden]{display:none}
+#inspect .card{cursor:grab}
+#insInfo{position:absolute;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#insInfo b{display:block;font:400 34px/1 var(--display)}
+#insInfo span{color:var(--bone-dim)}
+#insClose{position:absolute;top:var(--top);right:max(16px,env(safe-area-inset-right,0px))}
+
+@media (max-width:560px){.brand b{font-size:26px}.brand span{font-size:13px}.pill{padding:0 12px}}
+@media (prefers-reduced-motion:reduce){.tag.on{animation:none;opacity:1}#prog.bump{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div id="lamp"></div>
+<div id="stage">
+  <div id="packShadow"></div>
+  <div id="pack" role="button" tabindex="0" aria-label="Card pack. Drag across the top edge, or press Space, to tear it open."><canvas id="packCv"></canvas></div>
+  <div id="cap"><b></b><span></span></div>
+  <div id="hint"></div>
+  <button class="btn main" id="bOpen">Open pack</button>
+  <div id="acts">
+    <button class="btn main" id="bAgain">Open another pack</button>
+    <button class="btn" id="bLibrary2">Library</button>
+  </div>
+  <button class="btn" id="skip">Reveal all</button>
+</div>
+<div id="dim"></div>
+<canvas id="fx"></canvas>
+<div id="flash"></div>
+<div id="sbp" style="position:fixed;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none"></div>
+
+<header id="top">
+  <div class="brand"><b>Olympus Hunt</b><span>Cards · Series I: Olympus</span></div>
+  <div class="tools">
+    <button class="pill" id="bLibrary">Library <i id="prog">0/25</i></button>
+    <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
+      <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
+        <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
+        <path class="off" fill="currentColor" d="M7 3h1v1H7zM8 4h1v1H8zM9 5h1v1H9zM10 6h1v1h-1zM10 3h1v1h-1zM9 4h1v1H9zM8 6h1v1H8zM7 7h1v1H7z" style="display:none"/></svg>
+    </button>
+  </div>
+</header>
+
+<section class="sheet" id="library" hidden aria-label="Library">
+  <div class="wrap">
+    <div class="bhead">
+      <div><h2>Library</h2><p id="bProg"></p></div>
+      <button class="btn" id="bClose">Back to packs</button>
+    </div>
+    <div class="bar" id="bBar"></div>
+    <div id="grid"></div>
+    <div class="bfoot">
+      <div>
+        <h3>What's in a pack</h3>
+        <p>Five cards. Three Commons, then a card that's usually Uncommon, then one Rare or better, always last. Any card can come out Foil.</p>
+        <div class="odds" id="odds"></div>
+      </div>
+      <div>
+        <h3>Your packs</h3>
+        <p id="bStats"></p>
+        <p>This prototype keeps your library in this browser only. In the real game the server opens every pack, so nobody can edit in a Zeus.</p>
+        <button class="btn" id="bReset">Erase this library</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="inspect" hidden aria-label="Card up close">
+  <div id="insInfo"><b></b><span></span></div>
+  <button class="btn" id="insClose">Close</button>
+</section>
+<script>
+{
+/* ===== Olympus Hunt sprites, copied by build.py from game-src/20_art.js and 25_titan_art.js. Edit them there. ===== */
+const PAL = {
+  k: '#1a1210', K: '#3a2a22', s: '#e8b796', S: '#b97f5f', w: '#f3e9d4', W: '#c2b293',
+  r: '#c0412e', R: '#7f2618', o: '#d9822b', O: '#9c5419', y: '#e9c04f', Y: '#a8842a',
+  b: '#4f8fc7', B: '#2c5684', g: '#7fa548', G: '#4e6e2b', n: '#8a5a34', N: '#5a3a22',
+  h: '#a7adb3', H: '#636a72', c: '#57c2b0', C: '#2c7a70', p: '#9a6bc0', P: '#5a3b78',
+};
+const OUTLINE = '#140d0b';
+
+const SPRITE_DATA = {
+  bandit: [
+    ['...NNNN...', '..NnnnnN..', '.Nnnnnnnn.', '.NnnSSkSn.', '.NnnSSSSn.', '..nnnnnn..', '.snnnnnnS.',
+     '.snnoooonS', '..nnnnnn..', '..NN..NN..', '..k....k..'],
+    { from: 9, rows: ['...NNNN...', '...k..k...'] }],
+  slinger: [
+    ['...NNNN...', '..NNNNNN..', '..rrrrrr..', '..NsssksN.', '..Nsssss..', '...ssss...', '..gggggg..',
+     '.sggggggs.', '.sgGGGGgs.', '..gggggg..', '..s....s..', '..n....n..'],
+    { from: 10, rows: ['...s..s...', '...n..n...'] }],
+  bull: [
+    ['............w..w', '............wwww', '..NNNNNNNNNNnnn.', '.NnnnnnnnnnNnknn', 'NnnnnnnnnnnNnnnn', 'NnnnnnnnnnnNnnwn',
+     'N.NnnnnnnnnN.nn.', '..NnnnnnnnnN....', '..nN.nN..nN.nN..', '..nN.nN..nN.nN..', '..kk.kk..kk.kk..'],
+    { from: 8, rows: ['...nN.nN.nN.nN..', '...nN.nN.nN.nN..', '...kk.kk.kk.kk..'] }],
+  hermes: [
+    ['.w.........w.', 'ww..yyyyy..ww', '.wwyyyyyyyww.', '..yyyyyyyyy..', 'yyyyyyyyyyyyy', '...ssssss....', '...sssskS....',
+     '...ssssss....', '....SsssS....', '..wwwwwww....', '.swwwwwwws...', '.swwbbbwws...', '..wwyyyww.s..', '..wwwwwww....',
+     '..wwbbbbw....', '...ss.ss.....', '..wnn.wnn....', '...n...n.....'],
+    { from: 0, rows: ['.............', 'w...yyyyy...w', 'wwwyyyyyyywww'] }],
+  dummy: [
+    ['...OOOO...', '..OooooO..', '..OookoO..', '..OooooO..', '...OooO...', 'NNNNnnNNNN', 'NnnooooonN', '...oooo...', '...orro...', '...orro...', '...oooo...', '....nn....', '....nn....', '....nn....', '...NnnN...'],
+    { from: 0, rows: ['...OOOO...'] }],
+  owl: [
+    ['H........H', 'hH.HhhH.Hh', '.hhHhhHhh.', '..hywwyh..', '..hkyykh..', '...hooh...', '...hWWh...', '....hh....', '....yy....'],
+    { from: 0, rows: ['..........', '...HhhH...', 'HhhHhhHhhH'] }],
+  hoplite: [
+    ['....rrrr...', '...rrrrrr..', '...yyyyy...', '..yyyyyyy..', '..yYyykyy..', '..yYyyyyy..', '...YyyY....',
+     '..rrrrryyy.', '.srrrrryyYy', '.srrrrryrYy', '..rrrrryyYy', '..rrrrr.yy.', '...s..s....', '...n..n....'],
+    { from: 12, rows: ['....s.s....', '....n.n....'] }],
+  harpy: [
+    ['pp........pp', '.pp.NNNN.pp.', '..ppNssNpp..', '...pNskNp...', '....ssss....', '...pwwwwp...', '....wwww....', '....PPPP....', '....y..y....', '...yy..yy...'],
+    { from: 0, rows: ['............', '..ppNNNNpp..', 'pppPNssNPppp'] }],
+  cyclops: [
+    ['.....ssssss.....', '....ssssssss....', '...ssswwwwsss...', '...sswwbkwwss...', '...ssswwwwsss...', '....ssSSSSss....',
+     '...ssskkkksss...', '..ssssssssssss..', '.ssssSSSSSSssss.', 'ssssSssssssSssss', 'sss.SssssssS.sss', 'ss..ssssssss..ss',
+     '....nnnnnnnn....', '....nNnnnnNn....', '....ssss.ssss...', '....sss...sss...', '...nnnn...nnnn..'],
+    { from: 14, rows: ['.....ssss.ssss..', '.....sss...sss..', '....nnnn...nnnn.'] }],
+  acolyte: [
+    ['...BBBB...', '..BbbbbB..', '.BbbbbbbB.', '.BbKcKcbB.', '.BbKKKKbB.', '..bbbbbb..', '.sbbbbbbs.', '.sbbccbbs.', '..bbbbbb..', '..bbbbbb..', '.bbbbbbbb.', '.BBBBBBBB.'],
+    { from: 3, rows: ['.BbKKKKbB.'] }],
+  spark: [
+    ['..yy..', '.ywwy.', 'ywwwwy', 'ywwwwy', '.ywwy.', '..yy..'],
+    { from: 0, rows: ['.y..y.', '..yy..', '.ywwy.', '.ywwy.', '..yy..', '.y..y.'] }],
+  athena: [
+    ['....yyyyy....', '...yyyyyyy...', '...hhhhhhh...', '..hhhhhhhhh..', '..hHsssskh...', '..hHsssss....', '...Hssss.....',
+     '..bwwwwwwb...', '.bswwyyywsb..', '.bswyyyyws.b.', '.b.wwyyww..b.', '..wwwwwww....', '..wwbbbww....', '..wwwwwww....',
+     '..wwwwwww....', '..wbwbwbw....', '...ss.ss.....', '...nn.nn.....'],
+    { from: 16, rows: ['....ss.ss....', '....nn.nn....'] }],
+  zeus: [
+    ['...yy.yy.yy....', '...wwwwwwww....', '..wwwwwwwwww...', '..wwsssssww....', '..wwssksksw....', '..wwsssssww....', '..wwwwwwwww....',
+     '...wwwwwww.....', '..sswwwwwss....', '.ssbwwwwwbss...', '.ss.bbbbbb.ss..', '.s..wwwwww..s..', '....wwyyww.....', '....bbbbbb.....',
+     '....wwwwww.....', '....wbwwbw.....', '....wwwwww.....', '.....ss.ss.....', '....nnn.nnn....'],
+    { from: 0, rows: ['..yy.yy.yy.....'] }],
+  dog: [
+    ['........N.', '.......Nnn', 'N.....nnkn', '.nnnnnnnnn', '.nnnnnnn..', '.n.n..n.n.', '.k.k..k.k.'],
+    { from: 5, rows: ['..n.n.n.n.', '..k.k.k.k.'] }],
+  chest: [
+    ['.NNNNNNNNNN.', 'NnnnnnnnnnnN', 'NyyyyyyyyyyN', 'NnnnnyynnnnN', 'NnnnnyynnnnN', 'NnnnnnnnnnnN', 'NyyyyyyyyyyN', 'NnnnnnnnnnnN', 'NNNNNNNNNNNN'],
+    { from: 0, rows: ['.NNNNNNNNNN.', 'NyyyyyyyyyyN', 'NNNNNNNNNNNN', 'NkkkkkkkkkkN', 'NyyyyyyyyyyN'] }],
+  // ---- v3 monsters ----
+  wolf: [
+    ['.........n.n.', '.........nnnn', 'n........nnkn', '.nnnnnnnnnnnw', '.nnnnnnnnnn..', '.nNnnnnnNn...', '.n.n...n.n...', '.k.k...k.k...'],
+    { from: 6, rows: ['..n.n.n.n....', '..k.k.k.k....'] }],
+  stag: [
+    ['...........y.y.y', '...........yyy.y', '............yyy.', '............nnn.', '..NnnnnnnnnNnnkn', '.NnnnnnnnnnNnnnw',
+     'N.nnnnnnnnnn.n..', '..nnwwnnnnnn....', '..nN.nN..nN.nN..', '..nN.nN..nN.nN..', '..kk.kk..kk.kk..'],
+    { from: 8, rows: ['...nN.nN.nN.nN..', '...nN.nN.nN.nN..', '...kk.kk.kk.kk..'] }],
+  boar: [
+    ['....NNNNN.....', '..NNnnnnnNN...', '.Nnnnnnnnnnnn.', 'Nnnnnnnnnnnnkn', 'NnnnnnnnnnnnnW', '.nnnnnnnnnnnw.', '..nN.nN..nN.n.', '..nN.nN..nN.n.', '..kk.kk..kk.k.'],
+    { from: 6, rows: ['...nN.nN.nN.n.', '...nN.nN.nN.n.', '...kk.kk.kk.k.'] }],
+  satyr: [
+    ['.n.....n..', '.nn...nn..', '..aaaaa...', '.aaaaaaa..', '.aSsssks..', '.aSsssss..', '..aaass...', '..ssssss..', '.sssssssS.', '.s.SssS.s.', '...nnnn...', '...n..n...', '..nn..nn..'],
+    { from: 11, rows: ['....nn....', '...nn.n...'] }],
+  panther: [
+    ['...........NN.', '..........NnnN', 'N........Nnnyn', '.NnnnnnnnnnnnN', '..nnnnnnnnnnn.', '..n.n....n.n..', '..k.k....k.k..'],
+    { from: 5, rows: ['...n.n..n.n...', '...k.k..k.k...'] }],
+  centaur: [
+    ['.......aaa.....', '......aaaaa....', '......aSsks....', '......aSsss....', '.......sss.....', '.....sssssss...', '....s.ssSss.s..', '......sssss....',
+     '......ssss.....', '..NnnnnnnnnN...', '.NnnnnnnnnnnN..', 'N.nnnnnnnnnn...', '..nN.nN.nN.nN..', '..nN.nN.nN.nN..', '..kk.kk.kk.kk..'],
+    { from: 12, rows: ['...nN.nN.nN.nN.', '...nN.nN.nN.nN.', '...kk.kk.kk.kk.'] }],
+  goat: [
+    ['........n.n', '........nn.', '.......wwww', '.......wkwW', 'W.wwwwwwwW.', '.wwwwwwwww.', '.wWwwwwWw..', '.w.w...w.w.', '.k.k...k.k.'],
+    { from: 7, rows: ['..w.w.w.w..', '..k.k.k.k..'] }],
+  eros: [
+    ['....yyy....', '...yyyyy...', 'w..ySsks..w', 'ww.ySsss.ww', 'www.sss.www', '.wwrrrrrww.', '..srrrrrs..', '...rrrrr...', '...s...s...', '...s...s...'],
+    { from: 2, rows: ['...ySsks...', 'w..ySsss..w', 'ww..sss..ww', 'wwwrrrrrwww'] }],
+  python: [
+    ['..............ggy.', '.............ggggk', '..gggg....gggggg..', '.gGGGgg..gGGgg....', 'gg...ggggg..g.....', 'g.....GGG.........'],
+    { from: 2, rows: ['...gggg....gggggg.', '..gGGGgg..gGGgg...', '.gg...ggggg..g....', '.g.....GGG........'] }],
+  skeleton: [
+    ['...wwww...', '..wwwwww..', '..wkwwkw..', '..wwwwww..', '...wkkw...', '....ww....', '..wwwwww..', '.w.wkkw.w.', '.w.wwww.w.', '...wkkw...', '...w..w...', '...w..w...', '..ww..ww..'],
+    { from: 10, rows: ['....ww....', '...w..w...', '...ww.ww..'] }],
+  crab: [
+    ['.o.........o.', 'oo.........oo', '.oo.k...k.oo.', '...ooooooo...', '..ooOoooOoo..', '.o.o.o.o.o.o.', 'o..o.....o..o'],
+    { from: 5, rows: ['..o.o.o.o.o..', '.o..o...o..o.'] }],
+  triton: [
+    ['...cccc...', '..cccccc..', '..cSsskc..', '..cSssss..', '...ssss...', '..ssssss..', '.sssSssss.', '.s.ssss.s.', '...cccc...', '...cCcc...', '....cCc...', '.....cc...', '....c..c..'],
+    { from: 10, rows: ['....Ccc...', '....cc....', '...c..c...'] }],
+  hippocamp: [
+    ['............cc.', '...........cccc', '..........ccckc', '.........cccccc', '.c......cccc...', 'cC.cccccccccc..', '.cCcccccccccc..', '..ccwwcccc.c...', '.........c..c..', '........kk..kk.'],
+    { from: 8, rows: ['..........cc...', '.........kk.kk.'] }],
+  peacock: [
+    ['.ggg.........', 'gbybgg.......', 'gbbbbgg...b..', 'gbybgbgg.bbb.', '.gbbbgbg.bkby', '..ggbbgbbbbb.', '...gggbbbbb..', '.....gbbbb...', '.......y.y...', '.......y.y...', '......yy.yy..'],
+    { from: 8, rows: ['......y..y...', '......y..y...', '.....yy..yy..'] }],
+  shade: [
+    ['...ppp...', '..ppppp..', '.ppPPPpp.', '.pPwPwPp.', '.ppPPPpp.', '.ppppppp.', 'pppppppp.', '.ppppppp.', '.pp.ppp..', '.p..p.p..', '....p....'],
+    { from: 8, rows: ['..pp.ppp.', '..p.p..p.', '...p.....'] }],
+  cerberus: [
+    ['...........NN.NN.', '..........NnnNnnN', '.........NnrnNnrn', '..........nnn.nnn', '.NN......NnnnnNN.', 'N.NnnnnnnnnnnnrnN', '..nnnnnnnnnnnnnn.', '..nNnnnnnnnnnNn..', '..n.n.....n.n....', '..k.k.....k.k....'],
+    { from: 8, rows: ['...n.n...n.n.....', '...k.k...k.k.....'] }],
+  stand: [['ww', 'ww']],
+};
+// Monsters that reuse another body with new colours (or a few rows changed).
+const SPRITE_VARIANTS = {
+  archer:       { base: 'slinger', pal: { N: '#7f2618', r: '#e9c04f', g: '#4f8fc7', G: '#2c5684' } },
+  huntress:     { base: 'slinger', pal: { N: '#3a2416', r: '#d5dbe5', g: '#5e7d35', G: '#3e5a22' } },
+  sun_archer:   { base: 'slinger', pal: { N: '#a8842a', r: '#f3e9d4', g: '#ffd463', G: '#c9a032' } },
+  plague:       { base: 'bandit',  pal: { N: '#4a5a3a', n: '#7a8a5a', o: '#d8e6b0', s: '#c8d0a0', S: '#9aa27a' } },
+  berserker:    { base: 'bandit',  pal: { N: '#2a2a30', n: '#c0412e', o: '#e9c04f' } },
+  warboar:      { base: 'boar',    pal: { n: '#3a2a22', N: '#1f140c', W: '#f3e9d4' } },
+  boar:         { base: 'boar',    pal: { n: '#5a4030', N: '#3a281e', W: '#fff6d8', w: '#fff6d8' } },
+  wolf:         { base: 'wolf',    pal: { n: '#8f8f8f', N: '#5f5f5f' } },
+  panther:      { base: 'panther', pal: { n: '#3a3a40', N: '#1f1f24' } },
+  stag:         { base: 'stag',    pal: { n: '#c9a46b', N: '#8a6a3a', y: '#f3e9d4' } },
+  satyr:        { base: 'satyr',   pal: { a: '#5a3a22', n: '#7a5232' } },
+  centaur:      { base: 'centaur', pal: { a: '#3a2416', n: '#8a6a4a', N: '#5a3a22' } },
+  goat:         { base: 'goat',    pal: { n: '#8a5a34' } },
+  eros:         { base: 'eros',    pal: { r: '#f2a7c0', w: '#ffffff' } },
+  dove:         { base: 'owl',     pal: { h: '#ffffff', H: '#c9d0dc', y: '#e88aa8', o: '#e88aa8', w: '#ffffff', W: '#e0e4ea' } },
+  eagle:        { base: 'owl',     pal: { h: '#8a5a34', H: '#5a3a22', y: '#e9c04f', o: '#e9c04f', w: '#f3e9d4', W: '#f3e9d4' } },
+  python:       { base: 'python',  pal: { g: '#6f9a3e', G: '#3e5a22' } },
+  skeleton:     { base: 'skeleton', pal: {} },
+  spartoi:      { base: 'skeleton', pal: { y: '#c9a032' }, rows: { 0: '..yyyyyy..', 1: '.yyyyyyyy.' } },
+  crab:         { base: 'crab',    pal: { o: '#e07a3a', O: '#a04a1a' } },
+  triton:       { base: 'triton',  pal: { s: '#b8d8c8', S: '#7fa898' } },
+  hippocamp:    { base: 'hippocamp', pal: { w: '#7fd0c8' } },
+  peacock:      { base: 'peacock', pal: { g: '#3f9a8a', b: '#2c5684' } },
+  gigas:        { base: 'cyclops', pal: { s: '#8a9a6a', S: '#5a6a4a', n: '#3a2a22', N: '#1f140c' }, rows: { 2: '...ssssssssss...', 3: '...sskssssksss..', 4: '...ssssssssss...' } },
+  storm_cyclops:{ base: 'cyclops', pal: { s: '#7a8aa8', S: '#4d5a72', n: '#2e3648', N: '#1f2430', b: '#57c2b0' } },
+  argus:        { base: 'cyclops', pal: { s: '#e8c8a8', S: '#b98f6f', n: '#2c5684', N: '#1a3352', b: '#2c5684' },
+                  rows: { 7: '..ssbsssssbsss..', 8: '.ssssSbSSbSssss.', 9: 'sbssSsssssbSssbs', 10: 'sss.SsbsssSs.sss' } },
+  hound:        { base: 'dog',     pal: { n: '#c9a032', N: '#8f6c1c', k: '#ff8a2b' } },
+  automaton:    { base: 'hoplite', pal: { r: '#8f6c1c', R: '#5a4410', y: '#c9a032', Y: '#8f6c1c', s: '#d9b860', k: '#ff8a2b', n: '#5a4410' } },
+  talos:        { base: 'hoplite', pal: { r: '#a8842a', R: '#6b5216', y: '#e9c04f', Y: '#a8842a', s: '#e9c04f', k: '#ff5a3c', n: '#6b5216' } },
+  shade:        { base: 'shade',   pal: { p: '#6b5a8a', P: '#3a2f4a', w: '#c8b8ff' } },
+  fury:         { base: 'harpy',   pal: { p: '#7f2618', P: '#4a1410', N: '#140d0b', s: '#a8a0a0', w: '#c0412e' } },
+  cerberus:     { base: 'cerberus', pal: { n: '#2a2a30', N: '#0e0e12', r: '#ff5a3c' } },
+};
+
+// Gods share one robed body; each god changes its colours and a few rows (hair, crown, beard).
+// In a patch row, '_' keeps the base pixel.
+const GOD_BASE = [
+  '.............', '....aaaaa....', '...aaaaaaa...', '..aaaaaaaaa..', '..aaAssssss..', '..aAsssksS...', '..aAsssssS...',
+  '...A.SssS....', '...dcccccd...', '..sccCccccs..', '.ss.cCcccc.s.', '.s..cCccdc.s.', '....ddddd....', '...ccCcccc...',
+  '...ccCcccc...', '..cccCccccc..', '..cCCCCCCCc..', '....ss.ss....', '....ff.ff....',
+];
+const GOD_WALK = { from: 17, rows: ['...ss...ss...', '...ff...ff...'] };
+// Male gods: short hair (none hanging past the ears), broad shoulders, and a knee-length tunic with legs showing.
+const GOD_MALE = { 5: '...AsssksS...', 6: '...AsssssS...', 7: '.....SssS....', 9: '.ssccCccccss.', 10: '.ss.cCcccc.ss',
+                   13: '...ccCcccc...', 14: '...cCCCCcc...', 15: '....ss.ss....', 16: '....ss.ss....' };
+const MALE_GODS = new Set(['dionysus', 'apollo', 'ares', 'hades', 'hypnos']);
+const GOD_LOOKS = {
+  artemis:    { pal: { a: '#3a2416', A: '#24160c', c: '#5e7d35', C: '#3e5a22', d: '#d5dbe5', f: '#8a5a34' },
+                rows: { 0: '..aa.........', 1: '.aaaaaaa.....', 3: '__dddddddd___', 15: '...ccCcccc...', 16: '...cCCCCc....', 17: '....ss.ss....' } },
+  dionysus:   { pal: { a: '#2e211b', A: '#1a1210', c: '#7a4f9c', C: '#4a2f63', d: '#e9c04f', f: '#5a3a22', g: '#4e8a3a', G: '#2f5a22', p: '#9a6bc0' },
+                rows: { 0: '...g.g.g.....', 1: '...gGgGgg....', 2: '..ggaaaagg...', 3: '.pgaaaaaaag..', 6: '...Asaaaa....', 7: '....aaaa.....' } },
+  aphrodite:  { pal: { a: '#e9c04f', A: '#a8842a', c: '#f2a7c0', C: '#c76d8e', d: '#e9c04f', f: '#e9c04f' },
+                rows: { 7: '..aA.SssS....', 8: '..adcccccd...', 9: '..accCccccs..', 10: '.sa.cCcccc.s.', 11: '.s..cCccdc.s.' } },
+  apollo:     { pal: { a: '#ffd463', A: '#c9a032', c: '#f3e9d4', C: '#c2b293', d: '#ffd463', f: '#c9a032', g: '#6f9a3e' },
+                rows: { 2: '...gagagag...', 3: '..gaaaaaaag..' } },
+  ares:       { pal: { a: '#3a3a40', A: '#1f1f24', c: '#7f2618', C: '#4a1410', d: '#a8842a', f: '#3a3a40', r: '#c0412e' },
+                rows: { 0: '..rrrrr......', 1: '.rrrrrraaa...', 2: '.r.aaaaaaa...', 4: '..aAaAsssss..', 5: '..aAasskS....', 6: '..aAasssS....' } },
+  poseidon:   { pal: { a: '#e6e1d6', A: '#b5b0a6', c: '#57c2b0', C: '#2c7a70', d: '#e9c04f', f: '#2c7a70', y: '#e9c04f' },
+                rows: { 0: '...y.y.y.....', 1: '...yyyyy.....', 6: '..aAaaaaa....', 7: '...Aaaaa.....', 8: '...daaaad....' } },
+  hera:       { pal: { a: '#2e211b', A: '#1a1210', c: '#5b9bd5', C: '#2c5684', d: '#f3e9d4', f: '#e9c04f', y: '#e9c04f', Y: '#a8842a' },
+                rows: { 0: '...yyyyy.....', 1: '...yYyYy.....', 2: '...yyyyyy....' } },
+  hephaestus: { pal: { a: '#2e211b', A: '#1a1210', c: '#6b4528', C: '#4e321d', d: '#9aa0a6', f: '#3a2416', s: '#c99a76', S: '#9a6f50' },
+                rows: { 1: '.............', 2: '....aaaa.....', 3: '...aaaaaa....', 6: '..aAaaaaa....', 7: '...Aaaaa.....', 9: '.sscCccccss..', 10: '.ss.cCcccc.ss' } },
+  hades:      { pal: { a: '#1f1f24', A: '#0e0e12', c: '#2a1f3a', C: '#140e1e', d: '#7fe08a', f: '#1f1f24', s: '#c9c3cf', S: '#8f8a96', k: '#2f8a4a', g: '#7fe08a' },
+                rows: { 0: '...g.g.g.g...', 1: '...kkkkkkk...', 6: '...Asaaaa....', 7: '....aaaa.....', 8: '...daaaad....',       // a crown, and a beard
+                        14: '...ccCcccc...', 15: '...ccCcccc...', 16: '...cCCCCc....' } },
+  pan:        { pal: { a: '#5a3a22', A: '#3a2416', c: '#7a5232', C: '#5a3a22', d: '#7fa548', f: '#3a2416', n: '#c9a46b' },
+                rows: { 0: '..n....n.....', 1: '..nn.aann....', 9: '..sccCccccs..', 13: '...ccCcccc...', 16: '...cc..cc....', 17: '...cc..cc....', 18: '..ff...ff....' } },
+  hecate:     { pal: { a: '#2c3a6a', A: '#1a2442', c: '#2c3a6a', C: '#1a2442', d: '#57c2b0', f: '#1a2442', s: '#b8c0d8', S: '#8a92aa' },
+                rows: { 3: '.aaaaaaaaa...', 4: '.aaaAsssss...', 5: '.aaAsssksS...', 6: '.aaAsssssS...', 7: '.aaA.SssS....' } },
+  nemesis:    { pal: { a: '#c9bda4', A: '#8f846c', c: '#d8d2c4', C: '#a39d91', d: '#e9c04f', f: '#8f846c', w: '#ffffff', W: '#c9d0dc' },
+                rows: { 8: 'ww.dcccccd...', 9: 'wwsccCccccs..', 10: '.Ws.cCcccc.s.' } },
+  eris:       { pal: { a: '#7f2618', A: '#4a1410', c: '#1f1f24', C: '#0e0e12', d: '#c0412e', f: '#1f1f24' },
+                rows: { 0: '..a.a..a.....', 1: '.aaaaaaa.a...', 2: 'aaaaaaaaaa...', 4: '.aaaAssssss..', 6: 'a.aAsssssS...' } },
+  hypnos:     { pal: { a: '#e6e1d6', A: '#b5b0a6', c: '#2c3a6a', C: '#1a2442', d: '#c8b8ff', f: '#1a2442', w: '#ffffff' },
+                rows: { 1: 'w...aaaaa....', 2: 'ww.aaaaaaa...', 3: 'www.aaaaaaa..' } },
+};
+
+// Villagers: a few body shapes recoloured per person (a = hair, c = clothes, C = clothes shade, d = trim).
+const NPC_BASES = {
+  man:      [['...aaaa...', '..aaaaaa..', '..aSsssa..', '..Ssskss..', '..Sssss...', '...sss....', '..cccccc..', '.scccccccs', '.scdddccs.', '..cccccc..', '..cCCCCc..', '...s..s...', '...n..n...'],
+             { from: 11, rows: ['....ss....', '....nn....'] }],
+  manBeard: [['...aaaa...', '..aaaaaa..', '..aSsssa..', '..Ssskss..', '..aaaaa...', '...aaa....', '..cccccc..', '.scccccccs', '.scdddccs.', '..cccccc..', '..cCCCCc..', '...s..s...', '...n..n...'],
+             { from: 11, rows: ['....ss....', '....nn....'] }],
+  woman:    [['...aaaa...', '..aaaaaa..', '.aaSsssa..', '.aaSsksa..', '.aa.ssss..', '..a.sss...', '..cccccc..', '.scccccccs', '.sccddccs.', '..cccccc..', '..cccccc..', '.cccccccc.', '.CCCCCCCC.'],
+             { from: 11, rows: ['..cccccc..', '.CCCCCCCC.'] }],
+};
+const NPC_LOOKS = {
+  smith:     { base: 'manBeard', pal: { a: '#2e211b', c: '#6b4528', C: '#4e321d', d: '#9aa0a6' } },
+  arena:     { base: 'manBeard', pal: { a: '#3a2416', c: '#a8301f', C: '#6b1c12', d: '#e9c04f' } },
+  herald:    { base: 'man',      pal: { a: '#5a3a22', c: '#4f8fc7', C: '#2c5684', d: '#e9c04f' } },
+  keeper:    { base: 'woman',    pal: { a: '#7fa548', c: '#a39a5c', C: '#7d7546', d: '#e9c04f' } },
+  oracle:    { base: 'woman',    pal: { a: '#4a2f63', c: '#7a4f9c', C: '#4a2f63', d: '#e9c04f' } },
+  suitor:    { base: 'man',      pal: { a: '#3a2416', c: '#e88aa8', C: '#b85a78', d: '#f3e9d4' } },
+  maenad:    { base: 'woman',    pal: { a: '#4a2f63', c: '#7a4f9c', C: '#4a2f63', d: '#4e8a3a' } },
+  priestess: { base: 'woman',    pal: { a: '#2e211b', c: '#f3e9d4', C: '#c2b293', d: '#5b9bd5' } },
+  merchant:  { base: 'woman',    pal: { a: '#2e211b', c: '#c0412e', C: '#7f2618', d: '#e9c04f' } },
+};
+
+function mkCanvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function makeSprite(rows, outline = OUTLINE, pal = PAL) {
+  const h = rows.length, w = Math.max(...rows.map(r => r.length));
+  const c = mkCanvas(w + 2, h + 2), x = c.getContext('2d');
+  const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.';
+  if (outline) {
+    x.fillStyle = outline;
+    for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
+      if (filled(i, j)) continue;
+      if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) x.fillRect(i + 1, j + 1, 1, 1);
+    }
+  }
+  for (let j = 0; j < h; j++) for (let i = 0; i < rows[j].length; i++) {
+    const ch = rows[j][i]; if (ch === '.') continue;
+    x.fillStyle = pal[ch] || '#f0f'; x.fillRect(i + 1, j + 1, 1, 1);
+  }
+  return c;
+}
+function flipCanvas(src) { const c = mkCanvas(src.width, src.height), x = c.getContext('2d'); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; }
+function solidCanvas(src, color) { const c = mkCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c; }
+function hexRgb(h) { return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)]; }
+// Re-shades a sprite by brightness into a colour ramp (used for stone and gold statues).
+// spread: share the sprite's shades out evenly over the ramp, darkest to lightest (a dark sprite like Fenrir would
+// otherwise only ever reach the ramp's darkest shade)
+function toneCanvas(src, ramp, spread = false) {
+  const c = mkCanvas(src.width, src.height), x = c.getContext('2d'); x.drawImage(src, 0, 0);
+  const d = x.getImageData(0, 0, c.width, c.height), cols = ramp.map(hexRgb), lum = i => (d.data[i] * .3 + d.data[i + 1] * .59 + d.data[i + 2] * .11) / 255;
+  let rank = null;
+  if (spread) {                                                // each shade's place among all the sprite's pixels, 0 to 1
+    const all = []; for (let i = 0; i < d.data.length; i += 4) if (d.data[i + 3]) all.push(lum(i));
+    all.sort((a, b) => a - b); rank = new Map();
+    for (let k = 0; k < all.length; k++) if (!rank.has(all[k])) { let e = k; while (e + 1 < all.length && all[e + 1] === all[k]) e++; rank.set(all[k], (k + e) / 2 / Math.max(1, all.length - 1)); }
+  }
+  for (let i = 0; i < d.data.length; i += 4) {
+    if (!d.data[i + 3]) continue;
+    const l = rank ? rank.get(lum(i)) : lum(i);
+    const col = cols[Math.min(cols.length - 1, Math.floor(l * cols.length))];
+    d.data[i] = col[0]; d.data[i + 1] = col[1]; d.data[i + 2] = col[2];
+  }
+  x.putImageData(d, 0, 0); return c;
+}
+function patchRows(base, patch) {
+  const rows = base.slice();
+  for (const [i, r] of Object.entries(patch || {})) {
+    const b = rows[i] || '';
+    let out = '';
+    for (let k = 0; k < Math.max(r.length, b.length); k++) { const ch = r[k]; out += ch === undefined || ch === '_' ? (b[k] || '.') : ch; }
+    rows[i] = out;
+  }
+  return rows;
+}
+function framesFrom(def, pal = PAL) {
+  const base = def[0], frames = [base];
+  for (const alt of def.slice(1)) { const rows = base.slice(); alt.rows.forEach((r, i) => { rows[alt.from + i] = r; }); frames.push(rows); }
+  return frames.map(rows => {
+    const n = makeSprite(rows, OUTLINE, pal), f = flipCanvas(n);
+    return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), gn: solidCanvas(n, '#ebc152'), gf: solidCanvas(f, '#ebc152'), w: n.width, h: n.height };
+  });
+}
+const buildFrames = framesFrom;
+const SPR = {};
+for (const [name, def] of Object.entries(SPRITE_DATA)) SPR[name] = buildFrames(def);
+for (const [name, v] of Object.entries(SPRITE_VARIANTS)) {
+  const b = SPRITE_DATA[v.base], def = [patchRows(b[0], v.rows), ...b.slice(1)];
+  SPR[name] = buildFrames(def, Object.assign({}, PAL, v.pal));
+}
+for (const [name, look] of Object.entries(GOD_LOOKS)) SPR[name] = buildFrames([patchRows(MALE_GODS.has(name) ? patchRows(GOD_BASE, GOD_MALE) : GOD_BASE, look.rows), GOD_WALK], Object.assign({}, PAL, look.pal));
+for (const [name, look] of Object.entries(NPC_LOOKS)) SPR[name] = buildFrames(NPC_BASES[look.base], Object.assign({}, PAL, look.pal));
+const TITAN_BASE = { bare: ['..........aaaaaa..........','........aaaaaaaaaa........','.......aaaaaaaaaaaa.......','.......aAssssssssAa.......','.......aSssssssssSa.......','.......aSskksskksSa.......','.......aSssssssssSa.......','........SsssSSsssS........','........aassssssaa........','........aaaskksaaa........','.........aaaaaaaa.........','....SSSS..aaaaaa..SSSS....','..ssssssssaaaaaassssssss..','.sssssssssaaaaaasssssssss.','sss.sssssssSaaSsssssss.sss','sss.ssssssssSSssssssss.sss','sss.sSSSSSSSSSSSSSSSSs.sss','sss.sssssSssSSssSsssss.sss','sss..sssSSSSSSSSSSsss..sss','SSS..ssssSssSSssSssss..SSS','mmm..sssSSSSSSSSSSsss..mmm','MMm..ssssSssSSssSssss..mMM','sss..dddddddddddddddd..sss','sss..cccccccccccccccc..sss','SSS..cCccccccccccccCc..SSS','.s...cCccccccccccccCc...s.','.....cCcccccCCcccccCc.....','......ssssS....Sssss......','......sssSS....SSsss......','......sssSS....SSsss......','......ssSsS....SsSss......','......sssSS....SSsss......','......sssSS....SSsss......','......ssssS....Sssss......','......fffff....fffff......','.....ffffff....ffffff.....'],
+  robe: ['..........aaaaaa..........','........aaaaaaaaaa........','.......aaaaaaaaaaaa.......','.......aAssssssssAa.......','.......aSssssssssSa.......','.......aSskksskksSa.......','.......aSssssssssSa.......','........SsssSSsssS........','........ssssssssss........','........SsskSSkssS........','.........SSssssSS.........','....CCCC..ssssss..CCCC....','..cccccccccddddccccccccc..','.cccccccccdccccdccccccccc.','ccc.cccccdccccccdccccc.ccc','ccc.ccccdccccccccdcccc.ccc','ccc.cccdccccccccccdccc.ccc','CCC.ccdccccccccccccdcc.CCC','ccc.dddddddddddddddddd.ccc','ccc..ccccCccccccCcccc..ccc','sss..ccccCccccccCcccc..sss','SSS.cccccCccccccCccccc.SSS','...ccccccCccccccCcccccc...','...cccccCccccccccCccccc...','..ccccccCccccccccCcccccc..','..cccccCccccccccccCccccc..','..ccccCccccccccccccCcccc..','.cccccCccccccccccccCccccc.','.ccccCccccccccccccccCcccc.','.ccccCccccccccccccccCcccc.','.cccCccccccccccccccccCccc.','cccCccccccccccccccccccCccc','CCCCCCCCCCCCCCCCCCCCCCCCCC','....fff....f..f....fff....','...ffff............ffff...'] };
+const TITAN_RAISE = { bare: {'0':'..sss.....aaaaaa.....sss..','1':'..sss...aaaaaaaaaa...sss..','2':'..SsS..aaaaaaaaaaaa..SsS..','3':'..sss..aAssssssssAa..sss..','4':'..mmm..aSssssssssSa..mmm..','5':'..MmM..aSskksskksSa..MmM..','6':'..sss..aSssssssssSa..sss..','7':'..sss...SsssSSsssS...sss..','8':'..ssS...aassssssaa...Sss..','9':'..sss...aaaskksaaa...sss..','10':'..sss....aaaaaaaa....sss..','11':'..ssSSSS..aaaaaa..SSSSss..','12':'..ssssssssaaaaaassssssss..','13':'...sssssssaaaaaasssssss...','14':'....sssssssSaaSsssssss....','15':'....ssssssssSSssssssss....','16':'....sSSSSSSSSSSSSSSSSs....','17':'....sssssSssSSssSsssss....','18':'.....sssSSSSSSSSSSsss.....','19':'.....ssssSssSSssSssss.....','20':'.....sssSSSSSSSSSSsss.....','21':'.....ssssSssSSssSssss.....','22':'.....dddddddddddddddd.....','23':'.....cccccccccccccccc.....','24':'.....cCccccccccccccCc.....','25':'.....cCccccccccccccCc.....','26':'.....cCcccccCCcccccCc.....'},
+  robe: {'0':'..sss.....aaaaaa.....sss..','1':'..sss...aaaaaaaaaa...sss..','2':'..SsS..aaaaaaaaaaaa..SsS..','3':'..ccc..aAssssssssAa..ccc..','4':'..ccc..aSssssssssSa..ccc..','5':'..CcC..aSskksskksSa..CcC..','6':'..ccc..aSssssssssSa..ccc..','7':'..ccc...SsssSSsssS...ccc..','8':'..ccc...ssssssssss...ccc..','9':'..ccC...SsskSSkssS...Ccc..','10':'..ccc....SSssssSS....ccc..','11':'..ccCCCC..ssssss..CCCCcc..','12':'..cccccccccddddccccccccc..','13':'...ccccccdccccccdcccccc...','14':'....cccccdccccccdccccc....','15':'....ccccdccccccccdcccc....','16':'....cccdccccccccccdccc....','17':'....ccdccccccccccccdcc....','18':'....dddddddddddddddddd....','19':'.....ccccCccccccCcccc.....','20':'.....ccccCccccccCcccc.....','21':'....cccccCccccccCccccc....'} };
+const TITAN_WALK = { bare: {'27':'......ssssS......ssssS....','28':'.....sssSS........sssSS...','29':'.....sssSS........sssSS...','30':'....ssSsS..........ssSsS..','31':'....sssSS..........sssSS..','32':'....sssSS...........sssSS.','33':'....ssssS...........ssssS.','34':'....fffff...........fffff.','35':'...ffffff...........ffffff'}, robe: {'33':'...fff..........ffff......','34':'..ffff...........fff......'} };
+const TITAN_SPR = {
+  atlas: { base: 'bare', pal: {'a':'#5a4632','A':'#3a2c1e','s':'#c99a76','S':'#9a6f50','T':'#7a5238','k':'#1a1210','c':'#3c4a78','C':'#232c4e','d':'#e9c04f','m':'#8a7a5a','M':'#5a4e38','f':'#5a3a22'},
+    rows: {} },
+  hyperion: { base: 'bare', pal: {'a':'#ffb030','A':'#e07a1a','s':'#e8b07a','S':'#c08a5a','T':'#a06a40','k':'#ffffff','c':'#fff6d8','C':'#e0c890','d':'#ffd463','m':'#e9c04f','M':'#a8842a','f':'#a8842a'},
+    rows: {'0':'.........a.aa.a.a........'} },
+  oceanus: { base: 'bare', pal: {'a':'#d8f0ec','A':'#7fd0c8','s':'#7fb8a8','S':'#4f8a7a','T':'#3c6a5e','k':'#1a2a30','c':'#1a4a44','C':'#0e2a26','d':'#e07a3a','m':'#f2c0b0','M':'#c98a7a','f':'#2c7a70','o':'#e07a3a','O':'#a04a1a'},
+    rows: {'0':'..O.......aaaaaa.......O..','1':'.oO.....aaaaaaaaaa.....Oo.','2':'.o.oo..aaaaaaaaaaaa..oo.o.','23':'_____cdcdcdcdcdcdcdcd_____','24':'_____CcCcCcCcCcCcCcC_____','25':'_____cCcCcCcCcCcCcCc_____'} },
+  coeus: { base: 'robe', pal: {'a':'#e6f2ff','A':'#9fb8d8','s':'#d8c8b8','S':'#a8988a','k':'#5b9bd5','c':'#1a2442','C':'#0e1428','d':'#d5dbe5','w':'#ffffff','f':'#0e1428'},
+    rows: {'8':'........aassssaa........','9':'........aaasksaaa.......','10':'.........aaaaaaaa.......','11':'....CCCC..aaaaaa..CCCC....','12':'..cccccccccaaaacccccccccc.','15':'_______w__________w_______','20':'________w_____w___________','24':'___w__________________w___','27':'_______w_____w______w_____','30':'__w______w_______w________'} },
+  mnemosyne: { base: 'robe', pal: {'a':'#4a2f63','A':'#2e1d40','s':'#e8d0c8','S':'#b8a098','k':'#2e1d40','c':'#c8b8ff','C':'#8a7aaa','d':'#f3e9d4','f':'#3a2f4a'},
+    rows: {'3':'______aaAssssssssAaa______','4':'______aaSssssssssSaa______','5':'______aaSskkssskkSaa______','6':'______aaSssssssssSaa______','7':'______aa_SsssSsssS_aa_____','8':'______aa_sssssssss_aa_____','9':'_____aaa__SsskSS___aaa____','10':'_____aaa___SSss____aaa____','11':'_____aaa__sssss__aaa______','12':'____aaacccccccccccccaaa___','13':'_____aacccccdcdcccccaa____'} },
+  themis: { base: 'robe', pal: {'a':'#3a2416','A':'#24160c','s':'#e8c8a8','S':'#b8987a','k':'#1a1210','c':'#f3e9d4','C':'#c2b293','d':'#e9c04f','f':'#a8842a','g':'#4e8a3a'},
+    rows: {'2':'_______agagagagagaa_______','5':'_______aSddddddddSa_______','9':'________SsssssssS_________','11':'____CCCC__ssssss__CCCC____'} },
+  rhea: { base: 'robe', pal: {'a':'#6b4528','A':'#4e321d','s':'#e8b796','S':'#b97f5f','k':'#1a1210','c':'#5e7d35','C':'#3e5a22','d':'#c9a046','f':'#5a3a22','y':'#e9c04f','Y':'#a8842a'},
+    rows: {'0':'_______y_y_yy_y_y________','1':'_______yYyYyyYyYy_________','2':'_______yyyyyyyyyyy________','9':'________SsssssssS_________','11':'____dddd__ssssss__dddd____','12':'__ddddcccccccccccccdddd___','13':'_dddccccccccccccccccdddd__','14':'___.dccccccdcccccccd.___'} },
+  cronus: { base: 'robe', pal: {'a':'#c9c3cf','A':'#8f8a96','s':'#a89888','S':'#786858','k':'#e9c04f','c':'#3a3a42','C':'#1f1f24','d':'#a8842a','f':'#1f1f24','h':'#26262c','H':'#141418'},
+    rows: {'0':'_________hhhhhhh_________','1':'_______hhhhhhhhhhh________','2':'______hhhhhhhhhhhhh_______','3':'______hHAssssssssAHh______','4':'______hHSssssssssSHh______','5':'______hHSskkssskkSHh______','6':'______hHSssssssssSHh______','7':'______hH_SsssSsssS_Hh_____','8':'______hHaassssssaaHh______','9':'______hHaaaskkaaaaHh______','10':'______hH_aaaaaaaa_Hh______','11':'____CCCC__aaaaaa__CCCC____','12':'__cccccccccaaaacccccccccc_','13':'_cccccccccdaaaadcccccccccc','14':'___.cccccdcaaccdccccc.____','15':'___.ccccdccaaccdcccccc.___'} },
+};
+function frameOf(rows, pal) {
+  const n = makeSprite(rows, OUTLINE, pal), f = flipCanvas(n);
+  return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), gn: solidCanvas(n, '#ebc152'), gf: solidCanvas(f, '#ebc152'), w: n.width, h: n.height };
+}
+for (const [id, T] of Object.entries(TITAN_SPR)) {
+  const pal = Object.assign({}, PAL, T.pal), base = TITAN_BASE[T.base];
+  const idle = patchRows(base, T.rows), walk = patchRows(patchRows(base, TITAN_WALK[T.base]), T.rows), raise = patchRows(patchRows(base, TITAN_RAISE[T.base]), T.rows);
+  SPR[id] = [idle, walk, raise].map(r => frameOf(r, pal));
+}
+/* ===== end of Olympus Hunt sprites ===== */
+
+/* ============================== DATA ======================================
+   Every card, rarity and pull rate. Most balancing happens here.
+   ========================================================================== */
+const VERSION = '0.2';
+const SAVE_KEY = 'oh-cards-v1';
+
+// Rarities. Each is a frame material, from pottery clay up to ichor (the golden blood of the gods).
+// base/lo/hi: the frame's colour, shade and light edge. glow: the light the card gives off before it turns over.
+const RAR = {
+  C: { name: 'Common',   mat: 'Clay',   rank: 0, base: '#cf6a2f', lo: '#86391a', hi: '#f09a5a', ink: '#1a1210', glow: '#f0e4cc', holo: '' },
+  U: { name: 'Uncommon', mat: 'Bronze', rank: 1, base: '#b98a4a', lo: '#6b4a22', hi: '#f0c888', ink: '#24160c', glow: '#f0c888', holo: '' },
+  R: { name: 'Rare',     mat: 'Silver', rank: 2, base: '#aab4c0', lo: '#5a6472', hi: '#f2f6fa', ink: '#141a22', glow: '#9fd0ff', holo: 'art' },
+  E: { name: 'Epic',     mat: 'Gold',   rank: 3, base: '#e6b844', lo: '#8f6c1c', hi: '#fff2b8', ink: '#2a1e08', glow: '#ffcf4a', holo: 'art2' },
+  M: { name: 'Mythic',   mat: 'Ichor',  rank: 4, base: '#fff0c0', lo: '#c99a2e', hi: '#ffffff', ink: '#2a1e08', glow: '#fff4d0', holo: 'full' },
+};
+const RARS = ['C', 'U', 'R', 'E', 'M'];
+
+// Series I: Olympus. Sprites are Olympus Hunt's own (see build.py). bg: the scene behind the art (SCENES in 20_cards.js).
+// title: shown above the flavour text, for gods and Titans (their titles in Olympus Hunt).
+const CARDS = [
+  { id: 'bandit',    name: 'Bandit',          r: 'C', kind: 'Monster',  bg: 'road',       txt: 'Works the Delphi Road. Takes your coin, then your cloak.' },
+  { id: 'crab',      name: 'Crab',            r: 'C', kind: 'Monster',  bg: 'shore',      txt: 'Every shore has one. The Bay of Crabs has thousands.' },
+  { id: 'wolf',      name: 'Grey Wolf',       r: 'C', kind: 'Monster',  bg: 'night',      txt: 'Where there is one, the pack is already behind you.' },
+  { id: 'satyr',     name: 'Satyr',           r: 'C', kind: 'Monster',  bg: 'meadow',     txt: 'Follows Dionysus from feast to feast. Rarely sober.' },
+  { id: 'harpy',     name: 'Harpy',           r: 'C', kind: 'Monster',  bg: 'sky',        txt: 'Half bird, half woman, all appetite.' },
+  { id: 'skeleton',  name: 'Skeleton',        r: 'C', kind: 'Monster',  bg: 'underworld', txt: 'Risen from the Fields of Asphodel, still holding a grudge.' },
+  { id: 'python',    name: 'Python',          r: 'C', kind: 'Monster',  bg: 'road',       txt: 'The great serpent of Delphi, before Apollo came.' },
+  { id: 'boar',      name: 'Calydonian Boar', r: 'C', kind: 'Monster',  bg: 'meadow',     txt: 'Sent by Artemis to punish a king who forgot her.' },
+  { id: 'hoplite',   name: 'Hoplite',         r: 'U', kind: 'Monster',  bg: 'temple',     txt: 'Bronze shield, bronze spear, bronze nerve.' },
+  { id: 'centaur',   name: 'Centaur',         r: 'U', kind: 'Monster',  bg: 'meadow',     txt: 'Half horse, half man, never invited to weddings.' },
+  { id: 'triton',    name: 'Triton',          r: 'U', kind: 'Monster',  bg: 'shore',      txt: 'Blows the conch that calms the sea, or wakes it.' },
+  { id: 'shade',     name: 'Shade',           r: 'U', kind: 'Monster',  bg: 'underworld', txt: 'A soul who never paid the ferryman.' },
+  { id: 'cyclops',   name: 'Cyclops',         r: 'U', kind: 'Monster',  bg: 'forge',      txt: 'Forged the thunderbolts of Zeus. Has one eye on you.' },
+  { id: 'automaton', name: 'Automaton',       r: 'U', kind: 'Monster',  bg: 'forge',      txt: 'Built in the workshop of Hephaestus. It does not tire.' },
+  { id: 'cerberus',  name: 'Cerberus',        r: 'R', kind: 'Monster',  bg: 'underworld', txt: 'Three heads, one rule: nobody leaves.' },
+  { id: 'argus',     name: 'Argus',           r: 'R', kind: 'Monster',  bg: 'garden',     txt: 'A hundred eyes, and never all of them asleep.' },
+  { id: 'talos',     name: 'Talos',           r: 'R', kind: 'Monster',  bg: 'shore',      txt: 'The bronze giant who walks the shores of Crete.' },
+  { id: 'fury',      name: 'Fury',            r: 'R', kind: 'Monster',  bg: 'night',      txt: 'Avenger of broken oaths. She remembers yours.' },
+  { id: 'hippocamp', name: 'Hippocamp',       r: 'R', kind: 'Monster',  bg: 'shore',      txt: 'Half horse, half fish. Pulls the chariot of Poseidon.' },
+  { id: 'athena',    name: 'Athena',          r: 'E', kind: 'Olympian', bg: 'temple',     title: 'Goddess of Wisdom and War', txt: 'She wins the war before it starts.' },
+  { id: 'poseidon',  name: 'Poseidon',        r: 'E', kind: 'Olympian', bg: 'shore',      title: 'The Earth-Shaker',          txt: 'When the ground trembles, he is angry.' },
+  { id: 'hades',     name: 'Hades',           r: 'E', kind: 'Olympian', bg: 'underworld', title: 'Lord of the Dead',          txt: 'Everyone visits his kingdom eventually.' },
+  { id: 'artemis',   name: 'Artemis',         r: 'E', kind: 'Olympian', bg: 'night',      title: 'Lady of the Hunt',          txt: 'Her arrows never miss.' },
+  { id: 'zeus',      name: 'Zeus',            r: 'M', kind: 'Olympian', bg: 'storm',      title: 'King of Olympus',           txt: 'The sky is his, and so is the last word.' },
+  { id: 'cronus',    name: 'Cronus',          r: 'M', kind: 'Titan',    bg: 'void',       title: 'Devourer of Time',          txt: 'He swallowed his own children. Time is all he has left.' },
+];
+CARDS.forEach((c, i) => { c.no = i + 1; c.spr = c.spr || c.id; });
+const CARD = Object.fromEntries(CARDS.map(c => [c.id, c]));
+const BY_RAR = Object.fromEntries(RARS.map(r => [r, CARDS.filter(c => c.r === r)]));
+
+// A pack: five slots, each a chance of each rarity. The best card always comes out last.
+const SLOTS = [
+  { C: 1 },
+  { C: 1 },
+  { C: .88, U: .12 },
+  { U: .82, R: .18 },
+  { R: .72, E: .21, M: .07 },
+];
+const FOIL = .05;                       // any card, any slot
+
+// Chance that one pack holds a given card, and holds at least one card of a rarity (for the library's "What's in a pack").
+function cardOdds(c) {
+  let miss = 1;
+  for (const s of SLOTS) miss *= 1 - (s[c.r] || 0) / BY_RAR[c.r].length;
+  return 1 - miss;
+}
+function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
+function oneIn(p) { const n = 1 / p; return n < 1.5 ? 'nearly every pack' : `about 1 in ${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} packs`; }
+
+function pickRar(slot, rnd) {
+  let x = rnd(), last = 'C';
+  for (const r of RARS) { if (!slot[r]) continue; last = r; if ((x -= slot[r]) < 0) return r; }
+  return last;
+}
+// force: 'M' or 'E' makes the last slot that rarity (for trying out the big reveals: add #mythic or #epic to the address).
+function rollPack(rnd = Math.random, force) {
+  const out = [], seen = new Set();
+  SLOTS.forEach((s, i) => {
+    const r = i === SLOTS.length - 1 && force ? force : pickRar(s, rnd);
+    let c, tries = 0;
+    do { const pool = BY_RAR[r]; c = pool[Math.floor(rnd() * pool.length)]; } while (seen.has(c.id) && ++tries < 20);
+    seen.add(c.id);
+    out.push({ id: c.id, foil: rnd() < FOIL });
+  });
+  // commons in a random order, then by rarity, so the best card is always the last one turned over
+  return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
+}
+
+/* ---- the library, kept in this browser ---- */
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null }; }
+function loadSave() {
+  try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.own) return Object.assign(blankSave(), s); } catch (e) {}
+  return blankSave();
+}
+function storeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {} }
+function ownedCount(s) { return CARDS.filter(c => s.own[c.id]).length; }
+/* ============================== CARD ART ==================================
+   Cards, card backs, the pack and the room are all drawn in code, in art pixels, then scaled up K times so the pixels
+   stay square. Sprites come from Olympus Hunt (SPR, built by its own art code above).
+   ========================================================================== */
+const K = 4;                          // canvas pixels per art pixel
+const CW = 90, CH = 126;              // a card, in art pixels
+const PW = 100, PH = 150, TY = 15;    // the pack, and the line it tears along
+const PAD_X = 30, PAD_T = 60;         // room around the pack in its canvas, for the strip to peel up into
+const INK = '#140d0b', PANEL = '#1d1411';
+const ART = { x: 7, y: 18, w: 76, h: 54 };   // the art window on a card (the holo layer in 00_style.html is clipped to it)
+const FD = '"Jersey 10","Pixelify Sans",monospace', FU = '"Inspirapixel Digits","Pixelify Sans",monospace';
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+function hash(s) { let h = 2166136261; for (const ch of s) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); return h >>> 0; }
+function pen(w, h, k = K) { const c = mkCanvas(w * k, h * k), x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.scale(k, k); return [c, x]; }
+function box(x, X, Y, W, H, col) { x.fillStyle = col; x.fillRect(X, Y, W, H); }
+function disc(x, cx, cy, r, col) { x.fillStyle = col; for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); x.fillRect(cx - w, cy + dy, w * 2 + 1, 1); } }
+function ring(x, cx, cy, r, col, from = 0, to = Math.PI * 2) {
+  x.fillStyle = col; const n = Math.ceil(r * 7);
+  for (let i = 0; i <= n; i++) { const a = from + (to - from) * i / n; x.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(cy + Math.sin(a) * r), 1, 1); }
+}
+// Bands of colour, top to bottom, with a dithered row between each pair (the pixel-art way to blend).
+function bands(x, X, Y, W, H, cols) {
+  const n = cols.length, bh = H / n;
+  for (let i = 0; i < n; i++) box(x, X, Math.round(Y + i * bh), W, Math.ceil(bh) + 1, cols[i]);
+  for (let i = 1; i < n; i++) {
+    const yy = Math.round(Y + i * bh);
+    x.fillStyle = cols[i]; for (let k = i & 1; k < W; k += 2) x.fillRect(X + k, yy - 1, 1, 1);
+    x.fillStyle = cols[i - 1]; for (let k = 1 - (i & 1); k < W; k += 2) x.fillRect(X + k, yy, 1, 1);
+  }
+}
+// A ridge line (hills, cliffs, treetops) filled down to yb.
+function ridge(x, X, W, y0, amp, yb, col, seed, f = .15, saw = 0) {
+  const r = rng(seed), p1 = r() * 6, p2 = r() * 6; x.fillStyle = col;
+  for (let k = 0; k < W; k++) {
+    let h = .6 * Math.sin(k * f + p1) + .4 * Math.sin(k * f * 2.3 + p2);
+    if (saw) h = h * .4 + (1 - Math.abs(((k + p1 * 3) % saw) / saw * 2 - 1)) * 1.4 - .4;
+    const y = Math.round(y0 - amp * h); x.fillRect(X + k, y, 1, yb - y);
+  }
+}
+function stars(x, X, Y, W, H, n, seed, cols = ['#f0e4cc', '#b9a78b', '#85735d']) {
+  const r = rng(seed); for (let i = 0; i < n; i++) box(x, X + Math.floor(r() * W), Y + Math.floor(r() * H), 1, 1, cols[i % cols.length]);
+}
+function cloud(x, cx, cy, w, col, shade) {
+  const r = Math.max(2, Math.round(w / 5));
+  disc(x, cx - r, cy + 1, r, shade); disc(x, cx + r, cy + 1, r, shade); disc(x, cx, cy, r + 1, shade);
+  disc(x, cx - r, cy, r, col); disc(x, cx + r, cy, r, col); disc(x, cx, cy - 1, r + 1, col); box(x, cx - r * 2, cy + 1, r * 4, r - 1, col);
+}
+function column(x, cx, y0, y1, w, lit, mid, dark) {
+  box(x, cx - w / 2 - 1, y0, w + 2, 2, lit); box(x, cx - w / 2 - 1, y0 + 2, w + 2, 1, dark);           // capital
+  box(x, cx - w / 2, y0 + 3, w, y1 - y0 - 5, mid);                                                   // shaft
+  box(x, cx - w / 2, y0 + 3, 1, y1 - y0 - 5, lit); box(x, cx + w / 2 - 1, y0 + 3, 1, y1 - y0 - 5, dark);
+  for (let k = 2; k < w - 2; k += 2) box(x, cx - w / 2 + k, y0 + 4, 1, y1 - y0 - 7, dark + '66');   // fluting
+  box(x, cx - w / 2 - 1, y1 - 2, w + 2, 2, lit);                                                     // base
+}
+function bolt(x, X, Y, s, col, hi) {   // a zig-zag lightning bolt, s pixels a step
+  const pts = [[0, 0], [2, 0], [1, 3], [3, 3], [0, 8], [1, 4], [-1, 4]];
+  x.fillStyle = col; x.beginPath(); pts.forEach(([a, b], i) => x[i ? 'lineTo' : 'moveTo'](X + a * s, Y + b * s)); x.closePath(); x.fill();
+  if (hi) box(x, X + s, Y, Math.max(1, s / 2), s * 2, hi);
+}
+
+/* ---- scenes behind the art: one light from the upper left, far layers paler and nearer the sky ---- */
+const SCENES = {
+  road(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#2e2240', '#4e2c48', '#7e3c44', '#b8603e', '#e09a50']);
+    disc(x, X + Math.round(W * .72), gy - 13, 6, '#ffd890'); disc(x, X + Math.round(W * .72), gy - 13, 4, '#fff0c0');
+    ridge(x, X, W, gy - 8, 3, gy, '#7a4048', r(), .12); ridge(x, X, W, gy - 3, 2, gy, '#45283a', r(), .2);
+    for (const t of [.12, .2, .86]) { const tx = X + Math.round(W * t), th = 9 + Math.round(r() * 5); box(x, tx, gy - th, 3, th, '#2a1a20'); box(x, tx - 1, gy - th + 2, 5, th - 4, '#2a1a20'); }
+    box(x, X, gy, W, Y + H - gy, '#5a3c28'); box(x, X, gy + 2, W, 3, '#8a6a44'); for (let k = 0; k < W; k += 4) box(x, X + k, gy + 3, 2, 1, '#a8865a');
+  },
+  shore(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - 6 - Y, ['#4a86c0', '#6aa2d4', '#9cc6e6', '#cfe4f2']);
+    cloud(x, X + Math.round(W * .25), Y + 8, 12, '#ffffff', '#d8e6f2');
+    ridge(x, X + Math.round(W * .55), Math.round(W * .4), gy - 9, 2, gy - 6, '#7aa0b8', r(), .25);
+    bands(x, X, gy - 6, W, 6, ['#3f9aa8', '#2c7a90']);
+    for (let k = (r() * 3) | 0; k < W; k += 5) box(x, X + k, gy - 4, 2, 1, '#e6f2ff');
+    box(x, X, gy, W, Y + H - gy, '#d8bc84'); for (let k = 0; k < W; k += 3) box(x, X + k, gy + 2 + (k % 2) * 2, 1, 1, '#b89a64');
+    for (let k = 0; k < W; k += 2) box(x, X + k, gy, 1, 1, '#f0e4cc');
+  },
+  night(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0b1022', '#141c38', '#1e2a4e', '#2c3a64']);
+    stars(x, X, Y, W, gy - Y - 10, 26, r() * 1e9);
+    disc(x, X + Math.round(W * .74), Y + 11, 5, '#f0ecd8'); box(x, X + Math.round(W * .74) + 1, Y + 9, 2, 2, '#cfc8b0'); box(x, X + Math.round(W * .74) - 2, Y + 13, 1, 1, '#cfc8b0');
+    ridge(x, X, W, gy - 10, 4, gy, '#1e2a48', r(), .2, 7); ridge(x, X, W, gy - 4, 3, gy, '#101628', r(), .3, 5);
+    box(x, X, gy, W, Y + H - gy, '#1a2418'); for (let k = 0; k < W; k += 2) box(x, X + k, gy - (k % 4 ? 0 : 1), 1, 1, '#2e3e28');
+  },
+  meadow(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#3f7fc0', '#5f9ed4', '#8fc0e4', '#bcdcef']);
+    cloud(x, X + Math.round(W * .2), Y + 9, 10, '#ffffff', '#d8e6f2'); cloud(x, X + Math.round(W * .7), Y + 6, 8, '#ffffff', '#d8e6f2');
+    ridge(x, X, W, gy - 10, 3, gy, '#a8c890', r(), .1); ridge(x, X, W, gy - 5, 3, gy, '#7fa858', r(), .16); ridge(x, X, W, gy - 1, 1, gy, '#5e8a34', r(), .3);
+    box(x, X, gy, W, Y + H - gy, '#5e8a34'); const q = rng(r() * 1e9);
+    for (let i = 0; i < 14; i++) box(x, X + Math.floor(q() * W), gy + 1 + Math.floor(q() * (Y + H - gy - 2)), 1, 1, i % 3 ? '#f0e4cc' : '#e9c04f');
+  },
+  sky(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, H, ['#3a74b8', '#5a94cc', '#86b6e0', '#b8d6ee']);
+    cloud(x, X + Math.round(W * .15), Y + Math.round(H * .25), 12, '#ffffff', '#d8e6f2');
+    cloud(x, X + Math.round(W * .85), Y + Math.round(H * .45), 14, '#ffffff', '#d8e6f2');
+    for (let k = -4; k < W + 8; k += 10) cloud(x, X + k, Y + H - 3, 12, '#ffffff', '#c8d8ea');
+  },
+  underworld(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0e0a14', '#1a1224', '#261a34', '#30223e']);
+    ridge(x, X, W, gy - 14, 5, gy, '#3a2e4a', r(), .35, 6); ridge(x, X, W, gy - 7, 3, gy, '#221a2c', r(), .4, 4);
+    bands(x, X, gy - 4, W, 4, ['#2a5a4a', '#1e3e34']); for (let k = 0; k < W; k += 3) box(x, X + k, gy - 3, 1, 1, '#7fe08a');
+    box(x, X, gy, W, Y + H - gy, '#1e1a22'); const q = rng(r() * 1e9);
+    for (let i = 0; i < 9; i++) { const fx = X + Math.floor(q() * W), fy = gy + 2 + Math.floor(q() * (Y + H - gy - 3)); box(x, fx, fy, 1, 2, '#3e5a3a'); box(x, fx, fy - 1, 1, 1, '#d8d0e8'); }
+    for (let i = 0; i < 6; i++) box(x, X + Math.floor(q() * W), Y + 4 + Math.floor(q() * (gy - Y - 16)), 1, 1, '#7fe08a');
+  },
+  forge(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#1a0e0a', '#2e1410', '#4a1c12', '#7a2e14', '#b84a1a']);
+    box(x, X + 4, gy - 9, 14, 3, '#140d0b'); box(x, X + 8, gy - 6, 6, 6, '#140d0b'); box(x, X + 4, gy - 9, 14, 1, '#6a4a3a');   // an anvil
+    const q = rng(r() * 1e9); for (let i = 0; i < 12; i++) box(x, X + Math.floor(q() * W), Y + Math.floor(q() * (gy - Y)), 1, 1, i % 2 ? '#ffd463' : '#ff8a2b');
+    box(x, X, gy, W, Y + H - gy, '#2a1a14'); for (let k = 0; k < W; k += 2) box(x, X + k, gy, 1, 1, '#ff8a2b');
+  },
+  garden(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#2a6a6a', '#3f8a80', '#6fb0a0', '#a0d0b8']);
+    ridge(x, X, W, gy - 12, 3, gy, '#4e8a6a', r(), .3);
+    for (let k = -2; k < W; k += 9) { disc(x, X + k + 4, gy - 5, 5, '#2e5a2a'); disc(x, X + k + 3, gy - 6, 3, '#3e7a3a'); }
+    for (let k = 3; k < W; k += 9) { box(x, X + k, gy - 8, 1, 1, '#2c5684'); box(x, X + k + 1, gy - 4, 1, 1, '#e9c04f'); }
+    box(x, X, gy, W, Y + H - gy, '#4e7a3a'); for (let k = 0; k < W; k += 3) box(x, X + k, gy + 2, 2, 1, '#6f9a3e');
+  },
+  temple(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#c9904a', '#e0b06a', '#efd09a', '#f6e4c0']);
+    box(x, X, Y, W, 5, '#cfc9bc'); box(x, X, Y + 5, W, 1, '#a39d91'); for (let k = 1; k < W; k += 4) box(x, X + k, Y + 1, 2, 3, '#ebe6db');
+    for (const t of [.1, .32, .68, .9]) column(x, X + Math.round(W * t), Y + 6, gy, 6, '#ffffff', '#ebe6db', '#a39d91');
+    box(x, X, gy, W, Y + H - gy, '#cfc9bc'); for (let k = 0; k < W; k += 4) box(x, X + k + (gy & 1) * 2, gy + 2, 2, 2, '#b9b2a4'); box(x, X, gy, W, 1, '#ebe6db');
+  },
+  storm(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#141a30', '#1c2440', '#28324e', '#343f62', '#46527a']);
+    for (let k = -6; k < W + 6; k += 14) cloud(x, X + k, Y + 6 + (k % 3), 14, '#28304a', '#1a2036');
+    for (let k = 0; k < W; k += 14) box(x, X + k - 4, Y + 12, 10, 1, '#6a76a0');
+    bolt(x, X + Math.round(W * .14), Y + 16, 3, '#ffd463', '#fff6d8'); bolt(x, X + Math.round(W * .8), Y + 20, 2, '#ffd463', '#fff6d8');
+    for (let k = -4; k < W + 8; k += 10) cloud(x, X + k, gy + 2, 11, '#8a96b8', '#5a6688');
+    box(x, X, gy + 4, W, Y + H - gy, '#5a6688');
+  },
+  void(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, H, ['#08070c', '#110e18', '#1c1626', '#2a2238']);
+    stars(x, X, Y, W, H, 40, r() * 1e9, ['#f0e4cc', '#c8b8ff', '#85735d']);
+    const cx = X + Math.round(W / 2), cy = Y + Math.round(H * .42);
+    ring(x, cx, cy, Math.round(W * .44), '#5c4410'); ring(x, cx, cy, Math.round(W * .44) - 1, '#c9a032', -2.6, -.5); ring(x, cx, cy, Math.round(W * .3), '#8f6c1c', .3, 2.8);
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; box(x, Math.round(cx + Math.cos(a) * W * .44) - 1, Math.round(cy + Math.sin(a) * W * .44) - 1, 2, 2, '#e9c04f'); }
+    const q = rng(r() * 1e9); for (let i = 0; i < 18; i++) box(x, X + Math.floor(q() * W), Y + Math.floor(q() * H), 1, 1 + (i % 2), '#e9c04f');
+    box(x, X + 6, gy, W - 12, 3, '#1f1a28'); box(x, X + 6, gy, W - 12, 1, '#c9a032');
+  },
+};
+
+function sprCanvas(id) { const f = SPR[id]; return f ? f[0].n : null; }
+function drawSprite(x, id, cx, gy, maxW, maxH, float) {
+  const s = sprCanvas(id); if (!s) return;
+  const k = Math.max(1, Math.floor(Math.min(maxW / s.width, maxH / s.height)));
+  const w = s.width * k, h = s.height * k, X = Math.round(cx - w / 2), Y = float ? Math.round(gy - h / 2) : gy - h + 1;
+  if (!float) { x.fillStyle = '#00000059'; const sw = Math.round(w * .42); for (let dy = 0; dy < 3; dy++) { const ww = Math.round(sw * Math.sqrt(1 - ((dy - 1) / 1.6) ** 2)); x.fillRect(Math.round(cx) - ww, gy + dy - 1, ww * 2, 1); } }
+  x.imageSmoothingEnabled = false; x.drawImage(s, X, Y, w, h);
+}
+
+/* ---- a card's frame: the material says the rarity ---- */
+const ICHOR = ['#ffd6e0', '#fff0b0', '#d8ffd0', '#c8f0ff', '#e0d0ff', '#fff6d8'];
+function frame(x, r) {
+  const m = RAR[r];
+  box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
+  box(x, 2, 1, CW - 4, CH - 2, m.lo); box(x, 1, 2, CW - 2, CH - 4, m.lo);
+  box(x, 2, 2, CW - 4, CH - 4, m.base);
+  if (r === 'M') for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 6 || j < 6 || i >= CW - 6 || j >= CH - 6) box(x, i, j, 1, 1, ICHOR[((i + j) >> 2) % ICHOR.length]);
+  box(x, 2, 2, CW - 4, 1, m.hi); box(x, 2, 2, 1, CH - 4, m.hi); box(x, 3, CH - 3, CW - 5, 1, m.lo); box(x, CW - 3, 3, 1, CH - 5, m.lo);
+  box(x, 5, 5, CW - 10, CH - 10, m.lo); box(x, 6, 6, CW - 12, CH - 12, PANEL);
+  if (r === 'C') {            // black-figure pottery: a row of dots around the clay
+    for (let i = 6; i < CW - 6; i += 3) { box(x, i, 3, 1, 1, m.ink); box(x, i, CH - 4, 1, 1, m.ink); }
+    for (let j = 6; j < CH - 6; j += 3) { box(x, 3, j, 1, 1, m.ink); box(x, CW - 4, j, 1, 1, m.ink); }
+  } else if (r === 'U') {     // rivets
+    for (const [i, j] of [[3, 3], [CW - 5, 3], [3, CH - 5], [CW - 5, CH - 5], [3, CH / 2 - 1], [CW - 5, CH / 2 - 1], [CW / 2 - 1, 3], [CW / 2 - 1, CH - 5]]) { box(x, i, j, 2, 2, m.lo); box(x, i, j, 1, 1, m.hi); }
+  } else if (r === 'R') {     // a fine line of blue inside the silver
+    box(x, 6, 6, CW - 12, 1, '#5b9bd5'); box(x, 6, CH - 7, CW - 12, 1, '#5b9bd5');
+  } else if (r === 'E') {     // rosettes in the corners
+    for (const [i, j] of [[3, 3], [CW - 6, 3], [3, CH - 6], [CW - 6, CH - 6]]) { box(x, i + 1, j, 1, 3, m.hi); box(x, i, j + 1, 3, 1, m.hi); box(x, i + 1, j + 1, 1, 1, m.lo); }
+  }
+}
+function text(x, s, X, Y, font, col, shadow = INK, align = 'left') {
+  x.font = font; x.textAlign = align; x.textBaseline = 'alphabetic';
+  if (shadow) { x.fillStyle = shadow; x.fillText(s, X + 1, Y + 1); }
+  x.fillStyle = col; x.fillText(s, X, Y);
+}
+function wrap(x, s, font, w) {
+  x.font = font; const out = []; let line = '';
+  for (const word of s.split(' ')) { const t = line ? line + ' ' + word : word; if (x.measureText(t).width > w && line) { out.push(line); line = word; } else line = t; }
+  if (line) out.push(line); return out;
+}
+
+/* ---- the front of a card ---- */
+const FRONTS = {};
+function cardFront(id, foil) {
+  const key = id + (foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
+  const c = CARD[id], m = RAR[c.r], full = c.r === 'M', [cv, x] = pen(CW, CH), seed = rng(hash(id));
+  frame(x, c.r);
+  if (full) {                 // Mythics are full art: the scene fills the card and the words sit on it
+    x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
+    SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, 96, seed);
+    drawSprite(x, c.spr, CW / 2, 96, 78, 78);
+    x.restore();
+    box(x, 6, 6, CW - 12, 12, '#140d0bb3'); box(x, 6, 82, CW - 12, CH - 88, '#140d0bc4');
+  } else {
+    box(x, ART.x - 1, ART.y - 1, ART.w + 2, ART.h + 2, m.lo);
+    x.save(); x.beginPath(); x.rect(ART.x, ART.y, ART.w, ART.h); x.clip();
+    const gy = ART.y + ART.h - 8, float = c.bg === 'sky';
+    SCENES[c.bg](x, ART.x, ART.y, ART.w, ART.h, gy, seed);
+    drawSprite(x, c.spr, ART.x + ART.w / 2, float ? ART.y + ART.h / 2 : gy, ART.w - 8, ART.h - 12, float);
+    box(x, ART.x, ART.y, ART.w, 1, '#00000040'); box(x, ART.x, ART.y, 1, ART.h, '#00000030');
+    x.restore();
+    box(x, ART.x - 1, ART.y - 1, ART.w + 2, 1, m.hi);
+  }
+  // name; a long one steps down a size to fit
+  let ns = 11; x.font = `${ns}px ${FD}`; while (x.measureText(c.name).width > CW - 18 && ns > 8) x.font = `${--ns}px ${FD}`;
+  text(x, c.name, 9, 15, `${ns}px ${FD}`, '#f0e4cc');
+  // type line: monster, god or Titan
+  const ty = full ? 91 : 81;
+  text(x, c.kind, 9, ty, `500 6px ${FU}`, m.hi);
+  // words: the title (gods and Titans), then the flavour text, at the largest size that fits
+  const top = full ? 95 : 85, room = (full ? 112 : 110) - top;
+  let fs = 6, lines;
+  for (; fs >= 4.5; fs -= .5) {
+    const f = `${fs}px ${FU}`, tl = c.title ? wrap(x, c.title, `500 ${f}`, CW - 18) : [], fl = wrap(x, c.txt, f, CW - 18);
+    lines = [...tl.map(t => [t, `500 ${f}`, m.hi]), ...fl.map(t => [t, f, '#b9a78b'])];
+    if (lines.length * (fs + 1.5) <= room) break;
+  }
+  lines.forEach(([t, f, col], i) => text(x, t, 9, top + fs + i * (fs + 1.5), f, col, null));
+  // foot: series, rarity in words, number
+  const fy = CH - 9;
+  text(x, 'Series I', 9, fy + 1, `5px ${FU}`, '#85735d', null);
+  text(x, m.name, CW / 2, fy + 1, `500 5px ${FU}`, m.hi, null, 'center');
+  text(x, `${String(c.no).padStart(2, '0')}/${CARDS.length}`, CW - 9, fy + 1, `5px ${FU}`, '#85735d', null, 'right');
+  return (FRONTS[key] = cv);
+}
+
+/* ---- the back every card shares: a meander border and a wreathed thunderbolt ---- */
+const MEANDER = ['1111111100', '1000000100', '1011110100', '1010010100', '1010000100', '1011111100', '1000000000', '1111111111'];
+function meander(x, X, Y, W, col) {
+  x.fillStyle = col;
+  for (let i = 0; i < W; i++) for (let j = 0; j < MEANDER.length; j++) if (MEANDER[j][i % 10] === '1') x.fillRect(X + i, Y + j, 1, 1);
+}
+let BACK = null;
+function cardBack() {
+  if (BACK) return BACK;
+  const [cv, x] = pen(CW, CH);
+  box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
+  box(x, 2, 2, CW - 4, CH - 4, '#86391a'); box(x, 3, 3, CW - 6, CH - 6, '#cf6a2f'); box(x, 3, 3, CW - 6, 1, '#f09a5a'); box(x, 3, 3, 1, CH - 6, '#f09a5a');
+  box(x, 6, 6, CW - 12, CH - 12, '#86391a'); box(x, 7, 7, CW - 14, CH - 14, '#1d1411');
+  meander(x, 9, 10, CW - 18, '#86391a'); meander(x, 9, CH - 18, CW - 18, '#86391a');
+  const cx = CW / 2, cy = CH / 2 - 2;
+  disc(x, cx, cy, 25, '#130d0b'); ring(x, cx, cy, 25, '#8f6c1c'); ring(x, cx, cy, 24, '#ebc152'); ring(x, cx, cy, 22, '#5c4410');
+  for (let i = 0; i < 9; i++) for (const side of [-1, 1]) {      // a laurel wreath, two branches meeting at the bottom
+    const a = Math.PI / 2 + side * (.45 + i * .27), lx = Math.round(cx + Math.cos(a) * 18), ly = Math.round(cy + Math.sin(a) * 18);
+    box(x, lx - 1, ly, 3, 2, '#4e6e2b'); box(x, lx, ly - 1, 2, 2, '#9bbb55'); box(x, lx, ly - 1, 1, 1, '#c8e090');
+  }
+  bolt(x, cx - 4, cy - 15, 4, '#ebc152', '#fff6d8');
+  text(x, 'OLYMPUS HUNT', cx, CH - 24, `9px ${FD}`, '#cf6a2f', INK, 'center');
+  return (BACK = cv);
+}
+
+/* ---- a card you haven't found yet, for the library: its shadow and its number ---- */
+const MISS = {};
+function cardMissing(id) {
+  if (MISS[id]) return MISS[id];
+  const c = CARD[id], [cv, x] = pen(CW, CH, 2);
+  box(x, 1, 1, CW - 2, CH - 2, '#1a1210'); box(x, 2, 2, CW - 4, CH - 4, '#231915');
+  for (let i = 4; i < CW - 4; i += 4) { box(x, i, 2, 2, 1, '#3e2c24'); box(x, i, CH - 3, 2, 1, '#3e2c24'); }
+  for (let j = 4; j < CH - 4; j += 4) { box(x, 2, j, 1, 2, '#3e2c24'); box(x, CW - 3, j, 1, 2, '#3e2c24'); }
+  const s = sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
+  if (sh) { const k = Math.max(1, Math.floor(Math.min(64 / sh.width, 52 / sh.height))); x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
+  text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
+  text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
+  return (MISS[id] = cv);
+}
+
+/* ---- the pack: terracotta foil, a red-figure Zeus in a gold medallion, crimped ends ---- */
+let PACK_IMG = null;
+function packImage() {
+  if (PACK_IMG) return PACK_IMG;
+  const [cv, x] = pen(PW, PH);
+  const crimp = (y0, h) => { for (let i = 0; i < PW; i++) for (let j = 0; j < h; j++) box(x, i, y0 + j, 1, 1, (i >> 1) % 2 ? '#e8874a' : (j % 3 ? '#b85a2a' : '#cf6a2f')); };
+  box(x, 0, 0, PW, PH, INK);
+  for (let i = 1; i < PW - 1; i++) {                       // foil: vertical bands of light
+    const l = .5 + .5 * Math.sin(i * .19) * Math.sin(i * .05 + 1);
+    box(x, i, 1, 1, PH - 2, l > .72 ? '#d9743a' : l > .42 ? '#c4602c' : l > .2 ? '#b0532a' : '#9c4824');
+  }
+  crimp(1, 7); crimp(PH - 8, 7);
+  for (let i = 0; i < PW; i += 2) { x.clearRect(i, 0, 1, 1); x.clearRect(i + 1, PH - 1, 1, 1); }   // crimped teeth
+  box(x, 1, 8, PW - 2, 1, '#86391a'); box(x, 1, PH - 9, PW - 2, 1, '#86391a');
+  for (let i = 2; i < PW - 2; i += 3) box(x, i, TY, 2, 1, '#86391a');                  // the dotted tear line
+  for (const nx of [1, PW - 4]) { box(x, nx, TY - 1, 3, 1, INK); box(x, nx + 1, TY, 1, 1, INK); }   // notches
+  meander(x, 6, 19, PW - 12, '#1a1210');
+  text(x, 'OLYMPUS HUNT', PW / 2, 42, `15px ${FD}`, '#f0e4cc', INK, 'center');
+  text(x, 'Series I · Olympus', PW / 2, 51, `500 6px ${FU}`, '#1a1210', null, 'center');
+  const cx = PW / 2, cy = 89, R0 = 32;
+  disc(x, cx, cy, R0 + 2, '#5c4410'); disc(x, cx, cy, R0 + 1, '#ebc152'); disc(x, cx, cy, R0, '#1a1210');
+  ring(x, cx, cy, R0 - 2, '#3a2416');
+  const z = sprCanvas('zeus');
+  for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2; box(x, Math.round(cx + Math.cos(a) * (R0 - 6)), Math.round(cy + Math.sin(a) * (R0 - 6)), 1, 1, '#3a2416'); }
+  bolt(x, cx + 9, cy - 24, 3, '#ebc152', '#fff6d8'); bolt(x, cx - 22, cy - 14, 2, '#8f6c1c');
+  if (z) { const k = 3; x.drawImage(z, Math.round(cx - z.width * k / 2) - 2, cy + R0 - 3 - z.height * k, z.width * k, z.height * k); }
+  for (let i = 0; i < 7; i++) { const a = -2.6 + i * .25; box(x, Math.round(cx + Math.cos(a) * (R0 - 5)), Math.round(cy + Math.sin(a) * (R0 - 5)), 1, 1, '#ebc152'); }
+  box(x, cx - 17, PH - 22, 34, 10, INK); box(x, cx - 16, PH - 21, 32, 8, '#1a1210');
+  text(x, '5 cards', cx, PH - 15, `500 7px ${FU}`, '#ebc152', null, 'center');
+  return (PACK_IMG = cv);
+}
+
+// Draws the pack as it is now: s = { t: how far it's torn (art px), dir: 1 left-to-right or -1, jag, gone: the strip has
+// come off, glow: colour of the light inside (the best card's), gi: how bright, sheen: -1..1 where the foil catches light }
+function drawPack(cv, s) {
+  const x = cv.getContext('2d'), img = packImage();
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, cv.width, cv.height); x.imageSmoothingEnabled = false; x.scale(K, K); x.translate(PAD_X, PAD_T);
+  if (!s.t) x.drawImage(img, 0, 0, PW, PH);
+  else {
+    const fx = s.dir > 0 ? s.t : PW - s.t, a = s.dir > 0 ? 0 : PW;
+    const tearPath = () => { for (let k = 0; k <= s.t; k++) { const px = a + s.dir * k; x.lineTo(px, TY + s.jag[Math.round(px)]); } };
+    x.save(); x.beginPath(); x.moveTo(a, PH); x.lineTo(a, TY + s.jag[a]); tearPath(); x.lineTo(fx, -2); x.lineTo(PW - a, -2); x.lineTo(PW - a, PH); x.closePath(); x.clip();
+    x.drawImage(img, 0, 0, PW, PH); x.restore();
+    // the light inside, spilling out of the opened part
+    if (s.gi > 0) {
+      x.save(); x.globalCompositeOperation = 'lighter';
+      const g = x.createLinearGradient(0, TY - 9, 0, TY + 2), gi = Math.min(1, s.gi), hex = v => Math.round(v).toString(16).padStart(2, '0');
+      g.addColorStop(0, s.glow + '00'); g.addColorStop(.7, s.glow + hex(gi * 150)); g.addColorStop(1, s.glow + hex(gi * 255));
+      x.fillStyle = g; x.fillRect(Math.min(a, fx), TY - 9, Math.abs(fx - a), 11);
+      x.restore();
+      box(x, Math.min(a, fx) + 1, TY + 1, Math.max(0, Math.abs(fx - a) - 2), 1, '#f0e4cc');     // the top edge of the cards inside
+    }
+    if (!s.gone && s.t < PW) {         // the strip, peeling up around the end of the tear
+      x.save(); x.translate(fx, TY); x.rotate(s.dir * s.peel); x.translate(-fx, -TY);
+      x.beginPath(); x.moveTo(a, -2); x.lineTo(fx, -2); for (let k = s.t; k >= 0; k--) { const px = a + s.dir * k; x.lineTo(px, TY + s.jag[Math.round(px)]); } x.closePath(); x.clip();
+      x.imageSmoothingEnabled = true; x.drawImage(img, 0, 0, PW, PH);
+      x.fillStyle = `rgba(20,13,11,${Math.min(.45, s.peel * .5)})`; x.fillRect(0, -2, PW, TY + 4);
+      x.restore();
+    }
+  }
+  if (s.sheen !== undefined) {         // foil catching the light, wherever the pack is tilted
+    x.save(); x.globalCompositeOperation = 'source-atop';
+    const sx = PW / 2 + s.sheen * PW * .9, g = x.createLinearGradient(sx - 34, 0, sx + 34, PH * .55);
+    g.addColorStop(0, '#fff0c000'); g.addColorStop(.45, '#fff0c033'); g.addColorStop(.5, '#fff6d866'); g.addColorStop(.55, '#fff0c033'); g.addColorStop(1, '#fff0c000');
+    x.fillStyle = g; x.fillRect(0, 0, PW, PH); x.restore();
+  }
+}
+// The torn-off strip as its own picture, to send flying.
+function stripImage(s) {
+  const img = packImage(), [cv, x] = pen(PW, TY + 3);
+  x.beginPath(); x.moveTo(0, 0); x.lineTo(PW, 0); for (let k = PW; k >= 0; k--) x.lineTo(k, TY + s.jag[k]); x.closePath(); x.clip();
+  x.drawImage(img, 0, 0, PW, PH); return cv;
+}
+function jagLine(seed) { const r = rng(seed), j = new Int8Array(PW + 1); let v = 0; for (let k = 0; k <= PW; k++) { v = Math.max(-1, Math.min(1, v + (r() < .33 ? -1 : r() < .5 ? 1 : 0))); j[k] = v; } return j; }
+
+/* ---- the room: a temple on Olympus at night, lamplit ---- */
+function drawRoom(cv, W, H) {
+  const S = 4, w = Math.ceil(W / S), h = Math.ceil(H / S); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+  const fy = Math.round(h * .66);
+  bands(x, 0, 0, w, fy, ['#0a070c', '#0e0a10', '#130d12', '#1a1114', '#221614']);
+  stars(x, 0, 0, w, Math.round(fy * .6), Math.round(w * h / 160), 7, ['#85735d', '#4a3a30', '#b9a78b']);
+  ridge(x, 0, w, Math.round(fy * .78), Math.max(4, h * .05), fy, '#2a1c1c', 11, .05); ridge(x, 0, w, Math.round(fy * .86), Math.max(3, h * .03), fy, '#1f1514', 12, .09);
+  // the floor: big stone slabs, lit in the middle by the lamp
+  box(x, 0, fy, w, h - fy, '#1d1411');
+  for (let j = fy; j < h; j++) { const t = (j - fy) / (h - fy); if (((j - fy) % Math.max(4, Math.round(6 + t * 10))) === 0) box(x, 0, j, w, 1, '#150e0c'); }
+  box(x, 0, fy, w, 1, '#3e2c24');
+  // columns at both edges, lit from the middle of the room
+  const cwid = Math.max(8, Math.round(w * .07));
+  for (const side of [0, 1]) {
+    for (const [off, k] of [[0, 1], [cwid * 1.9, .55]]) {
+      const cw = Math.round(cwid * k), cx = side ? w - off - cw / 2 - 2 : off + cw / 2 + 2, top = 0, bot = fy + Math.round((1 - k) * 6);
+      box(x, cx - cw / 2, top, cw, bot - top, k < 1 ? '#1a1210' : '#241a16');
+      for (let i = 2; i < cw - 2; i += 3) box(x, cx - cw / 2 + i, top, 1, bot - top - 2, '#00000040');
+      box(x, side ? cx - cw / 2 : cx + cw / 2 - 2, top, 2, bot - top, k < 1 ? '#2e221c' : '#4a3a30');
+      box(x, cx - cw / 2 - 2, bot - 3, cw + 4, 3, '#2a1e19');
+    }
+  }
+}
+
+/* ---- sparkles for the full-art foil (a tiny tile, used as the .spark layer's background) ---- */
+function sparkTile() {
+  const c = mkCanvas(48, 48), x = c.getContext('2d'), r = rng(5);
+  for (let i = 0; i < 9; i++) {
+    const px = Math.floor(r() * 44) + 2, py = Math.floor(r() * 44) + 2, col = ['#ffffff', '#fff0b0', '#c8f0ff', '#ffd6e0'][i % 4];
+    box(x, px, py, 1, 1, col); if (i % 3 === 0) { box(x, px - 1, py, 3, 1, col); box(x, px, py - 1, 1, 3, col); }
+  }
+  return c.toDataURL();
+}
+/* ============================== SOUND =====================================
+   Every sound is made in code with Web Audio, like Olympus Hunt's. Nothing plays until the first tap or key
+   (browsers insist), and SND.muted is remembered with the library.
+   ========================================================================== */
+const SND = { ctx: null, out: null, noise: null, muted: false };
+
+function sndInit() {
+  if (SND.ctx) { if (SND.ctx.state === 'suspended') SND.ctx.resume().catch(() => {}); return; }
+  try {
+    const C = window.AudioContext || window.webkitAudioContext; if (!C) return;
+    const ctx = new C(), comp = ctx.createDynamicsCompressor(), out = ctx.createGain();
+    comp.threshold.value = -14; comp.ratio.value = 4; out.gain.value = SND.muted ? 0 : .8;
+    out.connect(comp); comp.connect(ctx.destination);
+    const nb = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate), d = nb.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    Object.assign(SND, { ctx, out, noise: nb });
+  } catch (e) { SND.ctx = null; }
+}
+function sndMute(m) { SND.muted = m; if (SND.out) SND.out.gain.setTargetAtTime(m ? 0 : .8, SND.ctx.currentTime, .02); }
+const now = () => SND.ctx.currentTime;
+const live = () => SND.ctx && !SND.muted && SND.ctx.state === 'running';
+
+// a burst of filtered noise: paper, foil, air
+function hiss(t, dur, vol, type, f0, f1 = f0, q = 1) {
+  const s = SND.ctx.createBufferSource(), f = SND.ctx.createBiquadFilter(), g = SND.ctx.createGain();
+  s.buffer = SND.noise; s.loop = true; f.type = type; f.Q.value = q;
+  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(40, f1), t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(.01, dur / 4)); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  s.connect(f); f.connect(g); g.connect(SND.out); s.start(t, Math.random() * 1.5); s.stop(t + dur + .02);
+}
+// a note: wave type, frequency (and where it slides to), length, volume, attack
+function tone(t, type, f0, dur, vol, f1 = f0, att = .005, dest = SND.out) {
+  const o = SND.ctx.createOscillator(), g = SND.ctx.createGain();
+  o.type = type; o.frequency.setValueAtTime(f0, t); if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + att); g.gain.exponentialRampToValueAtTime(.0008, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + .02); return o;
+}
+// a plucked string, a little like a lyre
+function pluck(t, f, vol = .14, dur = .6) {
+  const lp = SND.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 6, t); lp.frequency.exponentialRampToValueAtTime(f * 1.2, t + dur); lp.connect(SND.out);
+  tone(t, 'triangle', f, dur, vol, f, .003, lp); tone(t, 'sawtooth', f * 1.003, dur * .5, vol * .25, f, .003, lp);
+}
+// a bell: a sine and a few inharmonic partials
+function bell(t, f, vol = .1, dur = 1.4) { [[1, 1], [2.76, .35], [5.4, .15], [.5, .2]].forEach(([m, v]) => tone(t, 'sine', f * m, dur / Math.sqrt(m), vol * v, f * m, .002)); }
+const NOTE = n => 440 * 2 ** ((n - 69) / 12);       // MIDI note to Hz
+
+const SFX = {
+  crinkle(speed) {                      // foil being torn: called as the tear moves, faster drag = brighter, louder
+    if (!live()) return; const t = now(), v = Math.min(1, .25 + speed * .9);
+    hiss(t, .025 + Math.random() * .03, .1 + v * .22, 'bandpass', 2200 + Math.random() * 3800 * v, 1800, 1.4);
+    if (Math.random() < .5) hiss(t + .012, .02, .08 * v, 'highpass', 5000, 7000);
+  },
+  rip() {
+    if (!live()) return; const t = now();
+    hiss(t, .22, .55, 'bandpass', 1400, 5200, .8); hiss(t + .04, .18, .3, 'highpass', 3000, 8000);
+    tone(t + .02, 'sine', 160, .16, .35, 55);
+  },
+  whoosh(vol = .2, dur = .25, f0 = 500, f1 = 2400) { if (live()) hiss(now(), dur, vol, 'bandpass', f0, f1, .7); },
+  slide() { if (!live()) return; const t = now(); for (let i = 0; i < 5; i++) hiss(t + i * .045, .09, .12, 'bandpass', 900 + i * 260, 2400, 1.2); },
+  flip() { if (!live()) return; const t = now(); hiss(t, .012, .35, 'highpass', 3000, 3000); hiss(t, .14, .18, 'bandpass', 700, 2600, .9); },
+  thud() { if (!live()) return; const t = now(); tone(t, 'sine', 120, .1, .3, 50); hiss(t, .05, .15, 'lowpass', 900, 300); },
+  tap() { if (live()) tone(now(), 'square', 1320, .04, .04, 990); },
+  stamp() { if (!live()) return; const t = now(); tone(t, 'square', 523, .08, .06); tone(t + .07, 'square', 784, .14, .06); },
+  // the moment before a big card turns: a hum that climbs. Returns a function that stops it.
+  tell(r) {
+    if (!live()) return () => {};
+    const t = now(), ctx = SND.ctx, dur = { R: .55, E: .95, M: 1.6 }[r] || .5, base = { R: 220, E: 196, M: 110 }[r];
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r === 'M' ? .16 : .1, t + dur); g.connect(SND.out);
+    const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.setValueAtTime(5, t); lfo.frequency.linearRampToValueAtTime(16, t + dur); lg.gain.value = .5; lfo.connect(lg);
+    const oscs = [1, 1.5, 2.003].map(m => { const o = ctx.createOscillator(); o.type = m === 1 ? 'sawtooth' : 'sine'; o.frequency.setValueAtTime(base * m, t); o.frequency.exponentialRampToValueAtTime(base * m * 2, t + dur); return o; });
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(400, t); lp.frequency.exponentialRampToValueAtTime(3000, t + dur); lp.connect(g);
+    const trem = ctx.createGain(); trem.gain.value = .6; lg.connect(trem.gain); trem.connect(lp);
+    oscs.forEach(o => { o.connect(trem); o.start(t); }); lfo.start(t);
+    if (r === 'M') hiss(t, dur, .12, 'bandpass', 300, 4000, 2);
+    return () => { const e = now(); g.gain.cancelScheduledValues(e); g.gain.setTargetAtTime(0, e, .03); oscs.forEach(o => o.stop(e + .2)); lfo.stop(e + .2); };
+  },
+  // the card turns over: the sound says how good it is
+  reveal(r) {
+    if (!live()) return; const t = now();
+    if (r === 'C') { pluck(t, NOTE(67), .12); }
+    else if (r === 'U') { pluck(t, NOTE(67), .12); pluck(t + .08, NOTE(74), .12); }
+    else if (r === 'R') { [67, 71, 74, 79].forEach((n, i) => pluck(t + i * .06, NOTE(n), .13, .9)); bell(t + .24, NOTE(91), .05); hiss(t, .4, .1, 'highpass', 6000, 9000); }
+    else if (r === 'E') {
+      tone(t, 'sine', 90, .5, .35, 45); hiss(t, .5, .2, 'lowpass', 2000, 200);
+      [62, 66, 69, 74, 78, 81].forEach((n, i) => pluck(t + .05 + i * .055, NOTE(n), .12, 1.2));
+      [50, 57, 62, 66].forEach(n => tone(t + .1, 'sawtooth', NOTE(n), 1.8, .025, NOTE(n), .25));
+      bell(t + .36, NOTE(86), .08, 2);
+    } else {
+      tone(t, 'sine', 70, 1.4, .55, 28); hiss(t, .9, .4, 'lowpass', 3000, 120); hiss(t, .5, .25, 'highpass', 4000, 9000);
+      [38, 45, 50, 57].forEach(n => tone(t + .05, 'sawtooth', NOTE(n), 3, .035, NOTE(n), .4));
+      [62, 66, 69, 74, 78, 81, 86, 90].forEach((n, i) => pluck(t + .12 + i * .06, NOTE(n), .12, 1.6));
+      [86, 93, 98].forEach((n, i) => bell(t + .5 + i * .18, NOTE(n), .08, 2.4));
+    }
+  },
+  dup() { if (live()) pluck(now() + .05, NOTE(60), .06, .3); },
+  drop() { if (!live()) return; const t = now(); hiss(t, .3, .14, 'bandpass', 2400, 600, .8); tone(t + .26, 'sine', 140, .12, .25, 60); },
+};
+/* ============================== MOTION ====================================
+   Everything that moves is a Body: a few springs (place, turn, tilt, size, flip) that chase targets. Springs give
+   motion weight (a little overshoot, a settle) instead of the same fade on everything. One loop steps them all,
+   the particles and the screen shake. MO.slow freezes time for a moment on a big reveal (hit-stop).
+   ========================================================================== */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Chromebooks and other low-power machines: fewer particles, chunkier effects, less repainting of the foil.
+const LITE = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAgent);
+const MO = { bodies: new Set(), parts: [], shake: 0, stop: 0, t: 0, hooks: new Set() };
+const SPRINGS = { soft: [120, 20], base: [180, 24], snap: [320, 30], flip: [240, 19], wobble: [260, 12], drag: [900, 60] };
+
+class Spring {
+  constructor(v) { this.x = v; this.t = v; this.v = 0; this.k = 180; this.c = 24; }
+  step(dt) { const a = this.k * (this.t - this.x) - this.c * this.v; this.v += a * dt; this.x += this.v * dt; }
+  rest() { return Math.abs(this.t - this.x) < .01 && Math.abs(this.v) < .01; }
+}
+const KEYS = ['x', 'y', 'r', 's', 'rx', 'ry', 'f', 'o'];
+class Body {
+  // fades: the elements that take the opacity. For a card it's its faces, never the card itself: a see-through
+  // 3D card gets flattened by the browser and shows its back.
+  constructor(el, init = {}, fades) {
+    this.el = el; this.p = {}; this.fades = fades ? [...fades] : [el];
+    for (const k of KEYS) this.p[k] = new Spring(init[k] ?? (k === 's' || k === 'o' ? 1 : 0));
+    this.cross = null; MO.bodies.add(this); this.apply();
+  }
+  // to({ x, y, ... }, 'snap') sends the springs towards new targets with the named feel
+  to(t, feel = 'base') {
+    const [k, c] = Array.isArray(feel) ? feel : SPRINGS[feel] || SPRINGS.base;
+    for (const key in t) { const s = this.p[key]; if (!s) continue; s.t = t[key]; s.k = REDUCED ? 400 : k; s.c = REDUCED ? 40 : c; }
+    return this;
+  }
+  jump(t) { for (const key in t) { const s = this.p[key]; if (s) { s.x = s.t = t[key]; s.v = 0; } } this.apply(); return this; }
+  push(v) { for (const key in v) if (this.p[key]) this.p[key].v += v[key]; return this; }
+  // call fn once when the flip passes `deg` (the card turning edge-on and showing its face)
+  onFlip(deg, fn) { this.cross = { deg, fn, side: Math.sign(this.p.f.x - deg) || -1 }; }
+  step(dt) {
+    for (const k of KEYS) this.p[k].step(dt);
+    if (this.cross && Math.sign(this.p.f.x - this.cross.deg) !== this.cross.side) { const fn = this.cross.fn; this.cross = null; fn(); }
+  }
+  apply() {
+    const p = this.p, v = k => p[k].x;
+    const tf = `translate3d(${v('x').toFixed(2)}px,${v('y').toFixed(2)}px,0) rotate(${v('r').toFixed(2)}deg) rotateX(${v('rx').toFixed(2)}deg) rotateY(${(v('ry') + v('f')).toFixed(2)}deg) scale(${Math.max(0, v('s')).toFixed(4)})`;
+    if (tf !== this._tf) { this.el.style.transform = tf; this._tf = tf; }     // only touch the page when it moved
+    const o = Math.max(0, Math.min(1, v('o')));
+    if (o !== this._o) { for (const f of this.fades) f.style.opacity = o; this._o = o; }
+  }
+  kill() { MO.bodies.delete(this); this.el.remove(); }
+}
+
+/* ---- particles, drawn on a low-resolution canvas so they come out as chunky pixels ---- */
+const FX = { cv: null, x: null, S: 3, w: 0, h: 0 };
+function fxResize() {
+  FX.cv = FX.cv || document.getElementById('fx'); FX.S = LITE ? 4 : innerWidth < 700 ? 2.5 : 3;
+  FX.w = Math.ceil(innerWidth / FX.S); FX.h = Math.ceil(innerHeight / FX.S); FX.cv.width = FX.w; FX.cv.height = FX.h;
+  FX.x = FX.cv.getContext('2d'); FX.x.imageSmoothingEnabled = false;
+}
+// spawn particles at a screen point (CSS px)
+function burst(sx, sy, n, o = {}) {
+  if (REDUCED) n = Math.ceil(n / 4); else if (LITE) n = Math.ceil(n / 2);
+  const cols = o.cols || ['#f0e4cc'], sp = o.speed ?? 160, life = o.life ?? .8;
+  for (let i = 0; i < n; i++) {
+    const a = o.angle !== undefined ? o.angle + (Math.random() - .5) * (o.spread ?? Math.PI * 2) : Math.random() * Math.PI * 2, v = sp * (.35 + Math.random() * .65);
+    MO.parts.push({ x: sx / FX.S, y: sy / FX.S, vx: Math.cos(a) * v / FX.S, vy: Math.sin(a) * v / FX.S, g: (o.grav ?? 220) / FX.S, drag: o.drag ?? 1.6,
+      life: life * (.6 + Math.random() * .6), age: 0, col: cols[i % cols.length], col2: o.cols2 ? o.cols2[i % o.cols2.length] : null,
+      size: o.size ? o.size[0] + Math.floor(Math.random() * (o.size[1] - o.size[0] + 1)) : 1, add: o.add, kind: o.kind });
+  }
+}
+// a picture that flies off (the torn strip): spins, falls, fades
+function flyImage(img, sx, sy, w, h, vx, vy, spin) {
+  MO.parts.push({ img, x: sx / FX.S, y: sy / FX.S, w: w / FX.S, h: h / FX.S, vx: vx / FX.S, vy: vy / FX.S, g: 900 / FX.S, drag: .4, rot: 0, spin, life: 1.6, age: 0 });
+}
+// motes pulled in towards a point (the card about to turn)
+function gather(sx, sy, n, cols, radius = 260) {
+  if (REDUCED) return; if (LITE) n = Math.ceil(n / 2);
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, d = radius * (.6 + Math.random() * .6);
+    MO.parts.push({ x: (sx + Math.cos(a) * d) / FX.S, y: (sy + Math.sin(a) * d) / FX.S, tx: sx / FX.S, ty: sy / FX.S, pull: 2 + Math.random() * 2, age: 0,
+      life: .5 + Math.random() * .7, col: cols[i % cols.length], size: 1 + (i % 3 === 0), add: true });
+  }
+}
+let EMBER_T = 0;
+function fxStep(dt) {
+  const x = FX.x; if (!x) return;
+  x.clearRect(0, 0, FX.w, FX.h);
+  if (!REDUCED && (EMBER_T -= dt) < 0) {            // a few embers drifting up through the lamplight, always
+    EMBER_T = (LITE ? 1.2 : .35) + Math.random() * .5;
+    MO.parts.push({ x: FX.w * (.2 + Math.random() * .6), y: FX.h + 2, vx: (Math.random() - .5) * 4, vy: -(8 + Math.random() * 10), g: 0, drag: 0, life: 6 + Math.random() * 4, age: 0,
+      col: Math.random() < .5 ? '#ff8a2b' : '#ebc152', size: 1, ember: true });
+  }
+  const keep = [];
+  for (const p of MO.parts) {
+    p.age += dt; if (p.age >= p.life) continue; keep.push(p);
+    const k = 1 - p.age / p.life;
+    if (p.tx !== undefined) { p.x += (p.tx - p.x) * Math.min(1, p.pull * dt); p.y += (p.ty - p.y) * Math.min(1, p.pull * dt); }
+    else { p.vx *= Math.exp(-p.drag * dt); p.vy = p.vy * Math.exp(-p.drag * dt) + p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; }
+    if (p.ember) p.x += Math.sin(p.age * 2 + p.life) * .08;
+    if (p.img) {
+      p.rot += p.spin * dt; x.save(); x.globalAlpha = Math.min(1, k * 2.5); x.translate(p.x, p.y); x.rotate(p.rot);
+      x.drawImage(p.img, -p.w / 2, -p.h / 2, p.w, p.h); x.restore(); continue;
+    }
+    x.globalCompositeOperation = p.add ? 'lighter' : 'source-over';
+    x.globalAlpha = p.ember ? Math.min(1, k * 3, p.age) * .7 : Math.min(1, k * 2);
+    // foil flakes flash between two colours as they turn
+    x.fillStyle = p.col2 && Math.sin(p.age * 30 + p.x) > 0 ? p.col2 : p.col;
+    const s = p.size; x.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+  }
+  x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'; MO.parts = keep;
+}
+
+/* ---- screen shake, hit-stop, flash ---- */
+function shake(px) { if (!REDUCED) MO.shake = Math.max(MO.shake, px); }
+function hitStop(sec) { if (!REDUCED) MO.stop = Math.max(MO.stop, sec); }
+function flash(a = .6) {
+  const f = document.getElementById('flash'); if (REDUCED) a *= .3;
+  f.animate([{ opacity: a }, { opacity: 0 }], { duration: 420, easing: 'cubic-bezier(.2,.8,.3,1)' });
+}
+function vibrate(ms) { try { navigator.vibrate && navigator.vibrate(ms); } catch (e) {} }
+
+function loop(ts) {
+  requestAnimationFrame(loop);                         // first, so one bad frame can't stop the game
+  const raw = Math.min(.05, (ts - (MO.t || ts)) / 1000); MO.t = ts;
+  let dt = raw; if (MO.stop > 0) { MO.stop -= raw; dt = 0; }
+  if (dt > 0) {
+    const n = Math.ceil(dt / .008), h = dt / n;          // small steps keep stiff springs steady
+    for (let i = 0; i < n; i++) for (const b of MO.bodies) b.step(h);
+  }
+  for (const b of MO.bodies) b.apply();
+  for (const fn of MO.hooks) try { fn(dt, raw); } catch (e) { console.error(e); }
+  fxStep(dt);
+  const st = document.getElementById('stage');
+  if (MO.shake > .2) { MO.shake *= Math.exp(-9 * raw); st.style.transform = `translate(${((Math.random() - .5) * MO.shake * 2).toFixed(1)}px,${((Math.random() - .5) * MO.shake * 2).toFixed(1)}px)`; }
+  else if (MO.shake) { MO.shake = 0; st.style.transform = ''; }
+}
+/* ============================== THE PACK ==================================
+   Tearing it open: grab the top edge and drag across. The tear follows your finger (it only ever goes forward),
+   the foil crinkles faster as you drag faster, and light leaks out of the opening in the colour of the best card
+   inside: silver-blue for a Rare, gold for an Epic, white-hot for a Mythic.
+   ========================================================================== */
+const PK = { el: null, cv: null, body: null, sh: null, st: null, drag: null, clock: 0, glint: -1, glintT: 1.2, auto: null, gi: 0 };
+const GLOW_I = { R: .55, E: .85, M: 1 };
+
+function packInit() {
+  PK.el = document.getElementById('pack'); PK.cv = document.getElementById('packCv');
+  PK.cv.width = (PW + PAD_X * 2) * K; PK.cv.height = (PH + PAD_T) * K;
+  Object.assign(PK.cv.style, { position: 'absolute', left: -PAD_X / PW * 100 + '%', top: -PAD_T / PH * 100 + '%', width: (PW + PAD_X * 2) / PW * 100 + '%', height: (PH + PAD_T) / PH * 100 + '%' });
+  PK.body = new Body(PK.el, { y: -2000 });
+  PK.sh = new Body(document.getElementById('packShadow'), { o: 0 });
+  MO.hooks.add(packTick);
+}
+
+function packNew(pull) {
+  const best = CARD[pull[pull.length - 1].id].r;
+  PK.st = { t: 0, dir: 0, jag: jagLine(Math.random() * 1e9), gone: false, glow: RAR[best].glow, gi: 0, peel: 0, sheen: 0, best };
+  PK.drag = null; PK.auto = null; PK.gi = 0; PK.glint = -1; PK.glintT = 1.4;
+  PK.el.style.display = ''; PK.el.style.pointerEvents = '';
+  PK.body.jump({ x: 0, y: L.packY - L.H * .9, r: -10, s: 1, o: 1, rx: 0, ry: 0 }).to({ y: L.packY, r: 0 }, 'wobble');
+  PK.sh.jump({ x: 0, y: L.packY + L.ph * .52, s: .3, o: 0 }).to({ s: 1, o: 1 }, 'soft');
+  setTimeout(() => { SFX.drop(); shake(3); }, 170);
+  drawPack(PK.cv, PK.st);
+}
+
+// a screen point in the pack's art pixels
+function packLocal(e) {
+  const r = PK.el.getBoundingClientRect();
+  return { x: (e.clientX - r.left) / r.width * PW, y: (e.clientY - r.top) / r.height * PH, r };
+}
+function packHit(e) {
+  const p = packLocal(e);
+  return p.x > -8 && p.x < PW + 8 && p.y > -30 && p.y < PH + 4 ? p : null;
+}
+
+// A press anywhere on the pack: drag sideways to tear it yourself, or just click/tap to have it tear open.
+// (Dragging across a thin edge is hard on a trackpad, so a click is enough.)
+function packDown(e) {
+  const s = PK.st, p = packHit(e); if (!p || s.gone || PK.auto) return false;
+  PK.drag = { id: e.pointerId, lx: p.x, last: performance.now(), x0: e.clientX, y0: e.clientY };
+  return true;
+}
+function packMove(e) {
+  const s = PK.st; if (!s) return;
+  if (!PK.drag) {                                         // hovering: the pack leans towards the pointer
+    if (G.mode !== 'pack' || REDUCED || !G.hover) return;
+    const r = PK.el.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - .5, ny = (e.clientY - r.top) / r.height - .5;
+    const near = Math.abs(nx) < .9 && Math.abs(ny) < .8;
+    PK.body.to({ ry: near ? nx * 16 : 0, rx: near ? -ny * 12 : 0 }, 'soft');
+    return;
+  }
+  if (e.pointerId !== PK.drag.id) return;
+  const p = packLocal(e), dx = p.x - PK.drag.lx, tnow = performance.now(), dtm = Math.max(1, tnow - PK.drag.last);
+  if (!s.dir) { if (Math.abs(dx) < 2) return; s.dir = Math.sign(dx); PK.gi = 0; G.setMode('tearing'); }
+  PK.drag.lx = p.x; PK.drag.last = tnow;
+  const adv = Math.max(0, dx * s.dir) * 1.15; if (!adv) return;
+  tearBy(adv, adv / dtm);
+}
+function packUp(e) {
+  const d = PK.drag; if (!d || e.pointerId !== d.id) return; PK.drag = null;
+  const s = PK.st; if (s.gone) return;
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 14) { autoTear(s.t ? .3 : .55); return; }   // a click or tap opens it
+  if (s.t > PW * .45) autoTear(.14);                      // well along: finish it
+  else if (!s.t) { s.dir = 0; G.setMode('pack'); }
+}
+
+// tear `adv` more art pixels; speed is art px per ms
+function tearBy(adv, speed) {
+  const s = PK.st, before = s.t; s.t = Math.min(PW, s.t + adv);
+  const r = PK.el.getBoundingClientRect(), sc = r.width / PW, fx = s.dir > 0 ? s.t : PW - s.t;
+  for (let k = Math.floor(before / 2.6); k < Math.floor(s.t / 2.6); k++) SFX.crinkle(Math.min(1, speed * 2.5));
+  const n = Math.min(8, Math.ceil(adv / 1.5));
+  burst(r.left + fx * sc, r.top + TY * sc, n, { cols: ['#cf6a2f', '#e8874a', '#ebc152', '#86391a'], cols2: ['#fff6d8'], speed: 90 + speed * 300, angle: -Math.PI / 2 - s.dir * .5, spread: 1.6, grav: 420, life: .7, size: [1, 2] });
+  PK.body.push({ r: s.dir * adv * 7, ry: -s.dir * adv * 22 }).to({ rx: 6, ry: 0 }, 'soft');
+  if (s.t >= PW) tearDone();
+}
+function autoTear(dur) {
+  const s = PK.st; if (s.gone) return;
+  if (!s.dir) s.dir = 1;
+  G.setMode('tearing'); PK.auto = { from: s.t, t: 0, dur };
+}
+function tearDone() {
+  const s = PK.st; if (s.gone) return; s.gone = true; s.t = PW; PK.auto = null; PK.drag = null;
+  const r = PK.el.getBoundingClientRect(), sc = r.width / PW;
+  flyImage(stripImage(s), r.left + r.width / 2, r.top + TY / 2 * sc, r.width, (TY + 3) * sc, s.dir * (220 + Math.random() * 200), -(420 + Math.random() * 160), s.dir * (4 + Math.random() * 4));
+  for (let k = 0; k < 12; k++) burst(r.left + (k / 11) * r.width, r.top + TY * sc, 4, { cols: ['#e8874a', '#ebc152', '#f0e4cc'], cols2: ['#fff6d8'], speed: 220, angle: -Math.PI / 2, spread: 2.2, grav: 500, life: .9, size: [1, 2] });
+  SFX.rip(); vibrate(25); shake(6);
+  PK.gi = GLOW_I[s.best] || .4;
+  G.opened();
+  setTimeout(spill, REDUCED ? 60 : 240);
+}
+function packAway() {
+  PK.body.to({ y: L.packY + L.H, r: (PK.st.dir || 1) * 9, rx: 0, ry: 0 }, 'soft');
+  PK.sh.to({ o: 0, s: .5 }, 'soft');
+  PK.el.style.pointerEvents = 'none';
+  setTimeout(() => { if (G.mode !== 'pack') PK.el.style.display = 'none'; }, 900);
+}
+
+function packTick(dt, raw) {
+  const s = PK.st; if (!s || PK.el.style.display === 'none') return;
+  PK.clock += raw;
+  if (G.mode === 'pack' && !PK.drag && !REDUCED) {        // breathing while it waits
+    PK.body.p.y.t = L.packY + Math.sin(PK.clock * 1.6) * 4;
+    if (!G.hover) PK.body.p.ry.t = Math.sin(PK.clock * .8) * 5;
+  }
+  if (PK.auto) {
+    PK.auto.t += dt; const k = Math.min(1, PK.auto.t / PK.auto.dur), target = PK.auto.from + (PW - PK.auto.from) * (1 - (1 - k) ** 2);
+    if (target > s.t) tearBy(target - s.t, (PW - PK.auto.from) / (PK.auto.dur * 1000));
+  }
+  // the light inside builds as the tear opens; the strip peels further the longer it gets
+  const want = s.gone ? PK.gi : s.t > 0 ? (GLOW_I[s.best] || .4) * Math.min(1, s.t / PW * 1.4) * .8 : 0;
+  s.gi += (want - s.gi) * Math.min(1, dt * 8);
+  if (s.best === 'M' && s.t > PW * .3) s.gi *= .85 + Math.random() * .3;   // a Mythic flickers
+  s.peel += (Math.min(1.15, .2 + s.t / PW * 1.1) - s.peel) * Math.min(1, dt * 12);
+  s.sheen = (PK.body.p.ry.x / 14) - (PK.body.p.x.x / Math.max(300, L.W)) * .6;
+  // a glint runs along the tear line now and then, to say "here"
+  if (G.mode === 'pack' && !s.t) { if (PK.glint < 0 && (PK.glintT -= raw) < 0) { PK.glint = 0; PK.glintT = 2.8; } }
+  if (PK.glint >= 0) { PK.glint += raw * 1.3; if (PK.glint > 1.2 || s.t) PK.glint = -1; }
+  drawPack(PK.cv, s);
+  if (PK.glint >= 0 && PK.glint <= 1) {
+    const x = PK.cv.getContext('2d'), gx = Math.round(PK.glint * PW);
+    x.save(); x.globalCompositeOperation = 'lighter';
+    for (let k = -4; k <= 4; k++) { x.fillStyle = `rgba(255,240,190,${.75 - Math.abs(k) * .17})`; x.fillRect(gx + k, TY - 1, 1, 3); }
+    x.restore();
+  }
+}
+/* ============================== THE REVEAL ================================
+   Five cards come out of the pack face down, commons on top and the best card at the bottom. Each tap (or swipe)
+   sends the card you're looking at down to the tray and turns the next one over. Before a Rare or better turns, it
+   tells you: it lifts, trembles, glows in its colour and the hum climbs. Epics dim the room; a Mythic dims it
+   further, pulls the light in, and freezes time for a beat when it lands.
+   ========================================================================== */
+const TELL = { R: .5, E: .95, M: 1.55 };
+const BURST = {
+  R: { n: 36, cols: ['#9fd0ff', '#f2f6fa', '#5b9bd5'], speed: 340 },
+  E: { n: 70, cols: ['#ffcf4a', '#fff2b8', '#e6b844', '#ffffff'], speed: 460 },
+  M: { n: 150, cols: ['#ffffff', '#fff0b0', '#ffd6e0', '#c8f0ff', '#d8ffd0'], speed: 620 },
+};
+
+// solo: a card shown front-on only (the library's close-up), with no back to turn
+function cardEl(p, solo) {
+  const c = CARD[p.id], el = document.createElement('div');
+  el.className = solo ? 'card solo' : 'card'; el.dataset.r = c.r;
+  if (RAR[c.r].holo) el.dataset.h = RAR[c.r].holo;
+  if (p.foil) el.dataset.foil = '';
+  el.style.setProperty('--glow', RAR[c.r].glow);
+  el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="spark"></div><div class="glare"></div></div>'
+    + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
+  if (!solo) el.querySelector('.back').prepend(copyCv(cardBack()));
+  el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));
+  return el;
+}
+function copyCv(src) { const c = mkCanvas(src.width, src.height); c.getContext('2d').drawImage(src, 0, 0); return c; }
+
+// the cards come up out of the torn pack, then the pack drops away
+function spill() {
+  const stage = document.getElementById('stage');
+  G.cards = G.pull.map((p, i) => {
+    const el = cardEl(p); el.style.zIndex = String(1 + G.pull.length - i); stage.appendChild(el);   // the first to turn sits on top
+    return { p, c: CARD[p.id], el, body: new Body(el, { x: 0, y: L.packY + L.ph * .08, s: L.inPack, r: 0 }, el.querySelectorAll('.face')), state: 'stack' };
+  });
+  PK.el.style.zIndex = '20';
+  SFX.slide();
+  G.cards.forEach((k, i) => setTimeout(() => k.body.to({ y: L.packY - L.ph * .36 - i * 3, r: (Math.random() - .5) * 3 }, 'snap'), i * 45));
+  const out = REDUCED ? 80 : 430;
+  setTimeout(() => { packAway(); SFX.whoosh(.18, .3, 400, 1600); }, out);
+  setTimeout(() => {                    // the pack has fallen clear: the cards come forward to be turned
+    PK.el.style.zIndex = '5';
+    G.cards.forEach((k, i) => {
+      k.el.style.zIndex = String(10 + (G.cards.length - i));
+      setTimeout(() => k.body.to({ x: L.showX + (i - 2) * 1.5, y: L.showY + (i - 2) * -1.5, s: .94, r: (Math.random() - .5) * 4 }, 'base'), i * 35);
+    });
+    G.idx = 0; G.shown = null; G.trayN = 0; G.busy = false;
+    G.setMode('reveal');
+  }, out + (REDUCED ? 40 : 190));
+}
+
+// tap, swipe, Space: put away the card being shown and turn the next one
+function advance(fling) {
+  if (G.mode !== 'reveal' || G.busy) return;
+  if (G.shown) { toTray(G.shown, fling); G.shown = null; }
+  if (G.idx < G.cards.length) reveal(G.cards[G.idx++]);
+  else setTimeout(summary, 380);
+}
+
+function cardScreen(k) {           // a card's centre on screen, CSS px
+  return { x: L.W / 2 + k.body.p.x.x, y: L.H / 2 + k.body.p.y.x };
+}
+function reveal(k) {
+  G.busy = true;
+  const r = k.c.r, fast = G.fast, tell = TELL[r] ? TELL[r] * (fast ? .55 : 1) * (REDUCED ? .5 : 1) : 0;
+  k.el.style.zIndex = '40';
+  k.body.to({ x: L.showX, y: L.showY - 6, s: 1.03, r: 0 }, 'snap');
+  hideCap();
+  if (!tell) { setTimeout(() => turn(k), fast ? 60 : 90); return; }
+  // the tell
+  const stop = SFX.tell(r), aura = k.el.querySelector('.aura'), sc = cardScreen(k);
+  aura.animate([{ opacity: 0, transform: 'translateZ(-1px) scale(.8)' }, { opacity: r === 'R' ? .55 : .9, transform: 'translateZ(-1px) scale(1.12)' }], { duration: tell * 1000, easing: 'ease-in', fill: 'forwards' });
+  if (RAR[r].rank >= 3) document.getElementById('dim').style.opacity = r === 'M' ? '1' : '.7';
+  gather(sc.x, sc.y, r === 'M' ? 90 : r === 'E' ? 45 : 18, BURST[r].cols, Math.max(L.W, L.H) * .45);
+  k.tremble = r === 'M' ? 2.6 : r === 'E' ? 1.6 : .9; k.trembleT = 0; k.trembleDur = tell;
+  if (r === 'M') vibrate(15);
+  setTimeout(() => { k.tremble = 0; stop(); turn(k); }, tell * 1000);
+}
+function turn(k) {
+  SFX.flip();
+  k.body.to({ f: 180, s: 1, y: L.showY }, 'flip');
+  k.body.onFlip(90, () => landed(k));
+}
+function landed(k) {
+  const r = k.c.r, rank = RAR[r].rank, sc = cardScreen(k), aura = k.el.querySelector('.aura');
+  aura.getAnimations().forEach(a => a.cancel()); aura.style.opacity = '0';
+  SFX.reveal(r);
+  if (BURST[r]) burst(sc.x, sc.y, BURST[r].n, { cols: BURST[r].cols, speed: BURST[r].speed, grav: 140, drag: 2.2, life: 1.1, size: [1, 2], add: true });
+  if (r === 'M') { hitStop(.16); shake(14); flash(.75); vibrate([40, 50, 80]); setTimeout(() => burst(sc.x, sc.y, 60, { cols: BURST.M.cols, speed: 900, grav: 0, drag: 3, life: .8, add: true }), 160); }
+  else if (r === 'E') { hitStop(.07); shake(7); flash(.35); vibrate(30); }
+  else if (r === 'R') shake(2.5);
+  if (rank >= 3) setTimeout(() => { document.getElementById('dim').style.opacity = '0'; }, r === 'M' ? 900 : 300);   // only the card that dimmed the room lifts it
+  k.body.push({ s: rank >= 2 ? .9 : .3 });
+  k.state = 'shown'; G.shown = k;
+  showCap(k);
+  if (k.p.isNew) setTimeout(() => { k.el.querySelector('.tag').classList.add('on'); SFX.stamp(); G.seen++; bumpProg(G.seen); }, rank >= 3 ? 520 : 260);
+  else setTimeout(SFX.dup, 200);
+  setTimeout(() => {
+    G.busy = false; setHint();
+    if (G.fast) setTimeout(() => advance(), rank >= 3 ? 700 : 260);
+  }, G.fast ? 120 : rank >= 3 ? 600 : 220);
+}
+
+function toTray(k, fling) {
+  const j = G.trayN++, slot = L.tray[j];
+  k.state = 'tray'; k.el.style.zIndex = String(10 + j);
+  k.body.to({ x: slot.x, y: slot.y, s: L.ts, r: 0, rx: 0, ry: 0 }, 'base');
+  if (fling) k.body.push({ x: fling.x * .6, y: fling.y * .6, r: fling.x * .05 });
+  k.el.style.setProperty('--go', 0); k.el.style.setProperty('--hyp', 0);
+  SFX.whoosh(.14, .2, 700, 2200); setTimeout(SFX.thud, 230);
+  hideCap();
+}
+
+// the five cards rise into a fan, with buttons for another pack and the library
+function summary() {
+  if (G.mode !== 'reveal') return;
+  G.fast = false; G.setMode('summary');
+  G.cards.forEach((k, i) => {
+    const s = L.spread[i]; k.state = 'spread'; k.el.style.zIndex = String(10 + i);
+    setTimeout(() => k.body.to({ x: s.x, y: s.y, s: L.ss, r: s.r }, 'base'), i * 50);
+  });
+  const best = G.cards[G.cards.length - 1], news = G.cards.filter(k => k.p.isNew).length;
+  setTimeout(() => {
+    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
+  }, 300);
+  SFX.whoosh(.12, .35, 300, 1400);
+}
+// the cards fly up into the library, and a new pack drops in
+function collect(then) {
+  hideCap();
+  const n = G.cards.length;
+  G.cards.forEach((k, i) => setTimeout(() => {
+    k.body.to({ x: L.libraryPt.x, y: L.libraryPt.y, s: .08, r: 25, o: .2 }, 'soft');
+    SFX.whoosh(.06, .18, 900, 2600);
+  }, i * 60));
+  setTimeout(() => { G.cards.forEach(k => k.body.kill()); G.cards = []; bumpProg(); then && then(); }, n * 60 + 420);
+}
+
+/* ---- the shown card leans towards the pointer, and its foil moves with it ---- */
+function tilt(k, nx, ny, hyp, foil = true) {
+  k.body.to({ ry: nx * 22, rx: -ny * 18 }, 'soft');
+  if (!foil) return;
+  k.el.style.setProperty('--mx', (.5 + nx * .9).toFixed(3)); k.el.style.setProperty('--my', (.5 + ny * .9).toFixed(3));
+  k.el.style.setProperty('--hyp', hyp.toFixed(3)); k.el.style.setProperty('--go', (.18 + hyp * .5).toFixed(3));
+}
+function revealTick(dt, raw) {
+  for (const k of G.cards) {
+    if (k.tremble) { k.trembleT += raw; const a = k.tremble * Math.min(1, k.trembleT / k.trembleDur); k.body.p.r.x = (Math.random() - .5) * a * 2; k.body.p.y.x += (Math.random() - .5) * a; }
+  }
+  const k = G.shown; if (!k || G.dragCard) return;
+  if (G.hover && G.ptr) {
+    const sc = cardScreen(k), w = L.cw, nx = Math.max(-1, Math.min(1, (G.ptr.x - sc.x) / w)), ny = Math.max(-1, Math.min(1, (G.ptr.y - sc.y) / (w * 1.4)));
+    tilt(k, nx * .6, ny * .6, Math.min(1, Math.hypot(nx, ny)));
+  } else if (!REDUCED) {           // on a phone, a slow sway shows off the foil
+    G.sway = (G.sway || 0) + raw;
+    G.fr = (G.fr || 0) + 1;
+    tilt(k, Math.sin(G.sway * 1.1) * .35, Math.sin(G.sway * .7) * .25, .45 + Math.sin(G.sway * 1.3) * .3, !LITE || G.fr % 3 === 0);
+  }
+}
+
+/* ---- dragging the shown card: throw it away to see the next ---- */
+function cardDown(e) {
+  const k = G.shown; if (!k || G.busy) return false;
+  const sc = cardScreen(k), w = L.cw * k.body.p.s.x, h = w * 1.4;
+  if (Math.abs(e.clientX - sc.x) > w / 2 + 10 || Math.abs(e.clientY - sc.y) > h / 2 + 10) return false;
+  G.dragCard = { id: e.pointerId, k, ox: e.clientX - k.body.p.x.x, oy: e.clientY - k.body.p.y.x, x0: e.clientX, y0: e.clientY, vx: 0, vy: 0, lx: e.clientX, ly: e.clientY, lt: performance.now() };
+  return true;
+}
+function cardMove(e) {
+  const d = G.dragCard; if (!d || e.pointerId !== d.id) return;
+  const t = performance.now(), dtm = Math.max(1, t - d.lt);
+  d.vx = d.vx * .6 + (e.clientX - d.lx) / dtm * 1000 * .4; d.vy = d.vy * .6 + (e.clientY - d.ly) / dtm * 1000 * .4;
+  d.lx = e.clientX; d.ly = e.clientY; d.lt = t;
+  d.k.body.to({ x: e.clientX - d.ox, y: e.clientY - d.oy, r: Math.max(-20, Math.min(20, d.vx * .02)) }, 'drag');
+  const nx = (e.clientX - d.x0) / L.cw; tilt(d.k, Math.max(-1, Math.min(1, nx)) * .5, 0, Math.min(1, Math.abs(nx)));
+}
+function cardUp(e) {
+  const d = G.dragCard; if (!d || e.pointerId !== d.id) return false;
+  G.dragCard = null;
+  const dist = Math.hypot(e.clientX - d.x0, e.clientY - d.y0), speed = Math.hypot(d.vx, d.vy);
+  if (dist < 8 || dist > L.cw * .3 || speed > 650) { advance(dist < 8 ? null : { x: d.vx, y: d.vy }); return true; }
+  d.k.body.to({ x: L.showX, y: L.showY, r: 0 }, 'wobble');
+  return true;
+}
+
+/* ---- the words under the card ---- */
+function showCap(k, title, sub, y) {
+  const cap = document.getElementById('cap'), b = cap.querySelector('b'), s = cap.querySelector('span');
+  if (k) {
+    const own = G.save.own[k.p.id], m = RAR[k.c.r];
+    title = k.c.name;
+    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
+    b.style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
+    y = L.capY;
+  } else b.style.color = 'var(--bone)';
+  const beside = k && L.side;                  // a phone on its side: the words sit to the right of the card
+  cap.style.left = beside ? L.capX + 'px' : '0'; cap.style.textAlign = beside ? 'left' : 'center';
+  b.textContent = title; s.textContent = sub; cap.style.top = y + 'px';
+  cap.style.opacity = '1';
+}
+function hideCap() { document.getElementById('cap').style.opacity = '0'; }
+/* ============================== THE LIBRARY ===============================
+   Every card in Series I by number. Ones you have show with how many; ones you don't show as a shadow, so you can
+   see what you're missing. Tap a card to hold it up to the light (it tilts with your finger and the foil moves).
+   ========================================================================== */
+function libraryOpen() {
+  if (G.library) return;
+  G.library = true; G.prevMode = G.mode;
+  const sh = document.getElementById('library'), own = G.save.own, have = ownedCount(G.save);
+  document.getElementById('bProg').innerHTML = `<b>${have}</b> of ${CARDS.length} cards · ${CARDS.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`;
+  // the progress bar, a segment per card in its rarity's colour
+  document.getElementById('bBar').innerHTML = CARDS.map(c => `<i style="width:${100 / CARDS.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('');
+  const grid = document.getElementById('grid'); grid.textContent = '';
+  for (const c of CARDS) {
+    const o = own[c.id], b = document.createElement('button');
+    b.className = 'slot' + (o ? '' : ' miss'); b.dataset.id = c.id;
+    b.setAttribute('aria-label', o ? `${c.name}, ${RAR[c.r].name}, you have ${o.n}` : `Card ${c.no}, not found yet`);
+    b.appendChild(copyCv(o ? cardFront(c.id, o.f > 0 && o.f === o.n) : cardMissing(c.id)));
+    if (o && o.n > 1) b.insertAdjacentHTML('beforeend', `<span class="n">×${o.n}</span>`);
+    if (o && o.f) b.insertAdjacentHTML('beforeend', `<span class="f">Foil${o.f > 1 ? ' ×' + o.f : ''}</span>`);
+    if (!o) b.tabIndex = -1;
+    grid.appendChild(b);
+  }
+  document.getElementById('odds').innerHTML = RARS.map(r => {
+    const p = rarOdds(r), m = RAR[r];
+    return `<div><span style="color:${m.rank ? m.base : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${m.base}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
+  }).join('') + `<div><span>Foil</span><s style="width:${(1 - (1 - FOIL) ** SLOTS.length) * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / (1 - (1 - FOIL) ** SLOTS.length))}</em></div>`;
+  const best = G.save.best ? CARD[G.save.best] : null;
+  document.getElementById('bStats').textContent = G.save.packs
+    ? `${G.save.packs} pack${G.save.packs > 1 ? 's' : ''} opened.${best ? ` Best pull so far: ${best.name} (${RAR[best.r].name}).` : ''}`
+    : 'No packs opened yet.';
+  const rb = document.getElementById('bReset'); rb.classList.remove('armed'); rb.textContent = 'Erase this library';
+  sh.hidden = false; sh.scrollTop = 0;
+  document.getElementById('bClose').focus({ preventScroll: true });
+  SFX.whoosh(.1, .25, 600, 1800);
+}
+function libraryClose() {
+  if (!G.library) return;
+  G.library = false; document.getElementById('library').hidden = true; SFX.tap();
+}
+function libraryReset(btn) {
+  if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = 'Tap again to erase every card'; return; }
+  const mute = G.save.mute; G.save = blankSave(); G.save.mute = mute; storeSave(G.save);
+  G.library = false; libraryOpen(); bumpProg();
+}
+
+/* ---- one card, up close ---- */
+const INS = { k: null, drag: null };
+function inspectOpen(id, foil) {
+  const o = G.save.own[id], c = CARD[id], m = RAR[c.r], ov = document.getElementById('inspect');
+  if (INS.k) INS.k.body.kill();
+  const el = cardEl({ id, foil }, true); ov.appendChild(el);          // front only: nothing to flip, no back to flash
+  const big = Math.min(L.W * .8, (L.H - 150) / 1.4, 470) / L.cw;
+  INS.k = { el, body: new Body(el, { y: 60, s: big * .7, o: 0 }, el.querySelectorAll('.face')), big };
+  INS.k.body.to({ y: -24, s: big, o: 1 }, 'base');
+  ov.querySelector('#insInfo b').textContent = c.name;
+  ov.querySelector('#insInfo b').style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
+  ov.querySelector('#insInfo span').textContent = `${m.name} · No. ${c.no} of ${CARDS.length} · ` + (o ? `you have ${o.n}${o.f ? ` (${o.f} foil)` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
+  ov.hidden = false; INS.sway = 0;
+  SFX.whoosh(.08, .18, 900, 2400);
+}
+function inspectClose() {
+  if (!INS.k) return;
+  const k = INS.k; INS.k = null; k.body.to({ y: 80, s: k.big * .7, o: 0 }, 'snap');
+  setTimeout(() => { k.body.kill(); if (!INS.k) document.getElementById('inspect').hidden = true; }, 220);
+}
+function inspectTick(dt, raw) {
+  const k = INS.k; if (!k) return;
+  const pt = INS.drag || (G.hover ? G.ptr : null);
+  if (pt) {
+    const nx = Math.max(-1, Math.min(1, (pt.x - L.W / 2) / (L.cw * k.big * .6))), ny = Math.max(-1, Math.min(1, (pt.y - (L.H / 2 - 24)) / (L.cw * k.big * .8)));
+    tilt(k, nx * .8, ny * .8, Math.min(1, Math.hypot(nx, ny)));
+  } else if (!REDUCED) { INS.sway += raw; tilt(k, Math.sin(INS.sway * .9) * .4, Math.sin(INS.sway * .6) * .3, .5 + Math.sin(INS.sway) * .3); }
+}
+/* ============================== MAIN ======================================
+   The game's state (G), the layout (L: where everything sits for this screen size), input, and start-up.
+   Positions in L are offsets from the middle of the screen, which is where every card and the pack are anchored.
+   ========================================================================== */
+const G = {
+  mode: 'boot', save: loadSave(), pull: null, cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
+  hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, library: false, dragCard: null, tapDown: null,
+};
+const L = {};
+const $ = id => document.getElementById(id);
+
+function layout() {
+  const W = innerWidth, H = innerHeight, safeB = $('sbp').offsetHeight || 0;
+  const topH = $('top').getBoundingClientRect().bottom + 10;
+  const trayH = Math.max(58, Math.min(H * .13, 116)), band = trayH + 26 + safeB;
+  // a short, wide screen (a phone on its side) puts the words beside the card instead of under it
+  const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
+  const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
+  const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
+  const ph = Math.max(180, Math.min((H - topH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + (H - topH - 104) / 2;
+  Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
+    capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
+  const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
+  L.tray = [0, 1, 2, 3, 4].map(j => ({ x: (j - 2) * step, y: ty }));
+  // after a pack: the five in a gentle fan, the words under them, then the buttons
+  const room = H - topH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
+  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + Math.max(8, (room - sh - 150) / 2);
+  L.ss = ss;
+  L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
+  L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
+  const br = $('bLibrary').getBoundingClientRect();
+  L.libraryPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
+  const root = document.documentElement.style; root.setProperty('--cw', cw + 'px'); root.setProperty('--pw', pw + 'px');
+  $('acts').style.top = L.actsY + 'px';
+  $('skip').style.top = topH + 'px';
+  $('bOpen').style.top = L.packHintY + 30 + 'px';
+}
+// put everything where the new layout says, at once (after a resize or a turn of the phone)
+function relayout() {
+  layout(); drawRoom($('bg'), L.W, L.H); fxResize();
+  if (G.mode === 'pack' || G.mode === 'tearing') { PK.body.jump({ y: L.packY }); PK.sh.jump({ y: L.packY + L.ph * .52 }); }
+  for (const [i, k] of G.cards.entries()) {
+    if (k.state === 'stack') k.body.jump({ x: L.showX + (i - 2) * 1.5, y: L.showY + (i - 2) * -1.5, s: .94 });
+    else if (k.state === 'shown') k.body.jump({ x: L.showX, y: L.showY, s: 1 });
+    else if (k.state === 'tray') { const j = G.cards.filter((q, n) => n < i && q.state === 'tray').length; k.body.jump({ x: L.tray[j].x, y: L.tray[j].y, s: L.ts }); }
+    else if (k.state === 'spread') k.body.jump({ x: L.spread[i].x, y: L.spread[i].y, s: L.ss, r: L.spread[i].r });
+  }
+  if (G.shown) showCap(G.shown); else if (G.mode === 'summary') $('cap').style.top = L.sumCapY + 'px';
+  setHint();
+}
+
+G.setMode = m => {
+  G.mode = m;
+  $('acts').classList.toggle('on', m === 'summary');
+  $('skip').classList.toggle('on', m === 'reveal' && !G.fast);
+  $('bOpen').classList.toggle('on', m === 'pack');
+  setHint();
+};
+function setHint() {
+  const h = $('hint'), tap = G.hover ? 'Click' : 'Tap', first = G.save.packs <= 2;
+  let t = '', y = L.packHintY;
+  if (G.mode === 'pack') t = `${tap} the pack to open it, or <b>drag across it</b> to tear it yourself`;
+  else if (G.mode === 'reveal' && !G.fast) {
+    if (!G.shown && !G.busy && G.idx === 0) { t = `${tap} to turn over the first card`; y = L.side ? L.capY + 30 : L.capY; }
+    else if (G.shown && first && !G.busy) { t = `${tap} or swipe for the next card`; y = L.capY + 60; }
+  }
+  const beside = L.side && G.mode === 'reveal';
+  h.style.left = beside ? L.capX + 'px' : ''; h.style.textAlign = beside ? 'left' : '';
+  h.innerHTML = t; h.style.top = y + 'px'; h.style.opacity = t ? '1' : '0';
+}
+function hintPulse() { $('hint').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', color: '#f0e4cc' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
+function bumpProg(n = ownedCount(G.save)) {
+  const p = $('prog'); p.textContent = `${n}/${CARDS.length}`;
+  p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump');
+}
+
+function newPack() {
+  const force = { '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
+  G.pull = rollPack(Math.random, force);
+  G.pull.forEach(p => { p.isNew = !G.save.own[p.id]; });
+  G.seen = ownedCount(G.save);            // what the library counter shows until each new card turns over
+  G.fast = false; G.shown = null; G.idx = 0;
+  packNew(G.pull); G.setMode('pack');
+}
+// the tear is done: the cards are yours now, even if you leave before turning them over
+G.opened = () => {
+  const s = G.save, t = Date.now();
+  for (const p of G.pull) {
+    const o = s.own[p.id] || (s.own[p.id] = { n: 0, f: 0, t });
+    o.n++; if (p.foil) o.f++;
+    if (!s.best || RAR[CARD[p.id].r].rank > RAR[CARD[s.best].r].rank) s.best = p.id;
+  }
+  s.packs++; storeSave(s); hideCap(); setHint();
+};
+function again() {
+  if (G.mode !== 'summary') return;
+  SFX.tap(); G.setMode('between'); collect(newPack);
+}
+function setMute(m) {
+  G.save.mute = m; storeSave(G.save); sndMute(m);
+  const b = $('bSound'); b.setAttribute('aria-pressed', String(!m)); b.setAttribute('aria-label', m ? 'Sound off' : 'Sound on');
+  b.querySelector('.on').style.display = m ? 'none' : ''; b.querySelector('.off').style.display = m ? '' : 'none';
+}
+
+/* ---- input ---- */
+function bindInput() {
+  const st = $('stage');
+  st.addEventListener('pointerdown', e => {
+    sndInit(); G.ptr = { x: e.clientX, y: e.clientY };
+    if (e.target.closest('button')) return;
+    if (G.mode === 'pack' || G.mode === 'tearing') { if (packDown(e)) st.setPointerCapture(e.pointerId); }
+    else if (G.mode === 'reveal') { if (cardDown(e)) st.setPointerCapture(e.pointerId); else G.tapDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
+    else if (G.mode === 'summary') { const el = e.target.closest('.card'), k = el && G.cards.find(q => q.el === el); if (k) inspectOpen(k.p.id, k.p.foil); }
+  });
+  addEventListener('pointermove', e => {
+    G.ptr = { x: e.clientX, y: e.clientY };
+    if (INS.drag && INS.drag.id === e.pointerId) { INS.drag.x = e.clientX; INS.drag.y = e.clientY; return; }
+    packMove(e); cardMove(e);
+  });
+  const up = e => {
+    if (INS.drag && INS.drag.id === e.pointerId) { INS.drag = null; return; }
+    packUp(e);
+    if (!cardUp(e) && G.tapDown && G.tapDown.id === e.pointerId) {
+      if (G.mode === 'reveal' && Math.hypot(e.clientX - G.tapDown.x, e.clientY - G.tapDown.y) < 14) advance();
+      G.tapDown = null;
+    }
+  };
+  addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  document.documentElement.addEventListener('pointerleave', () => { G.ptr = null; if (G.mode === 'pack') PK.body.to({ rx: 0, ry: 0 }, 'soft'); });
+
+  $('bAgain').onclick = again;
+  $('bOpen').onclick = () => { sndInit(); if (G.mode === 'pack') autoTear(.55); };
+  $('bLibrary').onclick = $('bLibrary2').onclick = () => { sndInit(); libraryOpen(); };
+  $('bClose').onclick = libraryClose;
+  $('bReset').onclick = e => libraryReset(e.currentTarget);
+  $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
+  $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
+  $('grid').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.save.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
+  $('insClose').onclick = inspectClose;
+  $('inspect').addEventListener('pointerdown', e => {
+    if (e.target.closest('button')) return;
+    if (e.target.closest('.card')) { INS.drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; $('inspect').setPointerCapture(e.pointerId); }
+    else inspectClose();
+  });
+  addEventListener('keydown', e => {
+    sndInit();
+    if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.library) libraryClose(); return; }
+    if (INS.k || G.library || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === 'l') return libraryOpen();
+    if (k === 'm') return setMute(!G.save.mute);
+    if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
+      const a = document.activeElement; if (a && a.tagName === 'BUTTON' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      if (G.mode === 'pack') autoTear(.75); else if (G.mode === 'reveal') advance(); else if (G.mode === 'summary') again();
+    }
+  });
+  let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(relayout, 80); });
+}
+
+/* ---- start ---- */
+function start(data) {
+  if (data && data.save && data.save.v === 1) G.save = Object.assign(blankSave(), data.save);
+  SND.muted = !!G.save.mute; setMute(SND.muted);
+  document.documentElement.style.setProperty('--sparkimg', `url(${sparkTile()})`);
+  layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
+  MO.hooks.add(revealTick); MO.hooks.add(inspectTick);
+  $('prog').textContent = `${ownedCount(G.save)}/${CARDS.length}`;
+  requestAnimationFrame(loop);
+  // the card and pack lettering is drawn into canvases, so wait (briefly) for the fonts first
+  const fonts = Promise.all([document.fonts.load('10px "Jersey 10"'), document.fonts.load('6px "Pixelify Sans"'), document.fonts.load('500 6px "Pixelify Sans"'), document.fonts.load('6px "Inspirapixel Digits"', '0123456789')]);
+  let begun = false;
+  const begin = () => { if (begun) return; begun = true; relayout(); newPack(); };
+  Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
+  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; }).catch(() => {});
+}
+window.__cards = { G, L, PK, newPack, autoTear, advance, libraryOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage } };   // for test/check.js
+try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>

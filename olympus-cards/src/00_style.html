@@ -1,0 +1,137 @@
+<style>
+/* Olympus Hunt Cards. Same colours and fonts as Olympus Hunt (game-src/00_style.html), so it reads as the same studio. */
+/*DIGITS*/
+:root{color-scheme:dark;
+  --glaze:#130d0b;--glaze-2:#1d1411;--glaze-3:#2a1e19;--line:#3e2c24;
+  --clay:#cf6a2f;--clay-hi:#e8874a;--clay-lo:#86391a;
+  --bone:#f0e4cc;--bone-dim:#b9a78b;--bone-mute:#85735d;
+  --gold:#ebc152;--aegean:#5b9bd5;--olive:#9bbb55;--blood:#d9493b;
+  --display:"Inspirapixel Digits D","Jersey 10","Pixelify Sans",ui-monospace,monospace;
+  --ui:"Inspirapixel Digits","Pixelify Sans",ui-monospace,"Courier New",monospace;
+  --cw:260px;--pw:300px;--top:max(10px,env(safe-area-inset-top,0px));
+}
+:root[data-theme]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--glaze);color:var(--bone);font:16px/1.4 var(--ui);overflow:hidden;user-select:none;-webkit-user-select:none;
+  -webkit-tap-highlight-color:transparent;touch-action:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+
+/* the room: a pixel temple at night (drawn by drawRoom), a pool of lamplight, and a dimmer for big reveals */
+#bg{position:fixed;inset:0;width:100%;height:100%;image-rendering:pixelated}
+#lamp{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse 60% 48% at 50% 50%,#ffb05a1f,#0000 70%)}
+#dim{position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;transition:opacity .4s;
+  background:radial-gradient(ellipse 34% 40% at 50% 45%,#0000 40%,#000000f2 100%)}
+#stage{position:fixed;inset:0;perspective:1400px;overflow:hidden}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;image-rendering:pixelated;z-index:30}
+#flash{position:fixed;inset:0;background:#fff6d8;opacity:0;pointer-events:none;z-index:31}
+
+/* top bar */
+#top{position:fixed;left:0;right:0;top:0;z-index:40;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  padding:var(--top) max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px));pointer-events:none}
+#top>*{pointer-events:auto}
+.brand{display:flex;flex-direction:column;line-height:1}
+.brand b{font:400 32px/.9 var(--display);color:var(--clay);letter-spacing:.02em;text-shadow:3px 3px 0 #000}
+.brand span{font-size:14px;color:var(--bone-dim);margin-top:4px}
+.tools{display:flex;gap:8px;align-items:center}
+.pill,.icon,.btn{min-height:44px;border:0;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #000;
+  padding:0 16px;font-size:16px;font-weight:500;color:var(--bone);display:inline-flex;align-items:center;gap:8px;border-radius:2px}
+.pill i{font-style:normal;color:var(--gold)}
+.icon{width:44px;padding:0;justify-content:center}
+.icon svg{width:22px;height:22px;shape-rendering:crispEdges}
+.pill:hover,.icon:hover,.btn:hover{background:#352620}
+.pill:active,.icon:active,.btn:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px var(--line),0 1px 0 #000}
+.btn.main{background:var(--clay);box-shadow:inset 0 0 0 2px var(--clay-hi),0 3px 0 var(--clay-lo),0 4px 0 #000;color:#1a0d06;font-weight:600}
+.btn.main:hover{background:var(--clay-hi)}
+#prog.bump{animation:bump .5s}
+@keyframes fade{from{background:#0000}}
+@keyframes bump{30%{transform:scale(1.5);color:#fff}}
+
+/* the pack */
+#pack{position:absolute;left:50%;top:50%;width:var(--pw);height:calc(var(--pw)*1.5);margin:calc(var(--pw)*-.75) 0 0 calc(var(--pw)*-.5);
+  z-index:5;will-change:transform;cursor:grab;touch-action:none}
+#pack canvas{display:block;image-rendering:pixelated;pointer-events:none}
+#packShadow{position:absolute;left:50%;top:50%;width:calc(var(--pw)*1.2);height:calc(var(--pw)*.32);margin-left:calc(var(--pw)*-.6);
+  background:radial-gradient(closest-side,#000a,#0000);pointer-events:none;z-index:1;will-change:transform,opacity}
+
+/* a card: two faces that turn over. Its transform (place, tilt, turn) is set every frame by the motion code. */
+.card{position:absolute;left:50%;top:50%;width:var(--cw);height:calc(var(--cw)*1.4);margin:calc(var(--cw)*-.7) 0 0 calc(var(--cw)*-.5);
+  transform-style:preserve-3d;will-change:transform;touch-action:none;cursor:pointer}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:calc(var(--cw)*.025);overflow:hidden;
+  box-shadow:0 calc(var(--cw)*.04) calc(var(--cw)*.09) #000b}
+.face canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
+.front{transform:rotateY(180deg)}
+.card.solo .front{transform:none}
+.aura{position:absolute;inset:-22% -26%;border-radius:40%;background:radial-gradient(closest-side,var(--glow,#fff) 0,var(--glow,#fff) 58%,#0000 100%);opacity:0;
+  transform:translateZ(-1px);pointer-events:none}
+/* foil: banded rainbow that slides as the card tilts, and a glare where the light hits */
+.holo,.glare,.spark{position:absolute;inset:0;pointer-events:none}
+.holo{opacity:0;mix-blend-mode:color-dodge;background:repeating-linear-gradient(118deg,#c05048 0 1.4%,#c0a040 1.4% 2.8%,#60b058 2.8% 4.2%,#3e98a8 4.2% 5.6%,#5068c8 5.6% 7%,#a060c0 7% 8.4%);
+  background-size:300% 300%;background-position:calc(30% + var(--mx,.5)*40%) calc(30% + var(--my,.5)*40%)}
+.glare{mix-blend-mode:overlay;opacity:var(--go,0);background:radial-gradient(circle at calc(var(--mx,.5)*100%) calc(var(--my,.5)*100%),#fff 0,#fff6 18%,#0000 52%)}
+.spark{opacity:0;mix-blend-mode:color-dodge;background-image:var(--sparkimg);background-size:calc(var(--cw)*.5) auto;image-rendering:pixelated;
+  background-position:calc(var(--mx,.5)*-40%) calc(var(--my,.5)*-40%)}
+.card[data-h=art] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.14 + var(--hyp,0)*.3)}
+.card[data-h=art2] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.2 + var(--hyp,0)*.36)}
+.card[data-h=full] .holo{opacity:calc(.12 + var(--hyp,0)*.26)}
+.card[data-h=full] .spark{opacity:calc(.45 + var(--hyp,0)*.55)}
+.card[data-foil] .holo{clip-path:none;opacity:calc(.16 + var(--hyp,0)*.3)}
+.tag{position:absolute;right:6%;top:-3.5%;transform:translateZ(2px) rotate(6deg);font:400 calc(var(--cw)*.085)/1 var(--display);padding:.12em .35em .02em;
+  background:var(--clay);color:#1a0d06;box-shadow:0 0 0 2px #1a0d06,3px 3px 0 #000;opacity:0;pointer-events:none;letter-spacing:.04em}
+.tag.on{animation:stamp .45s cubic-bezier(.2,1.8,.4,1) forwards}
+@keyframes stamp{from{opacity:0;transform:translateZ(2px) rotate(-14deg) scale(2.4)}to{opacity:1;transform:translateZ(2px) rotate(6deg) scale(1)}}
+
+/* words under the card being shown, the hint line, the buttons after a pack */
+#cap{position:absolute;left:0;right:0;text-align:center;padding:0 16px;pointer-events:none;z-index:20;opacity:0;transition:opacity .2s}
+#cap b{display:block;font:400 clamp(30px,5vw,44px)/1 var(--display);letter-spacing:.02em}
+#cap span{font-size:16px;color:var(--bone-dim)}
+#hint{position:absolute;left:16px;right:16px;text-align:center;font-size:16px;color:var(--bone-dim);pointer-events:none;z-index:20;transition:opacity .3s}
+#hint b{color:var(--gold);font-weight:500}
+#acts{position:absolute;left:16px;right:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#acts.on{opacity:1;pointer-events:auto}
+#bOpen{position:absolute;left:0;right:0;margin:0 auto;width:max-content;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#bOpen.on{opacity:1;pointer-events:auto}
+#skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#skip.on{opacity:1;pointer-events:auto}
+
+/* the library */
+.sheet{position:fixed;inset:0;z-index:50;background:#0d0908;overflow:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;
+  padding:calc(var(--top) + 8px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
+.sheet[hidden]{display:none}
+.wrap{max-width:1120px;margin:0 auto}
+.bhead{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:14px}
+.bhead h2{margin:0;font:400 clamp(40px,6vw,52px)/1 var(--display);color:var(--bone)}
+.bhead p{margin:4px 0 0;color:var(--bone-dim)}
+.bhead p b{color:var(--gold);font-weight:500}
+.bar{height:10px;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line);margin-bottom:22px;display:flex}
+.bar i{display:block;height:100%}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:14px 12px}
+.slot{position:relative;border:0;padding:0;background:none;aspect-ratio:5/7;border-radius:4px}
+.slot canvas{width:100%;height:100%;display:block;border-radius:4px;box-shadow:0 4px 12px #000a}
+.slot.miss canvas{box-shadow:none;opacity:.85}
+.slot .n{position:absolute;right:-4px;top:-6px;font:500 14px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.slot .f{position:absolute;left:-4px;bottom:-6px;font:500 14px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.slot:hover canvas{transform:translateY(-3px)}
+.slot.miss{cursor:default}
+.bfoot{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:24px;margin-top:34px;padding-top:22px;box-shadow:inset 0 2px 0 var(--line)}
+.bfoot h3{margin:0 0 10px;font:400 30px/1 var(--display);color:var(--bone)}
+.bfoot p{margin:0 0 8px;color:var(--bone-dim);font-size:16px}
+.odds{display:grid;gap:7px}
+.odds div{display:grid;grid-template-columns:6.5em minmax(0,1fr) 5.5em;gap:10px;align-items:center;font-size:16px}
+.odds s{display:block;height:12px;text-decoration:none;box-shadow:inset 0 -3px 0 #0005}
+.odds em{font-style:normal;color:var(--bone-dim);text-align:right}
+#bReset.armed{background:var(--blood);color:#1a0d06}
+
+/* looking at one card up close */
+#inspect{position:fixed;inset:0;z-index:60;background:#000000d9;animation:fade .2s ease-out;display:flex;align-items:center;justify-content:center;perspective:1200px;touch-action:none}
+#inspect[hidden]{display:none}
+#inspect .card{cursor:grab}
+#insInfo{position:absolute;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#insInfo b{display:block;font:400 34px/1 var(--display)}
+#insInfo span{color:var(--bone-dim)}
+#insClose{position:absolute;top:var(--top);right:max(16px,env(safe-area-inset-right,0px))}
+
+@media (max-width:560px){.brand b{font-size:26px}.brand span{font-size:13px}.pill{padding:0 12px}}
+@media (prefers-reduced-motion:reduce){.tag.on{animation:none;opacity:1}#prog.bump{animation:none}}
+</style>
