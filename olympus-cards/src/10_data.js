@@ -1,7 +1,7 @@
 /* ============================== DATA ======================================
    Every card, rarity and pull rate. Most balancing happens here.
    ========================================================================== */
-const VERSION = '0.1';
+const VERSION = '0.2';
 const SAVE_KEY = 'oh-cards-v1';
 
 // Rarities. Each is a frame material, from pottery clay up to ichor (the golden blood of the gods).
@@ -58,7 +58,7 @@ const SLOTS = [
 ];
 const FOIL = .05;                       // any card, any slot
 
-// Chance that one pack holds a given card, and holds at least one card of a rarity (for the binder's "What's in a pack").
+// Chance that one pack holds a given card, and holds at least one card of a rarity (for the library's "What's in a pack").
 function cardOdds(c) {
   let miss = 1;
   for (const s of SLOTS) miss *= 1 - (s[c.r] || 0) / BY_RAR[c.r].length;
@@ -86,7 +86,7 @@ function rollPack(rnd = Math.random, force) {
   return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
 }
 
-/* ---- the binder, kept in this browser ---- */
+/* ---- the library, kept in this browser ---- */
 function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null }; }
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.own) return Object.assign(blankSave(), s); } catch (e) {}

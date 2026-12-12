@@ -4,6 +4,8 @@
    the particles and the screen shake. MO.slow freezes time for a moment on a big reveal (hit-stop).
    ========================================================================== */
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Chromebooks and other low-power machines: fewer particles, chunkier effects, less repainting of the foil.
+const LITE = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAgent);
 const MO = { bodies: new Set(), parts: [], shake: 0, stop: 0, t: 0, hooks: new Set() };
 const SPRINGS = { soft: [120, 20], base: [180, 24], snap: [320, 30], flip: [240, 19], wobble: [260, 12], drag: [900, 60] };
 
@@ -14,8 +16,10 @@ class Spring {
 }
 const KEYS = ['x', 'y', 'r', 's', 'rx', 'ry', 'f', 'o'];
 class Body {
-  constructor(el, init = {}) {
-    this.el = el; this.p = {};
+  // fades: the elements that take the opacity. For a card it's its faces, never the card itself: a see-through
+  // 3D card gets flattened by the browser and shows its back.
+  constructor(el, init = {}, fades) {
+    this.el = el; this.p = {}; this.fades = fades ? [...fades] : [el];
     for (const k of KEYS) this.p[k] = new Spring(init[k] ?? (k === 's' || k === 'o' ? 1 : 0));
     this.cross = null; MO.bodies.add(this); this.apply();
   }
@@ -35,9 +39,10 @@ class Body {
   }
   apply() {
     const p = this.p, v = k => p[k].x;
-    this.el.style.transform = `translate3d(${v('x').toFixed(2)}px,${v('y').toFixed(2)}px,0) rotate(${v('r').toFixed(2)}deg) rotateX(${v('rx').toFixed(2)}deg) rotateY(${(v('ry') + v('f')).toFixed(2)}deg) scale(${Math.max(0, v('s')).toFixed(4)})`;
+    const tf = `translate3d(${v('x').toFixed(2)}px,${v('y').toFixed(2)}px,0) rotate(${v('r').toFixed(2)}deg) rotateX(${v('rx').toFixed(2)}deg) rotateY(${(v('ry') + v('f')).toFixed(2)}deg) scale(${Math.max(0, v('s')).toFixed(4)})`;
+    if (tf !== this._tf) { this.el.style.transform = tf; this._tf = tf; }     // only touch the page when it moved
     const o = Math.max(0, Math.min(1, v('o')));
-    if (o !== this._o) { this.el.style.opacity = o; this._o = o; }
+    if (o !== this._o) { for (const f of this.fades) f.style.opacity = o; this._o = o; }
   }
   kill() { MO.bodies.delete(this); this.el.remove(); }
 }
@@ -45,13 +50,13 @@ class Body {
 /* ---- particles, drawn on a low-resolution canvas so they come out as chunky pixels ---- */
 const FX = { cv: null, x: null, S: 3, w: 0, h: 0 };
 function fxResize() {
-  FX.cv = FX.cv || document.getElementById('fx'); FX.S = innerWidth < 700 ? 2.5 : 3;
+  FX.cv = FX.cv || document.getElementById('fx'); FX.S = LITE ? 4 : innerWidth < 700 ? 2.5 : 3;
   FX.w = Math.ceil(innerWidth / FX.S); FX.h = Math.ceil(innerHeight / FX.S); FX.cv.width = FX.w; FX.cv.height = FX.h;
   FX.x = FX.cv.getContext('2d'); FX.x.imageSmoothingEnabled = false;
 }
 // spawn particles at a screen point (CSS px)
 function burst(sx, sy, n, o = {}) {
-  if (REDUCED) n = Math.ceil(n / 4);
+  if (REDUCED) n = Math.ceil(n / 4); else if (LITE) n = Math.ceil(n / 2);
   const cols = o.cols || ['#f0e4cc'], sp = o.speed ?? 160, life = o.life ?? .8;
   for (let i = 0; i < n; i++) {
     const a = o.angle !== undefined ? o.angle + (Math.random() - .5) * (o.spread ?? Math.PI * 2) : Math.random() * Math.PI * 2, v = sp * (.35 + Math.random() * .65);
@@ -66,7 +71,7 @@ function flyImage(img, sx, sy, w, h, vx, vy, spin) {
 }
 // motes pulled in towards a point (the card about to turn)
 function gather(sx, sy, n, cols, radius = 260) {
-  if (REDUCED) return;
+  if (REDUCED) return; if (LITE) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, d = radius * (.6 + Math.random() * .6);
     MO.parts.push({ x: (sx + Math.cos(a) * d) / FX.S, y: (sy + Math.sin(a) * d) / FX.S, tx: sx / FX.S, ty: sy / FX.S, pull: 2 + Math.random() * 2, age: 0,
@@ -78,7 +83,7 @@ function fxStep(dt) {
   const x = FX.x; if (!x) return;
   x.clearRect(0, 0, FX.w, FX.h);
   if (!REDUCED && (EMBER_T -= dt) < 0) {            // a few embers drifting up through the lamplight, always
-    EMBER_T = .35 + Math.random() * .5;
+    EMBER_T = (LITE ? 1.2 : .35) + Math.random() * .5;
     MO.parts.push({ x: FX.w * (.2 + Math.random() * .6), y: FX.h + 2, vx: (Math.random() - .5) * 4, vy: -(8 + Math.random() * 10), g: 0, drag: 0, life: 6 + Math.random() * 4, age: 0,
       col: Math.random() < .5 ? '#ff8a2b' : '#ebc152', size: 1, ember: true });
   }

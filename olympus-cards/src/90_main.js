@@ -4,7 +4,7 @@
    ========================================================================== */
 const G = {
   mode: 'boot', save: loadSave(), pull: null, cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
-  hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, binder: false, dragCard: null, tapDown: null,
+  hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, library: false, dragCard: null, tapDown: null,
 };
 const L = {};
 const $ = id => document.getElementById(id);
@@ -17,8 +17,8 @@ function layout() {
   const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
   const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
   const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
-  const ph = Math.max(180, Math.min((H - topH - 70) * .86, W * .7 * 1.5, 570)), pw = Math.round(ph / 1.5);
-  const packCy = topH + (H - topH - 56) / 2;
+  const ph = Math.max(180, Math.min((H - topH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + (H - topH - 104) / 2;
   Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
     capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
   const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
@@ -29,11 +29,12 @@ function layout() {
   L.ss = ss;
   L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
   L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
-  const br = $('bBinder').getBoundingClientRect();
-  L.binderPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
+  const br = $('bLibrary').getBoundingClientRect();
+  L.libraryPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
   const root = document.documentElement.style; root.setProperty('--cw', cw + 'px'); root.setProperty('--pw', pw + 'px');
   $('acts').style.top = L.actsY + 'px';
   $('skip').style.top = topH + 'px';
+  $('bOpen').style.top = L.packHintY + 30 + 'px';
 }
 // put everything where the new layout says, at once (after a resize or a turn of the phone)
 function relayout() {
@@ -53,12 +54,13 @@ G.setMode = m => {
   G.mode = m;
   $('acts').classList.toggle('on', m === 'summary');
   $('skip').classList.toggle('on', m === 'reveal' && !G.fast);
+  $('bOpen').classList.toggle('on', m === 'pack');
   setHint();
 };
 function setHint() {
   const h = $('hint'), tap = G.hover ? 'Click' : 'Tap', first = G.save.packs <= 2;
   let t = '', y = L.packHintY;
-  if (G.mode === 'pack') t = `Drag across the <b>top edge</b> to tear it open`;
+  if (G.mode === 'pack') t = `${tap} the pack to open it, or <b>drag across it</b> to tear it yourself`;
   else if (G.mode === 'reveal' && !G.fast) {
     if (!G.shown && !G.busy && G.idx === 0) { t = `${tap} to turn over the first card`; y = L.side ? L.capY + 30 : L.capY; }
     else if (G.shown && first && !G.busy) { t = `${tap} or swipe for the next card`; y = L.capY + 60; }
@@ -77,7 +79,7 @@ function newPack() {
   const force = { '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
   G.pull = rollPack(Math.random, force);
   G.pull.forEach(p => { p.isNew = !G.save.own[p.id]; });
-  G.seen = ownedCount(G.save);            // what the binder counter shows until each new card turns over
+  G.seen = ownedCount(G.save);            // what the library counter shows until each new card turns over
   G.fast = false; G.shown = null; G.idx = 0;
   packNew(G.pull); G.setMode('pack');
 }
@@ -128,9 +130,10 @@ function bindInput() {
   document.documentElement.addEventListener('pointerleave', () => { G.ptr = null; if (G.mode === 'pack') PK.body.to({ rx: 0, ry: 0 }, 'soft'); });
 
   $('bAgain').onclick = again;
-  $('bBinder').onclick = $('bBinder2').onclick = () => { sndInit(); binderOpen(); };
-  $('bClose').onclick = binderClose;
-  $('bReset').onclick = e => binderReset(e.currentTarget);
+  $('bOpen').onclick = () => { sndInit(); if (G.mode === 'pack') autoTear(.55); };
+  $('bLibrary').onclick = $('bLibrary2').onclick = () => { sndInit(); libraryOpen(); };
+  $('bClose').onclick = libraryClose;
+  $('bReset').onclick = e => libraryReset(e.currentTarget);
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
   $('grid').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.save.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
@@ -142,10 +145,10 @@ function bindInput() {
   });
   addEventListener('keydown', e => {
     sndInit();
-    if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.binder) binderClose(); return; }
-    if (INS.k || G.binder || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.library) libraryClose(); return; }
+    if (INS.k || G.library || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'b') return binderOpen();
+    if (k === 'l') return libraryOpen();
     if (k === 'm') return setMute(!G.save.mute);
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
       const a = document.activeElement; if (a && a.tagName === 'BUTTON' && e.key !== 'ArrowRight') return;
@@ -172,6 +175,6 @@ function start(data) {
   Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; }).catch(() => {});
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, binderOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, libraryOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

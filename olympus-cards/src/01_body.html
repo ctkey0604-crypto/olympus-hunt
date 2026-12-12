@@ -5,9 +5,10 @@
   <div id="pack" role="button" tabindex="0" aria-label="Card pack. Drag across the top edge, or press Space, to tear it open."><canvas id="packCv"></canvas></div>
   <div id="cap"><b></b><span></span></div>
   <div id="hint"></div>
+  <button class="btn main" id="bOpen">Open pack</button>
   <div id="acts">
     <button class="btn main" id="bAgain">Open another pack</button>
-    <button class="btn" id="bBinder2">Binder</button>
+    <button class="btn" id="bLibrary2">Library</button>
   </div>
   <button class="btn" id="skip">Reveal all</button>
 </div>
@@ -19,7 +20,7 @@
 <header id="top">
   <div class="brand"><b>Olympus Hunt</b><span>Cards · Series I: Olympus</span></div>
   <div class="tools">
-    <button class="pill" id="bBinder">Binder <i id="prog">0/25</i></button>
+    <button class="pill" id="bLibrary">Library <i id="prog">0/25</i></button>
     <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
       <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
         <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
@@ -28,10 +29,10 @@
   </div>
 </header>
 
-<section class="sheet" id="binder" hidden aria-label="Binder">
+<section class="sheet" id="library" hidden aria-label="Library">
   <div class="wrap">
     <div class="bhead">
-      <div><h2>Binder</h2><p id="bProg"></p></div>
+      <div><h2>Library</h2><p id="bProg"></p></div>
       <button class="btn" id="bClose">Back to packs</button>
     </div>
     <div class="bar" id="bBar"></div>
@@ -45,8 +46,8 @@
       <div>
         <h3>Your packs</h3>
         <p id="bStats"></p>
-        <p>This prototype keeps your binder in this browser only. In the real game the server opens every pack, so nobody can edit in a Zeus.</p>
-        <button class="btn" id="bReset">Erase this binder</button>
+        <p>This prototype keeps your library in this browser only. In the real game the server opens every pack, so nobody can edit in a Zeus.</p>
+        <button class="btn" id="bReset">Erase this library</button>
       </div>
     </div>
   </div>

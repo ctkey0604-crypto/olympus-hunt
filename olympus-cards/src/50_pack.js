@@ -36,15 +36,16 @@ function packHit(e) {
   return p.x > -8 && p.x < PW + 8 && p.y > -30 && p.y < PH + 4 ? p : null;
 }
 
+// A press anywhere on the pack: drag sideways to tear it yourself, or just click/tap to have it tear open.
+// (Dragging across a thin edge is hard on a trackpad, so a click is enough.)
 function packDown(e) {
   const s = PK.st, p = packHit(e); if (!p || s.gone || PK.auto) return false;
-  if (p.y < TY + 16 || s.t > 0) PK.drag = { id: e.pointerId, lx: p.x, tear: true, last: performance.now() };
-  else PK.drag = { id: e.pointerId, tear: false, x0: e.clientX, y0: e.clientY };
+  PK.drag = { id: e.pointerId, lx: p.x, last: performance.now(), x0: e.clientX, y0: e.clientY };
   return true;
 }
 function packMove(e) {
   const s = PK.st; if (!s) return;
-  if (!PK.drag || !PK.drag.tear) {                       // hovering: the pack leans towards the pointer
+  if (!PK.drag) {                                         // hovering: the pack leans towards the pointer
     if (G.mode !== 'pack' || REDUCED || !G.hover) return;
     const r = PK.el.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - .5, ny = (e.clientY - r.top) / r.height - .5;
     const near = Math.abs(nx) < .9 && Math.abs(ny) < .8;
@@ -60,14 +61,10 @@ function packMove(e) {
 }
 function packUp(e) {
   const d = PK.drag; if (!d || e.pointerId !== d.id) return; PK.drag = null;
-  const s = PK.st;
-  if (!d.tear) {                                          // a tap on the body: a nudge, and point at the top
-    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 12) { PK.body.push({ r: (Math.random() < .5 ? -1 : 1) * 40, y: -120 }); SFX.crinkle(.2); hintPulse(); PK.glint = 0; }
-    return;
-  }
-  if (s.gone) return;
-  if (s.t > PW * .6) autoTear(.12);                       // most of the way: finish it
-  else if (!s.t) { hintPulse(); PK.glint = 0; s.dir = 0; G.setMode('pack'); }
+  const s = PK.st; if (s.gone) return;
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 14) { autoTear(s.t ? .3 : .55); return; }   // a click or tap opens it
+  if (s.t > PW * .45) autoTear(.14);                      // well along: finish it
+  else if (!s.t) { s.dir = 0; G.setMode('pack'); }
 }
 
 // tear `adv` more art pixels; speed is art px per ms

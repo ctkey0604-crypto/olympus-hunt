@@ -11,15 +11,16 @@ const BURST = {
   M: { n: 150, cols: ['#ffffff', '#fff0b0', '#ffd6e0', '#c8f0ff', '#d8ffd0'], speed: 620 },
 };
 
-function cardEl(p) {
+// solo: a card shown front-on only (the library's close-up), with no back to turn
+function cardEl(p, solo) {
   const c = CARD[p.id], el = document.createElement('div');
-  el.className = 'card'; el.dataset.r = c.r;
+  el.className = solo ? 'card solo' : 'card'; el.dataset.r = c.r;
   if (RAR[c.r].holo) el.dataset.h = RAR[c.r].holo;
   if (p.foil) el.dataset.foil = '';
   el.style.setProperty('--glow', RAR[c.r].glow);
-  el.innerHTML = '<div class="aura"></div><div class="face back"></div><div class="face front"><div class="holo"></div><div class="spark"></div><div class="glare"></div></div>'
-    + '<div class="face tagw" style="overflow:visible;box-shadow:none;transform:rotateY(180deg) translateZ(1px)"><b class="tag">New</b></div>';
-  el.querySelector('.back').prepend(copyCv(cardBack()));
+  el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="spark"></div><div class="glare"></div></div>'
+    + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
+  if (!solo) el.querySelector('.back').prepend(copyCv(cardBack()));
   el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));
   return el;
 }
@@ -30,7 +31,7 @@ function spill() {
   const stage = document.getElementById('stage');
   G.cards = G.pull.map((p, i) => {
     const el = cardEl(p); el.style.zIndex = String(1 + G.pull.length - i); stage.appendChild(el);   // the first to turn sits on top
-    return { p, c: CARD[p.id], el, body: new Body(el, { x: 0, y: L.packY + L.ph * .08, s: L.inPack, r: 0 }), state: 'stack' };
+    return { p, c: CARD[p.id], el, body: new Body(el, { x: 0, y: L.packY + L.ph * .08, s: L.inPack, r: 0 }, el.querySelectorAll('.face')), state: 'stack' };
   });
   PK.el.style.zIndex = '20';
   SFX.slide();
@@ -110,7 +111,7 @@ function toTray(k, fling) {
   hideCap();
 }
 
-// the five cards rise into a fan, with buttons for another pack and the binder
+// the five cards rise into a fan, with buttons for another pack and the library
 function summary() {
   if (G.mode !== 'reveal') return;
   G.fast = false; G.setMode('summary');
@@ -120,24 +121,25 @@ function summary() {
   });
   const best = G.cards[G.cards.length - 1], news = G.cards.filter(k => k.p.isNew).length;
   setTimeout(() => {
-    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your binder` : 'nothing new this time'}`, L.sumCapY);
+    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
   }, 300);
   SFX.whoosh(.12, .35, 300, 1400);
 }
-// the cards fly up into the binder, and a new pack drops in
+// the cards fly up into the library, and a new pack drops in
 function collect(then) {
   hideCap();
   const n = G.cards.length;
   G.cards.forEach((k, i) => setTimeout(() => {
-    k.body.to({ x: L.binderPt.x, y: L.binderPt.y, s: .08, r: 25, o: .2 }, 'soft');
+    k.body.to({ x: L.libraryPt.x, y: L.libraryPt.y, s: .08, r: 25, o: .2 }, 'soft');
     SFX.whoosh(.06, .18, 900, 2600);
   }, i * 60));
   setTimeout(() => { G.cards.forEach(k => k.body.kill()); G.cards = []; bumpProg(); then && then(); }, n * 60 + 420);
 }
 
 /* ---- the shown card leans towards the pointer, and its foil moves with it ---- */
-function tilt(k, nx, ny, hyp) {
+function tilt(k, nx, ny, hyp, foil = true) {
   k.body.to({ ry: nx * 22, rx: -ny * 18 }, 'soft');
+  if (!foil) return;
   k.el.style.setProperty('--mx', (.5 + nx * .9).toFixed(3)); k.el.style.setProperty('--my', (.5 + ny * .9).toFixed(3));
   k.el.style.setProperty('--hyp', hyp.toFixed(3)); k.el.style.setProperty('--go', (.18 + hyp * .5).toFixed(3));
 }
@@ -151,7 +153,8 @@ function revealTick(dt, raw) {
     tilt(k, nx * .6, ny * .6, Math.min(1, Math.hypot(nx, ny)));
   } else if (!REDUCED) {           // on a phone, a slow sway shows off the foil
     G.sway = (G.sway || 0) + raw;
-    tilt(k, Math.sin(G.sway * 1.1) * .35, Math.sin(G.sway * .7) * .25, .45 + Math.sin(G.sway * 1.3) * .3);
+    G.fr = (G.fr || 0) + 1;
+    tilt(k, Math.sin(G.sway * 1.1) * .35, Math.sin(G.sway * .7) * .25, .45 + Math.sin(G.sway * 1.3) * .3, !LITE || G.fr % 3 === 0);
   }
 }
 
@@ -186,7 +189,7 @@ function showCap(k, title, sub, y) {
   if (k) {
     const own = G.save.own[k.p.id], m = RAR[k.c.r];
     title = k.c.name;
-    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your binder' : `you have ${own ? own.n : 1}`}`;
+    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
     b.style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
     y = L.capY;
   } else b.style.color = 'var(--bone)';

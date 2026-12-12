@@ -266,7 +266,7 @@ function cardBack() {
   return (BACK = cv);
 }
 
-/* ---- a card you haven't found yet, for the binder: its shadow and its number ---- */
+/* ---- a card you haven't found yet, for the library: its shadow and its number ---- */
 const MISS = {};
 function cardMissing(id) {
   if (MISS[id]) return MISS[id];

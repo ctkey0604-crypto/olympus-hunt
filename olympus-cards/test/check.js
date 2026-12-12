@@ -2,7 +2,7 @@
 // Plays the prototype in a headless browser and saves screenshots to test/out/.
 //   node olympus-cards/test/check.js            (after python3 olympus-cards/build.py)
 // Checks: the pack appears; dragging across its top tears it; five cards come out and turn over one tap at a time;
-// the summary, binder and close-up open; a forced Mythic (#mythic) gets its full reveal; a phone held upright works;
+// the summary, library and close-up open; a forced Mythic (#mythic) gets its full reveal; a phone held upright works;
 // no errors in the console. Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -48,7 +48,7 @@ async function tapThrough(page, shots, prefix) {
   const proxy = process.env.https_proxy || process.env.HTTPS_PROXY;
   const browser = await chromium.launch(proxy ? { proxy: { server: proxy } } : {});
 
-  console.log('Desktop: tear, turn five, summary, binder, close-up');
+  console.log('Desktop: tear, turn five, summary, library, close-up');
   let page = await open(browser, { viewport: { width: 1280, height: 800 } });
   const fontsOk = await page.evaluate(() => document.fonts.check('10px "Jersey 10"'));
   console.log(`  (web fonts ${fontsOk ? 'loaded' : 'NOT loaded: screenshots use fallback fonts'})`);
@@ -69,14 +69,14 @@ async function tapThrough(page, shots, prefix) {
   await wait(700);
   await page.screenshot({ path: path.join(OUT, 'd2-stack.png') });
   ok(await page.evaluate(() => window.__cards.G.cards.length === 5), 'five cards came out');
-  ok(await page.evaluate(() => window.__cards.G.save.packs === 1 && Object.keys(window.__cards.G.save.own).length >= 4), 'the cards went into the binder at the tear');
+  ok(await page.evaluate(() => window.__cards.G.save.packs === 1 && Object.keys(window.__cards.G.save.own).length >= 4), 'the cards went into the library at the tear');
   await tapThrough(page, [0, 4], 'd3');
   ok(true, 'tapping turns the cards one at a time, then shows the summary');
   await page.screenshot({ path: path.join(OUT, 'd4-summary.png') });
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('acts')).opacity === '1'), 'the summary shows its buttons');
-  await page.click('#bBinder2'); await wait(500);
-  await page.screenshot({ path: path.join(OUT, 'd5-binder.png'), fullPage: false });
-  ok(await page.evaluate(() => document.querySelectorAll('#grid .slot').length === 25), 'the binder has 25 slots');
+  await page.click('#bLibrary2'); await wait(500);
+  await page.screenshot({ path: path.join(OUT, 'd5-library.png'), fullPage: false });
+  ok(await page.evaluate(() => document.querySelectorAll('#grid .slot').length === 25), 'the library has 25 slots');
   await page.click('#grid .slot:not(.miss)'); await wait(700);
   await page.mouse.move(800, 300); await wait(400);
   await page.screenshot({ path: path.join(OUT, 'd6-closeup.png') });
@@ -101,6 +101,28 @@ async function tapThrough(page, shots, prefix) {
   await page.mouse.move(760, 260); await wait(500); await page.screenshot({ path: path.join(OUT, 'm3-mythic-tilt.png') });
   await page.context().close();
 
+  console.log('Chromebook: a click opens the pack, and the close-up never shows a card back');
+  page = await open(browser, { viewport: { width: 1366, height: 768 }, userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' });
+  ok(await page.evaluate(() => getComputedStyle(document.getElementById('bOpen')).opacity === '1'), 'an Open pack button shows under the pack');
+  await page.screenshot({ path: path.join(OUT, 'c1-pack.png') });
+  const pr = await page.evaluate(() => { const b = document.getElementById('pack').getBoundingClientRect(); return { x: b.left + b.width / 2, y: b.top + b.height * .6 }; });
+  await page.mouse.click(pr.x, pr.y);
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  ok(true, 'one click on the pack opens it');
+  await tapThrough(page, [], 'c2');
+  await page.click('#bAgain');
+  await page.waitForFunction(() => window.__cards.G.mode === 'pack', null, { timeout: 5000 }); await wait(500);
+  await page.click('#bOpen');
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  ok(true, 'the Open pack button opens it');
+  await page.click('#bLibrary'); await wait(400);
+  ok(await page.evaluate(() => document.querySelector('#library h2').textContent === 'Library'), 'it is called the Library');
+  await page.click('#grid .slot:not(.miss)'); await wait(40);
+  await page.screenshot({ path: path.join(OUT, 'c3-closeup-opening.png') });
+  ok(await page.evaluate(() => { const c = document.querySelector('#inspect .card'); return c && !c.querySelector('.back') && c.classList.contains('solo'); }), 'the close-up card has a front only');
+  await wait(600); await page.screenshot({ path: path.join(OUT, 'c4-closeup.png') });
+  await page.context().close();
+
   console.log('Phone, upright');
   page = await open(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, '#epic');
   await page.screenshot({ path: path.join(OUT, 'p1-pack.png') });
@@ -109,8 +131,8 @@ async function tapThrough(page, shots, prefix) {
   await tapThrough(page, [1, 4], 'p2');
   await page.screenshot({ path: path.join(OUT, 'p3-summary.png') });
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'nothing sticks out sideways on a phone');
-  await page.click('#bBinder'); await wait(500);
-  await page.screenshot({ path: path.join(OUT, 'p4-binder.png') });
+  await page.click('#bLibrary'); await wait(500);
+  await page.screenshot({ path: path.join(OUT, 'p4-library.png') });
   await page.context().close();
 
   console.log('Phone, sideways');

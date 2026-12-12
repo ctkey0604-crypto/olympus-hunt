@@ -50,8 +50,8 @@ body = read(os.path.join(SRC, '01_body.html'))
 js = oh_art + ''.join(read(p) for p in sorted(glob.glob(os.path.join(SRC, '*.js'))))
 
 TITLE = 'Olympus Hunt Cards'
-SEARCH = ('A pack-opening card game prototype set in the world of Olympus Hunt. Tear open a foil pack by dragging across '
-          'its top, flip five pixel-art cards of monsters, gods and Titans, and collect all 25 in a binder. '
+SEARCH = ('A pack-opening card game prototype set in the world of Olympus Hunt. Tear open a foil pack with a tap, or drag across '
+          'its top to rip it yourself, flip five pixel-art cards of monsters, gods and Titans, and collect all 25 in your library. '
           'Rarer cards glow before they turn over and have holographic foil that follows the pointer.')
 HEAD = ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'

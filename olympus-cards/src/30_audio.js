@@ -1,6 +1,6 @@
 /* ============================== SOUND =====================================
    Every sound is made in code with Web Audio, like Olympus Hunt's. Nothing plays until the first tap or key
-   (browsers insist), and SND.muted is remembered with the binder.
+   (browsers insist), and SND.muted is remembered with the library.
    ========================================================================== */
 const SND = { ctx: null, out: null, noise: null, muted: false };
 

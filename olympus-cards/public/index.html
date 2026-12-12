@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Olympus Hunt Cards</title>
-<meta name="claude:search" content="A pack-opening card game prototype set in the world of Olympus Hunt. Tear open a foil pack by dragging across its top, flip five pixel-art cards of monsters, gods and Titans, and collect all 25 in a binder. Rarer cards glow before they turn over and have holographic foil that follows the pointer.">
+<meta name="claude:search" content="A pack-opening card game prototype set in the world of Olympus Hunt. Tear open a foil pack with a tap, or drag across its top to rip it yourself, flip five pixel-art cards of monsters, gods and Titans, and collect all 25 in your library. Rarer cards glow before they turn over and have holographic foil that follows the pointer.">
 <meta name="theme-color" content="#130d0b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -60,6 +60,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn.main{background:var(--clay);box-shadow:inset 0 0 0 2px var(--clay-hi),0 3px 0 var(--clay-lo),0 4px 0 #000;color:#1a0d06;font-weight:600}
 .btn.main:hover{background:var(--clay-hi)}
 #prog.bump{animation:bump .5s}
+@keyframes fade{from{background:#0000}}
 @keyframes bump{30%{transform:scale(1.5);color:#fff}}
 
 /* the pack */
@@ -76,6 +77,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   box-shadow:0 calc(var(--cw)*.04) calc(var(--cw)*.09) #000b}
 .face canvas{width:100%;height:100%;display:block;image-rendering:pixelated}
 .front{transform:rotateY(180deg)}
+.card.solo .front{transform:none}
 .aura{position:absolute;inset:-22% -26%;border-radius:40%;background:radial-gradient(closest-side,var(--glow,#fff) 0,var(--glow,#fff) 58%,#0000 100%);opacity:0;
   transform:translateZ(-1px);pointer-events:none}
 /* foil: banded rainbow that slides as the card tilts, and a glare where the light hits */
@@ -103,10 +105,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 #hint b{color:var(--gold);font-weight:500}
 #acts{position:absolute;left:16px;right:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #acts.on{opacity:1;pointer-events:auto}
+#bOpen{position:absolute;left:0;right:0;margin:0 auto;width:max-content;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#bOpen.on{opacity:1;pointer-events:auto}
 #skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #skip.on{opacity:1;pointer-events:auto}
 
-/* the binder */
+/* the library */
 .sheet{position:fixed;inset:0;z-index:50;background:#0d0908;overflow:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;
   padding:calc(var(--top) + 8px) max(16px,env(safe-area-inset-right,0px)) 40px max(16px,env(safe-area-inset-left,0px))}
 .sheet[hidden]{display:none}
@@ -135,7 +139,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #bReset.armed{background:var(--blood);color:#1a0d06}
 
 /* looking at one card up close */
-#inspect{position:fixed;inset:0;z-index:60;background:#000000d9;display:flex;align-items:center;justify-content:center;perspective:1200px;touch-action:none}
+#inspect{position:fixed;inset:0;z-index:60;background:#000000d9;animation:fade .2s ease-out;display:flex;align-items:center;justify-content:center;perspective:1200px;touch-action:none}
 #inspect[hidden]{display:none}
 #inspect .card{cursor:grab}
 #insInfo{position:absolute;left:16px;right:16px;bottom:max(18px,env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
@@ -155,9 +159,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div id="pack" role="button" tabindex="0" aria-label="Card pack. Drag across the top edge, or press Space, to tear it open."><canvas id="packCv"></canvas></div>
   <div id="cap"><b></b><span></span></div>
   <div id="hint"></div>
+  <button class="btn main" id="bOpen">Open pack</button>
   <div id="acts">
     <button class="btn main" id="bAgain">Open another pack</button>
-    <button class="btn" id="bBinder2">Binder</button>
+    <button class="btn" id="bLibrary2">Library</button>
   </div>
   <button class="btn" id="skip">Reveal all</button>
 </div>
@@ -169,7 +174,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <header id="top">
   <div class="brand"><b>Olympus Hunt</b><span>Cards · Series I: Olympus</span></div>
   <div class="tools">
-    <button class="pill" id="bBinder">Binder <i id="prog">0/25</i></button>
+    <button class="pill" id="bLibrary">Library <i id="prog">0/25</i></button>
     <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
       <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
         <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
@@ -178,10 +183,10 @@ button{font:inherit;color:inherit;cursor:pointer}
   </div>
 </header>
 
-<section class="sheet" id="binder" hidden aria-label="Binder">
+<section class="sheet" id="library" hidden aria-label="Library">
   <div class="wrap">
     <div class="bhead">
-      <div><h2>Binder</h2><p id="bProg"></p></div>
+      <div><h2>Library</h2><p id="bProg"></p></div>
       <button class="btn" id="bClose">Back to packs</button>
     </div>
     <div class="bar" id="bBar"></div>
@@ -195,8 +200,8 @@ button{font:inherit;color:inherit;cursor:pointer}
       <div>
         <h3>Your packs</h3>
         <p id="bStats"></p>
-        <p>This prototype keeps your binder in this browser only. In the real game the server opens every pack, so nobody can edit in a Zeus.</p>
-        <button class="btn" id="bReset">Erase this binder</button>
+        <p>This prototype keeps your library in this browser only. In the real game the server opens every pack, so nobody can edit in a Zeus.</p>
+        <button class="btn" id="bReset">Erase this library</button>
       </div>
     </div>
   </div>
@@ -535,7 +540,7 @@ for (const [id, T] of Object.entries(TITAN_SPR)) {
 /* ============================== DATA ======================================
    Every card, rarity and pull rate. Most balancing happens here.
    ========================================================================== */
-const VERSION = '0.1';
+const VERSION = '0.2';
 const SAVE_KEY = 'oh-cards-v1';
 
 // Rarities. Each is a frame material, from pottery clay up to ichor (the golden blood of the gods).
@@ -592,7 +597,7 @@ const SLOTS = [
 ];
 const FOIL = .05;                       // any card, any slot
 
-// Chance that one pack holds a given card, and holds at least one card of a rarity (for the binder's "What's in a pack").
+// Chance that one pack holds a given card, and holds at least one card of a rarity (for the library's "What's in a pack").
 function cardOdds(c) {
   let miss = 1;
   for (const s of SLOTS) miss *= 1 - (s[c.r] || 0) / BY_RAR[c.r].length;
@@ -620,7 +625,7 @@ function rollPack(rnd = Math.random, force) {
   return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
 }
 
-/* ---- the binder, kept in this browser ---- */
+/* ---- the library, kept in this browser ---- */
 function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null }; }
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.own) return Object.assign(blankSave(), s); } catch (e) {}
@@ -896,7 +901,7 @@ function cardBack() {
   return (BACK = cv);
 }
 
-/* ---- a card you haven't found yet, for the binder: its shadow and its number ---- */
+/* ---- a card you haven't found yet, for the library: its shadow and its number ---- */
 const MISS = {};
 function cardMissing(id) {
   if (MISS[id]) return MISS[id];
@@ -1022,7 +1027,7 @@ function sparkTile() {
 }
 /* ============================== SOUND =====================================
    Every sound is made in code with Web Audio, like Olympus Hunt's. Nothing plays until the first tap or key
-   (browsers insist), and SND.muted is remembered with the binder.
+   (browsers insist), and SND.muted is remembered with the library.
    ========================================================================== */
 const SND = { ctx: null, out: null, noise: null, muted: false };
 
@@ -1123,6 +1128,8 @@ const SFX = {
    the particles and the screen shake. MO.slow freezes time for a moment on a big reveal (hit-stop).
    ========================================================================== */
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Chromebooks and other low-power machines: fewer particles, chunkier effects, less repainting of the foil.
+const LITE = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || /CrOS/.test(navigator.userAgent);
 const MO = { bodies: new Set(), parts: [], shake: 0, stop: 0, t: 0, hooks: new Set() };
 const SPRINGS = { soft: [120, 20], base: [180, 24], snap: [320, 30], flip: [240, 19], wobble: [260, 12], drag: [900, 60] };
 
@@ -1133,8 +1140,10 @@ class Spring {
 }
 const KEYS = ['x', 'y', 'r', 's', 'rx', 'ry', 'f', 'o'];
 class Body {
-  constructor(el, init = {}) {
-    this.el = el; this.p = {};
+  // fades: the elements that take the opacity. For a card it's its faces, never the card itself: a see-through
+  // 3D card gets flattened by the browser and shows its back.
+  constructor(el, init = {}, fades) {
+    this.el = el; this.p = {}; this.fades = fades ? [...fades] : [el];
     for (const k of KEYS) this.p[k] = new Spring(init[k] ?? (k === 's' || k === 'o' ? 1 : 0));
     this.cross = null; MO.bodies.add(this); this.apply();
   }
@@ -1154,9 +1163,10 @@ class Body {
   }
   apply() {
     const p = this.p, v = k => p[k].x;
-    this.el.style.transform = `translate3d(${v('x').toFixed(2)}px,${v('y').toFixed(2)}px,0) rotate(${v('r').toFixed(2)}deg) rotateX(${v('rx').toFixed(2)}deg) rotateY(${(v('ry') + v('f')).toFixed(2)}deg) scale(${Math.max(0, v('s')).toFixed(4)})`;
+    const tf = `translate3d(${v('x').toFixed(2)}px,${v('y').toFixed(2)}px,0) rotate(${v('r').toFixed(2)}deg) rotateX(${v('rx').toFixed(2)}deg) rotateY(${(v('ry') + v('f')).toFixed(2)}deg) scale(${Math.max(0, v('s')).toFixed(4)})`;
+    if (tf !== this._tf) { this.el.style.transform = tf; this._tf = tf; }     // only touch the page when it moved
     const o = Math.max(0, Math.min(1, v('o')));
-    if (o !== this._o) { this.el.style.opacity = o; this._o = o; }
+    if (o !== this._o) { for (const f of this.fades) f.style.opacity = o; this._o = o; }
   }
   kill() { MO.bodies.delete(this); this.el.remove(); }
 }
@@ -1164,13 +1174,13 @@ class Body {
 /* ---- particles, drawn on a low-resolution canvas so they come out as chunky pixels ---- */
 const FX = { cv: null, x: null, S: 3, w: 0, h: 0 };
 function fxResize() {
-  FX.cv = FX.cv || document.getElementById('fx'); FX.S = innerWidth < 700 ? 2.5 : 3;
+  FX.cv = FX.cv || document.getElementById('fx'); FX.S = LITE ? 4 : innerWidth < 700 ? 2.5 : 3;
   FX.w = Math.ceil(innerWidth / FX.S); FX.h = Math.ceil(innerHeight / FX.S); FX.cv.width = FX.w; FX.cv.height = FX.h;
   FX.x = FX.cv.getContext('2d'); FX.x.imageSmoothingEnabled = false;
 }
 // spawn particles at a screen point (CSS px)
 function burst(sx, sy, n, o = {}) {
-  if (REDUCED) n = Math.ceil(n / 4);
+  if (REDUCED) n = Math.ceil(n / 4); else if (LITE) n = Math.ceil(n / 2);
   const cols = o.cols || ['#f0e4cc'], sp = o.speed ?? 160, life = o.life ?? .8;
   for (let i = 0; i < n; i++) {
     const a = o.angle !== undefined ? o.angle + (Math.random() - .5) * (o.spread ?? Math.PI * 2) : Math.random() * Math.PI * 2, v = sp * (.35 + Math.random() * .65);
@@ -1185,7 +1195,7 @@ function flyImage(img, sx, sy, w, h, vx, vy, spin) {
 }
 // motes pulled in towards a point (the card about to turn)
 function gather(sx, sy, n, cols, radius = 260) {
-  if (REDUCED) return;
+  if (REDUCED) return; if (LITE) n = Math.ceil(n / 2);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, d = radius * (.6 + Math.random() * .6);
     MO.parts.push({ x: (sx + Math.cos(a) * d) / FX.S, y: (sy + Math.sin(a) * d) / FX.S, tx: sx / FX.S, ty: sy / FX.S, pull: 2 + Math.random() * 2, age: 0,
@@ -1197,7 +1207,7 @@ function fxStep(dt) {
   const x = FX.x; if (!x) return;
   x.clearRect(0, 0, FX.w, FX.h);
   if (!REDUCED && (EMBER_T -= dt) < 0) {            // a few embers drifting up through the lamplight, always
-    EMBER_T = .35 + Math.random() * .5;
+    EMBER_T = (LITE ? 1.2 : .35) + Math.random() * .5;
     MO.parts.push({ x: FX.w * (.2 + Math.random() * .6), y: FX.h + 2, vx: (Math.random() - .5) * 4, vy: -(8 + Math.random() * 10), g: 0, drag: 0, life: 6 + Math.random() * 4, age: 0,
       col: Math.random() < .5 ? '#ff8a2b' : '#ebc152', size: 1, ember: true });
   }
@@ -1283,15 +1293,16 @@ function packHit(e) {
   return p.x > -8 && p.x < PW + 8 && p.y > -30 && p.y < PH + 4 ? p : null;
 }
 
+// A press anywhere on the pack: drag sideways to tear it yourself, or just click/tap to have it tear open.
+// (Dragging across a thin edge is hard on a trackpad, so a click is enough.)
 function packDown(e) {
   const s = PK.st, p = packHit(e); if (!p || s.gone || PK.auto) return false;
-  if (p.y < TY + 16 || s.t > 0) PK.drag = { id: e.pointerId, lx: p.x, tear: true, last: performance.now() };
-  else PK.drag = { id: e.pointerId, tear: false, x0: e.clientX, y0: e.clientY };
+  PK.drag = { id: e.pointerId, lx: p.x, last: performance.now(), x0: e.clientX, y0: e.clientY };
   return true;
 }
 function packMove(e) {
   const s = PK.st; if (!s) return;
-  if (!PK.drag || !PK.drag.tear) {                       // hovering: the pack leans towards the pointer
+  if (!PK.drag) {                                         // hovering: the pack leans towards the pointer
     if (G.mode !== 'pack' || REDUCED || !G.hover) return;
     const r = PK.el.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width - .5, ny = (e.clientY - r.top) / r.height - .5;
     const near = Math.abs(nx) < .9 && Math.abs(ny) < .8;
@@ -1307,14 +1318,10 @@ function packMove(e) {
 }
 function packUp(e) {
   const d = PK.drag; if (!d || e.pointerId !== d.id) return; PK.drag = null;
-  const s = PK.st;
-  if (!d.tear) {                                          // a tap on the body: a nudge, and point at the top
-    if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 12) { PK.body.push({ r: (Math.random() < .5 ? -1 : 1) * 40, y: -120 }); SFX.crinkle(.2); hintPulse(); PK.glint = 0; }
-    return;
-  }
-  if (s.gone) return;
-  if (s.t > PW * .6) autoTear(.12);                       // most of the way: finish it
-  else if (!s.t) { hintPulse(); PK.glint = 0; s.dir = 0; G.setMode('pack'); }
+  const s = PK.st; if (s.gone) return;
+  if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 14) { autoTear(s.t ? .3 : .55); return; }   // a click or tap opens it
+  if (s.t > PW * .45) autoTear(.14);                      // well along: finish it
+  else if (!s.t) { s.dir = 0; G.setMode('pack'); }
 }
 
 // tear `adv` more art pixels; speed is art px per ms
@@ -1390,15 +1397,16 @@ const BURST = {
   M: { n: 150, cols: ['#ffffff', '#fff0b0', '#ffd6e0', '#c8f0ff', '#d8ffd0'], speed: 620 },
 };
 
-function cardEl(p) {
+// solo: a card shown front-on only (the library's close-up), with no back to turn
+function cardEl(p, solo) {
   const c = CARD[p.id], el = document.createElement('div');
-  el.className = 'card'; el.dataset.r = c.r;
+  el.className = solo ? 'card solo' : 'card'; el.dataset.r = c.r;
   if (RAR[c.r].holo) el.dataset.h = RAR[c.r].holo;
   if (p.foil) el.dataset.foil = '';
   el.style.setProperty('--glow', RAR[c.r].glow);
-  el.innerHTML = '<div class="aura"></div><div class="face back"></div><div class="face front"><div class="holo"></div><div class="spark"></div><div class="glare"></div></div>'
-    + '<div class="face tagw" style="overflow:visible;box-shadow:none;transform:rotateY(180deg) translateZ(1px)"><b class="tag">New</b></div>';
-  el.querySelector('.back').prepend(copyCv(cardBack()));
+  el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="spark"></div><div class="glare"></div></div>'
+    + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
+  if (!solo) el.querySelector('.back').prepend(copyCv(cardBack()));
   el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));
   return el;
 }
@@ -1409,7 +1417,7 @@ function spill() {
   const stage = document.getElementById('stage');
   G.cards = G.pull.map((p, i) => {
     const el = cardEl(p); el.style.zIndex = String(1 + G.pull.length - i); stage.appendChild(el);   // the first to turn sits on top
-    return { p, c: CARD[p.id], el, body: new Body(el, { x: 0, y: L.packY + L.ph * .08, s: L.inPack, r: 0 }), state: 'stack' };
+    return { p, c: CARD[p.id], el, body: new Body(el, { x: 0, y: L.packY + L.ph * .08, s: L.inPack, r: 0 }, el.querySelectorAll('.face')), state: 'stack' };
   });
   PK.el.style.zIndex = '20';
   SFX.slide();
@@ -1489,7 +1497,7 @@ function toTray(k, fling) {
   hideCap();
 }
 
-// the five cards rise into a fan, with buttons for another pack and the binder
+// the five cards rise into a fan, with buttons for another pack and the library
 function summary() {
   if (G.mode !== 'reveal') return;
   G.fast = false; G.setMode('summary');
@@ -1499,24 +1507,25 @@ function summary() {
   });
   const best = G.cards[G.cards.length - 1], news = G.cards.filter(k => k.p.isNew).length;
   setTimeout(() => {
-    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your binder` : 'nothing new this time'}`, L.sumCapY);
+    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
   }, 300);
   SFX.whoosh(.12, .35, 300, 1400);
 }
-// the cards fly up into the binder, and a new pack drops in
+// the cards fly up into the library, and a new pack drops in
 function collect(then) {
   hideCap();
   const n = G.cards.length;
   G.cards.forEach((k, i) => setTimeout(() => {
-    k.body.to({ x: L.binderPt.x, y: L.binderPt.y, s: .08, r: 25, o: .2 }, 'soft');
+    k.body.to({ x: L.libraryPt.x, y: L.libraryPt.y, s: .08, r: 25, o: .2 }, 'soft');
     SFX.whoosh(.06, .18, 900, 2600);
   }, i * 60));
   setTimeout(() => { G.cards.forEach(k => k.body.kill()); G.cards = []; bumpProg(); then && then(); }, n * 60 + 420);
 }
 
 /* ---- the shown card leans towards the pointer, and its foil moves with it ---- */
-function tilt(k, nx, ny, hyp) {
+function tilt(k, nx, ny, hyp, foil = true) {
   k.body.to({ ry: nx * 22, rx: -ny * 18 }, 'soft');
+  if (!foil) return;
   k.el.style.setProperty('--mx', (.5 + nx * .9).toFixed(3)); k.el.style.setProperty('--my', (.5 + ny * .9).toFixed(3));
   k.el.style.setProperty('--hyp', hyp.toFixed(3)); k.el.style.setProperty('--go', (.18 + hyp * .5).toFixed(3));
 }
@@ -1530,7 +1539,8 @@ function revealTick(dt, raw) {
     tilt(k, nx * .6, ny * .6, Math.min(1, Math.hypot(nx, ny)));
   } else if (!REDUCED) {           // on a phone, a slow sway shows off the foil
     G.sway = (G.sway || 0) + raw;
-    tilt(k, Math.sin(G.sway * 1.1) * .35, Math.sin(G.sway * .7) * .25, .45 + Math.sin(G.sway * 1.3) * .3);
+    G.fr = (G.fr || 0) + 1;
+    tilt(k, Math.sin(G.sway * 1.1) * .35, Math.sin(G.sway * .7) * .25, .45 + Math.sin(G.sway * 1.3) * .3, !LITE || G.fr % 3 === 0);
   }
 }
 
@@ -1565,7 +1575,7 @@ function showCap(k, title, sub, y) {
   if (k) {
     const own = G.save.own[k.p.id], m = RAR[k.c.r];
     title = k.c.name;
-    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your binder' : `you have ${own ? own.n : 1}`}`;
+    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
     b.style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
     y = L.capY;
   } else b.style.color = 'var(--bone)';
@@ -1575,14 +1585,14 @@ function showCap(k, title, sub, y) {
   cap.style.opacity = '1';
 }
 function hideCap() { document.getElementById('cap').style.opacity = '0'; }
-/* ============================== THE BINDER ================================
+/* ============================== THE LIBRARY ===============================
    Every card in Series I by number. Ones you have show with how many; ones you don't show as a shadow, so you can
    see what you're missing. Tap a card to hold it up to the light (it tilts with your finger and the foil moves).
    ========================================================================== */
-function binderOpen() {
-  if (G.binder) return;
-  G.binder = true; G.prevMode = G.mode;
-  const sh = document.getElementById('binder'), own = G.save.own, have = ownedCount(G.save);
+function libraryOpen() {
+  if (G.library) return;
+  G.library = true; G.prevMode = G.mode;
+  const sh = document.getElementById('library'), own = G.save.own, have = ownedCount(G.save);
   document.getElementById('bProg').innerHTML = `<b>${have}</b> of ${CARDS.length} cards · ${CARDS.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`;
   // the progress bar, a segment per card in its rarity's colour
   document.getElementById('bBar').innerHTML = CARDS.map(c => `<i style="width:${100 / CARDS.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('');
@@ -1605,19 +1615,19 @@ function binderOpen() {
   document.getElementById('bStats').textContent = G.save.packs
     ? `${G.save.packs} pack${G.save.packs > 1 ? 's' : ''} opened.${best ? ` Best pull so far: ${best.name} (${RAR[best.r].name}).` : ''}`
     : 'No packs opened yet.';
-  const rb = document.getElementById('bReset'); rb.classList.remove('armed'); rb.textContent = 'Erase this binder';
+  const rb = document.getElementById('bReset'); rb.classList.remove('armed'); rb.textContent = 'Erase this library';
   sh.hidden = false; sh.scrollTop = 0;
   document.getElementById('bClose').focus({ preventScroll: true });
   SFX.whoosh(.1, .25, 600, 1800);
 }
-function binderClose() {
-  if (!G.binder) return;
-  G.binder = false; document.getElementById('binder').hidden = true; SFX.tap();
+function libraryClose() {
+  if (!G.library) return;
+  G.library = false; document.getElementById('library').hidden = true; SFX.tap();
 }
-function binderReset(btn) {
+function libraryReset(btn) {
   if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = 'Tap again to erase every card'; return; }
   const mute = G.save.mute; G.save = blankSave(); G.save.mute = mute; storeSave(G.save);
-  G.binder = false; binderOpen(); bumpProg();
+  G.library = false; libraryOpen(); bumpProg();
 }
 
 /* ---- one card, up close ---- */
@@ -1625,15 +1635,15 @@ const INS = { k: null, drag: null };
 function inspectOpen(id, foil) {
   const o = G.save.own[id], c = CARD[id], m = RAR[c.r], ov = document.getElementById('inspect');
   if (INS.k) INS.k.body.kill();
-  const el = cardEl({ id, foil }); ov.appendChild(el);
+  const el = cardEl({ id, foil }, true); ov.appendChild(el);          // front only: nothing to flip, no back to flash
   const big = Math.min(L.W * .8, (L.H - 150) / 1.4, 470) / L.cw;
-  INS.k = { el, body: new Body(el, { y: 60, s: big * .7, f: 180, o: 0 }), big };
+  INS.k = { el, body: new Body(el, { y: 60, s: big * .7, o: 0 }, el.querySelectorAll('.face')), big };
   INS.k.body.to({ y: -24, s: big, o: 1 }, 'base');
   ov.querySelector('#insInfo b').textContent = c.name;
   ov.querySelector('#insInfo b').style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
   ov.querySelector('#insInfo span').textContent = `${m.name} · No. ${c.no} of ${CARDS.length} · ` + (o ? `you have ${o.n}${o.f ? ` (${o.f} foil)` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
   ov.hidden = false; INS.sway = 0;
-  SFX.flip();
+  SFX.whoosh(.08, .18, 900, 2400);
 }
 function inspectClose() {
   if (!INS.k) return;
@@ -1654,7 +1664,7 @@ function inspectTick(dt, raw) {
    ========================================================================== */
 const G = {
   mode: 'boot', save: loadSave(), pull: null, cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
-  hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, binder: false, dragCard: null, tapDown: null,
+  hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, library: false, dragCard: null, tapDown: null,
 };
 const L = {};
 const $ = id => document.getElementById(id);
@@ -1667,8 +1677,8 @@ function layout() {
   const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
   const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
   const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
-  const ph = Math.max(180, Math.min((H - topH - 70) * .86, W * .7 * 1.5, 570)), pw = Math.round(ph / 1.5);
-  const packCy = topH + (H - topH - 56) / 2;
+  const ph = Math.max(180, Math.min((H - topH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + (H - topH - 104) / 2;
   Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
     capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
   const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
@@ -1679,11 +1689,12 @@ function layout() {
   L.ss = ss;
   L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
   L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
-  const br = $('bBinder').getBoundingClientRect();
-  L.binderPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
+  const br = $('bLibrary').getBoundingClientRect();
+  L.libraryPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
   const root = document.documentElement.style; root.setProperty('--cw', cw + 'px'); root.setProperty('--pw', pw + 'px');
   $('acts').style.top = L.actsY + 'px';
   $('skip').style.top = topH + 'px';
+  $('bOpen').style.top = L.packHintY + 30 + 'px';
 }
 // put everything where the new layout says, at once (after a resize or a turn of the phone)
 function relayout() {
@@ -1703,12 +1714,13 @@ G.setMode = m => {
   G.mode = m;
   $('acts').classList.toggle('on', m === 'summary');
   $('skip').classList.toggle('on', m === 'reveal' && !G.fast);
+  $('bOpen').classList.toggle('on', m === 'pack');
   setHint();
 };
 function setHint() {
   const h = $('hint'), tap = G.hover ? 'Click' : 'Tap', first = G.save.packs <= 2;
   let t = '', y = L.packHintY;
-  if (G.mode === 'pack') t = `Drag across the <b>top edge</b> to tear it open`;
+  if (G.mode === 'pack') t = `${tap} the pack to open it, or <b>drag across it</b> to tear it yourself`;
   else if (G.mode === 'reveal' && !G.fast) {
     if (!G.shown && !G.busy && G.idx === 0) { t = `${tap} to turn over the first card`; y = L.side ? L.capY + 30 : L.capY; }
     else if (G.shown && first && !G.busy) { t = `${tap} or swipe for the next card`; y = L.capY + 60; }
@@ -1727,7 +1739,7 @@ function newPack() {
   const force = { '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
   G.pull = rollPack(Math.random, force);
   G.pull.forEach(p => { p.isNew = !G.save.own[p.id]; });
-  G.seen = ownedCount(G.save);            // what the binder counter shows until each new card turns over
+  G.seen = ownedCount(G.save);            // what the library counter shows until each new card turns over
   G.fast = false; G.shown = null; G.idx = 0;
   packNew(G.pull); G.setMode('pack');
 }
@@ -1778,9 +1790,10 @@ function bindInput() {
   document.documentElement.addEventListener('pointerleave', () => { G.ptr = null; if (G.mode === 'pack') PK.body.to({ rx: 0, ry: 0 }, 'soft'); });
 
   $('bAgain').onclick = again;
-  $('bBinder').onclick = $('bBinder2').onclick = () => { sndInit(); binderOpen(); };
-  $('bClose').onclick = binderClose;
-  $('bReset').onclick = e => binderReset(e.currentTarget);
+  $('bOpen').onclick = () => { sndInit(); if (G.mode === 'pack') autoTear(.55); };
+  $('bLibrary').onclick = $('bLibrary2').onclick = () => { sndInit(); libraryOpen(); };
+  $('bClose').onclick = libraryClose;
+  $('bReset').onclick = e => libraryReset(e.currentTarget);
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
   $('grid').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.save.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
@@ -1792,10 +1805,10 @@ function bindInput() {
   });
   addEventListener('keydown', e => {
     sndInit();
-    if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.binder) binderClose(); return; }
-    if (INS.k || G.binder || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.library) libraryClose(); return; }
+    if (INS.k || G.library || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === 'b') return binderOpen();
+    if (k === 'l') return libraryOpen();
     if (k === 'm') return setMute(!G.save.mute);
     if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
       const a = document.activeElement; if (a && a.tagName === 'BUTTON' && e.key !== 'ArrowRight') return;
@@ -1822,7 +1835,7 @@ function start(data) {
   Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; }).catch(() => {});
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, binderOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, libraryOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 }

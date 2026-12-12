@@ -1,11 +1,11 @@
-/* ============================== THE BINDER ================================
+/* ============================== THE LIBRARY ===============================
    Every card in Series I by number. Ones you have show with how many; ones you don't show as a shadow, so you can
    see what you're missing. Tap a card to hold it up to the light (it tilts with your finger and the foil moves).
    ========================================================================== */
-function binderOpen() {
-  if (G.binder) return;
-  G.binder = true; G.prevMode = G.mode;
-  const sh = document.getElementById('binder'), own = G.save.own, have = ownedCount(G.save);
+function libraryOpen() {
+  if (G.library) return;
+  G.library = true; G.prevMode = G.mode;
+  const sh = document.getElementById('library'), own = G.save.own, have = ownedCount(G.save);
   document.getElementById('bProg').innerHTML = `<b>${have}</b> of ${CARDS.length} cards · ${CARDS.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`;
   // the progress bar, a segment per card in its rarity's colour
   document.getElementById('bBar').innerHTML = CARDS.map(c => `<i style="width:${100 / CARDS.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('');
@@ -28,19 +28,19 @@ function binderOpen() {
   document.getElementById('bStats').textContent = G.save.packs
     ? `${G.save.packs} pack${G.save.packs > 1 ? 's' : ''} opened.${best ? ` Best pull so far: ${best.name} (${RAR[best.r].name}).` : ''}`
     : 'No packs opened yet.';
-  const rb = document.getElementById('bReset'); rb.classList.remove('armed'); rb.textContent = 'Erase this binder';
+  const rb = document.getElementById('bReset'); rb.classList.remove('armed'); rb.textContent = 'Erase this library';
   sh.hidden = false; sh.scrollTop = 0;
   document.getElementById('bClose').focus({ preventScroll: true });
   SFX.whoosh(.1, .25, 600, 1800);
 }
-function binderClose() {
-  if (!G.binder) return;
-  G.binder = false; document.getElementById('binder').hidden = true; SFX.tap();
+function libraryClose() {
+  if (!G.library) return;
+  G.library = false; document.getElementById('library').hidden = true; SFX.tap();
 }
-function binderReset(btn) {
+function libraryReset(btn) {
   if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = 'Tap again to erase every card'; return; }
   const mute = G.save.mute; G.save = blankSave(); G.save.mute = mute; storeSave(G.save);
-  G.binder = false; binderOpen(); bumpProg();
+  G.library = false; libraryOpen(); bumpProg();
 }
 
 /* ---- one card, up close ---- */
@@ -48,15 +48,15 @@ const INS = { k: null, drag: null };
 function inspectOpen(id, foil) {
   const o = G.save.own[id], c = CARD[id], m = RAR[c.r], ov = document.getElementById('inspect');
   if (INS.k) INS.k.body.kill();
-  const el = cardEl({ id, foil }); ov.appendChild(el);
+  const el = cardEl({ id, foil }, true); ov.appendChild(el);          // front only: nothing to flip, no back to flash
   const big = Math.min(L.W * .8, (L.H - 150) / 1.4, 470) / L.cw;
-  INS.k = { el, body: new Body(el, { y: 60, s: big * .7, f: 180, o: 0 }), big };
+  INS.k = { el, body: new Body(el, { y: 60, s: big * .7, o: 0 }, el.querySelectorAll('.face')), big };
   INS.k.body.to({ y: -24, s: big, o: 1 }, 'base');
   ov.querySelector('#insInfo b').textContent = c.name;
   ov.querySelector('#insInfo b').style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
   ov.querySelector('#insInfo span').textContent = `${m.name} · No. ${c.no} of ${CARDS.length} · ` + (o ? `you have ${o.n}${o.f ? ` (${o.f} foil)` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
   ov.hidden = false; INS.sway = 0;
-  SFX.flip();
+  SFX.whoosh(.08, .18, 900, 2400);
 }
 function inspectClose() {
   if (!INS.k) return;
