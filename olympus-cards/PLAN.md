@@ -38,22 +38,20 @@ release.**
 - **Working with Connor:** keep messages short and plain, because he dictates by voice and watches costs. Batch the work
   and report what changed in a few lines.
 
-## 3. Phase 1: polish the cards (done, v0.3)
+## 3. Phase 1: polish the cards (do this first)
 
-All done on 12 Dec 2026, waiting for Connor's look:
-- The lightning "power" number and the rarity pips are gone, and the foot of each card names its rarity (v0.2).
-- **Library:** the "Your packs" column is gone (the pack count, the prototype note, "Erase this library" and
-  `libraryReset()`). Only the pack odds are under the cards, in one tighter column.
-- **No glitter:** the `.spark` layer, its CSS, `sparkTile()` and `--sparkimg` are gone. The holo foil and the glare stay.
-- **Creature size:** `sprScale()` in `src/20_cards.js` draws every creature at 2x, and the game's giants (`big: true`:
-  Cerberus and Talos, `scale: 2` in Olympus Hunt) at 3x, never fitted to the window. A Crab is small next to a Cyclops,
-  as in the game. The ground sits one row lower so Talos, the tallest, reaches the top of the window. Library shadows use
-  the same sizes. New monsters in Series I need `big: true` when Olympus Hunt gives them `scale: 2`.
-- **Mythic full art:** the words sit on a solid panel with a gilded ichor edge (`MYTH_PT`), never on the art. Zeus (3x)
-  stands on that edge with his head clear of the name; Cronus (a Titan, 2x) stands lower, so his robe goes behind the
-  panel and he towers over the card. The text is 5–5.5 px instead of 4.5.
-- `test/check.js` checks each creature's size, that every card's words fit, the Library's odds-only footer, and that no
-  glitter layer is left.
+Already done: the lightning "power" number and the rarity pips are gone, and the foot of each card names its rarity.
+
+Still to do:
+- **Library:** remove the "Your packs" column, meaning `#bStats`, the prototype note, `#bReset` "Erase this library",
+  and `libraryReset()`. Keep the pack odds, because players should always see them; tighten that section.
+- **Mythic and full-art cards:** remove the `.spark` glitter layer, which slides with the pointer and looks like snow.
+  That means the element in `cardEl()`, its CSS, `sparkTile()` and `--sparkimg`. Keep the holo foil and the glare.
+- **Creature size:** `drawSprite()` in `src/20_cards.js` picks the largest whole scale that fits, so tall sprites like
+  the Satyr and Triton come out at 1× while the Crab gets 3×. Draw every creature at the same scale (or two fixed
+  steps), and let tall ones rise into the top of the art window so sizes look consistent and true to the game.
+- Tidy the full-art text panel on Mythics so the words never sit on the busy part of the art.
+- Update `test/check.js` for the changes, look at `test/out/sheet.png`, and republish the artifact if you can.
 
 ## 4. The economy
 
@@ -294,7 +292,7 @@ play.
 
 ## 9. Order of work, each step ending with Connor's OK
 
-1. **Card polish** (section 3). Done in v0.3; needs Connor's OK.
+1. **Card polish** (section 3).
 2. **Olympus Hunt release:**
    - the bank tables and routes
    - Olympus Hunt achievements, bounties and toasts

@@ -89,6 +89,7 @@ G.opened = () => {
   for (const p of G.pull) {
     const o = s.own[p.id] || (s.own[p.id] = { n: 0, f: 0, t });
     o.n++; if (p.foil) o.f++;
+    if (!s.best || RAR[CARD[p.id].r].rank > RAR[CARD[s.best].r].rank) s.best = p.id;
   }
   s.packs++; storeSave(s); hideCap(); setHint();
 };
@@ -132,6 +133,7 @@ function bindInput() {
   $('bOpen').onclick = () => { sndInit(); if (G.mode === 'pack') autoTear(.55); };
   $('bLibrary').onclick = $('bLibrary2').onclick = () => { sndInit(); libraryOpen(); };
   $('bClose').onclick = libraryClose;
+  $('bReset').onclick = e => libraryReset(e.currentTarget);
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
   $('grid').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.save.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
@@ -161,6 +163,7 @@ function bindInput() {
 function start(data) {
   if (data && data.save && data.save.v === 1) G.save = Object.assign(blankSave(), data.save);
   SND.muted = !!G.save.mute; setMute(SND.muted);
+  document.documentElement.style.setProperty('--sparkimg', `url(${sparkTile()})`);
   layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
   MO.hooks.add(revealTick); MO.hooks.add(inspectTick);
   $('prog').textContent = `${ownedCount(G.save)}/${CARDS.length}`;
@@ -172,6 +175,6 @@ function start(data) {
   Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; }).catch(() => {});
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, libraryOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage, sprCanvas, sprScale, TEXT_FITS, ART, MYTH_PT } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, libraryOpen, inspectOpen, rollPack, CARDS, RAR, art: { cardFront, cardBack, cardMissing, packImage } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

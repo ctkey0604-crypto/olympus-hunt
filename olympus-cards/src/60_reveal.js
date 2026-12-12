@@ -18,7 +18,7 @@ function cardEl(p, solo) {
   if (RAR[c.r].holo) el.dataset.h = RAR[c.r].holo;
   if (p.foil) el.dataset.foil = '';
   el.style.setProperty('--glow', RAR[c.r].glow);
-  el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="glare"></div></div>'
+  el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="spark"></div><div class="glare"></div></div>'
     + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
   if (!solo) el.querySelector('.back').prepend(copyCv(cardBack()));
   el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));

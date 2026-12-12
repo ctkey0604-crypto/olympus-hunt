@@ -1,7 +1,7 @@
 /* ============================== DATA ======================================
    Every card, rarity and pull rate. Most balancing happens here.
    ========================================================================== */
-const VERSION = '0.3';
+const VERSION = '0.2';
 const SAVE_KEY = 'oh-cards-v1';
 
 // Rarities. Each is a frame material, from pottery clay up to ichor (the golden blood of the gods).
@@ -17,7 +17,6 @@ const RARS = ['C', 'U', 'R', 'E', 'M'];
 
 // Series I: Olympus. Sprites are Olympus Hunt's own (see build.py). bg: the scene behind the art (SCENES in 20_cards.js).
 // title: shown above the flavour text, for gods and Titans (their titles in Olympus Hunt).
-// big: drawn twice the usual size in Olympus Hunt (its scale: 2), so it's drawn a size up on its card too.
 const CARDS = [
   { id: 'bandit',    name: 'Bandit',          r: 'C', kind: 'Monster',  bg: 'road',       txt: 'Works the Delphi Road. Takes your coin, then your cloak.' },
   { id: 'crab',      name: 'Crab',            r: 'C', kind: 'Monster',  bg: 'shore',      txt: 'Every shore has one. The Bay of Crabs has thousands.' },
@@ -33,9 +32,9 @@ const CARDS = [
   { id: 'shade',     name: 'Shade',           r: 'U', kind: 'Monster',  bg: 'underworld', txt: 'A soul who never paid the ferryman.' },
   { id: 'cyclops',   name: 'Cyclops',         r: 'U', kind: 'Monster',  bg: 'forge',      txt: 'Forged the thunderbolts of Zeus. Has one eye on you.' },
   { id: 'automaton', name: 'Automaton',       r: 'U', kind: 'Monster',  bg: 'forge',      txt: 'Built in the workshop of Hephaestus. It does not tire.' },
-  { id: 'cerberus',  name: 'Cerberus',        r: 'R', kind: 'Monster',  bg: 'underworld', big: true, txt: 'Three heads, one rule: nobody leaves.' },
+  { id: 'cerberus',  name: 'Cerberus',        r: 'R', kind: 'Monster',  bg: 'underworld', txt: 'Three heads, one rule: nobody leaves.' },
   { id: 'argus',     name: 'Argus',           r: 'R', kind: 'Monster',  bg: 'garden',     txt: 'A hundred eyes, and never all of them asleep.' },
-  { id: 'talos',     name: 'Talos',           r: 'R', kind: 'Monster',  bg: 'shore',      big: true,      txt: 'The bronze giant who walks the shores of Crete.' },
+  { id: 'talos',     name: 'Talos',           r: 'R', kind: 'Monster',  bg: 'shore',      txt: 'The bronze giant who walks the shores of Crete.' },
   { id: 'fury',      name: 'Fury',            r: 'R', kind: 'Monster',  bg: 'night',      txt: 'Avenger of broken oaths. She remembers yours.' },
   { id: 'hippocamp', name: 'Hippocamp',       r: 'R', kind: 'Monster',  bg: 'shore',      txt: 'Half horse, half fish. Pulls the chariot of Poseidon.' },
   { id: 'athena',    name: 'Athena',          r: 'E', kind: 'Olympian', bg: 'temple',     title: 'Goddess of Wisdom and War', txt: 'She wins the war before it starts.' },
@@ -88,7 +87,7 @@ function rollPack(rnd = Math.random, force) {
 }
 
 /* ---- the library, kept in this browser ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null }; }
 function loadSave() {
   try { const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); if (s && s.v === 1 && s.own) return Object.assign(blankSave(), s); } catch (e) {}
   return blankSave();
