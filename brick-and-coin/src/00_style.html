@@ -349,6 +349,13 @@ canvas.st-chart.smooth{image-rendering:auto}
 #cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #cardsLayer[hidden]{display:none}
 #cardsLayer iframe{display:block;width:100%;height:100%;border:0}
+/* Trading Cards are always upright on a phone: held sideways, the page is drawn turned a quarter, so it reads right side up
+   with the phone held upright, whatever the phone's rotation settings (12 Dec 2026, Connor). Inside, the page sees an upright screen. */
+@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
+  #cardsLayer{padding:0}
+  #cardsLayer iframe{position:absolute;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform:translateY(100vh) translateY(0) rotate(-90deg);transform-origin:0 0}
+}
+@supports (height:100dvh){@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){#cardsLayer iframe{transform:translateY(100dvh) rotate(-90deg)}}}
 #toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:30;pointer-events:none}
 .toast{background:var(--glaze-2);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);border-radius:var(--rad);padding:8px 14px;font-size:14px;animation:tin .2s ease-out}
 .toast.good{box-shadow:0 0 0 2px #000,0 0 0 4px var(--olive)}
