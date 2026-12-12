@@ -24,7 +24,8 @@ async function call(method, p, body, token) {
 const name = p => p + Math.random().toString(36).slice(2, 8);
 async function account(p) { const r = await call('POST', '/api/register', { name: name(p), password: 'secret1' }); if (!r.d.token) throw new Error('register failed: ' + JSON.stringify(r)); return r.d.token; }
 // a save the game could make: Normal Rank, some hunts cleared, enough play time for them
-const save = (o = {}) => Object.assign({ v: 3, createdAt: 1765000000000, savedAt: Date.now(), playtime: 600, money: 1000, inv: {}, weapons: ['bronze_sword'], weapon: 'bronze_sword',
+const T0 = Date.now();                                          // a game started now (after the bank's RESET_AT)
+const save = (o = {}) => Object.assign({ v: 3, createdAt: T0, savedAt: Date.now(), playtime: 600, money: 1000, inv: {}, weapons: ['bronze_sword'], weapon: 'bronze_sword',
   pieces: ['traveler:head', 'traveler:chest', 'traveler:legs', 'traveler:feet'], equip: { head: 'traveler', chest: 'traveler', legs: 'traveler', feet: 'traveler' },
   shields: [], shield: null, potions: { health: 0, strength: 0, speed: 0 }, cleared: {}, rank: 0, refine: {}, endless: { best: 0, last: 0 } }, o);
 async function put(token, slot, s, base) { const r = await call('PUT', '/api/saves/' + slot, { save: s, cv: 2, base }, token); if (!r.d.ok) throw new Error('save refused: ' + JSON.stringify(r)); return r.d; }
@@ -90,6 +91,22 @@ async function step4(BC) {
   sqlLocal(`UPDATE card_wallet SET gems = 5 WHERE user = '${u1}'`);
   ok((await call('POST', '/api/cards/buy', { item: 'oh_potions' }, t1)).status === 402, 'not enough gems: refused');
 
+  console.log('Only progress made after the reset pays (12 Dec 2026)');
+  {
+    const o = await account('to'), old = 1765000000000;            // a game started long before Trading Cards
+    await call('GET', '/api/cards/me?game=oh', undefined, o);
+    let w = await put(o, 1, save({ createdAt: old, playtime: 3000, cleared: { road_bandits: 3, hermes_hunt: 1 } }), null);
+    ok(!(w.awards || []).length, 'a save from before: what it had done pays nothing');
+    w = await put(o, 1, save({ createdAt: old, playtime: 3200, cleared: { road_bandits: 4, hermes_hunt: 1 } }), w.at);
+    ok((w.awards || []).some(x => x.coins === 25 && /Bandits/.test(x.why)) && !(w.awards || []).some(x => /Hermes/.test(x.why)), 'clearing a hunt again pays it; one not done again doesn’t');
+    const who = await whoIs(o);
+    ok(sqlLocal(`UPDATE card_wallet SET created = 1, prog = '{"oh":{"god_hermes":1}}', coins = 900, packs = 1 WHERE user = '${who}'; INSERT OR IGNORE INTO card_ach (user, game, id, at, coins) VALUES ('${who}', 'oh', 'god_zeus', 1, 200);`) === 2, 'a wallet from before the reset, with coins paid for old progress');
+    const me2 = (await call('GET', '/api/cards/me?game=oh', undefined, o)).d;
+    ok(me2.coins === 200 && !me2.ach.some(a => a.done), 'the reset leaves only the welcome gift less the pack opened (200), and achievements can be earned again');
+    const me3 = (await call('GET', '/api/cards/me?game=oh', undefined, o)).d;
+    ok(me3.coins === 200, 'and it happens once');
+  }
+
   console.log('Trades');
   const t3 = await account('tc');
   await call('GET', '/api/cards/me?game=oh', undefined, t3);
@@ -107,7 +124,7 @@ async function step4(BC) {
   ok(!!pair, 'two spares of the same rarity to swap');
   const unfair = theirs.find(x => cardValue(x) >= 10) && mine.find(x => CARD[x].r === 'C');
   if (unfair) ok((await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: unfair }], get: [{ id: theirs.find(x => cardValue(x) >= 10) }] }, t1)).status === 400, 'a one-sided offer is refused');
-  const only = Object.keys(own).find(id => own[id][0] === 1);
+  const only = pair && Object.keys(own).find(id => own[id][0] === 1 && CARD[id].r === CARD[pair[1]].r);   // (same rarity: so it's refused as not a spare, not as unfair)
   if (only) ok((await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: only }], get: [{ id: pair[1] }] }, t1)).status === 409, 'a card you have only one of can’t be traded');
   ok((await call('POST', '/api/cards/trades/offer', { to: u1, give: [{ id: pair[0] }], get: [{ id: pair[1] }] }, t1)).status === 400, 'you can’t trade with yourself');
   const before1 = await ownOf(t1), before2 = await ownOf(t2);
@@ -261,7 +278,7 @@ async function step4(BC) {
     let r = await bc('GET', '/api/cards/peek', undefined, t);
     ok(r.status === 200 && r.d.gift === 300, 'Brick & Coin’s server passes card calls on: a welcome gift is waiting');
     // a company: a Lumber Camp at Lv 2, a Sawmill, Level 2, one order delivered
-    const co = o => JSON.stringify(Object.assign({ v: 4, company: 'Test Timber', start: 'wood', born: 1765000000000, level: 2, cash: 5000,
+    const co = o => JSON.stringify(Object.assign({ v: 4, company: 'Test Timber', start: 'wood', born: T0, level: 2, cash: 5000,
       lots: [{ b: 'wood', lv: 2 }, { b: 'planks', lv: 1 }, null, { b: 'hq', lv: 1 }], orders: { list: [], rep: 0, next: 0, done: 1, n: 1 },
       stats: { sales: 20000, built: 2 }, hold: {}, pubHold: {}, props: [], pub: null }, o));
     const body = (save, base) => ({ save, tab: 'testtab01', base, company: 'Test Timber', nw: 15000, level: 2, cos: 1 });

@@ -36,6 +36,7 @@ function achRender() {
   box.innerHTML = sw + `<div class="ach-head"><div><h2>${esc(GAME_INFO[game].name)}</h2><p><b>${done}</b> of ${ach.length} achievements · ${left.toLocaleString('en-US')} coins still to earn${away ? ' there' : ''}</p></div>`
     + (away ? `<a class="btn main" href="${GAME_INFO[game].url}" target="_blank" rel="noopener">Play ${esc(GAME_INFO[game].name)}</a>` : '') + '</div>'
     + (away ? `<p class="away">${left.toLocaleString('en-US')} coins are waiting for you in ${esc(GAME_INFO[game].name)}, with the same account. Its coins land here too.</p>` : '')
+    + `<p class="away">Achievements pay for what you do from now on. Anything you did before Trading Cards has to be done again: beat the god again, deliver the orders again.</p>`
     + sec('Today’s bounties', `New ones in <span data-reset="${Date.now() + (daily.reset || 0)}">${fmtIn(daily.reset || 0)}</span>${daily.reroll && !away ? ' · you can swap one today' : ''}`,
       daily.list.map(b => achRow(b, !away && daily.reroll && !b.done && b.p < b.t)).join(''))
     + sec('This week', `Resets in <span data-reset="${Date.now() + (weekly.reset || 0)}">${fmtIn(weekly.reset || 0)}</span>`, weekly.list.map(b => achRow(b)).join(''))

@@ -8,6 +8,11 @@
 import { SETS, CARD, PACK_PRICE, PITY, rollPack, SELL, FOIL_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, tradeValue, tradeFair } from './cards_data.js';
 
 const WELCOME = 300;                 // coins, the first time a logged-in player opens Trading Cards
+// 12 Dec 2026 (Connor): achievements pay only for progress made from now on. A game started before RESET_AT (an Olympus
+// Hunt save's createdAt, a Brick & Coin company's born) counts from where it was when the bank first sees it after this; one
+// started later counts from zero. Wallets from before it were reset once (resetWallet): the coins paid for earlier progress
+// went, leaving only the welcome gift (less the packs already opened); cards and gems stayed.
+const RESET_AT = Date.UTC(2026, 11, 12, 23, 0);
 const BOUNTY_COINS = 30, WEEKLY_COINS = 200, DAILY_N = 3;
 const OPEN_GAP = 250;                // ms between two packs, at least (a light rate limit)
 const HUNT_SECS = 60;                // a hunt counts toward a bounty only with this much new play time per hunt
@@ -68,19 +73,22 @@ const arr = v => Array.isArray(v) ? v : [];
 const n0 = v => typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 const won = (s, id) => n0(obj(s.cleared)[id]) > 0 ? 1 : 0;
 const wonAnyRank = (s, id) => Math.max(...RANK_PRE.map(p => won(s, p + id)));
+const cnt = (s, id) => Math.floor(n0(obj(s.cleared)[id]));          // times a hunt has been cleared
 const rankOfId = id => id.startsWith('gr_') ? 2 : id.startsWith('hr_') ? 1 : 0;
 
 // One achievement: id, what to do, coins, story or mastery, and m(save): how far a save has got (paid once it reaches t).
+// count: m counts things done (hunts cleared, orders delivered), so a save from before the reset (RESET_AT) has to do them
+// again; any other achievement is a milestone, which a save that had reached it before the reset no longer pays for.
 const OH_ACH = [
-  { id: 'road_bandits', name: 'Clear “Bandits on the Road”', coins: 25, kind: 'story', t: 1, m: s => won(s, 'road_bandits') },
-  ...OH_GODS.map(([g, coins]) => ({ id: 'god_' + g, name: 'Beat ' + cap(g), coins, kind: 'story', t: 1, m: s => won(s, g + '_hunt') })),
-  ...OH_SIDE.map(g => ({ id: 'side_' + g, name: 'Beat ' + cap(g), coins: 75, kind: 'story', t: 1, m: s => won(s, g + '_hunt') })),
+  { id: 'road_bandits', name: 'Clear “Bandits on the Road”', coins: 25, kind: 'story', t: 1, count: true, m: s => cnt(s, 'road_bandits') },
+  ...OH_GODS.map(([g, coins]) => ({ id: 'god_' + g, name: 'Beat ' + cap(g), coins, kind: 'story', t: 1, count: true, m: s => cnt(s, g + '_hunt') })),
+  ...OH_SIDE.map(g => ({ id: 'side_' + g, name: 'Beat ' + cap(g), coins: 75, kind: 'story', t: 1, count: true, m: s => cnt(s, g + '_hunt') })),
   { id: 'rank_high', name: 'Reach High Rank', coins: 200, kind: 'story', t: 1, m: s => n0(s.rank) >= 1 ? 1 : 0 },
   { id: 'rank_god', name: 'Reach God Rank', coins: 300, kind: 'story', t: 1, m: s => n0(s.rank) >= 2 ? 1 : 0 },
-  ...OH_TITANS.map(t => ({ id: 'titan_' + t, name: 'Beat the Titan ' + cap(t), coins: 100, kind: 'story', t: 1, m: s => wonAnyRank(s, t + '_hunt') })),
-  { id: 'typhon', name: 'Slay Typhon', coins: 500, kind: 'story', t: 1, m: s => won(s, TYPHON) },
-  ...OH_NORSE.map(g => ({ id: 'norse_' + g, name: 'Beat ' + cap(g) + ' in the North', coins: 100, kind: 'story', t: 1, m: s => won(s, 'gr_' + g + '_hunt') })),
-  { id: 'fenrir', name: 'Slay Fenrir', coins: 400, kind: 'story', t: 1, m: s => won(s, FENRIR) },
+  ...OH_TITANS.map(t => ({ id: 'titan_' + t, name: 'Beat the Titan ' + cap(t), coins: 100, kind: 'story', t: 1, count: true, m: s => RANK_PRE.reduce((n, pre) => n + cnt(s, pre + t + '_hunt'), 0) })),
+  { id: 'typhon', name: 'Slay Typhon', coins: 500, kind: 'story', t: 1, count: true, m: s => cnt(s, TYPHON) },
+  ...OH_NORSE.map(g => ({ id: 'norse_' + g, name: 'Beat ' + cap(g) + ' in the North', coins: 100, kind: 'story', t: 1, count: true, m: s => cnt(s, 'gr_' + g + '_hunt') })),
+  { id: 'fenrir', name: 'Slay Fenrir', coins: 400, kind: 'story', t: 1, count: true, m: s => cnt(s, FENRIR) },
   ...[[10, 100], [20, 200], [30, 400]].map(([w, coins]) => ({ id: 'endless_' + w, name: `Reach wave ${w} in the Endless Hunt`, coins, kind: 'story', t: w,
     m: s => Math.floor(n0(obj(s.endless).best)) })),
   { id: 'armor_set', name: 'Forge a full armor set', coins: 75, kind: 'mastery', t: 4, m: s => {
@@ -146,9 +154,9 @@ const BC_ACH = [
   { id: 'factory', name: 'Build your first factory', coins: 25, kind: 'story', t: 1, m: s => n0(s.factory) ? 1 : 0 },
   ...[[2, 75], [3, 150], [4, 300], [5, 400], [6, 500], [7, 600], [8, 700], [9, 800], [10, 1000]].map(([n, coins]) =>
     ({ id: 'lv' + n, name: `Reach Level ${n}: ${BC_LEVELS[n]}`, coins, kind: 'story', t: 1, m: s => n0(s.level) >= n ? 1 : 0 })),
-  { id: 'order1', name: 'Deliver your first order', coins: 50, kind: 'mastery', t: 1, m: s => Math.min(1, Math.floor(n0(s.orders))) },
-  { id: 'order10', name: 'Deliver 10 orders', coins: 100, kind: 'mastery', t: 10, m: s => Math.min(10, Math.floor(n0(s.orders))) },
-  { id: 'order50', name: 'Deliver 50 orders', coins: 200, kind: 'mastery', t: 50, m: s => Math.min(50, Math.floor(n0(s.orders))) },
+  { id: 'order1', name: 'Deliver your first order', coins: 50, kind: 'mastery', t: 1, count: true, m: s => Math.floor(n0(s.orders)) },
+  { id: 'order10', name: 'Deliver 10 orders', coins: 100, kind: 'mastery', t: 10, count: true, m: s => Math.floor(n0(s.orders)) },
+  { id: 'order50', name: 'Deliver 50 orders', coins: 200, kind: 'mastery', t: 50, count: true, m: s => Math.floor(n0(s.orders)) },
   { id: 'public', name: 'Take a company public', coins: 200, kind: 'mastery', t: 1, m: s => n0(s.pub) ? 1 : 0 },
   { id: 'stock', name: 'Buy into a stock', coins: 25, kind: 'mastery', t: 1, m: s => n0(s.stock) ? 1 : 0 },
   { id: 'property', name: 'Buy your first property', coins: 50, kind: 'mastery', t: 1, m: s => n0(s.prop) ? 1 : 0 },
@@ -212,10 +220,27 @@ const guardTrue = (DB, sql, ...args) => DB.prepare(`INSERT INTO card_guard (ok) 
 const guardClear = DB => DB.prepare('DELETE FROM card_guard');
 
 async function ensureWallet(env, user, now) {
-  const w = await env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
-  if (w) return w;
-  await env.DB.prepare('INSERT OR IGNORE INTO card_wallet (user, created) VALUES (?, ?)').bind(user, now).run();
-  return env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
+  let w = await env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
+  if (!w) {
+    await env.DB.prepare('INSERT OR IGNORE INTO card_wallet (user, created) VALUES (?, ?)').bind(user, now).run();
+    w = await env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
+  }
+  return needsReset(w) ? resetWallet(env, user, w, now) : w;
+}
+const needsReset = w => w && w.created < RESET_AT && !parse(w.prog, {})._reset;
+// Once per wallet from before RESET_AT: only the welcome gift's coins stay (less 100 for each pack opened), achievement and
+// bounty payments are forgotten so they can be earned again, and the progress the bank kept starts over.
+async function resetWallet(env, user, w, now) {
+  const keep = Math.max(0, (w.welcomed ? WELCOME : 0) - w.packs * PACK_PRICE), DB = env.DB;
+  try {
+    await DB.batch([
+      DB.prepare('UPDATE card_wallet SET coins = ?, prog = ? WHERE user = ? AND prog = ?').bind(keep, JSON.stringify({ _reset: now }), user, w.prog), guardChanged(DB),
+      DB.prepare('DELETE FROM card_ach WHERE user = ?').bind(user),
+      DB.prepare('INSERT INTO card_ledger (user, at, coins, why) VALUES (?, ?, ?, ?)').bind(user, now, keep - w.coins, 'reset: achievements pay for new progress only'),
+      guardClear(DB),
+    ]);
+  } catch (e) {}                                                     // (another request reset it first)
+  return DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
 }
 
 // Today's bounties (and this week's) for a game, made the first time they're asked for. Picks are steady for the day.
@@ -250,6 +275,10 @@ async function payOut(env, user, game, rows, now) {
   return rows.filter(r => paid.has(r.id)).map(r => ({ coins: r.coins, why: r.why }));
 }
 
+// One game's run: an Olympus Hunt save (by when it was started) or a Brick & Coin company (name, start, born).
+const runOf = (game, s) => game === 'oh' ? 'o' + n0(s.createdAt) : 'c' + String(s.co || '').slice(0, 80);
+const runStart = (game, s) => game === 'oh' ? n0(s.createdAt) : n0(Number(String(s.co || '').split('|')[2]));
+
 /* ---------- awards from a stored save ---------- */
 // Called by the saves PUT (src/index.js) once a save is stored. prev: the server's copy it replaced (null if none, or if the
 // player picked another device's copy). Returns [{coins, why}] for the game's toasts. Never throws past the caller's catch.
@@ -260,7 +289,15 @@ export async function cardsOnSave(env, user, game, save, prev, now = Date.now())
     const w = await ensureWallet(env, user, now), allProg = parse(w.prog, {}), old = obj(allProg[game]), fresh = G.prog(save);
     // progress only goes up: the best each achievement has reached in any save, plus what bounties need to know
     p = { ...old, ...fresh };
-    for (const a of G.ach) p[a.id] = Math.max(n0(old[a.id]), Math.min(a.t, n0(a.m(save))));
+    // where this game (save or company) stood when the bank first saw it, if it was started before RESET_AT (see there)
+    const base = { ...obj(old._base) }, run = runOf(game, save);
+    if (!(run in base)) base[run] = runStart(game, save) >= RESET_AT ? {} : Object.fromEntries(G.ach.map(a => [a.id, n0(a.m(save))]));
+    const runs = Object.keys(base); if (runs.length > 12) delete base[runs[0]];
+    p._base = base;
+    for (const a of G.ach) {
+      const mv = n0(a.m(save)), b0 = n0(base[run] && base[run][a.id]), got = a.count ? mv - b0 : b0 >= a.t ? 0 : mv;
+      p[a.id] = Math.max(n0(old[a.id]), Math.min(a.t, Math.max(0, got)));
+    }
     for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number') p[k] = Math.max(n0(old[k]), n0(fresh[k]));
     x = G.delta(prev, save, old);
     allProg[game] = p;
@@ -344,8 +381,9 @@ async function body(req) { try { return await req.json(); } catch { return {}; }
 
 // Cheap, for the game's title screen: coins, and whether the Trading Cards button gets its dot.
 async function peek(env, user, game, now) {
-  const w = await env.DB.prepare('SELECT coins, gems, welcomed, seen FROM card_wallet WHERE user = ?').bind(user).first();
+  let w = await env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
   if (!w) return { coins: 0, gems: 0, dot: true, gift: WELCOME, trades: 0 };
+  if (needsReset(w)) w = await resetWallet(env, user, w, now);
   const [fresh, tr] = await Promise.all([env.DB.prepare('SELECT COUNT(*) AS n FROM card_ach WHERE user = ? AND game = ? AND at > ?').bind(user, game, w.seen).first(),
     env.DB.prepare("SELECT COUNT(*) AS n FROM card_trade WHERE other = ? AND status = 'open' AND at > ?").bind(user, now - TRADE.days * DAY).first()]);
   const trades = tr ? tr.n : 0;
