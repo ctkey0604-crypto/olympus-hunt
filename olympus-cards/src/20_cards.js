@@ -8,6 +8,7 @@ const PW = 100, PH = 150, TY = 15;    // the pack, and the line it tears along
 const PAD_X = 30, PAD_T = 60;         // room around the pack in its canvas, for the strip to peel up into
 const INK = '#140d0b', PANEL = '#1d1411';
 const ART = { x: 7, y: 18, w: 76, h: 54 };   // the art window on a card (the holo layer in 00_style.html is clipped to it)
+const MYTH_PT = 82;                          // on a full-art Mythic, where the solid panel for the words starts
 const FD = '"Jersey 10","Pixelify Sans",monospace', FU = '"Inspirapixel Digits","Pixelify Sans",monospace';
 
 function rng(seed) {
@@ -147,9 +148,13 @@ const SCENES = {
 };
 
 function sprCanvas(id) { const f = SPR[id]; return f ? f[0].n : null; }
-function drawSprite(x, id, cx, gy, maxW, maxH, float) {
+// How many art pixels each sprite pixel takes. Fixed steps, never fitted to the window, so creatures keep the sizes they
+// have in Olympus Hunt: a Crab is small next to a Cyclops. In the art window everything is 2x, and the giants (big: true,
+// drawn 2x in the game) are 3x. On a full-art Mythic, a god is 3x and a Titan (already a giant sprite) is 2x.
+function sprScale(c, full) { return full ? (c.kind === 'Titan' ? 2 : 3) : (c.big ? 3 : 2); }
+// Draws sprite id at k art pixels a pixel, its feet on the ground line gy (or its middle on gy if it flies).
+function drawSprite(x, id, cx, gy, k, float) {
   const s = sprCanvas(id); if (!s) return;
-  const k = Math.max(1, Math.floor(Math.min(maxW / s.width, maxH / s.height)));
   const w = s.width * k, h = s.height * k, X = Math.round(cx - w / 2), Y = float ? Math.round(gy - h / 2) : gy - h + 1;
   if (!float) { x.fillStyle = '#00000059'; const sw = Math.round(w * .42); for (let dy = 0; dy < 3; dy++) { const ww = Math.round(sw * Math.sqrt(1 - ((dy - 1) / 1.6) ** 2)); x.fillRect(Math.round(cx) - ww, gy + dy - 1, ww * 2, 1); } }
   x.imageSmoothingEnabled = false; x.drawImage(s, X, Y, w, h);
@@ -188,23 +193,28 @@ function wrap(x, s, font, w) {
 }
 
 /* ---- the front of a card ---- */
-const FRONTS = {};
+const FRONTS = {}, TEXT_FITS = {};
 function cardFront(id, foil) {
   const key = id + (foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
   const c = CARD[id], m = RAR[c.r], full = c.r === 'M', [cv, x] = pen(CW, CH), seed = rng(hash(id));
   frame(x, c.r);
-  if (full) {                 // Mythics are full art: the scene fills the card and the words sit on it
-    x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
-    SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, 96, seed);
-    drawSprite(x, c.spr, CW / 2, 96, 78, 78);
+  if (full) {                 // Mythics are full art: the scene fills the card above a solid panel for the words
+    // The figure stands on the panel's gilded edge with its head clear of the name. One too tall for that (a Titan)
+    // stands lower, its feet hidden behind the panel, so it towers over the card.
+    const h = (sprCanvas(c.spr) || { height: 0 }).height * sprScale(c, true), gy = Math.max(MYTH_PT - 2, 17 + h);
+    x.save(); x.beginPath(); x.rect(6, 6, CW - 12, MYTH_PT - 6); x.clip();
+    SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, MYTH_PT - 2, seed);
+    drawSprite(x, c.spr, CW / 2, gy, sprScale(c, true));
     x.restore();
-    box(x, 6, 6, CW - 12, 12, '#140d0bb3'); box(x, 6, 82, CW - 12, CH - 88, '#140d0bc4');
+    box(x, 6, 6, CW - 12, 12, '#140d0bc4');
+    for (let i = 6; i < CW - 6; i++) box(x, i, MYTH_PT - 1, 1, 1, ICHOR[(i >> 2) % ICHOR.length]);
+    box(x, 6, MYTH_PT, CW - 12, CH - 6 - MYTH_PT, PANEL);
   } else {
     box(x, ART.x - 1, ART.y - 1, ART.w + 2, ART.h + 2, m.lo);
     x.save(); x.beginPath(); x.rect(ART.x, ART.y, ART.w, ART.h); x.clip();
-    const gy = ART.y + ART.h - 8, float = c.bg === 'sky';
+    const gy = ART.y + ART.h - 7, float = c.bg === 'sky';     // 48 rows down to the ground: room for the tallest, Talos (16 high at 3x)
     SCENES[c.bg](x, ART.x, ART.y, ART.w, ART.h, gy, seed);
-    drawSprite(x, c.spr, ART.x + ART.w / 2, float ? ART.y + ART.h / 2 : gy, ART.w - 8, ART.h - 12, float);
+    drawSprite(x, c.spr, ART.x + ART.w / 2, float ? ART.y + ART.h / 2 : gy, sprScale(c), float);
     box(x, ART.x, ART.y, ART.w, 1, '#00000040'); box(x, ART.x, ART.y, 1, ART.h, '#00000030');
     x.restore();
     box(x, ART.x - 1, ART.y - 1, ART.w + 2, 1, m.hi);
@@ -213,16 +223,17 @@ function cardFront(id, foil) {
   let ns = 11; x.font = `${ns}px ${FD}`; while (x.measureText(c.name).width > CW - 18 && ns > 8) x.font = `${--ns}px ${FD}`;
   text(x, c.name, 9, 15, `${ns}px ${FD}`, '#f0e4cc');
   // type line: monster, god or Titan
-  const ty = full ? 91 : 81;
+  const ty = full ? MYTH_PT + 7 : 81;
   text(x, c.kind, 9, ty, `500 6px ${FU}`, m.hi);
   // words: the title (gods and Titans), then the flavour text, at the largest size that fits
-  const top = full ? 95 : 85, room = (full ? 112 : 110) - top;
+  const top = full ? MYTH_PT + 9 : 85, room = (full ? 112 : 110) - top;
   let fs = 6, lines;
-  for (; fs >= 4.5; fs -= .5) {
+  for (; ; fs -= .5) {
     const f = `${fs}px ${FU}`, tl = c.title ? wrap(x, c.title, `500 ${f}`, CW - 18) : [], fl = wrap(x, c.txt, f, CW - 18);
     lines = [...tl.map(t => [t, `500 ${f}`, m.hi]), ...fl.map(t => [t, f, '#b9a78b'])];
-    if (lines.length * (fs + 1.5) <= room) break;
+    if (lines.length * (fs + 1.5) <= room || fs <= 4.5) break;
   }
+  TEXT_FITS[id] = lines.length * (fs + 1.5) <= room;      // test/check.js checks every card's words fit
   lines.forEach(([t, f, col], i) => text(x, t, 9, top + fs + i * (fs + 1.5), f, col, null));
   // foot: series, rarity in words, number
   const fy = CH - 9;
@@ -266,7 +277,7 @@ function cardMissing(id) {
   for (let i = 4; i < CW - 4; i += 4) { box(x, i, 2, 2, 1, '#3e2c24'); box(x, i, CH - 3, 2, 1, '#3e2c24'); }
   for (let j = 4; j < CH - 4; j += 4) { box(x, 2, j, 1, 2, '#3e2c24'); box(x, CW - 3, j, 1, 2, '#3e2c24'); }
   const s = sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
-  if (sh) { const k = Math.max(1, Math.floor(Math.min(64 / sh.width, 52 / sh.height))); x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
+  if (sh) { const k = Math.min(sprScale(c), Math.floor(64 / sh.width), Math.floor(62 / sh.height)); x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }   // the size it is on its card
   text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
   text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
   return (MISS[id] = cv);
@@ -370,14 +381,4 @@ function drawRoom(cv, W, H) {
       box(x, cx - cw / 2 - 2, bot - 3, cw + 4, 3, '#2a1e19');
     }
   }
-}
-
-/* ---- sparkles for the full-art foil (a tiny tile, used as the .spark layer's background) ---- */
-function sparkTile() {
-  const c = mkCanvas(48, 48), x = c.getContext('2d'), r = rng(5);
-  for (let i = 0; i < 9; i++) {
-    const px = Math.floor(r() * 44) + 2, py = Math.floor(r() * 44) + 2, col = ['#ffffff', '#fff0b0', '#c8f0ff', '#ffd6e0'][i % 4];
-    box(x, px, py, 1, 1, col); if (i % 3 === 0) { box(x, px - 1, py, 3, 1, col); box(x, px, py - 1, 1, 3, col); }
-  }
-  return c.toDataURL();
 }

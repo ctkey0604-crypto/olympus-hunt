@@ -3,7 +3,8 @@
 //   node olympus-cards/test/check.js            (after python3 olympus-cards/build.py)
 // Checks: the pack appears; dragging across its top tears it; five cards come out and turn over one tap at a time;
 // the summary, library and close-up open; a forced Mythic (#mythic) gets its full reveal; a phone held upright works;
-// no errors in the console. Exits 1 on any failure.
+// every creature is drawn at its fixed size and fits its card; every card's words fit; the library shows the pack odds
+// and nothing else under the cards; no glitter layer on the cards; no errors in the console. Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 
@@ -63,6 +64,22 @@ async function tapThrough(page, shots, prefix) {
     return c.toDataURL();
   });
   fs.writeFileSync(path.join(OUT, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'));
+  // creatures keep their sizes from Olympus Hunt: 2x on a card, 3x for the game's giants, and each fits its window
+  const sizes = await page.evaluate(() => {
+    const { CARDS, art } = window.__cards, bad = [];
+    for (const c of CARDS) {
+      const s = art.sprCanvas(c.spr), full = c.r === 'M', k = art.sprScale(c, full);
+      if (!s) { bad.push(c.id + ': no sprite'); continue; }
+      const want = full ? (c.kind === 'Titan' ? 2 : 3) : (c.big ? 3 : 2);
+      if (k !== want) bad.push(`${c.id}: drawn ${k}x, should be ${want}x`);
+      const roomW = full ? 78 : art.ART.w, roomH = full ? 120 - 18 : art.ART.h - 6;
+      if (s.width * k > roomW || s.height * k > roomH) bad.push(`${c.id}: ${s.width * k}x${s.height * k} doesn't fit ${roomW}x${roomH}`);
+    }
+    return bad;
+  });
+  ok(sizes.length === 0, 'every creature is drawn at its fixed size and fits its card' + (sizes.length ? ': ' + sizes.join('; ') : ''));
+  const loose = await page.evaluate(() => window.__cards.CARDS.filter(c => !window.__cards.art.TEXT_FITS[c.id]).map(c => c.id));
+  ok(loose.length === 0, "every card's words fit in its text box" + (loose.length ? ': ' + loose.join(', ') : ''));
   await tear(page);
   await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
   ok(true, 'dragging across the top tears the pack');
@@ -77,6 +94,8 @@ async function tapThrough(page, shots, prefix) {
   await page.click('#bLibrary2'); await wait(500);
   await page.screenshot({ path: path.join(OUT, 'd5-library.png'), fullPage: false });
   ok(await page.evaluate(() => document.querySelectorAll('#grid .slot').length === 25), 'the library has 25 slots');
+  ok(await page.evaluate(() => document.querySelectorAll('#odds > div').length === 6 && !document.getElementById('bReset') && !document.getElementById('bStats')),
+    'under the cards the library shows the pack odds, with no pack count or erase button');
   await page.click('#grid .slot:not(.miss)'); await wait(700);
   await page.mouse.move(800, 300); await wait(400);
   await page.screenshot({ path: path.join(OUT, 'd6-closeup.png') });
@@ -98,6 +117,7 @@ async function tapThrough(page, shots, prefix) {
   await wait(900); await page.screenshot({ path: path.join(OUT, 'm1-tell.png') });
   await page.waitForFunction(() => window.__cards.G.idx === 5 && window.__cards.G.shown && !window.__cards.G.busy, null, { timeout: 6000 });
   await wait(250); await page.screenshot({ path: path.join(OUT, 'm2-mythic.png') });
+  ok(await page.evaluate(() => !document.querySelector('.spark') && !!document.querySelector('.card .holo') && !!document.querySelector('.card .glare')), 'the cards have holo foil and glare but no glitter layer');
   await page.mouse.move(760, 260); await wait(500); await page.screenshot({ path: path.join(OUT, 'm3-mythic-tilt.png') });
   await page.context().close();
 
