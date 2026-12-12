@@ -245,6 +245,20 @@ function toggleFullscreen() {
     if (p && p.then) p.then(lock, fail); else lock();
   } catch (e) { fail(); }
 }
+// v0.52: held upright, the game turns itself sideways: full screen, locked to landscape (Android does it even with
+// auto-rotate off). Where a phone won't allow it (iPhone, some in-app browsers), the rotate screen says what to switch on.
+function turnSideways() {
+  const d = document, el = d.documentElement, why = document.querySelector('#rotate .rot-why');
+  const say = () => { why.hidden = false; why.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    ? 'iPhone can’t turn it for you: swipe down for Control Center, switch off Portrait Orientation Lock, then turn your phone.'
+    : 'Couldn’t turn it from here. Switch on Auto-rotate in your phone’s quick settings, then turn your phone.'; };
+  try {
+    const req = el.requestFullscreen || el.webkitRequestFullscreen, full = d.fullscreenElement || d.webkitFullscreenElement;
+    const go = full || !req ? Promise.resolve() : req.call(el, { navigationUI: 'hide' });
+    Promise.resolve(go).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : Promise.reject()).catch(say);
+  } catch (e) { say(); }
+}
+document.getElementById('rotate').addEventListener('click', e => { if (!e.target.closest('[data-act]')) turnSideways(); });   // a tap anywhere on it
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
 
 // actions with their own sound (played once they succeed); every other button just clicks
@@ -351,6 +365,7 @@ function act(el) {
     case 'cards': cardsOpen(); return;                     // v0.52: Trading Cards
     case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
+    case 'turn': turnSideways(); return;   // v0.52
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;
     case 'market': openModal('market'); return;
     case 'stocks': openInvest(); return;

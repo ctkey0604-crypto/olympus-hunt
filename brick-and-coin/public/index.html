@@ -452,7 +452,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .bcard .info .chip{color:#160e0b;font-size:11px;vertical-align:2px}
 
 /* ---------------- rotate screen: this is a landscape game ---------------- */
-#rotate{display:none;position:fixed;inset:0;z-index:60;background:var(--glaze);flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
+#rotate{display:none;position:fixed;inset:0;z-index:9500;background:var(--glaze);flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;padding:24px}
 #rotate .ph{width:54px;height:92px;border-radius:9px;box-shadow:0 0 0 3px #000,inset 0 0 0 4px var(--bone-dim);position:relative;animation:turn 2.4s ease-in-out infinite}
 #rotate .ph::after{content:"";position:absolute;left:50%;bottom:7px;width:10px;height:3px;margin-left:-5px;background:var(--bone-dim);border-radius:2px}
 #rotate b{font:400 40px/.9 var(--font-display);color:var(--gold)}
@@ -788,7 +788,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
     <div id="mBody"></div>
   </div>
 </div>
-<div id="rotate" role="alert"><div class="ph" aria-hidden="true"></div><b>Turn your phone sideways</b><p>Brick &amp; Coin plays in landscape. Rotate your phone to keep going.</p><button class="btn ghost small" type="button" data-act="full">Full screen</button></div>
+<div id="rotate" role="alert"><div class="ph" aria-hidden="true"></div><b>Turn your phone sideways</b><p>Brick &amp; Coin plays in landscape. Rotate your phone to keep going.</p><button class="btn gold" type="button" data-act="turn">Turn sideways</button><p class="rot-why" hidden></p></div>
 <div id="start" class="start"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="cardsLayer" hidden></div>
@@ -8439,6 +8439,20 @@ function toggleFullscreen() {
     if (p && p.then) p.then(lock, fail); else lock();
   } catch (e) { fail(); }
 }
+// v0.52: held upright, the game turns itself sideways: full screen, locked to landscape (Android does it even with
+// auto-rotate off). Where a phone won't allow it (iPhone, some in-app browsers), the rotate screen says what to switch on.
+function turnSideways() {
+  const d = document, el = d.documentElement, why = document.querySelector('#rotate .rot-why');
+  const say = () => { why.hidden = false; why.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    ? 'iPhone can’t turn it for you: swipe down for Control Center, switch off Portrait Orientation Lock, then turn your phone.'
+    : 'Couldn’t turn it from here. Switch on Auto-rotate in your phone’s quick settings, then turn your phone.'; };
+  try {
+    const req = el.requestFullscreen || el.webkitRequestFullscreen, full = d.fullscreenElement || d.webkitFullscreenElement;
+    const go = full || !req ? Promise.resolve() : req.call(el, { navigationUI: 'hide' });
+    Promise.resolve(go).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : Promise.reject()).catch(say);
+  } catch (e) { say(); }
+}
+document.getElementById('rotate').addEventListener('click', e => { if (!e.target.closest('[data-act]')) turnSideways(); });   // a tap anywhere on it
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
 
 // actions with their own sound (played once they succeed); every other button just clicks
@@ -8545,6 +8559,7 @@ function act(el) {
     case 'cards': cardsOpen(); return;                     // v0.52: Trading Cards
     case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
+    case 'turn': turnSideways(); return;   // v0.52
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;
     case 'market': openModal('market'); return;
     case 'stocks': openInvest(); return;
