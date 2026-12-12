@@ -176,11 +176,6 @@ function frame(x, r) {
     for (const [i, j] of [[3, 3], [CW - 6, 3], [3, CH - 6], [CW - 6, CH - 6]]) { box(x, i + 1, j, 1, 3, m.hi); box(x, i, j + 1, 3, 1, m.hi); box(x, i + 1, j + 1, 1, 1, m.lo); }
   }
 }
-function pips(x, r, X, Y) {
-  const m = RAR[r];
-  for (let i = 0; i <= m.rank; i++) { const px = X + i * 5; box(x, px + 1, Y, 1, 1, m.hi); box(x, px, Y + 1, 3, 1, m.base); box(x, px + 1, Y + 2, 1, 1, m.lo); }
-  return (m.rank + 1) * 5;
-}
 function text(x, s, X, Y, font, col, shadow = INK, align = 'left') {
   x.font = font; x.textAlign = align; x.textBaseline = 'alphabetic';
   if (shadow) { x.fillStyle = shadow; x.fillText(s, X + 1, Y + 1); }
@@ -191,7 +186,6 @@ function wrap(x, s, font, w) {
   for (const word of s.split(' ')) { const t = line ? line + ' ' + word : word; if (x.measureText(t).width > w && line) { out.push(line); line = word; } else line = t; }
   if (line) out.push(line); return out;
 }
-function boltIcon(x, X, Y, col) { box(x, X + 2, Y, 2, 1, col); box(x, X + 1, Y + 1, 2, 1, col); box(x, X, Y + 2, 4, 1, col); box(x, X + 2, Y + 3, 2, 1, col); box(x, X + 1, Y + 4, 2, 1, col); box(x, X + 1, Y + 5, 1, 1, col); }
 
 /* ---- the front of a card ---- */
 const FRONTS = {};
@@ -218,11 +212,9 @@ function cardFront(id, foil) {
   // name; a long one steps down a size to fit
   let ns = 11; x.font = `${ns}px ${FD}`; while (x.measureText(c.name).width > CW - 18 && ns > 8) x.font = `${--ns}px ${FD}`;
   text(x, c.name, 9, 15, `${ns}px ${FD}`, '#f0e4cc');
-  // type line: kind on the left, power on the right
+  // type line: monster, god or Titan
   const ty = full ? 91 : 81;
   text(x, c.kind, 9, ty, `500 6px ${FU}`, m.hi);
-  text(x, String(c.pw), CW - 9, ty + 1, `8px ${FD}`, '#ebc152', INK, 'right');
-  x.font = `8px ${FD}`; boltIcon(x, Math.round(CW - 9 - x.measureText(String(c.pw)).width - 6), ty - 6, '#ebc152');
   // words: the title (gods and Titans), then the flavour text, at the largest size that fits
   const top = full ? 95 : 85, room = (full ? 112 : 110) - top;
   let fs = 6, lines;
@@ -232,12 +224,11 @@ function cardFront(id, foil) {
     if (lines.length * (fs + 1.5) <= room) break;
   }
   lines.forEach(([t, f, col], i) => text(x, t, 9, top + fs + i * (fs + 1.5), f, col, null));
-  // foot: series, rarity pips, number
+  // foot: series, rarity in words, number
   const fy = CH - 9;
   text(x, 'Series I', 9, fy + 1, `5px ${FU}`, '#85735d', null);
-  pips(x, c.r, Math.round(CW / 2 - (m.rank + 1) * 2.5), fy - 4);
+  text(x, m.name, CW / 2, fy + 1, `500 5px ${FU}`, m.hi, null, 'center');
   text(x, `${String(c.no).padStart(2, '0')}/${CARDS.length}`, CW - 9, fy + 1, `5px ${FU}`, '#85735d', null, 'right');
-  if (foil) for (const [i, j, col] of [[CW - 30, fy - 4, '#ff9a8a'], [CW - 29, fy - 5, '#ffe08a'], [CW - 28, fy - 4, '#9af0b0'], [CW - 29, fy - 3, '#8ac8ff'], [CW - 29, fy - 4, '#ffffff']]) box(x, i, j, 1, 1, col);
   return (FRONTS[key] = cv);
 }
 
@@ -277,7 +268,7 @@ function cardMissing(id) {
   const s = sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
   if (sh) { const k = Math.max(1, Math.floor(Math.min(64 / sh.width, 52 / sh.height))); x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
   text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
-  pips(x, c.r, Math.round(CW / 2 - (RAR[c.r].rank + 1) * 2.5), 106);
+  text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
   return (MISS[id] = cv);
 }
 
