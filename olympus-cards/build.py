@@ -90,9 +90,9 @@ def page(title, extra_head, cfg):
 
 
 # 1. the standalone test page (also what the Claude artifact shows)
-SEARCH = ('Trading Cards for the pixel-art game Olympus Hunt: a test page with test coins. Tear open a foil pack with a tap, or drag '
-          'across its top to rip it yourself, flip five pixel-art cards of monsters and gods, and collect all 60 of Series I in your library. '
-          'Rarer cards glow before they turn over and have holographic foil that follows the pointer.')
+SEARCH = ('Trading Cards for the pixel-art games Olympus Hunt and Brick & Coin: a test page with test coins and gems. Tear open a foil pack '
+          'with a tap or drag across it to rip it, flip five pixel-art cards, and collect 120 monsters, gods, goods and tycoons in your library. '
+          'A shop sells spare cards for gems, buys power-ups and forges missing cards, and you can trade spares with a pretend player.')
 write(os.path.join(HERE, 'public', 'index.html'), page('Olympus Hunt Cards', f'<meta name="claude:search" content="{SEARCH}">\n', None))
 
 # 2. Olympus Hunt's Trading Cards, served by its site next to the game. It uses the game's sign-in (same site, same browser).
