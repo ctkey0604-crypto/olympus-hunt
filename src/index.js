@@ -3,6 +3,8 @@
 // Multiplayer rooms (bottom of this file): a Room Durable Object per room relays messages between the players' browsers
 // (the host's browser runs the hunt), and one Lobby object keeps the public room list.
 import { DurableObject } from 'cloudflare:workers';
+// Trading Cards (Dec 2026): the card bank for both games lives in its own file, with its own tables.
+import { CARD_TABLES, CARD_USER_TABLES, cardsRoute, cardsOnSave, cardsTotals } from './cards.js';
 
 const ITER = 100000;                 // Cloudflare's maximum for PBKDF2. Stored per user, so it can change later.
 const SESSION_DAYS = 60;
@@ -42,6 +44,7 @@ function ensureTables(env) {
         news INTEGER NOT NULL DEFAULT 0, token TEXT, token_exp INTEGER NOT NULL DEFAULT 0, sent_at INTEGER NOT NULL DEFAULT 0, updated INTEGER NOT NULL)`),
       env.DB.prepare(`CREATE INDEX IF NOT EXISTS emails_by_email ON emails (email)`),
       env.DB.prepare(`CREATE TABLE IF NOT EXISTS resets (token TEXT PRIMARY KEY, name TEXT NOT NULL, expires INTEGER NOT NULL)`),
+      ...CARD_TABLES.map(sql => env.DB.prepare(sql)),                 // Trading Cards: new tables only (src/cards.js)
     ]).catch(e => { tablesReady = null; throw e; });
   }
   return tablesReady;
@@ -69,13 +72,14 @@ async function route(req, env, url) {
   const user = await authed(req, env);
   if (!user) return json({ error: 'You are signed out. Sign in again.' }, 401);
   if (path === '/api/me' && method === 'GET') return json({ name: user.display });
+  if (path.startsWith('/api/cards/')) return cardsRoute(req, env, url, user);          // Trading Cards (src/cards.js)
   if (path === '/api/account' && method === 'GET') {   // the account page: this account's email, if any
     const e = await env.DB.prepare('SELECT email, verified, news FROM emails WHERE name = ?').bind(user.name).first();
     return json({ name: user.display, email: e ? e.email : '', verified: !!(e && e.verified), news: !!(e && e.news), mail: !!env.RESEND_KEY || env.MAIL_TEST === '1' });
   }
   if (path === '/api/account/email' && method === 'POST') return setEmail(req, env, user);
   // The owner's dashboard. It reads game progress, and runs the community suggestions. To any other account these addresses don't exist.
-  if (path === '/api/owner/players' && method === 'GET') { if (user.name !== OWNER) return json({ error: 'Not found.' }, 404); let activity = []; try { activity = await lobbyStub(env).activity(); } catch {} return json({ ...(await ownerReport(env)), activity }); }
+  if (path === '/api/owner/players' && method === 'GET') { if (user.name !== OWNER) return json({ error: 'Not found.' }, 404); let activity = [], cards = null; try { activity = await lobbyStub(env).activity(); } catch {} try { cards = await cardsTotals(env); } catch {} return json({ ...(await ownerReport(env)), activity, cards }); }
   if (path === '/api/owner/delete' && method === 'POST') {          // the owner deletes an account: its sign-in, sessions and saves, and its marks on the boards
     if (user.name !== OWNER) return json({ error: 'Not found.' }, 404);
     const key = String((await readJson(req)).name || '').toLowerCase();
@@ -84,7 +88,8 @@ async function route(req, env, url) {
     const u = await env.DB.prepare('SELECT display FROM users WHERE name = ?').bind(key).first();
     if (!u) return json({ error: 'No account by that name.' }, 400);
     await env.DB.batch([env.DB.prepare('DELETE FROM saves WHERE name = ?').bind(key), env.DB.prepare('DELETE FROM save_history WHERE name = ?').bind(key),
-      env.DB.prepare('DELETE FROM sessions WHERE name = ?').bind(key), env.DB.prepare('DELETE FROM users WHERE name = ?').bind(key)]);
+      env.DB.prepare('DELETE FROM sessions WHERE name = ?').bind(key), env.DB.prepare('DELETE FROM users WHERE name = ?').bind(key),
+      ...CARD_USER_TABLES.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(key))]);   // and its Trading Cards
     try { await lobbyStub(env).forget(key); } catch {}
     return json({ ok: true, name: u.display });
   }
@@ -169,7 +174,10 @@ async function route(req, env, url) {
       if (cv && !kept) return json({ error: 'This save was played on another device since this tab loaded it.', conflict: true }, 409);
       if (kept && keep) try { await keepHistory(env, user.name, slot, old.data, old.saved_at, keep, now); } catch {}   // history never costs anyone a save
       if (kept) { const sc = scoreOf(save); if (sc.time || sc.wave) try { await lobbyStub(env).scoreReport(user.name, user.display, sc); } catch {} }   // the boards never cost anyone a save
-      return json({ ok: true, kept, at: kept ? now : null });
+      // Trading Cards: achievements and bounty progress, from this save against the copy it replaced. Never costs anyone a save.
+      let awards = [];
+      if (kept) try { awards = await cardsOnSave(env, user.name, 'oh', save, replace ? null : prev, now); } catch {}
+      return json({ ok: true, kept, at: kept ? now : null, awards });
     }
     if (method === 'DELETE') {
       await env.DB.prepare('DELETE FROM saves WHERE name = ? AND slot = ?').bind(user.name, slot).run();

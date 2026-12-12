@@ -15,16 +15,18 @@ function packInit() {
   MO.hooks.add(packTick);
 }
 
-function packNew(pull) {
-  const best = CARD[pull[pull.length - 1].id].r;
-  PK.st = { t: 0, dir: 0, jag: jagLine(Math.random() * 1e9), gone: false, glow: RAR[best].glow, gi: 0, peel: 0, sheen: 0, best };
-  PK.drag = null; PK.auto = null; PK.gi = 0; PK.glint = -1; PK.glintT = 1.4;
+// A new pack drops in. What's inside isn't known until it's bought (the server rolls it): packArm() says.
+function packNew() {
+  PK.st = { t: 0, dir: 0, jag: jagLine(Math.random() * 1e9), gone: false, glow: '#f0e4cc', gi: 0, peel: 0, sheen: 0, best: null };
+  PK.drag = null; PK.auto = null; PK.tapped = false; PK.gi = 0; PK.glint = -1; PK.glintT = 1.4;
   PK.el.style.display = ''; PK.el.style.pointerEvents = '';
   PK.body.jump({ x: 0, y: L.packY - L.H * .9, r: -10, s: 1, o: 1, rx: 0, ry: 0 }).to({ y: L.packY, r: 0 }, 'wobble');
   PK.sh.jump({ x: 0, y: L.packY + L.ph * .52, s: .3, o: 0 }).to({ s: 1, o: 1 }, 'soft');
   setTimeout(() => { SFX.drop(); shake(3); }, 170);
   drawPack(PK.cv, PK.st);
 }
+
+function packArm(pull) { const best = CARD[pull[pull.length - 1].id].r; PK.st.best = best; PK.st.glow = RAR[best].glow; }
 
 // a screen point in the pack's art pixels
 function packLocal(e) {
@@ -38,9 +40,11 @@ function packHit(e) {
 
 // A press anywhere on the pack: drag sideways to tear it yourself, or just click/tap to have it tear open.
 // (Dragging across a thin edge is hard on a trackpad, so a click is enough.)
+// Before it's bought, a press buys it first (G.buy): the drag starts once the server has said yes, or a tap tears it then.
 function packDown(e) {
   const s = PK.st, p = packHit(e); if (!p || s.gone || PK.auto) return false;
-  PK.drag = { id: e.pointerId, lx: p.x, last: performance.now(), x0: e.clientX, y0: e.clientY };
+  PK.drag = { id: e.pointerId, lx: p.x, last: performance.now(), x0: e.clientX, y0: e.clientY, wait: !G.pull };
+  if (!G.pull) G.buy().then(ok => { const d = PK.drag; if (!ok) { PK.drag = null; PK.tapped = false; return; } if (d && d.wait) { d.wait = false; if (G.ptr) d.lx = packLocal({ clientX: G.ptr.x, clientY: G.ptr.y }).x; } else if (d === null && PK.tapped) { PK.tapped = false; autoTear(.55); } });
   return true;
 }
 function packMove(e) {
@@ -52,7 +56,7 @@ function packMove(e) {
     PK.body.to({ ry: near ? nx * 16 : 0, rx: near ? -ny * 12 : 0 }, 'soft');
     return;
   }
-  if (e.pointerId !== PK.drag.id) return;
+  if (e.pointerId !== PK.drag.id || PK.drag.wait) return;
   const p = packLocal(e), dx = p.x - PK.drag.lx, tnow = performance.now(), dtm = Math.max(1, tnow - PK.drag.last);
   if (!s.dir) { if (Math.abs(dx) < 2) return; s.dir = Math.sign(dx); PK.gi = 0; G.setMode('tearing'); }
   PK.drag.lx = p.x; PK.drag.last = tnow;
@@ -62,6 +66,7 @@ function packMove(e) {
 function packUp(e) {
   const d = PK.drag; if (!d || e.pointerId !== d.id) return; PK.drag = null;
   const s = PK.st; if (s.gone) return;
+  if (d.wait) { PK.tapped = true; return; }                // still buying: it tears open as soon as the server says yes
   if (Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 14) { autoTear(s.t ? .3 : .55); return; }   // a click or tap opens it
   if (s.t > PW * .45) autoTear(.14);                      // well along: finish it
   else if (!s.t) { s.dir = 0; G.setMode('pack'); }
@@ -78,7 +83,8 @@ function tearBy(adv, speed) {
   if (s.t >= PW) tearDone();
 }
 function autoTear(dur) {
-  const s = PK.st; if (s.gone) return;
+  const s = PK.st; if (s.gone || PK.auto) return;
+  if (!G.pull) { G.buy().then(ok => { if (ok) autoTear(dur); }); return; }
   if (!s.dir) s.dir = 1;
   G.setMode('tearing'); PK.auto = { from: s.t, t: 0, dur };
 }

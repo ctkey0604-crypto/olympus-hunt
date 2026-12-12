@@ -148,8 +148,9 @@ const SCENES = {
 
 function sprCanvas(id) { const f = SPR[id]; return f ? f[0].n : null; }
 // Every creature is drawn at the same whole scale (SPR_K), so a Crab stays crab-sized next to a Cyclops, as in the game.
-// Tall ones stand up into the top of the art window. One that still wouldn't fit steps down a whole scale (none in
-// Series I does). Mythics are full art: they get FULL_K, their own fixed step.
+// The few the game draws twice as big (Cerberus, the Calydonian Boar: big in the card data) get one step more. Tall ones
+// stand up into the top of the art window; one that still wouldn't fit steps down a whole scale (Talos, big but tall).
+// Mythics are full art: they get FULL_K, their own fixed step.
 const SPR_K = 2, FULL_K = 3;
 const FULL = { gy: 82, panel: 84, top: 7 };   // a full-art card: where the figure stands, where the words start, how high it may reach
 function spriteScale(id, maxW, maxH, k) {
@@ -158,7 +159,7 @@ function spriteScale(id, maxW, maxH, k) {
   return k;
 }
 function artScale(c) {
-  return c.r === 'M' ? spriteScale(c.spr, CW - 12, FULL.gy - FULL.top + 1, FULL_K) : spriteScale(c.spr, ART.w - 4, ART.h - 9, SPR_K);
+  return c.r === 'M' ? spriteScale(c.spr, CW - 12, FULL.gy - FULL.top + 1, FULL_K) : spriteScale(c.spr, ART.w - 4, ART.h - 9, SPR_K + (c.big ? 1 : 0));
 }
 function drawSprite(x, id, cx, gy, k, float) {
   const s = sprCanvas(id); if (!s || !k) return;
@@ -239,9 +240,9 @@ function cardFront(id, foil) {
   lines.forEach(([t, f, col], i) => text(x, t, 9, top + fs + i * (fs + 1.5), f, col, null));
   // foot: series, rarity in words, number
   const fy = CH - 9;
-  text(x, 'Series I', 9, fy + 1, `5px ${FU}`, '#85735d', null);
+  text(x, SETS[c.set].short, 9, fy + 1, `5px ${FU}`, '#85735d', null);
   text(x, m.name, CW / 2, fy + 1, `500 5px ${FU}`, m.hi, null, 'center');
-  text(x, `${String(c.no).padStart(2, '0')}/${CARDS.length}`, CW - 9, fy + 1, `5px ${FU}`, '#85735d', null, 'right');
+  text(x, `${String(c.no).padStart(2, '0')}/${SETS[c.set].cards.length}`, CW - 9, fy + 1, `5px ${FU}`, '#85735d', null, 'right');
   return (FRONTS[key] = cv);
 }
 
@@ -303,7 +304,7 @@ function packImage() {
   for (const nx of [1, PW - 4]) { box(x, nx, TY - 1, 3, 1, INK); box(x, nx + 1, TY, 1, 1, INK); }   // notches
   meander(x, 6, 19, PW - 12, '#1a1210');
   text(x, 'OLYMPUS HUNT', PW / 2, 42, `15px ${FD}`, '#f0e4cc', INK, 'center');
-  text(x, 'Series I · Olympus', PW / 2, 51, `500 6px ${FU}`, '#1a1210', null, 'center');
+  text(x, SETS[SET].name, PW / 2, 51, `500 6px ${FU}`, '#1a1210', null, 'center');
   const cx = PW / 2, cy = 89, R0 = 32;
   disc(x, cx, cy, R0 + 2, '#5c4410'); disc(x, cx, cy, R0 + 1, '#ebc152'); disc(x, cx, cy, R0, '#1a1210');
   ring(x, cx, cy, R0 - 2, '#3a2416');

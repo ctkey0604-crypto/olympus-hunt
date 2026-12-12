@@ -187,7 +187,7 @@ function cardUp(e) {
 function showCap(k, title, sub, y) {
   const cap = document.getElementById('cap'), b = cap.querySelector('b'), s = cap.querySelector('span');
   if (k) {
-    const own = G.save.own[k.p.id], m = RAR[k.c.r];
+    const own = G.own[k.p.id], m = RAR[k.c.r];
     title = k.c.name;
     sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
     b.style.color = m.rank >= 2 ? m.glow : 'var(--bone)';

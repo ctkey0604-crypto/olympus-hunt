@@ -1,12 +1,13 @@
 /* ============================== THE LIBRARY ===============================
-   Every card in Series I by number. Ones you have show with how many; ones you don't show as a shadow, so you can
+   Every card in the set by number. Ones you have show with how many; ones you don't show as a shadow, so you can
    see what you're missing. Tap a card to hold it up to the light (it tilts with your finger and the foil moves).
+   The pack odds sit underneath, always.
    ========================================================================== */
-function libraryOpen() {
-  if (G.library) return;
-  G.library = true; G.prevMode = G.mode;
-  const sh = document.getElementById('library'), own = G.save.own, have = ownedCount(G.save);
-  document.getElementById('bProg').innerHTML = `<b>${have}</b> of ${CARDS.length} cards · ${CARDS.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`;
+function libraryRender() {
+  const own = G.own, have = ownedCount(), set = SETS[SET];
+  document.getElementById('libTitle').textContent = set.name;
+  document.getElementById('bProg').innerHTML = G.guest ? 'Log in to start your library.'
+    : `<b>${have}</b> of ${CARDS.length} cards · ${CARDS.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`;
   // the progress bar, a segment per card in its rarity's colour
   document.getElementById('bBar').innerHTML = CARDS.map(c => `<i style="width:${100 / CARDS.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('');
   const grid = document.getElementById('grid'); grid.textContent = '';
@@ -23,20 +24,13 @@ function libraryOpen() {
   document.getElementById('odds').innerHTML = RARS.map(r => {
     const p = rarOdds(r), m = RAR[r];
     return `<div><span style="color:${m.rank ? m.base : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${m.base}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
-  }).join('') + `<div><span>Foil</span><s style="width:${(1 - (1 - FOIL) ** SLOTS.length) * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / (1 - (1 - FOIL) ** SLOTS.length))}</em></div>`;
-  sh.hidden = false; sh.scrollTop = 0;
-  document.getElementById('bClose').focus({ preventScroll: true });
-  SFX.whoosh(.1, .25, 600, 1800);
-}
-function libraryClose() {
-  if (!G.library) return;
-  G.library = false; document.getElementById('library').hidden = true; SFX.tap();
+  }).join('') + `<div><span>Foil</span><s style="width:${foilOdds() * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / foilOdds())}</em></div>`;
 }
 
 /* ---- one card, up close ---- */
 const INS = { k: null, drag: null };
 function inspectOpen(id, foil) {
-  const o = G.save.own[id], c = CARD[id], m = RAR[c.r], ov = document.getElementById('inspect');
+  const o = G.own[id], c = CARD[id], m = RAR[c.r], ov = document.getElementById('inspect');
   if (INS.k) INS.k.body.kill();
   const el = cardEl({ id, foil }, true); ov.appendChild(el);          // front only: nothing to flip, no back to flash
   const big = Math.min(L.W * .8, (L.H - 150) / 1.4, 470) / L.cw;
@@ -44,7 +38,9 @@ function inspectOpen(id, foil) {
   INS.k.body.to({ y: -24, s: big, o: 1 }, 'base');
   ov.querySelector('#insInfo b').textContent = c.name;
   ov.querySelector('#insInfo b').style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
-  ov.querySelector('#insInfo span').textContent = `${m.name} · No. ${c.no} of ${CARDS.length} · ` + (o ? `you have ${o.n}${o.f ? ` (${o.f} foil)` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
+  const spares = o ? o.n - 1 : 0;
+  ov.querySelector('#insInfo span').textContent = `${m.name} · No. ${c.no} of ${CARDS.length} · `
+    + (o ? `you have ${o.n}${spares ? ` (${spares} spare${spares > 1 ? 's' : ''})` : ''}${o.f ? ` · ${o.f} foil` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
   ov.hidden = false; INS.sway = 0;
   SFX.whoosh(.08, .18, 900, 2400);
 }

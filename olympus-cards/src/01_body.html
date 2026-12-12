@@ -18,9 +18,17 @@
 <div id="sbp" style="position:fixed;bottom:0;width:0;height:env(safe-area-inset-bottom,0px);visibility:hidden;pointer-events:none"></div>
 
 <header id="top">
-  <div class="brand"><b>Olympus Hunt</b><span>Cards · Series I: Olympus</span></div>
+  <div class="lead">
+    <button class="btn" id="bBack" hidden>Back</button>
+    <div class="brand"><b>Trading Cards</b><span id="brandSub"></span></div>
+  </div>
+  <nav id="tabs" role="tablist" aria-label="Trading Cards">
+    <button type="button" role="tab" data-tab="packs" aria-selected="true">Packs</button>
+    <button type="button" role="tab" data-tab="library" aria-selected="false" id="bLibrary">Library <i id="prog">0/60</i></button>
+    <button type="button" role="tab" data-tab="ach" aria-selected="false" id="bAch">Achievements<i class="dot" id="achDot" hidden></i></button>
+  </nav>
   <div class="tools">
-    <button class="pill" id="bLibrary">Library <i id="prog">0/25</i></button>
+    <button class="pill" id="coins" aria-label="Your coins"><svg class="coin" viewBox="0 0 9 9" aria-hidden="true"><path fill="#140d0b" d="M3 0h3v1H3zM1 1h2v1H1zM6 1h2v1H6zM0 3h1v3H0zM8 3h1v3H8zM1 2h1v1H1zM7 2h1v1H7zM1 6h1v1H1zM7 6h1v1H7zM1 7h2v1H1zM6 7h2v1H6zM3 8h3v1H3z"/><path fill="#ebc152" d="M3 1h3v1H3zM2 2h5v5H2zM1 3h1v3H1zM7 3h1v3H7zM3 7h3v1H3z"/><path fill="#fff2b8" d="M3 2h1v1H3zM2 3h1v2H2z"/><path fill="#8f6c1c" d="M4 3h1v3H4zM6 5h1v1H6zM5 6h1v1H5z"/></svg><b id="coinN">0</b></button>
     <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
       <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
         <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
@@ -32,8 +40,7 @@
 <section class="sheet" id="library" hidden aria-label="Library">
   <div class="wrap">
     <div class="bhead">
-      <div><h2>Library</h2><p id="bProg"></p></div>
-      <button class="btn" id="bClose">Back to packs</button>
+      <div><h2 id="libTitle">Series I · Olympus</h2><p id="bProg"></p></div>
     </div>
     <div class="bar" id="bBar"></div>
     <div id="grid"></div>
@@ -45,7 +52,13 @@
   </div>
 </section>
 
+<section class="sheet" id="achSheet" hidden aria-label="Achievements">
+  <div class="wrap" id="achBody"></div>
+</section>
+
 <section id="inspect" hidden aria-label="Card up close">
   <div id="insInfo"><b></b><span></span></div>
   <button class="btn" id="insClose">Close</button>
 </section>
+
+<div id="note" role="status" aria-live="polite"></div>
