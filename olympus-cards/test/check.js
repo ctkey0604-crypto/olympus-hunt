@@ -7,7 +7,8 @@
 // close-up open; every card has its art, every creature is drawn at the same scale (one step more for the big ones);
 // the library shows all 60 cards and the pack odds; no card has a glitter layer; without the coins the pack says so and
 // points at Achievements; a forced Mythic (#mythic) gets its full reveal; a Chromebook and a phone held upright and
-// sideways work; an old v0.2 library still loads; no errors in the console. Exits 1 on any failure.
+// sideways work; an old v0.2 library still loads; the shop sells spares, buys power-ups (asking twice) and forges, and a
+// trade with the pretend player goes through, on a laptop and a phone; no errors in the console. Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 
@@ -171,6 +172,60 @@ async function tapThrough(page, shots, prefix) {
     await pg.click('[data-tab=packs]'); await wait(300); await pg.click('#bOpen');
     ok(await pg.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 }).then(() => true, () => false), 'a pack opens even though the old save’s best pull was Cronus');
     await ctx.close();
+  }
+
+  console.log('The shop and trades (test page: test gems, and Pythia to trade with)');
+  for (const [label, vp] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['phone', { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }]]) {
+    const pg = await open(browser, vp);
+    await pg.evaluate(async () => { const C = window.__cards; for (let i = 0; i < 24; i++) await C.Bank.open(i % 2 ? 'bc1' : 'oh1'); await C.refresh(); });
+    const gems = () => pg.evaluate(() => window.__cards.G.gems);
+    await pg.click('#bShop'); await wait(400);
+    ok(await pg.evaluate(() => document.querySelectorAll('.pu').length === window.__cards.POWERUPS.oh.length && !!document.querySelector('.pu canvas')), `${label}: the shop opens on this game’s power-ups, each with its picture`);
+    const g0 = await gems();
+    await pg.click('[data-buy="oh_potions"]'); await wait(150);
+    ok(await pg.evaluate(() => document.querySelector('[data-buy="oh_potions"]').classList.contains('armed')) && await gems() === g0, `${label}: the first tap asks again, and spends nothing`);
+    await pg.click('[data-buy="oh_potions"]'); await wait(600);
+    ok(await gems() === g0 - 25 && await pg.evaluate(() => /2 of 3/.test(document.querySelector('[data-pu="oh_potions"] .lim').textContent)), `${label}: the second tap buys it: 25 gems, 2 of 3 left today`);
+    await pg.click('[data-pgame="bc"]'); await wait(300);
+    ok(await pg.evaluate(() => [...document.querySelectorAll('.pu h4')].map(h => h.textContent).includes('Golden Hour')), `${label}: Brick & Coin’s power-ups are a tap away`);
+    await pg.click('[data-shop="sell"]'); await wait(300);
+    if (label === 'laptop') await pg.screenshot({ path: path.join(OUT, 's1-sell.png') });
+    const g1 = await gems();
+    await pg.click('.tile[data-sell]'); await pg.click('.tile[data-sell]'); await wait(1300);
+    ok(await gems() > g1, `${label}: selling one spare pays gems (+${await gems() - g1})`);
+    await pg.click('[data-sellall]'); await pg.click('[data-sellall]'); await wait(1600);
+    ok(await pg.evaluate(() => !document.querySelector('.tile[data-sell]') && Object.values(window.__cards.G.own).every(o => o.n === 1 || (o.f > 0 && o.n === o.f && o.n === 1))), `${label}: Sell all sells every spare and keeps one of each card`);
+    await pg.click('[data-shop="forge"]'); await wait(300);
+    const miss = await pg.evaluate(() => document.querySelectorAll('.tile[data-forge]').length);
+    await pg.click('.tile[data-forge]:not(.poor)'); await pg.click('.tile[data-forge]:not(.poor)'); await wait(1500);
+    ok(await pg.evaluate(() => !document.getElementById('inspect').hidden), `${label}: the forge makes a missing card and shows it`);
+    if (label === 'laptop') await pg.screenshot({ path: path.join(OUT, 's2-forged.png') });
+    await pg.keyboard.press('Escape'); await wait(300);
+    ok(await pg.evaluate(n => document.querySelectorAll('.tile[data-forge]').length === n - 1, miss), `${label}: one fewer card to forge`);
+    ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('shopSheet').scrollWidth <= innerWidth), `${label}: the shop fits the screen`);
+    // trades: a new library with spares, then Pythia
+    await pg.evaluate(async () => { const C = window.__cards; for (let i = 0; i < 14; i++) await C.Bank.open('oh1'); await C.refresh(); });
+    await pg.click('#bTrades'); await wait(400);
+    await pg.click('[data-tr="new"]'); await pg.fill('#trName', 'someone'); await pg.press('#trName', 'Enter'); await wait(300);
+    ok(await pg.evaluate(() => /Pythia/.test(document.getElementById('note').textContent)), `${label}: an unknown player’s name says who there is`);
+    await pg.fill('#trName', 'Pythia'); await pg.press('#trName', 'Enter'); await wait(400);
+    const pick = await pg.evaluate(() => {
+      const C = window.__cards, card = id => C.CARDS.find(c => c.id === id), mine = [...document.querySelectorAll('[data-pick="give"]')].filter(x => !x.disabled && x.dataset.f === '0');
+      for (const m of mine) { const t = [...document.querySelectorAll('[data-pick="get"]')].find(x => !x.disabled && x.dataset.f === '0' && card(x.dataset.id).r === card(m.dataset.id).r && x.dataset.id !== m.dataset.id); if (t) return [m.dataset.id, t.dataset.id]; }
+      return null;
+    });
+    ok(!!pick, `${label}: spares of the same rarity on both sides`);
+    if (pick) {
+      await pg.click(`[data-pick="give"][data-id="${pick[0]}"][data-f="0"]`); await pg.click(`[data-pick="get"][data-id="${pick[1]}"][data-f="0"]`); await wait(200);
+      ok(await pg.evaluate(() => !document.querySelector('[data-tr="send"]').disabled && !document.querySelector('.meter').classList.contains('bad')), `${label}: the meter says it’s fair, and the offer can go`);
+      if (label === 'laptop') await pg.screenshot({ path: path.join(OUT, 't1-compose.png') });
+      const before = await pg.evaluate(id => window.__cards.G.own[id] ? window.__cards.G.own[id].n : 0, pick[1]);
+      await pg.click('[data-tr="send"]'); await wait(2800);
+      ok(await pg.evaluate(([id, n]) => (window.__cards.G.own[id] ? window.__cards.G.own[id].n : 0) === n + 1 && /Pythia took/.test(document.getElementById('note').textContent), [pick[1], before]), `${label}: Pythia takes the offer and the card arrives`);
+      ok(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.getElementById('tradeSheet').scrollWidth <= innerWidth), `${label}: trades fit the screen`);
+      if (label === 'phone') await pg.screenshot({ path: path.join(OUT, 't2-phone-trades.png') });
+    }
+    await pg.context().close();
   }
 
   console.log('Phone, upright');

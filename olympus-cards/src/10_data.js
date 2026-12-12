@@ -4,7 +4,7 @@
      shows what it's told. The player's sign-in is the game's (same site, same browser).
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
-const VERSION = '0.4';
+const VERSION = '0.5';
 const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
 const SET = CFG.sets[0];                 // the pack first on show (this game's own)
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
@@ -14,7 +14,7 @@ const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000 }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null }; }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -32,14 +32,85 @@ function loadSave() {
 function storeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)); } catch (e) {} }
 
 /* ---- the bank ----
-   load() -> { coins, gems, own: {id: {n, f}}, ach, daily, weekly, guest, welcome, caught }
+   load() -> { coins, gems, own: {id: {n, f}}, ach, daily, weekly, guest, welcome, caught, power, trades }
    open(set) -> { pull: [{id, foil, isNew}], coins }      reroll(i) -> the same as load()
+   sell(cards) -> { sold, got, gems, own }   forge(id) -> { id, gems }   buy(item) -> { grant, gems, power }
+   trades() -> { ready, why, incoming, outgoing, past, ... }   spares(name) -> { name, ready, spares }
+   offer(to, give, get), accept(id), decline(id), cancel(id) -> trades() (accept also { own, got, gave })
    Errors come back as an Error with a plain message (and .status). */
+const fail = (msg, status = 400) => Object.assign(new Error(msg), { status });
+const DAY_MS = 86400000;
+// The test page's pretend trading partner: her library is 30 packs, the same every time.
+function pythiaOwn(s) {
+  if (s.pythia) return s.pythia;
+  let a = 7; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const own = {};
+  for (let i = 0; i < 30; i++) for (const p of rollPack(i % 2 ? 'bc1' : 'oh1', rnd)) { const o = own[p.id] || (own[p.id] = { n: 0, f: 0 }); o.n++; if (p.foil) o.f++; }
+  return (s.pythia = own);
+}
+function localPower(s, now = Date.now()) {
+  const used = {};
+  for (const [id, P] of Object.entries(POWERUP)) {
+    const since = P.per === 'week' ? now - ((new Date(now).getUTCDay() + 6) % 7) * DAY_MS - now % DAY_MS : now - now % DAY_MS;
+    used[id] = { n: (s.power[id] || []).filter(t => t >= since).length, reset: (P.per === 'week' ? since + 7 * DAY_MS : since + DAY_MS) - now };
+  }
+  return { used, waiting: {} };
+}
 const LocalBank = {
   async load() {
     const s = G.save;
-    return { local: true, coins: s.coins, gems: 0, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [] };
+    return { local: true, coins: s.coins, gems: s.gems, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
   },
+  async sell(cards) {
+    const s = G.save, own = s.own; let got = 0, sold = 0;
+    for (const x of cards) { const o = own[x.id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('You can only sell spares: one of every card stays in your Library.', 409); }
+    for (const x of cards) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
+    s.gems += got; storeSave(s);
+    return { sold, got, gems: s.gems, own: Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]])) };
+  },
+  async forge(id) {
+    const s = G.save, c = CARD[id], price = FORGE[c.r];
+    if (s.own[id] && s.own[id].n > 0) throw fail('You have that card already. The forge only makes cards you’re missing.', 409);
+    if (s.gems < price) throw fail(`Forging a ${c.name} takes ${price} gems. You have ${s.gems}.`, 402);
+    s.gems -= price; s.own[id] = { n: 1, f: 0, t: Date.now() }; storeSave(s);
+    return { id, gems: s.gems };
+  },
+  async buy(item) {
+    const s = G.save, P = POWERUP[item], pw = localPower(s);
+    if (pw.used[item].n >= P.limit) throw fail(`That’s all the ${P.name} you can have ${P.per === 'week' ? 'this week' : 'today'}.`, 429);
+    if (s.gems < P.gems) throw fail(`${P.name} is ${P.gems} gems. You have ${s.gems}.`, 402);
+    s.gems -= P.gems; (s.power[item] = s.power[item] || []).push(Date.now()); storeSave(s);
+    return { grant: { id: 'local', item, game: item.slice(0, 2) }, gems: s.gems, power: localPower(s) };
+  },
+  async trades() {
+    const s = G.save, list = s.trades.slice(-12).reverse();
+    return { me: 'you', ready: true, local: true, today: 0, rules: TRADE, expires: TRADE.days * DAY_MS, incoming: [], outgoing: list.filter(t => t.status === 'open'), past: list.filter(t => t.status !== 'open') };
+  },
+  async spares(name) {
+    if (name.trim().toLowerCase() !== 'pythia') throw fail('On this test page the only other player is Pythia. Type her name.', 404);
+    const own = pythiaOwn(G.save);
+    return { name: 'pythia', ready: true, spares: Object.entries(own).map(([id, o]) => ({ id, ...spareOf(o.n, o.f) })).filter(x => x.plain + x.foil > 0) };
+  },
+  async offer(to, give, get) {
+    const s = G.save, them = pythiaOwn(s), has = (own, list) => { const t = {}; for (const c of list) { const k = c.id + (c.foil ? '*' : ''); t[k] = (t[k] || 0) + 1; }
+      return Object.entries(t).every(([k, n]) => { const id = k.replace('*', ''), o = own[id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); return n <= (k.endsWith('*') ? sp.foil : sp.plain); }); };
+    if (!tradeFair(tradeValue(give), tradeValue(get))) throw fail('That trade is too one-sided. Make the two sides closer in value.');
+    if (!has(s.own, give)) throw fail('You can only trade spares: one of every card stays in your Library.', 409);
+    if (!has(them, get)) throw fail('pythia doesn’t have those spares.', 409);
+    const t = { id: 'l' + Date.now(), from: 'you', to: 'pythia', give, get, status: 'open', at: Date.now() };
+    s.trades.push(t); storeSave(s);
+    // she thinks about it for a moment, then takes any fair trade
+    setTimeout(() => {
+      if (t.status !== 'open') return;
+      const move = (from, to, list) => { for (const c of list) { const o = from[c.id]; o.n--; if (c.foil) o.f--; const q = to[c.id] || (to[c.id] = { n: 0, f: 0, t: Date.now() }); q.n++; if (c.foil) q.f++; } };
+      move(s.own, them, give); move(them, s.own, get); t.status = 'done'; t.done = Date.now(); storeSave(s);
+      if (typeof tradeSettled === 'function') tradeSettled(t);
+    }, 1800);
+    return this.trades();
+  },
+  async accept() { throw fail('That offer isn’t open any more.', 409); },
+  async decline() { throw fail('That offer isn’t open any more.', 409); },
+  async cancel(id) { const t = G.save.trades.find(x => x.id === id && x.status === 'open'); if (!t) throw fail('That offer isn’t open any more.', 409); t.status = 'cancelled'; storeSave(G.save); return this.trades(); },
   async open(set) {
     const s = G.save;
     if (s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
@@ -84,6 +155,15 @@ const ServerBank = {
   },
   async open(set) { return this.call('POST', `/open?game=${CFG.game}`, { set }); },
   async reroll(i) { return this.shape(await this.call('POST', `/reroll?game=${CFG.game}`, { i })); },
+  async sell(cards) { return this.call('POST', `/sell?game=${CFG.game}`, { cards }); },
+  async forge(id) { return this.call('POST', `/forge?game=${CFG.game}`, { id }); },
+  async buy(item) { return this.call('POST', `/buy?game=${CFG.game}`, { item }); },
+  async trades() { return this.call('GET', `/trades?game=${CFG.game}`); },
+  async spares(name) { return this.call('GET', `/trades/spares?game=${CFG.game}&name=${encodeURIComponent(name.trim().toLowerCase())}`); },
+  async offer(to, give, get) { return this.call('POST', `/trades/offer?game=${CFG.game}`, { to, give, get }); },
+  async accept(id) { return this.call('POST', `/trades/accept?game=${CFG.game}`, { id }); },
+  async decline(id) { return this.call('POST', `/trades/decline?game=${CFG.game}`, { id }); },
+  async cancel(id) { return this.call('POST', `/trades/cancel?game=${CFG.game}`, { id }); },
 };
 const Bank = CFG.api ? ServerBank : LocalBank;
 function ownedCount(own = G.own, set = null) { return (set ? setCards(set) : CARDS).filter(c => own[c.id]).length; }

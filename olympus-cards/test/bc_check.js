@@ -97,11 +97,22 @@ async function tapThrough(page, f, x, y, touch) {
     if (res.ok()) body.awards = [{ coins: 75, why: 'Reach Level 2: Market Row' }];
     await route.fulfill({ response: res, json: body });
   });
+  // power-ups bought with gems: the bank's grants (faked here: the bank's side is in server_check.js) arrive in the company
+  const gid = c => 'g' + c.repeat(18), grants = [['a', 'bc_rush'], ['b', 'bc_overtime'], ['c', 'bc_orders']].map(([c, item]) => ({ id: gid(c), item, at: Date.now() }));
+  let served = 0, done = null, saved = null;
+  await page.route('**/api/cards/grants?*', r => { served++; r.fulfill({ json: { grants: served <= 2 ? grants : grants.slice(2) } }); });
+  await page.route('**/api/cards/grants/done*', r => { done = (done || []).concat(r.request().postDataJSON().ids); r.fulfill({ json: { ok: true } }); });
+  await page.route(/\/api\/save$/, r => { try { const b = r.request().postDataJSON(), sv = typeof b.save === 'string' ? JSON.parse(b.save) : b.save; if (sv && Array.isArray(sv.cardGrants) && sv.cardGrants.length) saved = sv; } catch (e) {} r.fallback(); });
   await page.click('[data-act=tpage][data-v=new]'); await wait(500);
   await page.fill('#coInput', 'Card Test Co'); await page.click('[data-act=pick][data-p=wood]'); await page.click('#tgo');
   const toast = await page.waitForFunction(() => /Trading Cards coins/.test(document.getElementById('toasts').textContent), null, { timeout: 15000 }).then(() => true, () => false);
   ok(toast, 'coins a save earns show as a toast');
   await shot(page, 'p1-toast');
+  for (let i = 0; i < 40 && !(done && saved); i++) await wait(250);
+  ok(!!done && done.length === 2 && done.includes(gid('a')) && done.includes(gid('b')), 'Rush and Overtime arrive in the company; New orders waits (no orders before Level 2)');
+  ok(!!saved && saved.rush > 500 && saved.rush <= 600 && saved.overtime === 1 && saved.cardGrants.includes(gid('a')), `the save has the Rush (${saved ? Math.round(saved.rush) : 0} s of play left) and Overtime, and keeps the grants’ ids`);
+  ok(await page.evaluate(() => /Rush: your buildings run twice as fast/.test(document.getElementById('toasts').textContent)), 'a message says the Rush is on');
+  await shot(page, 'p1b-rush');
   await page.keyboard.press('Escape'); await wait(600);
   const tab = await page.$('.mtab[data-act=cards]');
   ok(!!tab, 'the game’s Menu has a Trading Cards tab');

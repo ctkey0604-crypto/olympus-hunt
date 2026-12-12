@@ -104,7 +104,8 @@ write(os.path.join(ROOT, 'brick-and-coin', 'public', 'cards.html'), page('Tradin
       {'game': 'bc', 'gameName': 'Brick & Coin', 'api': '/api/cards', 'token': 'inspirapixel_bizgame_account', 'tokenJson': True, 'home': '/', 'sets': ['bc1', 'oh1']}))
 
 # 3. the card data for Olympus Hunt's server (src/index.js imports it through src/cards.js)
-EXPORTS = 'RAR, RARS, SLOTS, FOIL, PACK_PRICE, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, oneIn, pickRar, rollPack'
+EXPORTS = ('RAR, RARS, SLOTS, FOIL, PACK_PRICE, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, oneIn, pickRar, rollPack, '
+           'SELL, FOIL_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, cardValue, tradeValue, tradeFair')
 write(os.path.join(ROOT, 'src', 'cards_data.js'),
       '// Made by olympus-cards/build.py from olympus-cards/shared/cards_data.js. Edit that file and build, not this one.\n'
       + shared + f'\nexport {{ {EXPORTS} }};\n')

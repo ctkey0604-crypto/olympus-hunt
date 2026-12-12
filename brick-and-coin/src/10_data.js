@@ -833,11 +833,13 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v0.52', date: '2026-12-12', k: 'new new new note', title: 'Trading Cards', items: [
+  { v: 'v0.52', date: '2026-12-12', k: 'new new new note new new', title: 'Trading Cards', items: [
     '<b>Trading Cards.</b> A new button on the main menu (and Menu → Trading Cards) opens packs of five pixel-art cards. Collect all 60 of <b>Series I · Millbrook</b>: goods, buildings, the rival tycoons, Millbrook’s places and the landmarks, with Tycoon Tower as the rarest of all.',
     '<b>Coins for packs.</b> A pack costs 100 coins. You earn them by playing: reaching new levels, your first producer and factory, delivering orders, going public, finishing landmarks and more, plus three bounties a day and one a week. Your first visit brings 300 coins.',
     '<b>Coins pop up as you earn them,</b> and the Library keeps every card you’ve found, with the odds for each pack.',
-    '<b>One collection for both games.</b> Your cards and coins belong to your Inspirapixel account, and Olympus Hunt has its own series of monsters and gods to open here too. Log in to earn coins.'] },
+    '<b>One collection for both games.</b> Your cards and coins belong to your Inspirapixel account, and Olympus Hunt has its own series of monsters and gods to open here too. Log in to earn coins.',
+    '<b>Power-ups.</b> Sell spare cards for gems in the Trading Cards Shop, then spend them on power-ups: <b>Rush</b> (your buildings run twice as fast for 10 minutes of play), <b>New orders</b> (the board fills now), <b>Overtime</b> (earn for up to 4 hours while the game is closed, instead of 2) and once a week <b>Golden Hour</b> (twice as fast for an hour of play). They only speed up your own company: never cash, shares or the market. Gems also forge cards you’re missing.',
+    '<b>Trades.</b> Swap spare cards with other players, card for card. A trade has to be close to fair, and one of every card always stays in your Library.'] },
   { v: 'v0.51', date: '2026-12-12', k: 'new bal', title: 'A Director in every company', items: [
     '<b>Directors everywhere.</b> You can hire a ★★★ Director in each of your companies now (it was one at a time). Your Directors from before stay as they are.',
     '<b>Directors are in demand.</b> Each one asks for more of its company’s profit than the last: 20% for your first, then 25%, 30%, 35%. A Director keeps the salary it was hired at, so hiring another never changes what the others take. Directors pay most in companies that are still growing; in one that’s fully built, a ★★ Manager (85% speed for 10%) often pays better than a third or fourth Director.'] },

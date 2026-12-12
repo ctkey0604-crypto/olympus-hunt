@@ -4,7 +4,7 @@
 // (the host's browser runs the hunt), and one Lobby object keeps the public room list.
 import { DurableObject } from 'cloudflare:workers';
 // Trading Cards (Dec 2026): the card bank for both games lives in its own file, with its own tables.
-import { CARD_TABLES, CARD_USER_TABLES, cardsRoute, cardsOnSave, cardsTotals, cardsForwarded } from './cards.js';
+import { CARD_TABLES, CARD_USER_SQL, cardsRoute, cardsOnSave, cardsTotals, cardsForwarded } from './cards.js';
 
 const ITER = 100000;                 // Cloudflare's maximum for PBKDF2. Stored per user, so it can change later.
 const SESSION_DAYS = 60;
@@ -91,7 +91,7 @@ async function route(req, env, url) {
     if (!u) return json({ error: 'No account by that name.' }, 400);
     await env.DB.batch([env.DB.prepare('DELETE FROM saves WHERE name = ?').bind(key), env.DB.prepare('DELETE FROM save_history WHERE name = ?').bind(key),
       env.DB.prepare('DELETE FROM sessions WHERE name = ?').bind(key), env.DB.prepare('DELETE FROM users WHERE name = ?').bind(key),
-      ...CARD_USER_TABLES.map(t => env.DB.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(key))]);   // and its Trading Cards
+      ...CARD_USER_SQL.map(sql => env.DB.prepare(sql).bind(key))]);   // and its Trading Cards (and trades offered to it)
     try { await lobbyStub(env).forget(key); } catch {}
     return json({ ok: true, name: u.display });
   }

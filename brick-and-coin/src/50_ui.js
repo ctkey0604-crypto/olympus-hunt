@@ -33,7 +33,7 @@ function estProfit(p, lv = 1, mult = 1) {
   let v = c * P.out * price(p); for (const q in P.rec) v -= c * P.rec[q] * inputPrice(q, act);
   return v - UPKEEP[tierOf(p)] * lv;
 }
-function lotMult() { return efficiency() * boostMult(); }
+function lotMult() { return efficiency() * boostMult() * rushMult(); }   // (v0.52: and a Rush)
 function recipeHTML(p, small) {
   const P = PRODUCTS[p], sz = small ? 18 : 36;
   if (P.raw) return `<span class="muted">Needs no materials</span> → makes ${P.out} ${iconImg(p, sz, P.name)}`;
@@ -829,7 +829,9 @@ const HELP = [
   { art: () => icoArt('trophy'), t: 'Trading Cards', p: [
     '<b>Trading Cards</b> (main menu, or Menu → Trading Cards) are packs of five pixel-art cards: Millbrook’s goods, buildings, tycoons and landmarks, and Olympus Hunt’s monsters and gods. One collection, on your Inspirapixel account, in both games.',
     'A pack costs <b>100 coins</b>. Coins come from playing: reaching levels, your first producer and factory, orders, going public, landmarks, and three <b>bounties</b> a day plus one a week. Your first visit brings 300.',
-    'Coins pop up as you earn them. The <b>Library</b> keeps every card you’ve found, with the odds for each pack.'] },
+    'Coins pop up as you earn them. The <b>Library</b> keeps every card you’ve found, with the odds for each pack.',
+    'Extra copies of a card are <b>spares</b>. Sell them in the <b>Shop</b> for <b>gems</b>, which buy <b>power-ups</b> (Rush, New orders, Overtime and Golden Hour, for Brick & Coin; others for Olympus Hunt) and forge cards you’re missing. A power-up arrives in your company within a few seconds.',
+    'In <b>Trades</b> you can swap spares with other players, card for card. Both sides have to be close in value.'] },
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }

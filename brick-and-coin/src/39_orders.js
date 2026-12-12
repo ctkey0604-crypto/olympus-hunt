@@ -93,6 +93,14 @@ function ordersTick() {
   if (O.list.length < ordSlots() && WT >= (O.next || 0)) { const o = newOrder(); if (o) { O.list.push(o); O.fresh = (O.fresh || 0) + 1; } O.next = WT + ORD_EVERY * (.6 + .8 * ordRand(O.n, 7)) / (O.list.length < 2 ? 3 : 1); }
 }
 
+// v0.52: New orders (a Trading Cards power-up): every empty slot on the board fills now. How many came (0: the board is full or not open yet).
+function ordersFillNow() {
+  if (!ordersOpen()) return 0; const O = ordersOf(); let n = 0;
+  while (O.list.length < ordSlots()) { const o = newOrder(); if (!o) break; O.list.push(o); O.fresh = (O.fresh || 0) + 1; n++; }
+  if (n) O.next = WT + ORD_EVERY;
+  return n;
+}
+
 /* ---------- how long an order will take (v0.27) ---------- */
 let ORD_RATE = null;
 function ordRate(p) {   // what all your companies make of a good, a minute (cached each second)

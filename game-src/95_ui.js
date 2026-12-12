@@ -737,6 +737,9 @@ function finishQuest(win) {
   const statueWas = d.boss ? godRank(d.boss) : 9, readyWas = rankReady(), allGodsWas = allGodsDone(0), finaleWas = finaleReady(), typhonWas = typhonReady();
   G.lastQuest = d.id; G.lastNorth = !!d.north; CG.gameplay(false); tutEnd(win);
   if (win) for (const k of q.pickups) if (k.item !== '@heal') q.loot[k.item] = (q.loot[k.item] || 0) + 1;
+  // Titan's Favour (a Trading Cards power-up): a hunt won with parts gives twice as many, for its next few wins
+  const favoured = win && s.favour > 0 && !d.practice && !q.pv && Object.keys(q.loot).length > 0;
+  if (favoured) { for (const k of Object.keys(q.loot)) q.loot[k] *= 2; s.favour--; }
   for (const [k, v] of Object.entries(q.loot)) s.inv[k] = (s.inv[k] || 0) + v;
   s.money += q.chestMoney;
   if (q.chestFound) s.chests[d.id] = true;
@@ -781,6 +784,7 @@ function finishQuest(win) {
       <li><b>Hestia’s hearth</b> in the temple gets you back on your feet once if you fall.</li>
       <li><b>Better armor</b> from Dion’s forge means monsters hurt less.</li></ul></div>`;
   const loot = Object.entries(q.loot);
+  if (favoured) setTimeout(() => { toast(`Titan’s Favour: double parts!${s.favour ? ` ${s.favour} more hunt${s.favour > 1 ? 's' : ''} to go.` : ''}`, 3200); Sound.play('blessing'); }, 600);
   $('resLoot').innerHTML = loot.length ? loot.map(([id, n]) => `<div class="res-item"><img alt="" src="${icon(id)}"><span class="r${ITEMS[id].rarity}">${esc(ITEMS[id].name)}</span><b>×${n}</b></div>`).join('') : `<div class="muted">Nothing this time.</div>`;
   $('resNote').textContent = run ? `You cleared ${run.cleared} wave${run.cleared === 1 ? '' : 's'}. The pay and every part you picked up are yours.`
     : win ? (d.north ? 'Your parts are in your chest and the drachmae are in your purse. Visit Brokk’s forge in Vindheim to see what you can make.' : 'Your parts are in the chest at home and the drachmae are in your purse. Visit Dion at the Forge to see what you can craft.')

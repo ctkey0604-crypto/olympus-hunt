@@ -228,6 +228,7 @@ function resumeVillage() {
   if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   Input.down.clear(); Input.endFrame();
   hudMode('village'); tutGoal(); netSendInfo(); inviteJoin();
+  TC.grantDue = true;                                    // Trading Cards power-ups bought meanwhile arrive now (94_cards.js)
 }
 const oracleOnline = () => !!(Store.api && navigator.onLine !== false && !G.oracleHints);
 function interactPressed() { return Input.hit('guard') || Input.hit('attack') || Input.enter; }

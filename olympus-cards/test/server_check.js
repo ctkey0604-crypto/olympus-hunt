@@ -29,6 +29,126 @@ const save = (o = {}) => Object.assign({ v: 3, createdAt: 1765000000000, savedAt
   shields: [], shield: null, potions: { health: 0, strength: 0, speed: 0 }, cleared: {}, rank: 0, refine: {}, endless: { best: 0, last: 0 } }, o);
 async function put(token, slot, s, base) { const r = await call('PUT', '/api/saves/' + slot, { save: s, cv: 2, base }, token); if (!r.d.ok) throw new Error('save refused: ' + JSON.stringify(r)); return r.d; }
 
+// Test data in the local database only (never the live one): coins, gems, and coins "earned by playing" for trading.
+function sqlLocal(sql) {
+  const wr = path.join(path.dirname(CONFIG), 'node_modules', 'wrangler', 'bin', 'wrangler.js');
+  let out = '';
+  try { out = execFileSync(process.execPath, [wr, 'd1', 'execute', 'DB', '-c', CONFIG, '--local', '--persist-to', PERSIST, '--command', sql], { stdio: 'pipe', cwd: path.dirname(CONFIG) }).toString(); }
+  catch (e) { out = String(e.stdout || ''); }
+  return (out.match(/"success": true/g) || []).length;
+}
+const whoIs = async t => (await call('GET', '/api/me', undefined, t)).d.name.toLowerCase();
+async function packs(t, n, set = 'oh1') { for (let i = 0; i < n; i++) { await wait(270); const p = await call('POST', '/api/cards/open', { set }, t); if (p.status !== 200) throw new Error('pack: ' + JSON.stringify(p.d)); } }
+const ownOf = async t => (await call('GET', '/api/cards/me?game=oh', undefined, t)).d.own;
+
+// Step 4: gems from spares, the forge, power-ups and their grants, trades between players.
+async function step4(BC) {
+  const { CARD, SELL, FORGE, POWERUP, spareOf, cardValue, tradeFair } = await import('file://' + path.join(ROOT, 'src', 'cards_data.js').replace(/\\/g, '/'));
+  console.log('Selling spares and the forge');
+  const t1 = await account('ta'), t2 = await account('tb'), u1 = await whoIs(t1), u2 = await whoIs(t2);
+  for (const t of [t1, t2]) await call('GET', '/api/cards/me?game=oh', undefined, t);
+  ok(sqlLocal(`UPDATE card_wallet SET coins = 3000 WHERE user IN ('${u1}', '${u2}'); INSERT INTO card_ach (user, game, id, at, coins) VALUES ('${u1}', 'oh', 'test_played', 1, 300), ('${u2}', 'oh', 'test_played', 1, 300);`) === 2, 'test coins in the local database');
+  await packs(t1, 12); await packs(t2, 12);
+  let own = await ownOf(t1);
+  const spareId = Object.keys(own).find(id => spareOf(own[id][0], own[id][1]).plain > 0), oneId = Object.keys(own).find(id => own[id][0] === 1 && own[id][1] === 0);
+  const g0 = (await call('GET', '/api/cards/peek', undefined, t1)).d.gems;
+  let r = await call('POST', '/api/cards/sell', { cards: [{ id: spareId, plain: 1, foil: 0 }] }, t1);
+  ok(r.status === 200 && r.d.got === SELL[CARD[spareId].r] && r.d.gems === g0 + r.d.got && r.d.own[spareId][0] === own[spareId][0] - 1, `a spare ${CARD[spareId].name} sells for ${SELL[CARD[spareId].r]} gems`);
+  ok(oneId && (await call('POST', '/api/cards/sell', { cards: [{ id: oneId, plain: 1, foil: 0 }] }, t1)).status === 409, 'the only copy of a card can’t be sold');
+  own = await ownOf(t1);
+  const lastSpare = Object.keys(own).find(id => own[id][1] === 0 && own[id][0] === 2);
+  if (lastSpare) {
+    const both = await Promise.all([0, 1].map(() => call('POST', '/api/cards/sell', { cards: [{ id: lastSpare, plain: 1, foil: 0 }] }, t1)));
+    own = await ownOf(t1);
+    ok(both.filter(x => x.status === 200).length === 1 && own[lastSpare][0] === 1, 'selling the last spare twice at once: one sale, and the card stays');
+  }
+  r = await call('POST', '/api/cards/sell', { cards: [{ id: spareId, plain: 99, foil: 0 }] }, t1);
+  ok(r.status === 409, 'more than the spares can’t be sold');
+  const missing = Object.keys(CARD).find(id => CARD[id].set === 'oh1' && CARD[id].r === 'C' && !own[id]);
+  sqlLocal(`UPDATE card_wallet SET gems = 5 WHERE user = '${u1}'`);
+  ok((await call('POST', '/api/cards/forge', { id: missing }, t1)).status === 402, 'the forge needs the gems');
+  sqlLocal(`UPDATE card_wallet SET gems = 1000 WHERE user = '${u1}'`);
+  r = await call('POST', '/api/cards/forge', { id: missing }, t1);
+  ok(r.status === 200 && r.d.gems === 1000 - FORGE.C && (await ownOf(t1))[missing][0] === 1, `forging a missing Common: ${FORGE.C} gems, and it’s in the library`);
+  ok((await call('POST', '/api/cards/forge', { id: missing }, t1)).status === 409, 'a card you have can’t be forged again');
+
+  console.log('Power-ups');
+  r = await call('POST', '/api/cards/buy', { item: 'oh_blessing' }, t1);
+  ok(r.status === 200 && r.d.gems === 1000 - FORGE.C - POWERUP.oh_blessing.gems && r.d.grant.game === 'oh', 'Hestia’s blessing: gems taken, a grant for Olympus Hunt');
+  ok((await call('POST', '/api/cards/buy', { item: 'oh_blessing' }, t1)).status === 429, 'one a day');
+  const rush = await Promise.all([0, 1, 2, 3].map(() => call('POST', '/api/cards/buy', { item: 'bc_rush' }, t1)));
+  ok(rush.filter(x => x.status === 200).length === 3 && rush.filter(x => x.status === 429 || x.status === 409).length === 1, 'Rush, bought four times at once: three go through (three a day)');
+  ok((await call('POST', '/api/cards/buy', { item: 'nope' }, t1)).status === 400, 'a power-up that doesn’t exist is refused');
+  let gr = await call('GET', '/api/cards/grants?game=oh', undefined, t1);
+  ok(gr.d.grants.length === 1 && gr.d.grants[0].item === 'oh_blessing', 'Olympus Hunt’s grants: the blessing');
+  ok((await call('GET', '/api/cards/grants?game=bc', undefined, t1)).d.grants.length === 3, 'Brick & Coin’s: three Rushes, waiting there');
+  r = await call('POST', '/api/cards/grants/done', { ids: [gr.d.grants[0].id] }, t1);
+  gr = await call('GET', '/api/cards/grants?game=oh', undefined, t1);
+  ok(r.d.done === 1 && gr.d.grants.length === 0, 'a grant the game has applied is done, and isn’t given again');
+  const me1 = (await call('GET', '/api/cards/me?game=oh', undefined, t1)).d;
+  ok(me1.power.used.oh_blessing.n === 1 && me1.power.used.bc_rush.n === 3 && me1.power.waiting.bc === 3 && !me1.power.waiting.oh, 'the page sees what’s been used and what’s waiting');
+  sqlLocal(`UPDATE card_wallet SET gems = 5 WHERE user = '${u1}'`);
+  ok((await call('POST', '/api/cards/buy', { item: 'oh_potions' }, t1)).status === 402, 'not enough gems: refused');
+
+  console.log('Trades');
+  const t3 = await account('tc');
+  await call('GET', '/api/cards/me?game=oh', undefined, t3);
+  r = await call('GET', '/api/cards/trades', undefined, t3);
+  ok(r.d.ready === false && /opened 5 packs/.test(r.d.why), 'a new account can’t trade yet');
+  ok((await call('POST', '/api/cards/trades/offer', { to: u1, give: [{ id: 'bandit' }], get: [{ id: 'bandit' }] }, t3)).status === 403, 'and can’t make an offer');
+  const sp = await call('GET', '/api/cards/trades/spares?name=' + u2, undefined, t1);
+  ok(sp.status === 200 && sp.d.ready && sp.d.spares.length > 0, `another player’s spares can be looked up (${sp.d.spares && sp.d.spares.length})`);
+  own = await ownOf(t1);
+  const mine = Object.keys(own).filter(id => spareOf(own[id][0], own[id][1]).plain > 0);
+  const theirs = (sp.d.spares || []).filter(x => x.plain > 0).map(x => x.id);
+  // a fair pair: same rarity
+  let pair = null;
+  for (const m of mine) { const t = theirs.find(x => CARD[x].r === CARD[m].r && x !== m); if (t) { pair = [m, t]; break; } }
+  ok(!!pair, 'two spares of the same rarity to swap');
+  const unfair = theirs.find(x => cardValue(x) >= 10) && mine.find(x => CARD[x].r === 'C');
+  if (unfair) ok((await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: unfair }], get: [{ id: theirs.find(x => cardValue(x) >= 10) }] }, t1)).status === 400, 'a one-sided offer is refused');
+  const only = Object.keys(own).find(id => own[id][0] === 1);
+  if (only) ok((await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: only }], get: [{ id: pair[1] }] }, t1)).status === 409, 'a card you have only one of can’t be traded');
+  ok((await call('POST', '/api/cards/trades/offer', { to: u1, give: [{ id: pair[0] }], get: [{ id: pair[1] }] }, t1)).status === 400, 'you can’t trade with yourself');
+  const before1 = await ownOf(t1), before2 = await ownOf(t2);
+  r = await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: pair[0] }], get: [{ id: pair[1] }] }, t1);
+  ok(r.status === 200 && r.d.outgoing.length === 1, 'an offer is made');
+  const inc = (await call('GET', '/api/cards/trades', undefined, t2)).d.incoming;
+  ok(inc.length === 1 && inc[0].from === u1 && (await call('GET', '/api/cards/peek', undefined, t2)).d.trades === 1, 'it waits for the other player, with a dot');
+  const both = await Promise.all([0, 1].map(() => call('POST', '/api/cards/trades/accept', { id: r.d.id }, t2)));
+  ok(both.filter(x => x.status === 200).length === 1, 'accepted twice at once: it happens once');
+  const after1 = await ownOf(t1), after2 = await ownOf(t2), n = (o, id) => (o[id] || [0])[0];
+  ok(n(after1, pair[0]) === n(before1, pair[0]) - 1 && n(after1, pair[1]) === n(before1, pair[1]) + 1 && n(after2, pair[1]) === n(before2, pair[1]) - 1 && n(after2, pair[0]) === n(before2, pair[0]) + 1,
+    `the cards swapped (${CARD[pair[0]].name} for ${CARD[pair[1]].name})`);
+  r = await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: pair[1] }], get: [{ id: pair[0] }] }, t1);
+  ok(r.status === 409 || r.status === 200, 'a second offer');
+  if (r.status === 200) {
+    ok((await call('POST', '/api/cards/trades/decline', { id: r.d.id }, t2)).status === 200, 'it can be declined');
+    ok((await call('POST', '/api/cards/trades/accept', { id: r.d.id }, t2)).status === 409, 'and a declined offer can’t be accepted');
+  }
+  // an offer whose cards are sold meanwhile is called off when accepted, and nothing moves
+  own = await ownOf(t1);
+  const give = Object.keys(own).find(id => spareOf(own[id][0], own[id][1]).plain > 0 && CARD[id].r === 'C');
+  const want = (await call('GET', '/api/cards/trades/spares?name=' + u2, undefined, t1)).d.spares.find(x => x.plain > 0 && CARD[x.id].r === 'C' && x.id !== give);
+  if (give && want) {
+    r = await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: give }], get: [{ id: want.id }] }, t1);
+    const sp1 = spareOf(own[give][0], own[give][1]).plain;
+    await call('POST', '/api/cards/sell', { cards: [{ id: give, plain: sp1, foil: 0 }] }, t1);
+    const b2 = await ownOf(t2);
+    const acc = await call('POST', '/api/cards/trades/accept', { id: r.d.id }, t2);
+    ok(acc.status === 409 && /called off/.test(acc.d.error) && JSON.stringify(await ownOf(t2)) === JSON.stringify(b2), 'cards sold meanwhile: the trade is called off and nothing moves');
+  }
+  own = await ownOf(t1);
+  const g2 = Object.keys(own).find(id => spareOf(own[id][0], own[id][1]).plain > 0 && CARD[id].r === 'C');
+  const w2 = (await call('GET', '/api/cards/trades/spares?name=' + u2, undefined, t1)).d.spares.find(x => x.plain > 0 && CARD[x.id].r === 'C' && x.id !== g2);
+  r = await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: g2 }], get: [{ id: w2 && w2.id }] }, t1);
+  ok(r.status === 200 && (await call('POST', '/api/cards/trades/cancel', { id: r.d.id }, t1)).status === 200 && (await call('GET', '/api/cards/trades', undefined, t2)).d.incoming.length === 0, 'an offer can be cancelled');
+  if (BC) {
+    const bc = await fetch(BC + '/api/cards/grants?game=bc', { headers: { Authorization: 'Bearer nope' } });
+    ok(bc.status === 401, 'Brick & Coin’s server passes the new routes on only for a signed-in player');
+  }
+}
+
 (async () => {
   const { OH_HUNTS, OH_NORSE, OH_TITANS, OH_GODS, OH_SIDE } = await import('file://' + path.join(ROOT, 'src', 'cards.js').replace(/\\/g, '/'));
   const { CARD, PITY } = await import('file://' + path.join(ROOT, 'src', 'cards_data.js').replace(/\\/g, '/'));
@@ -193,6 +313,9 @@ async function put(token, slot, s, base) { const r = await call('PUT', '/api/sav
     }
     ok(worst < PITY, `30 more packs open (${mythics} Mythics, longest run without one: ${worst})`);
   } else console.log('  (skipped bad-luck protection: give the wrangler config and persist dir to run it)');
+
+  if (CONFIG && PERSIST) await step4(BC);
+  else console.log('  (skipped gems, power-ups and trades: give the wrangler config and persist dir to run them)');
 
   ok(true, 'done');
   console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');

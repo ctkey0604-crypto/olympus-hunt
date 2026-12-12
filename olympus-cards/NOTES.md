@@ -1,4 +1,4 @@
-# Inspirapixel Trading Cards: how it's built (v0.4)
+# Inspirapixel Trading Cards: how it's built (v0.5)
 
 **The plan is `PLAN.md`** (coins, gems, achievements, the shop, new sets, and the order of work). This file says where
 things are now.
@@ -9,8 +9,17 @@ things are now.
   Cards page over the game. Tabs: Packs, Library, Achievements. Coins come from achievements and bounties, paid by the
   server when a save syncs; a pack costs 100. The banner took the Brick & Coin banner's place on olympushunt.com (other
   builds, like itch.io, keep the Brick & Coin banner, since they have no card server).
-- **The standalone test page** (`public/index.html`): the same page with a pretend bank in the browser and 100,000 test
-  coins. Add `#mythic` or `#epic` to the address to see the big reveals. Also published privately as a Claude artifact.
+- **Brick & Coin v0.52** (step 3): the same page over Brick & Coin, in its colours, with Series I · Millbrook.
+- **Step 4 (v0.5 of the page):** a **Shop** tab (Power-ups for each game, Sell spares, Forge) and a **Trades** tab, and a
+  gem counter next to the coins. Selling, buying and forging ask twice ("tap again"); every action has its own sound
+  (`SFX.sell`, `forge`, `buy`, `sent`, `traded`, `declined`, `no`, `arm`, `pick`, `gem` in `src/30_audio.js`) and a
+  movement (a sold card flies into the gem counter, a forged card comes up close, a bought power-up glows).
+  Power-ups arrive in the games through grants: Olympus Hunt applies them in town (`cardsGrants` in
+  `game-src/94_cards.js`; Titan's Favour in `finishQuest`), Brick & Coin while a company runs (`cardsGrants` in
+  `brick-and-coin/src/63_cards.js`; Rush in `rushMult`, Overtime in `offlineCap`, New orders in `ordersFillNow`).
+- **The standalone test page** (`public/index.html`): the same page with a pretend bank in the browser, 100,000 test
+  coins and 2,000 test gems. Trades there go to a pretend player, **Pythia**, who takes any fair offer. Add `#mythic` or
+  `#epic` to the address to see the big reveals. Also published privately as a Claude artifact.
 
 ## Where things live
 
@@ -23,12 +32,15 @@ things are now.
 | `src/30_audio.js`, `src/40_motion.js` | Sound (`SFX`); springs, particles, the main loop. `LITE` (Chromebooks) halves the particles and repaints the foil less. |
 | `src/50_pack.js` | Tearing the pack. A press buys it first (`G.buy`: the server rolls it), then it tears. |
 | `src/60_reveal.js`, `src/70_library.js`, `src/75_ach.js` | The reveal and summary; the Library and close-up; Achievements (bounties with a daily swap, story, mastery). |
+| `src/77_shop.js` | The Shop: power-ups (pictures in `PU_ART`), selling spares, the forge, "tap again" (`armed`), the little movements. |
+| `src/78_trade.js` | Trades: offers for you and yours, the composer (find a player, pick spares, the fairness meter), recent trades. |
 | `src/90_main.js` | State, layout, tabs, input, start-up, messages to the game (`postMessage`: `close`, `coins`). `window.__cards` is a test hook: keep it. |
 | `build.py` | Writes `public/index.html` (test page), `../public/cards.html` (Olympus Hunt, served as `/cards`) and `../src/cards_data.js` (for the server). Copies Olympus Hunt's sprite code out of `game-src/`. |
 | `../src/cards.js` | **The bank** on Olympus Hunt's Worker: tables `card_*`, routes, achievements (`OH_ACH`), bounties (`OH_BOUNTY`, `OH_WEEKLY`), payouts with a ledger. `src/index.js` only imports it, adds its tables, routes `/api/cards/*`, and calls `cardsOnSave` from the saves PUT. |
 | `../game-src/94_cards.js` | In the game: the button, banner, the frame the page opens in, coin toasts (held during a hunt, shown on the results screen). `Store.push` (30_core.js) passes `res.awards` to it. |
 | `test/check.js` | The test page in a headless browser: desktop, Chromebook, phone upright and sideways, an old v0.2 library. |
-| `test/server_check.js` | The bank against `wrangler dev`: welcome gift, packs, rate limit, achievements once, bounties capped and plausible, swap once a day, bad-luck protection. |
+| `test/server_check.js` | The bank against `wrangler dev`: welcome gift, packs, rate limit, achievements once, bounties capped and plausible, swap once a day, bad-luck protection; step 4: selling only spares (and the last spare sold twice at once sells once), the forge, power-up limits and grants, trades (eligibility, fairness, spares only, accepted twice at once happens once, called off if the spares are gone). |
+| `test/bc_check.js` | Brick & Coin with Trading Cards against two `wrangler dev`s; power-ups (Rush, Overtime) arriving in a company. |
 | `test/game_check.js` | Olympus Hunt with Trading Cards against `wrangler dev`: title button and banner, the page over the game, a pack, coin toasts, a new game, short window, Chromebook, phones. |
 
 ```bash
@@ -48,4 +60,9 @@ node olympus-cards/test/game_check.js http://127.0.0.1:8788
 - An achievement pays once per account (one row per account, game and id). A bounty's payment is a row too, keyed by the
   day or week. A hunt counts toward a bounty only with 60 seconds of new play time behind it.
 - Daily bounties reset at midnight UTC, weeks on Monday.
-- New tables only; no existing table changes. Old saves load as before (no new save fields yet).
+- New tables only; no existing table changes. Step 4 added `card_trade` and `card_guard`: a batch that must happen whole
+  (a sale, a forge, a purchase, a trade's swap) writes a guard row after each step that has to change exactly one row
+  (`ok = changes()`, CHECK ok = 1), so if anything changed meanwhile the whole batch rolls back.
+- Gems are never turned into coins or back. A power-up is a grant the game applies once (its id is kept in the save:
+  Olympus Hunt's `cardGrants`, Brick & Coin's `ROOT.cardGrants`). New save fields are optional and filled in on load.
+- Brick & Coin's power-ups never give cash or shares and never touch the shared world: they only speed up your own company.

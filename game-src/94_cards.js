@@ -42,7 +42,7 @@ function cardsOpen(hash = '') {
 function cardsClose() {
   if (!TC.open) return;
   TC.open = false; Music.duck(!!G.paused);
-  $('cardsLayer').hidden = true; if (TC.frame) TC.frame.remove(); TC.frame = null;
+  $('cardsLayer').hidden = true; if (TC.frame) TC.frame.remove(); TC.frame = null; TC.grantDue = true;
   if (!$('scrTitle').hidden) { cardsTitle(); $('btnCards').focus({ preventScroll: true }); }
 }
 // The page says when it's done, and how many coins there are now (it's on this site: anything else is ignored).
@@ -50,6 +50,7 @@ addEventListener('message', ev => {
   if (ev.origin !== location.origin || !TC.frame || ev.source !== TC.frame.contentWindow) return;
   const d = ev.data || {};
   if (d.tc === 'close') cardsClose();
+  else if (d.tc === 'grant' && d.game === 'oh') TC.grantDue = true;           // a power-up was bought: it arrives once the page closes
   else if (d.tc === 'coins' && typeof d.coins === 'number') { TC.peek = Object.assign(TC.peek || {}, { coins: d.coins, gift: 0 }); cardsBanner(); }
 });
 $('btnCards').onclick = () => cardsOpen();
@@ -96,3 +97,57 @@ setInterval(() => {                                               // a hunt star
 }, 250);
 $('coinToast').onclick = () => { clearTimeout(TC.toastT); TC.toasts = []; TC.toastOn = false; $('coinToast').classList.remove('on'); $('coinToast').hidden = true; cardsOpen('#achievements'); };
 document.addEventListener('click', ev => { const b = ev.target.closest('[data-cards]'); if (b) cardsOpen(b.dataset.cards); });
+
+/* ---- power-ups bought with gems (Trading Cards step 4) ----
+   The card bank keeps a grant for every power-up bought for Olympus Hunt. The game asks for them when it's safe (in
+   town, not in a hunt, with a save loaded), applies each to the save, keeps the grant's id in the save (s.cardGrants) so
+   it can never apply twice, saves, and tells the bank they're done. One that can't apply yet waits: a blessing while one
+   is already on you, a crate before you've cleared a hunt on your rank, potions when the bag is full. */
+let grantBusy = false, grantAt = 0;
+async function cardsGrants() {
+  if (!cardsOn() || !Store.user || !G.save || q || grantBusy || TC.open || !(G.mode === 'village' || G.mode === 'panel')) return;
+  TC.grantDue = false; grantBusy = true; grantAt = Date.now();
+  try {
+    const r = await Store.call('GET', 'cards/grants?game=oh'), list = r && Array.isArray(r.grants) ? r.grants : [];
+    if (!list.length || !G.save || q) return;
+    const s = G.save, done = [], said = [];
+    if (!Array.isArray(s.cardGrants)) s.cardGrants = [];
+    for (const g of list) {
+      if (s.cardGrants.includes(g.id)) { done.push(g.id); continue; }   // applied before, but the bank never heard
+      const msg = applyGrant(s, g.item); if (!msg) continue;           // can't apply yet: it waits for next time
+      s.cardGrants.push(g.id); done.push(g.id); said.push(msg);
+    }
+    if (!done.length) return;
+    s.cardGrants = s.cardGrants.slice(-100);
+    persist(true);
+    if (G.mode === 'panel') renderHub();
+    said.forEach((m, i) => setTimeout(() => { toast(m, 3400); Sound.play('blessing'); }, i * 1600));
+    Store.call('POST', 'cards/grants/done', { ids: done }).catch(() => {});
+  } catch (e) {} finally { grantBusy = false; }
+}
+// Drachmae worth about one hunt's pay on your rank: the best plain (not a god's) hunt you've cleared there.
+function grantPurse(s) {
+  const pays = QUESTS.filter(qd => s.cleared[qd.id] && qd.rank === s.rank && !qd.boss && !qd.north && !qd.endless).map(qd => qd.reward);
+  return Math.round((pays.length ? Math.max(...pays) : huntPay(RANKS[s.rank].off + 1)) / 10) * 10;
+}
+// Five parts from hunts you've cleared on your rank, the common ones more often (as hunting gives them).
+function grantCrate(s) {
+  const ids = [...new Set(QUESTS.filter(qd => s.cleared[qd.id] && qd.rank === s.rank && !qd.north).flatMap(questParts))].filter(id => partItem(id) && !partItem(id).trophy);
+  if (!ids.length) return null;
+  const w = ids.map(id => [0, 6, 4, 2, 1][partItem(id).rarity || 1] || 1), tot = w.reduce((a, b) => a + b, 0), got = {};
+  for (let i = 0; i < 5; i++) { let x = Math.random() * tot, k = 0; while ((x -= w[k]) > 0) k++; got[ids[k]] = (got[ids[k]] || 0) + 1; }
+  for (const [id, n] of Object.entries(got)) s.inv[id] = (s.inv[id] || 0) + n;
+  return Object.entries(got).map(([id, n]) => `${n > 1 ? n + ' ' : ''}${partItem(id).name}`).join(', ');
+}
+function applyGrant(s, item) {
+  if (item === 'oh_potions') {
+    let n = 0; for (const id of Object.keys(POTIONS)) if ((s.potions[id] || 0) < POTION_MAX) { s.potions[id] = (s.potions[id] || 0) + 1; n++; }
+    return n ? 'Power-up: a potion bundle is in your bag' : null;
+  }
+  if (item === 'oh_purse') { const pay = grantPurse(s); s.money += pay; return `Power-up: a purse of ${fmtMoney(pay)} drachmae`; }
+  if (item === 'oh_crate') { const got = grantCrate(s); return got ? `Power-up: a material crate (${got})` : null; }
+  if (item === 'oh_blessing') { if (s.blessing) return null; s.blessing = true; s.blessGod = 'hestia'; return 'Power-up: Hestia will get you back up once in your next hunt'; }
+  if (item === 'oh_favour') { s.favour = Math.min(50, (s.favour || 0) + 5); return 'Power-up: Titan’s Favour: double parts from your next 5 hunts won'; }
+  return null;
+}
+setInterval(() => { if (TC.grantDue || Date.now() - grantAt > 120000) cardsGrants(); }, 3000);

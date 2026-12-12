@@ -267,8 +267,14 @@ function keepBuffer(p) {
 /* ---------------------------------------------------------------- production */
 // v0.20: how fast one product's buildings run in a company, before the world's news and the HQ's limit
 function bldSpeed(p, c = S) { return specSpeed(p, c) * mastSpeed(p) * lvSpeed(c) * shopSpeed(c); }   // (v0.35: and the Business shop's automation)   // v0.21 speciality, v0.22 mastery, v0.23 Level 10 and landmarks
+// v0.52: Rush and Golden Hour (Trading Cards power-ups): every building runs twice as fast while ROOT.rush (seconds of play) lasts.
+// Only while someone's playing: it doesn't run, or run down, while the game is idle or closed. It never touches the shared world.
+function rushMult(rate = 1) { return rate === 1 && ROOT && ROOT.rush > 0 ? 2 : 1; }
+// v0.52: Overtime (a power-up): the next catch-up after the game was closed counts up to 4 hours instead of 2
+const OVERTIME_MAX = 4 * 3600;
+function offlineCap() { return ROOT && ROOT.overtime ? OVERTIME_MAX : OFFLINE_MAX; }
 function stepProduction(dt, offlineRate = 1, live = offlineRate === 1) {   // live (v0.19): minding prices as it goes, as a managed company does too
-  const eff = efficiency() * boostMult() * offlineRate;
+  const eff = efficiency() * boostMult() * offlineRate * rushMult(offlineRate);
   if (S.boostLeft > 0) S.boostLeft = Math.max(0, S.boostLeft - dt * offlineRate);   // idle or closed, it fades as slowly as the town runs
   for (let i = 0; i < S.lots.length; i++) {
     const l = S.lots[i]; if (!l || l.b === 'hq') continue;
@@ -524,6 +530,7 @@ function step(dt) {
   for (const c of allCos()) if (c !== S) withCo(c, () => coStep(dt, AWAY_RATE * MANAGED));   // v0.19: the others, under their managers
   if (ROOT && ROOT.grp && ROOT.grp.lines && ROOT.grp.lines.length) lineStep(dt);               // v0.21: supply lines between them
   ORD_T += dt; if (ORD_T >= 1) { ORD_T = 0; if (ROOT) { ordersTick(); if (ROOT.grp) { walletSweep(); icTidy(); } } }   // v0.22: the orders board (v0.37: and no money left outside a company)
+  if (ROOT && ROOT.rush > 0 && AWAY_RATE === 1) { ROOT.rush = Math.max(0, ROOT.rush - dt); if (!ROOT.rush && LOG.onToast) LOG.onToast('Rush is over: your buildings are back to their usual speed', 'good'); }   // v0.52
 }
 let ORD_T = 0;
 // one company's step (S), at a rate: 1 while you're in it
@@ -562,13 +569,18 @@ function coStep(dt, rate) {
 // Production while the game was closed: a quarter speed, for up to 2 hours, at plain prices. Booms, slumps and weather
 // are left out (v0.05): the world's news is public and timed, so a return could otherwise be timed to a boom.
 function offlineCatchUp(sec) {   // v0.19: every company, each at a quarter speed
+  const r = offlineCatchUp0(sec);
+  if (r && ROOT && ROOT.overtime && sec >= 600) { ROOT.overtime = 0; r.overtime = true; }   // v0.52: Overtime is used up by the first real absence
+  return r;
+}
+function offlineCatchUp0(sec) {
   if (lines().length) return groupCatchUp(sec);   // v0.21: with supply lines they run side by side
   const r = coCatchUp(sec); if (!r) return r;
   for (const c of allCos()) if (c !== S) { const o = withCo(c, () => coCatchUp(sec)); if (o) { r.earned += o.earned; r.rent += o.rent; if (o.rent > 0) r.sec = Math.max(r.sec, o.sec); r.cos = (r.cos || 1) + 1; } }
   return r;
 }
 function coCatchUp(sec) {
-  const gone = sec; sec = Math.min(sec, OFFLINE_MAX); if (!(sec >= 30)) return null;
+  const gone = sec; sec = Math.min(sec, offlineCap()); if (!(sec >= 30)) return null;
   const cash0 = S.cash, stepN = Math.ceil(sec / 5), dt = sec / stepN, keep = [WS.mult, WS.speed, WS.noise];
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true;   // plain prices: no news, and no crowd (v0.07)
   PROFIT_OFF = true;                                              // v0.11: and none of it counts as this minute's profit
@@ -584,7 +596,7 @@ function coCatchUp(sec) {
   return { sec: rent > 0 ? rentSec : sec, earned: S.cash - cash0, rent };
 }
 function groupCatchUp(sec) {
-  const gone = sec; sec = Math.min(sec, OFFLINE_MAX); if (!(sec >= 30)) return null;
+  const gone = sec; sec = Math.min(sec, offlineCap()); if (!(sec >= 30)) return null;
   const cos = allCos(), cash0 = cos.map(c => c.cash), stepN = Math.ceil(sec / 5), dt = sec / stepN, keep = [WS.mult, WS.speed, WS.noise];
   WS.mult = {}; WS.speed = {}; WS.noise = {}; CROWD_OFF = true; PROFIT_OFF = true;
   try {
@@ -598,7 +610,7 @@ function groupCatchUp(sec) {
   PROFIT_OFF = false;
   return { sec: rent > 0 ? rentSec : sec, earned: cos.reduce((a, c, i) => a + c.cash - cash0[i], 0), rent, cos: cos.length > 1 ? cos.length : undefined };
 }
-function awayText(r) { const m = r.sec / 60; return `While you were away (${m < 120 ? Math.round(m) + ' min' : Math.round(m / 6) / 10 + ' h'}): ${r.earned >= 0 ? '+' : ''}${money(r.earned, false)}${r.cos ? ` from ${r.cos} companies` : ''}${r.rent > 0 ? `, ${money(r.rent, false)} of it rent` : ''}`; }
+function awayText(r) { const m = r.sec / 60; return `${r.overtime ? 'Overtime! ' : ''}While you were away (${m < 120 ? Math.round(m) + ' min' : Math.round(m / 6) / 10 + ' h'}): ${r.earned >= 0 ? '+' : ''}${money(r.earned, false)}${r.cos ? ` from ${r.cos} companies` : ''}${r.rent > 0 ? `, ${money(r.rent, false)} of it rent` : ''}`; }
 
 /* ---------------------------------------------------------------- save / load */
 // the save holds the company only: the shared world (S.assets, S.house, S.rivals) is worked out, never stored
@@ -636,7 +648,10 @@ function bakLocalDrop(acct) { try { localStorage.setItem(BAK_KEY, JSON.stringify
 function bakLocalNow(why) { try { const cur = localStorage.getItem(SAVE_KEY); if (cur) bakLocalPush(cur, why); } catch (e) {} }
 function loadLocal() { try { const s = localStorage.getItem(SAVE_KEY); return s ? JSON.parse(s) : null; } catch (e) { return null; } }
 function adopt(obj) {
-  ROOT = obj; if (ROOT.grp) { ROOT.grp.cos = (Array.isArray(ROOT.grp.cos) ? ROOT.grp.cos : []).filter(c => c && Array.isArray(c.lots) && c.company).slice(0, GRP_MAX - 1); ROOT.grp.wallet = Math.max(0, +ROOT.grp.wallet || 0); }
+  ROOT = obj;
+  if (!Array.isArray(ROOT.cardGrants)) ROOT.cardGrants = [];   // v0.52: Trading Cards power-ups this save has had (63_cards.js)
+  ROOT.rush = Math.max(0, Math.min(4 * 3600, +ROOT.rush || 0)); ROOT.overtime = ROOT.overtime ? 1 : 0;
+  if (ROOT.grp) { ROOT.grp.cos = (Array.isArray(ROOT.grp.cos) ? ROOT.grp.cos : []).filter(c => c && Array.isArray(c.lots) && c.company).slice(0, GRP_MAX - 1); ROOT.grp.wallet = Math.max(0, +ROOT.grp.wallet || 0); }
   adoptSubs([ROOT, ...(ROOT.grp ? ROOT.grp.cos : [])]);
   for (const c of [ROOT, ...(ROOT.grp ? ROOT.grp.cos : [])]) { S = c; adoptCo(); }
   S = ROOT; S = allCos()[ROOT.grp ? ROOT.grp.active | 0 : 0] || ROOT;

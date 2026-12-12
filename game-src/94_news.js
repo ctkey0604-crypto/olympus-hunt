@@ -8,6 +8,9 @@ const NEWS = [
       'Packs cost 100 coins. You earn coins by playing: beating gods and Titans, reaching new ranks, the North and the Endless Hunt, plus three bounties a day and one a week. Your first visit brings 300 coins to start.',
       'Coins pop up as you earn them. During a hunt they wait for the results screen.',
       'Your Library keeps every card you’ve found, with the odds for each pack. Cards and coins belong to your Inspirapixel account, so log in to earn them.',
+      'The Shop: sell spare cards for gems, then spend them on power-ups: a potion bundle, a purse of drachmae, a material crate, Hestia’s blessing, and once a week Titan’s Favour (double parts from your next 5 hunts won). Power-ups arrive the next time you’re in town.',
+      'The forge: missing a card? Make it with gems.',
+      'Trades: swap spare cards with other players, card for card. One of every card always stays in your Library.',
     ],
     changed: [
       'The banner on the title screen is for Trading Cards now.',

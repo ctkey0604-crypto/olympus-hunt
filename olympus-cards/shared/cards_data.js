@@ -29,6 +29,38 @@ const FOIL = .05;                       // any card, any slot
 const PACK_PRICE = 100;                 // coins, for every series
 const PITY = 40;                        // a player who opens PITY - 1 packs of a set without a Mythic gets one in the next
 
+/* ---- gems (PLAN.md section 4): spare cards sell for gems; gems forge missing cards and buy power-ups ----
+   Balance (node olympus-cards/tools/pack_sim.js): a player has about 70 gems after 10 packs, 450 after 30, then makes about
+   30 a pack, which is about 35 a day in each game once the achievements are done. Power-ups cost about 3 gems for each minute
+   of play they save: a small one is about a day's gems, a weekly one about four or five days'. */
+const SELL = { C: 1, U: 3, R: 10, E: 30, M: 120 };    // gems for one spare
+const FOIL_SELL = 3;                                   // a foil spare sells for three times as much
+const FORGE = { C: 10, U: 25, R: 60, E: 150, M: 500 }; // gems to make a card you don't have yet
+
+// Power-ups, bought with gems. Buying one makes a grant on the server; the game it's for applies it the next time it can,
+// and keeps the grant's id in its save so it can never apply twice. A limit is per day or per week (midnight UTC; weeks start
+// on Monday). Brick & Coin's never give cash or shares and never touch the market: they only speed up your own company.
+const POWERUPS = {
+  oh: [
+    { id: 'oh_potions',  name: 'Potion bundle',     gems: 25,  limit: 3, per: 'day',  icon: 'potion', text: 'One of each potion: health, strength and speed, up to the three of each you can carry.' },
+    { id: 'oh_purse',    name: 'Purse of drachmae', gems: 30,  limit: 2, per: 'day',  icon: 'purse',  text: 'Drachmae worth about one hunt’s pay on your rank.' },
+    { id: 'oh_crate',    name: 'Material crate',    gems: 45,  limit: 1, per: 'day',  icon: 'crate',  text: 'Five parts from hunts you’ve cleared on your rank.' },
+    { id: 'oh_blessing', name: 'Hestia’s blessing', gems: 25,  limit: 1, per: 'day',  icon: 'flame',  text: 'Get back up once the next time you fall in a hunt (not in the Coliseum). It waits if a blessing is already on you.' },
+    { id: 'oh_favour',   name: 'Titan’s Favour',    gems: 150, limit: 1, per: 'week', icon: 'titan',  text: 'Double parts from the next 5 hunts you win.' },
+  ],
+  bc: [
+    { id: 'bc_rush',     name: 'Rush',              gems: 30,  limit: 3, per: 'day',  icon: 'bolt',   text: 'Your buildings run twice as fast for your next 10 minutes of play.' },
+    { id: 'bc_orders',   name: 'New orders',        gems: 20,  limit: 3, per: 'day',  icon: 'scroll', text: 'Every empty slot on the orders board fills right away (from Level 2).' },
+    { id: 'bc_overtime', name: 'Overtime',          gems: 45,  limit: 1, per: 'day',  icon: 'moon',   text: 'The next time you close the game, your companies keep earning for up to 4 hours instead of 2.' },
+    { id: 'bc_golden',   name: 'Golden Hour',       gems: 150, limit: 1, per: 'week', icon: 'sun',    text: 'Your buildings run twice as fast for your next hour of play.' },
+  ],
+};
+const POWERUP = Object.fromEntries(Object.values(POWERUPS).flat().map(p => [p.id, p]));
+
+// Trades between players: card for card (no coins or gems), spares only, up to 5 cards a side, and close in value (tradeFair).
+// Both players need some play behind them, so a new account can't pass its welcome packs on.
+const TRADE = { max: 5, perDay: 5, open: 10, days: 3, minPacks: 5, minEarned: 300 };
+
 // Olympus Hunt, Series I: Olympus. Sprites are Olympus Hunt's own (olympus-cards/build.py copies its art code).
 // spr: the sprite (when it isn't the id). bg: the scene behind the art (SCENES in olympus-cards/src/20_cards.js).
 // grp: the god chapter it first turns up in, for collections. big: drawn bigger in the game, so a step bigger on its card.
@@ -194,6 +226,15 @@ function cardOdds(c) {
 }
 function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
 function foilOdds() { return 1 - (1 - FOIL) ** SLOTS.length; }
+// What of a card a player may sell or trade: every copy but one, and the one kept is a foil if they have a foil.
+function spareOf(n, f) {
+  n = Math.max(0, Math.floor(n) || 0); f = Math.max(0, Math.min(n, Math.floor(f) || 0));
+  return f > 0 ? { plain: n - f, foil: f - 1 } : { plain: Math.max(0, n - 1), foil: 0 };
+}
+const cardValue = (id, foil) => SELL[CARD[id].r] * (foil ? FOIL_SELL : 1);      // in gems, as a spare sells
+const tradeValue = list => list.reduce((n, c) => n + cardValue(c.id, c.foil), 0);
+// Neither side may be worth more than about twice the other (a little slack so Commons can be swapped two for one).
+const tradeFair = (a, b) => a > 0 && b > 0 && Math.max(a, b) <= 2 * Math.min(a, b) + 3;
 function oneIn(p) { const n = 1 / p; return n < 1.5 ? 'nearly every pack' : `about 1 in ${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} packs`; }
 
 function pickRar(slot, rnd) {

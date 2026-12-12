@@ -33,13 +33,14 @@ function cardsClose() {
   if (!TCB.open) return;
   TCB.open = false; const layer = document.getElementById('cardsLayer'); layer.hidden = true;
   if (TCB.frame) TCB.frame.remove(); TCB.frame = null;
-  TCB.peekAt = 0; if (!running) { cardsPeek(); renderTitle(); }
+  TCB.peekAt = 0; TCB.grantDue = true; if (!running) { cardsPeek(); renderTitle(); }
 }
 // The page says when it's done, and the coins it has now (it's on this site: anything else is ignored).
 addEventListener('message', ev => {
   if (ev.origin !== location.origin || !TCB.frame || ev.source !== TCB.frame.contentWindow) return;
   const d = ev.data || {};
   if (d.tc === 'close') cardsClose();
+  else if (d.tc === 'grant' && d.game === 'bc') TCB.grantDue = true;     // a power-up was bought: it arrives once the page closes
   else if (d.tc === 'coins' && typeof d.coins === 'number') TCB.peek = Object.assign(TCB.peek || {}, { coins: d.coins, gift: 0 });
 });
 // What a save just earned: [{coins, why}], a toast each with the coin sound
@@ -48,3 +49,40 @@ function cardsAwards(list) {
   if (TCB.peek) TCB.peek.coins = (TCB.peek.coins || 0) + a.reduce((n, x) => n + x.coins, 0);
   a.forEach((x, i) => setTimeout(() => { if (LOG.onToast) LOG.onToast(`+${x.coins.toLocaleString('en-US')} Trading Cards coins · ${x.why}`, 'big', 'coins'); }, i * 900));
 }
+
+/* ---- power-ups bought with gems (v0.52, Trading Cards step 4) ----
+   The card bank keeps a grant for each power-up bought for Brick & Coin (on either game's Trading Cards page). The game
+   asks for them while it's running, applies each to the save, keeps its id in the save (ROOT.cardGrants) so it can never
+   apply twice, saves, and tells the bank it's done. One that can't apply yet waits: New orders while the board is full or
+   before Level 2, Overtime while one is already set. None of them give cash or shares, or touch the market. */
+TCB.grantDue = true; TCB.grantAt = 0; TCB.grantBusy = false;
+async function cardsGrants() {
+  if (!cardsOn() || !NET.token || !running || !ROOT || TCB.open || TCB.grantBusy) return;
+  TCB.grantDue = false; TCB.grantBusy = true; TCB.grantAt = Date.now();
+  try {
+    const r = await netCall('/cards/grants?game=bc'), list = r && Array.isArray(r.grants) ? r.grants : [];
+    if (!list.length || !ROOT) return;
+    if (!Array.isArray(ROOT.cardGrants)) ROOT.cardGrants = [];             // (a company started this session never went through adopt())
+    const done = [], said = [];
+    for (const g of list) {
+      if (ROOT.cardGrants.includes(g.id)) { done.push(g.id); continue; }   // applied before, but the bank never heard
+      const msg = cardsApply(g.item); if (!msg) continue;                  // can't apply yet: it waits for next time
+      ROOT.cardGrants.push(g.id); done.push(g.id); said.push(msg);
+    }
+    if (!done.length) return;
+    ROOT.cardGrants = ROOT.cardGrants.slice(-100);
+    saveLocal(); netSaveNow();
+    said.forEach((m, i) => setTimeout(() => { if (LOG.onToast) LOG.onToast(m, 'big', 'coins'); }, i * 1200));
+    netCall('/cards/grants/done', { ids: done }).catch(() => {});
+  } catch (e) {} finally { TCB.grantBusy = false; }
+}
+function cardsApply(item) {
+  if (item === 'bc_rush' || item === 'bc_golden') {
+    const add = item === 'bc_rush' ? 600 : 3600; ROOT.rush = Math.min(4 * 3600, (ROOT.rush || 0) + add);
+    return `${item === 'bc_rush' ? 'Rush' : 'Golden Hour'}: your buildings run twice as fast for ${Math.round(ROOT.rush / 60)} minutes of play`;
+  }
+  if (item === 'bc_orders') { const n = ordersFillNow(); return n ? `New orders: ${n} more on the board` : null; }
+  if (item === 'bc_overtime') { if (ROOT.overtime) return null; ROOT.overtime = 1; return 'Overtime: next time you close the game, your companies earn for up to 4 hours'; }
+  return null;
+}
+setInterval(() => { if (TCB.grantDue || Date.now() - TCB.grantAt > 120000) cardsGrants(); }, 3000);

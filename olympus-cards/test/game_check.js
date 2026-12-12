@@ -5,7 +5,7 @@
 // Checks: on the title, a guest sees the Trading Cards button and banner (in place of Brick & Coin's); the button opens the
 // Trading Cards page over the game and Back closes it; a guest can look but is told to log in; a signed-in player gets the
 // welcome gift, opens a pack and the banner then says how many packs are ready; coins a save earns show as a toast; the
-// game itself still boots, starts a new game and plays; Play stays on screen in a short window; a Chromebook and a phone
+// game itself still boots, starts a new game and plays; power-ups bought with gems arrive in town and are saved once; Play stays on screen in a short window; a Chromebook and a phone
 // held sideways and upright work. Screenshots go in test/out/game-*. Exits 1 on any failure.
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
@@ -107,6 +107,36 @@ const closed = page => page.evaluate(() => document.getElementById('cardsLayer')
   await wait(800);
   ok(await page.evaluate(() => !document.getElementById('stage').hidden), 'the game is running after a new game');
   await page.context().close();
+
+  console.log('Power-ups bought with gems arrive in the game');
+  {
+    // a save past the first steps, in town, with one hunt cleared: Play goes straight there
+    const acct = await account(), H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + acct.token };
+    const save = { v: 3, createdAt: Date.now() - 3600e3, savedAt: Date.now(), playtime: 900, money: 1000, inv: {}, weapons: ['bronze_sword'], weapon: 'bronze_sword',
+      pieces: ['traveler:head', 'traveler:chest', 'traveler:legs', 'traveler:feet'], equip: { head: 'traveler', chest: 'traveler', legs: 'traveler', feet: 'traveler' },
+      shields: [], shield: null, potions: { health: 0, strength: 0, speed: 3 }, cleared: { road_bandits: 1 }, rank: 0, refine: {}, endless: { best: 0, last: 0 },
+      seenIntro: true, tut: 6, blessing: false };
+    const put = await fetch(BASE + '/api/saves/1', { method: 'PUT', headers: H, body: JSON.stringify({ save, cv: 2, base: null }) }).then(r => r.json());
+    ok(put.ok, 'a save in town to play');
+    page = await boot(browser, { viewport: { width: 1280, height: 800 } }, acct);
+    const id = c => 'g' + c.repeat(18), grants = [['a', 'oh_potions'], ['b', 'oh_purse'], ['c', 'oh_blessing'], ['d', 'oh_favour'], ['e', 'oh_crate']].map(([c, item]) => ({ id: id(c), item, at: Date.now() }));
+    let served = 0, done = null, sent = null;
+    await page.route('**/api/cards/grants?*', r => { served++; r.fulfill({ json: { grants: served === 1 ? grants : [] } }); });
+    await page.route('**/api/cards/grants/done*', r => { done = r.request().postDataJSON().ids; r.fulfill({ json: { ok: true, done: done.length } }); });
+    await page.route('**/api/saves/*', r => { if (r.request().method() === 'PUT') { const b = r.request().postDataJSON(); if (b && b.save && Array.isArray(b.save.cardGrants) && b.save.cardGrants.length) sent = b.save; } r.continue(); });
+    await page.click('#btnPlay');
+    await page.waitForFunction(() => !document.getElementById('stage').hidden, null, { timeout: 15000 });
+    for (let i = 0; i < 40 && !done; i++) await wait(250);
+    ok(!!done && done.length === 5, 'the game picks up its five power-ups in town, and tells the bank');
+    ok(!!sent && sent.potions.health === 1 && sent.potions.strength === 1 && sent.potions.speed === 3, 'potion bundle: one of each, but no more than three of a kind');
+    ok(!!sent && sent.money > 1000 && sent.blessing === true && sent.favour === 5, `a purse (+${sent ? sent.money - 1000 : 0} drachmae), Hestia’s blessing, and Titan’s Favour for 5 hunts`);
+    ok(!!sent && Object.values(sent.inv).reduce((a, b) => a + b, 0) === 5, 'a material crate: five parts from the hunt cleared');
+    ok(!!sent && grants.every(g => sent.cardGrants.includes(g.id)), 'the save keeps the grants’ ids, so none can apply twice');
+    const t = await page.waitForSelector('#toast:not([hidden])', { timeout: 6000 }).then(() => page.evaluate(() => document.getElementById('toast').textContent), () => '');
+    ok(/Power-up/.test(t), `a message says what came (“${t}”)`);
+    await shot(page, 'pw1-power-up');
+    await page.context().close();
+  }
 
   console.log('A short laptop window (880x456)');
   page = await boot(browser, { viewport: { width: 880, height: 456 } });

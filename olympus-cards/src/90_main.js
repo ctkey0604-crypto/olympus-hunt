@@ -5,7 +5,7 @@
    many coins there are now (postMessage).
    ========================================================================== */
 const G = {
-  mode: 'boot', save: loadSave(), own: {}, coins: 0, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  mode: 'boot', save: loadSave(), own: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
   set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
@@ -110,17 +110,23 @@ function setCoins(n, bump) {
   if (EMBED) try { parent.postMessage({ tc: 'coins', coins: n }, location.origin); } catch (e) {}
   setButtons();
 }
+// gems: 'bump' when they go up, 'drop' when they're spent
+function setGems(n, how) {
+  G.gems = n; $('gemN').textContent = n.toLocaleString('en-US');
+  if (how) { const g = $('gems'); g.classList.remove('bump', 'drop'); void g.offsetWidth; g.classList.add(how); }
+}
 let noteT = 0;
 function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(() => n.classList.remove('on'), ms); }
 
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
   G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
-  setCoins(st.coins || 0);
+  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power;
   $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  $('tradeDot').hidden = !(st.trades > 0);
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
   $('achDot').hidden = !(st.caught && st.caught.length) && !owed;
-  if (G.tab === 'library') libraryRender(); else if (G.tab === 'ach') achRender();
+  if (G.tab === 'library') libraryRender(); else if (G.tab === 'ach') achRender(); else if (G.tab === 'shop') shopRender();
   setHint();
 }
 
@@ -129,13 +135,16 @@ function showTab(tab) {
   if (G.tab === tab) return;
   if (INS.k) inspectClose();
   G.tab = tab;
-  for (const b of document.querySelectorAll('#tabs button')) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
-  $('library').hidden = tab !== 'library'; $('achSheet').hidden = tab !== 'ach';
+  for (const b of document.querySelectorAll('#tabs button')) { b.setAttribute('aria-selected', String(b.dataset.tab === tab)); if (b.dataset.tab === tab) try { b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); } catch (e) {} }
+  $('library').hidden = tab !== 'library'; $('achSheet').hidden = tab !== 'ach'; $('shopSheet').hidden = tab !== 'shop'; $('tradeSheet').hidden = tab !== 'trades';
   if (tab === 'library') { libraryRender(); $('library').scrollTop = 0; }
   if (tab === 'ach') { achRender(); $('achSheet').scrollTop = 0; $('achDot').hidden = true; }
+  if (tab === 'shop') { SHOP.armed = null; shopRender(); $('shopSheet').scrollTop = 0; }
+  if (tab === 'trades') { TR.armed = null; tradesRender(); tradesLoad(); $('tradeSheet').scrollTop = 0; }
   if (tab === 'packs' && G.mode === 'summary') { /* the cards wait where they were */ }
   SFX.whoosh(.08, .2, 600, 1800);
   try { history.replaceState(null, '', tab === 'packs' ? location.pathname + location.search : '#' + (tab === 'ach' ? 'achievements' : tab)); } catch (e) {}
+  if (EMBED) try { parent.postMessage({ tc: 'tab', tab }, location.origin); } catch (e) {}
 }
 // back to the game (or nowhere, on the standalone page)
 function closeCards() {
@@ -212,6 +221,10 @@ function bindInput() {
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { sndInit(); showTab(b.dataset.tab); };
   $('bLibrary2').onclick = () => { sndInit(); showTab('library'); };
   $('coins').onclick = () => { sndInit(); showTab('ach'); };
+  $('gems').onclick = () => { sndInit(); showTab('shop'); };
+  $('shopBody').onclick = e => { sndInit(); shopClick(e); };
+  $('tradeBody').onclick = e => { sndInit(); tradeClick(e); };
+  $('tradeBody').addEventListener('submit', tradeSubmit);
   $('bBack').onclick = closeCards;
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
@@ -226,6 +239,7 @@ function bindInput() {
   });
   addEventListener('keydown', e => {
     sndInit();
+    if (e.target && e.target.tagName === 'INPUT') { if (e.key === 'Escape') e.target.blur(); return; }   // typing a player's name
     if (e.key === 'Escape') { if (INS.k) inspectClose(); else if (G.tab !== 'packs') showTab('packs'); else closeCards(); return; }
     if (INS.k || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
@@ -269,11 +283,12 @@ function start(data) {
   const begin = () => {
     if (begun) return; begun = true; relayout(); newPack();
     const h = location.hash; if (h === '#library') showTab('library'); else if (h === '#achievements' || h === '#ach') showTab('ach');
+    else if (h === '#shop') showTab('shop'); else if (h === '#trades') showTab('trades');
   };
   Promise.race([Promise.all([fonts, loaded]), new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

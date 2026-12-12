@@ -93,5 +93,37 @@ const SFX = {
     }
   },
   dup() { if (live()) pluck(now() + .05, NOTE(60), .06, .3); },
+  /* ---- the shop and trades (step 4): every action has its own sound ---- */
+  arm() { if (!live()) return; const t = now(); tone(t, 'square', 880, .035, .035, 880); tone(t + .05, 'square', 1175, .05, .035, 1175); },   // "tap again to confirm"
+  no() { if (!live()) return; const t = now(); tone(t, 'square', 190, .09, .05, 150); tone(t + .1, 'square', 150, .14, .05, 110); },       // refused: a soft low buzz
+  pick(on) { if (live()) tone(now(), 'triangle', on ? 990 : 660, .07, .07, on ? 1320 : 495); },                                              // a card picked for a trade, or put back
+  gem(i = 0) {                                    // one gem: a bright glassy ping, a step higher each time
+    if (!live()) return; const t = now() + i * .055, f = NOTE(84 + [0, 2, 4, 7, 9, 12, 14, 16][i % 8]);
+    tone(t, 'sine', f, .25, .07, f); tone(t, 'sine', f * 2.01, .12, .025, f * 2.01); hiss(t, .04, .04, 'highpass', 7000, 9000);
+  },
+  sell(n = 1) {                                   // cards into the brazier: a whoosh, a crackle of flame, then the gems
+    if (!live()) return; const t = now(), k = Math.min(8, Math.max(1, n));
+    hiss(t, .3, .18, 'bandpass', 600, 2200, .8);
+    for (let i = 0; i < 6; i++) hiss(t + .08 + i * .045 + Math.random() * .03, .05, .12, 'bandpass', 1500 + Math.random() * 2500, 900, 2);
+    tone(t + .05, 'sine', 110, .3, .18, 70);
+    for (let i = 0; i < k; i++) SFX.gem(i + 4);
+  },
+  forge() {                                       // three blows on the anvil, then the new card shimmers
+    if (!live()) return; const t = now();
+    [0, .26, .52].forEach((d, i) => { const f = 330 - i * 20; [[1, .14], [2.4, .06], [3.9, .04], [5.6, .025]].forEach(([m, v]) => tone(t + d, 'square', f * m, .32 / Math.sqrt(m), v, f * m * .99, .001)); hiss(t + d, .07, .2, 'highpass', 2500, 6000); tone(t + d, 'sine', 90, .12, .2, 50); });
+    [72, 76, 79, 84].forEach((n, i) => bell(t + .85 + i * .07, NOTE(n), .06, 1.2));
+  },
+  buy() {                                         // a power-up: a rising chime and a puff of light
+    if (!live()) return; const t = now();
+    [64, 68, 71, 76, 80].forEach((n, i) => pluck(t + i * .05, NOTE(n), .11, .8)); bell(t + .26, NOTE(88), .07, 1.6);
+    hiss(t, .35, .12, 'bandpass', 800, 5000, .8);
+  },
+  sent() { if (!live()) return; const t = now(); SFX.slide(); bell(t + .25, NOTE(79), .06, 1); },                     // an offer goes out
+  traded() {                                      // a trade goes through: two plucks pass each other, then a chord
+    if (!live()) return; const t = now();
+    [[67, 74], [74, 67], [71, 79]].forEach(([a, b2], i) => { pluck(t + i * .09, NOTE(a), .11, .7); pluck(t + i * .09 + .03, NOTE(b2), .09, .7); });
+    [67, 71, 74, 79].forEach(n => bell(t + .32, NOTE(n), .045, 1.6)); hiss(t, .3, .08, 'highpass', 5000, 9000);
+  },
+  declined() { if (!live()) return; const t = now(); pluck(t, NOTE(64), .09, .5); pluck(t + .1, NOTE(60), .09, .7); },
   drop() { if (!live()) return; const t = now(); hiss(t, .3, .14, 'bandpass', 2400, 600, .8); tone(t + .26, 'sine', 140, .12, .25, 60); },
 };

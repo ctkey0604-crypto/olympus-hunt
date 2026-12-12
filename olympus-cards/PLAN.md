@@ -86,8 +86,11 @@ The list as it was:
   stores. The client never says "give me coins".
 - Plausibility checks. For example, a hunt counts only if the save's `playtime` rose by at least about 60 seconds for
   each hunt cleared since the last sync.
-- There's no trading between accounts in this plan, so second accounts gain nothing. If trading comes later, require
-  account age and progress.
+- **Trades** (Connor asked for them on 12 Dec 2026) are card for card only: no coins or gems change hands, only spares
+  (the first copy of every card stays), up to 5 cards a side, and the two sides close in value (`tradeFair`: neither
+  worth more than about twice the other, in sell value). Both players need 5 packs opened and 300 coins earned by playing
+  (`TRADE` in `shared/cards_data.js`), so a fresh account's welcome gift can't be passed on. 5 trades a day, 10 offers
+  waiting at once, and an offer lasts 3 days.
 - Every change to coins or gems goes in a ledger, with its reason, so the owner dashboards can show coins issued, packs
   opened and gems spent.
 
@@ -116,27 +119,33 @@ The list as it was:
 - **Finishing a set** pays 1,000 gems, a gold card back, and a title shown next to your name in both games (online
   rooms, the leaderboard, Community).
 - **Bad-luck protection:** if a player opens 39 packs of a set without a Mythic, the 40th has one.
-- **Balance check** (`node olympus-cards/tools/pack_sim.js`, for a 60-card set): a pack of all spares gives about
-  30 gems. Finishing a set takes about 125 packs on luck alone, but with the forge the median is about 57 (42–74). So
-  the real choice is between power-ups now and forging the last cards. Re-run the script after changing any price.
+- **Balance check** (`node olympus-cards/tools/pack_sim.js`, which reads the real prices from `shared/cards_data.js`):
+  a player has about 70 gems after 10 packs and 450 after 30, and late on a pack of spares gives about 30, which is about
+  36 gems a day in each game once the achievements are done. Finishing Olympus takes a median of 125 packs on luck alone
+  and 57 with the forge (Millbrook: 110 and 43). So the real choice is between power-ups now and forging the last cards.
+  Re-run the script after changing any price.
 
-### Power-ups (gems), each with a limit
+### Power-ups (gems), each with a limit (built in step 4)
+Priced at about 3 gems for each minute of play a power-up saves, so a small one costs about a day's gems and a weekly
+one about four days'. (The first draft's prices were uneven: a potion bundle and a purse are each worth about one hunt's
+pay, and Titan's Favour at 300 gems for 3 hunts was a poor deal.) The numbers live in `POWERUPS` in `shared/cards_data.js`.
+
 | Olympus Hunt | Gems | Limit |
 |---|---|---|
-| Potion bundle, one of each potion (the save allows up to 99) | 20 | 3 a day |
-| A purse of in-game money worth about one hunt's reward at your rank | 40 | 2 a day |
-| Material crate: 5 parts, only from hunts already cleared on your rank | 60 | 1 a day |
-| Hestia's blessing: get back up once in your next hunt (the existing `q.blessed` revive; not in PvP) | 80 | 1 a day |
-| Titan's Favour: double parts for the next 3 hunts | 300 | 1 a week |
+| Potion bundle: one of each potion, up to the 3 of each you can carry (`POTION_MAX`); it waits if the bag is full | 25 | 3 a day |
+| Purse of drachmae: the pay of the best plain hunt you've cleared on your rank | 30 | 2 a day |
+| Material crate: 5 parts from hunts you've cleared on your rank (common ones more often); waits until you've cleared one | 45 | 1 a day |
+| Hestia's blessing: get back up once in your next hunt (the game's own `s.blessing`); waits if one is already on you | 25 | 1 a day |
+| Titan's Favour: double parts from your next 5 hunts won (`s.favour`) | 150 | 1 a week |
 
 | Brick & Coin | Gems | Limit |
 |---|---|---|
-| Rush: your buildings run 2× for 10 minutes | 40 | 3 a day |
-| New orders right away | 25 | 3 a day |
-| Overtime: earn for 4 hours while you're away instead of 2 (`OFFLINE_MAX`) | 60 | 1 a day |
-| Golden Hour: your buildings run 2× for 1 hour | 300 | 1 a week |
+| Rush: your buildings run 2× for your next 10 minutes of play (`ROOT.rush`, counts down only while you play) | 30 | 3 a day |
+| New orders: every empty slot on the orders board fills now (from Level 2; waits until then) | 20 | 3 a day |
+| Overtime: the next time you close the game, it earns for up to 4 hours instead of 2 (`ROOT.overtime`) | 45 | 1 a day |
+| Golden Hour: your buildings run 2× for your next hour of play | 150 | 1 a week |
 
-- Both games also sell cosmetics with no limit, for 150–500 gems: titles, name colours, HQ flags.
+- Not built yet: cosmetics with no limit, for 150–500 gems (titles, name colours, HQ flags).
 - B&C power-ups never give cash or shares and never touch the stock market or IPOs, because those are shared with every
   player. The shared world must stay identical for everyone, so boosts only speed up your own buildings.
 - **Delivery:** buying creates a *grant* on the server. The game for that grant claims it on load or sync, applies it to
@@ -209,7 +218,7 @@ counter to the save in a backward-compatible way, or drop that achievement.
 - **Brick & Coin:** a button on the start menu, plus a "Trading Cards" tab in the in-game Menu next to Community.
 
 **The menu** is the same in both games, in each game's palette. A top bar shows Back, "Trading Cards", coins and gems,
-and there are five tabs:
+and there are five tabs (as built: Packs, Library, Achievements, Shop with Power-ups / Sell spares / Forge, and Trades):
 
 1. **Packs:** pick a pack (Olympus Hunt series or Brick & Coin series), see its price and odds, and rip it. The ripping is
    the prototype's, with the cards rolled on the server.
@@ -312,6 +321,9 @@ play.
 
    Bump `VERSION` and add `WHATS_NEW`. Deploy with his yes.
 4. **Both games:** the Shop (sell and forge), Power-ups with grants, collections, set rewards and the welcome gift.
+   Built on 12 Dec 2026 (cloud session, branch `claude/sweet-hypatia-btjnfz`): the Shop (sell spares, forge), Power-ups
+   with grants in both games, and player Trades (added at Connor's request). Still to do: collections and set rewards,
+   and cosmetics. The welcome gift came in step 2.
 5. **Later updates:** Series II · The Titans and Series III · The North.
 
 ## 10. Open questions for Connor

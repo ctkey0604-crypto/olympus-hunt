@@ -27,9 +27,12 @@
     <button type="button" role="tab" data-tab="packs" aria-selected="true">Packs</button>
     <button type="button" role="tab" data-tab="library" aria-selected="false" id="bLibrary">Library <i id="prog">0/60</i></button>
     <button type="button" role="tab" data-tab="ach" aria-selected="false" id="bAch">Achievements<i class="dot" id="achDot" hidden></i></button>
+    <button type="button" role="tab" data-tab="shop" aria-selected="false" id="bShop">Shop</button>
+    <button type="button" role="tab" data-tab="trades" aria-selected="false" id="bTrades">Trades<i class="dot" id="tradeDot" hidden></i></button>
   </nav>
   <div class="tools">
     <button class="pill" id="coins" aria-label="Your coins"><svg class="coin" viewBox="0 0 9 9" aria-hidden="true"><path fill="#140d0b" d="M3 0h3v1H3zM1 1h2v1H1zM6 1h2v1H6zM0 3h1v3H0zM8 3h1v3H8zM1 2h1v1H1zM7 2h1v1H7zM1 6h1v1H1zM7 6h1v1H7zM1 7h2v1H1zM6 7h2v1H6zM3 8h3v1H3z"/><path fill="#ebc152" d="M3 1h3v1H3zM2 2h5v5H2zM1 3h1v3H1zM7 3h1v3H7zM3 7h3v1H3z"/><path fill="#fff2b8" d="M3 2h1v1H3zM2 3h1v2H2z"/><path fill="#8f6c1c" d="M4 3h1v3H4zM6 5h1v1H6zM5 6h1v1H5z"/></svg><b id="coinN">0</b></button>
+    <button class="pill" id="gems" aria-label="Your gems"><svg class="gem" viewBox="0 0 9 8" aria-hidden="true"><path fill="#140d0b" d="M2 0h5v1H2zM1 1h1v1H1zM7 1h1v1H7zM0 2h1v2H0zM8 2h1v2H8zM1 4h1v1H1zM7 4h1v1H7zM2 5h1v1H2zM6 5h1v1H6zM3 6h1v1H3zM5 6h1v1H5zM4 7h1v1H4z"/><path fill="#5bc8e8" d="M2 1h5v1H2zM1 2h7v2H1zM2 4h5v1H2zM3 5h3v1H3zM4 6h1v1H4z"/><path fill="#d8f6ff" d="M2 1h2v1H2zM1 2h1v1H1zM3 2h1v2H3z"/><path fill="#2c7aa0" d="M6 2h2v2H6zM5 4h2v1H5zM5 5h1v1H5z"/></svg><b id="gemN">0</b></button>
     <button class="icon" id="bSound" aria-label="Sound on" aria-pressed="true">
       <svg viewBox="0 0 11 11" aria-hidden="true"><path fill="currentColor" d="M1 4h2v3H1zM3 3h1v5H3zM4 2h1v7H4zM5 1h1v9H5z"/>
         <path class="on" fill="currentColor" d="M7 4h1v3H7zM8 3h1v1H8zM8 7h1v1H8zM9 2h1v1H9zM9 8h1v1H9zM10 3h1v5h-1z"/>
@@ -51,6 +54,14 @@
 
 <section class="sheet" id="achSheet" hidden aria-label="Achievements">
   <div class="wrap" id="achBody"></div>
+</section>
+
+<section class="sheet" id="shopSheet" hidden aria-label="Shop">
+  <div class="wrap" id="shopBody"></div>
+</section>
+
+<section class="sheet" id="tradeSheet" hidden aria-label="Trades">
+  <div class="wrap" id="tradeBody"></div>
 </section>
 
 <section id="inspect" hidden aria-label="Card up close">
