@@ -84,7 +84,7 @@ function tearBy(adv, speed) {
 }
 function autoTear(dur) {
   const s = PK.st; if (s.gone || PK.auto) return;
-  if (!G.pull) { G.buy().then(ok => { if (ok) autoTear(dur); }); return; }
+  if (!G.pull) { G.buy(true).then(ok => { if (ok) autoTear(dur); }); return; }   // (autoTear: the Open button, a key, or a tap once bought)
   if (!s.dir) s.dir = 1;
   G.setMode('tearing'); PK.auto = { from: s.t, t: 0, dur };
 }

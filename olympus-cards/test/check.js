@@ -164,6 +164,10 @@ async function tapThrough(page, shots, prefix) {
     await pg.click('[data-tab=packs]'); await wait(300);
     await pg.evaluate(async () => { window.__cards.G.save.coins = 40; await window.__cards.refresh(); });
     ok(await pg.evaluate(() => /Earn coins/.test(document.getElementById('bOpen').textContent) && /You have 40/.test(document.getElementById('hint').textContent)), 'with 40 coins the pack says how to get more');
+    // a press (or a swipe) on the pack itself never changes the tab: it only says why it can't open
+    const pr = await pg.evaluate(() => { const r = document.getElementById('pack').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .6]; });
+    await pg.mouse.move(pr[0], pr[1]); await pg.mouse.down(); await pg.mouse.move(pr[0] + 120, pr[1] - 40, { steps: 6 }); await pg.mouse.up(); await wait(400);
+    ok(await pg.evaluate(() => window.__cards.G.tab === 'packs' && /40/.test(document.getElementById('note').textContent) && window.__cards.G.coins === 40), 'a swipe on the pack without the coins stays on Packs, and says why');
     await pg.click('#bOpen'); await wait(400);
     ok(await pg.evaluate(() => window.__cards.G.tab === 'ach' && window.__cards.G.mode === 'pack' && window.__cards.G.coins === 40), 'and the button opens Achievements, spending nothing');
     await pg.screenshot({ path: path.join(OUT, 'o1-no-coins.png') });
@@ -226,6 +230,36 @@ async function tapThrough(page, shots, prefix) {
       if (label === 'phone') await pg.screenshot({ path: path.join(OUT, 't2-phone-trades.png') });
     }
     await pg.context().close();
+  }
+
+  console.log('Turned a quarter on a sideways phone (as the games show it): taps, the tab bar and the Library scroll');
+  {
+    // a page like the games' Trading Cards layer: the cards in a frame turned -90 degrees on a short, wide screen
+    const wrap = path.join(OUT, 'turned.html'), W = 760, H = 330;
+    fs.writeFileSync(wrap, `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;height:100%;overflow:hidden}
+      iframe{position:absolute;top:0;left:0;border:0;width:100vh;height:100vw;transform:translateY(100vh) rotate(-90deg);transform-origin:0 0}</style></head>
+      <body><iframe src="${PAGE}"></iframe></body></html>`);
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, screen: { width: W, height: H }, isMobile: true, hasTouch: true }), pg = await ctx.newPage();
+    pg.on('pageerror', e => errors.push(String(e)));
+    await pg.goto('file://' + wrap); await wait(3500);
+    const f = pg.frames().find(x => x !== pg.mainFrame()), cdp = await ctx.newCDPSession(pg), S = (x, y) => [y, H - x];   // a point of the page, on the screen
+    await f.waitForFunction(() => window.__cards && window.__cards.G.mode === 'pack', null, { timeout: 8000 });
+    const tap = async (x, y) => { const [a, b] = S(x, y); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a, y: b }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+    const drag = async (x0, y0, x1, y1) => { const [a, b] = S(x0, y0), [c, d] = S(x1, y1); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: a, y: b }] });
+      for (let i = 1; i <= 14; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: a + (c - a) * i / 14, y: b + (d - b) * i / 14 }] }); await wait(16); }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await wait(900); };
+    ok(await f.evaluate(() => document.documentElement.classList.contains('rot') && innerWidth < innerHeight), 'the page knows it’s turned, and sees an upright screen');
+    const pk = await f.evaluate(() => { const r = document.getElementById('pack').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .6]; });
+    await tap(...pk); await wait(2500);
+    for (let i = 0; i < 6; i++) { await tap(160, 300); await wait(1300); }
+    ok(await f.evaluate(() => window.__cards.G.mode === 'summary'), 'taps open a pack and turn its cards');
+    const tb = await f.evaluate(() => { const t = document.getElementById('tabs'), r = t.getBoundingClientRect(); return [r.top + r.height / 2, t.scrollWidth - t.clientWidth]; });
+    await drag(260, tb[0], 60, tb[0]);
+    ok(tb[1] <= 0 || await f.evaluate(() => document.getElementById('tabs').scrollLeft > 0), 'a swipe slides the tab bar');
+    await f.evaluate(() => window.__cards.showTab('library')); await wait(500);
+    await drag(160, 600, 160, 250);
+    ok(await f.evaluate(() => document.getElementById('library').scrollTop > 200), 'a swipe scrolls the Library');
+    await ctx.close();
   }
 
   console.log('Phone, upright');

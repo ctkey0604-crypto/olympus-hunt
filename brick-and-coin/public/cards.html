@@ -69,6 +69,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 #gems.drop b{animation:drop .45s}
 @keyframes drop{30%{transform:scale(.75);color:#fff}}
 @media (max-width:760px){#tabs{order:3;flex:1 1 100%;overflow-x:auto;touch-action:pan-x;scrollbar-width:none}#tabs::-webkit-scrollbar{display:none}
+/* the page turned a quarter in a game on a sideways phone: the browser would read swipes the wrong way round, so the page scrolls itself (90_main.js, turnedScroll) */
+html.rot,html.rot *{touch-action:none!important}
   #tabs button{flex:1 0 auto;justify-content:center;padding:0 8px;white-space:nowrap}}
 @media (max-width:480px){#tabs #prog{display:none}#gems{padding:0 10px}#tabs{gap:2px;padding:3px}#tabs button{font-size:13px;padding:0 6px}}
 #bBack[hidden]{display:none}
@@ -3269,7 +3271,7 @@ function tearBy(adv, speed) {
 }
 function autoTear(dur) {
   const s = PK.st; if (s.gone || PK.auto) return;
-  if (!G.pull) { G.buy().then(ok => { if (ok) autoTear(dur); }); return; }
+  if (!G.pull) { G.buy(true).then(ok => { if (ok) autoTear(dur); }); return; }   // (autoTear: the Open button, a key, or a tap once bought)
   if (!s.dir) s.dir = 1;
   G.setMode('tearing'); PK.auto = { from: s.t, t: 0, dur };
 }
@@ -4182,10 +4184,16 @@ function newPack() {
   packNew(); G.setMode('pack');
 }
 // Buy the pack on show: the bank takes the coins and says what's inside. Resolves true once it has.
-G.buy = () => {
+// explicit: a button or a key asked for it. A press or swipe on the pack never changes the tab (12 Dec 2026): it only says why.
+G.buy = (explicit = false) => {
   if (G.pull) return Promise.resolve(true);
   if (G.buying) return G.buying;
-  if (!canBuy()) { SFX.tap(); if (!G.guest) showTab('ach'); else hintPulse(); return Promise.resolve(false); }
+  if (!canBuy()) {
+    SFX.no(); hintPulse();
+    if (explicit && !G.guest) showTab('ach');
+    else if (!G.guest) note(`A pack is ${PACK_PRICE} coins and you have ${G.coins}. Earn coins with achievements and bounties.`);
+    return Promise.resolve(false);
+  }
   setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
   G.buying = Bank.open(G.set).then(r => {
     G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons();
@@ -4284,6 +4292,45 @@ async function refresh() {
   try { applyState(await Bank.load()); } catch (e) { note(e.message); }
 }
 
+/* ---- turned a quarter (a game shows this page upright on a sideways phone, 12 Dec 2026) ----
+   The phone's browser still thinks it's sideways, so it reads an upright swipe as a sideways one and won't scroll. Here the
+   page scrolls itself: a swipe moves whatever can scroll under the finger (a sheet, the tab bar, a card picker) along the
+   way the finger went, with a little glide after. Only while turned: otherwise the browser scrolls as usual. */
+const ROT = { t: null, raf: 0 };
+const turnedNow = () => Math.min(screen.width, screen.height) < 700 && (screen.width > screen.height) !== (innerWidth > innerHeight);
+function turnedCheck() { document.documentElement.classList.toggle('rot', turnedNow()); }
+function scrollerAt(el, axis) {
+  for (; el && el !== document.documentElement; el = el.parentElement) {
+    const cs = getComputedStyle(el);
+    if (axis === 'y' ? /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1 : /(auto|scroll)/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) return el;
+  }
+  return null;
+}
+function turnedScroll() {
+  addEventListener('touchstart', e => {
+    cancelAnimationFrame(ROT.raf); if (!document.documentElement.classList.contains('rot') || e.touches.length !== 1) { ROT.t = null; return; }
+    const t = e.touches[0]; ROT.t = { x: t.clientX, y: t.clientY, axis: null, el: null, v: 0, last: performance.now(), target: e.target };
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    const r = ROT.t; if (!r) return;
+    const t = e.touches[0], dx = t.clientX - r.x, dy = t.clientY - r.y;
+    if (!r.axis) { if (Math.hypot(dx, dy) < 6) return; r.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; r.el = scrollerAt(r.target, r.axis); }
+    if (!r.el) return;
+    if (e.cancelable) e.preventDefault();
+    const d = r.axis === 'y' ? dy : dx, now = performance.now();
+    if (r.axis === 'y') r.el.scrollTop -= d; else r.el.scrollLeft -= d;
+    r.v = d / Math.max(8, now - r.last); r.last = now; r.x = t.clientX; r.y = t.clientY;
+  }, { passive: false });
+  const end = () => {
+    const r = ROT.t; ROT.t = null; if (!r || !r.el || Math.abs(r.v) < .05 || REDUCED) return;
+    let v = r.v * 16;
+    const glide = () => { if (Math.abs(v) < .4) return; if (r.axis === 'y') r.el.scrollTop -= v; else r.el.scrollLeft -= v; v *= .93; ROT.raf = requestAnimationFrame(glide); };
+    ROT.raf = requestAnimationFrame(glide);
+  };
+  addEventListener('touchend', end); addEventListener('touchcancel', end);
+  addEventListener('resize', turnedCheck); turnedCheck();
+}
+
 /* ---- start ---- */
 function start(data) {
   if (data && data.save && data.save.v === 1) G.save = Object.assign(blankSave(), data.save);
@@ -4292,7 +4339,7 @@ function start(data) {
   SND.muted = !!G.save.mute; setMute(SND.muted);
   $('brandSub').textContent = CFG.api ? `${CFG.gameName} · ${SETS[SET].short}` : 'Test page · test coins';
   $('bBack').hidden = !EMBED && !CFG.home;
-  renderSets(); layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
+  renderSets(); layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput(); turnedScroll();
   MO.hooks.add(revealTick); MO.hooks.add(inspectTick);
   $('prog').textContent = `0/${CARDS.length}`;
   requestAnimationFrame(loop);
