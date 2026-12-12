@@ -833,7 +833,7 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v0.51', date: '2026-12-11', k: 'new bal', title: 'A Director in every company', items: [
+  { v: 'v0.51', date: '2026-12-12', k: 'new bal', title: 'A Director in every company', items: [
     '<b>Directors everywhere.</b> You can hire a ★★★ Director in each of your companies now (it was one at a time). Your Directors from before stay as they are.',
     '<b>Directors are in demand.</b> Each one asks for more of its company’s profit than the last: 20% for your first, then 25%, 30%, 35%. A Director keeps the salary it was hired at, so hiring another never changes what the others take. Directors pay most in companies that are still growing; in one that’s fully built, a ★★ Manager (85% speed for 10%) often pays better than a third or fourth Director.'] },
   { v: 'v0.50', date: '2026-12-11', k: 'new new imp new imp imp', title: 'Community, companies for sale and taller buildings', items: [

@@ -1,15 +1,14 @@
 # Brick & Coin: notes for the next session
 
-Updated 11 Dec 2026. **v0.50** is live at brickncoin.com (`main` at 573bddc; both Cloudflare builds green; the live page
-is byte-for-byte the repo's `public/index.html`; olympushunt.com unchanged). **v0.51** (Directors in every company) is built
-and tested on branch `claude/practical-cori-d6flc7`, waiting for his yes to go live. Read §0 and §1 before changing
+Updated 12 Dec 2026, when **v0.51** (a Director in every company) went live at brickncoin.com, the day after v0.50. He said
+"Go for it" to that push; the rule in §1 (ask before every push to `main`) still holds for the next one. Read §0 and §1 before changing
 anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works (written up to v0.24;
 §3 below maps what came after). `BRICKNCOIN_SETUP_HANDOUT.md` is how the site was first set up.
 
 ## 0. Start here
 
 - **No job is waiting.** On 11 Dec the owner (Connor) asked to finish Brick & Coin's gameplay, UI and flow "because I'm
-  wanting to move on to more game ideas". v0.50 did everything he listed, and v0.51 (same day) lets you hire a Director in
+  wanting to move on to more game ideas". v0.50 did everything he listed, and v0.51 (12 Dec) lets you hire a Director in
   every company. The next session may be about a new game; if it's about Brick & Coin, ask him what he wants. §2 is a
   menu to offer him, not a brief.
 - **v0.51 in short:** no more one Director at a time. Each Director's salary is 20% of its company's profit plus 5% for
@@ -161,7 +160,7 @@ node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owne
 The briefs this file used to carry (the manager system, 30 Nov; quality of life for v0.36, 1 Dec; the buyouts plan) are
 all done. They're in this file's git history if you need the reasoning.
 
-**v0.51 (11 Dec): a Director in every company.** His words: "I want you to be able to have directors on the other companies
+**v0.51 (12 Dec): a Director in every company.** His words: "I want you to be able to have directors on the other companies
 while maintaining a balance".
 - `canHire` no longer refuses a second ★★★ (v0.33 allowed one at a time). The balance is the salary: `hireMgr` sets
   `c.mgr.pay` = `dirPayNext(c)` = 20% + `DIR_STEP` (5%) × the Directors you have in other companies, so 20%, 25%, 30%, 35%
