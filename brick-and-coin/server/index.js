@@ -153,7 +153,7 @@ function schema(env) {
 
 /* ---------- the API ---------- */
 async function api(req, env, path, method) {
-  if (path === '/api/health') return json({ ok: true, game: 'brick-and-coin' });
+  if (path === '/api/health') return json({ ok: true, game: 'brick-and-coin', cards: !!(env.OH && env.CARDS_KEY && env.CARDS_KEY.length >= 16) });   // cards: whether Trading Cards are switched on (never the key)
   if (path === '/api/market' && method === 'GET') { const m = await market(env, Date.now()); return json(publicMarket(m, null)); }
   if (path === '/api/pubhist' && method === 'GET') {   // v0.12: a listing's share prices over the last day, oldest first
     const t = new URL(req.url).searchParams.get('t') || '';

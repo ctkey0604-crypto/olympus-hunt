@@ -53,7 +53,7 @@ function ensureTables(env) {
 /* ---------- routes ---------- */
 async function route(req, env, url) {
   const path = url.pathname, method = req.method;
-  if (path === '/api/health') return json({ ok: true, game: 'olympus-hunt' });
+  if (path === '/api/health') return json({ ok: true, game: 'olympus-hunt', cards: !!(env.CARDS_KEY && env.CARDS_KEY.length >= 16) });   // cards: whether Brick & Coin can reach the card bank (CARDS_KEY set; never its value)
   if (path === '/api/register' && method === 'POST') return register(req, env);
   if (path === '/api/forgot' && method === 'POST') return forgot(req, env);          // Inspirapixel accounts: a reset link by email
   if (path === '/api/reset' && method === 'POST') return resetPassword(req, env);
