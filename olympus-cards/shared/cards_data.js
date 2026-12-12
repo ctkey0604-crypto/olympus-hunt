@@ -101,15 +101,87 @@ const OH1 = [
   { id: 'zeus',         name: 'Zeus',              r: 'M', kind: 'Olympian', grp: 'zeus',      bg: 'storm',      title: 'King of Olympus', txt: 'The sky is his, and so is the last word.' },
 ];
 
+// Brick & Coin, Series I: Millbrook. The art is Brick & Coin's own (olympus-cards/build.py copies its art code):
+// art.k says what's drawn: icon (a product's 16 px icon), bld (a building at a level), hq, rival (a tycoon's portrait),
+// zone (a stretch of town), lm (a landmark), boom, slump or pixcoin (the market). grp: the supply chain or set it belongs to.
+const BC1 = [
+  // Common: the first goods and the buildings that make them, where everyone starts, and the newest tycoon in town
+  { id: 'bc_wood',      name: 'Wood',            r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'forest', art: { k: 'icon', id: 'wood' },     txt: 'Where every Millbrook fortune starts: a stack of logs and a good axe.' },
+  { id: 'bc_wheat',     name: 'Wheat',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'fields', art: { k: 'icon', id: 'wheat' },    txt: 'Grows in the sun, sells by the sack, ends up as bread.' },
+  { id: 'bc_ore',       name: 'Iron Ore',        r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'ore' },      txt: 'Rock with ambition. A smelter brings it out.' },
+  { id: 'bc_planks',    name: 'Planks',          r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'planks' },   txt: 'Two logs in, one plank out. Straight, sanded, ready.' },
+  { id: 'bc_flour',     name: 'Flour',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'fields', art: { k: 'icon', id: 'flour' },    txt: 'Wheat, ground fine by the windmill on the hill.' },
+  { id: 'bc_charcoal',  name: 'Charcoal',        r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'charcoal' }, txt: 'Burns hotter than wood. Every smelter wants it.' },
+  { id: 'bc_chair',     name: 'Chair',           r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'chair' },    txt: 'Three planks and a steady hand. Everybody needs somewhere to sit.' },
+  { id: 'bc_paper',     name: 'Paper',           r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'paper' },    txt: 'Every deal in Millbrook ends with a signature on one of these.' },
+  { id: 'bc_bread',     name: 'Bread',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'street', art: { k: 'icon', id: 'bread' },    txt: 'Warm from the oven at six, sold out by nine.' },
+  { id: 'bc_pasta',     name: 'Pasta',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'street', art: { k: 'icon', id: 'pasta' },    txt: 'Flour and water, rolled thin, sold by the pound.' },
+  { id: 'bc_iron',      name: 'Iron',            r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'iron' },     txt: 'Ore and charcoal go in. Bars come out, still glowing.' },
+  { id: 'bc_nails',     name: 'Nails',           r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'nails' },    txt: 'Five from every bar of iron. Millbrook is held together by them.' },
+  { id: 'bc_camp',      name: 'Lumber Camp',     r: 'C', kind: 'Building', grp: 'wood',   bg: 'forest', art: { k: 'bld', id: 'wood', lv: 1 },     txt: 'Saws, sweat and pine needles. The first building most tycoons own.' },
+  { id: 'bc_farm',      name: 'Wheat Farm',      r: 'C', kind: 'Building', grp: 'food',   bg: 'fields', art: { k: 'bld', id: 'wheat', lv: 1 },    txt: 'A red barn and as much sky as you could want.' },
+  { id: 'bc_mine',      name: 'Iron Mine',       r: 'C', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'ore', lv: 1 },      txt: 'Dig, haul, repeat. The carts never stop rolling.' },
+  { id: 'bc_sawmill',   name: 'Sawmill',         r: 'C', kind: 'Building', grp: 'wood',   bg: 'street', art: { k: 'bld', id: 'planks', lv: 1 },   txt: 'You can hear it from Main Street, and that means money.' },
+  { id: 'bc_windmill',  name: 'Windmill',        r: 'C', kind: 'Building', grp: 'food',   bg: 'fields', art: { k: 'bld', id: 'flour', lv: 1 },    txt: 'Free power, as long as the wind keeps blowing.' },
+  { id: 'bc_kiln',      name: 'Charcoal Kiln',   r: 'C', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'charcoal', lv: 1 }, txt: 'Wood goes in, smoke goes up, charcoal comes out.' },
+  { id: 'bc_hq',        name: 'Headquarters',    r: 'C', kind: 'Building', grp: 'town',   bg: 'street', art: { k: 'hq' },                         txt: 'Your desk, your name on the door, and room for more.' },
+  { id: 'bc_mainst',    name: 'Main Street',     r: 'C', kind: 'Place',    grp: 'town',   bg: 'street', art: { k: 'zone', lv: 1 },                txt: 'Level 1. Twelve empty lots and a dream.' },
+  { id: 'bc_marketrow', name: 'Market Row',      r: 'C', kind: 'Place',    grp: 'town',   bg: 'street', art: { k: 'zone', lv: 2 },                txt: 'Level 2. Bigger lots, busier buyers, and orders on the board.' },
+  { id: 'bc_ned',       name: 'NewbieNed',       r: 'C', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'ned' },           title: 'Ned’s Bread', txt: 'Opened yesterday. Already talks like he owns the town.' },
+  // Uncommon: the next goods and the workshops behind them, the industrial side of town, and the market's moods
+  { id: 'bc_sofa',      name: 'Furniture Set',   r: 'U', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'sofa' },     txt: 'Four chairs and some iron, sold as a set to people with big houses.' },
+  { id: 'bc_books',     name: 'Books',           r: 'U', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'books' },    txt: 'Four sheets of paper each, and every one a best seller in Millbrook.' },
+  { id: 'bc_lunchbox',  name: 'Lunch Box',       r: 'U', kind: 'Goods',    grp: 'food',   bg: 'street', art: { k: 'icon', id: 'lunchbox' }, txt: 'Bread, a napkin and a little note. The factory crowd loves them.' },
+  { id: 'bc_canned',    name: 'Canned Food',     r: 'U', kind: 'Goods',    grp: 'food',   bg: 'works',  art: { k: 'icon', id: 'canned' },   txt: 'Pasta that keeps for a year. Harbour ships buy them by the crate.' },
+  { id: 'bc_steel',     name: 'Steel',           r: 'U', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'steel' },    txt: 'Iron that went to finishing school.' },
+  { id: 'bc_tools',     name: 'Tools',           r: 'U', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'tools' },    txt: 'Steel heads, plank handles. Every builder in town needs a set.' },
+  { id: 'bc_chairshop', name: 'Chair Workshop',  r: 'U', kind: 'Building', grp: 'wood',   bg: 'street', art: { k: 'bld', id: 'chair', lv: 2 },    txt: 'Smells of sawdust and varnish. The chairs go out the back door.' },
+  { id: 'bc_papermill', name: 'Paper Mill',      r: 'U', kind: 'Building', grp: 'wood',   bg: 'street', art: { k: 'bld', id: 'paper', lv: 2 },    txt: 'Turns three logs into two reams, and the river downstream white.' },
+  { id: 'bc_bakery',    name: 'Bakery',          r: 'U', kind: 'Building', grp: 'food',   bg: 'street', art: { k: 'bld', id: 'bread', lv: 2 },    txt: 'Open before dawn. The whole street smells of it.' },
+  { id: 'bc_pastashop', name: 'Pasta Kitchen',   r: 'U', kind: 'Building', grp: 'food',   bg: 'street', art: { k: 'bld', id: 'pasta', lv: 2 },    txt: 'Flour on every surface, and a line out the door at noon.' },
+  { id: 'bc_smelter',   name: 'Smelter',         r: 'U', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'iron', lv: 2 },     txt: 'The hottest place in Millbrook, all day and all night.' },
+  { id: 'bc_nailworks', name: 'Nail Works',      r: 'U', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'nails', lv: 2 },    txt: 'A thousand nails a minute, and every one the same.' },
+  { id: 'bc_indpark',   name: 'Industrial Park', r: 'U', kind: 'Place',    grp: 'town',   bg: 'works',  art: { k: 'zone', lv: 3 },                txt: 'Level 3. Smokestacks, freight and money that never sleeps.' },
+  { id: 'bc_boom',      name: 'Market Boom',     r: 'U', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'boom' },                       txt: 'Everyone’s buying. Sell into it while it lasts.' },
+  { id: 'bc_slump',     name: 'Market Slump',    r: 'U', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'slump' },                      txt: 'Prices fall, nerves fray. Patient tycoons go shopping.' },
+  { id: 'bc_copper',    name: 'CopperKid',       r: 'U', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'copper' },        title: 'Kid Copper Co.', txt: 'Fourteen years old, two companies, no plans to slow down.' },
+  // Rare: Gold Hill's goods and the biggest works, Gold Hill itself, and the tycoons people talk about
+  { id: 'bc_piano',     name: 'Grand Piano',     r: 'R', kind: 'Goods',    grp: 'wood',   bg: 'hill',   art: { k: 'icon', id: 'piano' },    txt: 'A furniture set, two bars of steel, and someone who can play.' },
+  { id: 'bc_hamper',    name: 'Gift Hamper',     r: 'R', kind: 'Goods',    grp: 'food',   bg: 'hill',   art: { k: 'icon', id: 'hamper' },   txt: 'Cans, a lunch box and a good book, tied with a ribbon.' },
+  { id: 'bc_car',       name: 'Motor Car',       r: 'R', kind: 'Goods',    grp: 'metal',  bg: 'hill',   art: { k: 'icon', id: 'car' },      txt: 'Steel, tools and two chairs on wheels. The talk of Gold Hill.' },
+  { id: 'bc_steelmill', name: 'Steel Mill',      r: 'R', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'steel', lv: 3 },    txt: 'Two chimneys, a furnace you can feel from the road, and steel by the ton.' },
+  { id: 'bc_motorworks',name: 'Motor Works',     r: 'R', kind: 'Building', grp: 'metal',  bg: 'hill',   art: { k: 'bld', id: 'car', lv: 3 },      txt: 'A car rolls out of the doors every fifteen seconds.' },
+  { id: 'bc_goldhill',  name: 'Gold Hill',       r: 'R', kind: 'Place',    grp: 'town',   bg: 'hill',   art: { k: 'zone', lv: 4 },                txt: 'Level 4. Villas, pianos and motor cars. You’ve made it.' },
+  { id: 'bc_pete',      name: 'PlankPete',       r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'forest', art: { k: 'rival', id: 'pete' },          title: 'Pete’s Planks', txt: 'Knows every tree in the forest by name, and its price.' },
+  { id: 'bc_oscar',     name: 'OreOscar',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'works',  art: { k: 'rival', id: 'oscar' },         title: 'Oscar Mining', txt: 'Hasn’t seen daylight in a week. Doesn’t miss it.' },
+  { id: 'bc_gary',      name: 'GrainGary',       r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'fields', art: { k: 'rival', id: 'gary' },          title: 'Golden Grain Co.', txt: 'Owns every field you can see from the windmill.' },
+  { id: 'bc_chairman',  name: 'ChairMan',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'chairman' },      title: 'Sitwell Furniture', txt: 'Has never once stood up in a meeting.' },
+  { id: 'bc_pam',       name: 'PaperPam',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'pam' },           title: 'Redline Paper', txt: 'Reads the contract twice. Then reads you.' },
+  { id: 'bc_mike',      name: 'MoonMike',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'board',  art: { k: 'rival', id: 'mike' },          title: 'PixCoin trader', txt: 'Bought PixCoin at the top. Says it’s going to the moon.' },
+  // Epic: four landmarks, the four biggest tycoons, and PixCoin
+  { id: 'bc_clock',     name: 'Clock Tower',     r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'street', art: { k: 'lm', id: 'clock' },      txt: 'Millbrook keeps time by it, and your buildings keep pace.' },
+  { id: 'bc_station',   name: 'Grand Station',   r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'street', art: { k: 'lm', id: 'station' },    txt: 'Trains to everywhere. Your goods go further from here.' },
+  { id: 'bc_opera',     name: 'Opera House',     r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'night',  art: { k: 'lm', id: 'opera' },      txt: 'The finest seats in town, and every one paid for.' },
+  { id: 'bc_hall',      name: 'Exhibition Hall', r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'hill',   art: { k: 'lm', id: 'hall' },       txt: 'Buyers come from far away to see what Millbrook makes.' },
+  { id: 'bc_baron',     name: 'BreadBaron',      r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'baron' },         title: 'Crumb & Co.', txt: 'Every loaf in Millbrook passes through his hands, one way or another.' },
+  { id: 'bc_rita',      name: 'RoboRita',        r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'works',  art: { k: 'rival', id: 'rita' },          title: 'Nova Robotics', txt: 'Her machines build machines. She’s working on one that sells them.' },
+  { id: 'bc_tom',       name: 'TycoonTom',       r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'hill',   art: { k: 'rival', id: 'tom' },           title: 'Forgeline Tools', txt: 'Started with one toolbox. Now he owns the street it was sold on.' },
+  { id: 'bc_queen',     name: 'SteelQueen',      r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'works',  art: { k: 'rival', id: 'queen' },         title: 'Titan Steel Works', txt: 'The richest tycoon in Millbrook, and she’d like to keep it that way.' },
+  { id: 'bc_pixcoin',   name: 'PixCoin',         r: 'E', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'pixcoin' },                    txt: 'Up thirty percent, down forty, up again by lunch. Hold on tight.' },
+  // Mythic: the tallest thing for a hundred miles
+  { id: 'bc_tower',     name: 'Tycoon Tower',    r: 'M', kind: 'Landmark', grp: 'landmarks', bg: 'night', art: { k: 'lm', id: 'tower' },       txt: 'The tallest thing for a hundred miles. Your name is at the top.' },
+];
+
 // Every set. A set's pack art and colours are picked by its game in the page; the cards and odds live here.
 const SETS = {
-  oh1: { id: 'oh1', game: 'oh', name: 'Series I · Olympus', short: 'Series I', cards: OH1 },
+  oh1: { id: 'oh1', game: 'oh', name: 'Series I · Olympus', short: 'Series I', brand: 'OLYMPUS HUNT', cards: OH1 },
+  bc1: { id: 'bc1', game: 'bc', name: 'Series I · Millbrook', short: 'Series I', brand: 'BRICK & COIN', cards: BC1 },
 };
 const SET_IDS = Object.keys(SETS);
 const CARD = {};
 for (const s of Object.values(SETS)) s.cards.forEach((c, i) => {
   if (CARD[c.id]) throw new Error('Two cards share the id ' + c.id);
-  c.no = i + 1; c.set = s.id; c.spr = c.spr || c.id; CARD[c.id] = c;
+  c.no = i + 1; c.set = s.id; if (!c.art) c.spr = c.spr || c.id; CARD[c.id] = c;
 });
 const byRar = set => Object.fromEntries(RARS.map(r => [r, SETS[set].cards.filter(c => c.r === r)]));
 const BY_RAR = Object.fromEntries(SET_IDS.map(id => [id, byRar(id)]));

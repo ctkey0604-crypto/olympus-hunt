@@ -6,6 +6,7 @@
    ========================================================================== */
 const G = {
   mode: 'boot', save: loadSave(), own: {}, coins: 0, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
 };
@@ -17,19 +18,20 @@ function layout() {
   const topH = $('top').getBoundingClientRect().bottom + 4;
   document.documentElement.style.setProperty('--topH', Math.round(topH) + 'px');
   const trayH = Math.max(58, Math.min(H * .13, 116)), band = trayH + 26 + safeB;
+  const setsH = CFG.sets.length > 1 ? (H < 520 ? 40 : 50) : 0;     // the row of packs to pick from, under the top bar
   // a short, wide screen (a phone on its side) puts the words beside the card instead of under it
   const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
   const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
   const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
-  const ph = Math.max(150, Math.min((H - topH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
-  const packCy = topH + (H - topH - 104) / 2;
+  const ph = Math.max(150, Math.min((H - topH - setsH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + setsH + (H - topH - setsH - 104) / 2;
   Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
     capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
   const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
   L.tray = [0, 1, 2, 3, 4].map(j => ({ x: (j - 2) * step, y: ty }));
   // after a pack: the five in a gentle fan, the words under them, then the buttons
-  const room = H - topH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
-  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + Math.max(8, (room - sh - 150) / 2);
+  const room = H - topH - setsH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
+  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + setsH + Math.max(8, (room - sh - 150) / 2);
   L.ss = ss;
   L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
   L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
@@ -38,6 +40,7 @@ function layout() {
   const root = document.documentElement.style; root.setProperty('--cw', cw + 'px'); root.setProperty('--pw', pw + 'px');
   $('acts').style.top = L.actsY + 'px';
   $('skip').style.top = topH + 'px';
+  $('sets').style.top = topH + 'px';
 }
 // put everything where the new layout says, at once (after a resize or a turn of the phone)
 function relayout() {
@@ -58,8 +61,20 @@ G.setMode = m => {
   $('acts').classList.toggle('on', m === 'summary');
   $('skip').classList.toggle('on', m === 'reveal' && !G.fast);
   $('bOpen').classList.toggle('on', m === 'pack');
+  $('sets').classList.toggle('on', (m === 'pack' || m === 'summary') && CFG.sets.length > 1);
   setHint(); setButtons();
 };
+// the packs to pick from: one per set (each game's series)
+function renderSets() {
+  $('sets').innerHTML = CFG.sets.map(id => `<button type="button" data-set="${id}" aria-pressed="${id === G.set}">${esc(GAME_INFO[SETS[id].game].name)}<small>${esc(SETS[id].name)}</small></button>`).join('');
+}
+// (after a pack, picking another series sends these cards to the Library first)
+function pickSet(id) {
+  if (id === G.set || !SETS[id] || G.buying) return;
+  if (G.mode === 'summary') { G.set = id; renderSets(); SFX.tap(); G.setMode('between'); collect(newPack); return; }
+  if (G.mode !== 'pack' || G.pull) return;
+  G.set = id; renderSets(); SFX.tap(); newPack();
+}
 const canBuy = () => !G.guest && G.coins >= PACK_PRICE;
 // The open button says the price; without the coins it says what's missing (and the tap goes to Achievements).
 function setButtons() {
@@ -100,7 +115,7 @@ function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.cl
 
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
-  G.state = st; G.guest = !!st.guest; G.own = st.own || {};
+  G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
   setCoins(st.coins || 0);
   $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
@@ -139,7 +154,7 @@ G.buy = () => {
   if (G.buying) return G.buying;
   if (!canBuy()) { SFX.tap(); if (!G.guest) showTab('ach'); else hintPulse(); return Promise.resolve(false); }
   setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
-  G.buying = Bank.open(SET).then(r => {
+  G.buying = Bank.open(G.set).then(r => {
     G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons();
     return true;
   }).catch(e => {
@@ -200,8 +215,9 @@ function bindInput() {
   $('bBack').onclick = closeCards;
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
-  $('grid').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
-  $('achBody').onclick = e => { const b = e.target.closest('[data-swap]'); if (b) swapBounty(Number(b.dataset.swap), b); };
+  $('sets').onclick = e => { const b = e.target.closest('[data-set]'); if (b) pickSet(b.dataset.set); };
+  $('shelves').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
+  $('achBody').onclick = e => { const b = e.target.closest('[data-swap]'); if (b) swapBounty(Number(b.dataset.swap), b); const g = e.target.closest('[data-game]'); if (g) achGame(g.dataset.game); };
   $('insClose').onclick = inspectClose;
   $('inspect').addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return;
@@ -238,7 +254,7 @@ function start(data) {
   SND.muted = !!G.save.mute; setMute(SND.muted);
   $('brandSub').textContent = CFG.api ? `${CFG.gameName} · ${SETS[SET].short}` : 'Test page · test coins';
   $('bBack').hidden = !EMBED && !CFG.home;
-  layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
+  renderSets(); layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
   MO.hooks.add(revealTick); MO.hooks.add(inspectTick);
   $('prog').textContent = `0/${CARDS.length}`;
   requestAnimationFrame(loop);
@@ -255,9 +271,9 @@ function start(data) {
     const h = location.hash; if (h === '#library') showTab('library'); else if (h === '#achievements' || h === '#ach') showTab('ach');
   };
   Promise.race([Promise.all([fonts, loaded]), new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
-  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; }).catch(() => {});
+  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, SPR_K } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

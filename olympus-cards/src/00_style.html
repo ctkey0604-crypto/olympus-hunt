@@ -107,6 +107,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 #bOpen.on{opacity:1;pointer-events:auto}
 #skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #skip.on{opacity:1;pointer-events:auto}
+/* which pack: one button per game's series, under the top bar */
+#sets{position:absolute;left:0;right:0;display:flex;gap:8px;justify-content:center;padding:0 12px;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#sets.on{opacity:1;pointer-events:auto}
+#sets button{min-height:40px;border:0;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);color:var(--bone-dim);font:500 15px var(--ui);padding:4px 12px;
+  display:flex;flex-direction:column;align-items:center;line-height:1.1;border-radius:2px}
+#sets button small{font-size:12px;color:var(--bone-mute)}
+#sets button[aria-pressed=true]{background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--gold);color:var(--bone)}
+#sets button[aria-pressed=true] small{color:var(--gold)}
+@media (max-height:520px){#sets button{min-height:34px;flex-direction:row;gap:6px;padding:0 10px}}
 
 /* the library and achievements: sheets under the top bar */
 .sheet{position:fixed;inset:0;z-index:50;background:#0d0908;overflow:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;
@@ -117,9 +126,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bhead h2{margin:0;font:400 clamp(40px,6vw,52px)/1 var(--display);color:var(--bone)}
 .bhead p{margin:4px 0 0;color:var(--bone-dim)}
 .bhead p b{color:var(--gold);font-weight:500}
+.shelf{margin-bottom:34px}
+.shelf-game{font-size:14px;color:var(--bone-mute);padding:4px 10px;box-shadow:inset 0 0 0 2px var(--line)}
 .bar{height:10px;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line);margin-bottom:22px;display:flex}
 .bar i{display:block;height:100%}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:14px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:14px 12px}
 .slot{position:relative;border:0;padding:0;background:none;aspect-ratio:5/7;border-radius:4px}
 .slot canvas{width:100%;height:100%;display:block;border-radius:4px;box-shadow:0 4px 12px #000a}
 .slot.miss canvas{box-shadow:none;opacity:.85}
@@ -150,6 +161,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ach-head p{margin:4px 0 0;color:var(--bone-dim)}
 .ach-head p b{color:var(--gold);font-weight:500}
 .asec{margin:0 0 26px}
+.ach-switch{display:inline-flex;gap:4px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);padding:4px;margin:4px 0 12px}
+.ach-switch button{min-height:40px;border:0;background:none;color:var(--bone-dim);font:500 16px var(--ui);padding:0 14px}
+.ach-switch button[aria-pressed=true]{background:var(--clay);color:#1a0d06;box-shadow:inset 0 0 0 2px var(--clay-hi)}
+.away{margin:-6px 0 18px;color:var(--bone-dim);max-width:640px}
 .asec h3{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 10px;font:400 28px/1 var(--display);color:var(--bone)}
 .asec h3 small{font:400 15px var(--ui);color:var(--bone-dim)}
 .alist{display:grid;gap:6px}

@@ -4,7 +4,7 @@
 // (the host's browser runs the hunt), and one Lobby object keeps the public room list.
 import { DurableObject } from 'cloudflare:workers';
 // Trading Cards (Dec 2026): the card bank for both games lives in its own file, with its own tables.
-import { CARD_TABLES, CARD_USER_TABLES, cardsRoute, cardsOnSave, cardsTotals } from './cards.js';
+import { CARD_TABLES, CARD_USER_TABLES, cardsRoute, cardsOnSave, cardsTotals, cardsForwarded } from './cards.js';
 
 const ITER = 100000;                 // Cloudflare's maximum for PBKDF2. Stored per user, so it can change later.
 const SESSION_DAYS = 60;
@@ -69,6 +69,8 @@ async function route(req, env, url) {
   { const m = method === 'GET' && (path.match(/^\/api\/forum\/t\/([a-z0-9]{4,20})$/) || path.match(/^\/api\/suggest\/c\/([a-z0-9_]{1,30}\.[a-z0-9]{1,12})$/));
     if (m) { const who = await authed(req, env), L = lobbyStub(env), r = path.includes('/forum/') ? await L.forumThread(m[1], who ? who.name : null) : await L.suggestComments(m[1], who ? who.name : null); return json(r, r.error ? 404 : 200); } }
 
+  // Trading Cards for Brick & Coin: its server calls these with the shared CARDS_KEY (src/cards.js)
+  if (path.startsWith('/api/cards/') && req.headers.get('X-Cards-Key') !== null) return cardsForwarded(req, env, url);
   const user = await authed(req, env);
   if (!user) return json({ error: 'You are signed out. Sign in again.' }, 401);
   if (path === '/api/me' && method === 'GET') return json({ name: user.display });

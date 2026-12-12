@@ -368,6 +368,10 @@ canvas.st-chart.smooth{image-rendering:auto}
 }
 
 /* toasts */
+/* v0.52: Trading Cards open over the game in a frame (63_cards.js) */
+#cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#cardsLayer[hidden]{display:none}
+#cardsLayer iframe{display:block;width:100%;height:100%;border:0}
 #toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;z-index:30;pointer-events:none}
 .toast{background:var(--glaze-2);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);border-radius:var(--rad);padding:8px 14px;font-size:14px;animation:tin .2s ease-out}
 .toast.good{box-shadow:0 0 0 2px #000,0 0 0 4px var(--olive)}
@@ -787,6 +791,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 <div id="rotate" role="alert"><div class="ph" aria-hidden="true"></div><b>Turn your phone sideways</b><p>Brick &amp; Coin plays in landscape. Rotate your phone to keep going.</p><button class="btn ghost small" type="button" data-act="full">Full screen</button></div>
 <div id="start" class="start"></div>
 <div id="toasts" aria-live="polite"></div>
+<div id="cardsLayer" hidden></div>
 <script>
 'use strict';
 /* ============================================================================
@@ -794,7 +799,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.51';
+const VERSION = 'v0.52';
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -1623,6 +1628,11 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.52', date: '2026-12-12', k: 'new new new note', title: 'Trading Cards', items: [
+    '<b>Trading Cards.</b> A new button on the main menu (and Menu → Trading Cards) opens packs of five pixel-art cards. Collect all 60 of <b>Series I · Millbrook</b>: goods, buildings, the rival tycoons, Millbrook’s places and the landmarks, with Tycoon Tower as the rarest of all.',
+    '<b>Coins for packs.</b> A pack costs 100 coins. You earn them by playing: reaching new levels, your first producer and factory, delivering orders, going public, finishing landmarks and more, plus three bounties a day and one a week. Your first visit brings 300 coins.',
+    '<b>Coins pop up as you earn them,</b> and the Library keeps every card you’ve found, with the odds for each pack.',
+    '<b>One collection for both games.</b> Your cards and coins belong to your Inspirapixel account, and Olympus Hunt has its own series of monsters and gods to open here too. Log in to earn coins.'] },
   { v: 'v0.51', date: '2026-12-12', k: 'new bal', title: 'A Director in every company', items: [
     '<b>Directors everywhere.</b> You can hire a ★★★ Director in each of your companies now (it was one at a time). Your Directors from before stay as they are.',
     '<b>Directors are in demand.</b> Each one asks for more of its company’s profit than the last: 20% for your first, then 25%, 30%, 35%. A Director keeps the salary it was hired at, so hiring another never changes what the others take. Directors pay most in companies that are still growing; in one that’s fully built, a ★★ Manager (85% speed for 10%) often pays better than a third or fourth Director.'] },
@@ -4481,7 +4491,7 @@ function netSaveNow(leaving, force) {
     return fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
       .then(async r => {
         const d = await r.json().catch(() => ({}));
-        if (r.ok) { NET.fresh = NET.restore = false; NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; return true; }
+        if (r.ok) { NET.fresh = NET.restore = false; NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; if (d.awards) cardsAwards(d.awards); return true; }   // (v0.52: Trading Cards coins)
         if (r.status === 409 && d.clash) netClashed(d.clash); else if (r.status === 401) netForget();
         return false;
       }, () => false);
@@ -4497,7 +4507,8 @@ async function netSync(withSave) {
   for (const e of body.pubs) { e.div = divs[e.ticker] || 0; if (specials[e.ticker] > 0) e.special = specials[e.ticker]; }   // v0.38: what each paid since the last sync (v0.41: and special dividends)
   body.div = listedCo() ? divs[listedCo().pub.ticker] || 0 : 0;   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
-  try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
+  try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (d.awards) cardsAwards(d.awards);   // v0.52: Trading Cards coins
+    if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {
     if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } for (const t in divs) NET.divs[t] = (NET.divs[t] || 0) + divs[t]; for (const t in specials) NET.specials[t] = (NET.specials[t] || 0) + specials[t]; }   // goes in the next report
     if (e.status === 409 && e.data && e.data.clash) { NET.busy = false; netClashed(e.data.clash); return; }
@@ -5676,7 +5687,7 @@ const MODAL = {
     const stat = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     const nav = `<nav class="mnav" aria-label="Menu sections"><button class="btn gold" type="button" data-act="close">Resume</button>
       ${tabs.map(([v, l]) => `<button type="button" class="mtab" data-act="mtab" data-v="${v}" aria-pressed="${tab === v}">${l}</button>`).join('')}
-      <button type="button" class="mtab" data-act="community">Community</button>${cmOwner() ? '<button type="button" class="mtab" data-act="owner">Dashboard</button>' : ''}
+      <button type="button" class="mtab" data-act="community">Community</button>${cardsOn() ? '<button type="button" class="mtab" data-act="cards">Trading Cards</button>' : ''}${cmOwner() ? '<button type="button" class="mtab" data-act="owner">Dashboard</button>' : ''}
       <hr><button type="button" class="mtab" data-act="mainmenu">Main Menu</button></nav>`;
     let pane = '';
     if (tab === 'help') pane = `<h3>How to Play</h3>${helpHTML()}${tutActive() ? '' : '<button class="btn ghost small" type="button" data-act="tutreplay" style="align-self:flex-start">Replay the tutorial</button>'}`;
@@ -5917,6 +5928,10 @@ const HELP = [
     '<b>Community</b> (main menu, or Menu → Community) is where players talk. The <b>Discussion</b> board is for questions, tips and news; posts from the game’s maker are marked.',
     'In <b>Community voting</b>, suggest an idea for the game, vote for the one you want most (you can change your vote), and comment on any of them.',
     'Log in (Menu → Online) to post. Keep it friendly: rude words and links aren’t allowed.'] },
+  { art: () => icoArt('trophy'), t: 'Trading Cards', p: [
+    '<b>Trading Cards</b> (main menu, or Menu → Trading Cards) are packs of five pixel-art cards: Millbrook’s goods, buildings, tycoons and landmarks, and Olympus Hunt’s monsters and gods. One collection, on your Inspirapixel account, in both games.',
+    'A pack costs <b>100 coins</b>. Coins come from playing: reaching levels, your first producer and factory, orders, going public, landmarks, and three <b>bounties</b> a day plus one a week. Your first visit brings 300.',
+    'Coins pop up as you earn them. The <b>Library</b> keeps every card you’ve found, with the odds for each pack.'] },
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
@@ -6011,6 +6026,7 @@ const TPAGES = {
 };
 function renderTitle(page) {
   if (page) UI.tpage = page;
+  if (UI.tpage === 'home' && cardsOn()) cardsPeek();   // v0.52: the Trading Cards line (asked at most every 30 s)
   const st = $('#start'), pg = UI.tpage, both = TITLE_SAVE === 'both', ex = both ? null : TITLE_SAVE;
   if (!$('#tbox')) {   // built once, so changing pages doesn't restart the drifting town
     st.innerHTML = `<div class="ttown" id="ttown"></div><div class="tshade"></div><div class="tbox" id="tbox"></div><footer class="tmarket" id="tmarket" aria-label="The live market"></footer>`;
@@ -6027,6 +6043,7 @@ function renderTitle(page) {
       <button type="button" class="tbtn" data-act="tpage" data-v="news">What's New${newsUnseen() ? '<span class="tnew chip gold">NEW</span>' : ''}</button>
       <button type="button" class="tbtn" data-act="tpage" data-v="settings">Settings</button>
     </div>
+    ${cardsOn() ? `<button type="button" class="tbtn" data-act="cards">Trading Cards<small>${esc(cardsLine())}</small></button>` : ''}
     ${NET.token || bakLocalList().length ? '<button type="button" class="tbtn" data-act="tpage" data-v="saves">Earlier saves<small>Get back a company that was replaced</small></button>' : ''}
     ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button>${cmOwner() ? ' · <button type="button" class="linkbtn" data-act="tpage" data-v="owner">Dashboard</button>' : ''}</div>`
       : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}</nav>`;
@@ -7933,6 +7950,56 @@ function netHit(e) {
   const h = { 'Content-Type': 'application/json' }; if (NET.token) h.Authorization = 'Bearer ' + NET.token;
   fetch(NET_API + '/hit', { method: 'POST', headers: h, body: JSON.stringify({ e, ret, phone: matchMedia('(pointer: coarse)').matches }), keepalive: true }).catch(() => {});
 }
+/* ============================================================================
+   TRADING CARDS (v0.52, olympus-cards/PLAN.md) — one card collection for both Inspirapixel games, on the same account.
+   The Trading Cards page (public/cards.html, built from olympus-cards/) opens over the game in a frame on this site, so it
+   uses this game's sign-in. This server passes the card calls on to Olympus Hunt's, which keeps everyone's cards and
+   coins (server/index.js, cardsPass). Coins a save earns come back with the save (d.awards) and show as a toast.
+   The start menu has a Trading Cards button, and the game's Menu a Trading Cards tab next to Community.
+   ========================================================================== */
+const TCB = { open: false, frame: null, peek: null, peekAt: 0 };
+const cardsOn = () => !!NET_API;
+// The start menu's line under the button: packs ready, coins, or a welcome gift
+function cardsLine() {
+  const p = TCB.peek, n = p ? Math.floor(p.coins / 100) : 0;
+  if (!NET.token) return 'Collect 120 cards from both games · log in to earn coins';
+  if (!p) return 'Collect cards from Millbrook and Olympus';
+  if (p.gift) return `A welcome gift of ${p.gift} coins is waiting for you`;
+  return n ? `${n} pack${n > 1 ? 's' : ''} ready to open · ${p.coins.toLocaleString('en-US')} coins` : `${p.coins.toLocaleString('en-US')} coins · a pack is 100`;
+}
+// asked at most every 30 s, while the start menu shows
+function cardsPeek() {
+  if (!cardsOn() || !NET.token || Date.now() - TCB.peekAt < 30000) return;
+  TCB.peekAt = Date.now();
+  netCall('/cards/peek').then(d => { TCB.peek = d; if (!running && UI.tpage === 'home' && !TCB.open) renderTitle(); }).catch(() => {});
+}
+function cardsOpen(hash = '') {
+  if (TCB.open || !cardsOn()) return;
+  sfx('tap'); TCB.open = true;
+  const f = document.createElement('iframe'), layer = document.getElementById('cardsLayer');
+  f.src = `/cards?sound=${AUD.set.sfxOn ? 1 : 0}${hash}`; f.title = 'Trading Cards'; f.allow = 'autoplay';
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) {} });
+  layer.appendChild(f); layer.hidden = false; TCB.frame = f;
+}
+function cardsClose() {
+  if (!TCB.open) return;
+  TCB.open = false; const layer = document.getElementById('cardsLayer'); layer.hidden = true;
+  if (TCB.frame) TCB.frame.remove(); TCB.frame = null;
+  TCB.peekAt = 0; if (!running) { cardsPeek(); renderTitle(); }
+}
+// The page says when it's done, and the coins it has now (it's on this site: anything else is ignored).
+addEventListener('message', ev => {
+  if (ev.origin !== location.origin || !TCB.frame || ev.source !== TCB.frame.contentWindow) return;
+  const d = ev.data || {};
+  if (d.tc === 'close') cardsClose();
+  else if (d.tc === 'coins' && typeof d.coins === 'number') TCB.peek = Object.assign(TCB.peek || {}, { coins: d.coins, gift: 0 });
+});
+// What a save just earned: [{coins, why}], a toast each with the coin sound
+function cardsAwards(list) {
+  const a = (Array.isArray(list) ? list : []).filter(x => x && x.coins > 0 && typeof x.why === 'string'); if (!a.length) return;
+  if (TCB.peek) TCB.peek.coins = (TCB.peek.coins || 0) + a.reduce((n, x) => n + x.coins, 0);
+  a.forEach((x, i) => setTimeout(() => { if (LOG.onToast) LOG.onToast(`+${x.coins.toLocaleString('en-US')} Trading Cards coins · ${x.why}`, 'big', 'coins'); }, i * 900));
+}
 'use strict';
 /* ============================================================================
    INSPIRAPIXEL SPLASH (v0.06): the same logo as Olympus Hunt's, before the main menu.
@@ -8410,6 +8477,7 @@ function act(el) {
     case 'close': closeModal(); return;
     case 'menu': openModal('menu'); return;
     case 'community': openModal('community'); return;   // v0.50
+    case 'cards': cardsOpen(); return;                     // v0.52: Trading Cards
     case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;

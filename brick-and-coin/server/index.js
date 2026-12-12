@@ -167,6 +167,7 @@ async function api(req, env, path, method) {
   const user = await authed(req, env);
   if (!user) return json({ error: 'Please log in again.' }, 401);
   if (path.startsWith('/api/forum') || path.startsWith('/api/ideas') || path.startsWith('/api/owner')) { const r = await communityAuthed(req, env, path, method, user); if (r) return r; }
+  if (path.startsWith('/api/cards/')) return cardsPass(req, env, user, path);   // Trading Cards: kept by Olympus Hunt's server
   if (path === '/api/me' && method === 'GET') {
     const r = await env.DB.prepare('SELECT company, level, nw, saved_at, ticker FROM players WHERE name = ?').bind(user.name).first();
     return json({ name: user.display, company: r && r.company, level: r && r.level, nw: r && r.nw, savedAt: r && r.saved_at || 0, ticker: r && r.ticker });
@@ -185,7 +186,7 @@ async function api(req, env, path, method) {
     const row = await env.DB.prepare(`SELECT ${CLASH_COLS} FROM players WHERE name = ?`).bind(user.name).first(), why = bakWhy(row, b, s);
     await env.DB.batch([...(why ? bakStmts(env, user.name, why) : []), env.DB.prepare('UPDATE players SET save = ?, saved_at = ?, save_tab = ?, company = ?, nw = ?, level = ?, seen = ?, active = ?, cos = ? WHERE name = ?')
       .bind(s, now, tabOf(b), str(b.company, 24), num(b.nw), lvl(b.level), b.left === true ? now - ONLINE : now, activeAt(b, now), cosOf(b), user.name)]);   // (leaving: offline at once)
-    return json({ ok: true, savedAt: now });
+    return json({ ok: true, savedAt: now, awards: b.left === true ? undefined : await cardsSync(env, user.name, s, num(b.nw)) });
   }
   if (path === '/api/sync' && method === 'POST') return sync(req, env, user);
   if (path === '/api/backups' && method === 'GET') {   // v0.48: earlier saves, newest first (with ?id=: that one's save)
@@ -336,7 +337,8 @@ async function sync(req, env, user) {
     credit: r2(Math.max(0, owed) + hold.credit), debit: debit > 0 ? r2(debit) : undefined, holdings: hold.list, mine: own ? mineOf(own) : null, paidOut: hold.paidOut, refund: refund ? r2(refund) : undefined, offers,
     inflow: inflow > 0 ? r2(inflow) : undefined,   // v0.33
     mines: many ? mines : undefined, inflows: many ? inflows : undefined, refunds: many ? refunds : undefined,   // v0.38: each listing
-    credits: hold.byT });   // v0.39: dividends and buyouts by ticker (the game shares them between the companies that hold them)
+    credits: hold.byT,   // v0.39: dividends and buyouts by ticker (the game shares them between the companies that hold them)
+    awards: s ? await cardsSync(env, user.name, s, num(b.nw)) : undefined });   // Trading Cards coins this save earned
 }
 // a player's holdings, settling what's owed (dividends per share since last seen; buyouts) into q
 async function holdingsOf(env, name, q) {
@@ -830,6 +832,69 @@ function cosListOf(b) {
 }
 function parseList(s) { try { const l = JSON.parse(s || '[]'); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
 function saveOf(b) { if (typeof b.save !== 'string' || !b.save) return null; return b.save.length > SAVE_MAX ? false : b.save; }
+
+/* ---------- Trading Cards (Dec 2026, olympus-cards/PLAN.md) ----------
+   One card bank for both Inspirapixel games, kept by Olympus Hunt's server. The game never talks to it from the browser:
+   this server checks the player's session, then passes /api/cards/* on over the OH binding, naming the account and proving
+   it's Brick & Coin with the secret CARDS_KEY (set on both Workers). It also tells the bank what each save has done
+   (cardsSync: a summary, worked out here from the save this server stores), and passes back the coins it pays. A problem
+   with the bank never costs anyone a save. Without OH or CARDS_KEY (a local test), Trading Cards just say they're off. */
+const RAW_GOODS = ['wood', 'wheat', 'ore'];   // the producers (PRODUCTS[..].raw in src/10_data.js); every other product is a factory
+const PRODUCT_IDS = ['wood', 'wheat', 'ore', 'planks', 'flour', 'charcoal', 'chair', 'paper', 'bread', 'pasta', 'iron', 'nails', 'sofa', 'books',
+  'lunchbox', 'canned', 'steel', 'tools', 'piano', 'hamper', 'car'];
+async function cardsCall(env, user, path, init = {}) {
+  if (!env.OH || !env.CARDS_KEY) return { status: 503, data: { error: 'Trading Cards aren’t switched on here yet.' } };
+  const h = { 'Content-Type': 'application/json', 'X-Cards-Key': env.CARDS_KEY, 'X-Cards-User': user };
+  const r = await env.OH.fetch('https://olympushunt.com' + path, { method: init.method || 'GET', headers: h, body: init.body });
+  let data = null; try { data = await r.json(); } catch (e) {}
+  return { status: r.status, data: data || { error: 'The card bank had a problem. Try again in a minute.' } };
+}
+async function cardsPass(req, env, user, path) {
+  const url = new URL(req.url), q = new URLSearchParams(url.search);
+  if (!q.get('game')) q.set('game', 'bc');
+  // the first look at Brick & Coin's achievements: tell the bank about the company saved here, so progress from before shows
+  if (path === '/api/cards/me' && q.get('game') === 'bc') {
+    const row = await env.DB.prepare('SELECT save, nw FROM players WHERE name = ?').bind(user.name).first();
+    if (row && row.save) await cardsSync(env, user.name, row.save, row.nw || 0);
+  }
+  const r = await cardsCall(env, user.name, path + '?' + q.toString(), { method: req.method, body: req.method === 'POST' ? await req.text() : undefined });
+  return json(r.data, r.status);
+}
+async function cardsSync(env, user, saveText, nw) {
+  if (!env.OH || !env.CARDS_KEY) return undefined;
+  try {
+    const summary = await bcSummary(env, saveText, nw); if (!summary) return undefined;
+    const r = await cardsCall(env, user, '/api/cards/bcsync', { method: 'POST', body: JSON.stringify({ summary }) });
+    return r.status === 200 && Array.isArray(r.data.awards) && r.data.awards.length ? r.data.awards : undefined;
+  } catch (e) { return undefined; }
+}
+// What a save has done, in the numbers the bank pays for (src/cards.js, the Brick & Coin section).
+async function bcSummary(env, saveText, nw) {
+  let R; try { R = JSON.parse(saveText); } catch (e) { return null; }
+  if (!R || typeof R !== 'object' || !R.company) return null;
+  const cos = [R, ...(R.grp && Array.isArray(R.grp.cos) ? R.grp.cos : [])].filter(c => c && typeof c === 'object');
+  const n = v => typeof v === 'number' && isFinite(v) && v > 0 ? v : 0;
+  let level = 1, producer = 0, factory = 0, pub = 0, stock = 0, prop = 0, ups = 0, sales = 0, built = 0, shares = 0;
+  for (const c of cos) {
+    level = Math.max(level, Math.min(10, Math.floor(n(c.level)) || 1));
+    for (const L of Array.isArray(c.lots) ? c.lots : []) {
+      if (!L || typeof L.b !== 'string' || !PRODUCT_IDS.includes(L.b)) continue;
+      if (RAW_GOODS.includes(L.b)) producer = 1; else factory = 1;
+      ups += Math.max(0, Math.min(11, Math.floor(n(L.lv))) - 1);
+    }
+    if (c.pub && c.pub.ticker) pub = 1;
+    for (const h of Object.values(c.hold && typeof c.hold === 'object' ? c.hold : {})) if (h && n(h.q) > 0) { stock = 1; shares += n(h.q); }
+    for (const h of Object.values(c.pubHold && typeof c.pubHold === 'object' ? c.pubHold : {})) if (h && n(h.q) > 0) { stock = 1; shares += n(h.q); }
+    if (Array.isArray(c.props) && c.props.some(p => p && p.own)) prop = 1;
+    sales += n(c.stats && c.stats.sales); built += n(c.stats && c.stats.built);
+  }
+  const lm = Object.entries(R.lm && typeof R.lm === 'object' ? R.lm : {}).filter(([, v]) => v && v.st >= 3).map(([k]) => k).slice(0, 10);
+  // the players' top 10 (real players only, as the leaderboard counts them)
+  let top10 = 0;
+  if (n(nw) > 0) { const r = await env.DB.prepare(`SELECT COUNT(*) AS k FROM players WHERE company IS NOT NULL AND nw > ? AND ${NOT_HIDDEN}`).bind(n(nw), ...HIDDEN).first(); top10 = r && r.k < 10 ? 1 : 0; }
+  return { co: `${R.company}|${R.start || ''}|${R.born || ''}`.slice(0, 80), level, producer, factory, orders: Math.floor(n(R.orders && R.orders.done)), pub, stock, prop,
+    cos: cos.length, lm, top10, ups, sales: Math.round(sales), built: Math.floor(built), shares: Math.round(shares * 1e4) / 1e4 };
+}
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
 async function readJson(req) { try { return await req.json(); } catch (e) { return {}; } }
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');

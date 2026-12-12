@@ -123,6 +123,15 @@ button{font:inherit;color:inherit;cursor:pointer}
 #bOpen.on{opacity:1;pointer-events:auto}
 #skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #skip.on{opacity:1;pointer-events:auto}
+/* which pack: one button per game's series, under the top bar */
+#sets{position:absolute;left:0;right:0;display:flex;gap:8px;justify-content:center;padding:0 12px;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+#sets.on{opacity:1;pointer-events:auto}
+#sets button{min-height:40px;border:0;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);color:var(--bone-dim);font:500 15px var(--ui);padding:4px 12px;
+  display:flex;flex-direction:column;align-items:center;line-height:1.1;border-radius:2px}
+#sets button small{font-size:12px;color:var(--bone-mute)}
+#sets button[aria-pressed=true]{background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--gold);color:var(--bone)}
+#sets button[aria-pressed=true] small{color:var(--gold)}
+@media (max-height:520px){#sets button{min-height:34px;flex-direction:row;gap:6px;padding:0 10px}}
 
 /* the library and achievements: sheets under the top bar */
 .sheet{position:fixed;inset:0;z-index:50;background:#0d0908;overflow:auto;touch-action:pan-y;user-select:text;-webkit-user-select:text;
@@ -133,9 +142,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bhead h2{margin:0;font:400 clamp(40px,6vw,52px)/1 var(--display);color:var(--bone)}
 .bhead p{margin:4px 0 0;color:var(--bone-dim)}
 .bhead p b{color:var(--gold);font-weight:500}
+.shelf{margin-bottom:34px}
+.shelf-game{font-size:14px;color:var(--bone-mute);padding:4px 10px;box-shadow:inset 0 0 0 2px var(--line)}
 .bar{height:10px;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line);margin-bottom:22px;display:flex}
 .bar i{display:block;height:100%}
-#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:14px 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(30%,132px),1fr));gap:14px 12px}
 .slot{position:relative;border:0;padding:0;background:none;aspect-ratio:5/7;border-radius:4px}
 .slot canvas{width:100%;height:100%;display:block;border-radius:4px;box-shadow:0 4px 12px #000a}
 .slot.miss canvas{box-shadow:none;opacity:.85}
@@ -166,6 +177,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .ach-head p{margin:4px 0 0;color:var(--bone-dim)}
 .ach-head p b{color:var(--gold);font-weight:500}
 .asec{margin:0 0 26px}
+.ach-switch{display:inline-flex;gap:4px;background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);padding:4px;margin:4px 0 12px}
+.ach-switch button{min-height:40px;border:0;background:none;color:var(--bone-dim);font:500 16px var(--ui);padding:0 14px}
+.ach-switch button[aria-pressed=true]{background:var(--clay);color:#1a0d06;box-shadow:inset 0 0 0 2px var(--clay-hi)}
+.away{margin:-6px 0 18px;color:var(--bone-dim);max-width:640px}
 .asec h3{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin:0 0 10px;font:400 28px/1 var(--display);color:var(--bone)}
 .asec h3 small{font:400 15px var(--ui);color:var(--bone-dim)}
 .alist{display:grid;gap:6px}
@@ -215,6 +230,7 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="btn" id="bLibrary2">Library</button>
   </div>
   <button class="btn" id="skip">Reveal all</button>
+  <div id="sets" role="group" aria-label="Which pack"></div>
 </div>
 <div id="dim"></div>
 <canvas id="fx"></canvas>
@@ -243,11 +259,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 
 <section class="sheet" id="library" hidden aria-label="Library">
   <div class="wrap">
-    <div class="bhead">
-      <div><h2 id="libTitle">Series I · Olympus</h2><p id="bProg"></p></div>
-    </div>
-    <div class="bar" id="bBar"></div>
-    <div id="grid"></div>
+    <div id="shelves"></div>
     <div class="bfoot">
       <h3>What’s in a pack</h3>
       <p>Five cards: three Commons, then one that’s usually Uncommon, then a Rare or better, always last. Any card can be Foil.</p>
@@ -268,7 +280,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <div id="note" role="status" aria-live="polite"></div>
 <script>
 {
-const TC_CFG = {"game": "oh", "gameName": "Olympus Hunt", "api": "/api/cards", "token": "olympus-hunt/session", "home": "/", "sets": ["oh1"]};
+const TC_CFG = {"game": "oh", "gameName": "Olympus Hunt", "api": "/api/cards", "token": "olympus-hunt/session", "home": "/", "sets": ["oh1", "bc1"]};
 /* ===== Olympus Hunt sprites, copied by build.py from game-src/20_art.js and 25_titan_art.js. Edit them there. ===== */
 const PAL = {
   k: '#1a1210', K: '#3a2a22', s: '#e8b796', S: '#b97f5f', w: '#f3e9d4', W: '#c2b293',
@@ -593,6 +605,1142 @@ for (const [id, T] of Object.entries(TITAN_SPR)) {
 }
 /* ===== end of Olympus Hunt sprites ===== */
 
+/* ===== Brick & Coin art, copied by build.py from brick-and-coin/src (10_data.js, 20_art.js, 22_landmark_art.js). Edit it there. ===== */
+const BCART = (() => {
+const PAL = {
+  k:'#140d0b', w:'#f0e4cc', W:'#fff6d8', F:'#c9bc9e',
+  t:'#c09a63', T:'#a8834f', b:'#8a5a34', B:'#5a3a22', h:'#3a2416',
+  y:'#ebc152', Y:'#ffd463', A:'#b8913a',
+  o:'#cf6a2f', i:'#e8874a', O:'#86391a',
+  r:'#d9493b', z:'#ff8a7a', R:'#7f2618',
+  g:'#9bbb55', G:'#5b7832', d:'#2e461b',
+  l:'#c8d0da', s:'#8a93a0', S:'#5a6270', x:'#30343c', X:'#4a5060',
+  u:'#5b9bd5', U:'#2f5f8f', c:'#cdeeff', C:'#9fd0ff',
+  n:'#c47a3a', N:'#7a4422', L:'#e8a868',
+  e:'#6e5e4f', E:'#584a3c', j:'#8a7a68', m:'#6b2416', q:'#a8532c',
+  a:'#e0c48a', v:'#e6cf98', V:'#c4a66a', f:'#efe6d4',
+  p:'#b48cff', P:'#6f4cb0',
+};
+
+/* 16x16 icons; a black outline is added automatically around every shape. */
+const ICONS = {
+wood:`
+................
+................
+................
+....ttbbbbbbbb..
+...tTTtbbbBbbbb.
+...tTtTbbbbbbbb.
+...tTTtbBbbbbBb.
+....ttBBBBBBBB..
+................
+..ttbbbbbbbb....
+.tTTtbbbBbbbb...
+.tTtTbbbbbbbb...
+.tTTtbBbbbbBb...
+..ttBBBBBBBB....`,
+planks:`
+................
+................
+................
+...tttttttttttt.
+...TTTTbTTTTTTT.
+...bbbbbbbbbbbb.
+................
+..tttttttttttt..
+..TTTTTTTTbTTT..
+..bbbbbbbbbbbb..
+................
+.tttttttttttt...
+.TTTbTTTTTTTT...
+.bbbbbbbbbbbb...`,
+chair:`
+................
+...BB...........
+...bt...........
+...bt...........
+...bt...........
+...bt...........
+...bt...........
+...bttttttttt...
+...bbbbbbbbbb...
+...BBBBBBBBBB...
+...b........b...
+...b........b...
+...b........b...
+...B........B...`,
+wheat:`
+................
+....aa..aa..aa..
+...aAaa.aAa.aAa.
+...aaAa.aaa.aaA.
+...aAaa.aAa.aAa.
+....aa..aa..aa..
+.....aa.aa.aa...
+......aaaaaa....
+......hhhhhh....
+......aaaaaa....
+.....aa.aa.aa...
+....aa..aa..aa..
+...aa...aa...aa.
+...a....aa....a.`,
+flour:`
+................
+................
+......hhhh......
+.......ff.......
+......ffff......
+.....ffffff.....
+....fffffffF....
+...ffffffffFF...
+..fffaaaaaffFF..
+..ffaAaaAaffFF..
+..fffaaaaaffFF..
+..fffffffffFFF..
+..fffffffffFFF..
+...FFFFFFFFFF...`,
+bread:`
+................
+................
+................
+................
+................
+.....iiiiii.....
+...iiiiiiiiii...
+..iiaiiiaiiiai..
+.iiiiaiiiaiiiai.
+.ioiiiaiiiaiiio.
+.oooooooooooooo.
+.oooooooooooooo.
+..OOOOOOOOOOOO..`,
+ore:`
+................
+................
+................
+................
+................
+.....jjjj.......
+...jjjeejje.....
+..jjeqeeeeeee...
+..eemqeeeqeeee..
+.eeeeeeeemqeeee.
+.eeeqeeeeeeeeEe.
+.eEeeeeeqmeeeEe.
+.EEeeeeeeeeeEEE.
+..EEEEEEEEEEEE..`,
+steel:`
+................
+................
+................
+................
+....llllllll....
+....lWllllll....
+....ssssssss....
+....SSSSSSSS....
+................
+.llllll..llllll.
+.lWllll..lWllll.
+.ssssss..ssssss.
+.ssssss..ssssss.
+.SSSSSS..SSSSSS.`,
+tools:`
+................
+................
+...lllllllll....
+..Wllllllllls...
+..sssssssssS....
+...SSSbbSSS.....
+......bB........
+......bB........
+......bB........
+......bB........
+......bB........
+......bB........
+......hh........
+......hh........`,
+charcoal:`
+................
+................
+................
+................
+................
+......XX........
+....XXxXX.XX....
+...XxxxxXXxXX...
+..XxxxxxxXxxxX..
+..xxxXxxxxxxxx..
+.XxxxxoxxxXxxxX.
+.xxxxxxxxxxxxxx.
+..xxxxxxxxxxxx..`,
+paper:`
+................
+................
+...wwwwwwwwww...
+...wFFFFFFFFw...
+...wwwwwwwwww...
+...wFFFFFFwww...
+...wwwwwwwwww...
+...wFFFFFFFFw...
+...wwwwwwwwww...
+...wFFFFwwwww...
+...wwwwwwwwww...
+...wFFFFFFFww...
+...wwwwwwwwww...
+...FFFFFFFFFF...`,
+iron:`
+................
+................
+................
+................
+................
+.....ssssss.....
+....slssssss....
+...ssssssssss...
+...XXXXXXXXXX...
+..XXXXXXXXXXXX..
+..XXXXXXXXXXXX..
+..xxxxxxxxxxxx..`,
+nails:`
+................
+................
+..lll..lll..lll.
+...s....s....s..
+...s....s....s..
+...s....s....s..
+...s....s....s..
+...s....s....s..
+...s....s....s..
+...s....s....s..
+...S....S....S..`,
+pasta:`
+................
+................
+................
+................
+......rrrr......
+....aarRrraa....
+...aYaaaaYaaa...
+..aaaYaaYaaaYa..
+.wwwwwwwwwwwwww.
+..wwwwwwwwwwww..
+...wwwwwwwwww...
+....FFFFFFFF....`,
+sofa:`
+................
+................
+................
+................
+...uuuuuuuuuu...
+...ucuuuucuuu...
+...uuuuuuuuuu...
+.uuuUUUUUUUUuuu.
+.uuucccccccccuu.
+.uuuuuuuuuuuuuu.
+.UUUUUUUUUUUUUU.
+..B..........B..`,
+books:`
+................
+................
+................
+...rrrrrrrrrr...
+...ryrrrrrrww...
+...RRRRRRRRRR...
+................
+..uuuuuuuuuu....
+..uyuuuuuuww....
+..UUUUUUUUUU....
+................
+....gggggggggg..
+....gyggggggww..
+....GGGGGGGGGG..`,
+lunchbox:`
+................
+................
+................
+......SSSS......
+.....S....S.....
+..uuuuuuuuuuuu..
+..ucccccccccuu..
+..uuuuuuuuuuuu..
+..uuuuuyyuuuuu..
+..uuuuuuuuuuuu..
+..uuuuuuuuuuuu..
+..UUUUUUUUUUUU..`,
+canned:`
+................
+................
+................
+.....llllll.....
+....lWllllll....
+....ssssssss....
+....rrrrrrrr....
+....rwwwwwwr....
+....rwaaaawr....
+....rwwwwwwr....
+....rrrrrrrr....
+....ssssssss....
+....SSSSSSSS....`,
+trophy:`
+................
+................
+...YYYYYYYYYY...
+.y.Yyyyyyyyyy.y.
+.y.Yyyyyyyyyy.y.
+..yYyyyyyyyyAy..
+...YyyyyyyyyA...
+....YyyyyyyA....
+.....yyyyyy.....
+......yyyy......
+.......yA.......
+.......yA.......
+.....yyyyyA.....
+....bbbbbbbb....
+....BBBBBBBB....`,
+lock:`
+................
+................
+......ssss......
+.....s....s.....
+.....s....s.....
+.....s....s.....
+....yyyyyyyy....
+....yYyyyyyy....
+....yyyAAyyy....
+....yyyAAyyy....
+....yyyyyyyy....
+....AAAAAAAA....`,
+bars:`
+................
+................
+................
+..........yyy...
+..........yYy...
+......ggg.yyy...
+......gGg.yyy...
+......ggg.yyy...
+..uuu.ggg.yyy...
+..uUu.ggg.yyy...
+..uuu.ggg.yyy...
+..uuu.ggg.yyy...
+..uuu.ggg.yyy...`,
+crate:`
+................
+................
+................
+..tttttttttttt..
+..tTTTTTTTTTTt..
+..tTTTTTTTTTTt..
+..tbbbbbbbbbbt..
+..tTTTTTTTTTTt..
+..tTTTTTTTTTTt..
+..tbbbbbbbbbbt..
+..tTTTTTTTTTTt..
+..tTTTTTTTTTTt..
+..BBBBBBBBBBBB..`,
+gear:`
+................
+......ssss......
+..ss..ssss..ss..
+..sslllllllsSS..
+...lllllllllsS..
+.sslllllllllsSS.
+.sslll....llsSS.
+.sslll....llSSS.
+.sssll....lsSSS.
+.sssss....sSSSS.
+.sssssssssSSSSS.
+...sssssssSSS...
+..SSssssSSSSSS..
+..SS..SSSS..SS..
+......SSSS......`,
+house:`
+................
+.......oo.......
+......oooo......
+.....oiiioo.....
+....oiiiiioo....
+...oooooooooo...
+....wwwwwwww....
+....wCCwwCCw....
+....wwwwwwww....
+....wwwBBwww....
+....wwwBBwww....
+....FFFBBFFF....`,
+full:`
+................
+.wwww......wwww.
+.w............w.
+.w............w.
+.w............w.
+................
+................
+................
+................
+................
+................
+.w............w.
+.w............w.
+.w............w.
+.wwww......wwww.`,
+sound:`
+................
+................
+................
+.......w....w...
+......ww.....w..
+.....www..w..w..
+.wwwwwww...w..w.
+.wwwwwww...w..w.
+.wwwwwww...w..w.
+.wwwwwww...w..w.
+.....www..w..w..
+......ww.....w..
+.......w....w...`,
+mute:`
+................
+................
+................
+.......w........
+......ww........
+.....www..r...r.
+.wwwwwww...r.r..
+.wwwwwww....r...
+.wwwwwww...r.r..
+.wwwwwww..r...r.
+.....www........
+......ww........
+.......w........`,
+robot:`
+................
+........y.......
+........s.......
+...llllllllll...
+...lssssssssl...
+..slsCCssCCsls..
+..slsCCssCCsls..
+...lssssssssl...
+...lsSSSSSSsl...
+...lssssssssl...
+...SSSSSSSSSS...`,
+};
+// v0.04 Gold Hill goods
+Object.assign(ICONS, {
+piano:`
+................
+..BBBBBBBBBBBB..
+..BhhhhhhhhhhB..
+..BhyyyyyyyyhB..
+..BhhhhhhhhhhB..
+..BhhhhhhhhhhB..
+..BBBBBBBBBBBB..
+.hhhhhhhhhhhhhh.
+.hwxwxwwxwxwxwh.
+.hwxwxwwxwxwxwh.
+.hwwwwwwwwwwwwh.
+.hhhhhhhhhhhhhh.
+..hb........bh..
+..hb........bh..
+..hh........hh..`,
+hamper:`
+................
+.....bbbbbb.....
+....bb....bb....
+...bb.rRuu.bb...
+...b..rRuu..b...
+..tttttttttttt..
+..tTtTtyytTtTt..
+..TtTtTyyTtTtT..
+..tTtTyYYytTtT..
+..TtTtTyyTtTtT..
+..tTtTtTtTtTtT..
+..TtTtTtTtTtTt..
+...TTTTTTTTTT...`,
+car:`
+................
+................
+................
+....rrrrrrr.....
+...rccrrcccr....
+..rrccrrcccrr...
+.rrrrrrrrrrrrrr.
+.yrrrrrrrrrrrrW.
+.RRRRRRRRRRRRRR.
+..xsx......xsx..
+..sSs......sSs..
+..xsx......xsx..`,
+hammer:`
+................
+..xxxxxxxxxxx...
+..xlllllllllx...
+..xllllllllsx...
+..xssssssssSx...
+..xxxxxtbxxxx...
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......tb.......
+.......BB.......`,
+});
+const PROC_ICONS = {
+  coin(x, y) {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d <= 6.8) {
+      if ((x === 7 || x === 8) && y >= 4 && y <= 11) return x === 8 ? 'A' : 'Y';
+      if (d > 5.4) return (x + y) < 15 ? 'Y' : 'A';
+      return 'y';
+    }
+  },
+  pxc(x, y) {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d <= 6.8) {
+      const P = (x === 6 && y >= 4 && y <= 11) || (y === 4 && x >= 6 && x <= 9) || (y === 7 && x >= 6 && x <= 9) || (x === 9 && y >= 4 && y <= 7);
+      if (P) return 'W';
+      if (d > 5.4) return (x + y) < 15 ? 'p' : 'P';
+      return 'p';
+    }
+  },
+  index(x, y) {
+    const d = Math.hypot(x - 7.5, y - 7.5);
+    if (d <= 6.8) {
+      if (d > 5.6) return 'k';
+      const a = Math.atan2(y - 7.5, x - 7.5);
+      if (a < -1.2) return 'y';
+      if (a < 0.6) return 'g';
+      if (a < 2.2) return 'u';
+      return 'o';
+    }
+  },
+};
+
+/* ---------------------------------------------------------------- products */
+// ring: 1 Main Street, 2 Market Row, 3 Industrial Park, 4 Gold Hill. branch decides colour + where it sits on the web.
+// rec: inputs per cycle; out: units per cycle; sec: cycle time at building level 1.
+const PRODUCTS = {
+  wood:     { name:'Wood',      branch:'wood',  ring:1, base:5,   raw:true, rec:{},                       out:1, sec:8,  bld:'Lumber Camp' },
+  wheat:    { name:'Wheat',     branch:'food',  ring:1, base:4,   raw:true, rec:{},                       out:1, sec:6,  bld:'Wheat Farm' },
+  ore:      { name:'Iron Ore',  branch:'metal', ring:1, base:6,   raw:true, rec:{},                       out:1, sec:9,  bld:'Iron Mine' },
+  planks:   { name:'Planks',    branch:'wood',  ring:1, base:22,  rec:{ wood:2 },                         out:1, sec:10, bld:'Sawmill' },
+  flour:    { name:'Flour',     branch:'food',  ring:1, base:20,  rec:{ wheat:2 },                        out:1, sec:10, bld:'Windmill' },
+  charcoal: { name:'Charcoal',  branch:'wood',  ring:1, base:22,  rec:{ wood:2 },                         out:1, sec:10, bld:'Charcoal Kiln' },
+  chair:    { name:'Chair',     branch:'wood',  ring:2, base:120,  rec:{ planks:3 },                       out:1, sec:15, bld:'Chair Workshop' },
+  paper:    { name:'Paper',     branch:'wood',  ring:2, base:22,  rec:{ wood:3 },                         out:2, sec:12, bld:'Paper Mill' },
+  bread:    { name:'Bread',     branch:'food',  ring:2, base:24,  rec:{ flour:2 },                        out:3, sec:12, bld:'Bakery' },
+  pasta:    { name:'Pasta',     branch:'food',  ring:2, base:34,  rec:{ flour:2 },                        out:2, sec:10, bld:'Pasta Kitchen' },
+  iron:     { name:'Iron',      branch:'metal', ring:2, base:72,  rec:{ ore:2, charcoal:1 },              out:1, sec:12, bld:'Smelter' },
+  nails:    { name:'Nails',     branch:'metal', ring:2, base:21,  rec:{ iron:1 },                         out:5, sec:10, bld:'Nail Works' },   // v0.04: was 17, lost money on bought iron
+  sofa:     { name:'Furniture Set', branch:'wood', ring:3, base:1090, rec:{ chair:4, iron:2 },             out:1, sec:20, bld:'Furniture Factory' },
+  books:    { name:'Books',     branch:'wood',  ring:3, base:178, rec:{ paper:4 },                        out:1, sec:10, bld:'Printing Press' },
+  lunchbox: { name:'Lunch Box', branch:'food',  ring:3, base:178, rec:{ bread:3, paper:1 },               out:1, sec:8,  bld:'Lunch Box Plant' },
+  canned:   { name:'Canned Food', branch:'food', ring:3, base:159, rec:{ pasta:3, iron:1 },                out:2, sec:10, bld:'Cannery' },
+  steel:    { name:'Steel',     branch:'metal', ring:3, base:325, rec:{ iron:2, charcoal:1 },             out:1, sec:12, bld:'Steel Mill' },
+  tools:    { name:'Tools',     branch:'metal', ring:3, base:540, rec:{ steel:1, planks:2 },              out:1, sec:10, bld:'Toolworks' },    // v0.04: was 460, earned less than Steel
+  // Gold Hill (v0.04): each needs Level 3 goods from more than one branch
+  piano:    { name:'Grand Piano', branch:'wood', ring:4, base:2950, rec:{ sofa:1, steel:2 },               out:1, sec:20, bld:'Piano Workshop' },
+  hamper:   { name:'Gift Hamper', branch:'food', ring:4, base:1380, rec:{ canned:2, lunchbox:1, books:1 }, out:1, sec:12, bld:'Hamper House' },
+  car:      { name:'Motor Car',  branch:'metal', ring:4, base:2700, rec:{ steel:3, tools:1, chair:2 },     out:1, sec:15, bld:'Motor Works' },
+};
+const PIDS = Object.keys(PRODUCTS);
+for (const id of PIDS) PRODUCTS[id].id = id;
+
+const K = '#140d0b';
+
+function rng(seed) { return function () { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+
+/* ---------- icons ---------- */
+function iconGrid(name) {
+  const g = [];
+  for (let y = 0; y < 16; y++) g.push(new Array(16).fill('.'));
+  if (PROC_ICONS[name]) {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = PROC_ICONS[name](x, y); if (c) g[y][x] = c; }
+  } else {
+    const rows = ICONS[name].replace(/^\n/, '').split('\n');
+    rows.forEach((r, y) => { if (y < 16) for (let x = 0; x < 16; x++) g[y][x] = r[x] || '.'; });
+  }
+  const G = []; for (let y = 0; y < 18; y++) G.push(new Array(18).fill('.'));
+  for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) G[y + 1][x + 1] = g[y][x];
+  const O = G.map(r => r.slice());
+  for (let y = 0; y < 18; y++) for (let x = 0; x < 18; x++) {
+    if (G[y][x] !== '.') continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const X = x + dx, Y = y + dy;
+      if (X >= 0 && X < 18 && Y >= 0 && Y < 18 && G[Y][X] !== '.' && G[Y][X] !== 'k') { O[y][x] = 'k'; break; }
+    }
+  }
+  return O;
+}
+const ICON_CANVAS = {}, ICON_URL = {};
+function iconCanvas(name) {
+  if (!ICON_CANVAS[name]) {
+    const c = document.createElement('canvas'); c.width = c.height = 18;
+    const x = c.getContext('2d'); const O = iconGrid(name);
+    for (let j = 0; j < 18; j++) for (let i = 0; i < 18; i++) { const ch = O[j][i]; if (ch !== '.') { x.fillStyle = ch === 'k' ? K : PAL[ch]; x.fillRect(i, j, 1, 1); } }
+    ICON_CANVAS[name] = c;
+  }
+  return ICON_CANVAS[name];
+}
+function iconURL(name) { return ICON_URL[name] || (ICON_URL[name] = iconCanvas(name).toDataURL()); }
+function iconImg(name, size = 36, alt = '') {
+  return `<img class="px" src="${iconURL(name)}" width="${size}" height="${size}" alt="${alt}"${alt ? '' : ' aria-hidden="true"'}>`;
+}
+
+/* ---------- pixel painter ---------- */
+function Painter(ctx, ox = 0, oy = 0) {
+  const P = {
+    ctx, ox, oy,
+    r(x, y, w, h, c) { if (w <= 0 || h <= 0) return; ctx.fillStyle = c; ctx.fillRect(ox + Math.round(x), oy + Math.round(y), Math.round(w), Math.round(h)); },
+    p(x, y, c) { ctx.fillStyle = c; ctx.fillRect(ox + Math.round(x), oy + Math.round(y), 1, 1); },
+    ell(cx, cy, rx, ry, c) {
+      ctx.fillStyle = c;
+      for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
+        const dy = (y + 0.5 - cy) / ry; if (Math.abs(dy) > 1) continue;
+        const hw = rx * Math.sqrt(1 - dy * dy);
+        const x0 = Math.round(cx - hw), x1 = Math.round(cx + hw);
+        if (x1 > x0) ctx.fillRect(ox + x0, oy + y, x1 - x0, 1);
+      }
+    },
+    sh(x, y, w, h, a = .28) { P.r(x, y, w, h, `rgba(10,6,4,${a})`); },
+    icon(name, x, y) { ctx.drawImage(iconCanvas(name), ox + x, oy + y); },
+    // a top-down 3/4 building: roof seen from above, front wall facing down
+    box(x, y, w, h, rh, roof, wall, o = {}) {
+      const [rb, rhi, rlo] = roof, [wb, whi, wlo] = wall;
+      if (!o.noShadow) P.sh(x + 3, y + 4, w, h - 2);
+      P.r(x, y, w, h, K);
+      P.r(x + 1, y + 1, w - 2, rh - 1, rb);
+      P.r(x + 1, y + 1, w - 2, 1, rhi);
+      if (o.flat) {
+        for (let yy = y + 3; yy < y + rh - 1; yy += 3) for (let xx = x + 3; xx < x + w - 2; xx += 6) P.p(xx, yy, rhi);
+      } else {
+        for (let yy = y + 4; yy < y + rh - 1; yy += 3) {
+          P.r(x + 1, yy, w - 2, 1, rlo);
+          const off = ((yy - y) / 3) % 2 ? 0 : 2;
+          for (let xx = x + 2 + off; xx < x + w - 1; xx += 4) P.p(xx, yy + 1, rhi);
+        }
+      }
+      P.r(x + 1, y + 1, 1, rh - 1, rhi); P.r(x + w - 2, y + 1, 1, rh - 1, rlo);
+      P.r(x + 1, y + rh - 1, w - 2, 1, rlo);
+      const wy = y + rh, wh = h - rh - 1;
+      P.r(x + 1, wy, w - 2, wh, wb);
+      P.r(x + 1, wy, w - 2, 1, K);
+      const st = o.style || 'wood';
+      if (st === 'wood') for (let xx = x + 3; xx < x + w - 2; xx += 3) P.r(xx, wy + 1, 1, wh - 1, wlo);
+      if (st === 'log') for (let yy = wy + 2; yy < wy + wh; yy += 2) { P.r(x + 1, yy, w - 2, 1, wlo); P.p(x + 1, yy - 1, whi); P.p(x + w - 2, yy - 1, whi); }
+      if (st === 'stone' || st === 'brick') {
+        const mort = st === 'brick' ? wlo : wlo;
+        for (let yy = wy + 2; yy < wy + wh; yy += 3) {
+          P.r(x + 1, yy, w - 2, 1, mort);
+          const off = ((yy - wy) / 3) % 2 ? 0 : 2;
+          for (let xx = x + 2 + off; xx < x + w - 1; xx += 4) P.p(xx, yy - 1, mort);
+        }
+      }
+      if (st === 'metal') for (let xx = x + 2; xx < x + w - 1; xx += 2) P.r(xx, wy + 1, 1, wh - 1, wlo);
+      if (st === 'timber') { for (let xx = x + 1; xx < x + w; xx += 8) P.r(xx, wy + 1, 1, wh - 1, '#4a2e1a'); P.r(x + 1, wy + Math.floor(wh / 2), w - 2, 1, '#4a2e1a'); }
+      P.r(x + 1, y + h - 2, w - 2, 1, wlo);
+      for (const wx of (o.win || [])) P.win(x + wx, wy + (o.winY ?? 3), o.lit);
+      for (const wx of (o.win2 || [])) P.win(x + wx, wy + (o.win2Y ?? 11), o.lit);
+      const dw = o.doorW ?? 6;
+      if (dw > 0) {
+        const dx = o.doorX != null ? x + o.doorX : x + Math.floor(w / 2) - Math.floor(dw / 2);
+        const dh = Math.min(wh - 2, o.doorH ?? 9);
+        P.r(dx - 1, y + h - 1 - dh - 1, dw + 2, dh + 1, K);
+        P.r(dx, y + h - 1 - dh, dw, dh, o.doorC || '#5a3a22');
+        if (!o.doorC || o.knob) P.p(dx + dw - 2, y + h - 1 - Math.ceil(dh / 2), '#ebc152');
+      }
+    },
+    win(x, y, lit) {
+      P.r(x - 1, y - 1, 6, 5, K);
+      P.r(x, y, 4, 3, lit ? '#ffd463' : '#9fd0ff');
+      P.p(x, y, lit ? '#fff6d8' : '#cdeeff');
+    },
+  };
+  return P;
+}
+
+/* ---------- building sprites (body is cached, anim is drawn every frame) ---------- */
+const SPR_W = 52, SPR_H = 136, SPR_OX = 6, SPR_OY = 90;   // sprite canvas origin = lot's top-left (room above for towers; v0.50: taller, for Lv 6-11)
+const ROOF = {
+  clay:['#cf6a2f','#e8874a','#86391a'], slate:['#5a6270','#8a93a0','#4a5060'], darkslate:['#4a5060','#6b707a','#30343c'],
+  brown:['#725935','#8a6a40','#5a3a22'], green:['#4a6a2a','#6a8a3c','#2e461b'], blue:['#2f5f8f','#5b9bd5','#1f4468'],
+  barn:['#7f2618','#a8432c','#5a1a10'], teal:['#3f6f6a','#5f9a92','#2a4a46'], purple:['#4a3a6a','#6f5a9a','#2e2448'],
+  shingle:['#5a3a22','#8a5a34','#3a2416'], flat:['#b8b0a0','#d8d0c0','#8a8478'], red:['#a8322a','#d9493b','#7f2618'],
+  metal:['#6b707a','#8a93a0','#5a6270'],
+};
+const WALL = {
+  stone:['#d8ccb4','#f0e4cc','#a8987c'], wood:['#8a5a34','#a8834f','#5a3a22'], plaster:['#e6dcc6','#f6efe0','#b8ab92'],
+  cream:['#ead2a0','#f6e4be','#c4a66a'], ochre:['#e0b050','#f0c870','#b8913a'], brick:['#8a3a2a','#a8532c','#5a2418'],
+  darkbrick:['#6b2416','#8a3a22','#4a1a10'], metal:['#8a93a0','#c8d0da','#5a6270'], grey:['#5a6270','#8a93a0','#4a5060'],
+  white:['#e8ecef','#ffffff','#b8c0c8'], rock:['#b8ac98','#d0c4b0','#8a7e6a'], barnred:['#a8322a','#c8463a','#7f2618'],
+};
+function logEnd(P, cx, cy) { P.ell(cx, cy, 2.7, 2.5, K); P.ell(cx, cy, 1.9, 1.7, '#c09a63'); P.p(cx - .5, cy - .5, '#8a5a34'); }
+function smallChair(P, x, y) { P.r(x, y, 4, 7, K); P.r(x + 1, y + 1, 1, 4, '#8a5a34'); P.r(x + 1, y + 4, 2, 1, '#c09a63'); P.p(x + 1, y + 5, '#5a3a22'); P.p(x + 2, y + 5, '#5a3a22'); }
+function barrel(P, x, y) { P.r(x, y, 6, 7, K); P.r(x + 1, y + 1, 4, 5, '#8a5a34'); P.r(x + 1, y + 2, 4, 1, '#8a93a0'); P.r(x + 1, y + 4, 4, 1, '#8a93a0'); P.p(x + 1, y + 1, '#a8834f'); }
+function plankStack(P, x, y, w) { P.sh(x + 2, y + 2, w, 7); P.r(x, y, w, 7, K); for (const yy of [y + 1, y + 3, y + 5]) { P.r(x + 1, yy, w - 2, 1, '#c09a63'); P.r(x + 1, yy + 1, w - 2, 1, '#8a5a34'); } }
+function sack(P, x, y) { P.r(x + 2, y, 3, 2, K); P.ell(x + 3.5, y + 5, 3.6, 3.6, K); P.ell(x + 3.5, y + 5, 2.7, 2.7, '#efe6d4'); P.p(x + 3, y + 1, '#3a2416'); P.p(x + 2, y + 4, '#fff6d8'); }
+function chimney(P, x, y, w, h, col = '#a8432c', band = '#7f2618') { P.r(x, y, w, h, K); P.r(x + 1, y + 1, w - 2, h - 1, col); for (let yy = y + 3; yy < y + h; yy += 3) P.r(x + 1, yy, w - 2, 1, band); P.r(x + 1, y + 1, w - 2, 2, '#30343c'); }
+
+const BUILD = {
+  hq: {
+    body(P) {
+      P.box(2, 6, 36, 31, 16, ROOF.clay, WALL.stone, { style:'stone', win:[5, 27], lit:true, doorW:8 });
+      P.r(19, -14, 1, 21, K); P.r(20, -14, 1, 20, '#d8ccb4');
+      P.r(13, 24, 14, 3, K); P.r(14, 25, 12, 1, '#ebc152');
+    },
+    anim(P, t) { const w = Math.round(Math.sin(t * 4)); P.r(21, -14, 8, 6, K); P.r(21, -13, 7, 4, '#ebc152'); P.r(21, -13, 7, 1, '#ffd463'); P.p(28, -13 + (w > 0 ? 1 : 0), K); P.p(27, -10 - (w > 0 ? 0 : 1), '#b8913a'); },
+    smoke: [],
+  },
+  wood: {
+    body(P) {
+      P.box(2, 10, 24, 22, 11, ROOF.green, WALL.wood, { style:'log', win:[3], doorX:15, doorW:6 });
+      P.sh(30, 24, 10, 12);
+      for (const [cx, cy] of [[30, 33], [35, 33], [32.5, 28.6], [37.5, 28.6], [35, 24.2]]) logEnd(P, cx, cy);
+      P.ell(8, 36, 5, 3, K); P.ell(8, 35.5, 4, 2.2, '#c09a63'); P.ell(8, 35.5, 2, 1, '#a8834f');
+      P.r(31, 12, 7, 6, K); P.r(32, 13, 5, 4, '#6a8a3c'); P.r(32, 13, 5, 1, '#9bbb55');
+    },
+    anim(P, t) { const up = (t % 1.2) < .6; if (up) { P.r(9, 28, 1, 6, '#5a3a22'); P.r(7, 27, 4, 2, '#8a93a0'); } else { P.r(10, 33, 6, 1, '#5a3a22'); P.r(9, 33, 2, 3, '#8a93a0'); } },
+  },
+  wheat: {
+    body(P) {
+      P.r(0, 17, 40, 23, K); P.r(1, 18, 38, 21, '#7a5a32');
+      for (let y = 19; y < 39; y += 3) P.r(1, y + 2, 38, 1, '#5a3a22');
+      P.box(22, -2, 17, 17, 7, ROOF.barn, WALL.barnred, { style:'wood', doorW:7, doorC:'#f0e4cc', doorH:7 });
+      for (let i = 0; i < 6; i++) { P.p(27 + i, 8 + i, '#a8322a'); P.p(32 - i, 8 + i, '#a8322a'); }
+      P.ell(9, 9, 7, 5.5, K); P.ell(9, 9, 6, 4.5, '#e0c48a'); P.ell(8, 8, 4, 2.5, '#ffd463');
+      for (let i = 0; i < 5; i++) P.p(5 + i * 2, 10 + (i % 2), '#b8913a');
+    },
+    anim(P, t) {
+      for (let y = 19; y < 38; y += 3) for (let x = 2; x < 38; x += 2) {
+        const sway = Math.round(Math.sin(t * 2.2 + x * .35 + y * .2) * .8);
+        P.r(x, y, 1, 2, '#b8913a'); P.p(x + sway, y - 1, '#ffd463'); P.p(x, y, '#e0c48a');
+      }
+    },
+  },
+  ore: {
+    body(P) {
+      P.sh(4, 22, 36, 14);
+      P.ell(20, 18, 20, 16, K); P.ell(20, 18, 19, 15, '#6e5e4f'); P.ell(15, 12, 11, 7, '#8a7a68'); P.ell(26, 26, 12, 5, '#584a3c');
+      for (const [x, y] of [[6, 18], [30, 10], [33, 20], [10, 26], [24, 6]]) { P.r(x, y, 3, 2, '#584a3c'); P.p(x, y, '#8a7a68'); }
+      P.r(12, 13, 16, 18, K); P.r(14, 15, 12, 16, '#1a1210');
+      P.r(12, 13, 2, 18, '#8a5a34'); P.r(26, 13, 2, 18, '#8a5a34'); P.r(11, 12, 18, 3, K); P.r(12, 12, 16, 2, '#a8834f');
+      for (let y = 31; y < 40; y += 3) P.r(13, y, 14, 1, '#5a3a22');
+      P.r(15, 30, 1, 10, '#8a93a0'); P.r(24, 30, 1, 10, '#8a93a0');
+      P.r(14, 31, 12, 7, K); P.r(15, 33, 10, 4, '#5a6270'); P.r(15, 33, 10, 1, '#8a93a0');
+      P.ell(17, 32, 2.5, 1.8, '#a8532c'); P.ell(21, 31.5, 2.5, 2, '#6b2416'); P.ell(23, 32.5, 2, 1.5, '#a8532c'); P.p(20, 31, '#e8874a');
+      P.r(29, 15, 3, 5, K); P.r(30, 14, 1, 1, K);
+    },
+    anim(P, t) { const f = Math.sin(t * 9) + Math.sin(t * 13) > 0; P.p(30, 16, f ? '#ffd463' : '#e8874a'); P.p(30, 17, '#ebc152'); },
+  },
+  planks: {
+    body(P) {
+      P.box(2, 8, 28, 24, 12, ROOF.slate, WALL.wood, { style:'wood', win:[4, 19], doorW:6, doorX:12 });
+      P.r(28, 25, 12, 4, K); P.r(29, 26, 10, 2, '#5a3a22');
+      plankStack(P, 2, 33, 15); plankStack(P, 19, 34, 12);
+    },
+    anim(P, t) {
+      P.ell(34, 19, 6.6, 6.6, K); P.ell(34, 19, 5.6, 5.6, '#c8d0da'); P.ell(34, 19, 2, 2, '#5a6270');
+      for (let i = 0; i < 8; i++) { const a = t * 6 + i * Math.PI / 4; P.p(34 + Math.cos(a) * 6.8 - .5, 19 + Math.sin(a) * 6.8 - .5, '#8a93a0'); }
+      const a = t * 6; P.p(34 + Math.cos(a) * 3.5 - .5, 19 + Math.sin(a) * 3.5 - .5, '#fff6d8');
+    },
+  },
+  flour: {
+    body(P) {
+      P.sh(14, 30, 18, 8);
+      for (let y = 4; y < 37; y++) {
+        const hw = 6 + (y - 4) * 3 / 32, x0 = Math.round(20 - hw), x1 = Math.round(20 + hw);
+        P.r(x0 - 1, y, x1 - x0 + 2, 1, K); P.r(x0, y, x1 - x0, 1, (y % 4 === 0) ? '#b9a78b' : '#d8ccb4');
+        P.p(x0, y, '#f0e4cc');
+      }
+      P.r(17, 29, 7, 8, K); P.r(18, 30, 5, 7, '#5a3a22'); P.p(21, 33, '#ebc152');
+      P.win(18, 17, false);
+      P.ell(20, 3, 8.5, 5.5, K); P.ell(20, 3, 7.5, 4.6, '#725935'); P.ell(18, 2, 4, 2, '#8a6a40');
+      sack(P, 30, 30); sack(P, 34, 31);
+    },
+    anim(P, t) {
+      const cx = 20, cy = 2;
+      for (let s = 0; s < 4; s++) {
+        const a = t * 1.3 + s * Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca;
+        for (let d = 5; d <= 17; d++) for (let k = 1; k <= 3; k++) P.p(cx + ca * d + nx * k - .5, cy + sa * d + ny * k - .5, (d % 3 === 0 || k === 3) ? '#b9a78b' : '#f0e4cc');
+        for (let d = 2; d <= 18; d++) P.p(cx + ca * d - .5, cy + sa * d - .5, '#5a3a22');
+      }
+      P.r(cx - 1, cy - 1, 3, 3, K); P.p(cx, cy, '#ebc152');
+    },
+  },
+  charcoal: {
+    body(P) {
+      P.sh(4, 30, 32, 8);
+      const dome = (cx, cy, rx, ry) => {
+        P.ell(cx, cy, rx + 1, ry + 1, K); P.ell(cx, cy, rx, ry, '#a8532c');
+        for (let y = Math.floor(cy - ry) + 2; y < cy + ry; y += 3) { P.ell(cx, y, rx * Math.sqrt(Math.max(0, 1 - ((y - cy) / ry) ** 2)), .5, '#7f3a1a'); }
+        P.ell(cx - rx / 3, cy - ry / 3, rx / 2.5, ry / 3, '#c86a3a');
+      };
+      dome(13, 24, 11, 10); dome(31, 27, 8, 8);
+      P.r(9, 27, 9, 8, K); P.r(11, 26, 5, 1, K); P.r(28, 30, 7, 6, K);
+      P.ell(13, 14.5, 2.5, 1.5, K); P.ell(31, 19.5, 2, 1.2, K);
+      P.ell(7, 37, 7, 3, K); P.ell(7, 36.5, 6, 2.2, '#30343c'); P.p(5, 35, '#4a5060'); P.p(9, 36, '#4a5060');
+    },
+    anim(P, t) { const f = (Math.sin(t * 11) + Math.sin(t * 7.3)) > 0; P.r(10, 28, 7, 6, f ? '#ff8a2b' : '#e8602a'); P.r(11, 31, 5, 3, f ? '#ffd463' : '#ff8a2b'); P.r(29, 31, 5, 4, f ? '#e8602a' : '#ff8a2b'); P.r(30, 33, 3, 2, '#ffd463'); },
+    smoke: [[13, 13], [31, 18]],
+  },
+  chair: {
+    body(P) {
+      P.box(4, 6, 32, 26, 13, ROOF.blue, WALL.plaster, { style:'stone', win:[4, 24], lit:true, doorW:6 });
+      P.r(10, 20, 20, 1, '#a8987c');
+      smallChair(P, 5, 33); smallChair(P, 12, 33); smallChair(P, 31, 33);
+      P.r(20, 34, 8, 1, K); P.r(20, 35, 1, 4, K); P.r(27, 35, 1, 4, K); P.r(21, 33, 6, 2, '#c09a63');
+    },
+  },
+  paper: {
+    body(P) {
+      P.r(27, 0, 13, 40, '#1f4468'); P.r(28, 0, 11, 40, '#2f5f8f'); P.r(27, 0, 1, 40, '#7f6239');
+      P.box(1, 2, 26, 33, 10, ROOF.brown, WALL.plaster, { style:'timber', win:[3, 10, 17], win2:[3, 17], doorW:6, doorX:9 });
+      for (const x of [2, 7]) { P.r(x, 35, 5, 4, K); P.r(x + 1, 36, 3, 2, '#f0e4cc'); P.p(x + 1, 36, '#fff6d8'); }
+    },
+    anim(P, t) {
+      for (let i = 0; i < 6; i++) { const y = (t * 8 + i * 7) % 40; P.r(30 + (i * 3) % 8, y, 3, 1, '#5b9bd5'); }
+      P.ell(31, 22, 8.6, 8.6, K); P.ell(31, 22, 7.5, 7.5, '#8a5a34'); P.ell(31, 22, 5.5, 5.5, '#2f5f8f');
+      for (let s = 0; s < 6; s++) { const a = t * 1.6 + s * Math.PI / 3; for (let d = 0; d <= 7; d++) P.p(31 + Math.cos(a) * d - .5, 22 + Math.sin(a) * d - .5, d === 7 ? '#c09a63' : '#5a3a22'); }
+      P.r(30, 21, 2, 2, '#3a2416');
+    },
+  },
+  bread: {
+    body(P) {
+      chimney(P, 26, -5, 7, 13);
+      P.box(4, 6, 32, 27, 12, ROOF.shingle, WALL.cream, { style:'stone', doorW:6, doorX:26 });
+      P.r(7, 22, 15, 9, K); P.r(8, 23, 13, 7, '#ffd463'); P.r(8, 23, 13, 1, '#fff6d8');
+      for (const [x, y] of [[9, 26], [14, 27], [17, 25]]) { P.ell(x + 1.5, y + 1, 2.2, 1.4, '#86391a'); P.ell(x + 1.5, y + .7, 1.6, .9, '#cf6a2f'); }
+      for (let x = 4; x < 36; x++) { const c = Math.floor((x - 4) / 3) % 2 ? '#f0e4cc' : '#d9493b'; P.r(x, 18, 1, 3, c); if ((x - 4) % 3 === 1) P.p(x, 21, c); }
+      P.r(4, 17, 32, 1, K);
+    },
+    smoke: [[29, -6]],
+  },
+  pasta: {
+    body(P) {
+      P.box(6, 6, 30, 26, 12, ROOF.clay, WALL.ochre, { style:'stone', win:[3, 22], lit:true, doorW:6, doorC:'#2e6a3a', knob:true });
+      P.r(2, 31, 1, 9, K); P.r(21, 31, 1, 9, K); P.r(2, 31, 20, 1, '#5a3a22');
+    },
+    anim(P, t) { for (let x = 4; x < 21; x += 2) { const len = 3 + ((x * 7) % 4), sw = Math.round(Math.sin(t * 2 + x) * .6); for (let k = 0; k < len; k++) P.p(x + (k === len - 1 ? sw : 0), 32 + k, k % 2 ? '#e0c48a' : '#ffd463'); } },
+    smoke: [[11, 15]],
+    steam: true,
+  },
+  iron: {
+    body(P) {
+      chimney(P, 30, -11, 7, 33, '#8a3a22', '#5a1a10');
+      P.box(2, 10, 27, 25, 9, ROOF.darkslate, WALL.darkbrick, { style:'brick', doorW:0 });
+      P.r(8, 22, 14, 12, K); P.r(9, 21, 12, 1, K);
+      for (const [x, y] of [[31, 33], [35, 33], [33, 30]]) { P.r(x, y, 5, 4, K); P.r(x + 1, y + 1, 3, 2, '#8a93a0'); P.p(x + 1, y + 1, '#c8d0da'); }
+    },
+    anim(P, t) { const f = (Math.sin(t * 10) + Math.sin(t * 6.1)) > 0; P.r(9, 23, 12, 11, f ? '#ff8a2b' : '#e8602a'); P.r(11, 26, 8, 7, f ? '#ffd463' : '#ff8a2b'); P.r(13, 29, 4, 4, '#fff6d8'); },
+    smoke: [[33, -12]],
+  },
+  nails: {
+    body(P) {
+      P.box(2, 8, 32, 25, 10, ROOF.teal, WALL.metal, { style:'metal', win:[3], doorW:10, doorX:14, doorC:'#4a5060', doorH:10 });
+      for (let y = 24; y < 32; y += 2) P.r(14, y, 10, 1, '#5a6270');
+      barrel(P, 3, 33); barrel(P, 10, 33); barrel(P, 33, 30);
+    },
+    anim(P, t) { const ph = t % 1.6; if (ph < .25) { for (let i = 0; i < 4; i++) P.p(19 + Math.round(Math.cos(i * 1.7 + t * 20) * (2 + ph * 12)), 32 + Math.round(Math.sin(i * 1.3) * 2 - ph * 6), i % 2 ? '#ffd463' : '#ff8a2b'); } },
+  },
+  sofa: {
+    body(P) {
+      P.sh(3, 8, 40, 30);
+      P.r(0, 4, 40, 31, K);
+      for (let i = 0; i < 3; i++) {
+        const x = 1 + i * 13;
+        P.r(x, 5, 13, 13, '#7a3a2a'); P.r(x, 5, 13, 3, '#9fd0ff'); P.r(x, 5, 13, 1, '#cdeeff'); P.r(x, 8, 13, 1, K);
+        for (let y = 10; y < 18; y += 3) P.r(x, y, 13, 1, '#5a2418');
+        P.r(x + 12, 5, 1, 13, K);
+      }
+      P.r(1, 18, 38, 16, '#a8532c'); P.r(1, 18, 38, 1, K);
+      for (let y = 20; y < 34; y += 3) { P.r(1, y, 38, 1, '#7f3a1a'); const off = ((y - 20) / 3) % 2 ? 0 : 2; for (let x = 2 + off; x < 39; x += 4) P.p(x, y - 1, '#7f3a1a'); }
+      P.win(4, 21, true); P.win(31, 21, true);
+      P.r(15, 23, 10, 11, K); P.r(16, 24, 8, 10, '#3a2416'); for (let y = 26; y < 34; y += 2) P.r(16, y, 8, 1, '#5a3a22');
+      P.r(12, 35, 16, 5, K); P.r(13, 35, 14, 2, '#5b9bd5'); P.r(13, 37, 14, 2, '#2f5f8f'); P.r(12, 36, 2, 3, '#2f5f8f'); P.r(26, 36, 2, 3, '#2f5f8f');
+    },
+  },
+  books: {
+    body(P) {
+      P.box(6, -6, 28, 41, 10, ROOF.purple, WALL.brick, { style:'brick', win:[4, 20], win2:[4, 20], winY:12, win2Y:20, lit:true, doorW:6 });
+      P.ell(20, 9, 4.6, 4.6, K); P.ell(20, 9, 3.7, 3.7, '#f0e4cc');
+      for (const [x, c] of [[1, '#d9493b'], [1, '#5b9bd5'], [1, '#9bbb55']]) {}
+      const bk = (x, y, c) => { P.r(x, y, 5, 3, K); P.r(x + 1, y + 1, 3, 1, c); };
+      bk(0, 36, '#d9493b'); bk(0, 33, '#5b9bd5'); bk(1, 30, '#9bbb55'); bk(35, 36, '#ebc152'); bk(35, 33, '#d9493b');
+    },
+    anim(P, t) { P.p(20, 9, K); const m = t * .5, h = t * .04; for (let d = 1; d <= 3; d++) P.p(20 + Math.cos(m) * d - .5, 9 + Math.sin(m) * d - .5, K); for (let d = 1; d <= 2; d++) P.p(20 + Math.cos(h) * d - .5, 9 + Math.sin(h) * d - .5, '#d9493b'); },
+  },
+  lunchbox: {
+    body(P) {
+      P.box(1, 8, 38, 25, 7, ROOF.flat, WALL.white, { style:'plain', flat:true, win:[4, 30], doorW:8, doorX:15, doorC:'#2f5f8f' });
+      P.r(2, 17, 36, 2, '#3fa59a');
+      for (const x of [6, 15, 24]) { P.r(x, 10, 4, 3, K); P.r(x + 1, 11, 2, 1, '#5a6270'); }
+      P.r(0, 34, 40, 5, K); P.r(1, 35, 38, 3, '#4a5060'); for (let x = 2; x < 39; x += 4) P.p(x, 37, '#8a93a0');
+    },
+    anim(P, t) { for (let i = 0; i < 4; i++) { const x = Math.floor((t * 6 + i * 10) % 40) - 2; if (x >= 0 && x <= 35) { P.r(x, 32, 5, 4, K); P.r(x + 1, 33, 3, 2, '#5b9bd5'); P.p(x + 2, 33, '#ebc152'); } } },
+  },
+  canned: {
+    body(P) {
+      const silo = (x, w) => {
+        P.sh(x + 3, 6, w, 30);
+        P.r(x, 1, w, 33, K);
+        for (let i = 1; i < w - 1; i++) P.r(x + i, 2, 1, 31, i < w * .3 ? '#c8d0da' : i < w * .7 ? '#a8b0ba' : '#6a7280');
+        for (let y = 9; y < 33; y += 8) P.r(x + 1, y, w - 2, 1, '#5a6270');
+        P.ell(x + w / 2, 2, w / 2, 2.5, K); P.ell(x + w / 2, 2, w / 2 - 1, 1.6, '#e0e6ec');
+      };
+      silo(1, 11); silo(13, 11);
+      P.box(25, 10, 15, 25, 8, ROOF.red, WALL.metal, { style:'metal', doorW:5 });
+      const can = (x, y) => { P.r(x, y, 4, 5, K); P.r(x + 1, y + 1, 2, 3, '#d9493b'); P.p(x + 1, y + 2, '#f0e4cc'); };
+      can(3, 35); can(7, 35); can(11, 35); can(5, 31); can(9, 31);
+    },
+  },
+  steel: {
+    body(P) {
+      const ch = (x, y, h) => { P.r(x, y, 7, h, K); for (let yy = y + 1; yy < y + h; yy++) P.r(x + 1, yy, 5, 1, Math.floor((yy - y) / 3) % 2 ? '#f0e4cc' : '#a8432c'); P.r(x + 1, y + 1, 5, 2, '#30343c'); };
+      ch(4, -15, 27); ch(27, -11, 23);
+      P.box(0, 10, 40, 26, 12, ROOF.metal, WALL.grey, { style:'metal', win:[3, 33], doorW:10, doorX:15, doorC:'#ff8a2b', doorH:9 });
+    },
+    anim(P, t) { const f = (Math.sin(t * 9) + Math.sin(t * 5.7)) > 0; P.r(15, 26, 10, 9, f ? '#ff8a2b' : '#e8602a'); P.r(17, 29, 6, 5, f ? '#ffd463' : '#ff8a2b'); },
+    smoke: [[7, -16], [30, -12]],
+  },
+  tools: {
+    body(P) {
+      P.box(2, 6, 30, 26, 12, ROOF.darkslate, WALL.rock, { style:'stone', win:[4, 21], lit:true, doorW:6, doorX:12 });
+      P.r(5, 33, 12, 3, K); P.r(6, 34, 10, 1, '#4a5060'); P.r(8, 36, 6, 3, K); P.r(9, 36, 4, 2, '#30343c'); P.r(4, 33, 3, 2, K);
+      P.r(24, 33, 9, 6, K); P.r(25, 34, 7, 4, '#a8834f'); P.r(25, 36, 7, 1, '#8a5a34');
+    },
+    anim(P, t) {
+      const cx = 34, cy = 12;
+      P.ell(cx, cy, 6, 6, K); P.ell(cx, cy, 5, 5, '#8a93a0'); P.ell(cx, cy, 2, 2, K);
+      for (let i = 0; i < 8; i++) { const a = t * 1.5 + i * Math.PI / 4; P.r(cx + Math.cos(a) * 6 - 1, cy + Math.sin(a) * 6 - 1, 2, 2, '#5a6270'); }
+      if ((t % 2.2) < .15) { P.p(11, 30, '#ffd463'); P.p(13, 29, '#ff8a2b'); P.p(9, 29, '#ffd463'); }
+    },
+  },
+  /* ---- Gold Hill (v0.04): grander buildings, every one with a gold trim ---- */
+  piano: {
+    body(P) {
+      P.box(2, 4, 36, 30, 12, ROOF.darkslate, WALL.cream, { style:'stone', win:[29], lit:true, doorW:6, doorX:22 });
+      P.r(2, 15, 36, 1, '#ebc152');
+      // the show window, with a grand piano inside
+      P.r(5, 18, 15, 13, K); P.r(6, 19, 13, 11, '#ffd463'); P.r(6, 19, 13, 1, '#fff6d8');
+      P.r(7, 23, 10, 3, K); P.r(8, 21, 7, 2, K); P.r(14, 20, 1, 3, K); P.r(8, 26, 1, 3, K); P.r(15, 26, 1, 3, K);
+      for (let x = 8; x < 16; x += 2) P.p(x, 24, '#f0e4cc');
+      P.r(14, 35, 12, 3, K); P.r(15, 36, 10, 1, '#ebc152');
+    },
+    anim(P, t) {   // music notes drift up from the roof
+      for (let i = 0; i < 3; i++) {
+        const ph = (t * .6 + i / 3) % 1, x = Math.round(26 + i * 4 + Math.sin(t * 2 + i) * 1.5), y = Math.round(6 - ph * 16);
+        P.r(x, y, 1, 4, K); P.r(x - 2, y + 3, 2, 2, K); if (i % 2) P.r(x + 1, y, 2, 1, K);
+      }
+    },
+  },
+  hamper: {
+    body(P) {
+      P.box(3, 6, 34, 27, 12, ROOF.green, WALL.cream, { style:'stone', win:[4, 26], lit:true, doorW:6 });
+      for (let x = 3; x < 37; x++) { const c = Math.floor((x - 3) / 3) % 2 ? '#f0e4cc' : '#9bbb55'; P.r(x, 18, 1, 3, c); if ((x - 3) % 3 === 1) P.p(x, 21, c); }
+      P.r(3, 17, 34, 1, K); P.r(3, 16, 34, 1, '#ebc152');
+      const basket = (x, y) => {
+        P.r(x + 1, y, 5, 1, K); P.p(x + 1, y + 1, K); P.p(x + 5, y + 1, K);
+        P.r(x, y + 2, 7, 5, K); P.r(x + 1, y + 3, 5, 3, '#c09a63'); P.p(x + 2, y + 4, '#8a5a34'); P.p(x + 4, y + 4, '#8a5a34'); P.p(x + 3, y + 3, '#d9493b');
+      };
+      basket(2, 33); basket(31, 33);
+    },
+    anim(P, t) {   // the big gold bow on the sign catches the light
+      const on = (t % 2.4) < .3;
+      P.r(16, 2, 8, 5, K); P.r(17, 3, 6, 3, '#ebc152'); P.p(19, 4, '#b8913a'); P.p(20, 4, '#b8913a'); P.p(17, 3, on ? '#fff6d8' : '#ffd463');
+    },
+  },
+  car: {
+    body(P) {
+      P.box(1, 2, 38, 31, 8, ROOF.metal, WALL.white, { style:'plain', flat:true, doorW:0 });
+      P.r(1, 9, 38, 1, '#ebc152');
+      P.r(3, 13, 34, 17, K); P.r(4, 14, 32, 15, '#9fd0ff');
+      for (let x = 10; x < 36; x += 7) P.r(x, 14, 1, 15, '#5b9bd5');
+      P.r(4, 14, 32, 1, '#cdeeff');
+      miniCar(P, 8, 22, '#5b9bd5', '#2f5f8f');   // one in the showroom
+      miniCar(P, 23, 34, '#d9493b', '#7f2618');  // one parked out front
+    },
+    anim(P, t) {   // a new car rolls out of the works now and then
+      const ph = (t * .25) % 1; if (ph > .6) return;
+      const x = Math.round(-10 + ph / .6 * 22); if (x < 0) return;
+      miniCar(P, x, 34, '#ebc152', '#b8913a');
+    },
+  },
+};
+function miniCar(P, x, y, c, d) {
+  P.r(x + 2, y, 7, 3, K); P.r(x + 3, y + 1, 5, 1, '#cdeeff');
+  P.r(x, y + 2, 12, 4, K); P.r(x + 1, y + 3, 10, 2, c); P.r(x + 1, y + 4, 10, 1, d); P.p(x + 10, y + 3, '#fff6d8');
+  P.r(x + 2, y + 5, 3, 2, K); P.r(x + 8, y + 5, 3, 2, K);
+}
+
+/* ---------- level looks: every building gets fancier as it levels up ----------
+   Lv 2 street lamps · Lv 3 banner flags on the roof · Lv 4 gold roof trim · Lv 5 a gold crown (and sparkles).
+   v0.50, taller buildings (Levels 5-10 raise the cap to Lv 11): the tower grows a storey a level, Lv 8 adds two side
+   turrets, Lv 10 a gold spire with a beacon.
+   ANCHOR = [roof left x, roof top y, roof right x, has a plain rectangular roof] in lot pixels. */
+const ANCHOR = { hq:[2,6,38,1,'clay','stone'], wood:[2,10,26,1,'green','wood'], wheat:[22,-2,39,1,'barn','barnred'], ore:[9,4,31,0,'brown','wood'],
+  planks:[2,8,30,1,'slate','wood'], flour:[13,9,27,0,'brown','stone'], charcoal:[4,15,24,0,'darkslate','brick'], chair:[4,6,36,1,'blue','plaster'],
+  paper:[1,2,27,1,'brown','plaster'], bread:[4,6,36,1,'shingle','cream'], pasta:[6,6,36,1,'clay','ochre'], iron:[2,10,29,1,'darkslate','darkbrick'],
+  nails:[2,8,34,1,'teal','metal'], sofa:[0,4,40,1,'barn','brick'], books:[6,-6,34,1,'purple','brick'], lunchbox:[1,8,39,1,'flat','white'],
+  canned:[25,10,40,1,'red','metal'], steel:[0,10,40,1,'metal','grey'], tools:[2,6,32,1,'darkslate','rock'],
+  piano:[2,4,38,1,'darkslate','cream'], hamper:[3,6,37,1,'green','cream'], car:[1,2,39,1,'metal','white'] };
+const GOLD_ROOF = ['#ebc152', '#ffd463', '#b8913a'];
+// the building itself grows: structures behind the main building, drawn before it
+function evolveBack(P, type, lv) {
+  const [x0, y0, x1, , rk, wk] = ANCHOR[type] || [2, 6, 38, 1, 'brown', 'wood'];
+  const roof = ROOF[rk] || ROOF.brown, wall = WALL[wk] || WALL.wood, w = x1 - x0, cx = Math.round((x0 + x1) / 2);
+  if (lv >= 3) {                                      // a back wing as wide as the building
+    const h = lv >= 4 ? 20 : 13, top = y0 - h + 4;
+    if (lv >= 4) chimney(P, x0 + 3, top - 11, 6, 14);  // with its own smokestack
+    P.box(x0 + 2, top, w - 4, h, lv >= 4 ? 8 : 7, roof, wall, { style: wk === 'metal' || wk === 'grey' ? 'metal' : 'stone', win: lv >= 4 ? [4, w - 14] : [], lit: true, doorW: 0, winY: 1 });
+  }
+  if (lv >= 8) for (const sx of [x0 + 1, x1 - 10]) {  // v0.50: Lv 8+: two side turrets, taller with each level
+    const th = 18 + 5 * (lv - 8), ty = y0 - th + 2;
+    P.box(sx, ty, 9, th, 5, roof, wall, { style: 'stone', win: [], doorW: 0 });
+    for (let yy = ty + 7; yy < y0 - 2; yy += 6) { P.r(sx + 3, yy, 3, 3, K); P.r(sx + 4, yy + 1, 1, 1, '#ffd463'); }
+  }
+  if (lv >= 5) {                                      // a gold-roofed tower in the middle (v0.50: a storey taller with each level past 5)
+    const th = towerH(lv), ty = y0 - th;
+    P.box(cx - 7, ty, 14, th, 8, GOLD_ROOF, wall, { style: 'stone', win: [5], win2: [5], winY: 2, win2Y: 9, lit: true, doorW: 0 });
+    for (let yy = ty + 26; yy < y0 - 3; yy += 7) { P.r(cx - 3, yy, 6, 4, K); P.r(cx - 2, yy + 1, 4, 2, '#ffd463'); P.r(cx - 2, yy + 1, 4, 1, '#fff6d8'); }
+  }
+  if (lv >= 2) P.box(x1 - 13, y0 - 7, 13, 13, 6, roof, wall, { style: 'wood', win: [], doorW: 0 });   // an annex shed
+}
+function decorate(P, type, lv) {
+  const [x0, y0, x1, rect] = ANCHOR[type] || [2, 6, 38, 1];
+  if (lv >= 2) for (const x of [-2, 39]) { P.r(x, 26, 3, 14, K); P.r(x + 1, 27, 1, 12, '#5a6270'); P.r(x - 1, 23, 5, 4, K); P.r(x, 24, 3, 2, '#ffd463'); }
+  if (lv >= 3) for (const [px, c1, c2] of [[x0 + 2, '#d9493b', '#7f2618'], [x1 - 3, '#ebc152', '#b8913a']]) {
+    P.r(px - 1, y0 - 8, 3, 9, K); P.r(px, y0 - 8, 1, 8, '#d8ccb4'); P.r(px + 1, y0 - 8, 6, 4, K); P.r(px + 1, y0 - 7, 5, 2, c1); P.p(px + 5, y0 - 6, c2);
+  }
+  if (lv >= 4) {
+    if (rect) { P.r(x0 + 1, y0, x1 - x0 - 2, 1, '#ebc152'); P.r(x0, y0 + 1, 1, 4, '#ebc152'); P.r(x1 - 1, y0 + 1, 1, 4, '#ebc152'); P.p(x0 + 1, y0, '#ffd463'); }
+    else { const cx = Math.round((x0 + x1) / 2); P.r(cx - 5, y0 + 2, 10, 6, K); P.r(cx - 4, y0 + 3, 8, 4, '#ebc152'); P.r(cx - 4, y0 + 3, 8, 1, '#ffd463'); }
+  }
+  if (lv >= 10) {                                     // v0.50: Lv 10+: a gold spire with a beacon on top of the crown
+    const cx = Math.round((x0 + x1) / 2), y = y0 - towerH(lv) - 9;
+    P.r(cx - 1, y - 12, 3, 12, K); P.r(cx, y - 11, 1, 11, '#ebc152'); P.r(cx - 2, y - 15, 5, 4, K); P.r(cx - 1, y - 14, 3, 2, '#d9493b');
+  }
+  if (lv >= 5) {
+    const cx = Math.round((x0 + x1) / 2), y = y0 - towerH(lv) - 9;
+    P.r(cx - 5, y - 1, 11, 8, K);
+    P.r(cx - 4, y + 2, 9, 4, '#ebc152'); P.r(cx - 4, y + 2, 9, 1, '#ffd463');
+    for (const dx of [-4, 0, 4]) { P.r(cx + dx, y, 1, 2, '#ebc152'); P.p(cx + dx, y - 1, K); }
+    P.p(cx, y + 3, '#d9493b'); P.p(cx - 3, y + 4, '#5b9bd5'); P.p(cx + 3, y + 4, '#9bbb55');
+  }
+}
+function towerH(lv) { return 30 + 7 * Math.max(0, Math.min(lv, 11) - 5); }   // v0.50: the Lv 5+ tower's height
+function decorAnim(P, type, lv, t) {
+  const [x0, y0, x1] = ANCHOR[type] || [2, 6, 38];
+  if (lv >= 10 && Math.sin(t * 4) > .2) { const cx = Math.round((x0 + x1) / 2), y = y0 - towerH(lv) - 9; P.r(cx - 1, y - 14, 3, 2, '#ff8a7a'); P.p(cx, y - 14, '#fff6d8'); }
+  if (lv >= 2) { const on = Math.sin(t * 3) > -.6; for (const x of [-2, 39]) { P.p(x + 1, 24, on ? '#fff6d8' : '#ffd463'); } }
+  if (lv >= 3) for (const px of [x0 + 2, x1 - 3]) { const w = Math.sin(t * 5 + px) > 0; P.p(px + 6, y0 - 7 + (w ? 1 : 0), w ? '#d9493b' : K); }
+  if (lv >= 5) for (let k = 0; k < 3; k++) {
+    const ph = (t * 1.3 + k * .33) % 1; if (ph > .45) continue;
+    const sx = Math.round(4 + ((k * 13 + Math.floor(t * 1.3 + k * .33) * 7) % 32)), sy = Math.round(y0 - towerH(lv) - 4 + ((k * 11 + Math.floor(t * 1.3) * 5) % (towerH(lv) + 20)));
+    const c = ph < .2 ? '#fff6d8' : '#ffd463'; P.p(sx, sy, c); if (ph < .3) { P.p(sx - 1, sy, '#ebc152'); P.p(sx + 1, sy, '#ebc152'); P.p(sx, sy - 1, '#ebc152'); P.p(sx, sy + 1, '#ebc152'); }
+  }
+}
+const SPRITES = {};
+function buildingSprite(type, lv = 1) {
+  const key = type + lv;
+  if (!SPRITES[key]) {
+    const c = document.createElement('canvas'); c.width = SPR_W; c.height = SPR_H;
+    const P = Painter(c.getContext('2d'), SPR_OX, SPR_OY);
+    if (lv >= 2) evolveBack(P, type, lv);
+    BUILD[type].body(P);
+    if (lv >= 2) decorate(P, type, lv);
+    SPRITES[key] = c;
+  }
+  return SPRITES[key];
+}
+// a static preview image (body + one animation frame) for menus
+const PREVIEW_URL = {};
+function buildingPreview(type, lv = 1) {
+  const key = type + lv;
+  if (!PREVIEW_URL[key]) {
+    const c = document.createElement('canvas'); c.width = SPR_W; c.height = SPR_H;
+    const ctx = c.getContext('2d'); ctx.drawImage(buildingSprite(type, lv), 0, 0);
+    if (BUILD[type].anim) BUILD[type].anim(Painter(ctx, SPR_OX, SPR_OY), 0.35);
+    PREVIEW_URL[key] = c.toDataURL();
+  }
+  return PREVIEW_URL[key];
+}
+
+const LM_Y = -100, LM_W = 52, LM_H = 72;   // where they stand, north of town (town px): a 52 x 72 site each, x as above
+const LM_SPR = {};
+const LM_GLASS = ['#7fb0d8', '#cdeeff', '#4f7fa8'], LM_GLASSWALL = ['#9fc3e0', '#cdeeff', '#5f86a8'], LM_TOWER = ['#4d5d70', '#6a7d93', '#2a3340'];
+function lmClock(P, cx, cy, r) { P.ell(cx, cy, r + 1, r + 1, K); P.ell(cx, cy, r, r, '#f0e4cc'); P.r(cx, cy - r + 1, 1, r - 1, K); P.r(cx, cy, r - 1, 1, K); P.p(cx, cy, '#d9493b'); }
+function lmSpire(P, cx, top, base, w, col, hi) {   // a pointed roof: a stepped triangle with an outline, lit on its left
+  for (let y = top; y < base; y++) { const hw = Math.max(1, Math.round((y - top + 1) / (base - top) * w / 2)); P.r(cx - hw - 1, y, hw * 2 + 3, 1, K); P.r(cx - hw, y, hw * 2 + 1, 1, col); P.r(cx - hw, y, Math.max(1, hw), 1, hi); }
+}
+function lmFlag(P, x, y, col) { P.r(x, y, 1, 9, K); P.r(x + 1, y, 6, 4, K); P.r(x + 2, y + 1, 4, 2, col); }
+const LM_ART = {
+  clock(P) {   // a brick clock tower with a slate spire, rising behind a stone hall
+    P.box(16, 14, 20, 44, 6, ROOF.darkslate, WALL.brick, { style: 'brick', doorW: 0 });
+    lmClock(P, 26, 28, 6);
+    P.win(24, 40, true);
+    lmSpire(P, 26, 1, 15, 18, '#4d5d70', '#6b707a');
+    P.r(25, -1, 3, 3, K); P.p(26, 0, '#ebc152');
+    P.box(4, 46, 44, 24, 8, ROOF.slate, WALL.stone, { style: 'stone', win: [5, 34], lit: true, doorW: 8, doorH: 9 });
+  },
+  station(P) {   // a glass train shed behind a cream station front, a clock on its gable
+    P.box(2, 20, 46, 32, 18, LM_GLASS, WALL.metal, { style: 'metal', flat: true, doorW: 0 });
+    for (let x = 6; x < 46; x += 5) P.r(x, 21, 1, 17, '#4f7fa8');
+    P.box(5, 40, 40, 30, 9, ROOF.clay, WALL.cream, { style: 'stone', win: [4, 31], doorW: 10, doorH: 11, doorC: '#3a2a1e' });
+    P.box(18, 30, 14, 14, 4, ROOF.clay, WALL.cream, { style: 'stone', doorW: 0, noShadow: true });
+    lmClock(P, 25, 38, 3);
+    lmFlag(P, 24, 21, '#d9493b');
+  },
+  opera(P) {   // a green copper dome over a columned front
+    P.ell(26, 30, 13, 12, K); P.ell(26, 30, 12, 11, '#4f9a84'); P.ell(22, 26, 5, 5, '#6fbaa4');
+    for (const dx of [-6, 0, 6]) P.r(26 + dx, 20, 1, 12, '#3f7a68');
+    P.r(25, 15, 3, 5, K); P.r(26, 16, 1, 4, '#ebc152');
+    P.box(2, 34, 46, 36, 10, ROOF.teal, WALL.plaster, { style: 'stone', doorW: 0 });
+    for (let y = 0; y < 6; y++) { const hw = 20 - y * 3; P.r(26 - hw - 1, 44 - y, hw * 2 + 3, 1, K); P.r(26 - hw, 44 - y, hw * 2 + 1, 1, y ? '#f6efe0' : '#b8ab92'); }
+    for (let x = 6; x < 46; x += 6) { P.r(x, 46, 3, 20, '#f6efe0'); P.r(x + 2, 46, 1, 20, '#b8ab92'); }
+    P.r(22, 56, 8, 10, K); P.r(23, 57, 6, 9, '#5a3a22');
+    P.r(2, 66, 46, 3, '#b8ab92'); P.r(2, 66, 46, 1, '#f6efe0');
+  },
+  hall(P) {   // a glass exhibition hall with a raised lantern and flags
+    P.box(2, 28, 46, 42, 16, LM_GLASS, LM_GLASSWALL, { style: 'plain', doorW: 10, doorH: 10, doorC: '#3a5a7a' });
+    for (let x = 6; x < 46; x += 5) { P.r(x, 29, 1, 15, '#4f7fa8'); P.r(x, 45, 1, 23, '#5f86a8'); }
+    for (const y of [52, 60]) P.r(3, y, 44, 1, '#5f86a8');
+    P.box(17, 20, 18, 16, 6, LM_GLASS, WALL.white, { style: 'plain', doorW: 0, noShadow: true });
+    for (const [x, col] of [[4, '#d9493b'], [24, '#ebc152'], [42, '#4f9a84']]) lmFlag(P, x, x === 24 ? 10 : 19, col);
+  },
+  tower(P) {   // a tall office tower, windows lit, a gold crown and a spire
+    P.box(12, 8, 28, 62, 6, GOLD_ROOF, LM_TOWER, { style: 'plain', doorW: 8, doorH: 8, doorC: '#ffd463' });
+    for (let y = 17; y < 58; y += 5) for (let x = 15; x < 37; x += 4) { P.r(x, y, 3, 3, K); P.r(x, y, 2, 2, (x * 7 + y * 3) % 5 ? '#ffd463' : '#3a5a7a'); }
+    for (let x = 13; x < 39; x += 4) P.r(x, 5, 2, 3, '#ebc152');
+    P.r(25, 0, 3, 8, K); P.r(26, 1, 1, 7, '#ebc152');
+  },
+};
+// the sprite at a stage (0 = an open plot, 3 = finished): the bottom part of the building, scaffolding over the rest
+function landmarkSprite(id, st) {
+  const key = id + st; if (LM_SPR[key]) return LM_SPR[key];
+  const full = document.createElement('canvas'); full.width = LM_W; full.height = LM_H; LM_ART[id](Painter(full.getContext('2d'), 0, 0));
+  const c = document.createElement('canvas'); c.width = LM_W; c.height = LM_H; const x = c.getContext('2d'), P = Painter(x);
+  if (st >= 3) x.drawImage(full, 0, 0);
+  else if (st > 0) {
+    const h = Math.round((LM_H - 14) * st / 3) + 14; x.drawImage(full, 0, LM_H - h, LM_W, h, 0, LM_H - h, LM_W, h);
+    const top = Math.max(6, LM_H - h - 26);   // scaffolding round the part still to build: poles, boards and braces
+    for (const px of [5, 25, 45]) { P.r(px, top, 2, LM_H - top - 2, K); P.r(px, top + 1, 1, LM_H - top - 3, '#a8834f'); }
+    for (let y = top + 3; y < LM_H - h + 4; y += 8) { P.r(4, y, 44, 2, K); P.r(5, y, 42, 1, '#c09a63'); }
+    for (let y = top + 3; y < LM_H - h - 4; y += 8) for (let k = 0; k < 7; k++) { P.p(7 + k * 2, y + 2 + k, '#7f6239'); P.p(27 + k * 2, y + 2 + k, '#7f6239'); }
+  }
+  return (LM_SPR[key] = c);
+}
+// a plot that's open but not finished: corner posts like an empty lot's, a sign, and (before any work) a pile of materials
+function drawLandmarkSite(P, L, st, t) {
+  const x = L.x, y = LM_Y;
+  if (st < 3) for (const [dx, dy] of [[0, 24], [LM_W - 2, 24], [0, LM_H - 4], [LM_W - 2, LM_H - 4]]) { P.r(x + dx, y + dy, 2, 4, K); P.p(x + dx, y + dy, '#8a5a34'); }
+  if (st === 0) { plankStack(P, x + 8, y + 54, 16); barrel(P, x + 30, y + 56); sack(P, x + 38, y + 58); }
+  P.ctx.drawImage(landmarkSprite(L.id, st), P.ox + x, P.oy + y);
+  if (st < 3) { const sx = x + LM_W - 8, sy = y + LM_H; P.r(sx, sy - 9, 1, 9, K); P.r(sx - 7, sy - 14, 14, 7, K); P.r(sx - 6, sy - 13, 12, 5, '#f0e4cc'); P.r(sx - 5, sy - 12, 10, 1, '#d9493b'); P.r(sx - 5, sy - 10, 6, 1, '#85735d'); }
+}
+
+return { iconCanvas, buildingSprite, landmarkSprite };
+})();
+/* ===== end of Brick & Coin art ===== */
+
 /* ============================== CARD DATA (shared) ==============================
    The one list of card sets, rarities and pack odds. Three places use it, so they always agree:
    - the Trading Cards page (olympus-cards/build.py joins it in),
@@ -696,15 +1844,87 @@ const OH1 = [
   { id: 'zeus',         name: 'Zeus',              r: 'M', kind: 'Olympian', grp: 'zeus',      bg: 'storm',      title: 'King of Olympus', txt: 'The sky is his, and so is the last word.' },
 ];
 
+// Brick & Coin, Series I: Millbrook. The art is Brick & Coin's own (olympus-cards/build.py copies its art code):
+// art.k says what's drawn: icon (a product's 16 px icon), bld (a building at a level), hq, rival (a tycoon's portrait),
+// zone (a stretch of town), lm (a landmark), boom, slump or pixcoin (the market). grp: the supply chain or set it belongs to.
+const BC1 = [
+  // Common: the first goods and the buildings that make them, where everyone starts, and the newest tycoon in town
+  { id: 'bc_wood',      name: 'Wood',            r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'forest', art: { k: 'icon', id: 'wood' },     txt: 'Where every Millbrook fortune starts: a stack of logs and a good axe.' },
+  { id: 'bc_wheat',     name: 'Wheat',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'fields', art: { k: 'icon', id: 'wheat' },    txt: 'Grows in the sun, sells by the sack, ends up as bread.' },
+  { id: 'bc_ore',       name: 'Iron Ore',        r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'ore' },      txt: 'Rock with ambition. A smelter brings it out.' },
+  { id: 'bc_planks',    name: 'Planks',          r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'planks' },   txt: 'Two logs in, one plank out. Straight, sanded, ready.' },
+  { id: 'bc_flour',     name: 'Flour',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'fields', art: { k: 'icon', id: 'flour' },    txt: 'Wheat, ground fine by the windmill on the hill.' },
+  { id: 'bc_charcoal',  name: 'Charcoal',        r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'charcoal' }, txt: 'Burns hotter than wood. Every smelter wants it.' },
+  { id: 'bc_chair',     name: 'Chair',           r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'chair' },    txt: 'Three planks and a steady hand. Everybody needs somewhere to sit.' },
+  { id: 'bc_paper',     name: 'Paper',           r: 'C', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'paper' },    txt: 'Every deal in Millbrook ends with a signature on one of these.' },
+  { id: 'bc_bread',     name: 'Bread',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'street', art: { k: 'icon', id: 'bread' },    txt: 'Warm from the oven at six, sold out by nine.' },
+  { id: 'bc_pasta',     name: 'Pasta',           r: 'C', kind: 'Goods',    grp: 'food',   bg: 'street', art: { k: 'icon', id: 'pasta' },    txt: 'Flour and water, rolled thin, sold by the pound.' },
+  { id: 'bc_iron',      name: 'Iron',            r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'iron' },     txt: 'Ore and charcoal go in. Bars come out, still glowing.' },
+  { id: 'bc_nails',     name: 'Nails',           r: 'C', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'nails' },    txt: 'Five from every bar of iron. Millbrook is held together by them.' },
+  { id: 'bc_camp',      name: 'Lumber Camp',     r: 'C', kind: 'Building', grp: 'wood',   bg: 'forest', art: { k: 'bld', id: 'wood', lv: 1 },     txt: 'Saws, sweat and pine needles. The first building most tycoons own.' },
+  { id: 'bc_farm',      name: 'Wheat Farm',      r: 'C', kind: 'Building', grp: 'food',   bg: 'fields', art: { k: 'bld', id: 'wheat', lv: 1 },    txt: 'A red barn and as much sky as you could want.' },
+  { id: 'bc_mine',      name: 'Iron Mine',       r: 'C', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'ore', lv: 1 },      txt: 'Dig, haul, repeat. The carts never stop rolling.' },
+  { id: 'bc_sawmill',   name: 'Sawmill',         r: 'C', kind: 'Building', grp: 'wood',   bg: 'street', art: { k: 'bld', id: 'planks', lv: 1 },   txt: 'You can hear it from Main Street, and that means money.' },
+  { id: 'bc_windmill',  name: 'Windmill',        r: 'C', kind: 'Building', grp: 'food',   bg: 'fields', art: { k: 'bld', id: 'flour', lv: 1 },    txt: 'Free power, as long as the wind keeps blowing.' },
+  { id: 'bc_kiln',      name: 'Charcoal Kiln',   r: 'C', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'charcoal', lv: 1 }, txt: 'Wood goes in, smoke goes up, charcoal comes out.' },
+  { id: 'bc_hq',        name: 'Headquarters',    r: 'C', kind: 'Building', grp: 'town',   bg: 'street', art: { k: 'hq' },                         txt: 'Your desk, your name on the door, and room for more.' },
+  { id: 'bc_mainst',    name: 'Main Street',     r: 'C', kind: 'Place',    grp: 'town',   bg: 'street', art: { k: 'zone', lv: 1 },                txt: 'Level 1. Twelve empty lots and a dream.' },
+  { id: 'bc_marketrow', name: 'Market Row',      r: 'C', kind: 'Place',    grp: 'town',   bg: 'street', art: { k: 'zone', lv: 2 },                txt: 'Level 2. Bigger lots, busier buyers, and orders on the board.' },
+  { id: 'bc_ned',       name: 'NewbieNed',       r: 'C', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'ned' },           title: 'Ned’s Bread', txt: 'Opened yesterday. Already talks like he owns the town.' },
+  // Uncommon: the next goods and the workshops behind them, the industrial side of town, and the market's moods
+  { id: 'bc_sofa',      name: 'Furniture Set',   r: 'U', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'sofa' },     txt: 'Four chairs and some iron, sold as a set to people with big houses.' },
+  { id: 'bc_books',     name: 'Books',           r: 'U', kind: 'Goods',    grp: 'wood',   bg: 'street', art: { k: 'icon', id: 'books' },    txt: 'Four sheets of paper each, and every one a best seller in Millbrook.' },
+  { id: 'bc_lunchbox',  name: 'Lunch Box',       r: 'U', kind: 'Goods',    grp: 'food',   bg: 'street', art: { k: 'icon', id: 'lunchbox' }, txt: 'Bread, a napkin and a little note. The factory crowd loves them.' },
+  { id: 'bc_canned',    name: 'Canned Food',     r: 'U', kind: 'Goods',    grp: 'food',   bg: 'works',  art: { k: 'icon', id: 'canned' },   txt: 'Pasta that keeps for a year. Harbour ships buy them by the crate.' },
+  { id: 'bc_steel',     name: 'Steel',           r: 'U', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'steel' },    txt: 'Iron that went to finishing school.' },
+  { id: 'bc_tools',     name: 'Tools',           r: 'U', kind: 'Goods',    grp: 'metal',  bg: 'works',  art: { k: 'icon', id: 'tools' },    txt: 'Steel heads, plank handles. Every builder in town needs a set.' },
+  { id: 'bc_chairshop', name: 'Chair Workshop',  r: 'U', kind: 'Building', grp: 'wood',   bg: 'street', art: { k: 'bld', id: 'chair', lv: 2 },    txt: 'Smells of sawdust and varnish. The chairs go out the back door.' },
+  { id: 'bc_papermill', name: 'Paper Mill',      r: 'U', kind: 'Building', grp: 'wood',   bg: 'street', art: { k: 'bld', id: 'paper', lv: 2 },    txt: 'Turns three logs into two reams, and the river downstream white.' },
+  { id: 'bc_bakery',    name: 'Bakery',          r: 'U', kind: 'Building', grp: 'food',   bg: 'street', art: { k: 'bld', id: 'bread', lv: 2 },    txt: 'Open before dawn. The whole street smells of it.' },
+  { id: 'bc_pastashop', name: 'Pasta Kitchen',   r: 'U', kind: 'Building', grp: 'food',   bg: 'street', art: { k: 'bld', id: 'pasta', lv: 2 },    txt: 'Flour on every surface, and a line out the door at noon.' },
+  { id: 'bc_smelter',   name: 'Smelter',         r: 'U', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'iron', lv: 2 },     txt: 'The hottest place in Millbrook, all day and all night.' },
+  { id: 'bc_nailworks', name: 'Nail Works',      r: 'U', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'nails', lv: 2 },    txt: 'A thousand nails a minute, and every one the same.' },
+  { id: 'bc_indpark',   name: 'Industrial Park', r: 'U', kind: 'Place',    grp: 'town',   bg: 'works',  art: { k: 'zone', lv: 3 },                txt: 'Level 3. Smokestacks, freight and money that never sleeps.' },
+  { id: 'bc_boom',      name: 'Market Boom',     r: 'U', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'boom' },                       txt: 'Everyone’s buying. Sell into it while it lasts.' },
+  { id: 'bc_slump',     name: 'Market Slump',    r: 'U', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'slump' },                      txt: 'Prices fall, nerves fray. Patient tycoons go shopping.' },
+  { id: 'bc_copper',    name: 'CopperKid',       r: 'U', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'copper' },        title: 'Kid Copper Co.', txt: 'Fourteen years old, two companies, no plans to slow down.' },
+  // Rare: Gold Hill's goods and the biggest works, Gold Hill itself, and the tycoons people talk about
+  { id: 'bc_piano',     name: 'Grand Piano',     r: 'R', kind: 'Goods',    grp: 'wood',   bg: 'hill',   art: { k: 'icon', id: 'piano' },    txt: 'A furniture set, two bars of steel, and someone who can play.' },
+  { id: 'bc_hamper',    name: 'Gift Hamper',     r: 'R', kind: 'Goods',    grp: 'food',   bg: 'hill',   art: { k: 'icon', id: 'hamper' },   txt: 'Cans, a lunch box and a good book, tied with a ribbon.' },
+  { id: 'bc_car',       name: 'Motor Car',       r: 'R', kind: 'Goods',    grp: 'metal',  bg: 'hill',   art: { k: 'icon', id: 'car' },      txt: 'Steel, tools and two chairs on wheels. The talk of Gold Hill.' },
+  { id: 'bc_steelmill', name: 'Steel Mill',      r: 'R', kind: 'Building', grp: 'metal',  bg: 'works',  art: { k: 'bld', id: 'steel', lv: 3 },    txt: 'Two chimneys, a furnace you can feel from the road, and steel by the ton.' },
+  { id: 'bc_motorworks',name: 'Motor Works',     r: 'R', kind: 'Building', grp: 'metal',  bg: 'hill',   art: { k: 'bld', id: 'car', lv: 3 },      txt: 'A car rolls out of the doors every fifteen seconds.' },
+  { id: 'bc_goldhill',  name: 'Gold Hill',       r: 'R', kind: 'Place',    grp: 'town',   bg: 'hill',   art: { k: 'zone', lv: 4 },                txt: 'Level 4. Villas, pianos and motor cars. You’ve made it.' },
+  { id: 'bc_pete',      name: 'PlankPete',       r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'forest', art: { k: 'rival', id: 'pete' },          title: 'Pete’s Planks', txt: 'Knows every tree in the forest by name, and its price.' },
+  { id: 'bc_oscar',     name: 'OreOscar',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'works',  art: { k: 'rival', id: 'oscar' },         title: 'Oscar Mining', txt: 'Hasn’t seen daylight in a week. Doesn’t miss it.' },
+  { id: 'bc_gary',      name: 'GrainGary',       r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'fields', art: { k: 'rival', id: 'gary' },          title: 'Golden Grain Co.', txt: 'Owns every field you can see from the windmill.' },
+  { id: 'bc_chairman',  name: 'ChairMan',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'chairman' },      title: 'Sitwell Furniture', txt: 'Has never once stood up in a meeting.' },
+  { id: 'bc_pam',       name: 'PaperPam',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'pam' },           title: 'Redline Paper', txt: 'Reads the contract twice. Then reads you.' },
+  { id: 'bc_mike',      name: 'MoonMike',        r: 'R', kind: 'Tycoon',   grp: 'rivals', bg: 'board',  art: { k: 'rival', id: 'mike' },          title: 'PixCoin trader', txt: 'Bought PixCoin at the top. Says it’s going to the moon.' },
+  // Epic: four landmarks, the four biggest tycoons, and PixCoin
+  { id: 'bc_clock',     name: 'Clock Tower',     r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'street', art: { k: 'lm', id: 'clock' },      txt: 'Millbrook keeps time by it, and your buildings keep pace.' },
+  { id: 'bc_station',   name: 'Grand Station',   r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'street', art: { k: 'lm', id: 'station' },    txt: 'Trains to everywhere. Your goods go further from here.' },
+  { id: 'bc_opera',     name: 'Opera House',     r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'night',  art: { k: 'lm', id: 'opera' },      txt: 'The finest seats in town, and every one paid for.' },
+  { id: 'bc_hall',      name: 'Exhibition Hall', r: 'E', kind: 'Landmark', grp: 'landmarks', bg: 'hill',   art: { k: 'lm', id: 'hall' },       txt: 'Buyers come from far away to see what Millbrook makes.' },
+  { id: 'bc_baron',     name: 'BreadBaron',      r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'street', art: { k: 'rival', id: 'baron' },         title: 'Crumb & Co.', txt: 'Every loaf in Millbrook passes through his hands, one way or another.' },
+  { id: 'bc_rita',      name: 'RoboRita',        r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'works',  art: { k: 'rival', id: 'rita' },          title: 'Nova Robotics', txt: 'Her machines build machines. She’s working on one that sells them.' },
+  { id: 'bc_tom',       name: 'TycoonTom',       r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'hill',   art: { k: 'rival', id: 'tom' },           title: 'Forgeline Tools', txt: 'Started with one toolbox. Now he owns the street it was sold on.' },
+  { id: 'bc_queen',     name: 'SteelQueen',      r: 'E', kind: 'Tycoon',   grp: 'rivals', bg: 'works',  art: { k: 'rival', id: 'queen' },         title: 'Titan Steel Works', txt: 'The richest tycoon in Millbrook, and she’d like to keep it that way.' },
+  { id: 'bc_pixcoin',   name: 'PixCoin',         r: 'E', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'pixcoin' },                    txt: 'Up thirty percent, down forty, up again by lunch. Hold on tight.' },
+  // Mythic: the tallest thing for a hundred miles
+  { id: 'bc_tower',     name: 'Tycoon Tower',    r: 'M', kind: 'Landmark', grp: 'landmarks', bg: 'night', art: { k: 'lm', id: 'tower' },       txt: 'The tallest thing for a hundred miles. Your name is at the top.' },
+];
+
 // Every set. A set's pack art and colours are picked by its game in the page; the cards and odds live here.
 const SETS = {
-  oh1: { id: 'oh1', game: 'oh', name: 'Series I · Olympus', short: 'Series I', cards: OH1 },
+  oh1: { id: 'oh1', game: 'oh', name: 'Series I · Olympus', short: 'Series I', brand: 'OLYMPUS HUNT', cards: OH1 },
+  bc1: { id: 'bc1', game: 'bc', name: 'Series I · Millbrook', short: 'Series I', brand: 'BRICK & COIN', cards: BC1 },
 };
 const SET_IDS = Object.keys(SETS);
 const CARD = {};
 for (const s of Object.values(SETS)) s.cards.forEach((c, i) => {
   if (CARD[c.id]) throw new Error('Two cards share the id ' + c.id);
-  c.no = i + 1; c.set = s.id; c.spr = c.spr || c.id; CARD[c.id] = c;
+  c.no = i + 1; c.set = s.id; if (!c.art) c.spr = c.spr || c.id; CARD[c.id] = c;
 });
 const byRar = set => Object.fromEntries(RARS.map(r => [r, SETS[set].cards.filter(c => c.r === r)]));
 const BY_RAR = Object.fromEntries(SET_IDS.map(id => [id, byRar(id)]));
@@ -745,9 +1965,11 @@ function rollPack(set, rnd, force) {
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
 const VERSION = '0.4';
-const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, home: null, sets: ['oh1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
-const SET = CFG.sets[0];                 // the pack on show
-const CARDS = SETS[SET].cards;
+const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
+const SET = CFG.sets[0];                 // the pack first on show (this game's own)
+const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
+const setCards = set => SETS[set].cards;
+const GAME_INFO = { oh: { name: 'Olympus Hunt', url: 'https://olympushunt.com' }, bc: { name: 'Brick & Coin', url: 'https://brickncoin.com' } };
 const EMBED = window.parent !== window;  // opened inside the game (an overlay), rather than on its own
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
@@ -793,7 +2015,8 @@ const LocalBank = {
   async reroll() { return this.load(); },
 };
 const ServerBank = {
-  token() { try { return localStorage.getItem(CFG.token); } catch (e) { return null; } },
+  // the game's own sign-in: Olympus Hunt keeps the token as it is, Brick & Coin inside a little JSON object
+  token() { try { const v = localStorage.getItem(CFG.token); return CFG.tokenJson ? (JSON.parse(v || 'null') || {}).token || null : v; } catch (e) { return null; } },
   async call(method, path, body) {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 9000), tk = this.token();
     try {
@@ -811,16 +2034,16 @@ const ServerBank = {
   },
   guest() { return { guest: true, coins: 0, gems: 0, own: {}, ach: [], daily: { list: [] }, weekly: { list: [] }, welcome: 0, caught: [] }; },
   shape(d) { const own = {}; for (const [id, v] of Object.entries(d.own || {})) own[id] = { n: v[0], f: v[1] }; return Object.assign({}, d, { own, guest: false }); },
-  async load() {
+  async load(game = CFG.game) {
     if (!this.token()) return this.guest();
-    try { return this.shape(await this.call('GET', `/me?game=${CFG.game}`)); }
+    try { return this.shape(await this.call('GET', `/me?game=${game}`)); }
     catch (e) { if (e.status === 401) return this.guest(); throw e; }
   },
   async open(set) { return this.call('POST', `/open?game=${CFG.game}`, { set }); },
   async reroll(i) { return this.shape(await this.call('POST', `/reroll?game=${CFG.game}`, { i })); },
 };
 const Bank = CFG.api ? ServerBank : LocalBank;
-function ownedCount(own = G.own) { return CARDS.filter(c => own[c.id]).length; }
+function ownedCount(own = G.own, set = null) { return (set ? setCards(set) : CARDS).filter(c => own[c.id]).length; }
 const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 /* ============================== CARD ART ==================================
    Cards, card backs, the pack and the room are all drawn in code, in art pixels, then scaled up K times so the pixels
@@ -985,10 +2208,21 @@ function spriteScale(id, maxW, maxH, k) {
 function artScale(c) {
   return c.r === 'M' ? spriteScale(c.spr, CW - 12, FULL.gy - FULL.top + 1, FULL_K) : spriteScale(c.spr, ART.w - 4, ART.h - 9, SPR_K + (c.big ? 1 : 0));
 }
-function drawSprite(x, id, cx, gy, k, float) {
-  const s = sprCanvas(id); if (!s || !k) return;
+// What a card shows and at what whole scale: an Olympus Hunt sprite, or a Millbrook drawing (22_bcart.js), stepped down
+// a whole scale if it wouldn't fit (full: the full-art layout).
+function subject(c, full) {
+  if (!c.art) return { cv: sprCanvas(c.spr), k: artScale(c) };
+  // a portrait is a bust: it sits on the bottom edge of the art, with no ground or shadow, so it has the window's height
+  const b = bcSubject(c), bust = c.art.k === 'rival', maxW = full ? CW - 12 : ART.w - 4, maxH = full ? FULL.gy - FULL.top + 1 : bust ? ART.h - 3 : ART.h - 9;
+  let k = b.k; while (k > 1 && (b.cv.width * k > maxW || b.cv.height * k > maxH)) k--;
+  return { cv: b.cv, k, bust };
+}
+const isFull = c => c.r === 'M' || !!(c.art && c.art.k === 'lm');   // Mythics and landmarks are full art
+function drawSprite(x, id, cx, gy, k, float) { drawCv(x, sprCanvas(id), cx, gy, k, float); }
+function drawCv(x, s, cx, gy, k, float, noShadow) {
+  if (!s || !k) return;
   const w = s.width * k, h = s.height * k, X = Math.round(cx - w / 2), Y = float ? Math.round(gy - h / 2) : gy - h + 1;
-  if (!float) { x.fillStyle = '#00000059'; const sw = Math.round(w * .42); for (let dy = 0; dy < 3; dy++) { const ww = Math.round(sw * Math.sqrt(1 - ((dy - 1) / 1.6) ** 2)); x.fillRect(Math.round(cx) - ww, gy + dy - 1, ww * 2, 1); } }
+  if (!float && !noShadow) { x.fillStyle = '#00000059'; const sw = Math.round(w * .42); for (let dy = 0; dy < 3; dy++) { const ww = Math.round(sw * Math.sqrt(1 - ((dy - 1) / 1.6) ** 2)); x.fillRect(Math.round(cx) - ww, gy + dy - 1, ww * 2, 1); } }
   x.imageSmoothingEnabled = false; x.drawImage(s, X, Y, w, h);
 }
 
@@ -1028,12 +2262,12 @@ function wrap(x, s, font, w) {
 const FRONTS = {};
 function cardFront(id, foil) {
   const key = id + (foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
-  const c = CARD[id], m = RAR[c.r], full = c.r === 'M', [cv, x] = pen(CW, CH), seed = rng(hash(id));
+  const c = CARD[id], m = RAR[c.r], full = isFull(c), [cv, x] = pen(CW, CH), seed = rng(hash(id)), sub = subject(c, full);
   frame(x, c.r);
-  if (full) {                 // Mythics are full art: the scene fills the card, the figure stands on the words' panel
+  if (full) {                 // Mythics (and landmarks) are full art: the scene fills the card, the figure stands on the words' panel
     x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
     SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, FULL.gy, seed);
-    drawSprite(x, c.spr, CW / 2, FULL.gy, artScale(c));
+    drawCv(x, sub.cv, CW / 2, FULL.gy, sub.k);
     x.restore();
     box(x, 6, 6, CW - 12, 12, '#140d0bb3');
     box(x, 6, FULL.panel, CW - 12, CH - 6 - FULL.panel, '#140d0bf0'); box(x, 6, FULL.panel, CW - 12, 1, m.lo);
@@ -1042,7 +2276,7 @@ function cardFront(id, foil) {
     x.save(); x.beginPath(); x.rect(ART.x, ART.y, ART.w, ART.h); x.clip();
     const gy = ART.y + ART.h - 8, float = c.bg === 'sky';
     SCENES[c.bg](x, ART.x, ART.y, ART.w, ART.h, gy, seed);
-    drawSprite(x, c.spr, ART.x + ART.w / 2, float ? ART.y + ART.h / 2 : gy, artScale(c), float);
+    drawCv(x, sub.cv, ART.x + ART.w / 2, sub.bust ? ART.y + ART.h - 1 : float ? ART.y + ART.h / 2 : gy, sub.k, float, sub.bust);
     box(x, ART.x, ART.y, ART.w, 1, '#00000040'); box(x, ART.x, ART.y, 1, ART.h, '#00000030');
     x.restore();
     box(x, ART.x - 1, ART.y - 1, ART.w + 2, 1, m.hi);
@@ -1076,8 +2310,10 @@ function meander(x, X, Y, W, col) {
   x.fillStyle = col;
   for (let i = 0; i < W; i++) for (let j = 0; j < MEANDER.length; j++) if (MEANDER[j][i % 10] === '1') x.fillRect(X + i, Y + j, 1, 1);
 }
+const gameOf = set => (SETS[set] || SETS[SET]).game;
+function cardBack(game = CFG.game || 'oh') { return game === 'bc' ? cardBackBC() : cardBackOH(); }
 let BACK = null;
-function cardBack() {
+function cardBackOH() {
   if (BACK) return BACK;
   const [cv, x] = pen(CW, CH);
   box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
@@ -1103,16 +2339,17 @@ function cardMissing(id) {
   box(x, 1, 1, CW - 2, CH - 2, '#1a1210'); box(x, 2, 2, CW - 4, CH - 4, '#231915');
   for (let i = 4; i < CW - 4; i += 4) { box(x, i, 2, 2, 1, '#3e2c24'); box(x, i, CH - 3, 2, 1, '#3e2c24'); }
   for (let j = 4; j < CH - 4; j += 4) { box(x, 2, j, 1, 2, '#3e2c24'); box(x, CW - 3, j, 1, 2, '#3e2c24'); }
-  const s = sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
-  if (sh) { const k = spriteScale(c.spr, 70, 56, SPR_K); x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
+  const s = c.art ? bcSubject(c).cv : sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
+  if (sh) { let k = c.art ? bcSubject(c).k : spriteScale(c.spr, 70, 56, SPR_K); while (k > 1 && (sh.width * k > 70 || sh.height * k > 56)) k--; x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
   text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
   text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
   return (MISS[id] = cv);
 }
 
 /* ---- the pack: terracotta foil, a red-figure Zeus in a gold medallion, crimped ends ---- */
+function packImage(set = G.set) { return gameOf(set) === 'bc' ? packImageBC() : packImageOH(); }
 let PACK_IMG = null;
-function packImage() {
+function packImageOH() {
   if (PACK_IMG) return PACK_IMG;
   const [cv, x] = pen(PW, PH);
   const crimp = (y0, h) => { for (let i = 0; i < PW; i++) for (let j = 0; j < h; j++) box(x, i, y0 + j, 1, 1, (i >> 1) % 2 ? '#e8874a' : (j % 3 ? '#b85a2a' : '#cf6a2f')); };
@@ -1186,7 +2423,8 @@ function stripImage(s) {
 function jagLine(seed) { const r = rng(seed), j = new Int8Array(PW + 1); let v = 0; for (let k = 0; k <= PW; k++) { v = Math.max(-1, Math.min(1, v + (r() < .33 ? -1 : r() < .5 ? 1 : 0))); j[k] = v; } return j; }
 
 /* ---- the room: a temple on Olympus at night, lamplit ---- */
-function drawRoom(cv, W, H) {
+function drawRoom(cv, W, H) { if (CFG.game === 'bc') drawRoomBC(cv, W, H); else drawRoomOH(cv, W, H); }
+function drawRoomOH(cv, W, H) {
   const S = 4, w = Math.ceil(W / S), h = Math.ceil(H / S); cv.width = w; cv.height = h;
   const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
   const fy = Math.round(h * .66);
@@ -1208,6 +2446,248 @@ function drawRoom(cv, W, H) {
       box(x, cx - cw / 2 - 2, bot - 3, cw + 4, 3, '#2a1e19');
     }
   }
+}
+/* ============================== BRICK & COIN CARD ART =====================
+   Millbrook's cards are drawn from Brick & Coin's own art (BCART, copied in by build.py from brick-and-coin/src, so a
+   building redrawn in the game changes on its card): product icons, buildings at their level, landmarks. The twelve rival
+   tycoons get small portraits drawn here, in the same style: flat colours, a dark outline, light from the upper left.
+   Also here: Millbrook's scenes, its card back, its pack and its room.
+   ========================================================================== */
+// a canvas cut down to the pixels that are drawn
+function trimCv(src) {
+  const w = src.width, h = src.height, d = src.getContext('2d').getImageData(0, 0, w, h).data;
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (d[(y * w + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) return src;
+  const c = mkCanvas(x1 - x0 + 1, y1 - y0 + 1); c.getContext('2d').drawImage(src, -x0, -y0); return c;
+}
+// a drawing from a grid of colour letters (k = outline), outlined like Brick & Coin's icons
+function gridCv(rows, pal) {
+  const h = rows.length, w = Math.max(...rows.map(r => r.length)), c = mkCanvas(w + 2, h + 2), x = c.getContext('2d');
+  const at = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.' && rows[j][i] !== ' ';
+  for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
+    if (at(i, j)) { x.fillStyle = pal[rows[j][i]] || '#ff00ff'; x.fillRect(i + 1, j + 1, 1, 1); }
+    else if (at(i + 1, j) || at(i - 1, j) || at(i, j + 1) || at(i, j - 1)) { x.fillStyle = INK; x.fillRect(i + 1, j + 1, 1, 1); }
+  }
+  return c;
+}
+
+/* ---- the twelve rival tycoons: a head-and-shoulders portrait each, 20 px wide ---- */
+// s skin, h hair, a hat, b band or second colour, c coat, t tie or trim, w white, e eye, g glasses
+const RIVAL_LOOK = {
+  ned:      { s: '#e8b796', h: '#8a5a34', c: '#f0e4cc', t: '#d9822b', hair: 'messy', apron: true },
+  copper:   { s: '#d9a07a', h: '#c0412e', a: '#d9822b', b: '#8a4a1c', c: '#5b9bd5', t: '#f0e4cc', hair: 'cap' },
+  pete:     { s: '#e8b796', h: '#8a5a34', a: '#4e8a3a', b: '#2e5a2a', c: '#a8432c', t: '#7f2618', hair: 'beanie', beard: true },
+  oscar:    { s: '#c98a62', h: '#3a2a22', a: '#ebc152', b: '#8f6c1c', c: '#6a7d93', t: '#4d5d70', hair: 'hardhat' },
+  gary:     { s: '#e8b796', h: '#c9a46b', a: '#e9c04f', b: '#a8842a', c: '#5e8a34', t: '#3e5a22', hair: 'straw' },
+  chairman: { s: '#e8b796', h: '#3a2a22', c: '#2c3a64', t: '#c0412e', hair: 'slick', bow: true },
+  pam:      { s: '#f0c8a8', h: '#7f2618', c: '#7a4f9c', t: '#f0e4cc', hair: 'bun', glasses: true },
+  mike:     { s: '#e8b796', h: '#ebc152', c: '#3a3a40', t: '#b48cff', hair: 'spiky', shades: true },
+  baron:    { s: '#e8b796', h: '#f0e4cc', a: '#ffffff', b: '#d8d0c0', c: '#f0e4cc', t: '#c0412e', hair: 'chef', tache: '#8a5a34' },
+  rita:     { s: '#a87a5a', h: '#1f1f24', a: '#ff8a2b', b: '#57c2b0', c: '#57c2b0', t: '#2c7a70', hair: 'bob', goggles: true },
+  tom:      { s: '#e8b796', h: '#5a3a22', a: '#1f1f24', b: '#c0412e', c: '#3a2a22', t: '#ebc152', hair: 'tophat', tache: '#5a3a22' },
+  queen:    { s: '#f0c8a8', h: '#c7ccd1', a: '#ebc152', b: '#fff2b8', c: '#4d5a72', t: '#c7ccd1', hair: 'long', tiara: true },
+};
+const PORTRAITS = {};
+function portrait(id) {
+  if (PORTRAITS[id]) return PORTRAITS[id];
+  const L = RIVAL_LOOK[id], W = 20, H = 22, g = [];
+  for (let j = 0; j < H; j++) g.push(new Array(W).fill('.'));
+  const put = (i, j, ch) => { if (i >= 0 && i < W && j >= 0 && j < H) g[j][i] = ch; };
+  const rect = (i, j, w, h, ch) => { for (let y = j; y < j + h; y++) for (let x = i; x < i + w; x++) put(x, y, ch); };
+  // shoulders and coat, the neck, then the head
+  rect(2, 17, 16, 5, 'c'); rect(3, 16, 14, 1, 'c'); rect(1, 19, 18, 3, 'c');
+  rect(8, 14, 4, 3, 's');
+  rect(9, 16, 2, 4, L.bow ? 'w' : 't');                              // shirt front with a tie
+  if (L.bow) { rect(8, 16, 4, 1, 't'); put(10, 17, 't'); }
+  if (L.apron) rect(6, 17, 8, 5, 'w');
+  rect(6, 5, 8, 10, 's'); rect(5, 7, 10, 6, 's'); put(5, 6, 's'); put(14, 6, 's');
+  put(4, 9, 's'); put(15, 9, 's');                                    // ears
+  // eyes, nose, mouth
+  put(7, 9, 'e'); put(12, 9, 'e'); put(10, 11, 'n'); rect(8, 13, 4, 1, 'm');
+  if (L.glasses) { rect(6, 8, 3, 3, 'g'); rect(11, 8, 3, 3, 'g'); put(7, 9, 'e'); put(12, 9, 'e'); rect(9, 9, 2, 1, 'g'); }
+  if (L.shades) { rect(6, 8, 3, 2, 'q'); rect(11, 8, 3, 2, 'q'); rect(9, 8, 2, 1, 'q'); }
+  if (L.goggles) { rect(5, 7, 10, 1, 'b'); rect(6, 8, 3, 2, 'a'); rect(11, 8, 3, 2, 'a'); }
+  if (L.tache) { rect(7, 12, 6, 1, 'x'); put(6, 13, 'x'); put(13, 13, 'x'); }
+  if (L.beard) { rect(5, 11, 10, 4, 'h'); rect(6, 15, 8, 1, 'h'); rect(8, 12, 4, 1, 'm'); put(7, 9, 'e'); }
+  // hair and hats
+  const hair = L.hair;
+  if (hair === 'messy') { rect(5, 3, 10, 3, 'h'); put(4, 5, 'h'); put(15, 5, 'h'); put(6, 2, 'h'); put(9, 2, 'h'); put(13, 2, 'h'); put(5, 6, 'h'); put(14, 6, 'h'); }
+  if (hair === 'cap') { rect(5, 3, 10, 3, 'a'); rect(4, 5, 12, 1, 'a'); rect(13, 4, 4, 2, 'b'); rect(5, 6, 1, 2, 'h'); rect(14, 6, 1, 2, 'h'); }
+  if (hair === 'beanie') { rect(5, 2, 10, 4, 'a'); rect(4, 5, 12, 2, 'b'); put(9, 1, 'a'); put(10, 1, 'a'); }
+  if (hair === 'hardhat') { rect(5, 2, 10, 4, 'a'); rect(3, 5, 14, 1, 'b'); rect(9, 3, 2, 2, 'w'); }
+  if (hair === 'straw') { rect(6, 2, 8, 3, 'a'); rect(2, 5, 16, 1, 'a'); rect(6, 4, 8, 1, 'b'); rect(5, 6, 1, 2, 'h'); rect(14, 6, 1, 2, 'h'); }
+  if (hair === 'slick') { rect(5, 3, 10, 3, 'h'); rect(5, 6, 1, 3, 'h'); rect(14, 6, 1, 2, 'h'); rect(6, 3, 5, 1, 'l'); }
+  if (hair === 'bun') { rect(5, 3, 10, 3, 'h'); rect(8, 0, 4, 3, 'h'); rect(4, 6, 2, 6, 'h'); rect(14, 6, 2, 6, 'h'); }
+  if (hair === 'spiky') { rect(5, 3, 10, 3, 'h'); for (const i of [5, 7, 9, 11, 13]) { put(i, 2, 'h'); put(i + 1, 1, 'h'); } rect(5, 6, 1, 1, 'h'); rect(14, 6, 1, 1, 'h'); }
+  if (hair === 'chef') { rect(5, 4, 10, 2, 'b'); rect(5, 0, 10, 4, 'a'); put(4, 1, 'a'); put(15, 1, 'a'); rect(5, 6, 1, 2, 'h'); rect(14, 6, 1, 2, 'h'); }
+  if (hair === 'bob') { rect(5, 3, 10, 4, 'h'); rect(4, 6, 2, 7, 'h'); rect(14, 6, 2, 7, 'h'); }
+  if (hair === 'tophat') { rect(6, 0, 8, 4, 'a'); rect(6, 3, 8, 1, 'b'); rect(3, 4, 14, 1, 'a'); rect(5, 5, 1, 3, 'h'); rect(14, 5, 1, 3, 'h'); }
+  if (hair === 'long') { rect(5, 3, 10, 3, 'h'); rect(4, 5, 2, 11, 'h'); rect(14, 5, 2, 11, 'h'); rect(3, 14, 2, 4, 'h'); rect(15, 14, 2, 4, 'h'); }
+  if (L.tiara) { rect(7, 2, 6, 1, 'a'); put(8, 1, 'a'); put(10, 0, 'b'); put(10, 1, 'a'); put(12, 1, 'a'); }
+  const pal = { s: L.s, h: L.h, a: L.a || L.h, b: L.b || L.h, c: L.c, t: L.t, w: '#f0e4cc', e: '#140d0b', n: shade(L.s), m: '#86391a', g: '#c8e0f0', q: '#1f1f24', x: L.tache || L.h, l: '#5a4a40' };
+  return (PORTRAITS[id] = gridCv(g.map(r => r.join('')), pal));
+}
+function shade(hex) { const v = parseInt(hex.slice(1), 16), f = c => Math.max(0, Math.round(c * .78)).toString(16).padStart(2, '0'); return '#' + f(v >> 16) + f((v >> 8) & 255) + f(v & 255); }
+
+/* ---- the market: a share chart going up or down ---- */
+function chartCv(up) {
+  const [c, x] = pen(32, 22, 1);
+  box(x, 0, 0, 32, 22, INK); box(x, 1, 1, 30, 20, '#1d1411');
+  for (let j = 5; j < 21; j += 5) for (let i = 2; i < 30; i += 2) box(x, i, j, 1, 1, '#3e2c24');
+  const col = up ? '#9bbb55' : '#d9493b', hi = up ? '#d8ffd0' : '#ffd0c0';
+  const pts = up ? [[2, 17], [7, 14], [11, 16], [16, 10], [20, 12], [25, 6], [29, 4]] : [[2, 4], [7, 7], [11, 5], [16, 11], [20, 9], [25, 15], [29, 18]];
+  for (let k = 1; k < pts.length; k++) {
+    const [a, b] = pts[k - 1], [cx, cy] = pts[k], n = Math.max(Math.abs(cx - a), Math.abs(cy - b));
+    for (let t = 0; t <= n; t++) { const px = Math.round(a + (cx - a) * t / n), py = Math.round(b + (cy - b) * t / n); box(x, px, py, 1, 2, col); box(x, px, py, 1, 1, hi); }
+  }
+  const [ex, ey] = pts[pts.length - 1];                              // an arrowhead at the end
+  if (up) { box(x, ex - 3, ey - 1, 4, 1, col); box(x, ex, ey - 1, 1, 4, col); } else { box(x, ex - 3, ey + 2, 4, 1, col); box(x, ex, ey - 1, 1, 4, col); }
+  return c;
+}
+// a stretch of town: two of its buildings side by side
+const ZONE_BLD = { 1: [['wood', 1], ['planks', 1]], 2: [['flour', 2], ['bread', 2]], 3: [['iron', 2], ['steel', 2]], 4: [['piano', 3], ['car', 3]] };
+function zoneCv(lv) {
+  const [a, b] = ZONE_BLD[lv].map(([t, l]) => trimCv(BCART.buildingSprite(t, l))), over = 8;
+  const w = a.width + b.width - over, h = Math.max(a.height, b.height), c = mkCanvas(w, h), x = c.getContext('2d');
+  x.drawImage(b, a.width - over, h - b.height); x.drawImage(a, 0, h - a.height);
+  return c;
+}
+// What a Millbrook card shows, and how big: { cv, k }. Icons and portraits at 2x, buildings and landmarks as in the game.
+const BC_SUBJECT = {};
+function bcSubject(c) {
+  if (BC_SUBJECT[c.id]) return BC_SUBJECT[c.id];
+  const a = c.art; let cv, k = 2;
+  if (a.k === 'icon') cv = BCART.iconCanvas(a.id);
+  else if (a.k === 'pixcoin') cv = BCART.iconCanvas('pxc');
+  else if (a.k === 'rival') cv = portrait(a.id);
+  else if (a.k === 'boom' || a.k === 'slump') cv = chartCv(a.k === 'boom');
+  else { k = 1; cv = a.k === 'bld' ? trimCv(BCART.buildingSprite(a.id, a.lv || 1)) : a.k === 'hq' ? trimCv(BCART.buildingSprite('hq', 2)) : a.k === 'zone' ? zoneCv(a.lv) : trimCv(BCART.landmarkSprite(a.id, 3)); }
+  return (BC_SUBJECT[c.id] = { cv, k });
+}
+
+/* ---- Millbrook's scenes, in the same hand as Olympus Hunt's (SCENES in 20_cards.js) ---- */
+function houses(x, X, W, base, cols, seed, lit) {
+  const r = rng(seed); let k = X - 2;
+  while (k < X + W) {
+    const w = 8 + Math.floor(r() * 6), h = 7 + Math.floor(r() * 7), col = cols[Math.floor(r() * cols.length)];
+    box(x, k, base - h, w, h, col); box(x, k - 1, base - h - 1, w + 2, 2, '#00000038');
+    for (let wy = base - h + 2; wy < base - 2; wy += 3) for (let wx = k + 2; wx < k + w - 1; wx += 3) box(x, wx, wy, 1, 1, lit && r() < .55 ? '#ffd463' : '#00000055');
+    k += w + 1;
+  }
+}
+Object.assign(SCENES, {
+  forest(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#5a94cc', '#7fb0dc', '#a8cde8', '#cfe4f2']);
+    cloud(x, X + Math.round(W * .7), Y + 7, 10, '#ffffff', '#d8e6f2');
+    for (const [k, h, col] of [[-3, 18, '#3e6e3a'], [7, 22, '#2e5a2a'], [56, 20, '#2e5a2a'], [66, 17, '#3e6e3a']]) {
+      const tx = X + k; for (let j = 0; j < h; j++) { const w = Math.round(j * .45) + 1; box(x, tx + 5 - w, gy - h + j, w * 2, 1, col); }
+      box(x, tx + 4, gy - 3, 2, 3, '#5a3a22');
+    }
+    ridge(x, X, W, gy - 4, 2, gy, '#6f9a3e', r(), .2);
+    box(x, X, gy, W, Y + H - gy, '#5e8a34'); for (let k = 0; k < W; k += 3) box(x, X + k, gy + 2 + (k % 2), 2, 1, '#7fa548');
+  },
+  fields(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - 8 - Y, ['#3f7fc0', '#5f9ed4', '#8fc0e4', '#bcdcef']);
+    cloud(x, X + Math.round(W * .25), Y + 8, 11, '#ffffff', '#d8e6f2');
+    ridge(x, X, W, gy - 10, 2, gy - 6, '#a8c890', r(), .12);
+    for (let j = gy - 6; j < gy; j++) box(x, X, j, W, 1, j % 2 ? '#e0b84a' : '#c9a032');
+    box(x, X, gy, W, Y + H - gy, '#8a6a3a'); for (let k = 0; k < W; k += 4) box(x, X + k, gy + 2, 2, 1, '#6a4e2a');
+  },
+  works(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#3a2a3a', '#6a3a3a', '#a85a3a', '#e0904a']);
+    const q = rng(r() * 1e9);
+    for (const t of [.12, .3, .74, .9]) {
+      const cx = X + Math.round(W * t), h = 14 + Math.floor(q() * 8);
+      box(x, cx, gy - h, 3, h, '#2a1e1e'); box(x, cx, gy - h, 3, 1, '#7f4a3a');
+      for (let k = 0; k < 4; k++) disc(x, cx + 2 + k * 2, gy - h - 3 - k * 3, 1 + (k >> 1), '#8a7a7a88');
+    }
+    box(x, X + 6, gy - 8, 20, 8, '#3a2a2a'); box(x, X + Math.round(W * .55), gy - 10, 22, 10, '#3a2a2a');
+    for (let k = 0; k < 5; k++) box(x, X + Math.round(W * .55) + 2 + k * 4, gy - 7, 2, 2, '#ffd463');
+    box(x, X, gy, W, Y + H - gy, '#4a3a34'); for (let k = 0; k < W; k += 6) box(x, X + k, gy + 3, 3, 1, '#6a5a4a');
+  },
+  street(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#6aa2d4', '#8fc0e4', '#b8daf0', '#dcecf6']);
+    houses(x, X, W, gy - 1, ['#a8432c', '#c06a3a', '#d9a06a', '#8a5a44', '#b98a4a'], r() * 1e9, false);
+    box(x, X, gy - 1, W, 2, '#8a8a8a'); box(x, X, gy + 1, W, Y + H - gy, '#5a5a62'); for (let k = 2; k < W; k += 8) box(x, X + k, gy + 4, 4, 1, '#c9c9c9');
+  },
+  hill(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#3a2a5a', '#8a4a6a', '#e0805a', '#ffc070', '#ffe0a0']);
+    disc(x, X + Math.round(W * .78), gy - 16, 6, '#fff0c0');
+    ridge(x, X, W, gy - 9, 5, gy, '#c9a032', r(), .1); ridge(x, X, W, gy - 4, 3, gy, '#a8842a', r(), .18);
+    box(x, X, gy, W, Y + H - gy, '#8f6c1c'); for (let k = 0; k < W; k += 3) box(x, X + k, gy + 2 + (k % 3), 1, 1, '#ebc152');
+  },
+  board(x, X, Y, W, H, gy, r) {
+    box(x, X, Y, W, H, '#140d0b'); const q = rng(r() * 1e9);
+    for (let j = Y + 3; j < Y + H - 2; j += 6) for (let i = X + 2; i < X + W - 6; i += 9) {
+      const up = q() < .5; box(x, i, j, 5, 2, up ? '#2e4a2a' : '#4a2420'); box(x, i + 6, j, 1, 2, up ? '#9bbb55' : '#d9493b');
+    }
+    box(x, X, gy, W, Y + H - gy, '#2a1e19'); box(x, X, gy, W, 1, '#ebc152');
+  },
+  nighttown(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0b1022', '#141c38', '#1e2a4e', '#2c3a64']);
+    stars(x, X, Y, W, Math.round((gy - Y) * .6), 22, r() * 1e9);
+    disc(x, X + Math.round(W * .2), Y + 9, 4, '#f0ecd8');
+    houses(x, X, W, gy, ['#1e2438', '#2a2440', '#24203a'], r() * 1e9, true);
+    box(x, X, gy, W, Y + H - gy, '#1a1a24'); for (let k = 4; k < W; k += 18) { box(x, X + k, gy - 9, 1, 9, '#3a3a48'); box(x, X + k - 1, gy - 10, 3, 2, '#ffd463'); }
+  },
+});
+
+/* ---- Brick & Coin's card back: a brick wall and a gold coin ---- */
+let BACK_BC = null;
+function cardBackBC() {
+  if (BACK_BC) return BACK_BC;
+  const [cv, x] = pen(CW, CH);
+  box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
+  box(x, 2, 2, CW - 4, CH - 4, '#5a1e12'); box(x, 3, 3, CW - 6, CH - 6, '#7a2a19');
+  for (let j = 3, row = 0; j < CH - 3; j += 5, row++) { box(x, 3, j + 4, CW - 6, 1, '#4a160c'); for (let i = 3 + (row % 2) * 6; i < CW - 3; i += 12) box(x, i, j, 1, 4, '#4a160c'); }
+  box(x, 3, 3, CW - 6, 1, '#a8432c'); box(x, 3, 3, 1, CH - 6, '#a8432c');
+  box(x, 8, 8, CW - 16, CH - 16, '#ebc152'); box(x, 9, 9, CW - 18, CH - 18, '#1d1411');
+  const cx = CW / 2, cy = CH / 2 - 4;
+  disc(x, cx, cy, 24, '#130d0b'); ring(x, cx, cy, 24, '#8f6c1c'); ring(x, cx, cy, 23, '#ebc152');
+  const coin = BCART.iconCanvas('coin'); x.imageSmoothingEnabled = false; x.drawImage(coin, Math.round(cx - coin.width * 1.5), Math.round(cy - coin.height * 1.5), coin.width * 3, coin.height * 3);
+  text(x, 'BRICK & COIN', cx, CH - 20, `9px ${FD}`, '#ebc152', INK, 'center');
+  return (BACK_BC = cv);
+}
+
+/* ---- Brick & Coin's pack: brick-red foil, a gold coin, Millbrook's skyline ---- */
+let PACK_BC = null;
+function packImageBC() {
+  if (PACK_BC) return PACK_BC;
+  const [cv, x] = pen(PW, PH);
+  const crimp = (y0, h) => { for (let i = 0; i < PW; i++) for (let j = 0; j < h; j++) box(x, i, y0 + j, 1, 1, (i >> 1) % 2 ? '#ebc152' : (j % 3 ? '#a8842a' : '#c9a032')); };
+  box(x, 0, 0, PW, PH, INK);
+  for (let i = 1; i < PW - 1; i++) { const l = .5 + .5 * Math.sin(i * .21) * Math.sin(i * .06 + 2); box(x, i, 1, 1, PH - 2, l > .72 ? '#a8432c' : l > .42 ? '#94381f' : l > .2 ? '#86321c' : '#7a2a19'); }
+  for (let j = 10, row = 0; j < PH - 10; j += 6, row++) { box(x, 1, j, PW - 2, 1, '#00000030'); for (let i = 1 + (row % 2) * 7; i < PW - 1; i += 14) box(x, i, j - 5, 1, 5, '#00000026'); }
+  crimp(1, 7); crimp(PH - 8, 7);
+  for (let i = 0; i < PW; i += 2) { x.clearRect(i, 0, 1, 1); x.clearRect(i + 1, PH - 1, 1, 1); }
+  box(x, 1, 8, PW - 2, 1, '#5a1e12'); box(x, 1, PH - 9, PW - 2, 1, '#5a1e12');
+  for (let i = 2; i < PW - 2; i += 3) box(x, i, TY, 2, 1, '#5a1e12');
+  for (const nx of [1, PW - 4]) { box(x, nx, TY - 1, 3, 1, INK); box(x, nx + 1, TY, 1, 1, INK); }
+  text(x, 'BRICK & COIN', PW / 2, 34, `14px ${FD}`, '#ebc152', INK, 'center');
+  text(x, SETS.bc1.name, PW / 2, 43, `500 6px ${FU}`, '#f0e4cc', null, 'center');
+  const cx = PW / 2, cy = 84, R0 = 30;
+  disc(x, cx, cy, R0 + 2, '#5c4410'); disc(x, cx, cy, R0 + 1, '#ebc152'); disc(x, cx, cy, R0, '#1d2440');
+  stars(x, cx - R0 + 4, cy - R0 + 4, R0 * 2 - 8, R0 - 6, 18, 9);
+  x.save(); x.beginPath(); x.arc(cx, cy, R0, 0, Math.PI * 2); x.clip(); houses(x, cx - R0, R0 * 2, cy + 18, ['#2a2440', '#24203a', '#1e2438'], 77, true); box(x, cx - R0, cy + 18, R0 * 2, 14, '#140d0b'); x.restore();
+  const coin = BCART.iconCanvas('coin'); x.imageSmoothingEnabled = false; x.drawImage(coin, Math.round(cx - coin.width), cy - 26, coin.width * 2, coin.height * 2);
+  box(x, cx - 17, PH - 22, 34, 10, INK); box(x, cx - 16, PH - 21, 32, 8, '#1a1210');
+  text(x, '5 cards', cx, PH - 15, `500 7px ${FU}`, '#ebc152', null, 'center');
+  return (PACK_BC = cv);
+}
+
+/* ---- the room for Brick & Coin: Millbrook at night, from across the street ---- */
+function drawRoomBC(cv, W, H) {
+  const S = 4, w = Math.ceil(W / S), h = Math.ceil(H / S); cv.width = w; cv.height = h;
+  const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+  const fy = Math.round(h * .7);
+  bands(x, 0, 0, w, fy, ['#07080f', '#0b0e1a', '#101526', '#161c30', '#1c2034']);
+  stars(x, 0, 0, w, Math.round(fy * .5), Math.round(w * h / 180), 7, ['#85735d', '#4a3a30', '#b9a78b']);
+  houses(x, -4, w + 8, Math.round(fy * .86), ['#161a2a', '#1a1828', '#141826'], 31, true);
+  houses(x, -10, w + 20, fy, ['#221a1c', '#2a1e1c', '#1e1818'], 57, true);
+  box(x, 0, fy, w, h - fy, '#1a1414'); box(x, 0, fy, w, 1, '#3e2c24');
+  for (let j = fy + 3; j < h; j += 5) box(x, 0, j, w, 1, '#141010');
+  for (let k = 6; k < w; k += Math.max(30, Math.round(w / 5))) { box(x, k, fy - 18, 1, 18, '#2a2a34'); box(x, k - 1, fy - 20, 3, 2, '#ffd463'); }
 }
 /* ============================== SOUND =====================================
    Every sound is made in code with Web Audio, like Olympus Hunt's. Nothing plays until the first tap or key
@@ -1591,12 +3071,12 @@ const BURST = {
 function cardEl(p, solo) {
   const c = CARD[p.id], el = document.createElement('div');
   el.className = solo ? 'card solo' : 'card'; el.dataset.r = c.r;
-  if (RAR[c.r].holo) el.dataset.h = RAR[c.r].holo;
+  if (RAR[c.r].holo) el.dataset.h = isFull(c) ? 'full' : RAR[c.r].holo;
   if (p.foil) el.dataset.foil = '';
   el.style.setProperty('--glow', RAR[c.r].glow);
   el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="glare"></div></div>'
     + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
-  if (!solo) el.querySelector('.back').prepend(copyCv(cardBack()));
+  if (!solo) el.querySelector('.back').prepend(copyCv(cardBack(gameOf(c.set))));
   el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));
   return el;
 }
@@ -1780,15 +3260,21 @@ function hideCap() { document.getElementById('cap').style.opacity = '0'; }
    see what you're missing. Tap a card to hold it up to the light (it tilts with your finger and the foil moves).
    The pack odds sit underneath, always.
    ========================================================================== */
+// one shelf per set: this game's first, then the other game's (cards belong to the account, so both games show both)
 function libraryRender() {
-  const own = G.own, have = ownedCount(), set = SETS[SET];
-  document.getElementById('libTitle').textContent = set.name;
-  document.getElementById('bProg').innerHTML = G.guest ? 'Log in to start your library.'
-    : `<b>${have}</b> of ${CARDS.length} cards · ${CARDS.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`;
-  // the progress bar, a segment per card in its rarity's colour
-  document.getElementById('bBar').innerHTML = CARDS.map(c => `<i style="width:${100 / CARDS.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('');
-  const grid = document.getElementById('grid'); grid.textContent = '';
-  for (const c of CARDS) {
+  const box = document.getElementById('shelves'); box.textContent = '';
+  for (const id of CFG.sets) box.appendChild(shelf(id));
+  oddsRender();
+}
+function shelf(setId) {
+  const own = G.own, set = SETS[setId], cards = set.cards, have = ownedCount(own, setId), el = document.createElement('section');
+  el.className = 'shelf'; el.id = 'lib-' + setId;
+  el.innerHTML = `<div class="bhead"><div><h2>${esc(set.name)}</h2><p>${G.guest ? 'Log in to start your library.'
+    : `<b>${have}</b> of ${cards.length} cards · ${cards.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`}</p></div><span class="shelf-game">${esc(GAME_INFO[set.game].name)}</span></div>`
+    // the progress bar, a segment per card in its rarity's colour
+    + `<div class="bar">${cards.map(c => `<i style="width:${100 / cards.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('')}</div>`;
+  const grid = document.createElement('div'); grid.className = 'grid'; el.appendChild(grid);
+  for (const c of cards) {
     const o = own[c.id], b = document.createElement('button');
     b.className = 'slot' + (o ? '' : ' miss'); b.dataset.id = c.id;
     b.setAttribute('aria-label', o ? `${c.name}, ${RAR[c.r].name}, you have ${o.n}` : `Card ${c.no}, not found yet`);
@@ -1798,6 +3284,9 @@ function libraryRender() {
     if (!o) b.tabIndex = -1;
     grid.appendChild(b);
   }
+  return el;
+}
+function oddsRender() {
   document.getElementById('odds').innerHTML = RARS.map(r => {
     const p = rarOdds(r), m = RAR[r];
     return `<div><span style="color:${m.rank ? m.base : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${m.base}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
@@ -1816,7 +3305,7 @@ function inspectOpen(id, foil) {
   ov.querySelector('#insInfo b').textContent = c.name;
   ov.querySelector('#insInfo b').style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
   const spares = o ? o.n - 1 : 0;
-  ov.querySelector('#insInfo span').textContent = `${m.name} · No. ${c.no} of ${CARDS.length} · `
+  ov.querySelector('#insInfo span').textContent = `${m.name} · ${SETS[c.set].name} No. ${c.no} of ${setCards(c.set).length} · `
     + (o ? `you have ${o.n}${spares ? ` (${spares} spare${spares > 1 ? 's' : ''})` : ''}${o.f ? ` · ${o.f} foil` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
   ov.hidden = false; INS.sway = 0;
   SFX.whoosh(.08, .18, 900, 2400);
@@ -1844,33 +3333,47 @@ function fmtIn(ms) {
   return d ? `${d} day${d > 1 ? 's' : ''}${h ? ` ${h}h` : ''}` : h ? `${h}h ${m % 60}m` : `${m} min`;
 }
 function achRow(a, swap) {
-  const pct = Math.min(100, a.p / a.t * 100), num = a.t > 1 ? `${Math.min(a.p, a.t)}/${a.t}` : '';
+  const pct = Math.min(100, a.p / a.t * 100), num = a.pct ? `${Math.round(pct)}%` : a.t > 1 ? `${Math.min(a.p, a.t)}/${a.t}` : '';
   return `<div class="arow${a.done ? ' done' : ''}${swap ? ' has-swap' : ''}"><span class="an">${esc(a.text || a.name)}</span>`
     + (a.t > 1 ? `<span class="ab" aria-hidden="true"><i style="width:${a.done ? 100 : pct}%"></i></span>` : '<span></span>') + `<span class="ap">${num}</span>`
     + `<span class="ac">+${a.coins.toLocaleString('en-US')}${coinSvg()}</span>`
     + (swap ? `<button class="btn swap" type="button" data-swap="${a.i}">Swap</button>` : `<span class="ad" aria-label="${a.done ? 'Done' : 'Not done yet'}">${a.done ? '✓' : ''}</span>`) + '</div>';
 }
+// A switch between the two games, opening on the one you're in. The other game's page shows what's waiting there,
+// read only, with a button that opens that game.
 function achRender() {
-  const box = document.getElementById('achBody'), S = G.state || {};
+  const box = document.getElementById('achBody'), here = CFG.game, game = G.achGame || here, S = (game === here ? G.state : G.others[game]) || {};
+  const sw = CFG.api ? `<div class="ach-switch" role="group" aria-label="Which game">${['oh', 'bc'].map(g => `<button type="button" data-game="${g}" aria-pressed="${g === game}">${GAME_INFO[g].name}</button>`).join('')}</div>` : '';
   if (G.guest) {
     box.innerHTML = `<div class="ach-head"><div><h2>Achievements</h2></div></div><div class="guest"><h3>Log in to earn coins</h3>`
-      + `<p>Coins come from playing: beating gods and Titans, daily and weekly bounties, and a welcome gift. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account, then come back here.</p></div>`;
+      + `<p>Coins come from playing: beating gods and Titans in Olympus Hunt, building your company in Brick &amp; Coin, daily and weekly bounties, and a welcome gift. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account, then come back here.</p></div>`;
     return;
   }
-  if (S.local) {
+  if (G.state && G.state.local) {
     box.innerHTML = `<div class="ach-head"><div><h2>Achievements</h2><p>This is the test page: it has test coins instead.</p></div></div>`;
     return;
   }
+  if (!S.ach) { box.innerHTML = sw + `<div class="ach-head"><div><h2>${esc(GAME_INFO[game].name)}</h2><p>Loading…</p></div></div>`; return; }
   const ach = S.ach || [], story = ach.filter(a => a.kind === 'story'), mastery = ach.filter(a => a.kind === 'mastery');
-  const left = ach.filter(a => !a.done).reduce((n, a) => n + a.coins, 0), done = ach.filter(a => a.done).length;
+  const left = ach.filter(a => !a.done).reduce((n, a) => n + a.coins, 0), done = ach.filter(a => a.done).length, away = game !== here;
   const daily = S.daily || { list: [] }, weekly = S.weekly || { list: [] };
   const sec = (title, small, rows) => `<section class="asec"><h3>${title}<small>${small}</small></h3><div class="alist">${rows}</div></section>`;
-  box.innerHTML = `<div class="ach-head"><div><h2>${esc(CFG.gameName)}</h2><p><b>${done}</b> of ${ach.length} achievements · ${left.toLocaleString('en-US')} coins still to earn</p></div></div>`
-    + sec('Today’s bounties', `New ones in <span data-reset="${Date.now() + (daily.reset || 0)}">${fmtIn(daily.reset || 0)}</span>${daily.reroll ? ' · you can swap one today' : ''}`,
-      daily.list.map(b => achRow(b, daily.reroll && !b.done && b.p < b.t)).join(''))
+  box.innerHTML = sw + `<div class="ach-head"><div><h2>${esc(GAME_INFO[game].name)}</h2><p><b>${done}</b> of ${ach.length} achievements · ${left.toLocaleString('en-US')} coins still to earn${away ? ' there' : ''}</p></div>`
+    + (away ? `<a class="btn main" href="${GAME_INFO[game].url}" target="_blank" rel="noopener">Play ${esc(GAME_INFO[game].name)}</a>` : '') + '</div>'
+    + (away ? `<p class="away">${left.toLocaleString('en-US')} coins are waiting for you in ${esc(GAME_INFO[game].name)}, with the same account. Its coins land here too.</p>` : '')
+    + sec('Today’s bounties', `New ones in <span data-reset="${Date.now() + (daily.reset || 0)}">${fmtIn(daily.reset || 0)}</span>${daily.reroll && !away ? ' · you can swap one today' : ''}`,
+      daily.list.map(b => achRow(b, !away && daily.reroll && !b.done && b.p < b.t)).join(''))
     + sec('This week', `Resets in <span data-reset="${Date.now() + (weekly.reset || 0)}">${fmtIn(weekly.reset || 0)}</span>`, weekly.list.map(b => achRow(b)).join(''))
     + sec('Story', `${story.filter(a => a.done).length} of ${story.length}`, story.map(a => achRow(a)).join(''))
     + sec('Mastery', `${mastery.filter(a => a.done).length} of ${mastery.length}`, mastery.map(a => achRow(a)).join(''));
+}
+async function achGame(game) {
+  if (!GAME_INFO[game] || game === G.achGame) return;
+  G.achGame = game; SFX.tap(); achRender();
+  if (game !== CFG.game && !G.others[game]) {
+    try { G.others[game] = await Bank.load(game); } catch (e) { note(e.message); }
+    if (G.achGame === game && G.tab === 'ach') achRender();
+  }
 }
 // the countdowns tick down while the page is open
 setInterval(() => { for (const el of document.querySelectorAll('[data-reset]')) el.textContent = fmtIn(Number(el.dataset.reset) - Date.now()); }, 30000);
@@ -1888,6 +3391,7 @@ async function swapBounty(i, btn) {
    ========================================================================== */
 const G = {
   mode: 'boot', save: loadSave(), own: {}, coins: 0, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
 };
@@ -1899,19 +3403,20 @@ function layout() {
   const topH = $('top').getBoundingClientRect().bottom + 4;
   document.documentElement.style.setProperty('--topH', Math.round(topH) + 'px');
   const trayH = Math.max(58, Math.min(H * .13, 116)), band = trayH + 26 + safeB;
+  const setsH = CFG.sets.length > 1 ? (H < 520 ? 40 : 50) : 0;     // the row of packs to pick from, under the top bar
   // a short, wide screen (a phone on its side) puts the words beside the card instead of under it
   const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
   const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
   const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
-  const ph = Math.max(150, Math.min((H - topH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
-  const packCy = topH + (H - topH - 104) / 2;
+  const ph = Math.max(150, Math.min((H - topH - setsH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + setsH + (H - topH - setsH - 104) / 2;
   Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
     capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
   const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
   L.tray = [0, 1, 2, 3, 4].map(j => ({ x: (j - 2) * step, y: ty }));
   // after a pack: the five in a gentle fan, the words under them, then the buttons
-  const room = H - topH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
-  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + Math.max(8, (room - sh - 150) / 2);
+  const room = H - topH - setsH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
+  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + setsH + Math.max(8, (room - sh - 150) / 2);
   L.ss = ss;
   L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
   L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
@@ -1920,6 +3425,7 @@ function layout() {
   const root = document.documentElement.style; root.setProperty('--cw', cw + 'px'); root.setProperty('--pw', pw + 'px');
   $('acts').style.top = L.actsY + 'px';
   $('skip').style.top = topH + 'px';
+  $('sets').style.top = topH + 'px';
 }
 // put everything where the new layout says, at once (after a resize or a turn of the phone)
 function relayout() {
@@ -1940,8 +3446,20 @@ G.setMode = m => {
   $('acts').classList.toggle('on', m === 'summary');
   $('skip').classList.toggle('on', m === 'reveal' && !G.fast);
   $('bOpen').classList.toggle('on', m === 'pack');
+  $('sets').classList.toggle('on', (m === 'pack' || m === 'summary') && CFG.sets.length > 1);
   setHint(); setButtons();
 };
+// the packs to pick from: one per set (each game's series)
+function renderSets() {
+  $('sets').innerHTML = CFG.sets.map(id => `<button type="button" data-set="${id}" aria-pressed="${id === G.set}">${esc(GAME_INFO[SETS[id].game].name)}<small>${esc(SETS[id].name)}</small></button>`).join('');
+}
+// (after a pack, picking another series sends these cards to the Library first)
+function pickSet(id) {
+  if (id === G.set || !SETS[id] || G.buying) return;
+  if (G.mode === 'summary') { G.set = id; renderSets(); SFX.tap(); G.setMode('between'); collect(newPack); return; }
+  if (G.mode !== 'pack' || G.pull) return;
+  G.set = id; renderSets(); SFX.tap(); newPack();
+}
 const canBuy = () => !G.guest && G.coins >= PACK_PRICE;
 // The open button says the price; without the coins it says what's missing (and the tap goes to Achievements).
 function setButtons() {
@@ -1982,7 +3500,7 @@ function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.cl
 
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
-  G.state = st; G.guest = !!st.guest; G.own = st.own || {};
+  G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
   setCoins(st.coins || 0);
   $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
@@ -2021,7 +3539,7 @@ G.buy = () => {
   if (G.buying) return G.buying;
   if (!canBuy()) { SFX.tap(); if (!G.guest) showTab('ach'); else hintPulse(); return Promise.resolve(false); }
   setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
-  G.buying = Bank.open(SET).then(r => {
+  G.buying = Bank.open(G.set).then(r => {
     G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons();
     return true;
   }).catch(e => {
@@ -2082,8 +3600,9 @@ function bindInput() {
   $('bBack').onclick = closeCards;
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
-  $('grid').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
-  $('achBody').onclick = e => { const b = e.target.closest('[data-swap]'); if (b) swapBounty(Number(b.dataset.swap), b); };
+  $('sets').onclick = e => { const b = e.target.closest('[data-set]'); if (b) pickSet(b.dataset.set); };
+  $('shelves').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
+  $('achBody').onclick = e => { const b = e.target.closest('[data-swap]'); if (b) swapBounty(Number(b.dataset.swap), b); const g = e.target.closest('[data-game]'); if (g) achGame(g.dataset.game); };
   $('insClose').onclick = inspectClose;
   $('inspect').addEventListener('pointerdown', e => {
     if (e.target.closest('button')) return;
@@ -2120,7 +3639,7 @@ function start(data) {
   SND.muted = !!G.save.mute; setMute(SND.muted);
   $('brandSub').textContent = CFG.api ? `${CFG.gameName} · ${SETS[SET].short}` : 'Test page · test coins';
   $('bBack').hidden = !EMBED && !CFG.home;
-  layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
+  renderSets(); layout(); drawRoom($('bg'), L.W, L.H); fxResize(); packInit(); bindInput();
   MO.hooks.add(revealTick); MO.hooks.add(inspectTick);
   $('prog').textContent = `0/${CARDS.length}`;
   requestAnimationFrame(loop);
@@ -2137,10 +3656,10 @@ function start(data) {
     const h = location.hash; if (h === '#library') showTab('library'); else if (h === '#achievements' || h === '#ach') showTab('ach');
   };
   Promise.race([Promise.all([fonts, loaded]), new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
-  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; }).catch(() => {});
+  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, SPR_K } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 }

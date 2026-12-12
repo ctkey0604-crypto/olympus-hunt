@@ -119,7 +119,64 @@ function ohDelta(prev, s) {
 // The progress a game keeps for its bounties: its rank, and whether Typhon has fallen (the Endless Hunt).
 function ohProg(s) { return { rank: Math.min(2, Math.floor(n0(s.rank))), typhon: won(s, TYPHON) }; }
 
-const GAMES = { oh: { ach: OH_ACH, bounty: OH_BOUNTY, weekly: OH_WEEKLY, delta: ohDelta, prog: ohProg } };
+/* ---------- Brick & Coin: what pays ----------
+   Brick & Coin's own server works these numbers out from the saves it stores (bcSummary in brick-and-coin/server/index.js)
+   and sends them here, signed with the shared CARDS_KEY. A summary: co (which company, so a new one starts the counters
+   again), level (the best of your companies), producer and factory (1 once you've built one), orders (delivered in all),
+   pub, stock, prop (1 once you've gone public, hold shares, own a property), cos (companies), lm (finished landmark ids),
+   top10 (1 if you're in the players' top 10), and the running totals bounties count: ups (building levels above 1), sales
+   (dollars of sales), built (buildings ever built) and shares (shares held, to see a trade). */
+export const BC_LEVELS = ['', 'Main Street', 'Market Row', 'Industrial Park', 'Gold Hill', 'Harbour', 'Railway', 'Bank Street', 'Research Lab', 'Grand Exchange', 'Tycoon Row'];
+const BC_LEVEL_NW = [0, 0, 1e4, 1e5, 1e6, 5e6, 25e6, 1e8, 5e8, 2.5e9, 1e10];
+export const BC_LANDMARKS = [['clock', 'Clock Tower'], ['station', 'Grand Station'], ['opera', 'Opera House'], ['hall', 'Exhibition Hall'], ['tower', 'Tycoon Tower']];
+const BC_ACH = [
+  { id: 'producer', name: 'Build your first producer', coins: 25, kind: 'story', t: 1, m: s => n0(s.producer) ? 1 : 0 },
+  { id: 'factory', name: 'Build your first factory', coins: 25, kind: 'story', t: 1, m: s => n0(s.factory) ? 1 : 0 },
+  ...[[2, 75], [3, 150], [4, 300], [5, 400], [6, 500], [7, 600], [8, 700], [9, 800], [10, 1000]].map(([n, coins]) =>
+    ({ id: 'lv' + n, name: `Reach Level ${n}: ${BC_LEVELS[n]}`, coins, kind: 'story', t: 1, m: s => n0(s.level) >= n ? 1 : 0 })),
+  { id: 'order1', name: 'Deliver your first order', coins: 50, kind: 'mastery', t: 1, m: s => Math.min(1, Math.floor(n0(s.orders))) },
+  { id: 'order10', name: 'Deliver 10 orders', coins: 100, kind: 'mastery', t: 10, m: s => Math.min(10, Math.floor(n0(s.orders))) },
+  { id: 'order50', name: 'Deliver 50 orders', coins: 200, kind: 'mastery', t: 50, m: s => Math.min(50, Math.floor(n0(s.orders))) },
+  { id: 'public', name: 'Take a company public', coins: 200, kind: 'mastery', t: 1, m: s => n0(s.pub) ? 1 : 0 },
+  { id: 'stock', name: 'Buy into a stock', coins: 25, kind: 'mastery', t: 1, m: s => n0(s.stock) ? 1 : 0 },
+  { id: 'property', name: 'Buy your first property', coins: 50, kind: 'mastery', t: 1, m: s => n0(s.prop) ? 1 : 0 },
+  { id: 'company2', name: 'Start a second company', coins: 100, kind: 'mastery', t: 2, m: s => Math.min(2, Math.floor(n0(s.cos))) },
+  ...BC_LANDMARKS.map(([id, name]) => ({ id: 'lm_' + id, name: `Finish the ${name}`, coins: 200, kind: 'mastery', t: 1, m: s => arr(s.lm).includes(id) ? 1 : 0 })),
+  { id: 'top10', name: 'Make the players’ top 10', coins: 300, kind: 'mastery', t: 1, m: s => n0(s.top10) ? 1 : 0 },
+];
+// Sales worth about 15 minutes of play at your level: a sixth of the way to the next level's net worth (Tycoon Row: of its own).
+const bcSales = p => { const L = Math.max(1, Math.min(10, p.level || 1)); return Math.max(2000, Math.round(BC_LEVEL_NW[Math.min(10, L + 1)] / 6 / 1000) * 1000); };
+const money = n => n >= 1e9 ? '$' + Math.round(n / 1e8) / 10 + 'B' : n >= 1e6 ? '$' + Math.round(n / 1e5) / 10 + 'M' : n >= 1e3 ? '$' + Math.round(n / 100) / 10 + 'k' : '$' + n;
+const BC_BOUNTY = {
+  orders2: { t: 2, text: () => 'Deliver 2 orders', d: x => x.orders, ok: p => (p.level || 1) >= 2 },
+  up2: { t: 2, text: () => 'Upgrade buildings 2 times', d: x => x.ups },
+  sales: { t: 100, text: p => `Make ${money(bcSales(p))} in sales`, d: (x, p) => Math.floor(x.sales / bcSales(p) * 100), pct: true },
+  build1: { t: 1, text: () => 'Build a new building', d: x => x.built },
+  stock1: { t: 1, text: () => 'Buy or sell a stock', d: x => x.trade },
+};
+const BC_WEEKLY = {
+  orders10: { t: 10, text: () => 'Deliver 10 orders this week', d: x => x.orders, ok: p => (p.level || 1) >= 2 },
+  up15: { t: 15, text: () => 'Upgrade buildings 15 times this week', d: x => x.ups, ok: p => (p.level || 1) < 2 },
+};
+// What a summary did since the last one: Brick & Coin sends totals, so the server keeps the last ones (prog._last) and
+// counts the difference. A new company (another co) starts again. Each sync is capped, so a doctored save can't fill a day.
+const BC_CAP = { orders: 5, ups: 40, built: 20 };
+function bcDelta(_prev, s, old) {
+  const last = obj(old._last), z = { orders: 0, ups: 0, sales: 0, built: 0, trade: 0 };
+  if (!last.co || last.co !== String(s.co || '')) return z;
+  for (const k of ['orders', 'ups', 'built']) z[k] = Math.min(BC_CAP[k], Math.max(0, Math.floor(n0(s[k]) - n0(last[k]))));
+  z.sales = Math.max(0, n0(s.sales) - n0(last.sales));
+  z.trade = n0(s.shares) !== n0(last.shares) ? 1 : 0;
+  return z;
+}
+function bcProg(s) { return { level: Math.min(10, Math.max(1, Math.floor(n0(s.level)) || 1)), _last: { co: String(s.co || '').slice(0, 80), orders: n0(s.orders), ups: n0(s.ups), sales: n0(s.sales), built: n0(s.built), shares: n0(s.shares) } }; }
+
+// Each game's rules. weeklyFor: which weekly bounty a player gets (the first that suits them).
+const GAMES = {
+  oh: { ach: OH_ACH, bounty: OH_BOUNTY, weekly: OH_WEEKLY, delta: ohDelta, prog: ohProg },
+  bc: { ach: BC_ACH, bounty: BC_BOUNTY, weekly: BC_WEEKLY, delta: bcDelta, prog: bcProg },
+};
+const weeklyFor = (G, prog) => [Object.keys(G.weekly).find(id => !G.weekly[id].ok || G.weekly[id].ok(prog))].filter(Boolean);
 
 /* ---------- time ---------- */
 // One reset for everyone: midnight UTC (Connor's choice, 12 Dec 2026). Weeks start on Monday.
@@ -153,7 +210,7 @@ async function bountyRows(env, user, game, now, prog) {
   const G = GAMES[game], day = dayKey(now), week = weekKey(now);
   const make = (key, ids) => env.DB.prepare('INSERT OR IGNORE INTO card_bounty (user, game, day, ids, prog, at) VALUES (?, ?, ?, ?, ?, ?)')
     .bind(user, game, key, JSON.stringify(ids), JSON.stringify(ids.map(() => 0)), now);
-  await env.DB.batch([make(day, pickDaily(G, user, day, prog, 0)), make(week, Object.keys(G.weekly))]);
+  await env.DB.batch([make(day, pickDaily(G, user, day, prog, 0)), make(week, weeklyFor(G, prog))]);
   const { results } = await env.DB.prepare('SELECT day, ids, prog, rerolled FROM card_bounty WHERE user = ? AND game = ? AND day IN (?, ?)').bind(user, game, day, week).all();
   const by = Object.fromEntries((results || []).map(r => [r.day, r]));
   return { day, week, daily: by[day], weekly: by[week] };
@@ -178,20 +235,27 @@ async function payOut(env, user, game, rows, now) {
 // Called by the saves PUT (src/index.js) once a save is stored. prev: the server's copy it replaced (null if none, or if the
 // player picked another device's copy). Returns [{coins, why}] for the game's toasts. Never throws past the caller's catch.
 export async function cardsOnSave(env, user, game, save, prev, now = Date.now()) {
-  const G = GAMES[game]; if (!G || !save) return [];
-  const w = await ensureWallet(env, user, now), allProg = parse(w.prog, {}), old = obj(allProg[game]);
-  // progress only goes up: the best each achievement has reached in any save, plus what bounties need to know
-  const p = { ...old, ...G.prog(save) };
-  for (const a of G.ach) p[a.id] = Math.max(n0(old[a.id]), Math.min(a.t, n0(a.m(save))));
-  for (const k of Object.keys(G.prog(save))) p[k] = Math.max(n0(old[k]), n0(p[k]));
-  allProg[game] = p;
-  const progText = JSON.stringify(allProg);
-  if (progText !== w.prog) await env.DB.prepare('UPDATE card_wallet SET prog = ? WHERE user = ?').bind(progText, user).run();
+  const G = GAMES[game]; if (!G || !save || typeof save !== 'object') return [];
+  let p, x;
+  for (let tries = 0; ; tries++) {
+    const w = await ensureWallet(env, user, now), allProg = parse(w.prog, {}), old = obj(allProg[game]), fresh = G.prog(save);
+    // progress only goes up: the best each achievement has reached in any save, plus what bounties need to know
+    p = { ...old, ...fresh };
+    for (const a of G.ach) p[a.id] = Math.max(n0(old[a.id]), Math.min(a.t, n0(a.m(save))));
+    for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number') p[k] = Math.max(n0(old[k]), n0(fresh[k]));
+    x = G.delta(prev, save, old);
+    allProg[game] = p;
+    const progText = JSON.stringify(allProg);
+    if (progText === w.prog) break;
+    // written only if nothing else changed it since it was read (Brick & Coin's bounties count from the last totals)
+    const r = await env.DB.prepare('UPDATE card_wallet SET prog = ? WHERE user = ? AND prog = ?').bind(progText, user, w.prog).run();
+    if (r.meta.changes) break;
+    if (tries >= 3) return [];                                       // another save kept changing it: this one counts next time
+  }
   const { results: doneRows } = await env.DB.prepare('SELECT id FROM card_ach WHERE user = ? AND game = ?').bind(user, game).all();
   const done = new Set((doneRows || []).map(r => r.id));
   const owed = G.ach.filter(a => !done.has(a.id) && p[a.id] >= a.t).map(a => ({ id: a.id, coins: a.coins, why: a.name }));
   // bounties: add what this save did to today's and this week's
-  const x = G.delta(prev, save);
   if (Object.values(x).some(v => v > 0)) owed.push(...await bountyStep(env, user, game, now, p, x, done));
   return payOut(env, user, game, owed, now);
 }
@@ -202,7 +266,7 @@ async function bountyStep(env, user, game, now, prog, x, done) {
     let lost = false;
     for (const [row, defs, coins, idOf] of [[b.daily, G.bounty, BOUNTY_COINS, i => `d:${b.day}:${i}`], [b.weekly, G.weekly, WEEKLY_COINS, () => 'w:' + b.week]]) {
       if (!row) continue;
-      const ids = parse(row.ids, []), pr = parse(row.prog, []), next = ids.map((id, i) => defs[id] ? Math.min(defs[id].t, n0(pr[i]) + n0(defs[id].d(x))) : n0(pr[i]));
+      const ids = parse(row.ids, []), pr = parse(row.prog, []), next = ids.map((id, i) => defs[id] ? Math.min(defs[id].t, n0(pr[i]) + n0(defs[id].d(x, prog))) : n0(pr[i]));
       if (next.every((v, i) => v === n0(pr[i]))) continue;
       const r = await env.DB.prepare('UPDATE card_bounty SET prog = ? WHERE user = ? AND game = ? AND day = ? AND prog = ?')
         .bind(JSON.stringify(next), user, game, row.day, row.prog).run();
@@ -212,6 +276,24 @@ async function bountyStep(env, user, game, now, prog, x, done) {
     if (!lost) return out;
   }
   return out;
+}
+
+/* ---------- calls from Brick & Coin's server ----------
+   Brick & Coin's players log in there, so its server (never the browser) calls these routes over the service binding,
+   saying which account with X-Cards-User and proving it's Brick & Coin with X-Cards-Key: the secret CARDS_KEY, set on both
+   Workers. Without the right key nothing happens. POST /api/cards/bcsync takes a summary of the player's saved game
+   (see the Brick & Coin section above) and pays what it owes; every other route works as it does for Olympus Hunt. */
+function sameText(a, b) { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
+export async function cardsForwarded(req, env, url) {
+  if (!env.CARDS_KEY || env.CARDS_KEY.length < 16 || !sameText(req.headers.get('X-Cards-Key') || '', env.CARDS_KEY)) return json({ error: 'Not allowed.' }, 403);
+  const name = String(req.headers.get('X-Cards-User') || '').toLowerCase();
+  if (!/^[a-z0-9_]{3,20}$/.test(name) || !(await env.DB.prepare('SELECT 1 FROM users WHERE name = ?').bind(name).first())) return json({ error: 'No such account.' }, 404);
+  if (url.pathname === '/api/cards/bcsync' && req.method === 'POST') {
+    const b = await body(req), sum = b && typeof b.summary === 'object' && b.summary && !Array.isArray(b.summary) ? b.summary : null;
+    if (!sum) return json({ error: 'No summary.' }, 400);
+    return json({ awards: await cardsOnSave(env, name, 'bc', sum, null) });
+  }
+  return cardsRoute(req, env, url, { name });
 }
 
 /* ---------- routes ---------- */
@@ -262,7 +344,7 @@ async function me(env, user, game, now) {
   await env.DB.prepare('UPDATE card_wallet SET seen = ? WHERE user = ?').bind(now, user).run();
   const done = new Set((ach || []).map(r => r.id));
   const bounties = (row, defs, coins, idOf) => row ? parse(row.ids, []).map((id, i) => ({ i, id, text: defs[id] ? defs[id].text(prog) : id, t: defs[id] ? defs[id].t : 1,
-    p: n0(parse(row.prog, [])[i]), coins, done: done.has(idOf(i)) })) : [];
+    p: n0(parse(row.prog, [])[i]), coins, done: done.has(idOf(i)), pct: !!(defs[id] && defs[id].pct) })) : [];
   return {
     game, coins: w.coins, gems: w.gems, packs: w.packs, welcome, caught,
     own: Object.fromEntries((own || []).filter(r => CARD[r.card]).map(r => [r.card, [r.n, r.foil]])),

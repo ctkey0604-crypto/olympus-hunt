@@ -585,7 +585,7 @@ const MODAL = {
     const stat = (k, v) => `<div class="stat"><span>${k}</span><b>${v}</b></div>`;
     const nav = `<nav class="mnav" aria-label="Menu sections"><button class="btn gold" type="button" data-act="close">Resume</button>
       ${tabs.map(([v, l]) => `<button type="button" class="mtab" data-act="mtab" data-v="${v}" aria-pressed="${tab === v}">${l}</button>`).join('')}
-      <button type="button" class="mtab" data-act="community">Community</button>${cmOwner() ? '<button type="button" class="mtab" data-act="owner">Dashboard</button>' : ''}
+      <button type="button" class="mtab" data-act="community">Community</button>${cardsOn() ? '<button type="button" class="mtab" data-act="cards">Trading Cards</button>' : ''}${cmOwner() ? '<button type="button" class="mtab" data-act="owner">Dashboard</button>' : ''}
       <hr><button type="button" class="mtab" data-act="mainmenu">Main Menu</button></nav>`;
     let pane = '';
     if (tab === 'help') pane = `<h3>How to Play</h3>${helpHTML()}${tutActive() ? '' : '<button class="btn ghost small" type="button" data-act="tutreplay" style="align-self:flex-start">Replay the tutorial</button>'}`;
@@ -826,6 +826,10 @@ const HELP = [
     '<b>Community</b> (main menu, or Menu → Community) is where players talk. The <b>Discussion</b> board is for questions, tips and news; posts from the game’s maker are marked.',
     'In <b>Community voting</b>, suggest an idea for the game, vote for the one you want most (you can change your vote), and comment on any of them.',
     'Log in (Menu → Online) to post. Keep it friendly: rude words and links aren’t allowed.'] },
+  { art: () => icoArt('trophy'), t: 'Trading Cards', p: [
+    '<b>Trading Cards</b> (main menu, or Menu → Trading Cards) are packs of five pixel-art cards: Millbrook’s goods, buildings, tycoons and landmarks, and Olympus Hunt’s monsters and gods. One collection, on your Inspirapixel account, in both games.',
+    'A pack costs <b>100 coins</b>. Coins come from playing: reaching levels, your first producer and factory, orders, going public, landmarks, and three <b>bounties</b> a day plus one a week. Your first visit brings 300.',
+    'Coins pop up as you earn them. The <b>Library</b> keeps every card you’ve found, with the odds for each pack.'] },
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
@@ -920,6 +924,7 @@ const TPAGES = {
 };
 function renderTitle(page) {
   if (page) UI.tpage = page;
+  if (UI.tpage === 'home' && cardsOn()) cardsPeek();   // v0.52: the Trading Cards line (asked at most every 30 s)
   const st = $('#start'), pg = UI.tpage, both = TITLE_SAVE === 'both', ex = both ? null : TITLE_SAVE;
   if (!$('#tbox')) {   // built once, so changing pages doesn't restart the drifting town
     st.innerHTML = `<div class="ttown" id="ttown"></div><div class="tshade"></div><div class="tbox" id="tbox"></div><footer class="tmarket" id="tmarket" aria-label="The live market"></footer>`;
@@ -936,6 +941,7 @@ function renderTitle(page) {
       <button type="button" class="tbtn" data-act="tpage" data-v="news">What's New${newsUnseen() ? '<span class="tnew chip gold">NEW</span>' : ''}</button>
       <button type="button" class="tbtn" data-act="tpage" data-v="settings">Settings</button>
     </div>
+    ${cardsOn() ? `<button type="button" class="tbtn" data-act="cards">Trading Cards<small>${esc(cardsLine())}</small></button>` : ''}
     ${NET.token || bakLocalList().length ? '<button type="button" class="tbtn" data-act="tpage" data-v="saves">Earlier saves<small>Get back a company that was replaced</small></button>' : ''}
     ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button>${cmOwner() ? ' · <button type="button" class="linkbtn" data-act="tpage" data-v="owner">Dashboard</button>' : ''}</div>`
       : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}</nav>`;

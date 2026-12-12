@@ -5,9 +5,11 @@
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
 const VERSION = '0.4';
-const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, home: null, sets: ['oh1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
-const SET = CFG.sets[0];                 // the pack on show
-const CARDS = SETS[SET].cards;
+const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
+const SET = CFG.sets[0];                 // the pack first on show (this game's own)
+const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
+const setCards = set => SETS[set].cards;
+const GAME_INFO = { oh: { name: 'Olympus Hunt', url: 'https://olympushunt.com' }, bc: { name: 'Brick & Coin', url: 'https://brickncoin.com' } };
 const EMBED = window.parent !== window;  // opened inside the game (an overlay), rather than on its own
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
@@ -53,7 +55,8 @@ const LocalBank = {
   async reroll() { return this.load(); },
 };
 const ServerBank = {
-  token() { try { return localStorage.getItem(CFG.token); } catch (e) { return null; } },
+  // the game's own sign-in: Olympus Hunt keeps the token as it is, Brick & Coin inside a little JSON object
+  token() { try { const v = localStorage.getItem(CFG.token); return CFG.tokenJson ? (JSON.parse(v || 'null') || {}).token || null : v; } catch (e) { return null; } },
   async call(method, path, body) {
     const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 9000), tk = this.token();
     try {
@@ -71,14 +74,14 @@ const ServerBank = {
   },
   guest() { return { guest: true, coins: 0, gems: 0, own: {}, ach: [], daily: { list: [] }, weekly: { list: [] }, welcome: 0, caught: [] }; },
   shape(d) { const own = {}; for (const [id, v] of Object.entries(d.own || {})) own[id] = { n: v[0], f: v[1] }; return Object.assign({}, d, { own, guest: false }); },
-  async load() {
+  async load(game = CFG.game) {
     if (!this.token()) return this.guest();
-    try { return this.shape(await this.call('GET', `/me?game=${CFG.game}`)); }
+    try { return this.shape(await this.call('GET', `/me?game=${game}`)); }
     catch (e) { if (e.status === 401) return this.guest(); throw e; }
   },
   async open(set) { return this.call('POST', `/open?game=${CFG.game}`, { set }); },
   async reroll(i) { return this.shape(await this.call('POST', `/reroll?game=${CFG.game}`, { i })); },
 };
 const Bank = CFG.api ? ServerBank : LocalBank;
-function ownedCount(own = G.own) { return CARDS.filter(c => own[c.id]).length; }
+function ownedCount(own = G.own, set = null) { return (set ? setCards(set) : CARDS).filter(c => own[c.id]).length; }
 const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

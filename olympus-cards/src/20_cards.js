@@ -161,10 +161,21 @@ function spriteScale(id, maxW, maxH, k) {
 function artScale(c) {
   return c.r === 'M' ? spriteScale(c.spr, CW - 12, FULL.gy - FULL.top + 1, FULL_K) : spriteScale(c.spr, ART.w - 4, ART.h - 9, SPR_K + (c.big ? 1 : 0));
 }
-function drawSprite(x, id, cx, gy, k, float) {
-  const s = sprCanvas(id); if (!s || !k) return;
+// What a card shows and at what whole scale: an Olympus Hunt sprite, or a Millbrook drawing (22_bcart.js), stepped down
+// a whole scale if it wouldn't fit (full: the full-art layout).
+function subject(c, full) {
+  if (!c.art) return { cv: sprCanvas(c.spr), k: artScale(c) };
+  // a portrait is a bust: it sits on the bottom edge of the art, with no ground or shadow, so it has the window's height
+  const b = bcSubject(c), bust = c.art.k === 'rival', maxW = full ? CW - 12 : ART.w - 4, maxH = full ? FULL.gy - FULL.top + 1 : bust ? ART.h - 3 : ART.h - 9;
+  let k = b.k; while (k > 1 && (b.cv.width * k > maxW || b.cv.height * k > maxH)) k--;
+  return { cv: b.cv, k, bust };
+}
+const isFull = c => c.r === 'M' || !!(c.art && c.art.k === 'lm');   // Mythics and landmarks are full art
+function drawSprite(x, id, cx, gy, k, float) { drawCv(x, sprCanvas(id), cx, gy, k, float); }
+function drawCv(x, s, cx, gy, k, float, noShadow) {
+  if (!s || !k) return;
   const w = s.width * k, h = s.height * k, X = Math.round(cx - w / 2), Y = float ? Math.round(gy - h / 2) : gy - h + 1;
-  if (!float) { x.fillStyle = '#00000059'; const sw = Math.round(w * .42); for (let dy = 0; dy < 3; dy++) { const ww = Math.round(sw * Math.sqrt(1 - ((dy - 1) / 1.6) ** 2)); x.fillRect(Math.round(cx) - ww, gy + dy - 1, ww * 2, 1); } }
+  if (!float && !noShadow) { x.fillStyle = '#00000059'; const sw = Math.round(w * .42); for (let dy = 0; dy < 3; dy++) { const ww = Math.round(sw * Math.sqrt(1 - ((dy - 1) / 1.6) ** 2)); x.fillRect(Math.round(cx) - ww, gy + dy - 1, ww * 2, 1); } }
   x.imageSmoothingEnabled = false; x.drawImage(s, X, Y, w, h);
 }
 
@@ -204,12 +215,12 @@ function wrap(x, s, font, w) {
 const FRONTS = {};
 function cardFront(id, foil) {
   const key = id + (foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
-  const c = CARD[id], m = RAR[c.r], full = c.r === 'M', [cv, x] = pen(CW, CH), seed = rng(hash(id));
+  const c = CARD[id], m = RAR[c.r], full = isFull(c), [cv, x] = pen(CW, CH), seed = rng(hash(id)), sub = subject(c, full);
   frame(x, c.r);
-  if (full) {                 // Mythics are full art: the scene fills the card, the figure stands on the words' panel
+  if (full) {                 // Mythics (and landmarks) are full art: the scene fills the card, the figure stands on the words' panel
     x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
     SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, FULL.gy, seed);
-    drawSprite(x, c.spr, CW / 2, FULL.gy, artScale(c));
+    drawCv(x, sub.cv, CW / 2, FULL.gy, sub.k);
     x.restore();
     box(x, 6, 6, CW - 12, 12, '#140d0bb3');
     box(x, 6, FULL.panel, CW - 12, CH - 6 - FULL.panel, '#140d0bf0'); box(x, 6, FULL.panel, CW - 12, 1, m.lo);
@@ -218,7 +229,7 @@ function cardFront(id, foil) {
     x.save(); x.beginPath(); x.rect(ART.x, ART.y, ART.w, ART.h); x.clip();
     const gy = ART.y + ART.h - 8, float = c.bg === 'sky';
     SCENES[c.bg](x, ART.x, ART.y, ART.w, ART.h, gy, seed);
-    drawSprite(x, c.spr, ART.x + ART.w / 2, float ? ART.y + ART.h / 2 : gy, artScale(c), float);
+    drawCv(x, sub.cv, ART.x + ART.w / 2, sub.bust ? ART.y + ART.h - 1 : float ? ART.y + ART.h / 2 : gy, sub.k, float, sub.bust);
     box(x, ART.x, ART.y, ART.w, 1, '#00000040'); box(x, ART.x, ART.y, 1, ART.h, '#00000030');
     x.restore();
     box(x, ART.x - 1, ART.y - 1, ART.w + 2, 1, m.hi);
@@ -252,8 +263,10 @@ function meander(x, X, Y, W, col) {
   x.fillStyle = col;
   for (let i = 0; i < W; i++) for (let j = 0; j < MEANDER.length; j++) if (MEANDER[j][i % 10] === '1') x.fillRect(X + i, Y + j, 1, 1);
 }
+const gameOf = set => (SETS[set] || SETS[SET]).game;
+function cardBack(game = CFG.game || 'oh') { return game === 'bc' ? cardBackBC() : cardBackOH(); }
 let BACK = null;
-function cardBack() {
+function cardBackOH() {
   if (BACK) return BACK;
   const [cv, x] = pen(CW, CH);
   box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
@@ -279,16 +292,17 @@ function cardMissing(id) {
   box(x, 1, 1, CW - 2, CH - 2, '#1a1210'); box(x, 2, 2, CW - 4, CH - 4, '#231915');
   for (let i = 4; i < CW - 4; i += 4) { box(x, i, 2, 2, 1, '#3e2c24'); box(x, i, CH - 3, 2, 1, '#3e2c24'); }
   for (let j = 4; j < CH - 4; j += 4) { box(x, 2, j, 1, 2, '#3e2c24'); box(x, CW - 3, j, 1, 2, '#3e2c24'); }
-  const s = sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
-  if (sh) { const k = spriteScale(c.spr, 70, 56, SPR_K); x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
+  const s = c.art ? bcSubject(c).cv : sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
+  if (sh) { let k = c.art ? bcSubject(c).k : spriteScale(c.spr, 70, 56, SPR_K); while (k > 1 && (sh.width * k > 70 || sh.height * k > 56)) k--; x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
   text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
   text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
   return (MISS[id] = cv);
 }
 
 /* ---- the pack: terracotta foil, a red-figure Zeus in a gold medallion, crimped ends ---- */
+function packImage(set = G.set) { return gameOf(set) === 'bc' ? packImageBC() : packImageOH(); }
 let PACK_IMG = null;
-function packImage() {
+function packImageOH() {
   if (PACK_IMG) return PACK_IMG;
   const [cv, x] = pen(PW, PH);
   const crimp = (y0, h) => { for (let i = 0; i < PW; i++) for (let j = 0; j < h; j++) box(x, i, y0 + j, 1, 1, (i >> 1) % 2 ? '#e8874a' : (j % 3 ? '#b85a2a' : '#cf6a2f')); };
@@ -362,7 +376,8 @@ function stripImage(s) {
 function jagLine(seed) { const r = rng(seed), j = new Int8Array(PW + 1); let v = 0; for (let k = 0; k <= PW; k++) { v = Math.max(-1, Math.min(1, v + (r() < .33 ? -1 : r() < .5 ? 1 : 0))); j[k] = v; } return j; }
 
 /* ---- the room: a temple on Olympus at night, lamplit ---- */
-function drawRoom(cv, W, H) {
+function drawRoom(cv, W, H) { if (CFG.game === 'bc') drawRoomBC(cv, W, H); else drawRoomOH(cv, W, H); }
+function drawRoomOH(cv, W, H) {
   const S = 4, w = Math.ceil(W / S), h = Math.ceil(H / S); cv.width = w; cv.height = h;
   const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
   const fy = Math.round(h * .66);

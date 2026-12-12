@@ -67,9 +67,9 @@ async function tapThrough(page, shots, prefix) {
     return c.toDataURL();
   });
   fs.writeFileSync(path.join(OUT, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'));
-  const noArt = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !art.sprCanvas(c.spr)).map(c => c.id); });
-  ok(noArt.length === 0, 'every card has its art' + (noArt.length ? ': not ' + noArt.join(', ') : ''));
-  const odd = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => c.r !== 'M' && !c.big && art.artScale(c) !== art.SPR_K).map(c => c.id); });
+  const noArt = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !(c.art ? art.subject(c, false).cv : art.sprCanvas(c.spr))).map(c => c.id); });
+  ok(noArt.length === 0, 'every card in both series has its art' + (noArt.length ? ': not ' + noArt.join(', ') : ''));
+  const odd = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !c.art && c.r !== 'M' && !c.big && art.artScale(c) !== art.SPR_K).map(c => c.id); });
   ok(odd.length === 0, 'every creature is drawn at the same scale' + (odd.length ? ': not ' + odd.join(', ') : ''));
   ok(await page.evaluate(() => window.__cards.G.coins === 100000 && /100/.test(document.getElementById('bOpen').textContent)), 'the test page has test coins, and the button says a pack costs 100');
   await tear(page);
@@ -86,12 +86,12 @@ async function tapThrough(page, shots, prefix) {
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('acts')).opacity === '1'), 'the summary shows its buttons');
   await page.click('#bLibrary2'); await wait(500);
   await page.screenshot({ path: path.join(OUT, 'd5-library.png'), fullPage: false });
-  ok(await page.evaluate(() => document.querySelectorAll('#grid .slot').length === 60 && window.__cards.G.tab === 'library'), 'the Library tab has 60 slots');
+  ok(await page.evaluate(() => document.querySelectorAll('#lib-oh1 .slot').length === 60 && document.querySelectorAll('#lib-bc1 .slot').length === 60 && window.__cards.G.tab === 'library'), 'the Library has a shelf for each series, 60 slots each');
   ok(await page.evaluate(() => document.querySelectorAll('#odds > div').length === 6 && document.getElementById('odds').offsetHeight > 0), 'the library shows the pack odds');
   ok(await page.evaluate(() => !document.getElementById('bReset') && !document.getElementById('bStats') && document.querySelectorAll('.bfoot h3').length === 1), 'no erase button or pack stats left in the library');
   await page.evaluate(() => { const s = document.getElementById('library'); s.scrollTop = s.scrollHeight; }); await wait(200);
   await page.screenshot({ path: path.join(OUT, 'd5b-library-odds.png') });
-  await page.click('#grid .slot:not(.miss)'); await wait(700);
+  await page.click('.shelf .slot:not(.miss)'); await wait(700);
   await page.mouse.move(800, 300); await wait(400);
   await page.screenshot({ path: path.join(OUT, 'd6-closeup.png') });
   ok(await page.evaluate(() => !document.getElementById('inspect').hidden), 'a card opens up close');
@@ -140,9 +140,9 @@ async function tapThrough(page, shots, prefix) {
   await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
   ok(true, 'the Open pack button opens it');
   await page.click('#bLibrary'); await wait(400);
-  ok(await page.evaluate(() => window.__cards.G.tab === 'library' && document.querySelector('#library h2').textContent === 'Series I · Olympus'), 'the Library tab shows Series I');
+  ok(await page.evaluate(() => window.__cards.G.tab === 'library' && document.querySelector('#library h2').textContent === 'Series I · Olympus' && document.querySelectorAll('#library .shelf').length === 2), 'the Library tab shows Series I');
   await page.screenshot({ path: path.join(OUT, 'c2b-library.png') });
-  await page.click('#grid .slot:not(.miss)'); await wait(40);
+  await page.click('.shelf .slot:not(.miss)'); await wait(40);
   await page.screenshot({ path: path.join(OUT, 'c3-closeup-opening.png') });
   ok(await page.evaluate(() => { const c = document.querySelector('#inspect .card'); return c && !c.querySelector('.back') && c.classList.contains('solo'); }), 'the close-up card has a front only');
   await wait(600); await page.screenshot({ path: path.join(OUT, 'c4-closeup.png') });
@@ -156,9 +156,9 @@ async function tapThrough(page, shots, prefix) {
     pg.on('pageerror', e => errors.push(String(e)));
     await pg.goto(PAGE); await pg.waitForFunction(() => window.__cards && window.__cards.G.mode === 'pack', null, { timeout: 8000 });
     await wait(600);
-    ok(await pg.evaluate(() => document.getElementById('prog').textContent === '3/60' && window.__cards.G.save.packs === 4 && window.__cards.G.save.mute === true), 'the old save’s cards, pack count and sound setting load (the Boar under its new id, Cronus gone to Series II)');
+    ok(await pg.evaluate(() => document.getElementById('prog').textContent === '3/120' && window.__cards.G.save.packs === 4 && window.__cards.G.save.mute === true), 'the old save’s cards, pack count and sound setting load (the Boar under its new id, Cronus gone to Series II)');
     await pg.click('#bLibrary'); await wait(400);
-    ok(await pg.evaluate(() => document.querySelectorAll('#grid .slot:not(.miss)').length === 3 && /×3/.test(document.querySelector('#grid .slot[data-id=crab]').textContent)), 'the library shows them, with counts');
+    ok(await pg.evaluate(() => document.querySelectorAll('.shelf .slot:not(.miss)').length === 3 && /×3/.test(document.querySelector('.shelf .slot[data-id=crab]').textContent)), 'the library shows them, with counts');
     // without the coins for a pack: the button says so, and a tap goes to Achievements instead of tearing it
     await pg.click('[data-tab=packs]'); await wait(300);
     await pg.evaluate(async () => { window.__cards.G.save.coins = 40; await window.__cards.refresh(); });

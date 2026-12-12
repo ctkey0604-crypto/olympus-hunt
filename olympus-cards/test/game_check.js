@@ -120,7 +120,7 @@ const closed = page => page.evaluate(() => document.getElementById('cardsLayer')
   f = await cardsFrame(page);
   ok(await f.evaluate(() => window.__cards.G.coins === 200), 'the same account’s coins are there');
   await f.click('#bLibrary'); await wait(500);
-  ok(await f.evaluate(() => document.querySelectorAll('#grid .slot:not(.miss)').length >= 3), 'its library has the cards from the first pack');
+  ok(await f.evaluate(() => document.querySelectorAll('.shelf .slot:not(.miss)').length >= 3), 'its library has the cards from the first pack');
   await shot(page, 'c1-chromebook-library');
   await f.click('#bBack'); await wait(400);
   await page.context().close();

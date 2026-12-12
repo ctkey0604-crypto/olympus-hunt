@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // The card bank on Olympus Hunt's server, against a local copy (never the live site):
 //   npx wrangler dev -c <a config like the repo's wrangler.jsonc, with absolute paths and any D1 id> --persist-to <fresh dir> --port 8788
-//   node olympus-cards/test/server_check.js http://localhost:8788 [that config] [that persist dir]
+//   node olympus-cards/test/server_check.js http://localhost:8788 [that config] [that persist dir] [Brick & Coin's local server]
+// For Brick & Coin, a second wrangler dev of brick-and-coin/server/index.js with the service binding OH to this one (name the
+// Olympus Hunt config "olympus-hunt") and the same CARDS_KEY var on both.
 // With the config and persist dir it also gives a test account 5,000 coins and a 39-pack dry run in the local database,
 // to check bad-luck protection. Exits 1 on any failure.
 // Checks: the hunt lists the server pays for match the game's; guests can't use the bank; the welcome gift is paid once;
@@ -9,7 +11,7 @@
 // saves PUT, and catch up from saves stored before the first visit; bounties only count hunts with play time behind them,
 // pay once and cap at their target; a bounty swaps once a day; no 39 packs in a row without a Mythic.
 const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
-const BASE = process.argv[2] || 'http://localhost:8788', CONFIG = process.argv[3], PERSIST = process.argv[4];
+const BASE = process.argv[2] || 'http://localhost:8788', CONFIG = process.argv[3], PERSIST = process.argv[4], BC = process.argv[5];
 const ROOT = path.resolve(__dirname, '..', '..');
 const fails = [];
 const ok = (cond, what) => { console.log((cond ? '  ok   ' : '  FAIL ') + what); if (!cond) fails.push(what); };
@@ -116,6 +118,58 @@ async function put(token, slot, s, base) { const r = await call('PUT', '/api/sav
   const sw = await call('POST', '/api/cards/reroll?game=oh', { i: 0 }, b);
   ok(sw.status === 200 && sw.d.daily.list[0].id !== ids0[0] && !ids0.includes(sw.d.daily.list[0].id) && !sw.d.daily.reroll, 'a bounty swaps for a different one');
   ok((await call('POST', '/api/cards/reroll?game=oh', { i: 1 }, b)).status === 409, 'only one swap a day');
+
+  console.log('Calls that claim to be Brick & Coin');
+  {
+    const r1 = await fetch(BASE + '/api/cards/me?game=bc', { headers: { 'X-Cards-Key': 'wrong-key-wrong-key-wrong', 'X-Cards-User': 'nobody1' } });
+    ok(r1.status === 403, 'a card call with the wrong key is refused');
+    const r2 = await fetch(BASE + '/api/cards/bcsync', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Cards-Key': '' }, body: '{"summary":{"level":10}}' });
+    ok(r2.status === 403, 'and one with no key');
+    const src = fs.readFileSync(path.join(ROOT, 'brick-and-coin', 'src', '10_data.js'), 'utf8'), prods = src.slice(src.indexOf('const PRODUCTS = {'), src.indexOf('const PIDS'));
+    const ids = [...prods.matchAll(/^\s+([a-z]+):\s+\{ name:/gm)].map(m => m[1]), raw = [...prods.matchAll(/^\s+([a-z]+):.*raw:true/gm)].map(m => m[1]);
+    const srv = fs.readFileSync(path.join(ROOT, 'brick-and-coin', 'server', 'index.js'), 'utf8');
+    const list = n => JSON.parse(srv.match(new RegExp(`const ${n} = (\\[[^\\]]+\\])`))[1].replace(/'/g, '"'));
+    ok(JSON.stringify(list('PRODUCT_IDS')) === JSON.stringify(ids) && JSON.stringify(list('RAW_GOODS')) === JSON.stringify(raw), `Brick & Coin's server knows its ${ids.length} products and ${raw.length} producers`);
+  }
+
+  if (BC) {
+    console.log('Brick & Coin, through its own server');
+    const bc = async (method, p, body, token) => { const r = await fetch(BC + p, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body: body === undefined ? undefined : JSON.stringify(body) }); let d = {}; try { d = await r.json(); } catch {} return { status: r.status, d }; };
+    const nm = name('bc'), reg = await bc('POST', '/api/register', { name: nm, password: 'secret1' });
+    ok(!!reg.d.token, 'an account made in Brick & Coin is an Inspirapixel account (through Olympus Hunt)');
+    const t = reg.d.token;
+    let r = await bc('GET', '/api/cards/peek', undefined, t);
+    ok(r.status === 200 && r.d.gift === 300, 'Brick & Coin’s server passes card calls on: a welcome gift is waiting');
+    // a company: a Lumber Camp at Lv 2, a Sawmill, Level 2, one order delivered
+    const co = o => JSON.stringify(Object.assign({ v: 4, company: 'Test Timber', start: 'wood', born: 1765000000000, level: 2, cash: 5000,
+      lots: [{ b: 'wood', lv: 2 }, { b: 'planks', lv: 1 }, null, { b: 'hq', lv: 1 }], orders: { list: [], rep: 0, next: 0, done: 1, n: 1 },
+      stats: { sales: 20000, built: 2 }, hold: {}, pubHold: {}, props: [], pub: null }, o));
+    const body = (save, base) => ({ save, tab: 'testtab01', base, company: 'Test Timber', nw: 15000, level: 2, cos: 1 });
+    r = await bc('POST', '/api/save', body(co({}), 0), t);
+    const why = (r.d.awards || []).map(a => a.why);
+    ok(r.status === 200 && ['Build your first producer', 'Build your first factory', 'Reach Level 2: Market Row', 'Deliver your first order'].every(w => why.includes(w)),
+      `a Brick & Coin save pays its achievements: ${why.join(', ')}`);
+    r = await bc('POST', '/api/save', body(co({}), r.d.savedAt), t);
+    ok(r.status === 200 && !(r.d.awards || []).length, 'the same company again pays nothing');
+    // two more orders, two upgrades, a new building, more sales: the bounties that count them move
+    r = await bc('POST', '/api/save', body(co({ lots: [{ b: 'wood', lv: 3 }, { b: 'planks', lv: 2 }, { b: 'wood', lv: 1 }, { b: 'hq', lv: 1 }], orders: { list: [], rep: 0, next: 0, done: 3, n: 3 }, stats: { sales: 60000, built: 3 } }), r.d.savedAt), t);
+    const me = await bc('GET', '/api/cards/me?game=bc', undefined, t);
+    ok(me.status === 200 && me.d.welcome === 300 && me.d.ach.length === 24, `Brick & Coin’s achievements (${me.d.ach.length}) and the welcome gift`);
+    for (const b of me.d.daily.list) {
+      const want = { orders2: 2, up2: 2, build1: 1, stock1: 0, sales: 100 }[b.id];
+      ok(b.p === want, `Brick & Coin bounty “${b.text}”: ${b.p}/${b.t}`);
+    }
+    ok(me.d.weekly.list[0] && me.d.weekly.list[0].id === 'orders10' && me.d.weekly.list[0].p === 2, 'the weekly bounty counts the orders (2/10)');
+    // the same account seen from Olympus Hunt: one wallet, both games
+    const ohTok = (await call('POST', '/api/login', { name: nm, password: 'secret1' })).d.token;
+    const both = await call('GET', '/api/cards/me?game=bc', undefined, ohTok);
+    ok(both.d.coins === me.d.coins && both.d.ach.filter(a => a.done).length === me.d.ach.filter(a => a.done).length, 'Olympus Hunt sees the same coins and Brick & Coin achievements');
+    const p1 = await bc('POST', '/api/cards/open', { set: 'bc1' }, t);
+    ok(p1.status === 200 && p1.d.pull.length === 5 && p1.d.pull.every(c => CARD[c.id] && CARD[c.id].set === 'bc1'), 'a Millbrook pack opens through Brick & Coin');
+    await wait(300);
+    const p2 = await call('POST', '/api/cards/open', { set: 'bc1' }, ohTok);
+    ok(p2.status === 200 && p2.d.coins === p1.d.coins - 100, 'and through Olympus Hunt, from the same coins');
+  } else console.log('  (skipped Brick & Coin: give its local server as the 4th argument)');
 
   if (CONFIG && PERSIST) {
     console.log('Bad-luck protection');

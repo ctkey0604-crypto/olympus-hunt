@@ -100,7 +100,7 @@ function netSaveNow(leaving, force) {
     return fetch(NET_API + '/save', { method: 'POST', keepalive: !!leaving && body.length < 60000, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + NET.token }, body })
       .then(async r => {
         const d = await r.json().catch(() => ({}));
-        if (r.ok) { NET.fresh = NET.restore = false; NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; return true; }
+        if (r.ok) { NET.fresh = NET.restore = false; NET.lastSave = Date.now(); NET.cloud = JSON.parse(save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; NET.clash = null; if (d.awards) cardsAwards(d.awards); return true; }   // (v0.52: Trading Cards coins)
         if (r.status === 409 && d.clash) netClashed(d.clash); else if (r.status === 401) netForget();
         return false;
       }, () => false);
@@ -116,7 +116,8 @@ async function netSync(withSave) {
   for (const e of body.pubs) { e.div = divs[e.ticker] || 0; if (specials[e.ticker] > 0) e.special = specials[e.ticker]; }   // v0.38: what each paid since the last sync (v0.41: and special dividends)
   body.div = listedCo() ? divs[listedCo().pub.ticker] || 0 : 0;   // v0.33: this game collects the money players pay for its new shares; v0.34: and pays a charge
   if (withSave) body.save = serialize();
-  try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
+  try { const d = await netCall('/sync', body); netTake({ ...d, _t0: t0 }); NET.down = 0; if (d.awards) cardsAwards(d.awards);   // v0.52: Trading Cards coins
+    if (withSave) { NET.lastSave = Date.now(); NET.cloud = JSON.parse(body.save); if (d.savedAt) NET.base = NET.cloudAt = d.savedAt; } }
   catch (e) {
     if (NET.token) { for (const p in flow) { const f = NET.flow[p] || (NET.flow[p] = [0, 0]); f[0] += flow[p][0]; f[1] += flow[p][1]; } for (const t in divs) NET.divs[t] = (NET.divs[t] || 0) + divs[t]; for (const t in specials) NET.specials[t] = (NET.specials[t] || 0) + specials[t]; }   // goes in the next report
     if (e.status === 409 && e.data && e.data.clash) { NET.busy = false; netClashed(e.data.clash); return; }

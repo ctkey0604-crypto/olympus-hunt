@@ -4,12 +4,13 @@
   python3 olympus-cards/build.py
 
   olympus-cards/public/index.html   the standalone test page (a pretend bank with test coins). Open it in a browser.
-  public/cards.html                 Olympus Hunt's Trading Cards (olympushunt.com/cards.html), opened over the game.
+  public/cards.html                 Olympus Hunt's Trading Cards (olympushunt.com/cards), opened over the game.
+  brick-and-coin/public/cards.html  Brick & Coin's (brickncoin.com/cards), the same page in Millbrook's colours.
   src/cards_data.js                 the card sets and odds as a module for Olympus Hunt's server, which rolls the packs.
 
 Parts in src/ are joined in name order: 00_style.html, 01_body.html, then shared/cards_data.js and every .js file.
 
-The card art is Olympus Hunt's own: this script copies the sprite code straight out of game-src/20_art.js and
+The card art is each game's own: this script copies Brick & Coin's art out of brick-and-coin/src, and the sprite code straight out of game-src/20_art.js and
 game-src/25_titan_art.js (and the "Inspirapixel Digits" font from game-src/00_style.html), so a sprite changed in
 Olympus Hunt changes on its card at the next build. If those files are reorganised and a marker below can't be found,
 the build stops and says which one.
@@ -51,6 +52,21 @@ oh_art = ('/* ===== Olympus Hunt sprites, copied by build.py from game-src/20_ar
           + between(titans, 'const TITAN_BASE = ', '// Monsters under the temple', '25_titan_art.js')
           + '/* ===== end of Olympus Hunt sprites ===== */\n\n')
 
+# Brick & Coin's art, for the Millbrook cards: its palette, product icons, buildings and landmarks, copied the same way,
+# inside a function of its own so its names (PAL, K, rng...) don't meet Olympus Hunt's. The page uses BCART.
+BC = os.path.join(ROOT, 'brick-and-coin', 'src')
+bc_data, bc_art, bc_lm, bc_lv = (read(os.path.join(BC, f)) for f in ('10_data.js', '20_art.js', '22_landmark_art.js', '41_levels.js'))
+lm_size = next((l for l in bc_lv.splitlines() if l.startswith('const LM_Y = ')), None)
+if not lm_size:
+    sys.exit('build.py: can\'t find "const LM_Y = " in brick-and-coin/src/41_levels.js. Brick & Coin\'s landmarks moved: update the marker.')
+bc_art_js = ('/* ===== Brick & Coin art, copied by build.py from brick-and-coin/src (10_data.js, 20_art.js, 22_landmark_art.js). Edit it there. ===== */\n'
+             'const BCART = (() => {\n'
+             + between(bc_data, 'const PAL = {', 'const BRANCH = {', 'brick-and-coin 10_data.js')
+             + between(bc_art, "const K = '#140d0b';", '/* ---------- real estate', 'brick-and-coin 20_art.js')
+             + lm_size + '\n'
+             + bc_lm[bc_lm.find('const LM_SPR'):]
+             + '\nreturn { iconCanvas, buildingSprite, landmarkSprite };\n})();\n/* ===== end of Brick & Coin art ===== */\n\n')
+
 digits = [l for l in read(os.path.join(OH, '00_style.html')).splitlines() if l.startswith('@font-face{font-family:"Inspirapixel Digits')]
 if not digits:
     sys.exit('build.py: no "Inspirapixel Digits" @font-face lines found in game-src/00_style.html.')
@@ -58,7 +74,7 @@ if not digits:
 shared = read(os.path.join(HERE, 'shared', 'cards_data.js'))
 style = read(os.path.join(SRC, '00_style.html')).replace('/*DIGITS*/', '\n'.join(digits))
 body = read(os.path.join(SRC, '01_body.html'))
-js = oh_art + shared + ''.join(read(p) for p in sorted(glob.glob(os.path.join(SRC, '*.js'))))
+js = oh_art + bc_art_js + shared + ''.join(read(p) for p in sorted(glob.glob(os.path.join(SRC, '*.js'))))
 
 FONTS = ('<link rel="preconnect" href="https://fonts.googleapis.com">\n'
          '<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n'
@@ -81,7 +97,11 @@ write(os.path.join(HERE, 'public', 'index.html'), page('Olympus Hunt Cards', f'<
 
 # 2. Olympus Hunt's Trading Cards, served by its site next to the game. It uses the game's sign-in (same site, same browser).
 write(os.path.join(ROOT, 'public', 'cards.html'), page('Trading Cards · Olympus Hunt', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="robots" content="noindex">\n',
-      {'game': 'oh', 'gameName': 'Olympus Hunt', 'api': '/api/cards', 'token': 'olympus-hunt/session', 'home': '/', 'sets': ['oh1']}))
+      {'game': 'oh', 'gameName': 'Olympus Hunt', 'api': '/api/cards', 'token': 'olympus-hunt/session', 'home': '/', 'sets': ['oh1', 'bc1']}))
+
+# 2b. Brick & Coin's, served by brickncoin.com (as /cards). Its server passes the card calls on to Olympus Hunt's.
+write(os.path.join(ROOT, 'brick-and-coin', 'public', 'cards.html'), page('Trading Cards · Brick & Coin', '<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<meta name="robots" content="noindex">\n',
+      {'game': 'bc', 'gameName': 'Brick & Coin', 'api': '/api/cards', 'token': 'inspirapixel_bizgame_account', 'tokenJson': True, 'home': '/', 'sets': ['bc1', 'oh1']}))
 
 # 3. the card data for Olympus Hunt's server (src/index.js imports it through src/cards.js)
 EXPORTS = 'RAR, RARS, SLOTS, FOIL, PACK_PRICE, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, oneIn, pickRar, rollPack'

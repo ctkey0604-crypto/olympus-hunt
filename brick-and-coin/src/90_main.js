@@ -348,6 +348,7 @@ function act(el) {
     case 'close': closeModal(); return;
     case 'menu': openModal('menu'); return;
     case 'community': openModal('community'); return;   // v0.50
+    case 'cards': cardsOpen(); return;                     // v0.52: Trading Cards
     case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;
