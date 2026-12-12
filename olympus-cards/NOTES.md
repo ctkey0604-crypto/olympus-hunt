@@ -1,4 +1,6 @@
-# Olympus Hunt Cards: the pack-opening prototype (v0.1)
+# Olympus Hunt Cards: the pack-opening prototype (v0.2)
+
+**What comes next is in `PLAN.md`:** Trading Cards in both games, coins, gems, achievements, the shop and new sets.
 
 A feel test for a card-collecting game set in Olympus Hunt's world. It covers opening packs and a library. There is
 no economy, no trading and no server yet. The question it answers: is opening one pack fun on its own?
