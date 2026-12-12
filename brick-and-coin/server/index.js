@@ -153,7 +153,7 @@ function schema(env) {
 
 /* ---------- the API ---------- */
 async function api(req, env, path, method) {
-  if (path === '/api/health') return json({ ok: true, game: 'brick-and-coin', cards: !!(env.OH && env.CARDS_KEY && env.CARDS_KEY.length >= 16) });   // cards: whether Trading Cards are switched on (never the key)
+  if (path === '/api/health') { let cards = false; try { cards = !!env.OH && (await env.OH.fetch('https://olympushunt.com/api/cards/ping', { headers: { 'X-Cards-Key': env.CARDS_KEY || '' } })).status === 200; } catch (e) {} return json({ ok: true, game: 'brick-and-coin', cards }); }   // cards: whether the card bank answers (never the key)
   if (path === '/api/market' && method === 'GET') { const m = await market(env, Date.now()); return json(publicMarket(m, null)); }
   if (path === '/api/pubhist' && method === 'GET') {   // v0.12: a listing's share prices over the last day, oldest first
     const t = new URL(req.url).searchParams.get('t') || '';
@@ -843,8 +843,8 @@ const RAW_GOODS = ['wood', 'wheat', 'ore'];   // the producers (PRODUCTS[..].raw
 const PRODUCT_IDS = ['wood', 'wheat', 'ore', 'planks', 'flour', 'charcoal', 'chair', 'paper', 'bread', 'pasta', 'iron', 'nails', 'sofa', 'books',
   'lunchbox', 'canned', 'steel', 'tools', 'piano', 'hamper', 'car'];
 async function cardsCall(env, user, path, init = {}) {
-  if (!env.OH || !env.CARDS_KEY) return { status: 503, data: { error: 'Trading Cards aren’t switched on here yet.' } };
-  const h = { 'Content-Type': 'application/json', 'X-Cards-Key': env.CARDS_KEY, 'X-Cards-User': user };
+  if (!env.OH) return { status: 503, data: { error: 'Trading Cards aren’t switched on here yet.' } };
+  const h = { 'Content-Type': 'application/json', 'X-Cards-Key': env.CARDS_KEY || '', 'X-Cards-User': user };   // (the key if set; else the binding itself vouches, see src/cards.js)
   const r = await env.OH.fetch('https://olympushunt.com' + path, { method: init.method || 'GET', headers: h, body: init.body });
   let data = null; try { data = await r.json(); } catch (e) {}
   return { status: r.status, data: data || { error: 'The card bank had a problem. Try again in a minute.' } };
@@ -861,7 +861,7 @@ async function cardsPass(req, env, user, path) {
   return json(r.data, r.status);
 }
 async function cardsSync(env, user, saveText, nw) {
-  if (!env.OH || !env.CARDS_KEY) return undefined;
+  if (!env.OH) return undefined;
   try {
     const summary = await bcSummary(env, saveText, nw); if (!summary) return undefined;
     const r = await cardsCall(env, user, '/api/cards/bcsync', { method: 'POST', body: JSON.stringify({ summary }) });

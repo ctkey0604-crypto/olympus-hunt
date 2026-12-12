@@ -127,17 +127,13 @@ async function tapThrough(page, f, x, y, touch) {
   await shot(page, 'c1-library');
   await page.context().close();
 
-  console.log('Phone held upright (390x844)');                      // v0.52: the game turns over by itself (public/turned.html)
-  {
-    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
-    const pg = await ctx.newPage(); pg.on('pageerror', e => errors.push(String(e)));
-    await pg.goto(BASE + '/?nosplash'); await wait(3500);
-    const fr = pg.frames().find(x => /inframe=1/.test(x.url()));
-    ok(/\/turned/.test(pg.url()) && !!fr && await fr.evaluate(() => innerWidth > innerHeight && getComputedStyle(document.getElementById('rotate')).display === 'none' && !!document.querySelector('[data-act=cards]')),
-      'it opens turned over: the game sees a sideways screen, with Trading Cards on its menu');
-    await shot(pg, 'u1-turned');
-    await ctx.close();
-  }
+  console.log('Phone held upright (390x844)');                      // v0.52: Brick & Coin plays upright too
+  page = await boot(browser, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, acct);
+  ok(/\/(\?|$)/.test(page.url()) && await page.evaluate(() => getComputedStyle(document.getElementById('rotate')).display === 'none' && document.documentElement.scrollWidth <= innerWidth),
+    'it plays upright: no rotate screen, nothing sticks out');
+  await page.click('[data-act=cards]'); f = await cardsFrame(page);
+  ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'Trading Cards open and fit upright');
+  await shot(page, 'u1-upright'); await page.context().close();
   for (const [label, vp, key] of [['Phone held sideways (844x390)', { width: 844, height: 390 }, 'l']]) {
     console.log(label);
     page = await boot(browser, { viewport: vp, deviceScaleFactor: 2, hasTouch: true, isMobile: true }, acct);

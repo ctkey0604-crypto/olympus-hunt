@@ -30,9 +30,7 @@ DESC = ('Build a business empire in a pixel-art town. Turn wood, wheat and ore i
         'play a live stock market shared with every player, and become the richest tycoon in Millbrook.')
 # v0.52: on the site, a phone held upright plays the game turned over: public/turned.html shows it in a frame rotated 90
 # degrees, where it sees a landscape screen (its layout and touch work as on a phone held sideways).
-TURN = ("<script>(function(){try{var q=new URLSearchParams(location.search);if(window.top===window&&!q.has('inframe')&&/^https?:$/.test(location.protocol)"
-        "&&matchMedia('(max-width:900px) and (orientation:portrait) and (pointer:coarse)').matches){document.documentElement.style.display='none';"
-        "location.replace('/turned.html'+location.search+location.hash);}}catch(e){}})();</script>\n")
+TURN = ''   # (v0.52 sent upright phones to public/turned.html for a while; they play upright now)
 HEAD = ('<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
         '<meta name="mobile-web-app-capable" content="yes">\n'

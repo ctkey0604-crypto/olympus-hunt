@@ -341,7 +341,11 @@ async function bountyStep(env, user, game, now, prog, x, done) {
    (see the Brick & Coin section above) and pays what it owes; every other route works as it does for Olympus Hunt. */
 function sameText(a, b) { if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; }
 export async function cardsForwarded(req, env, url) {
-  if (!env.CARDS_KEY || env.CARDS_KEY.length < 16 || !sameText(req.headers.get('X-Cards-Key') || '', env.CARDS_KEY)) return json({ error: 'Not allowed.' }, 403);
+  // The key, if it's set here. Without it, a call over a service binding is trusted: such a call has no cf object, while
+  // every request from the internet does (Cloudflare adds it at the edge), and only Connor's own Workers can bind to this one.
+  const keyOk = !!env.CARDS_KEY && env.CARDS_KEY.length >= 16 && sameText(req.headers.get('X-Cards-Key') || '', env.CARDS_KEY);
+  if (!keyOk && !(!env.CARDS_KEY && !req.cf)) return json({ error: 'Not allowed.' }, 403);
+  if (url.pathname === '/api/cards/ping') return json({ ok: true });       // Brick & Coin's health check: can it reach the bank?
   const name = String(req.headers.get('X-Cards-User') || '').toLowerCase();
   if (!/^[a-z0-9_]{3,20}$/.test(name) || !(await env.DB.prepare('SELECT 1 FROM users WHERE name = ?').bind(name).first())) return json({ error: 'No such account.' }, 404);
   if (url.pathname === '/api/cards/bcsync' && req.method === 'POST') {

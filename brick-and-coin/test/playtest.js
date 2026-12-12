@@ -633,7 +633,7 @@ let URL;
 
   console.log('Phone upright 390x844');
   ({ ctx, page } = await open(browser, 'portrait', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
-  check(await page.isVisible('#rotate'), 'asks you to turn the phone sideways');
+  check(!(await page.isVisible('#rotate')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'plays upright (v0.52): no rotate screen, nothing sticks out');
   await ctx.close();
 
   console.log('Short laptop window 880x456');
