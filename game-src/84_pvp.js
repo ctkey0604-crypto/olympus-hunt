@@ -186,7 +186,7 @@ function pvpFinish(quit = false) {
   $('resUnlock').innerHTML = ''; $('resLoot').innerHTML = `<div class="muted">Fights pay nothing. They’re for the glory.</div>`; $('resNote').textContent = '';
   $('resLootHead').hidden = true; $('btnResContinue').textContent = 'Back to the Coliseum';      // nothing was carried home, and that's where the button goes
   $('btnResAgain').hidden = true; resNextButton(null); G.lastQuest = null; G.arenaBack = true;
-  G.mode = 'results'; q = null; show('scrResults');
+  G.mode = 'results'; q = null; resCoinsReset(); show('scrResults');
   setTimeout(() => { if (G.mode === 'results') $('btnResContinue').focus({ preventScroll: true }); }, 900);
 }
 /* ---- Agon's panel ---- */

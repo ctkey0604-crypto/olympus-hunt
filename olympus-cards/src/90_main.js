@@ -38,7 +38,6 @@ function layout() {
   const root = document.documentElement.style; root.setProperty('--cw', cw + 'px'); root.setProperty('--pw', pw + 'px');
   $('acts').style.top = L.actsY + 'px';
   $('skip').style.top = topH + 'px';
-  $('bOpen').style.top = Math.min(L.packHintY + 30, H - 56 - safeB) + 'px';
 }
 // put everything where the new layout says, at once (after a resize or a turn of the phone)
 function relayout() {
@@ -83,6 +82,7 @@ function setHint() {
   const beside = L.side && G.mode === 'reveal';
   h.style.left = beside ? L.capX + 'px' : ''; h.style.textAlign = beside ? 'left' : '';
   h.innerHTML = t; h.style.top = y + 'px'; h.style.opacity = t ? '1' : '0';
+  if (G.mode === 'pack') $('bOpen').style.top = Math.min(y + (t ? h.offsetHeight : 0) + 12, L.H - 56 - ($('sbp').offsetHeight || 0)) + 'px';
 }
 function hintPulse() { $('hint').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', color: '#f0e4cc' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
 function bumpProg(n = ownedCount()) {

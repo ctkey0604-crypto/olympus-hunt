@@ -1,60 +1,51 @@
-# Olympus Hunt Cards: the pack-opening prototype (v0.3)
+# Inspirapixel Trading Cards: how it's built (v0.4)
 
-**What comes next is in `PLAN.md`:** Trading Cards in both games, coins, gems, achievements, the shop and new sets.
+**The plan is `PLAN.md`** (coins, gems, achievements, the shop, new sets, and the order of work). This file says where
+things are now.
 
-A feel test for a card-collecting game set in Olympus Hunt's world. It covers opening packs and a library. There is
-no economy, no trading and no server yet. The question it answers: is opening one pack fun on its own?
+## What exists
 
-## Play it
-
-`public/index.html` is the whole game. Open it in a browser. Add `#mythic` or `#epic` to the address to make every
-pack's last card that rarity, to see the big reveals without waiting for the odds.
-
-- **Open:** click or tap the pack, press Open pack or Space, or drag across it to tear it yourself. The tear only goes
-  forward, the crinkle gets brighter the faster you drag, and light leaks out in the colour of the best card inside: silver-blue for Rare,
-  gold for Epic, white for Mythic.
-- **Turn:** tap, click, swipe or press Space. Commons come first and the best card is always last. Rare and better
-  give a warning before they turn: the card trembles, glows and hums. Epic and Mythic also dim the room, and a
-  Mythic freezes time for a moment when it lands.
-- **Library** (L): all 25 cards by number, with shadows for the ones you haven't found. Tap a card to tilt it in the
-  light. The pull rates are at the bottom. The library is saved in this browser only.
-- **Cards** (v0.3): every creature is drawn at the same scale (`SPR_K` = 2 in `src/20_cards.js`), as in the game, so a
-  Crab is small and a Cyclops fills the window. Mythics are full art at their own step (`FULL_K` = 3): the figure
-  stands on the words' panel (`FULL`), so no words sit on the art. Only the foil and the glare move over a card.
-- M mutes the sound. Esc closes the library or a close-up.
+- **Olympus Hunt 1.2** (step 2 of the plan): a Trading Cards button and banner on the title screen open the Trading
+  Cards page over the game. Tabs: Packs, Library, Achievements. Coins come from achievements and bounties, paid by the
+  server when a save syncs; a pack costs 100. The banner took the Brick & Coin banner's place on olympushunt.com (other
+  builds, like itch.io, keep the Brick & Coin banner, since they have no card server).
+- **The standalone test page** (`public/index.html`): the same page with a pretend bank in the browser and 100,000 test
+  coins. Add `#mythic` or `#epic` to the address to see the big reveals. Also published privately as a Claude artifact.
 
 ## Where things live
 
 | File | What's in it |
 |---|---|
-| `src/00_style.html` | The CSS: Olympus Hunt's colours and fonts, card faces, foil and glare layers, library. |
-| `src/01_body.html` | The page: the room, the stage, the top bar, the library, the close-up. |
-| `src/10_data.js` | **The cards, rarities and pull rates** (`CARDS`, `RAR`, `SLOTS`, `FOIL`), `rollPack`, the save. |
-| `src/20_cards.js` | Drawing: scenes behind the art (`SCENES`), card fronts, the back, empty library slots, the pack and its tear, the room. |
-| `src/30_audio.js` | All the sound effects, synthesized (`SFX`). |
-| `src/40_motion.js` | Springs (`Body`), particles, screen shake, hit-stop, the main loop. `LITE` (Chromebooks, low-power machines) halves the particles and repaints the foil less. |
-| `src/50_pack.js` | Tearing the pack. |
-| `src/60_reveal.js` | The cards coming out, the build-up before a good card turns, the tray, the summary. |
-| `src/70_library.js` | The library and the close-up. |
-| `src/90_main.js` | State, layout for each screen size, input, start-up. `window.__cards` is a test hook: keep it. |
-| `build.py` | Joins `src/` into `public/index.html`. **The sprites are Olympus Hunt's**: it copies the sprite code out of `game-src/20_art.js` and `25_titan_art.js`, so changing a sprite there changes its card. |
-| `test/check.js` | Plays it in a headless browser on a desktop, a Chromebook, an upright phone and a sideways phone, and loads an old save. `test/out/sheet.png` shows every card. Screenshots go in `test/out/`. |
+| `shared/cards_data.js` | **The cards, rarities, odds and price** (`SETS`, `RAR`, `SLOTS`, `FOIL`, `PACK_PRICE`, `PITY`), `rollPack`. The one source: the page, the server and later Brick & Coin all use it. |
+| `src/00_style.html`, `src/01_body.html` | The page: the room, the stage, the top bar (Back, tabs, coins), the Library and Achievements sheets, the close-up. |
+| `src/10_data.js` | **The bank**: `ServerBank` (the game's server, `/api/cards/*`, with the game's own sign-in) or `LocalBank` (the test page). `TC_CFG`, written by build.py, says which game. |
+| `src/20_cards.js` | Drawing: scenes (`SCENES`), card fronts (one creature scale: `SPR_K`, `big` cards one step more, Mythics `FULL_K`), the back, empty slots, the pack and its tear, the room. |
+| `src/30_audio.js`, `src/40_motion.js` | Sound (`SFX`); springs, particles, the main loop. `LITE` (Chromebooks) halves the particles and repaints the foil less. |
+| `src/50_pack.js` | Tearing the pack. A press buys it first (`G.buy`: the server rolls it), then it tears. |
+| `src/60_reveal.js`, `src/70_library.js`, `src/75_ach.js` | The reveal and summary; the Library and close-up; Achievements (bounties with a daily swap, story, mastery). |
+| `src/90_main.js` | State, layout, tabs, input, start-up, messages to the game (`postMessage`: `close`, `coins`). `window.__cards` is a test hook: keep it. |
+| `build.py` | Writes `public/index.html` (test page), `../public/cards.html` (Olympus Hunt, served as `/cards`) and `../src/cards_data.js` (for the server). Copies Olympus Hunt's sprite code out of `game-src/`. |
+| `../src/cards.js` | **The bank** on Olympus Hunt's Worker: tables `card_*`, routes, achievements (`OH_ACH`), bounties (`OH_BOUNTY`, `OH_WEEKLY`), payouts with a ledger. `src/index.js` only imports it, adds its tables, routes `/api/cards/*`, and calls `cardsOnSave` from the saves PUT. |
+| `../game-src/94_cards.js` | In the game: the button, banner, the frame the page opens in, coin toasts (held during a hunt, shown on the results screen). `Store.push` (30_core.js) passes `res.awards` to it. |
+| `test/check.js` | The test page in a headless browser: desktop, Chromebook, phone upright and sideways, an old v0.2 library. |
+| `test/server_check.js` | The bank against `wrangler dev`: welcome gift, packs, rate limit, achievements once, bounties capped and plausible, swap once a day, bad-luck protection. |
+| `test/game_check.js` | Olympus Hunt with Trading Cards against `wrangler dev`: title button and banner, the page over the game, a pack, coin toasts, a new game, short window, Chromebook, phones. |
 
 ```bash
-python3 olympus-cards/build.py
-node olympus-cards/test/check.js      # exits 1 on any failure
+python3 olympus-cards/build.py                       # (on Connor's PC: py)
+python3 game-src/build.py <outdir>                   # then copy <outdir>/site.html to public/index.html
+node olympus-cards/test/check.js
+# a local server: a wrangler config outside the repo like wrangler.jsonc, with absolute paths and any D1 id
+npx wrangler dev -c <config> --persist-to <fresh dir> --port 8788
+node olympus-cards/test/server_check.js http://127.0.0.1:8788 <config> <persist dir>
+node olympus-cards/test/game_check.js http://127.0.0.1:8788
 ```
 
-## What it would take to become the real game
+## Rules that keep it fair (see PLAN.md section 4)
 
-1. **The server opens the packs.** In this prototype the browser decides what's in a pack. That's fine for a feel
-   test, but anyone could edit in a Zeus. The real game's Worker should roll every pack, keep each card as a row in
-   D1 (with an owner and a serial number), and have the page only animate what it's told. Log in with Olympus Hunt
-   accounts, the way Brick & Coin does.
-2. **Coins and a reason to use cards:** a daily free pack, packs bought with coins, and a weekly Hunt against an Olympus
-   Hunt boss with your 5 best cards. Each boss's weakness makes certain cards worth more that week.
-3. **Trading:** listings and buy offers per card, direct trades, and a price chart per card. Trades go through one
-   Durable Object so two people can't buy the same card at once. A market fee and turning duplicates into scrap are
-   what keep prices from collapsing.
-4. **No real money for packs.** Selling random packs of tradeable cards for real money counts as gambling in some
-   countries.
+- The server decides everything: it rolls packs (`crypto.getRandomValues`), and pays achievements and bounties only from
+  saves it has checked (`checkSave`). The page never says "give me coins".
+- An achievement pays once per account (one row per account, game and id). A bounty's payment is a row too, keyed by the
+  day or week. A hunt counts toward a bounty only with 60 seconds of new play time behind it.
+- Daily bounties reset at midnight UTC, weeks on Monday.
+- New tables only; no existing table changes. Old saves load as before (no new save fields yet).

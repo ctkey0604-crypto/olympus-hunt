@@ -2,6 +2,16 @@
 // Recent updates, newest first, shown from the title screen and from Options. To add an update, put a new entry at the
 // top: a version, a date, and short lines under new / changed / fixed (leave out any that are empty).
 const NEWS = [
+  { v: '1.2', date: 'December 2026', title: 'Trading Cards',
+    new: [
+      'Trading Cards, on the title screen: open packs of five pixel-art cards and collect all 60 monsters and gods of Series I · Olympus. Rarer cards glow before they turn over, and the best is always last.',
+      'Packs cost 100 coins. You earn coins by playing: beating gods and Titans, reaching new ranks, the North and the Endless Hunt, plus three bounties a day and one a week. Your first visit brings 300 coins to start.',
+      'Coins pop up as you earn them. During a hunt they wait for the results screen.',
+      'Your Library keeps every card you’ve found, with the odds for each pack. Cards and coins belong to your Inspirapixel account, so log in to earn them.',
+    ],
+    changed: [
+      'The banner on the title screen is for Trading Cards now.',
+    ] },
   { v: '1.1.3', date: 'November 2026', title: 'Halvard’s hall',
     new: [
       'Halvard the Brewer keeps the Mead Hall. Talk to him at the counter to order, or sit at a table as before.',

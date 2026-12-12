@@ -295,7 +295,8 @@ play.
 ## 9. Order of work, each step ending with Connor's OK
 
 1. **Card polish** (section 3).
-2. **Olympus Hunt release:**
+2. **Olympus Hunt release** (built 12 Dec 2026 on branch `cards/trading-cards`, version 1.2; the 300-coin welcome gift
+   came forward from step 4, since a new player has nothing to open without it):
    - the bank tables and routes
    - Olympus Hunt achievements, bounties and toasts
    - the Trading Cards menu with Packs, Library and Achievements

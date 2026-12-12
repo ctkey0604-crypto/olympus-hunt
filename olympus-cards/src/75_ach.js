@@ -8,9 +8,9 @@ function fmtIn(ms) {
   return d ? `${d} day${d > 1 ? 's' : ''}${h ? ` ${h}h` : ''}` : h ? `${h}h ${m % 60}m` : `${m} min`;
 }
 function achRow(a, swap) {
-  const pct = Math.min(100, a.p / a.t * 100), num = a.t > 1 ? `${Math.min(a.p, a.t)}/${a.t}` : a.done ? 'done' : '';
+  const pct = Math.min(100, a.p / a.t * 100), num = a.t > 1 ? `${Math.min(a.p, a.t)}/${a.t}` : '';
   return `<div class="arow${a.done ? ' done' : ''}${swap ? ' has-swap' : ''}"><span class="an">${esc(a.text || a.name)}</span>`
-    + `<span class="ab" aria-hidden="true"><i style="width:${a.done ? 100 : pct}%"></i></span><span class="ap">${num}</span>`
+    + (a.t > 1 ? `<span class="ab" aria-hidden="true"><i style="width:${a.done ? 100 : pct}%"></i></span>` : '<span></span>') + `<span class="ap">${num}</span>`
     + `<span class="ac">+${a.coins.toLocaleString('en-US')}${coinSvg()}</span>`
     + (swap ? `<button class="btn swap" type="button" data-swap="${a.i}">Swap</button>` : `<span class="ad" aria-label="${a.done ? 'Done' : 'Not done yet'}">${a.done ? '✓' : ''}</span>`) + '</div>';
 }

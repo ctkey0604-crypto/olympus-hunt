@@ -318,6 +318,7 @@ const Store = {
       }
       delete this.replace[n];
       this.base[n] = { money: data.money || 0, play: data.playtime || 0, created: data.createdAt };
+      if (res && Array.isArray(res.awards) && res.awards.length) cardsAwards(res.awards);   // Trading Cards coins this save earned (94_cards.js)
       return true;
     }).catch(e => {
       if (e && e.conflict) { this.stale(n); return false; }             // another device saved since: this tab is behind

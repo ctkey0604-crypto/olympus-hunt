@@ -418,6 +418,33 @@ textarea:focus{outline:2px solid var(--gold)}
 @media (hover:hover) and (prefers-reduced-motion:no-preference){.vote-banner.ad-brick:hover .ad-coin{animation:adCoin .4s steps(2) infinite alternate}}
 @keyframes adCoin{to{transform:translateY(-3px)}}
 @media (max-height:600px){.ad-coin{width:28px;height:28px}.ad-brick small{font-size:.72rem}.ad-brick .ad-text{gap:3px}}
+/* Trading Cards (94_cards.js): the title button's dot, the banner that stands in for Brick & Coin's on this site, the
+   frame the Trading Cards page opens in, coin toasts, and the coins a hunt earned on the results screen */
+#btnCards{position:relative}
+.tc-dot{position:absolute;right:-5px;top:-5px;width:10px;height:10px;background:#d9493b;box-shadow:0 0 0 2px #000}
+.vote-banner.ad-cards{display:flex;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;text-decoration:none;text-align:left}
+.vote-banner.ad-cards[hidden],.vote-banner.ad-brick[hidden]{display:none}
+.ad-pack{flex:none;width:24px;height:36px}
+.ad-cards .ad-text{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.ad-cards small{font-family:var(--font-ui);font-size:.8rem;line-height:1.15;letter-spacing:.02em;color:#f0e4cc}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.vote-banner.ad-cards:hover .ad-pack{animation:adCoin .4s steps(2) infinite alternate}}
+@media (max-height:600px){.ad-pack{width:19px;height:28px}.ad-cards small{font-size:.72rem}.ad-cards .ad-text{gap:3px}}
+#cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#cardsLayer[hidden]{display:none}
+#cardsLayer iframe{display:block;width:100%;height:100%;border:0}
+#coinToast{position:fixed;right:max(14px,env(safe-area-inset-right,0px));top:max(14px,env(safe-area-inset-top,0px));z-index:60;display:flex;align-items:center;gap:8px;max-width:min(420px,calc(100% - 28px));
+  border:0;padding:10px 14px;background:#2a1e19;color:#f0e4cc;font:600 1rem var(--font-ui);text-align:left;cursor:pointer;box-shadow:0 0 0 2px #000,0 0 0 4px #ebc152,4px 6px 0 4px #000;
+  transform:translateX(calc(100% + 40px));transition:transform .3s cubic-bezier(.2,1.3,.4,1)}
+#coinToast[hidden]{display:none}
+#coinToast.on{transform:none}
+#coinToast b{color:#ebc152}
+#coinToast svg{width:20px;height:20px;flex:none}
+.res-coins{width:100%;max-width:520px;box-sizing:border-box;padding:10px 14px;background:#1f1a10;box-shadow:inset 0 0 0 2px #5c4410;display:grid;gap:4px}
+.res-coins[hidden]{display:none}
+.res-coins .rc-head{display:flex;justify-content:space-between;align-items:center;font-family:var(--font-display);font-size:1.5rem;color:#ebc152}
+.res-coins .rc-row{display:flex;justify-content:space-between;gap:12px;font-size:.95rem;color:#b9a78b}
+.res-coins .rc-row b{color:#ebc152}
+.res-coins .btn{justify-self:start;margin-top:4px}
 /* the owner's dashboard */
 .owner-wrap{max-width:1100px}
 .ow-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:14px}
@@ -822,11 +849,13 @@ input[type=range]{accent-color:var(--clay)}
       <button class="btn big" id="btnPlay" type="button">Play</button>
       <button class="btn" id="btnOnline" type="button" data-itch="1" hidden>Play online</button>
       <button class="btn ghost" id="btnSaves" type="button">Saves</button>
+      <button class="btn ghost" id="btnCards" type="button" hidden>Trading Cards<i class="tc-dot" id="cardsDot" hidden></i></button>
       <button class="btn ghost" id="btnNews" type="button">What’s new</button>
       <button class="btn ghost" id="btnForum" type="button">Community</button>
       <button class="btn ghost" id="btnOwner" type="button" hidden>Owner dashboard</button>
     </div>
     <p class="title-sub muted" id="titleSub"></p>
+    <a class="vote-banner ad-cards" id="adCards" href="/cards" hidden><svg class="ad-pack" viewBox="0 0 12 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#140d0b" d="M0 0h12v18H0z"/><path fill="#cf6a2f" d="M1 1h10v16H1z"/><path fill="#e8874a" d="M1 1h10v2H1zM1 15h10v2H1z"/><path fill="#86391a" d="M2 4h2v1H2zM5 4h2v1H5zM8 4h2v1H8z"/><path fill="#ebc152" d="M4 6h4v1H4zM3 7h6v5H3zM4 12h4v1H4z"/><path fill="#1a1210" d="M4 7h4v5H4z"/><path fill="#fff6d8" d="M6 8h1v1H6zM5 9h2v1H5zM5 10h1v1H5z"/></svg><div class="ad-text"><span>Trading Cards</span><small>Collect all 60 cards of Olympus</small></div></a>
     <a class="vote-banner ad-brick" id="adBrick" href="https://brickncoin.com" target="_blank" rel="noopener"><svg class="ad-coin" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#140d0b" d="M7 1h4v1h-4zM5 2h2v1h-2zM11 2h2v1h-2zM4 3h1v1h-1zM13 3h1v1h-1zM3 4h1v1h-1zM14 4h1v1h-1zM2 5h1v1h-1zM15 5h1v1h-1zM2 6h1v1h-1zM15 6h1v1h-1zM1 7h1v1h-1zM16 7h1v1h-1zM1 8h1v1h-1zM16 8h1v1h-1zM1 9h1v1h-1zM16 9h1v1h-1zM1 10h1v1h-1zM16 10h1v1h-1zM2 11h1v1h-1zM15 11h1v1h-1zM2 12h1v1h-1zM15 12h1v1h-1zM3 13h1v1h-1zM14 13h1v1h-1zM4 14h1v1h-1zM13 14h1v1h-1zM5 15h2v1h-2zM11 15h2v1h-2zM7 16h4v1h-4z"/><path fill="#ffd463" d="M7 2h4v1h-4zM5 3h8v1h-8zM4 4h2v1h-2zM12 4h1v1h-1zM3 5h2v1h-2zM8 5h1v1h-1zM3 6h1v1h-1zM8 6h1v1h-1zM2 7h2v1h-2zM8 7h1v1h-1zM2 8h2v1h-2zM8 8h1v1h-1zM2 9h2v1h-2zM8 9h1v1h-1zM2 10h2v1h-2zM8 10h1v1h-1zM3 11h1v1h-1zM8 11h1v1h-1zM3 12h2v1h-2zM8 12h1v1h-1z"/><path fill="#ebc152" d="M6 4h6v1h-6zM5 5h3v1h-3zM10 5h3v1h-3zM4 6h4v1h-4zM10 6h4v1h-4zM4 7h4v1h-4zM10 7h4v1h-4zM4 8h4v1h-4zM10 8h4v1h-4zM4 9h4v1h-4zM10 9h4v1h-4zM4 10h4v1h-4zM10 10h4v1h-4zM4 11h4v1h-4zM10 11h4v1h-4zM5 12h3v1h-3zM10 12h3v1h-3zM6 13h6v1h-6z"/><path fill="#b8913a" d="M13 4h1v1h-1zM9 5h1v1h-1zM13 5h2v1h-2zM9 6h1v1h-1zM14 6h1v1h-1zM9 7h1v1h-1zM14 7h2v1h-2zM9 8h1v1h-1zM14 8h2v1h-2zM9 9h1v1h-1zM14 9h2v1h-2zM9 10h1v1h-1zM14 10h2v1h-2zM9 11h1v1h-1zM14 11h1v1h-1zM9 12h1v1h-1zM13 12h2v1h-2zM4 13h2v1h-2zM12 13h2v1h-2zM5 14h8v1h-8zM7 15h4v1h-4z"/></svg><div class="ad-text"><span>New game: Brick &amp; Coin</span><small>A pixel business tycoon · free at brickncoin.com</small></div></a>
     <div class="app-row" id="appRow" hidden><button class="btn ghost small" id="btnInstall" type="button">Install the app</button></div>
     <p class="app-hint" id="iosHint" hidden>Play it like an app, full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>
@@ -834,7 +863,7 @@ input[type=range]{accent-color:var(--clay)}
     <div class="controls" id="titleControls" aria-label="Controls"></div>
     <p class="tip keys-only" id="titleTip"></p>
     <div class="meander" style="width:100%"></div>
-    <p class="build-tag">Version 1.1</p>
+    <p class="build-tag">Version 1.2</p>
   </div>
 </section>
 
@@ -896,6 +925,7 @@ input[type=range]{accent-color:var(--clay)}
     <p class="eyebrow" id="resQuest"></p>
     <h2 class="res-title" id="resTitle">Quest complete</h2>
     <div class="res-stats" id="resStats"></div>
+    <div class="res-coins" id="resCoins" hidden></div>
     <div id="resUnlock" style="display:grid;gap:8px"></div>
     <h3 id="resLootHead">Parts carried home</h3>
     <div class="res-loot" id="resLoot"></div>
@@ -913,6 +943,8 @@ input[type=range]{accent-color:var(--clay)}
 </section>
 
 <div id="toast" hidden></div>
+<button id="coinToast" type="button" hidden></button>
+<div id="cardsLayer" hidden></div>
 <div id="fader" aria-hidden="true"></div>
 
 <script>
@@ -3469,6 +3501,7 @@ const Store = {
       }
       delete this.replace[n];
       this.base[n] = { money: data.money || 0, play: data.playtime || 0, created: data.createdAt };
+      if (res && Array.isArray(res.awards) && res.awards.length) cardsAwards(res.awards);   // Trading Cards coins this save earned (94_cards.js)
       return true;
     }).catch(e => {
       if (e && e.conflict) { this.stale(n); return false; }             // another device saved since: this tab is behind
@@ -9861,7 +9894,7 @@ function pvpFinish(quit = false) {
   $('resUnlock').innerHTML = ''; $('resLoot').innerHTML = `<div class="muted">Fights pay nothing. They’re for the glory.</div>`; $('resNote').textContent = '';
   $('resLootHead').hidden = true; $('btnResContinue').textContent = 'Back to the Coliseum';      // nothing was carried home, and that's where the button goes
   $('btnResAgain').hidden = true; resNextButton(null); G.lastQuest = null; G.arenaBack = true;
-  G.mode = 'results'; q = null; show('scrResults');
+  G.mode = 'results'; q = null; resCoinsReset(); show('scrResults');
   setTimeout(() => { if (G.mode === 'results') $('btnResContinue').focus({ preventScroll: true }); }, 900);
 }
 /* ---- Agon's panel ---- */
@@ -12900,6 +12933,104 @@ async function anHit(e) {
     await Store.call('POST', 'hit', body, true);
   } catch (err) {}                                                   // counting never gets in the way of playing
 }
+/* ============================== TRADING CARDS ============================== */
+// The Trading Cards menu is its own page (public/cards.html, served as /cards; built from olympus-cards/), opened over the game in a frame
+// on the same site, so it shares the player's sign-in and the game keeps its place underneath. Only on olympushunt.com
+// (Store.api: the card bank is this site's server); on other builds the Brick & Coin banner stays.
+// Coins come from the server with each save it takes (res.awards in Store.push): a toast with a chime, held during a hunt
+// and shown on the results screen instead, so it never covers a fight.
+const TC = { open: false, frame: null, peek: null, held: [], res: [], toasts: [], toastOn: false, toastT: 0 };
+const TC_COIN = '<svg viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="#140d0b" d="M3 0h3v1H3zM1 1h2v1H1zM6 1h2v1H6zM0 3h1v3H0zM8 3h1v3H8zM1 2h1v1H1zM7 2h1v1H7zM1 6h1v1H1zM7 6h1v1H7zM1 7h2v1H1zM6 7h2v1H6zM3 8h3v1H3z"/><path fill="#ebc152" d="M3 1h3v1H3zM2 2h5v5H2zM1 3h1v3H1zM7 3h1v3H7zM3 7h3v1H3z"/><path fill="#fff2b8" d="M3 2h1v1H3zM2 3h1v2H2z"/><path fill="#8f6c1c" d="M4 3h1v3H4zM6 5h1v1H6zM5 6h1v1H5z"/></svg>';
+const cardsOn = () => !!Store.api;
+
+// The title screen: the button (with a dot when there's something new) and the banner (packs ready, or coins).
+async function cardsTitle() {
+  await Store.ready;
+  const on = cardsOn();
+  $('btnCards').hidden = !on; $('adCards').hidden = !on; $('adBrick').hidden = on;
+  if (!on) return;
+  if (!q && TC.held.length) { const a = TC.held; TC.held = []; coinToasts(a); }
+  TC.peek = null;
+  if (Store.user) try { TC.peek = await Store.call('GET', 'cards/peek'); } catch (e) {}
+  cardsBanner();
+}
+function cardsBanner() {
+  const p = TC.peek, n = p ? Math.floor(p.coins / 100) : 0;
+  $('adCards').querySelector('small').textContent = !Store.user ? 'Collect all 60 cards of Olympus · log in to earn coins'
+    : !p ? 'Collect all 60 cards of Olympus'
+    : p.gift ? `A welcome gift of ${p.gift} coins is waiting for you`
+    : n ? `${n} pack${n > 1 ? 's' : ''} ready to open · ${fmtMoney(p.coins)} coins`
+    : `${fmtMoney(p.coins)} coins · a pack is 100`;
+  $('cardsDot').hidden = !(p && p.dot);
+}
+
+// Open the Trading Cards page over the game. hash: '#achievements' or '#library' to start on that tab.
+function cardsOpen(hash = '') {
+  if (TC.open || !cardsOn()) return;
+  Sound.init(); Sound.play('click');
+  TC.open = true; Music.duck(true);
+  const f = document.createElement('iframe');
+  f.src = `/cards?sound=${Settings.data.sound ? 1 : 0}${hash}`; f.title = 'Trading Cards'; f.allow = 'autoplay';
+  f.addEventListener('load', () => { try { f.contentWindow.focus(); } catch (e) {} });
+  $('cardsLayer').appendChild(f); $('cardsLayer').hidden = false; TC.frame = f;
+}
+function cardsClose() {
+  if (!TC.open) return;
+  TC.open = false; Music.duck(!!G.paused);
+  $('cardsLayer').hidden = true; if (TC.frame) TC.frame.remove(); TC.frame = null;
+  if (!$('scrTitle').hidden) { cardsTitle(); $('btnCards').focus({ preventScroll: true }); }
+}
+// The page says when it's done, and how many coins there are now (it's on this site: anything else is ignored).
+addEventListener('message', ev => {
+  if (ev.origin !== location.origin || !TC.frame || ev.source !== TC.frame.contentWindow) return;
+  const d = ev.data || {};
+  if (d.tc === 'close') cardsClose();
+  else if (d.tc === 'coins' && typeof d.coins === 'number') { TC.peek = Object.assign(TC.peek || {}, { coins: d.coins, gift: 0 }); cardsBanner(); }
+});
+$('btnCards').onclick = () => cardsOpen();
+$('adCards').onclick = ev => { ev.preventDefault(); cardsOpen(); };
+
+/* ---- coins from the server ---- */
+// Called by Store.push with what a save just paid: [{coins, why}].
+function cardsAwards(list) {
+  const a = (Array.isArray(list) ? list : []).filter(x => x && x.coins > 0 && typeof x.why === 'string'); if (!a.length) return;
+  if (TC.peek) { TC.peek.coins = (TC.peek.coins || 0) + a.reduce((n, x) => n + x.coins, 0); TC.peek.dot = true; cardsBanner(); }
+  if (q) { TC.held.push(...a); return; }                       // mid-hunt: they wait for the results
+  if (G.mode === 'results') { resCoins(a); return; }
+  coinToasts(a);
+}
+// The results screen: "Coins earned", with any that came in during the hunt. finishQuest calls this as it shows it.
+function resCoinsReset() {
+  TC.res = []; $('resCoins').hidden = true; $('resCoins').innerHTML = '';
+  if (TC.held.length) { const a = TC.held; TC.held = []; resCoins(a); }
+}
+function resCoins(a) {
+  TC.res = TC.res.concat(a);
+  const total = TC.res.reduce((n, x) => n + x.coins, 0), box = $('resCoins');
+  box.innerHTML = `<div class="rc-head"><span>Coins earned</span><b>+${fmtMoney(total)}</b></div>`
+    + TC.res.map(x => `<div class="rc-row"><span>${esc(x.why)}</span><b>+${fmtMoney(x.coins)}</b></div>`).join('')
+    + `<button class="btn ghost small" type="button" data-cards="#achievements">See them in Trading Cards</button>`;
+  box.hidden = false; Sound.play('coin');
+}
+// Anywhere else (the village, the title): one toast at a time. Tapping one opens Achievements.
+function coinToasts(a) { TC.toasts.push(...a); if (!TC.toastOn) coinToastNext(); }
+function coinToastNext() {
+  const t = $('coinToast');
+  if (q) { TC.held.push(...TC.toasts); TC.toasts = []; }             // a hunt began: the rest wait for its results
+  const x = TC.toasts.shift(); TC.cur = x || null;
+  if (!x) { TC.toastOn = false; t.classList.remove('on'); setTimeout(() => { if (!TC.toastOn) t.hidden = true; }, 350); return; }
+  TC.toastOn = true;
+  t.innerHTML = `${TC_COIN}<span><b>+${fmtMoney(x.coins)} coins</b> · ${esc(x.why)}</span>`;
+  t.hidden = false; void t.offsetWidth; t.classList.add('on'); Sound.play('coin');
+  clearTimeout(TC.toastT); TC.toastT = setTimeout(() => { t.classList.remove('on'); setTimeout(coinToastNext, 380); }, 3200);
+}
+setInterval(() => {                                               // a hunt starting under a toast takes it off the screen
+  if (!q || !TC.toastOn) return;
+  clearTimeout(TC.toastT); if (TC.cur) TC.held.push(TC.cur); TC.held.push(...TC.toasts); TC.toasts = []; TC.cur = null;
+  TC.toastOn = false; $('coinToast').classList.remove('on'); $('coinToast').hidden = true;
+}, 250);
+$('coinToast').onclick = () => { clearTimeout(TC.toastT); TC.toasts = []; TC.toastOn = false; $('coinToast').classList.remove('on'); $('coinToast').hidden = true; cardsOpen('#achievements'); };
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-cards]'); if (b) cardsOpen(b.dataset.cards); });
 /* ============================== THE COMMUNITY BOARD ============================== */
 // Two sides, picked with the switch at the top: Discussion (below) and Community voting (the ideas, in 94_vote.js).
 // Discussion is one general board: start a post, reply to one, or take your own down. Anyone can read; signing in
@@ -13045,6 +13176,16 @@ document.addEventListener('click', ev => { if (ev.target.closest('[data-itch]'))
 // Recent updates, newest first, shown from the title screen and from Options. To add an update, put a new entry at the
 // top: a version, a date, and short lines under new / changed / fixed (leave out any that are empty).
 const NEWS = [
+  { v: '1.2', date: 'December 2026', title: 'Trading Cards',
+    new: [
+      'Trading Cards, on the title screen: open packs of five pixel-art cards and collect all 60 monsters and gods of Series I · Olympus. Rarer cards glow before they turn over, and the best is always last.',
+      'Packs cost 100 coins. You earn coins by playing: beating gods and Titans, reaching new ranks, the North and the Endless Hunt, plus three bounties a day and one a week. Your first visit brings 300 coins to start.',
+      'Coins pop up as you earn them. During a hunt they wait for the results screen.',
+      'Your Library keeps every card you’ve found, with the odds for each pack. Cards and coins belong to your Inspirapixel account, so log in to earn them.',
+    ],
+    changed: [
+      'The banner on the title screen is for Trading Cards now.',
+    ] },
   { v: '1.1.3', date: 'November 2026', title: 'Halvard’s hall',
     new: [
       'Halvard the Brewer keeps the Mead Hall. Talk to him at the counter to order, or sit at a table as before.',
@@ -13231,6 +13372,7 @@ function renderOwner() {
   const list = all.filter(p => !find || p.name.toLowerCase().includes(find) || p.where.toLowerCase().includes(find)).sort((a, b) => { const x = KEYS[ownerSort](a), y = KEYS[ownerSort](b); return x < y ? -1 : x > y ? 1 : 0; }).slice(0, 200);
   const th = (k, name) => `<th><button type="button" data-owsort="${k}" class="${ownerSort === k ? 'on' : ''}">${name}</button></th>`;
   box.innerHTML = `<div class="ow-cards">${card('Accounts', all.length)}${card('Played today', seen(1))}${card('This week', seen(7))}${card('This month', seen(30))}${card('Beat Typhon', done)}${card('Average play', saved.length ? fmtHours(played / saved.length) : '0m')}</div>
+    ${ownerData.cards ? `<div class="ow-cards">${card('Trading Cards players', ownerData.cards.players)}${card('Packs opened', fmtMoney(ownerData.cards.packs))}${card('Coins handed out', fmtMoney(ownerData.cards.issued))}${card('Coins not spent', fmtMoney(ownerData.cards.held))}</div>` : ''}
     ${ownerActivityHTML(ownerData.activity || [])}
     <div class="ow-split"><div class="opt"><h3>Where they are</h3>${bars(ranks, all.length)}</div>
     <div class="opt"><h3>Where quiet players stopped</h3>${stops.length ? bars(stops, stops[0][1]) : '<p class="muted">Nobody has gone quiet for a week yet.</p>'}</div>
@@ -13646,6 +13788,7 @@ async function updateTitleSub() {
   $('btnOwner').hidden = !isOwner();
   $('inviteNote').hidden = !G.invite;
   if (G.invite) $('inviteNote').textContent = Store.api && !Store.user ? `You’ve been invited to a hunt! Press Play to sign in and join room ${G.invite}.` : `You’ve been invited to a hunt! Press Play to join room ${G.invite}.`;
+  cardsTitle();                                                    // Trading Cards: the button, its dot and the banner (94_cards.js)
 }
 // An invite link: olympushunt.com/?join=ABCDE. It stays in the address until you're in the room, so a reload doesn't lose it.
 function inviteFrom(search) { const c = String(new URLSearchParams(search).get('join') || '').trim().toUpperCase(); return /^[A-Z]{5}$/.test(c) ? c : null; }
@@ -14383,6 +14526,7 @@ function finishQuest(win) {
   const next = win && !run && !wasNet && !netOn() ? nextQuest(s, d.id) : null;           // on your own, a win offers the next hunt (a room picks its own)
   resNextButton(next);
   G.mode = 'results'; q = null;
+  resCoinsReset();                                                 // Trading Cards coins from this hunt land here (94_cards.js)
   show('scrResults');
   setTimeout(() => { if (G.mode === 'results') $('btnResContinue').focus({ preventScroll: true }); }, 900);   // don't scroll the title off a short phone screen
 }

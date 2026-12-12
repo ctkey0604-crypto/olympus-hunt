@@ -40,6 +40,7 @@ function renderOwner() {
   const list = all.filter(p => !find || p.name.toLowerCase().includes(find) || p.where.toLowerCase().includes(find)).sort((a, b) => { const x = KEYS[ownerSort](a), y = KEYS[ownerSort](b); return x < y ? -1 : x > y ? 1 : 0; }).slice(0, 200);
   const th = (k, name) => `<th><button type="button" data-owsort="${k}" class="${ownerSort === k ? 'on' : ''}">${name}</button></th>`;
   box.innerHTML = `<div class="ow-cards">${card('Accounts', all.length)}${card('Played today', seen(1))}${card('This week', seen(7))}${card('This month', seen(30))}${card('Beat Typhon', done)}${card('Average play', saved.length ? fmtHours(played / saved.length) : '0m')}</div>
+    ${ownerData.cards ? `<div class="ow-cards">${card('Trading Cards players', ownerData.cards.players)}${card('Packs opened', fmtMoney(ownerData.cards.packs))}${card('Coins handed out', fmtMoney(ownerData.cards.issued))}${card('Coins not spent', fmtMoney(ownerData.cards.held))}</div>` : ''}
     ${ownerActivityHTML(ownerData.activity || [])}
     <div class="ow-split"><div class="opt"><h3>Where they are</h3>${bars(ranks, all.length)}</div>
     <div class="opt"><h3>Where quiet players stopped</h3>${stops.length ? bars(stops, stops[0][1]) : '<p class="muted">Nobody has gone quiet for a week yet.</p>'}</div>

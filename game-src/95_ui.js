@@ -52,6 +52,7 @@ async function updateTitleSub() {
   $('btnOwner').hidden = !isOwner();
   $('inviteNote').hidden = !G.invite;
   if (G.invite) $('inviteNote').textContent = Store.api && !Store.user ? `You’ve been invited to a hunt! Press Play to sign in and join room ${G.invite}.` : `You’ve been invited to a hunt! Press Play to join room ${G.invite}.`;
+  cardsTitle();                                                    // Trading Cards: the button, its dot and the banner (94_cards.js)
 }
 // An invite link: olympushunt.com/?join=ABCDE. It stays in the address until you're in the room, so a reload doesn't lose it.
 function inviteFrom(search) { const c = String(new URLSearchParams(search).get('join') || '').trim().toUpperCase(); return /^[A-Z]{5}$/.test(c) ? c : null; }
@@ -789,6 +790,7 @@ function finishQuest(win) {
   const next = win && !run && !wasNet && !netOn() ? nextQuest(s, d.id) : null;           // on your own, a win offers the next hunt (a room picks its own)
   resNextButton(next);
   G.mode = 'results'; q = null;
+  resCoinsReset();                                                 // Trading Cards coins from this hunt land here (94_cards.js)
   show('scrResults');
   setTimeout(() => { if (G.mode === 'results') $('btnResContinue').focus({ preventScroll: true }); }, 900);   // don't scroll the title off a short phone screen
 }
