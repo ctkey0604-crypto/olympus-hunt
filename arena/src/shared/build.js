@@ -25,7 +25,7 @@ export function pieceDamage(m, b, cause, w, amount) {
   const B = m.cfg.build, mat = PIECES[b.kind].mat;
   if (cause === 'melee') return amount * (mat === 'hearth' ? B.vsHearth : w === 'axe' ? B.vsAxe : B.vsMelee);
   if (cause === 'arrow') return amount * B.vsArrow;
-  if (cause === 'strike') return B.vsStrike;
+  if (cause === 'crate') return B.vsCrate;
   if (cause === 'fire') return amount * (mat === 'wood' ? B.fire.wood : mat === 'stone' ? B.fire.stone : B.fire.hearth);
   return amount;
 }

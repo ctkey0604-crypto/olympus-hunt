@@ -7,7 +7,7 @@ import { mapTiles } from './config.js';
 import { lerp } from './util.js';
 import { PIECES } from './data.js';
 
-export const T = { GRASS: 0, MEADOW: 1, DIRT: 2, MARBLE: 3, BUSH: 4, WATER: 5, TREE: 6, ROCK: 7, WALL: 8, FLOOR: 9, FOREST: 10, SAND: 11, RUBBLE: 13 };
+export const T = { GRASS: 0, MEADOW: 1, DIRT: 2, MARBLE: 3, BUSH: 4, WATER: 5, TREE: 6, ROCK: 7, WALL: 8, FLOOR: 9, FOREST: 10, SAND: 11, RUBBLE: 13, STUMP: 12, PEBBLES: 14 };   // STUMP and PEBBLES: what a felled tree and a broken rock leave
 // What each tile does. SOLID: you can't walk through. SHOT: stops arrows. HIDE: hides whoever stands in it.
 export const F = { SOLID: 1, SHOT: 2, HIDE: 4 };
 export const TILE_FLAGS = new Uint8Array(16);
@@ -216,6 +216,7 @@ export function generateMap(seed, cfg) {
     // Pieces built on the map (walls, doors, Hearths): which kind and whose, tile by tile. The match keeps the pieces
     // themselves; these two arrays are a quick lookup for moving and shooting.
     sKind: new Uint8Array(n * n), sTeam: new Int8Array(n * n).fill(-1),
+    worn: new Uint16Array(n * n),        // how much wood or stone each tree or rock has given (it goes at cfg.gather.tree/rock)
   };
 }
 export { PIECES };

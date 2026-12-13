@@ -287,7 +287,7 @@ function nearestResource(m, f, kind) {
   const fort = m.map.forts[f.team], TS = TSZ(m), key = 'res' + f.team + '_' + kind;
   m._res = m._res || {};
   const c = m._res[key];
-  if (c && m.time - c.t < 20) return c.spot;
+  if (c && m.time - c.t < 20 && (!c.spot || tileAt(m.map, c.spot.tx, c.spot.ty) === kind)) return c.spot;   // (unless it was felled)
   let spot = null;
   for (let r = 4; r < 40 && !spot; r++) for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
     if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
@@ -319,7 +319,7 @@ function act(m, f, b, I, dt) {
         const key = b.gkind + b.gid;
         if (key !== b.errKey) { b.errKey = key; b.errT = 0; } else b.errT += dt;
         const drop = b.gkind === 'drop' ? m.drops.find(d => d.id === b.gid) : null;
-        const limit = b.gkind === 'chest' ? 12 : b.gkind === 'item' ? 10 : drop && drop.state === 'beam' ? drop.t + 15 : 15;
+        const limit = b.gkind === 'chest' ? 12 : b.gkind === 'item' ? 10 : drop && drop.state === 'flying' ? drop.t + 15 : 15;
         if (b.errT > limit) { if (b.gid) b.ignore[b.gid] = m.time + 25; b.goal = null; b.errKey = ''; b.thinkT = 0; return finishAim(m, f, b, I, null, dt); }
       }
       const far = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
@@ -359,6 +359,7 @@ function doJob(m, f, b, I, arrived) {
     return { x: cx, y: cy };
   }
   if (j.kind === 'gather') {
+    if (tileAt(m.map, j.tx, j.ty) !== (j.res === 'wood' ? T.TREE : T.ROCK)) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // it fell: find another
     if (d > 26 && !arrived) return null;
     if (f[j.res] >= m.cfg.gather.max - 5) { b.goal = null; b.thinkT = 0; return null; }
     if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
@@ -392,9 +393,9 @@ function doErrand(m, f, b, I) {
   } else if (b.gkind === 'drop') {
     const d = m.drops.find(d2 => d2.id === b.gid);
     if (!d || d.state === 'open') { b.goal = null; b.thinkT = 0; return; }
-    if (d.state === 'beam') {
+    if (d.state === 'flying') {
       const dd = Math.hypot(d.x - f.x, d.y - f.y);
-      if (dd < m.cfg.shipment.strikeRadius + 8) { const a = angTo(d.x, d.y, f.x, f.y); I.mx = Math.cos(a); I.my = Math.sin(a); }
+      if (dd < m.cfg.shipment.crushRadius + 8) { const a = angTo(d.x, d.y, f.x, f.y); I.mx = Math.cos(a); I.my = Math.sin(a); }
       else if (dd < 40) { I.mx = I.my = 0; }
     } else if (Math.hypot(d.x - f.x, d.y - f.y) < R + 2) {
       const t = useTarget(m, f);

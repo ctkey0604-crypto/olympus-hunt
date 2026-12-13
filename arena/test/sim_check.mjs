@@ -48,7 +48,7 @@ function run(pt, seed, inspect = true) {
       if (marked !== builds.length) fail(`seed ${seed}: ${marked} tiles marked built but ${builds.length} pieces`);
       for (const b of builds) if (m.map.sKind[b.i] !== PIECES[b.kind].kind || m.map.sTeam[b.i] !== b.team) { fail(`seed ${seed}: piece ${b.kind} at ${b.tx},${b.ty} not on the map`); break; }
     }
-    // A bot that hasn't moved 16 pixels in 25 seconds is stuck, unless it's chopping, building, healing or guarding a beam.
+    // A bot that hasn't moved 16 pixels in 25 seconds is stuck, unless it's chopping, building, healing or waiting for a crate to land.
     if (m.tick % 60 === 0 && m.phase === 'live') for (const f of m.fighters) {
       const b = f.bot;
       if (!f.alive || !b || ['gather', 'build', 'heal'].includes(b.mode) || b.gkind === 'drop') { seen.delete(f.id); continue; }
@@ -108,8 +108,8 @@ for (const set of SETS) {
   console.log(`\n${pt.teams} teams of ${pt.teamSize}, ${pt.skill} bots, ${n} matches to 50 kills`);
   console.log(`  length: avg ${(avg / 60).toFixed(1)} min (${(sorted[0] / 60).toFixed(1)}-${(sorted[sorted.length - 1] / 60).toFixed(1)}) · winning margin avg ${(all.margin.reduce((a, b) => a + b, 0) / n).toFixed(1)} kills · slowest tick ${all.tick.toFixed(2)} ms`);
   console.log(`  kills by: ${weapons}`);
-  console.log(`  per match: built ${((E.build || 0) / n).toFixed(0)} · broken ${((E.pieceBreak || 0) / n).toFixed(1)} · Hearths out ${((E.hearthDown || 0) / n).toFixed(1)} · fire thrown ${((E.throw || 0) / n).toFixed(1)} · gathers ${((E.gather || 0) / n).toFixed(0)}`);
-  console.log(`  per match: rolls ${((E.roll || 0) / n).toFixed(0)} (dodged ${((E.dodge || 0) / n).toFixed(0)}) · out of breath ${((E.exhausted || 0) / n).toFixed(0)} · shipments ${((E.beam || 0) / n).toFixed(1)} (stolen ${((E.stolen || 0) / n).toFixed(1)}) · chests ${((E.chest || 0) / n).toFixed(0)} · stuck bots ${E.stuck || 0}`);
+  console.log(`  per match: built ${((E.build || 0) / n).toFixed(0)} · broken ${((E.pieceBreak || 0) / n).toFixed(1)} · Hearths out ${((E.hearthDown || 0) / n).toFixed(1)} · fire thrown ${((E.throw || 0) / n).toFixed(1)} · gathers ${((E.gather || 0) / n).toFixed(0)} · trees felled ${((E.treeFall || 0) / n).toFixed(0)} · rocks broken ${((E.rockBreak || 0) / n).toFixed(0)} · grew back ${((E.regrow || 0) / n).toFixed(0)}`);
+  console.log(`  per match: rolls ${((E.roll || 0) / n).toFixed(0)} (dodged ${((E.dodge || 0) / n).toFixed(0)}) · out of breath ${((E.exhausted || 0) / n).toFixed(0)} · shipments ${((E.shipCall || 0) / n).toFixed(1)} (stolen ${((E.stolen || 0) / n).toFixed(1)}) · chests ${((E.chest || 0) / n).toFixed(0)} · stuck bots ${E.stuck || 0}`);
 }
 console.log(failures ? `\n${failures} problem(s) found` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);

@@ -75,10 +75,12 @@ for (const [k, p] of Object.entries(CHEST_PALS)) {
   const pal = Object.assign({}, PAL, p);
   CHESTS[k] = { shut: makeSprite(CHEST, pal), open: makeSprite(CHEST_OPEN, pal) };
 }
-const CRATE = ['.wwwwwwwwwwww.', 'wbbbbbbbbbbbbw', 'wBbbbbyybbbbBw', 'wBbbbyybbbbbBw', 'wBbbyyyyyybbBw', 'wBbbbbbyybbbBw', 'wBbbbbyybbbbBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'];
-export const CRATE_SPR = makeSprite(CRATE, Object.assign({}, PAL, { w: '#e9c04f', b: '#4f8fc7', B: '#2c5684', y: '#ffffff' }));
-export const CRATE_OPEN = makeSprite(['.wwwwwwwwwwww.', 'wkkkkkkkkkkkkw', 'wkkkkkkkkkkkkw', 'wBbbbbbbbbbbBw', 'wBbbbbbbbbbbBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'],
-  Object.assign({}, PAL, { w: '#e9c04f', b: '#4f8fc7', B: '#2c5684' }));
+// The supply crate: planks, iron bands, a gold coin on the front (it was bought with coins).
+const CRATE = ['.wwwwwwwwwwww.', 'wbbbbbbbbbbbbw', 'wbbbbbyybbbbbw', 'wBBBByYYyBBBBw', 'wbbbbyYyybbbbw', 'wbbbbbyybbbbbw', 'wBBBBBBBBBBBBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'];
+const CRATE_PAL = { w: '#7d8087', b: '#a87a48', B: '#6b4528', y: '#ebc152', Y: '#fff0b0' };
+export const CRATE_SPR = makeSprite(CRATE, Object.assign({}, PAL, CRATE_PAL));
+export const CRATE_OPEN = makeSprite(['.wwwwwwwwwwww.', 'wkkkkkkkkkkkkw', 'wkkkkkkkkkkkkw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'],
+  Object.assign({}, PAL, CRATE_PAL));
 
 const ICONS = {
   dagger: ['.........', '.......w.', '......wW.', '.....wW..', '..y.wW...', '...yW....', '..ny.....', '.n.......', '.........'],
@@ -118,11 +120,12 @@ function cached(key, w, h, ax, ay, draw) {
   if (!s) { const c = mkCanvas(w, h); draw(cx2(c), ax, ay); s = { c, ax, ay }; SPR_CACHE.set(key, s); }
   return s;
 }
-export function treeSprite(v) {
-  return cached('tree' + v, 40, 52, 20, 47, (x, sx, sy) => {
+// shadow: false gives the tree with no shadow on the ground (for one that's falling over).
+export function treeSprite(v, shadow = true) {
+  return cached('tree' + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
     const kind = v % 3, R = seeded(v * 977 + 13);
     if (kind === 2) {                                 // pine
-      ellipse(x, sx, sy + 1, 10, 3, 'rgba(0,0,0,.3)');
+      if (shadow) ellipse(x, sx, sy + 1, 10, 3, 'rgba(0,0,0,.3)');
       x.fillStyle = INK; x.fillRect(sx - 2, sy - 6, 4, 7); x.fillStyle = '#5a3a22'; x.fillRect(sx - 1, sy - 6, 2, 6);
       for (let i = 0; i < 4; i++) {
         const y = sy - 6 - i * 7, w = 11 - i * 2;
@@ -132,7 +135,7 @@ export function treeSprite(v) {
       return;
     }
     const olive = kind === 1;
-    ellipse(x, sx + 2, sy + 1, 12, 4, 'rgba(0,0,0,.3)');
+    if (shadow) ellipse(x, sx + 2, sy + 1, 12, 4, 'rgba(0,0,0,.3)');
     x.fillStyle = INK; x.fillRect(sx - 3, sy - 12, 6, 13);
     x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - 2, sy - 12, 4, 12); x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + 1, sy - 12, 1, 12);
     const cy = sy - 22, c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
@@ -152,6 +155,30 @@ export function rockSprite(v) {
       ellipse(x, sx - 4, sy - 11, 3, 1, v % 3 === 1 ? '#a08c74' : '#cfc9bc');
       pline(x, sx + 3, sy - 11, sx + 6, sy - 4, '#4e4235'); pline(x, sx - 6, sy - 3, sx - 1, sy - 2, '#4e4235');
     }
+  });
+}
+// What a felled tree leaves: a stump with its rings showing. Pines leave a thinner one.
+export function stumpSprite(v) {
+  return cached('stump' + (v % 3), 20, 16, 10, 12, (x, sx, sy) => {
+    const kind = v % 3, olive = kind === 1, w = kind === 2 ? 2 : 3;
+    ellipse(x, sx + 1, sy + 1, w + 3, 2, 'rgba(0,0,0,.3)');
+    x.fillStyle = INK; x.fillRect(sx - w - 1, sy - 5, w * 2 + 2, 6);
+    x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
+    x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
+    ellipse(x, sx, sy - 5, w + 1, 1, INK); ellipse(x, sx, sy - 5, w, 1, '#d8b98a');
+    x.fillStyle = '#b58a5a'; x.fillRect(sx - 1, sy - 5, 2, 1);
+    x.fillStyle = '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
+  });
+}
+// What a broken rock leaves: a little heap of stones you can walk over.
+export function pebblesSprite(v) {
+  return cached('pebbles' + (v % 3), 24, 14, 12, 11, (x, sx, sy) => {
+    const brown = v % 3 === 1, cols = brown ? ['#6d5d4b', '#857360', '#a08c74'] : ['#6f6a64', '#8d8780', '#aaa39a'];
+    const stones = [[-5, -1, 2], [1, -2, 3], [5, 0, 2], [-1, 1, 2], [-3, -3, 1]];
+    for (const [ox, oy] of stones) ellipse(x, sx + ox, sy + oy + 1, 2, 1, 'rgba(0,0,0,.25)');
+    for (const [ox, oy, r] of stones) ellipse(x, sx + ox, sy + oy - 1, r + 1, Math.max(1, r - 1) + 1, INK);
+    for (const [ox, oy, r] of stones) { ellipse(x, sx + ox, sy + oy - 1, r, Math.max(1, r - 1), cols[0]); x.fillStyle = cols[2]; x.fillRect(sx + ox - 1, sy + oy - 2, 1, 1); }
+    x.fillStyle = cols[1]; x.fillRect(sx, sy - 3, 2, 1);
   });
 }
 export function bushSprite(v) {

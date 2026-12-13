@@ -11,8 +11,9 @@ Quick team matches you can drop into and out of. Three teams (2-4 is a setting) 
 own side of the map. **Kills are the only score**: the first team to 100 wins, or the team ahead after 30 minutes.
 Fallen fighters come back at their team's **Hearth** a few seconds later; destroy a team's Hearth and they come back
 at a far camp, slower, until it relights. Chop trees and break rocks for wood and stone, **build** walls, doors and
-arrow slits round your fort; burn the enemy's down with **Greek fire**. Coins from kills and chests buy **shipments**
-(a blue beam shows everyone where they land). Rolling (a moment nothing can hurt you), sprinting and a stamina bar
+arrow slits round your fort; burn the enemy's down with **Greek fire**. Coins from kills and chests buy **shipments**:
+a supply crate flung in by catapult (a shadow and a ring show where it lands; don't stand under it). Trees fall and
+rocks crumble when you've taken everything from them, and grow back a few minutes later. Rolling (a moment nothing can hurt you), sprinting and a stamina bar
 in the style of Monster Hunter.
 
 **Seats, not players.** Every fighter is a seat on a team. A person can join mid-match and take a bot's seat, or

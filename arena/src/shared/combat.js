@@ -8,6 +8,7 @@ import { T } from './map.js';
 import { spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { pieceAt, pieceDamage, damagePiece, startFire } from './build.js';
+import { hitNature } from './nature.js';
 
 export { emit };
 export const weaponOf = f => f.weapons[f.slot] || { w: 'fists', r: 0 };
@@ -124,28 +125,25 @@ function meleeHits(m, f, a, D) {
     const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
     if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
   }
-  // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone.
-  const TS = m.map.tile;
-  for (const k of [-1, -0.5, 0, 0.5, 1]) {
-    const an = a.aim + (k * D.arc) / 2, dist = Math.min(D.reach, 22) + 2;
-    const px = f.x + Math.cos(an) * dist, py = f.y - 4 + Math.sin(an) * dist;
-    const tx = Math.floor(px / TS), ty = Math.floor(py / TS), key = ty * m.map.n + tx;
-    if (a.tiles.includes(key)) continue;
-    a.tiles.push(key);
-    const b = pieceAt(m, tx, ty);
-    if (b) {
-      if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee');
+  // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
+  // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to
+  // you is hit, not skipped over.
+  const TS = m.map.tile, far = Math.min(D.reach, 22) + 2;
+  for (const k of [0, -0.5, 0.5, -1, 1]) {
+    const an = a.aim + (k * D.arc) / 2, c = Math.cos(an), s = Math.sin(an);
+    for (const dist of [far * 0.45, far * 0.72, far]) {
+      const px = f.x + c * dist, py = f.y - 4 + s * dist;
+      const tx = Math.floor(px / TS), ty = Math.floor(py / TS), key = ty * m.map.n + tx;
+      const b = pieceAt(m, tx, ty), tile = b ? -1 : tileAt(m.map, tx, ty);
+      if (!b && tile !== T.TREE && tile !== T.ROCK) continue;        // open ground: look further along
+      if (!a.tiles.includes(key)) {
+        a.tiles.push(key);
+        if (b) { if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee'); }
+        else if (!a.gathered) { a.gathered = true; hitNature(m, f, tx, ty, a.w, px, py); }
+      }
       break;
     }
-    const tile = tileAt(m.map, tx, ty);
-    if ((tile === T.TREE || tile === T.ROCK) && !a.gathered) { a.gathered = true; gather(m, f, tile === T.TREE ? 'wood' : 'stone', a.w, px, py); break; }
   }
-}
-function gather(m, f, res, w, x, y) {
-  const G = m.cfg.gather, n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
-  const before = f[res];
-  f[res] = Math.min(G.max, f[res] + n);
-  emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max });
 }
 
 function fireArrow(m, f, a, frac) {

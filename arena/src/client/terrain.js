@@ -23,7 +23,7 @@ const GROUND_OF = [];
 GROUND_OF[T.GRASS] = gi('grass'); GROUND_OF[T.MEADOW] = gi('meadow'); GROUND_OF[T.DIRT] = gi('dirt'); GROUND_OF[T.MARBLE] = gi('marble');
 GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.TREE] = gi('forest'); GROUND_OF[T.ROCK] = gi('grass');
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
-GROUND_OF[T.RUBBLE] = gi('rubble');
+GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('forest'); GROUND_OF[T.PEBBLES] = gi('grass');   // the ground stays as it was
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
 const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#cf6a2f'), C_RING_D = rgb('#86391a'), C_INK = rgb('#1a1210');
 
@@ -31,7 +31,7 @@ export const MINI_COLORS = [];
 Object.assign(MINI_COLORS, {
   [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#d3c7ad', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
   [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
-  [T.RUBBLE]: '#8f8677',
+  [T.RUBBLE]: '#8f8677', [T.STUMP]: '#3f5f2a', [T.PEBBLES]: '#6b7550',
 });
 
 // A fast mix of three whole numbers into one (the ground is painted pixel by pixel, so this runs a lot).
@@ -81,11 +81,11 @@ export function makeTerrain(map) {
     for (let ty = t0y; ty < t0y + CH / TS; ty++) for (let tx = t0x; tx < t0x + CH / TS; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
-      if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK) {
+      if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES) {
         if (R() < 0.22) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
         const fl = t === T.MEADOW ? 2 : R() < 0.06 ? 1 : 0;
         for (let k = 0; k < fl; k++) if (R() < 0.7) { const cc = ['#f0e4cc', '#ebc152', '#d9493b', '#b58fd6'][(R() * 4) | 0], px = R() * 15, py = R() * 15; dot(cc, px, py); if (R() < 0.3) dot(cc, px + 1, py + 1); }
-      } else if (t === T.FOREST || t === T.TREE) {
+      } else if (t === T.FOREST || t === T.TREE || t === T.STUMP) {
         if (R() < 0.5) dot(R() < 0.5 ? '#5a4630' : '#2b4724', R() * 15, R() * 15, 2, 1);
         if (R() < 0.3) { const px = R() * 13, py = 2 + R() * 12; dot('#30491f', px, py, 1, 2); dot('#30491f', px + 2, py, 1, 2); }
       } else if (t === T.DIRT) {
@@ -124,6 +124,8 @@ export function makeTerrain(map) {
       for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) { x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); }
       return c;
     },
+    // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
+    miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
   };
 }
 function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }

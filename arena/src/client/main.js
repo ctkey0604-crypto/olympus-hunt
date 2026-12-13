@@ -8,7 +8,8 @@ import { botInputs } from '../shared/bots.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
 import { buildCheck } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
-import { createView, drawWorld } from './render.js';
+import { T } from '../shared/map.js';
+import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, FLY } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc } from './hud.js';
@@ -19,7 +20,7 @@ import { bodyFrames } from './body.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -31,7 +32,7 @@ const F = id => G.byId.get(id);
 function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
   G.terrain = makeTerrain(m.map);
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0;
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
 }
 function startTitle() {
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
@@ -48,7 +49,7 @@ function startMatch() {
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You', loadout: Settings.loadout }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   Input.loadout = G.me.loadout;
-  setMiniMap(G.terrain.minimap());
+  G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
@@ -189,6 +190,21 @@ function updateFx(dt) {
     if (tr) { for (const p of tr) p.a -= dt * 5; while (tr.length && tr[0].a <= 0) tr.shift(); if (!tr.length) fx.trails.delete(f.id); }
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
+  for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
+  for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
+  fx.crumbles = fx.crumbles.filter(c => (c.a += dt) < CRUMBLE);
+  if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
+  fx.falls = fx.falls.filter(fl => {
+    fl.a += dt;
+    if (!fl.landed && fl.a >= FALL) {                   // it hits the ground: leaves and dust all along where it lands
+      fl.landed = true;
+      const TS = G.m ? G.m.map.tile : 16, x0 = (fl.tx + 0.5) * TS, y0 = (fl.ty + 1) * TS - 2;
+      for (let d = 8; d <= 40; d += 8) burst(x0 + fl.dir * d, y0, d > 20 ? 5 : 2, d > 20 ? ['#35521f', '#5a8634', '#6d9a3e', '#8a5a34'] : ['#8a5a34', '#c8b48a'], 45, 3);
+      sfx('timber', x0, y0);
+      const [v] = where(x0, y0); G.shake = Math.max(G.shake, v * 2.5);
+    }
+    return fl.a < FALL + LIE + FADE;
+  });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -216,7 +232,7 @@ function onEvent(e) {
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0;
       burst(g.x, g.y, Math.min(12, 3 + e.amount / 4), e.cause === 'fire' ? ['#ff7a2b', '#ffd463'] : armorHit ? ['#c9d6e3', '#ffffff', '#a7c4d8'] : ['#d9493b', '#ff7a5c', '#7f2618'], 70, 8);
-      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'strike') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
+      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
       if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' ? 0.075 : 0.035); }
@@ -231,7 +247,7 @@ function onEvent(e) {
       sfx('cannon', g.x, g.y, 0.6, 0.12);
       const cl = isMe(e.id) || (k && isMe(k.id)) ? 'me' : '';
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
-      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'strike' ? 'was struck by lightning' : 'fell'}`, cl);
+      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
       if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
       if (isMe(e.id)) { play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer; G.deathCamT = G.time + 1.8; }
       break;
@@ -258,8 +274,31 @@ function onEvent(e) {
     case 'arrowDrop': burst(e.x, e.y, 2, ['#8a6b42'], 15, 1); break;
     case 'gather': {
       burst(e.x, e.y, 5, e.res === 'wood' ? ['#8a5a34', '#c09a63', '#5a8634'] : ['#a39d91', '#77716a', '#cfc9bc'], 50, 4);
+      if (e.tx !== undefined) { const g = F(e.id); fx.wobble.set(e.ty * G.m.map.n + e.tx, { a: 0, dir: g && g.x > (e.tx + 0.5) * G.m.map.tile ? -1 : 1 }); }
+      if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) burst(e.x, e.y - 18, 3, ['#5a8634', '#6d9a3e', '#35521f'], 20, 10);   // a few leaves shaken loose
       sfx(e.res === 'wood' ? 'chop' : 'pick', e.x, e.y, 0.8);
       if (isMe(e.id)) { if (e.amount) num(me.x, me.y - 6, `+${e.amount} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); else if (e.full) toast(`You can't carry more ${e.res}`); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      break;
+    }
+    case 'treeFall': {
+      fx.falls.push({ tx: e.tx, ty: e.ty, dir: e.dir, a: 0, landed: false });
+      sfx('creak', e.x, e.y, 0.9);
+      if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
+      break;
+    }
+    case 'rockBreak': {
+      fx.crumbles.push({ tx: e.tx, ty: e.ty, a: 0 });
+      burst(e.x, e.y - 6, 18, ['#a39d91', '#77716a', '#cfc9bc', '#5a554f'], 80, 8, 2);
+      burst(e.x, e.y - 2, 8, ['#c8bfae', '#d8d0c0'], 30, 2);
+      sfx('crumble', e.x, e.y, 1.1);
+      const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);
+      if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
+      break;
+    }
+    case 'regrow': {
+      fx.grows.set(e.ty * G.m.map.n + e.tx, 0);
+      if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 4, 6, e.tile === T.TREE ? ['#5a8634', '#6d9a3e', '#8a9a6c'] : ['#a39d91', '#77716a'], 25, 4);
+      if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
     }
     case 'build': { burst(e.x, e.y + 4, 8, ['#c8b48a', '#8a6b42'], 40, 2); sfx('place', e.x, e.y); break; }
@@ -284,25 +323,26 @@ function onEvent(e) {
     case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
-    case 'beam': {
+    case 'shipCall': {
       if (quiet()) break;
-      const f = F(e.id), [v, p] = where(e.x, e.y);
-      play('beam', Math.max(0.3, v), p);
-      if (isMe(e.id)) toast('Shipment on its way. Everyone can see the beam!', 'gold');
-      else feed(`${dot(f.team)}<span style="color:#9fc8ef">A shipment beam lights up</span>`);
+      const f = F(e.id);
+      play('launch', 0.7);
+      if (isMe(e.id)) toast('A supply crate is on its way. Don’t stand under it!', 'gold');
+      else feed(`${dot(f.team)}<span style="color:#ebc152">A supply crate is coming in</span>`);
       break;
     }
-    case 'strike': {
+    case 'crateLand': {
       const [v] = where(e.x, e.y);
-      fx.flash = Math.max(fx.flash, v * 0.6); G.shake = Math.max(G.shake, v * 5);
-      fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 40, life: 0.5, max: 0.5, col: '#c8e6ff' });
-      burst(e.x, e.y, 24, ['#e6f2ff', '#5b9bd5', '#ffffff'], 120, 4);
-      sfx('strike', e.x, e.y, 1, 0.3);
+      G.shake = Math.max(G.shake, v * 4);
+      fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 28, life: 0.45, max: 0.45, col: '#c8b48a' });
+      burst(e.x, e.y, 20, ['#c8b48a', '#a39a8a', '#8a6b42'], 90, 2);
+      burst(e.x, e.y - 6, 8, ['#a87a48', '#6b4528'], 60, 8);
+      sfx('land', e.x, e.y, 1, 0.2);
       break;
     }
     case 'crateStart': { const f = F(e.id); sfx('crackle', f.x, f.y); break; }
     case 'crateOpen': {
-      burst(e.x, e.y - 4, 16, ['#5b9bd5', '#ebc152', '#ffffff'], 70, 8); sfx('crate', e.x, e.y);
+      burst(e.x, e.y - 4, 16, ['#a87a48', '#ebc152', '#fff0b0'], 70, 8); sfx('crate', e.x, e.y);
       if (quiet()) break;
       const f = F(e.id), o = F(e.owner);
       if (e.stolen) feed(`${dot(f.team)}${esc(f.name)} stole ${esc(o.name)}’s shipment!`, isMe(e.id) || isMe(e.owner) ? 'me' : '');

@@ -13,6 +13,7 @@ import { emit } from './events.js';
 import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } from './combat.js';
 import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild } from './build.js';
 import { joinSeat } from './seats.js';
+import { updateNature } from './nature.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -20,7 +21,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   const m = {
     seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown, liveT: 0,
     rng: hash(seed, 1234), nextId: 1,
-    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {},
+    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, regrow: [],
     teams: [], events: [], winner: -1, stats: { kills: {} },
   };
   const names = NAMES.slice();
@@ -266,7 +267,7 @@ function openChest(m, f, c) {
   emit(m, 'chest', { id: f.id, chest: c.id, kind: c.kind, x: c.x, y: c.y });
 }
 
-// ---- Shipments: coins buy one; a blue beam marks where it lands; anyone can open it ----
+// ---- Shipments: coins buy a supply crate, flung in by catapult; its shadow marks where it lands; anyone can open it ----
 
 export const shipCost = m => m.cfg.shipment.cost;
 export const ownDrop = (m, f) => m.drops.find(d => d.owner === f.id && d.state !== 'open');
@@ -278,30 +279,31 @@ function callShipment(m, f) {
   if (ownDrop(m, f)) { emit(m, 'shipNo', { id: f.id, why: 'busy' }); return; }
   let spot = null;
   for (let k = 0; k < 12 && !spot; k++) {
-    const a = rnd(m) * Math.PI * 2, d = 12 + rnd(m) * 20, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
+    const a = rnd(m) * Math.PI * 2, d = S.crushRadius + 12 + rnd(m) * 16, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;   // a few steps away, not on your head
     if (walkableTile(m.map, Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)) && !solidAt(m.map, x - 8, y - 8) && !solidAt(m.map, x + 8, y + 8)) spot = { x, y };
   }
   spot = spot || nearestOpen(m.map, f.x, f.y);
   f.coins -= S.cost; f.ships++;
-  const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, state: 'beam', t: S.beamTime, total: S.beamTime, by: 0 };
+  const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, state: 'flying', t: S.flightTime, total: S.flightTime, by: 0,
+    from: Math.atan2(m.map.forts[f.team].y - spot.y, m.map.forts[f.team].x - spot.x) };   // it comes from the direction of home
   m.drops.push(d);
-  emit(m, 'beam', { id: f.id, drop: d.id, x: d.x, y: d.y });
+  emit(m, 'shipCall', { id: f.id, drop: d.id, x: d.x, y: d.y });
 }
 
 function updateDrops(m, dt) {
   const S = m.cfg.shipment, TS = m.map.tile;
   for (const d of m.drops) {
-    if (d.state === 'beam') {
+    if (d.state === 'flying') {
       d.t -= dt;
       if (d.t <= 0) {
         d.state = 'crate'; d.t = 0;
-        for (const g of m.fighters) {                       // the strike: don't stand in the beam
+        for (const g of m.fighters) {                       // don't stand where it lands
           const dd = Math.hypot(g.x - d.x, g.y - d.y);
-          if (g.alive && dd < S.strikeRadius) hurt(m, g, S.strikeDamage, null, 'strike', null, ((g.x - d.x) / (dd || 1)) * 200, ((g.y - d.y) / (dd || 1)) * 200);
+          if (g.alive && dd < S.crushRadius) hurt(m, g, S.crushDamage, null, 'crate', null, ((g.x - d.x) / (dd || 1)) * 200, ((g.y - d.y) / (dd || 1)) * 200);
         }
         const cx = Math.floor(d.x / TS), cy = Math.floor(d.y / TS);
-        for (let ty = cy - 1; ty <= cy + 1; ty++) for (let tx = cx - 1; tx <= cx + 1; tx++) { const b = pieceAt(m, tx, ty); if (b) damagePiece(m, b, pieceDamage(m, b, 'strike'), null, 'strike'); }
-        emit(m, 'strike', { drop: d.id, x: d.x, y: d.y });
+        for (let ty = cy - 1; ty <= cy + 1; ty++) for (let tx = cx - 1; tx <= cx + 1; tx++) { const b = pieceAt(m, tx, ty); if (b) damagePiece(m, b, pieceDamage(m, b, 'crate'), null, 'crate'); }
+        emit(m, 'crateLand', { drop: d.id, x: d.x, y: d.y });
       }
     } else if (d.state === 'crate') {
       if (d.by) { const o = m.fighters.find(f => f.id === d.by); if (!o || !o.alive || !o.act || o.act.type !== 'open' || o.act.id !== d.id) d.by = 0; }
@@ -318,6 +320,7 @@ function openDrop(m, f, d) {
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
 function updateWorld(m) {
+  updateNature(m);
   for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
   if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);
   for (const tm of m.teams) {

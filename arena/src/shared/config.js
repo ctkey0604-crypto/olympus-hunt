@@ -74,11 +74,13 @@ export const BASE_CONFIG = {
     wood: 8, stone: 6,             // per hit on a tree or rock
     axe: 2, fists: 0.6,            // an axe gathers twice as fast; bare hands a bit slower
     max: 300,                      // most of each you can carry
+    tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles (about 4 axe hits, 8 sword hits)
+    regrow: 150, reform: 180,      // seconds until a stump is a tree again, and pebbles a rock
   },
 
   build: {
     pieceCap: 150,                 // pieces per team
-    vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsStrike: 120,    // how much of a hit walls take
+    vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsCrate: 120,     // how much of a hit walls take
     vsHearth: 1,                   // swings hurt a Hearth fully: a few raiders inside can put it out in about 20 seconds
     fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 70, throw: 70, speed: 220 },
   },
@@ -86,10 +88,10 @@ export const BASE_CONFIG = {
   shipment: {
     on: true,
     cost: 120,                     // coins
-    beamTime: 30,                  // the blue beam shows where it lands this long before it does
+    flightTime: 6,                 // a catapult flings the crate in: its shadow shows where it lands this long before
     openTime: 3,                   // holding "use" this long opens the crate; a hit stops it
-    strikeRadius: 18,              // the landing strike hurts anyone standing in the beam
-    strikeDamage: 30,
+    crushRadius: 14,               // the crate hurts anyone standing right where it lands
+    crushDamage: 30,
   },
 
   bots: {
@@ -114,7 +116,6 @@ export const PLAYTEST = {
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
-  beam:     { label: 'Shipment beam', choices: [30, 15], names: ['30 s', '15 s'], def: 30 },
 };
 
 export const players = cfg => cfg.match.teams * cfg.match.teamSize;
@@ -125,7 +126,6 @@ export function makeConfig(pt = {}) {
   const cfg = deepMerge(BASE_CONFIG, {
     match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), timeLimit: v('minutes') * 60 },
     bots: { skill: v('skill') },
-    shipment: { beamTime: v('beam') },
   });
   cfg.fighter.speed *= v('speed');
   cfg.fighter.rollSpeed *= v('speed');
