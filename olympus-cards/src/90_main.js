@@ -5,7 +5,7 @@
    many coins there are now (postMessage).
    ========================================================================== */
 const G = {
-  mode: 'boot', save: loadSave(), own: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  mode: 'boot', save: loadSave(), own: {}, gilt: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
   set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
@@ -101,7 +101,7 @@ function setHint() {
 }
 function hintPulse() { $('hint').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', color: '#f0e4cc' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
 function bumpProg(n = ownedCount()) {
-  const p = $('prog'); p.textContent = `${n}/${CARDS.length}`;
+  const p = $('prog'); p.textContent = progText(n);
   p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump');
 }
 function setCoins(n, bump) {
@@ -121,8 +121,8 @@ function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.cl
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
   G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
-  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power;
-  $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power; G.gilt = Object.assign({}, st.gilt || {});
+  $('prog').textContent = progText();
   $('tradeDot').hidden = !(st.trades > 0);
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
   $('achDot').hidden = !(st.caught && st.caught.length) && !owed;
@@ -170,7 +170,7 @@ G.buy = (explicit = false) => {
   }
   setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
   G.buying = Bank.open(G.set).then(r => {
-    G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons();
+    G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons(); Object.assign(G.gilt, r.gilt || {});
     return true;
   }).catch(e => {
     note(e.message); if (e.data && typeof e.data.coins === 'number') setCoins(e.data.coins); else setCoins(G.coins + PACK_PRICE);
@@ -181,7 +181,7 @@ G.buy = (explicit = false) => {
 // the tear is done: the cards are in the library (the server put them there when it rolled them)
 G.opened = () => {
   const t = Date.now();
-  for (const p of G.pull) { const o = G.own[p.id] || (G.own[p.id] = { n: 0, f: 0, t }); if (Bank === ServerBank) { o.n++; if (p.foil) o.f++; } }
+  for (const p of G.pull) { const o = G.own[p.id] || (G.own[p.id] = { n: 0, f: 0, g: [], t }); if (Bank === ServerBank) { o.n++; if (p.gild) (o.g = o.g || []).push(p.gild); else if (p.foil) o.f++; } }
   if (G.state) G.state.packs = (G.state.packs || 0) + 1;
   hideCap(); setHint();
 };
@@ -204,7 +204,7 @@ function bindInput() {
     if (e.target.closest('button')) return;
     if (G.mode === 'pack' || G.mode === 'tearing') { if (packDown(e)) st.setPointerCapture(e.pointerId); }
     else if (G.mode === 'reveal') { if (cardDown(e)) st.setPointerCapture(e.pointerId); else G.tapDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
-    else if (G.mode === 'summary') { const el = e.target.closest('.card'), k = el && G.cards.find(q => q.el === el); if (k) inspectOpen(k.p.id, k.p.foil); }
+    else if (G.mode === 'summary') { const el = e.target.closest('.card'), k = el && G.cards.find(q => q.el === el); if (k) inspectOpen(k.p.id, k.p.foil, k.p.gild); }
   });
   addEventListener('pointermove', e => {
     G.ptr = { x: e.clientX, y: e.clientY };
@@ -235,7 +235,7 @@ function bindInput() {
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
   $('sets').onclick = e => { const b = e.target.closest('[data-set]'); if (b) pickSet(b.dataset.set); };
-  $('shelves').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
+  $('shelves').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id], g = gOf(o); inspectOpen(b.dataset.id, !g.length && o.f > 0, g[0] || 0); };
   $('achBody').onclick = e => { const b = e.target.closest('[data-swap]'); if (b) swapBounty(Number(b.dataset.swap), b); const g = e.target.closest('[data-game]'); if (g) achGame(g.dataset.game); };
   $('insClose').onclick = inspectClose;
   $('inspect').addEventListener('pointerdown', e => {
@@ -334,6 +334,6 @@ function start(data) {
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, CARD, RAR, SETS, SELL, GILD_SELL, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K, TIGHT } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

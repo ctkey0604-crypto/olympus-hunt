@@ -1,27 +1,46 @@
 /* ============================== THE REVEAL ================================
    Five cards come out of the pack face down, commons on top and the best card at the bottom. Each tap (or swipe)
-   sends the card you're looking at down to the tray and turns the next one over. Before a Rare or better turns, it
-   tells you: it lifts, trembles, glows in its colour and the hum climbs. Epics dim the room; a Mythic dims it
-   further, pulls the light in, and freezes time for a beat when it lands.
+   sends the card you're looking at down to the tray and turns the next one over. Before the last card turns it builds
+   up (TELL_LV): it lifts, trembles, glows and the hum climbs, the same for any card, its size only a hint. Once turned,
+   an Epic flashes; a Mythic darkens the room and freezes time for a beat; a Divine does that and lets the stars out.
    ========================================================================== */
-const TELL = { R: .5, E: .95, M: 1.55 };
+// The tell (13 Dec 2026, Connor: "don't spoil the rarity too much with the effects before you flip"). Only the last card
+// builds up, every pack, in the same warm light whatever it is. How big the build-up is (level 1-3) leans on its rarity but
+// is rolled (TELL_ODDS), so a big one is a hope, not a promise. The cards before it turn without warning, so a gilded one
+// is a surprise. Everything that says what a card is (its colours, the flash, the sounds) happens once it has turned.
+const TELL_LV = [null,
+  { t: .8, dim: .4, gather: 22, shake: 1, snd: 'R', aura: .55 },
+  { t: 1.15, dim: .65, gather: 45, shake: 1.6, snd: 'E', aura: .8 },
+  { t: 1.6, dim: .85, gather: 80, shake: 2.4, snd: 'M', aura: .95 }];
+const TELL_ODDS = { R: [.5, .35, .15], E: [.3, .45, .25], M: [.2, .4, .4], D: [.15, .4, .45] };
+const TELL_COLS = ['#fff2d8', '#ffe9a8', '#ffffff', '#f0e4cc'], TELL_GLOW = '#fff2d8';
+function tellLevel(pull) {
+  const w = TELL_ODDS[CARD[pull[pull.length - 1].id].r] || [1, 0, 0]; let x = Math.random();
+  for (let i = 0; i < 3; i++) if ((x -= w[i]) < 0) return i + 1;
+  return 1;
+}
+const GOLD = ['#ffd463', '#fff2b8', '#e6b844', '#ffffff', '#c9a032'];
+// once turned, a gilded card lands at least like an Epic, in gold
+const tellOf = k => k.p.gild && RAR[k.c.r].rank < 3 ? 'E' : k.c.r;
 const BURST = {
   R: { n: 36, cols: ['#9fd0ff', '#f2f6fa', '#5b9bd5'], speed: 340 },
   E: { n: 70, cols: ['#ffcf4a', '#fff2b8', '#e6b844', '#ffffff'], speed: 460 },
   M: { n: 150, cols: ['#ffffff', '#fff0b0', '#ffd6e0', '#c8f0ff', '#d8ffd0'], speed: 620 },
+  D: { n: 220, cols: ['#ffffff', '#c8b8ff', '#8ae0ff', '#ffd88a', '#ff9ae0', '#9af0b0'], speed: 760 },
 };
 
 // solo: a card shown front-on only (the library's close-up), with no back to turn
 function cardEl(p, solo) {
   const c = CARD[p.id], el = document.createElement('div');
   el.className = solo ? 'card solo' : 'card'; el.dataset.r = c.r;
-  if (RAR[c.r].holo) el.dataset.h = isFull(c) ? 'full' : RAR[c.r].holo;
+  if (RAR[c.r].holo) el.dataset.h = c.r === 'D' ? 'divine' : isFull(c) ? 'full' : RAR[c.r].holo;
   if (p.foil) el.dataset.foil = '';
-  el.style.setProperty('--glow', RAR[c.r].glow);
+  if (p.gild) el.dataset.gild = '';
+  el.style.setProperty('--glow', p.gild && RAR[c.r].rank < 3 ? '#ffd463' : RAR[c.r].glow);
   el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="glare"></div></div>'
     + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
   if (!solo) el.querySelector('.back').prepend(copyCv(cardBack(gameOf(c.set))));
-  el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));
+  el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil, p.gild)));
   return el;
 }
 function copyCv(src) { const c = mkCanvas(src.width, src.height); c.getContext('2d').drawImage(src, 0, 0); return c; }
@@ -62,18 +81,20 @@ function cardScreen(k) {           // a card's centre on screen, CSS px
 }
 function reveal(k) {
   G.busy = true;
-  const r = k.c.r, fast = G.fast, tell = TELL[r] ? TELL[r] * (fast ? .55 : 1) * (REDUCED ? .5 : 1) : 0;
+  const last = k === G.cards[G.cards.length - 1], T = last ? TELL_LV[G.tellLv || 1] : null, fast = G.fast;
+  const tell = T ? T.t * (fast ? .55 : 1) * (REDUCED ? .5 : 1) : 0;
   k.el.style.zIndex = '40';
   k.body.to({ x: L.showX, y: L.showY - 6, s: 1.03, r: 0 }, 'snap');
   hideCap();
   if (!tell) { setTimeout(() => turn(k), fast ? 60 : 90); return; }
-  // the tell
-  const stop = SFX.tell(r), aura = k.el.querySelector('.aura'), sc = cardScreen(k);
-  aura.animate([{ opacity: 0, transform: 'translateZ(-1px) scale(.8)' }, { opacity: r === 'R' ? .55 : .9, transform: 'translateZ(-1px) scale(1.12)' }], { duration: tell * 1000, easing: 'ease-in', fill: 'forwards' });
-  if (RAR[r].rank >= 3) document.getElementById('dim').style.opacity = r === 'M' ? '1' : '.7';
-  gather(sc.x, sc.y, r === 'M' ? 90 : r === 'E' ? 45 : 18, BURST[r].cols, Math.max(L.W, L.H) * .45);
-  k.tremble = r === 'M' ? 2.6 : r === 'E' ? 1.6 : .9; k.trembleT = 0; k.trembleDur = tell;
-  if (r === 'M') vibrate(15);
+  // the tell: the same warm light for every card, only its size rolled
+  k.told = true; k.el.style.setProperty('--glow', TELL_GLOW);
+  const stop = SFX.tell(T.snd), aura = k.el.querySelector('.aura'), sc = cardScreen(k);
+  aura.animate([{ opacity: 0, transform: 'translateZ(-1px) scale(.8)' }, { opacity: T.aura, transform: 'translateZ(-1px) scale(1.12)' }], { duration: tell * 1000, easing: 'ease-in', fill: 'forwards' });
+  document.getElementById('dim').style.opacity = String(T.dim);
+  gather(sc.x, sc.y, T.gather, TELL_COLS, Math.max(L.W, L.H) * .45);
+  k.tremble = T.shake; k.trembleT = 0; k.trembleDur = tell;
+  if (G.tellLv === 3) vibrate(15);
   setTimeout(() => { k.tremble = 0; stop(); turn(k); }, tell * 1000);
 }
 function turn(k) {
@@ -82,14 +103,26 @@ function turn(k) {
   k.body.onFlip(90, () => landed(k));
 }
 function landed(k) {
-  const r = k.c.r, rank = RAR[r].rank, sc = cardScreen(k), aura = k.el.querySelector('.aura');
+  const r = k.c.r, gild = !!k.p.gild, rank = RAR[tellOf(k)].rank, sc = cardScreen(k), aura = k.el.querySelector('.aura');
   aura.getAnimations().forEach(a => a.cancel()); aura.style.opacity = '0';
   SFX.reveal(r);
   if (BURST[r]) burst(sc.x, sc.y, BURST[r].n, { cols: BURST[r].cols, speed: BURST[r].speed, grav: 140, drag: 2.2, life: 1.1, size: [1, 2], add: true });
-  if (r === 'M') { hitStop(.16); shake(14); flash(.75); vibrate([40, 50, 80]); setTimeout(() => burst(sc.x, sc.y, 60, { cols: BURST.M.cols, speed: 900, grav: 0, drag: 3, life: .8, add: true }), 160); }
+  if (gild) {                // gilded: a shower of gold, whatever the card
+    setTimeout(SFX.gild, 140);
+    setTimeout(() => burst(sc.x, sc.y, 110, { cols: GOLD, speed: 700, grav: 220, drag: 1.8, life: 1.5, size: [1, 3], add: true }), 90);
+    if (RAR[r].rank < 3) { hitStop(.09); shake(7); flash(.4); vibrate([30, 40, 60]); }
+  }
+  if (r === 'D') {           // Divine: time stops, the room goes white, and the stars come out
+    hitStop(.26); shake(18); flash(.95); vibrate([40, 40, 40, 40, 140]);
+    setTimeout(() => burst(sc.x, sc.y, 120, { cols: BURST.D.cols, speed: 1150, grav: 0, drag: 2.6, life: 1.1, add: true }), 160);
+    setTimeout(() => burst(sc.x, sc.y, 90, { cols: ['#ffffff', '#c8b8ff', '#ffe9a8'], speed: 420, grav: -30, drag: 1, life: 2.4, size: [1, 2], add: true }), 600);
+  } else if (r === 'M') { hitStop(.16); shake(14); flash(.75); vibrate([40, 50, 80]); setTimeout(() => burst(sc.x, sc.y, 60, { cols: BURST.M.cols, speed: 900, grav: 0, drag: 3, life: .8, add: true }), 160); }
   else if (r === 'E') { hitStop(.07); shake(7); flash(.35); vibrate(30); }
   else if (r === 'R') shake(2.5);
-  if (rank >= 3) setTimeout(() => { document.getElementById('dim').style.opacity = '0'; }, r === 'M' ? 900 : 300);   // only the card that dimmed the room lifts it
+  if (r === 'D') setTimeout(() => note(`A Divine card! About 1 pack in ${Math.round(1 / rarOdds('D'))} has one.`, 4200), 900);
+  else if (gild) setTimeout(() => note(`Gilded! Only about 1 card in ${Math.round(1 / GILD)} comes out gilded. This is No. ${k.p.gild}.`, 4200), 900);
+  if (r === 'D' || r === 'M') document.getElementById('dim').style.opacity = '1';      // once turned: the room goes dark for the biggest
+  if (k.told || r === 'D' || r === 'M') setTimeout(() => { document.getElementById('dim').style.opacity = '0'; }, r === 'D' ? 1500 : r === 'M' ? 900 : 300);   // only the card that dimmed the room lifts it
   k.body.push({ s: rank >= 2 ? .9 : .3 });
   k.state = 'shown'; G.shown = k;
   showCap(k);
@@ -119,9 +152,10 @@ function summary() {
     const s = L.spread[i]; k.state = 'spread'; k.el.style.zIndex = String(10 + i);
     setTimeout(() => k.body.to({ x: s.x, y: s.y, s: L.ss, r: s.r }, 'base'), i * 50);
   });
-  const best = G.cards[G.cards.length - 1], news = G.cards.filter(k => k.p.isNew).length;
+  const score = k => RAR[k.c.r].rank + (k.p.gild ? 4.5 : 0);         // a gilded card beats a Mythic, a Divine beats both
+  const best = G.cards.reduce((a, k) => score(k) > score(a) ? k : a, G.cards[G.cards.length - 1]), news = G.cards.filter(k => k.p.isNew).length;
   setTimeout(() => {
-    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
+    showCap(null, `Best pull: ${best.p.gild ? 'Gilded ' : ''}${best.c.name}`, `${RAR[best.c.r].name}${best.p.gild ? ` · No. ${best.p.gild}` : best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
   }, 300);
   SFX.whoosh(.12, .35, 300, 1400);
 }
@@ -189,8 +223,8 @@ function showCap(k, title, sub, y) {
   if (k) {
     const own = G.own[k.p.id], m = RAR[k.c.r];
     title = k.c.name;
-    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
-    b.style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
+    sub = `${m.name}${k.p.gild ? ` · Gilded No. ${k.p.gild}` : k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
+    b.style.color = k.p.gild ? '#ffe08a' : m.rank >= 2 ? m.glow : 'var(--bone)';
     y = L.capY;
   } else b.style.color = 'var(--bone)';
   const beside = k && L.side;                  // a phone on its side: the words sit to the right of the card

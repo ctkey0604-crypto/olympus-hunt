@@ -17,9 +17,30 @@ things are now.
   Power-ups arrive in the games through grants: Olympus Hunt applies them in town (`cardsGrants` in
   `game-src/94_cards.js`; Titan's Favour in `finishQuest`), Brick & Coin while a company runs (`cardsGrants` in
   `brick-and-coin/src/63_cards.js`; Rush in `rushMult`, Overtime in `offlineCap`, New orders in `ordersFillNow`).
+- **Rare cards (v0.6 of the page, Connor 12 Dec 2026: "genuinely rare cards"; he picked both):**
+  - **Divine**, a sixth rarity above Mythic: two a set, numbered past it (61/60, 62/60), so a set is complete without
+    them, and never forged. About 1 pack in 149 (the last slot), each one 1 in 299. A starlight frame (`starlight`,
+    `prismRing` in `src/20_cards.js`), a painting over the whole card (`DIVINE_ART`: The Three Brothers and Mount
+    Olympus there; The Golden Brick and The Lucky Coin in `src/22_bcart.js`), and their own reveal: the longest tell,
+    the room goes dark, a white flash and two waves of stars (`landed` in `src/60_reveal.js`, `SFX.reveal('D')`). A
+    Divine counts as a Mythic for bad-luck protection. Sells for 600 gems.
+  - **Gilded** copies: about 1 card in 1,000 (any card, any slot, instead of foil; 1 pack in 200). The server numbers
+    each card's gilded copies in the order they're pulled (`card_serial`, `card_gilded` in `src/cards.js`): a number is
+    never given twice, and it goes with the card in a trade. Gold leaf on the frame and "Gilded No. 3" on the card
+    (`gildFrame`), a gold tell and a shower of gold when it turns (`SFX.gild`). Sells for 10 times. A gilded copy is
+    extra: it's a spare while a plain or foil copy of the card stays; if it's the only copy, it stays (unless sold as a
+    last copy, on purpose). Never in Sell all.
+- **The build-up before a card turns gives little away (13 Dec 2026, Connor: "don't spoil the rarity too much"):** only the
+  last card of a pack builds up, every pack, in the same warm light whatever it is; its size (1-3) is rolled, leaning on
+  the card's rarity (`TELL_LV`, `TELL_ODDS` in `src/60_reveal.js`), and the light from the torn pack follows that roll,
+  not the card's colour. Earlier cards turn without warning. All that says what a card is comes once it has turned.
+- **A turned page types on its own keyboard:** a game shows the page upright on a sideways phone, so the phone's keyboard
+  would come up sideways; there the trade name field is read-only and a small upright keyboard (a-z, 0-9, _, Del) types
+  into it (`kbHtml` in `src/78_trade.js`).
 - **The standalone test page** (`public/index.html`): the same page with a pretend bank in the browser, 100,000 test
-  coins and 2,000 test gems. Trades there go to a pretend player, **Pythia**, who takes any fair offer. Add `#mythic` or
-  `#epic` to the address to see the big reveals. Also published privately as a Claude artifact.
+  coins and 2,000 test gems. Trades there go to a pretend player, **Pythia**, who takes any fair offer. Add `#divine`,
+  `#mythic` or `#epic` to the address to see the big reveals, or `#gilded` for a gilded third card. Also published
+  privately as a Claude artifact.
 
 ## Where things live
 
@@ -39,7 +60,7 @@ things are now.
 | `../src/cards.js` | **The bank** on Olympus Hunt's Worker: tables `card_*`, routes, achievements (`OH_ACH`), bounties (`OH_BOUNTY`, `OH_WEEKLY`), payouts with a ledger. `src/index.js` only imports it, adds its tables, routes `/api/cards/*`, and calls `cardsOnSave` from the saves PUT. |
 | `../game-src/94_cards.js` | In the game: the button, banner, the frame the page opens in, coin toasts (held during a hunt, shown on the results screen). `Store.push` (30_core.js) passes `res.awards` to it. |
 | `test/check.js` | The test page in a headless browser: desktop, Chromebook, phone upright and sideways, an old v0.2 library. |
-| `test/server_check.js` | The bank against `wrangler dev`: welcome gift, packs, rate limit, achievements once, bounties capped and plausible, swap once a day, bad-luck protection; step 4: selling only spares (and the last spare sold twice at once sells once), the forge, power-up limits and grants, trades (eligibility, fairness, spares only, accepted twice at once happens once, called off if the spares are gone). |
+| `test/server_check.js` | The bank against `wrangler dev`: welcome gift, packs, rate limit, achievements once, bounties capped and plausible, swap once a day, bad-luck protection; step 4: selling only spares (and the last spare sold twice at once sells once), the forge, power-up limits and grants, trades (eligibility, fairness, spares only, accepted twice at once happens once, called off if the spares are gone); rare cards (gilded numbering, trading and selling them, a Divine last and never forged: the local server needs the var `CARDS_TEST = "1"` so a request can force them with `X-Cards-Test: gild` or `divine`). |
 | `test/bc_check.js` | Brick & Coin with Trading Cards against two `wrangler dev`s; power-ups (Rush, Overtime) arriving in a company. |
 | `test/game_check.js` | Olympus Hunt with Trading Cards against `wrangler dev`: title button and banner, the page over the game, a pack, coin toasts, a new game, short window, Chromebook, phones. |
 

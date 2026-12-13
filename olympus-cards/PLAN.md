@@ -112,7 +112,8 @@ The list as it was:
   | Sell a spare for | 1 | 3 | 10 | 30 | 120 |
   | Forge a missing card for | 10 | 25 | 60 | 150 | 500 |
 
-  Foil spares sell for 3×. You can only forge cards you don't have.
+  Foil spares sell for 3×, gilded ones for 10×. You can only forge cards you don't have, and never a Divine (sells for
+  600; see NOTES.md, Rare cards).
 - **Collections:** each set is split into groups of 4–8 cards that belong together.
   - Olympus Hunt groups follow the god chapters, for example "Hermes' Road": Bandit, Slinger, Bull and Hermes.
   - B&C groups follow supply chains, for example "Woodworks": Wood, Planks, Chair, Furniture Set and Grand Piano. Zones

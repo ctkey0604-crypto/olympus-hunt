@@ -5,7 +5,7 @@
 //   - A bounty pays once too: its payment is a row like an achievement's, keyed by the day (or week).
 //   - Every coin in or out is a ledger row with its reason.
 // New tables only (CREATE TABLE IF NOT EXISTS). Nothing here reads or writes the existing tables, except reading saves.
-import { SETS, CARD, PACK_PRICE, PITY, rollPack, SELL, FOIL_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, tradeValue, tradeFair } from './cards_data.js';
+import { RAR, SETS, CARD, PACK_PRICE, PITY, rollPack, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, tradeValue, tradeFair } from './cards_data.js';
 
 const WELCOME = 300;                 // coins, the first time a logged-in player opens Trading Cards
 // 12 Dec 2026 (Connor): achievements pay only for progress made from now on. A game started before RESET_AT (an Olympus
@@ -46,8 +46,13 @@ export const CARD_TABLES = [
   // exactly one row: ok = changes(). If a step changed nothing (the cards or gems were gone meanwhile) the CHECK fails and the
   // whole batch rolls back. The batch empties the table at its end, so it never holds anything.
   `CREATE TABLE IF NOT EXISTS card_guard (ok INTEGER NOT NULL CHECK (ok = 1))`,
+  // Gilded copies (12 Dec 2026). card_serial counts the gilded copies of each card ever pulled, so a number is never given
+  // twice, even after a copy is sold. card_gilded is who holds each one now. A gilded copy also counts in card_own.n.
+  `CREATE TABLE IF NOT EXISTS card_serial (card TEXT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS card_gilded (card TEXT NOT NULL, no INTEGER NOT NULL, user TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (card, no))`,
+  `CREATE INDEX IF NOT EXISTS card_gilded_by_user ON card_gilded (user, card)`,
 ];
-export const CARD_USER_TABLES = ['card_wallet', 'card_own', 'card_ach', 'card_bounty', 'card_grant', 'card_pity', 'card_ledger', 'card_trade'];
+export const CARD_USER_TABLES = ['card_wallet', 'card_own', 'card_ach', 'card_bounty', 'card_grant', 'card_pity', 'card_ledger', 'card_trade', 'card_gilded'];
 // Deleting an account: its rows in every table above (by user), and trades offered to it.
 export const CARD_USER_SQL = [...CARD_USER_TABLES.map(t => `DELETE FROM ${t} WHERE user = ?`), 'DELETE FROM card_trade WHERE other = ?'];
 
@@ -393,7 +398,12 @@ export async function cardsRoute(req, env, url, user) {
   if (!GAMES[game]) return json({ error: 'No such game.' }, 400);
   if (path === '/api/cards/peek' && method === 'GET') return json(await peek(env, user.name, game, now));
   if (path === '/api/cards/me' && method === 'GET') return json(await me(env, user.name, game, now));
-  if (path === '/api/cards/open' && method === 'POST') { const b = await body(req); const r = await openPack(env, user.name, String(b.set || ''), now); return json(r, r.status || 200); }
+  if (path === '/api/cards/open' && method === 'POST') {
+    // test only: a local server started with the var CARDS_TEST = '1' forces a gilded third card or a Divine when the request
+    // asks (X-Cards-Test: gild or divine), so test/server_check.js needn't open a thousand packs. Never set on the live Workers.
+    const b = await body(req), test = env.CARDS_TEST === '1' ? String(req.headers.get('X-Cards-Test') || '') : '';
+    const r = await openPack(env, user.name, String(b.set || ''), now, test); return json(r, r.status || 200);
+  }
   if (path === '/api/cards/reroll' && method === 'POST') { const b = await body(req); const r = await reroll(env, user.name, game, Number(b.i), now); return json(r, r.status || 200); }
   // step 4: gems, power-ups and trades
   const post = method === 'POST', b = post ? await body(req) : null, out = r => json(r, r.status || 200);
@@ -440,13 +450,15 @@ async function me(env, user, game, now) {
   }
   w = await env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
   const G = GAMES[game], prog = obj(parse(w.prog, {})[game]);
-  const [{ results: own }, { results: ach }, b, { results: pity }, power, tr] = await Promise.all([
+  const [{ results: own }, { results: ach }, b, { results: pity }, power, tr, { results: gl }, { results: gilt }] = await Promise.all([
     env.DB.prepare('SELECT card, n, foil FROM card_own WHERE user = ?').bind(user).all(),
     env.DB.prepare('SELECT id FROM card_ach WHERE user = ? AND game = ?').bind(user, game).all(),
     bountyRows(env, user, game, now, prog),
     env.DB.prepare('SELECT card_set, since FROM card_pity WHERE user = ?').bind(user).all(),
     powerState(env, user, now),
     env.DB.prepare("SELECT COUNT(*) AS n FROM card_trade WHERE other = ? AND status = 'open' AND at > ?").bind(user, now - TRADE.days * DAY).first(),
+    env.DB.prepare('SELECT card, no FROM card_gilded WHERE user = ? ORDER BY no').bind(user).all(),
+    env.DB.prepare('SELECT card, n FROM card_serial WHERE card IN (SELECT card FROM card_gilded WHERE user = ?)').bind(user).all(),
   ]);
   await env.DB.prepare('UPDATE card_wallet SET seen = ? WHERE user = ?').bind(now, user).run();
   const done = new Set((ach || []).map(r => r.id));
@@ -454,7 +466,7 @@ async function me(env, user, game, now) {
     p: n0(parse(row.prog, [])[i]), coins, done: done.has(idOf(i)), pct: !!(defs[id] && defs[id].pct) })) : [];
   return {
     game, coins: w.coins, gems: w.gems, packs: w.packs, welcome, caught, power, trades: tr ? tr.n : 0,
-    own: Object.fromEntries((own || []).filter(r => CARD[r.card] && r.n > 0).map(r => [r.card, [r.n, r.foil]])),
+    own: ownOut(new Map([...withGilded(own, gl)].filter(([, r]) => r.n > 0))), gilt: Object.fromEntries((gilt || []).map(r => [r.card, r.n])),
     pity: Object.fromEntries((pity || []).map(r => [r.card_set, PITY - 1 - r.since])),
     ach: G.ach.map(a => ({ id: a.id, name: a.name, coins: a.coins, kind: a.kind, t: a.t, p: Math.min(a.t, n0(prog[a.id])), done: done.has(a.id) })),
     daily: { reset: nextDay(now) - now, reroll: !!b.daily && !b.daily.rerolled, list: bounties(b.daily, G.bounty, BOUNTY_COINS, i => `d:${b.day}:${i}`) },
@@ -464,7 +476,7 @@ async function me(env, user, game, now) {
 
 // Open a pack: take the coins, roll it here, put the cards in the library. Bad-luck protection: after PITY - 1 packs of a
 // set without a Mythic, the next has one.
-async function openPack(env, user, set, now) {
+async function openPack(env, user, set, now, test = '') {
   if (!SETS[set]) return { error: 'There’s no pack like that.', status: 400 };
   await ensureWallet(env, user, now);
   const take = await env.DB.prepare('UPDATE card_wallet SET coins = coins - ?, packs = packs + 1, last = ? WHERE user = ? AND coins >= ? AND last <= ?')
@@ -475,7 +487,10 @@ async function openPack(env, user, set, now) {
   }
   try {
     const p = await env.DB.prepare('SELECT since FROM card_pity WHERE user = ? AND card_set = ?').bind(user, set).first(), since = p ? p.since : 0;
-    const pull = rollPack(set, rnd, since >= PITY - 1 ? 'M' : null), mythic = pull.some(c => CARD[c.id].r === 'M');
+    // a Divine counts as a Mythic for the bad-luck protection
+    const pull = rollPack(set, rnd, test === 'divine' ? 'D' : since >= PITY - 1 ? 'M' : null);
+    if (test === 'gild') Object.assign(pull[2], { gild: true, foil: false });
+    const mythic = pull.some(c => RAR[CARD[c.id].r].rank >= RAR.M.rank);
     const ids = [...new Set(pull.map(c => c.id))];
     const { results: had } = await env.DB.prepare(`SELECT card FROM card_own WHERE user = ? AND n > 0 AND card IN (${ids.map(() => '?').join(',')})`).bind(user, ...ids).all();
     const have = new Set((had || []).map(r => r.card));
@@ -483,13 +498,25 @@ async function openPack(env, user, set, now) {
     await DB.batch([
       ...pull.map(c => DB.prepare(`INSERT INTO card_own (user, card, n, foil, at) VALUES (?, ?, 1, ?, ?)
         ON CONFLICT(user, card) DO UPDATE SET n = n + 1, foil = foil + excluded.foil`).bind(user, c.id, c.foil ? 1 : 0, now)),
+      // a gilded copy takes the card's next number
+      ...pull.filter(c => c.gild).flatMap(c => [
+        DB.prepare('INSERT INTO card_serial (card, n) VALUES (?, 1) ON CONFLICT(card) DO UPDATE SET n = n + 1').bind(c.id),
+        DB.prepare('INSERT INTO card_gilded (card, no, user, at) SELECT card, n, ?, ? FROM card_serial WHERE card = ?').bind(user, now, c.id)]),
       DB.prepare(`INSERT INTO card_pity (user, card_set, since) VALUES (?, ?, ?) ON CONFLICT(user, card_set) DO UPDATE SET since = excluded.since`).bind(user, set, mythic ? 0 : since + 1),
       DB.prepare('INSERT INTO card_ledger (user, at, coins, why) VALUES (?, ?, ?, ?)').bind(user, now, -PACK_PRICE, 'pack:' + set),
     ]);
-    const seen = new Set();
-    const out = pull.map(c => { const isNew = !have.has(c.id) && !seen.has(c.id); seen.add(c.id); return { id: c.id, foil: c.foil, isNew }; });
+    const seen = new Set(), nos = {}, gi = [...new Set(pull.filter(c => c.gild).map(c => c.id))];
+    if (gi.length) {
+      const { results } = await DB.prepare(`SELECT g.card, MAX(g.no) AS no, s.n AS of FROM card_gilded g JOIN card_serial s ON s.card = g.card
+        WHERE g.user = ? AND g.at = ? AND g.card IN (${gi.map(() => '?').join(',')}) GROUP BY g.card`).bind(user, now, ...gi).all();
+      for (const r of results || []) nos[r.card] = r;
+    }
+    const out = pull.map(c => {
+      const isNew = !have.has(c.id) && !seen.has(c.id); seen.add(c.id);
+      return c.gild && nos[c.id] ? { id: c.id, foil: false, gild: nos[c.id].no, isNew } : { id: c.id, foil: c.foil, isNew };
+    });
     const w = await DB.prepare('SELECT coins FROM card_wallet WHERE user = ?').bind(user).first();
-    return { pull: out, coins: w.coins, pity: mythic ? PITY - 1 : PITY - 2 - since };
+    return { pull: out, coins: w.coins, pity: mythic ? PITY - 1 : PITY - 2 - since, gilt: Object.fromEntries(Object.values(nos).map(r => [r.card, r.of])) };
   } catch (e) {
     await env.DB.prepare('UPDATE card_wallet SET coins = coins + ?, packs = packs - 1 WHERE user = ?').bind(PACK_PRICE, user).run();   // the pack never opened: the coins go back
     throw e;
@@ -525,7 +552,7 @@ export async function cardsTotals(env) {
 function tally(list, most = 200) {
   const out = new Map();
   for (const x of Array.isArray(list) ? list.slice(0, most) : []) {
-    const id = String(x && x.id || ''); if (!CARD[id]) continue;
+    const id = String(x && x.id || ''); if (!CARD[id] || Number(x.gild) > 0) continue;     // gilded copies: gildList
     const t = out.get(id) || { plain: 0, foil: 0 };
     if ('plain' in x || typeof x.foil === 'number') { t.plain += Math.max(0, Math.floor(Number(x.plain) || 0)); t.foil += Math.max(0, Math.floor(Number(x.foil) || 0)); }
     else if (x.foil === true) t.foil++; else t.plain++;
@@ -534,56 +561,99 @@ function tally(list, most = 200) {
   for (const [id, t] of out) if (!t.plain && !t.foil) out.delete(id);
   return out;
 }
+// The gilded copies a card list names, each once: [{id, no}] from entries {id, gild: no}.
+function gildList(list, most = 200) {
+  const out = [], seen = new Set();
+  for (const x of Array.isArray(list) ? list.slice(0, most) : []) {
+    const id = String(x && x.id || ''), no = Math.floor(Number(x && x.gild) || 0), k = id + '#' + no;
+    if (!CARD[id] || !(no > 0) || seen.has(k)) continue;
+    seen.add(k); out.push({ id, no });
+  }
+  return out;
+}
+const idsOf = (want, gl) => [...new Set([...want.keys(), ...gl.map(x => x.id)])];
+// card_own rows with g: the numbers of the gilded copies
+function withGilded(rows, gl) {
+  const m = new Map((rows || []).filter(r => CARD[r.card]).map(r => [r.card, { card: r.card, n: r.n, foil: r.foil, g: [] }]));
+  for (const r of gl || []) { const o = m.get(r.card); if (o) o.g.push(r.no); }
+  return m;
+}
 async function ownRows(env, user, ids) {
   if (!ids.length) return new Map();
-  const { results } = await env.DB.prepare(`SELECT card, n, foil FROM card_own WHERE user = ? AND card IN (${ids.map(() => '?').join(',')})`).bind(user, ...ids).all();
-  return new Map((results || []).map(r => [r.card, r]));
+  const q = ids.map(() => '?').join(',');
+  const [{ results }, { results: gl }] = await Promise.all([
+    env.DB.prepare(`SELECT card, n, foil FROM card_own WHERE user = ? AND card IN (${q})`).bind(user, ...ids).all(),
+    env.DB.prepare(`SELECT card, no FROM card_gilded WHERE user = ? AND card IN (${q}) ORDER BY no`).bind(user, ...ids).all()]);
+  return withGilded(results, gl);
 }
-// Spares a user holds of the wanted cards? The first copy of every card is never sold or traded.
-function hasSpares(rows, want) {
-  for (const [id, t] of want) { const r = rows.get(id), sp = spareOf(r ? r.n : 0, r ? r.foil : 0); if (t.plain > sp.plain || t.foil > sp.foil) return false; }
+// Spares a user holds of the wanted cards (and gilded copies, by number)? The first copy of every card is never sold or traded.
+function hasSpares(rows, want, gl = []) {
+  for (const id of idsOf(want, gl)) {
+    const r = rows.get(id), g = r ? r.g : [], sp = spareOf(r ? r.n : 0, r ? r.foil : 0, g.length), t = want.get(id) || { plain: 0, foil: 0 }, mine = gl.filter(x => x.id === id);
+    if (t.plain > sp.plain || t.foil > sp.foil || mine.length > sp.gild || mine.some(x => !g.includes(x.no))) return false;
+  }
   return true;
 }
-// SQL that takes copies of a card away only if they're spares (the same rule as spareOf), for a guard to check.
+// SQL that takes copies of a card away only if they're spares (the same rule as spareOf), for a guard to check. Plain and
+// foil copies are counted without the gilded ones (G_HERE).
+const G_HERE = '(SELECT COUNT(*) FROM card_gilded WHERE card_gilded.user = card_own.user AND card_gilded.card = card_own.card)';
 const TAKE_SPARES = `UPDATE card_own SET n = n - ?, foil = foil - ? WHERE user = ? AND card = ?
-  AND (CASE WHEN foil > 0 THEN n - foil >= ? AND foil - 1 >= ? ELSE n - 1 >= ? AND ? = 0 END)`;
+  AND (CASE WHEN foil > 0 THEN n - ${G_HERE} - foil >= ? AND foil - 1 >= ? ELSE n - ${G_HERE} - 1 >= ? AND ? = 0 END)`;
+// A gilded copy may go while a plain or foil copy of the card stays, or another gilded one does. (?1 user, ?2 card, ?3 number)
+const GILD_FREE = `((SELECT n FROM card_own WHERE user = ?1 AND card = ?2) - (SELECT COUNT(*) FROM card_gilded WHERE user = ?1 AND card = ?2) >= 1
+  OR (SELECT COUNT(*) FROM card_gilded WHERE user = ?1 AND card = ?2) >= 2)`;
+const dropOne = (DB, user, id) => [DB.prepare('UPDATE card_own SET n = n - 1 WHERE user = ? AND card = ? AND n >= 1').bind(user, id), guardChanged(DB)];
+// (any: the player asked to sell it even if it's their last copy)
+const sellGilded = (DB, user, x, any = false) => [DB.prepare(`DELETE FROM card_gilded WHERE user = ?1 AND card = ?2 AND no = ?3 AND ${any ? '1' : GILD_FREE}`).bind(user, x.id, x.no), guardChanged(DB), ...dropOne(DB, user, x.id)];
+// (the copy keeps its number, and counts for its new holder at once, so neither side's plain and foil counts move)
+const moveGilded = (DB, from, to, x, now) => [DB.prepare(`UPDATE card_gilded SET user = ?4 WHERE user = ?1 AND card = ?2 AND no = ?3 AND ${GILD_FREE}`).bind(from, x.id, x.no, to),
+  guardChanged(DB), ...dropOne(DB, from, x.id), giveCards(DB, to, x.id, { plain: 1, foil: 0 }, now)];
 const takeSpares = (DB, user, id, t) => DB.prepare(TAKE_SPARES).bind(t.plain + t.foil, t.foil, user, id, t.plain, t.foil, t.plain + t.foil, t.foil);
 const giveCards = (DB, user, id, t, now) => DB.prepare(`INSERT INTO card_own (user, card, n, foil, at) VALUES (?, ?, ?, ?, ?)
   ON CONFLICT(user, card) DO UPDATE SET n = n + excluded.n, foil = foil + excluded.foil`).bind(user, id, t.plain + t.foil, t.foil, now);
-const ownOut = rows => Object.fromEntries([...rows.values()].map(r => [r.card, [r.n, r.foil]]));
+const ownOut = rows => Object.fromEntries([...rows.values()].map(r => [r.card, r.g && r.g.length ? [r.n, r.foil, r.g] : [r.n, r.foil]]));
 
-// Sell cards for gems: cards [{id, plain, foil}] (how many plain and foil copies of each). Spares only, unless the entry
-// says all: true (13 Dec 2026, Connor: "make sure you can sell your cards"): then every copy may go, the last one too, and
-// the card leaves the Library (its row stays at n = 0, which reads as not owned).
-const TAKE_ANY = 'UPDATE card_own SET n = n - ?, foil = foil - ? WHERE user = ? AND card = ? AND n - foil >= ? AND foil >= ?';
+// Sell cards for gems: cards [{id, plain, foil}] (how many plain and foil copies of each), and gilded copies [{id, gild: no}].
+// Spares only, unless the entry says all: true (13 Dec 2026, Connor: "make sure you can sell your cards"): then every copy
+// may go, the last one too, and the card leaves the Library (its row stays at n = 0, which reads as not owned).
+const TAKE_ANY = `UPDATE card_own SET n = n - ?, foil = foil - ? WHERE user = ? AND card = ? AND n - ${G_HERE} - foil >= ? AND foil >= ?`;
 async function sell(env, user, cards, now) {
-  const want = tally(cards), every = new Set((Array.isArray(cards) ? cards : []).filter(x => x && x.all === true).map(x => String(x.id)));
-  if (!want.size) return { error: 'Pick some cards to sell.', status: 400 };
+  const list = Array.isArray(cards) ? cards : [], every = new Set(list.filter(x => x && x.all === true).map(x => String(x.id)));
+  const want = tally(list), gl = gildList(list), ids = idsOf(want, gl);
+  if (!ids.length) return { error: 'Pick some cards to sell.', status: 400 };
   await ensureWallet(env, user, now);
-  const rows = await ownRows(env, user, [...want.keys()]);
+  const rows = await ownRows(env, user, ids);
   const spares = new Map([...want].filter(([id]) => !every.has(id))), whole = [...want].filter(([id]) => every.has(id));
-  if (!hasSpares(rows, spares)) return { error: 'Those spares aren’t there any more. One of every card stays unless you sell your last one.', status: 409 };
-  if (whole.some(([id, t]) => { const r = rows.get(id); return !r || t.plain > r.n - r.foil || t.foil > r.foil; })) return { error: 'You don’t have that many of that card.', status: 409 };
+  const gSpare = gl.filter(x => !every.has(x.id)), gWhole = gl.filter(x => every.has(x.id));
+  if (!hasSpares(rows, spares, gSpare)) return { error: 'Those spares aren’t there any more. One of every card stays unless you sell your last one.', status: 409 };
+  if (whole.some(([id, t]) => { const r = rows.get(id); return !r || t.plain > r.n - r.foil - r.g.length || t.foil > r.foil; })
+    || gWhole.some(x => { const r = rows.get(x.id); return !r || !r.g.includes(x.no); })) return { error: 'You don’t have that many of that card.', status: 409 };
   let gems = 0, n = 0;
   for (const [id, t] of want) { gems += SELL[CARD[id].r] * (t.plain + t.foil * FOIL_SELL); n += t.plain + t.foil; }
-  const DB = env.DB, gone = whole.filter(([id, t]) => rows.get(id).n === t.plain + t.foil).map(([id]) => id);
+  for (const x of gl) { gems += SELL[CARD[x.id].r] * GILD_SELL; n++; }
+  const gone = [...every].filter(id => rows.get(id) && rows.get(id).n === ((want.get(id) || { plain: 0, foil: 0 }).plain + (want.get(id) || { foil: 0 }).foil + gWhole.filter(x => x.id === id).length));
+  const DB = env.DB, why = `sold ${n} card${n > 1 ? 's' : ''}` + (gl.length ? ` (gilded ${gl.map(x => `${x.id} No. ${x.no}`).join(', ')})` : '') + (gone.length ? ` (last copy: ${gone.join(', ')})` : '');
   try {
     await DB.batch([
       ...[...spares].flatMap(([id, t]) => [takeSpares(DB, user, id, t), guardChanged(DB)]),
       ...whole.flatMap(([id, t]) => [DB.prepare(TAKE_ANY).bind(t.plain + t.foil, t.foil, user, id, t.plain, t.foil), guardChanged(DB)]),
+      ...gSpare.flatMap(x => sellGilded(DB, user, x)),
+      ...gWhole.flatMap(x => sellGilded(DB, user, x, true)),
       DB.prepare('UPDATE card_wallet SET gems = gems + ? WHERE user = ?').bind(gems, user), guardChanged(DB),
-      DB.prepare('INSERT INTO card_ledger (user, at, gems, why) VALUES (?, ?, ?, ?)').bind(user, now, gems, `sold ${n} card${n > 1 ? 's' : ''}` + (gone.length ? ` (last copy: ${gone.join(', ')})` : '')),
+      DB.prepare('INSERT INTO card_ledger (user, at, gems, why) VALUES (?, ?, ?, ?)').bind(user, now, gems, why),
       guardClear(DB),
     ]);
   } catch (e) { return { error: 'Your cards changed meanwhile. Try again.', status: 409 }; }
   const w = await DB.prepare('SELECT gems FROM card_wallet WHERE user = ?').bind(user).first();
-  return { ok: true, sold: n, got: gems, gems: w.gems, own: ownOut(await ownRows(env, user, [...want.keys()])) };
+  return { ok: true, sold: n, got: gems, gems: w.gems, own: ownOut(await ownRows(env, user, ids)) };
 }
 
 // Forge a card you don't have yet, for gems.
 async function forge(env, user, id, now) {
   const c = CARD[id]; if (!c) return { error: 'There’s no card like that.', status: 400 };
-  const w = await ensureWallet(env, user, now), price = FORGE[c.r];
+  const price = FORGE[c.r];
+  if (!price) return { error: `A ${RAR[c.r].name} card can’t be forged. It only comes out of packs, or in a trade.`, status: 409 };
+  const w = await ensureWallet(env, user, now);
   const had = await env.DB.prepare('SELECT n FROM card_own WHERE user = ? AND card = ? AND n > 0').bind(user, id).first();
   if (had) return { error: 'You have that card already. The forge only makes cards you’re missing.', status: 409 };
   if (w.gems < price) return { error: `Forging a ${c.name} takes ${price} gems. You have ${w.gems}.`, gems: w.gems, status: 402 };
@@ -657,7 +727,11 @@ async function tradeReady(env, user) {
   return { ok: packs >= TRADE.minPacks && earned >= TRADE.minEarned, packs, earned };
 }
 const notReady = r => `Trading opens once you’ve opened ${TRADE.minPacks} packs and earned ${TRADE.minEarned} coins by playing (you’re at ${Math.min(r.packs, TRADE.minPacks)} packs and ${Math.min(r.earned, TRADE.minEarned)} coins).`;
-const cardList = list => (Array.isArray(list) ? list : []).slice(0, TRADE.max + 1).map(c => ({ id: String(c && c.id || ''), foil: !!(c && c.foil) }));
+// a side of a trade: [{id, foil}], or {id, foil: false, gild: no} for a gilded copy
+const cardList = list => (Array.isArray(list) ? list : []).slice(0, TRADE.max + 1).map(c => {
+  const id = String(c && c.id || ''), g = Math.floor(Number(c && c.gild) || 0);
+  return g > 0 ? { id, foil: false, gild: g } : { id, foil: !!(c && c.foil) };
+});
 const tradeRow = r => ({ id: r.id, from: r.user, to: r.other, give: parse(r.give, []), get: parse(r.get, []), status: r.status, at: r.at, done: r.done || 0 });
 async function trades(env, user, now) {
   await env.DB.prepare("UPDATE card_trade SET status = 'expired' WHERE status = 'open' AND at <= ? AND (user = ? OR other = ?)").bind(now - TRADE.days * DAY, user, user).run();
@@ -678,8 +752,11 @@ async function sparesOf(env, user, name, now) {
   if (!(await userExists(env, name))) return { error: 'There’s no player with that name.', status: 404 };
   const [me, them] = await Promise.all([tradeReady(env, user), tradeReady(env, name)]);
   if (!me.ok) return { error: notReady(me), status: 403 };
-  const { results } = await env.DB.prepare('SELECT card, n, foil FROM card_own WHERE user = ? AND n > 1').bind(name).all();
-  const spares = (results || []).filter(r => CARD[r.card]).map(r => ({ id: r.card, ...spareOf(r.n, r.foil) })).filter(x => x.plain + x.foil > 0);
+  const [{ results }, { results: gl }] = await Promise.all([env.DB.prepare('SELECT card, n, foil FROM card_own WHERE user = ? AND n > 1').bind(name).all(),
+    env.DB.prepare('SELECT card, no FROM card_gilded WHERE user = ? ORDER BY no').bind(name).all()]);
+  // gilded spares by number: all of them, or all but the first when gilded copies are all they have
+  const spares = [...withGilded(results, gl).values()].map(r => { const sp = spareOf(r.n, r.foil, r.g.length); return { id: r.card, plain: sp.plain, foil: sp.foil, gild: r.g.slice(r.g.length - sp.gild) }; })
+    .filter(x => x.plain + x.foil + x.gild.length > 0);
   return { name, ready: them.ok, spares };
 }
 async function offer(env, user, b, now) {
@@ -694,9 +771,10 @@ async function offer(env, user, b, now) {
   const [me, them] = await Promise.all([tradeReady(env, user), tradeReady(env, to)]);
   if (!me.ok) return { error: notReady(me), status: 403 };
   if (!them.ok) return { error: `${to} can’t trade yet: they need ${TRADE.minPacks} packs opened and ${TRADE.minEarned} coins earned by playing.`, status: 403 };
-  const mine = tally(give), theirs = tally(get);
-  if (!hasSpares(await ownRows(env, user, [...mine.keys()]), mine)) return { error: 'You can only trade spares: one of every card stays in your Library.', status: 409 };
-  if (!hasSpares(await ownRows(env, to, [...theirs.keys()]), theirs)) return { error: `${to} doesn’t have those spares.`, status: 409 };
+  const mine = tally(give), theirs = tally(get), gMine = gildList(give), gTheirs = gildList(get);
+  if (gMine.length + gTheirs.length !== [...give, ...get].filter(c => c.gild).length) return { error: 'Each gilded card can only go in once.', status: 400 };
+  if (!hasSpares(await ownRows(env, user, idsOf(mine, gMine)), mine, gMine)) return { error: 'You can only trade spares: one of every card stays in your Library.', status: 409 };
+  if (!hasSpares(await ownRows(env, to, idsOf(theirs, gTheirs)), theirs, gTheirs)) return { error: `${to} doesn’t have those spares.`, status: 409 };
   const [open, sent] = await Promise.all([
     env.DB.prepare("SELECT COUNT(*) AS n FROM card_trade WHERE user = ? AND status = 'open' AND at > ?").bind(user, now - TRADE.days * DAY).first(),
     env.DB.prepare('SELECT COUNT(*) AS n FROM card_trade WHERE user = ? AND at >= ?').bind(user, dayStart(now)).first()]);
@@ -718,12 +796,14 @@ async function accept(env, user, id, now) {
   const [ca, cb] = await Promise.all([count(from), count(user)]);
   if (cb.n >= TRADE.perDay) return { error: `That’s ${TRADE.perDay} trades today, the most there can be. Try again tomorrow.`, status: 429 };
   if (ca.n >= TRADE.perDay) return { error: `${from} has made ${TRADE.perDay} trades today. Try again tomorrow.`, status: 429 };
-  const out = tally(give), back = tally(get), DB = env.DB;
+  const out = tally(give), back = tally(get), gOut = gildList(give), gBack = gildList(get), DB = env.DB;
   try {
     await DB.batch([
       DB.prepare("UPDATE card_trade SET status = 'done', done = ? WHERE id = ? AND other = ? AND status = 'open'").bind(now, id, user), guardChanged(DB),
       ...[...out].flatMap(([cid, t]) => [takeSpares(DB, from, cid, t), guardChanged(DB)]),
       ...[...back].flatMap(([cid, t]) => [takeSpares(DB, user, cid, t), guardChanged(DB)]),
+      ...gOut.flatMap(x => moveGilded(DB, from, user, x, now)),
+      ...gBack.flatMap(x => moveGilded(DB, user, from, x, now)),
       ...[...out].map(([cid, t]) => giveCards(DB, user, cid, t, now)),
       ...[...back].map(([cid, t]) => giveCards(DB, from, cid, t, now)),
       guardClear(DB),
@@ -733,7 +813,7 @@ async function accept(env, user, id, now) {
     if (now2 && now2.status === 'open') { await DB.prepare("UPDATE card_trade SET status = 'failed', done = ? WHERE id = ? AND status = 'open'").bind(now, id).run(); return { error: 'One of you doesn’t have those spares any more, so the trade was called off.', status: 409 }; }
     return { error: 'That offer isn’t open any more.', status: 409 };
   }
-  const own = await ownRows(env, user, [...new Set([...out.keys(), ...back.keys()])]);
+  const own = await ownRows(env, user, [...new Set([...idsOf(out, gOut), ...idsOf(back, gBack)])]);
   return { ok: true, own: ownOut(own), got: give, gave: get, ...(await trades(env, user, now)) };
 }
 async function tradeEnd(env, user, id, status, now) {

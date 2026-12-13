@@ -170,7 +170,7 @@ function subject(c, full) {
   let k = b.k; while (k > 1 && (b.cv.width * k > maxW || b.cv.height * k > maxH)) k--;
   return { cv: b.cv, k, bust };
 }
-const isFull = c => c.r === 'M' || !!(c.art && c.art.k === 'lm');   // Mythics and landmarks are full art
+const isFull = c => c.r === 'M' || c.r === 'D' || !!(c.art && c.art.k === 'lm');   // Mythics, Divines and landmarks are full art
 function drawSprite(x, id, cx, gy, k, float) { drawCv(x, sprCanvas(id), cx, gy, k, float); }
 function drawCv(x, s, cx, gy, k, float, noShadow) {
   if (!s || !k) return;
@@ -186,6 +186,7 @@ function frame(x, r) {
   box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
   box(x, 2, 1, CW - 4, CH - 2, m.lo); box(x, 1, 2, CW - 2, CH - 4, m.lo);
   box(x, 2, 2, CW - 4, CH - 4, m.base);
+  if (r === 'D') starlight(x);
   if (r === 'M') for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 6 || j < 6 || i >= CW - 6 || j >= CH - 6) box(x, i, j, 1, 1, ICHOR[((i + j) >> 2) % ICHOR.length]);
   box(x, 2, 2, CW - 4, 1, m.hi); box(x, 2, 2, 1, CH - 4, m.hi); box(x, 3, CH - 3, CW - 5, 1, m.lo); box(x, CW - 3, 3, 1, CH - 5, m.lo);
   box(x, 5, 5, CW - 10, CH - 10, m.lo); box(x, 6, 6, CW - 12, CH - 12, PANEL);
@@ -198,8 +199,86 @@ function frame(x, r) {
     box(x, 6, 6, CW - 12, 1, '#5b9bd5'); box(x, 6, CH - 7, CW - 12, 1, '#5b9bd5');
   } else if (r === 'E') {     // rosettes in the corners
     for (const [i, j] of [[3, 3], [CW - 6, 3], [3, CH - 6], [CW - 6, CH - 6]]) { box(x, i + 1, j, 1, 3, m.hi); box(x, i, j + 1, 3, 1, m.hi); box(x, i + 1, j + 1, 1, 1, m.lo); }
+  } else if (r === 'D') {     // a prism of light around the art, and stars on the frame
+    prismRing(x, 5, 5, CW - 10, CH - 10);
+    for (const [i, j] of [[3, 3], [CW - 4, 3], [3, CH - 4], [CW - 4, CH - 4], [3, CH / 2], [CW - 4, CH / 2]]) sparkle(x, i, j, 1, '#c8b8ff');
   }
 }
+/* ---- Divine (12 Dec 2026): the starlight frame; and Gilded, gold leaf over any frame ---- */
+const PRISM = ['#ff9a8a', '#ffd88a', '#e8ff9a', '#9af0b0', '#8ae0ff', '#9ab0ff', '#d09aff', '#ff9ae0'];
+function starlight(x) {        // the frame's band: the night sky, full of stars
+  const q = rng(7331);
+  for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 5 || j < 5 || i >= CW - 5 || j >= CH - 5) {
+    const v = q(); box(x, i, j, 1, 1, v < .07 ? '#ffffff' : v < .12 ? '#c8b8ff' : v < .14 ? '#ffe9a8' : (i * 3 + j) % 7 ? '#241e52' : '#2c2560');
+  }
+}
+function prismRing(x, X, Y, W, H) {   // a 1px line of rainbow round a box, the colours walking round it
+  let k = 0; const put = (i, j) => box(x, i, j, 1, 1, PRISM[(k++ >> 2) % PRISM.length]);
+  for (let i = X; i < X + W; i++) put(i, Y); for (let j = Y + 1; j < Y + H; j++) put(X + W - 1, j);
+  for (let i = X + W - 2; i >= X; i--) put(i, Y + H - 1); for (let j = Y + H - 2; j > Y; j--) put(X, j);
+}
+function sparkle(x, cx, cy, r, col, core = '#ffffff') { box(x, cx - r, cy, r * 2 + 1, 1, col); box(x, cx, cy - r, 1, r * 2 + 1, col); box(x, cx, cy, 1, 1, core); }
+// Gilded: gold leaf over the frame's band, engraved in a diamond lattice. The rarity keeps a line of its colour inside it.
+function gildFrame(x, r) {
+  for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 5 || j < 5 || i >= CW - 5 || j >= CH - 5) {
+    const d = ((i + j) & 3) === 0 || ((i - j + 512) & 3) === 0;
+    box(x, i, j, 1, 1, d ? '#b8862a' : (i + j) & 1 ? '#f6d36b' : '#ebc152');
+  }
+  box(x, 2, 2, CW - 4, 1, '#fff2b8'); box(x, 2, 2, 1, CH - 4, '#fff2b8'); box(x, 3, CH - 3, CW - 5, 1, '#8f6c1c'); box(x, CW - 3, 3, 1, CH - 5, '#8f6c1c');
+  if (r === 'D') prismRing(x, 5, 5, CW - 10, CH - 10);
+  else { const m = RAR[r]; box(x, 5, 5, CW - 10, 1, m.base); box(x, 5, CH - 6, CW - 10, 1, m.base); box(x, 5, 5, 1, CH - 10, m.base); box(x, CW - 6, 5, 1, CH - 10, m.base); }
+  for (const [i, j] of [[3, 3], [CW - 4, 3], [3, CH - 4], [CW - 4, CH - 4]]) sparkle(x, i, j, 1, '#fff2b8');
+}
+// A figure with a line of starlight round it, standing on gy (whole scale k)
+function haloFig(x, id, cx, gy, k, col = '#e4ecff') {
+  const s = sprCanvas(id); if (!s) return;
+  const w = s.width * k, h = s.height * k, X0 = Math.round(cx - w / 2), Y0 = gy - h + 1, glow = solidCanvas(s, col);
+  x.imageSmoothingEnabled = false;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) x.drawImage(glow, X0 + dx, Y0 + dy, w, h);
+  x.drawImage(s, X0, Y0, w, h);
+}
+// The Divine paintings: each fills the whole card (x, X, Y, W, H, gy, r as a scene). Millbrook's are in 22_bcart.js.
+const DIVINE_ART = {
+  // the three sons of Cronus over the three realms they drew lots for: the sea, the sky and the underworld
+  brothers(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0a0820', '#141038', '#221a52', '#2e2464', '#3a2c70']);
+    stars(x, X, Y, W, gy - Y - 16, 46, r() * 1e9, ['#ffffff', '#c8b8ff', '#ffe9a8', '#8a7ec8']);
+    const q = rng(r() * 1e9); for (let i = 0; i < 70; i++) { const t = q(); box(x, X + Math.round(t * W), Y + 12 + Math.round(t * 20 + (q() - .5) * 9), 1, 1, i % 3 ? '#3e3478' : '#6a5eb0'); }   // the Milky Way
+    const third = Math.round(W / 3), base = gy - 16;
+    bands(x, X, base, third, Y + H - base, ['#2c7a90', '#1e5a74', '#163e58']);                           // the sea
+    for (let j = base + 2; j < Y + H; j += 4) for (let k = (j >> 2) % 3; k < third; k += 5) box(x, X + k, j, 2, 1, '#bfe6ff');
+    bands(x, X + W - third, base, third, Y + H - base, ['#2a1e3a', '#1c1428', '#120c1a']);               // the underworld
+    for (let k = 2; k < third; k += 5) { box(x, X + W - third + k, base - 1, 1, 3, '#7fe08a'); box(x, X + W - third + k, base - 2, 1, 1, '#c8ffd0'); }
+    box(x, X + third, base + 3, W - 2 * third, Y + H - base, '#f6f0ff');                                // the sky's clouds, between
+    for (let k = third - 2; k <= W - third + 2; k += 7) cloud(x, X + k, base + 3, 9, '#f6f0ff', '#c8b8e8');
+    bolt(x, X + Math.round(W / 2) - 3, Y + 15, 2, '#ffd463', '#fff6d8');
+    haloFig(x, 'poseidon', X + 15, gy - 5, 2); haloFig(x, 'hades', X + W - 15, gy - 5, 2); haloFig(x, 'zeus', X + W / 2, gy, 2);
+  },
+  // Mount Olympus at night, above a sea of clouds, the gods' temple lit on its peak
+  olympus(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0a0820', '#161040', '#2a1c58', '#4a2a6a', '#7a3a6a', '#b85a6a']);
+    stars(x, X, Y, W, 40, 50, r() * 1e9, ['#ffffff', '#c8b8ff', '#ffe9a8', '#8a7ec8']);
+    sparkle(x, X + 12, Y + 22, 2, '#c8b8ff'); sparkle(x, X + W - 13, Y + 28, 1, '#ffe9a8');
+    const px = X + Math.round(W / 2), py = Y + 38;
+    x.fillStyle = '#ffe9a81c';
+    for (let a = -3; a <= 3; a++) { x.beginPath(); x.moveTo(px, py - 8); x.lineTo(px + a * 15 - 4, Y); x.lineTo(px + a * 15 + 4, Y); x.closePath(); x.fill(); }   // its light
+    for (let k = 0; k < W; k++) {                                                                       // the mountain, lit from the left
+      const d = Math.abs(X + k - px), top = py + Math.round(d * 1.2 + (d > 5 ? Math.sin(k * .9) * 1.5 : 0)); if (top >= gy) continue;
+      const lit = X + k < px, snow = Math.max(0, 11 - Math.round(d * .45));
+      box(x, X + k, top, 1, gy - top, lit ? '#5a4e86' : '#3a3260');
+      if (snow) box(x, X + k, top, 1, snow, lit ? '#f6f0ff' : '#b8b0d8');
+    }
+    disc(x, px, py - 8, 15, '#ffe9a814'); disc(x, px, py - 8, 10, '#ffe9a81c');
+    const tx = px - 11, ty = py - 1;                                                                   // the temple: steps, columns, a gold roof
+    box(x, tx - 1, ty, 24, 2, '#cfc9bc'); box(x, tx, ty - 1, 22, 1, '#ebe6db');
+    for (let i = 0; i < 4; i++) { box(x, tx + 1 + i * 6, ty - 10, 3, 9, '#f6f0ff'); box(x, tx + 3 + i * 6, ty - 10, 1, 9, '#a39dc0'); }
+    for (let i = 0; i < 3; i++) box(x, tx + 4 + i * 6, ty - 9, 3, 8, '#ffd46355');
+    box(x, tx - 1, ty - 12, 24, 2, '#e6b844');
+    for (let j = 0; j < 5; j++) box(x, tx + j * 2, ty - 13 - j, 22 - j * 4, 1, j % 2 ? '#fff2b8' : '#e6b844');
+    for (let k = -6; k < W + 8; k += 9) cloud(x, X + k, gy - 7 + (k & 1), 11, '#f6f0ff', '#c8b8e8');   // the sea of clouds
+    box(x, X, gy - 3, W, Y + H - gy + 3, '#f6f0ff');
+  },
+};
 function text(x, s, X, Y, font, col, shadow = INK, align = 'left') {
   x.font = font; x.textAlign = align; x.textBaseline = 'alphabetic';
   if (shadow) { x.fillStyle = shadow; x.fillText(s, X + 1, Y + 1); }
@@ -212,12 +291,22 @@ function wrap(x, s, font, w) {
 }
 
 /* ---- the front of a card ---- */
-const FRONTS = {};
-function cardFront(id, foil) {
-  const key = id + (foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
-  const c = CARD[id], m = RAR[c.r], full = isFull(c), [cv, x] = pen(CW, CH), seed = rng(hash(id)), sub = subject(c, full);
+const FRONTS = {}, TIGHT = new Set();
+// gild: a gilded copy's number (0 for none): gold leaf on the frame, its name in gold, and "Gilded No. 3" on it
+function cardFront(id, foil, gild = 0) {
+  gild = Math.max(0, Math.floor(Number(gild) || 0));
+  const key = id + (gild ? '#' + gild : foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
+  const c = CARD[id], m = RAR[c.r], full = isFull(c), [cv, x] = pen(CW, CH), seed = rng(hash(id));
   frame(x, c.r);
-  if (full) {                 // Mythics (and landmarks) are full art: the scene fills the card, the figure stands on the words' panel
+  if (gild) gildFrame(x, c.r);
+  if (c.paint) {              // Divines: a painting over the whole card
+    x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
+    DIVINE_ART[c.paint](x, 6, 6, CW - 12, CH - 12, FULL.gy, seed);
+    x.restore();
+    box(x, 6, 6, CW - 12, 12, '#0a0820b3');
+    box(x, 6, FULL.panel, CW - 12, CH - 6 - FULL.panel, '#100c2af2'); prismRing(x, 6, FULL.panel, CW - 12, 1);
+  } else if (full) {
+    const sub = subject(c, full);                 // Mythics (and landmarks) are full art: the scene fills the card, the figure stands on the words' panel
     x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
     SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, FULL.gy, seed);
     drawCv(x, sub.cv, CW / 2, FULL.gy, sub.k);
@@ -225,6 +314,7 @@ function cardFront(id, foil) {
     box(x, 6, 6, CW - 12, 12, '#140d0bb3');
     box(x, 6, FULL.panel, CW - 12, CH - 6 - FULL.panel, '#140d0bf0'); box(x, 6, FULL.panel, CW - 12, 1, m.lo);
   } else {
+    const sub = subject(c, full);
     box(x, ART.x - 1, ART.y - 1, ART.w + 2, ART.h + 2, m.lo);
     x.save(); x.beginPath(); x.rect(ART.x, ART.y, ART.w, ART.h); x.clip();
     const gy = ART.y + ART.h - 8, float = c.bg === 'sky';
@@ -236,10 +326,11 @@ function cardFront(id, foil) {
   }
   // name; a long one steps down a size to fit
   let ns = 11; x.font = `${ns}px ${FD}`; while (x.measureText(c.name).width > CW - 18 && ns > 8) x.font = `${--ns}px ${FD}`;
-  text(x, c.name, 9, 15, `${ns}px ${FD}`, '#f0e4cc');
+  text(x, c.name, 9, 15, `${ns}px ${FD}`, gild ? '#ffe08a' : '#f0e4cc');
   // type line: monster, god or Titan
   const ty = full ? FULL.panel + 8 : 81;
   text(x, c.kind, 9, ty, `500 6px ${FU}`, m.hi);
+  if (gild) text(x, `Gilded No. ${gild}`, CW - 9, ty, `500 6px ${FU}`, '#ffe08a', null, 'right');
   // words: the title (gods and Titans), then the flavour text, at the largest size that fits
   const top = full ? FULL.panel + 10 : 85, room = (full ? 113 : 110) - top;
   let fs = 6, lines;
@@ -249,11 +340,12 @@ function cardFront(id, foil) {
     if (lines.length * (fs + 1.5) <= room) break;
   }
   lines.forEach(([t, f, col], i) => text(x, t, 9, top + fs + i * (fs + 1.5), f, col, null));
+  if (lines.length * (fs + 1.5) > room) TIGHT.add(id);   // (test/check.js: every card's words fit)
   // foot: series, rarity in words, number
   const fy = CH - 9;
   text(x, SETS[c.set].short, 9, fy + 1, `5px ${FU}`, '#85735d', null);
   text(x, m.name, CW / 2, fy + 1, `500 5px ${FU}`, m.hi, null, 'center');
-  text(x, `${String(c.no).padStart(2, '0')}/${SETS[c.set].cards.length}`, CW - 9, fy + 1, `5px ${FU}`, '#85735d', null, 'right');
+  text(x, `${String(c.no).padStart(2, '0')}/${SETS[c.set].size}`, CW - 9, fy + 1, `5px ${FU}`, c.r === 'D' ? '#c8b8ff' : '#85735d', null, 'right');   // a Divine: 61/60
   return (FRONTS[key] = cv);
 }
 
@@ -292,10 +384,13 @@ function cardMissing(id) {
   box(x, 1, 1, CW - 2, CH - 2, '#1a1210'); box(x, 2, 2, CW - 4, CH - 4, '#231915');
   for (let i = 4; i < CW - 4; i += 4) { box(x, i, 2, 2, 1, '#3e2c24'); box(x, i, CH - 3, 2, 1, '#3e2c24'); }
   for (let j = 4; j < CH - 4; j += 4) { box(x, 2, j, 1, 2, '#3e2c24'); box(x, CW - 3, j, 1, 2, '#3e2c24'); }
-  const s = c.art ? bcSubject(c).cv : sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
+  if (c.r === 'D') { stars(x, 3, 3, CW - 6, CH - 6, 34, hash(id), ['#3a3070', '#2c2560', '#4a3e88']); prismRing(x, 2, 2, CW - 4, CH - 4); }
+  const s = c.paint ? null : c.art ? bcSubject(c).cv : sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
   if (sh) { let k = c.art ? bcSubject(c).k : spriteScale(c.spr, 70, 56, SPR_K); while (k > 1 && (sh.width * k > 70 || sh.height * k > 56)) k--; x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
-  text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
-  text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
+  const dv = c.r === 'D';
+  if (dv) text(x, '?', CW / 2, 62, `40px ${FD}`, '#3a3070', null, 'center');
+  text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, dv ? '#5a4e98' : '#4a382e', null, 'center');
+  text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, dv ? '#8a7ec8' : '#5e483b', null, 'center');
   return (MISS[id] = cv);
 }
 

@@ -4,7 +4,7 @@
 // The standalone test page: its pretend bank keeps the library in the browser with test coins (the server side has its
 // own test, server_check.js). Checks: the pack appears; dragging across its top buys it and tears it; five cards come
 // out and turn over one tap at a time; a pack costs 100 coins; the summary, the Library and Achievements tabs and the
-// close-up open; every card has its art, every creature is drawn at the same scale (one step more for the big ones);
+// close-up open; every card has its art (Divines are painted whole), every creature is drawn at the same scale (one step more for the big ones);
 // the library shows all 60 cards and the pack odds; no card has a glitter layer; without the coins the pack says so and
 // points at Achievements; a forced Mythic (#mythic) gets its full reveal; a Chromebook and a phone held upright and
 // sideways work; an old v0.2 library still loads; the shop sells spares, buys power-ups (asking twice) and forges, and a
@@ -68,9 +68,9 @@ async function tapThrough(page, shots, prefix) {
     return c.toDataURL();
   });
   fs.writeFileSync(path.join(OUT, 'sheet.png'), Buffer.from(sheet.split(',')[1], 'base64'));
-  const noArt = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !(c.art ? art.subject(c, false).cv : art.sprCanvas(c.spr))).map(c => c.id); });
+  const noArt = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !c.paint && !(c.art ? art.subject(c, false).cv : art.sprCanvas(c.spr))).map(c => c.id); });   // (Divines are painted whole)
   ok(noArt.length === 0, 'every card in both series has its art' + (noArt.length ? ': not ' + noArt.join(', ') : ''));
-  const odd = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !c.art && c.r !== 'M' && !c.big && art.artScale(c) !== art.SPR_K).map(c => c.id); });
+  const odd = await page.evaluate(() => { const { CARDS, art } = window.__cards; return CARDS.filter(c => !c.art && !c.paint && c.r !== 'M' && !c.big && art.artScale(c) !== art.SPR_K).map(c => c.id); });
   ok(odd.length === 0, 'every creature is drawn at the same scale' + (odd.length ? ': not ' + odd.join(', ') : ''));
   ok(await page.evaluate(() => window.__cards.G.coins === 100000 && /100/.test(document.getElementById('bOpen').textContent)), 'the test page has test coins, and the button says a pack costs 100');
   await tear(page);
@@ -87,8 +87,8 @@ async function tapThrough(page, shots, prefix) {
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('acts')).opacity === '1'), 'the summary shows its buttons');
   await page.click('#bLibrary2'); await wait(500);
   await page.screenshot({ path: path.join(OUT, 'd5-library.png'), fullPage: false });
-  ok(await page.evaluate(() => document.querySelectorAll('#lib-oh1 .slot').length === 60 && document.querySelectorAll('#lib-bc1 .slot').length === 60 && window.__cards.G.tab === 'library'), 'the Library has a shelf for each series, 60 slots each');
-  ok(await page.evaluate(() => document.querySelectorAll('#odds > div').length === 6 && document.getElementById('odds').offsetHeight > 0), 'the library shows the pack odds');
+  ok(await page.evaluate(() => ['oh1', 'bc1'].every(s => document.querySelectorAll(`#lib-${s} .slot:not(.dv)`).length === 60 && document.querySelectorAll(`#lib-${s} .slot.dv`).length === 2) && window.__cards.G.tab === 'library'), 'the Library has a shelf for each series, 60 slots each and 2 Divine after them');
+  ok(await page.evaluate(() => document.querySelectorAll('#odds > div').length === 8 && document.getElementById('odds').offsetHeight > 0), 'the library shows the pack odds (six rarities, foil and gilded)');
   ok(await page.evaluate(() => !document.getElementById('bReset') && !document.getElementById('bStats') && document.querySelectorAll('.bfoot h3').length === 1), 'no erase button or pack stats left in the library');
   await page.evaluate(() => { const s = document.getElementById('library'); s.scrollTop = s.scrollHeight; }); await wait(200);
   await page.screenshot({ path: path.join(OUT, 'd5b-library-odds.png') });
@@ -124,6 +124,56 @@ async function tapThrough(page, shots, prefix) {
   await page.evaluate(() => window.__cards.inspectOpen('zeus', false)); await wait(700);
   await page.mouse.move(900, 250); await wait(400); await page.screenshot({ path: path.join(OUT, 'm4-mythic-closeup.png') });
   await page.mouse.move(420, 560); await wait(400); await page.screenshot({ path: path.join(OUT, 'm5-mythic-closeup-tilt.png') });
+  await page.context().close();
+
+  console.log('Genuinely rare (12 Dec 2026): a forced Divine (#divine) and a gilded card (#gilded)');
+  page = await open(browser, { viewport: { width: 1280, height: 800 } }, '#divine');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  const dvId = await page.evaluate(() => window.__cards.G.pull[4].id);
+  ok(await page.evaluate(id => window.__cards.CARD[id].r === 'D', dvId), `the last card is a Divine (${dvId})`);
+  await wait(600);
+  for (let i = 0; i < 4; i++) { await page.waitForFunction(() => !window.__cards.G.busy); await page.keyboard.press('Space'); await wait(450); }
+  await page.waitForFunction(() => !window.__cards.G.busy); await page.keyboard.press('Space');
+  await wait(1400); await page.screenshot({ path: path.join(OUT, 'd1-divine-tell.png') });
+  await page.waitForFunction(() => window.__cards.G.idx === 5 && window.__cards.G.shown && !window.__cards.G.busy, null, { timeout: 8000 });
+  await wait(300); await page.screenshot({ path: path.join(OUT, 'd2-divine.png') });
+  ok(await page.evaluate(() => !!document.querySelector('.card[data-h=divine]') && /Divine/.test(document.getElementById('cap').textContent)), 'it turns over with its starlight, and says Divine');
+  await page.keyboard.press('Space'); await page.waitForFunction(() => window.__cards.G.mode === 'summary', null, { timeout: 6000 }); await wait(900);
+  await page.evaluate(() => window.__cards.showTab('library')); await wait(500);
+  ok(await page.evaluate(id => /1 of 2 Divine/.test(document.querySelector('#shelves .bhead').textContent) && !document.querySelector(`.slot.dv[data-id="${id}"]`).classList.contains('miss'), dvId), 'the Library shows it past the set: 1 of 2 Divine');
+  ok(await page.evaluate(() => /Divine/.test(document.getElementById('odds').textContent) && /Gilded/.test(document.getElementById('odds').textContent)), 'the odds list Divine and Gilded');
+  await page.evaluate(() => document.querySelector('.grid .beyond').scrollIntoView({ block: 'center' })); await wait(300);
+  await page.screenshot({ path: path.join(OUT, 'd3-library-divine.png') });
+  ok(await page.evaluate(() => { const A = window.__cards; A.CARDS.forEach(c => { A.art.cardFront(c.id); A.art.cardFront(c.id, false, 999); }); return A.art.TIGHT.size === 0; }), 'every card’s words fit on it, gilded or not');
+  await page.context().close();
+
+  page = await open(browser, { viewport: { width: 1280, height: 800 } }, '#gilded');
+  await page.keyboard.press('Space');
+  await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 5000 });
+  await wait(600);
+  for (let i = 0; i < 3; i++) { await page.waitForFunction(() => !window.__cards.G.busy); await page.keyboard.press('Space'); await wait(450); }
+  await page.waitForFunction(() => window.__cards.G.idx === 3 && window.__cards.G.shown && !window.__cards.G.busy, null, { timeout: 8000 });
+  await wait(300); await page.screenshot({ path: path.join(OUT, 'g1-gilded.png') });
+  const gl = await page.evaluate(() => window.__cards.G.pull[2]);
+  ok(gl.gild === 1 && await page.evaluate(() => !!document.querySelector('.card[data-gild]') && /Gilded No\. 1/.test(document.getElementById('cap').textContent)), `the third card comes out gilded and numbered: ${gl.id} No. ${gl.gild}`);
+  for (let i = 0; i < 3; i++) { await page.waitForFunction(() => !window.__cards.G.busy); await page.keyboard.press('Space'); await wait(500); }
+  await page.waitForFunction(() => window.__cards.G.mode === 'summary', null, { timeout: 8000 }); await wait(900);
+  ok(await page.evaluate(() => /Best pull: Gilded/.test(document.getElementById('cap').textContent)), 'the summary calls the gilded card the best pull');
+  await page.evaluate(() => window.__cards.showTab('library')); await wait(500);
+  await page.click(`.slot[data-id="${gl.id}"]`); await wait(700);
+  ok(await page.evaluate(() => /Gilded No\. 1/.test(document.querySelector('#insInfo span').textContent)), 'its close-up says its number');
+  await page.screenshot({ path: path.join(OUT, 'g2-gilded-closeup.png') });
+  await page.keyboard.press('Escape'); await wait(300);
+  await page.evaluate(() => window.__cards.showTab('shop')); await wait(300);
+  await page.click('[data-shop="forge"]'); await wait(300);
+  ok(await page.evaluate(() => [...document.querySelectorAll('.tile[data-forge]')].every(t => window.__cards.CARD[t.dataset.forge].r !== 'D')), 'the forge never offers a Divine');
+  await page.click('[data-shop="sell"]'); await wait(300);
+  const gemsNow = () => page.evaluate(() => window.__cards.G.gems), gg0 = await gemsNow();
+  await page.click('.tile[data-gild]'); await wait(200);
+  ok(await page.evaluate(() => /Gilded/.test(document.querySelector('.tile.armed .ask').textContent)), 'a gilded card sells on its own, after asking');
+  await page.click('.tile[data-gild].armed'); await wait(1300);
+  ok(await gemsNow() - gg0 === await page.evaluate(id => window.__cards.SELL[window.__cards.CARD[id].r] * window.__cards.GILD_SELL, gl.id), `and pays ${await gemsNow() - gg0} gems, ten times a plain one`);
   await page.context().close();
 
   console.log('Chromebook: a click opens the pack, and the close-up never shows a card back');
@@ -258,7 +308,7 @@ async function tapThrough(page, shots, prefix) {
     ok(await f.evaluate(() => document.documentElement.classList.contains('rot') && innerWidth < innerHeight), 'the page knows it’s turned, and sees an upright screen');
     const pk = await f.evaluate(() => { const r = document.getElementById('pack').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * .6]; });
     await tap(...pk); await wait(2500);
-    for (let i = 0; i < 6; i++) { await tap(160, 300); await wait(1300); }
+    for (let i = 0; i < 12 && await f.evaluate(() => window.__cards.G.mode !== 'summary'); i++) { await tap(160, 300); await wait(1300); }   // (the last card's build-up can take a while)
     ok(await f.evaluate(() => window.__cards.G.mode === 'summary'), 'taps open a pack and turn its cards');
     const tb = await f.evaluate(() => { const t = document.getElementById('tabs'), r = t.getBoundingClientRect(); return [r.top + r.height / 2, t.scrollWidth - t.clientWidth]; });
     await drag(260, tb[0], 60, tb[0]);
@@ -266,6 +316,17 @@ async function tapThrough(page, shots, prefix) {
     await f.evaluate(() => window.__cards.showTab('library')); await wait(500);
     await drag(160, 600, 160, 250);
     ok(await f.evaluate(() => document.getElementById('library').scrollTop > 200), 'a swipe scrolls the Library');
+    // 13 Dec 2026: the phone's own keyboard comes up sideways on a turned page, so the trade name has the page's own keyboard
+    const at = sel => f.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel);
+    await f.evaluate(() => window.__cards.showTab('trades')); await wait(900);
+    await tap(...await at('[data-tr="new"]')); await wait(500);
+    ok(await f.evaluate(() => document.getElementById('trName').readOnly && !!document.querySelector('.kb')), 'a new trade on a turned page brings up the page’s own keyboard, upright');
+    for (const ch of 'pythia') { await tap(...await at(`[data-key="${ch}"]`)); await wait(120); }
+    await tap(...await at('[data-key="back"]')); await tap(...await at('[data-key="a"]')); await wait(120);
+    ok(await f.evaluate(() => document.getElementById('trName').value === 'pythia'), 'typing on it fills in the name (and Del takes one off)');
+    await pg.screenshot({ path: path.join(OUT, 'turned-keyboard.png') });
+    await tap(...await at('.find button[type=submit]')); await wait(1200);
+    ok(await f.evaluate(() => window.__cards.TR.them && window.__cards.TR.them.name === 'pythia' && !document.querySelector('.kb')), 'Find works, and the keyboard goes away');
     await ctx.close();
   }
 

@@ -15,8 +15,11 @@ const RAR = {
   R: { name: 'Rare',     mat: 'Silver', rank: 2, base: '#aab4c0', lo: '#5a6472', hi: '#f2f6fa', ink: '#141a22', glow: '#9fd0ff', holo: 'art' },
   E: { name: 'Epic',     mat: 'Gold',   rank: 3, base: '#e6b844', lo: '#8f6c1c', hi: '#fff2b8', ink: '#2a1e08', glow: '#ffcf4a', holo: 'art2' },
   M: { name: 'Mythic',   mat: 'Ichor',  rank: 4, base: '#fff0c0', lo: '#c99a2e', hi: '#ffffff', ink: '#2a1e08', glow: '#fff4d0', holo: 'full' },
+  // Divine (12 Dec 2026): above Mythic, two a set, in about 1 pack in 150. Numbered past the end of the set (61/60, 62/60), so
+  // a set is complete without them, and the forge can't make them: they only come out of packs, or in a trade.
+  D: { name: 'Divine',   mat: 'Starlight', rank: 5, base: '#2c2560', lo: '#100c2a', hi: '#e4ecff', ink: '#100c2a', glow: '#d4c8ff', holo: 'divine' },
 };
-const RARS = ['C', 'U', 'R', 'E', 'M'];
+const RARS = ['C', 'U', 'R', 'E', 'M', 'D'];
 
 // A pack: five slots, each a chance of each rarity. The best card always comes out last.
 const SLOTS = [
@@ -24,9 +27,12 @@ const SLOTS = [
   { C: 1 },
   { C: .88, U: .12 },
   { U: .82, R: .18 },
-  { R: .72, E: .21, M: .07 },
+  { R: .7133, E: .21, M: .07, D: .0067 },
 ];
 const FOIL = .05;                       // any card, any slot
+// Gilded (12 Dec 2026): about 1 card in 1,000 comes out gilded, any card in any slot (instead of foil). The server numbers
+// every gilded copy of a card in the order they're pulled (Gilded Zeus No. 3), and the number goes with it in a trade.
+const GILD = .001;
 const PACK_PRICE = 100;                 // coins, for every series
 const PITY = 40;                        // a player who opens PITY - 1 packs of a set without a Mythic gets one in the next
 
@@ -34,9 +40,10 @@ const PITY = 40;                        // a player who opens PITY - 1 packs of 
    Balance (node olympus-cards/tools/pack_sim.js): a player has about 70 gems after 10 packs, 450 after 30, then makes about
    30 a pack, which is about 35 a day in each game once the achievements are done. Power-ups cost about 3 gems for each minute
    of play they save: a small one is about a day's gems, a weekly one about four or five days'. */
-const SELL = { C: 1, U: 3, R: 10, E: 30, M: 120 };    // gems for one spare
+const SELL = { C: 1, U: 3, R: 10, E: 30, M: 120, D: 600 };    // gems for one spare
 const FOIL_SELL = 3;                                   // a foil spare sells for three times as much
-const FORGE = { C: 10, U: 25, R: 60, E: 150, M: 500 }; // gems to make a card you don't have yet
+const GILD_SELL = 10;                                  // a gilded one for ten times as much
+const FORGE = { C: 10, U: 25, R: 60, E: 150, M: 500 }; // gems to make a card you don't have yet (never a Divine)
 
 // Power-ups, bought with gems. Buying one makes a grant on the server; the game it's for applies it the next time it can,
 // and keeps the grant's id in its save so it can never apply twice. A limit is per day or per week (midnight UTC; weeks start
@@ -132,6 +139,9 @@ const OH1 = [
   { id: 'poseidon',     name: 'Poseidon',          r: 'M', kind: 'Olympian', grp: 'poseidon',  bg: 'shore',      title: 'The Earth-Shaker', txt: 'When the ground trembles, he is angry.' },
   { id: 'hades',        name: 'Hades',             r: 'M', kind: 'Olympian', grp: 'hades',     bg: 'underworld', title: 'Lord of the Dead', txt: 'Everyone visits his kingdom eventually.' },
   { id: 'zeus',         name: 'Zeus',              r: 'M', kind: 'Olympian', grp: 'zeus',      bg: 'storm',      title: 'King of Olympus', txt: 'The sky is his, and so is the last word.' },
+  // Divine: painted whole (paint: DIVINE_ART in olympus-cards/src/20_cards.js), numbered after the set
+  { id: 'brothers',     name: 'The Three Brothers', r: 'D', kind: 'Olympians', grp: 'zeus',     paint: 'brothers', title: 'Sky, Sea and Underworld', txt: 'They drew lots for the world. Nobody asked for a redraw.' },
+  { id: 'olympus',      name: 'Mount Olympus',     r: 'D', kind: 'Realm',    grp: 'zeus',      paint: 'olympus',  title: 'Home of the Gods', txt: 'Above the clouds, where the feast never ends.' },
 ];
 
 // Brick & Coin, Series I: Millbrook. The art is Brick & Coin's own (olympus-cards/build.py copies its art code):
@@ -203,6 +213,9 @@ const BC1 = [
   { id: 'bc_pixcoin',   name: 'PixCoin',         r: 'E', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'pixcoin' },                    txt: 'Up thirty percent, down forty, up again by lunch. Hold on tight.' },
   // Mythic: the tallest thing for a hundred miles
   { id: 'bc_tower',     name: 'Tycoon Tower',    r: 'M', kind: 'Landmark', grp: 'landmarks', bg: 'night', art: { k: 'lm', id: 'tower' },       txt: 'The tallest thing for a hundred miles. Your name is at the top.' },
+  // Divine: the brick and the coin the town was built on
+  { id: 'bc_brick',     name: 'The Golden Brick', r: 'D', kind: 'Relic',    grp: 'landmarks', paint: 'brick', title: 'The First Brick', txt: 'Laid where Millbrook began. Solid gold, of course.' },
+  { id: 'bc_coin',      name: 'The Lucky Coin',   r: 'D', kind: 'Relic',    grp: 'landmarks', paint: 'coin',  title: 'The First Coin', txt: 'It picked where the town would stand. Never once tails.' },
 ];
 
 // Every set. A set's pack art and colours are picked by its game in the page; the cards and odds live here.
@@ -212,10 +225,14 @@ const SETS = {
 };
 const SET_IDS = Object.keys(SETS);
 const CARD = {};
-for (const s of Object.values(SETS)) s.cards.forEach((c, i) => {
-  if (CARD[c.id]) throw new Error('Two cards share the id ' + c.id);
-  c.no = i + 1; c.set = s.id; if (!c.art) c.spr = c.spr || c.id; CARD[c.id] = c;
-});
+for (const s of Object.values(SETS)) {
+  s.cards.forEach((c, i) => {
+    if (CARD[c.id]) throw new Error('Two cards share the id ' + c.id);
+    c.no = i + 1; c.set = s.id; if (!c.art && !c.paint) c.spr = c.spr || c.id; CARD[c.id] = c;
+  });
+  s.base = s.cards.filter(c => c.r !== 'D');      // the set to complete; its Divines come after it (61/60)
+  s.size = s.base.length;
+}
 const byRar = set => Object.fromEntries(RARS.map(r => [r, SETS[set].cards.filter(c => c.r === r)]));
 const BY_RAR = Object.fromEntries(SET_IDS.map(id => [id, byRar(id)]));
 
@@ -227,13 +244,19 @@ function cardOdds(c) {
 }
 function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
 function foilOdds() { return 1 - (1 - FOIL) ** SLOTS.length; }
+function gildOdds() { return 1 - (1 - GILD) ** SLOTS.length; }
 // What of a card a player may sell or trade: every copy but one, and the one kept is a foil if they have a foil.
-function spareOf(n, f) {
-  n = Math.max(0, Math.floor(n) || 0); f = Math.max(0, Math.min(n, Math.floor(f) || 0));
-  return f > 0 ? { plain: n - f, foil: f - 1 } : { plain: Math.max(0, n - 1), foil: 0 };
+// n counts every copy, gilded ones too; g of them are gilded. A gilded copy is extra: it can go as long as a plain or foil
+// copy stays; if gilded copies are all there is, the first (lowest number) stays. gild: how many gilded may go.
+function spareOf(n, f, g = 0) {
+  n = Math.max(0, Math.floor(n) || 0); g = Math.max(0, Math.min(n, Math.floor(g) || 0));
+  const b = n - g; f = Math.max(0, Math.min(b, Math.floor(f) || 0));
+  const out = f > 0 ? { plain: b - f, foil: f - 1 } : { plain: Math.max(0, b - 1), foil: 0 };
+  out.gild = b > 0 ? g : Math.max(0, g - 1);
+  return out;
 }
-const cardValue = (id, foil) => SELL[CARD[id].r] * (foil ? FOIL_SELL : 1);      // in gems, as a spare sells
-const tradeValue = list => list.reduce((n, c) => n + cardValue(c.id, c.foil), 0);
+const cardValue = (id, foil, gild) => SELL[CARD[id].r] * (gild ? GILD_SELL : foil ? FOIL_SELL : 1);      // in gems, as a spare sells
+const tradeValue = list => list.reduce((n, c) => n + cardValue(c.id, c.foil, c.gild), 0);
 // Neither side may be worth more than about twice the other (a little slack so Commons can be swapped two for one).
 const tradeFair = (a, b) => a > 0 && b > 0 && Math.max(a, b) <= 2 * Math.min(a, b) + 3;
 function oneIn(p) { const n = 1 / p; return n < 1.5 ? 'nearly every pack' : `about 1 in ${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} packs`; }
@@ -252,10 +275,11 @@ function rollPack(set, rnd, force) {
     let c, tries = 0;
     do { const pool = pools[r]; c = pool[Math.floor(rnd() * pool.length)]; } while (seen.has(c.id) && ++tries < 20);
     seen.add(c.id);
-    out.push({ id: c.id, foil: rnd() < FOIL });
+    const x = rnd(), gild = x < GILD;                 // one draw for the finish: gilded, foil or plain
+    out.push({ id: c.id, foil: !gild && x < GILD + FOIL, gild });
   });
   // commons in a random order, then by rarity, so the best card is always the last one turned over
   return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
 }
 
-export { RAR, RARS, SLOTS, FOIL, PACK_PRICE, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, oneIn, pickRar, rollPack, SELL, FOIL_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, cardValue, tradeValue, tradeFair };
+export { RAR, RARS, SLOTS, FOIL, GILD, PACK_PRICE, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, gildOdds, oneIn, pickRar, rollPack, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, cardValue, tradeValue, tradeFair };

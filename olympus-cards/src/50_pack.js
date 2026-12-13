@@ -1,6 +1,6 @@
 /* ============================== THE PACK ==================================
    Tearing it open: grab the top edge and drag across. The tear follows your finger (it only ever goes forward),
-   the foil crinkles faster as you drag faster, and light leaks out of the opening in the colour of the best card
+   the foil crinkles faster as you drag faster, and warm light leaks out of the opening (brighter for a bigger build-up)
    inside: silver-blue for a Rare, gold for an Epic, white-hot for a Mythic.
    ========================================================================== */
 const PK = { el: null, cv: null, body: null, sh: null, st: null, drag: null, clock: 0, glint: -1, glintT: 1.2, auto: null, gi: 0 };
@@ -26,7 +26,9 @@ function packNew() {
   drawPack(PK.cv, PK.st);
 }
 
-function packArm(pull) { const best = CARD[pull[pull.length - 1].id].r; PK.st.best = best; PK.st.glow = RAR[best].glow; }
+// The light from the opening is the same warm colour for every pack (13 Dec 2026: it used to be the best card's colour, which
+// gave the pack away); only how bright it is, and a flicker, follow the last card's rolled build-up (G.tellLv, 60_reveal.js).
+function packArm(pull) { G.tellLv = tellLevel(pull); PK.st.best = ['R', 'R', 'E', 'M'][G.tellLv]; PK.st.glow = '#fff2d8'; }
 
 // a screen point in the pack's art pixels
 function packLocal(e) {
@@ -119,7 +121,7 @@ function packTick(dt, raw) {
   // the light inside builds as the tear opens; the strip peels further the longer it gets
   const want = s.gone ? PK.gi : s.t > 0 ? (GLOW_I[s.best] || .4) * Math.min(1, s.t / PW * 1.4) * .8 : 0;
   s.gi += (want - s.gi) * Math.min(1, dt * 8);
-  if (s.best === 'M' && s.t > PW * .3) s.gi *= .85 + Math.random() * .3;   // a Mythic flickers
+  if (s.best === 'M' && s.t > PW * .3) s.gi *= .85 + Math.random() * .3;   // the biggest build-up flickers
   s.peel += (Math.min(1.15, .2 + s.t / PW * 1.1) - s.peel) * Math.min(1, dt * 12);
   s.sheen = (PK.body.p.ry.x / 14) - (PK.body.p.x.x / Math.max(300, L.W)) * .6;
   // a glint runs along the tear line now and then, to say "here"

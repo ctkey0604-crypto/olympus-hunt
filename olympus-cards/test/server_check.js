@@ -170,6 +170,54 @@ async function step4(BC) {
     const bc = await fetch(BC + '/api/cards/grants?game=bc', { headers: { Authorization: 'Bearer nope' } });
     ok(bc.status === 401, 'Brick & Coin’s server passes the new routes on only for a signed-in player');
   }
+  await rareCards(u2, t2);
+}
+
+// 12 Dec 2026: genuinely rare cards. Gilded copies are numbered by the server, sell for ten times, and trade with their
+// number; Divines come last in a pack and can't be forged. (The local server needs the var CARDS_TEST = '1' to force them.)
+async function rareCards(u2, t2) {
+  const { CARD, SELL, GILD_SELL, PITY, spareOf } = await import('file://' + path.join(ROOT, 'src', 'cards_data.js').replace(/\\/g, '/'));
+  console.log('Gilded and Divine cards');
+  const tg = await account('tg'), ug = await whoIs(tg);
+  await call('GET', '/api/cards/me?game=oh', undefined, tg);
+  ok(sqlLocal(`UPDATE card_wallet SET coins = 3000 WHERE user = '${ug}'; INSERT INTO card_ach (user, game, id, at, coins) VALUES ('${ug}', 'oh', 'test_played', 1, 300);`) === 2, 'test coins in the local database');
+  await packs(tg, 6);
+  const force = async test => { await wait(270); const r = await fetch(BASE + '/api/cards/open', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tg, 'X-Cards-Test': test }, body: '{"set":"oh1"}' }); return r.json(); };
+  const p1 = await force('gild'), gc = p1.pull && p1.pull[2];
+  if (!gc || !gc.gild) { ok(false, 'a forced gilded card (start the local server with the var CARDS_TEST = "1")'); return; }
+  ok(gc.gild >= 1 && !gc.foil && p1.gilt[gc.id] >= gc.gild, `a gilded card comes numbered: ${CARD[gc.id].name} No. ${gc.gild}`);
+  const p1b = await force('gild'), gd = p1b.pull[2];
+  ok(gd.id !== gc.id || gd.gild === gc.gild + 1, gd.id === gc.id ? 'the next gilded copy of the same card takes the next number' : 'another gilded card numbers on its own');
+  let me = await call('GET', '/api/cards/me?game=oh', undefined, tg);
+  ok(me.d.own[gc.id][2] && me.d.own[gc.id][2].includes(gc.gild) && me.d.gilt[gc.id] >= gc.gild, 'the Library knows its number, and how many have been pulled');
+  const p2 = await force('divine'), dv = p2.pull[4];
+  ok(CARD[dv.id].r === 'D' && p2.pity === PITY - 1, `a Divine comes last (${CARD[dv.id].name}), and counts as a Mythic for bad-luck protection`);
+  const other = ['brothers', 'olympus'].find(id => id !== dv.id);
+  ok((await call('POST', '/api/cards/forge', { id: other }, tg)).status === 409, 'a Divine can’t be forged');
+  // an extra plain copy (test data, local database only), so the gilded one is a spare and can be traded
+  ok(sqlLocal(`UPDATE card_own SET n = n + 1 WHERE user = '${ug}' AND card = '${gc.id}';`) === 1, 'an extra plain copy in the local database');
+  const v = SELL[CARD[gc.id].r] * GILD_SELL, need = Math.ceil((v - 3) / 2);
+  const theirs = (await call('GET', '/api/cards/trades/spares?name=' + u2, undefined, tg)).d.spares || [];
+  const get = []; let got = 0;
+  for (const x of theirs.filter(x => x.plain > 0).sort((a, b) => SELL[CARD[b.id].r] - SELL[CARD[a.id].r])) { if (got >= need || get.length >= 5) break; if (got + SELL[CARD[x.id].r] <= 2 * v + 3) { get.push({ id: x.id }); got += SELL[CARD[x.id].r]; } }
+  let r = await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: gc.id, gild: gc.gild }, { id: gc.id, gild: gc.gild }], get }, tg);
+  ok(r.status === 400, 'the same gilded card can’t go in twice');
+  r = await call('POST', '/api/cards/trades/offer', { to: u2, give: [{ id: gc.id, gild: gc.gild }], get }, tg);
+  ok(r.status === 200, `a gilded card can be offered (worth ${v}, for ${get.length} of theirs worth ${got})`);
+  const acc = await call('POST', '/api/cards/trades/accept', { id: r.d.id }, t2);
+  const mine = (await ownOf(tg))[gc.id], theirsNow = (await ownOf(t2))[gc.id];
+  ok(acc.status === 200 && !(mine[2] || []).includes(gc.gild) && theirsNow && (theirsNow[2] || []).includes(gc.gild), 'traded: the gilded card and its number move to the other player');
+  // sold: as a spare if they have another copy, or as their last copy when they say so
+  const t2own = theirsNow, sp = spareOf(t2own[0], t2own[1], (t2own[2] || []).length), g0 = (await call('GET', '/api/cards/peek', undefined, t2)).d.gems;
+  if (sp.gild > 0) r = await call('POST', '/api/cards/sell', { cards: [{ id: gc.id, gild: gc.gild }] }, t2);
+  else {
+    ok((await call('POST', '/api/cards/sell', { cards: [{ id: gc.id, gild: gc.gild }] }, t2)).status === 409, 'a gilded card that’s someone’s only copy isn’t a spare');
+    r = await call('POST', '/api/cards/sell', { cards: [{ id: gc.id, gild: gc.gild, all: true }] }, t2);
+  }
+  ok(r.status === 200 && r.d.got === v && r.d.gems === g0 + v && !((r.d.own[gc.id] || [])[2] || []).includes(gc.gild), `a gilded card sells for ${GILD_SELL} times (${v} gems)`);
+  ok((await call('POST', '/api/cards/sell', { cards: [{ id: gc.id, gild: gc.gild, all: true }] }, t2)).status === 409, 'and only once');
+  me = await call('GET', '/api/cards/me?game=oh', undefined, tg);
+  ok(me.d.gilt[gc.id] === undefined || me.d.gilt[gc.id] >= gc.gild, 'its number is never given again (the count only goes up)');
 }
 
 (async () => {
@@ -352,7 +400,7 @@ async function step4(BC) {
       await wait(270);
       const p = await call('POST', '/api/cards/open', { set: 'oh1' }, c);
       if (p.status !== 200) { ok(false, 'pack ' + (i + 1) + ' opened: ' + JSON.stringify(p.d)); break; }
-      if (p.d.pull.some(x => CARD[x.id].r === 'M')) { mythics++; run = 0; } else worst = Math.max(worst, ++run);
+      if (p.d.pull.some(x => ['M', 'D'].includes(CARD[x.id].r))) { mythics++; run = 0; } else worst = Math.max(worst, ++run);
     }
     ok(worst < PITY, `30 more packs open (${mythics} Mythics, longest run without one: ${worst})`);
   } else console.log('  (skipped bad-luck protection: give the wrangler config and persist dir to run it)');

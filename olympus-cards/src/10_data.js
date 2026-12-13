@@ -4,17 +4,19 @@
      shows what it's told. The player's sign-in is the game's (same site, same browser).
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
-const VERSION = '0.5';
+const VERSION = '0.6';                  // 0.6: Divine cards and gilded copies (12 Dec 2026)
 const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
 const SET = CFG.sets[0];                 // the pack first on show (this game's own)
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
 const setCards = set => SETS[set].cards;
+const BASE_CARDS = CARDS.filter(c => c.r !== 'D');      // the sets to complete (each set's Divines come after it: 61/60)
+const gOf = o => (o && o.g) || [];                      // the numbers of the gilded copies of a card someone has
 const GAME_INFO = { oh: { name: 'Olympus Hunt', url: 'https://olympushunt.com' }, bc: { name: 'Brick & Coin', url: 'https://brickncoin.com' } };
 const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game (an overlay); not the test page in a viewer's frame
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null, serial: {} }; }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -45,7 +47,7 @@ function pythiaOwn(s) {
   if (s.pythia) return s.pythia;
   let a = 7; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const own = {};
-  for (let i = 0; i < 30; i++) for (const p of rollPack(i % 2 ? 'bc1' : 'oh1', rnd)) { const o = own[p.id] || (own[p.id] = { n: 0, f: 0 }); o.n++; if (p.foil) o.f++; }
+  for (let i = 0; i < 30; i++) for (const p of rollPack(i % 2 ? 'bc1' : 'oh1', rnd)) { const o = own[p.id] || (own[p.id] = { n: 0, f: 0 }); o.n++; if (p.gild) (o.g = o.g || []).push(900 + i); else if (p.foil) o.f++; }
   return (s.pythia = own);
 }
 function localPower(s, now = Date.now()) {
@@ -59,13 +61,16 @@ function localPower(s, now = Date.now()) {
 const LocalBank = {
   async load() {
     const s = G.save;
-    return { local: true, coins: s.coins, gems: s.gems, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
+    return { local: true, coins: s.coins, gems: s.gems, own: s.own, gilt: Object.assign({}, s.serial), ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
   },
-  async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library)
-    const s = G.save, own = s.own; let got = 0, sold = 0;
-    for (const x of cards) { const o = own[x.id], sp = !o ? { plain: 0, foil: 0 } : x.all ? { plain: o.n - o.f, foil: o.f } : spareOf(o.n, o.f); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('Those spares aren’t there any more. One of every card stays unless you sell your last one.', 409); }
-    for (const x of cards) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
-    const out = Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]]));
+  async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library); gilded ones by number
+    const s = G.save, own = s.own, gl = cards.filter(x => x.gild > 0), rest = cards.filter(x => !(x.gild > 0)); let got = 0, sold = 0;
+    const gone = () => fail('Those spares aren’t there any more. One of every card stays unless you sell your last one.', 409);
+    for (const x of rest) { const o = own[x.id], g = gOf(o).length, sp = !o ? { plain: 0, foil: 0 } : x.all ? { plain: o.n - o.f - g, foil: o.f } : spareOf(o.n, o.f, g); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw gone(); }
+    for (const x of gl) { const o = own[x.id]; if (!o || !gOf(o).includes(x.gild) || (!x.all && spareOf(o.n, o.f, gOf(o).length).gild < gl.filter(y => y.id === x.id).length)) throw gone(); }
+    for (const x of rest) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
+    for (const x of gl) { const o = own[x.id]; o.g = gOf(o).filter(n => n !== x.gild); o.n--; got += SELL[CARD[x.id].r] * GILD_SELL; sold++; }
+    const out = Object.fromEntries(cards.map(x => { const o = own[x.id]; return [x.id, gOf(o).length ? [o.n, o.f, o.g] : [o.n, o.f]]; }));
     for (const x of cards) if (own[x.id].n <= 0) delete own[x.id];
     s.gems += got; storeSave(s);
     return { sold, got, gems: s.gems, own: out };
@@ -91,11 +96,12 @@ const LocalBank = {
   async spares(name) {
     if (name.trim().toLowerCase() !== 'pythia') throw fail('On this test page the only other player is Pythia. Type her name.', 404);
     const own = pythiaOwn(G.save);
-    return { name: 'pythia', ready: true, spares: Object.entries(own).map(([id, o]) => ({ id, ...spareOf(o.n, o.f) })).filter(x => x.plain + x.foil > 0) };
+    return { name: 'pythia', ready: true, spares: Object.entries(own).map(([id, o]) => { const g = gOf(o), sp = spareOf(o.n, o.f, g.length); return { id, plain: sp.plain, foil: sp.foil, gild: g.slice(g.length - sp.gild) }; })
+      .filter(x => x.plain + x.foil + x.gild.length > 0) };
   },
   async offer(to, give, get) {
-    const s = G.save, them = pythiaOwn(s), has = (own, list) => { const t = {}; for (const c of list) { const k = c.id + (c.foil ? '*' : ''); t[k] = (t[k] || 0) + 1; }
-      return Object.entries(t).every(([k, n]) => { const id = k.replace('*', ''), o = own[id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); return n <= (k.endsWith('*') ? sp.foil : sp.plain); }); };
+    const s = G.save, them = pythiaOwn(s), has = (own, list) => { const t = {}; for (const c of list) { const k = c.id + (c.gild ? '#' : c.foil ? '*' : ''); t[k] = (t[k] || 0) + 1; }
+      return list.every(c => !c.gild || gOf(own[c.id]).includes(c.gild)) && Object.entries(t).every(([k, n]) => { const id = k.replace(/[*#]$/, ''), o = own[id], sp = spareOf(o ? o.n : 0, o ? o.f : 0, gOf(o).length); return n <= (k.endsWith('#') ? sp.gild : k.endsWith('*') ? sp.foil : sp.plain); }); };
     if (!tradeFair(tradeValue(give), tradeValue(get))) throw fail('That trade is too one-sided. Make the two sides closer in value.');
     if (!has(s.own, give)) throw fail('You can only trade spares: one of every card stays in your Library.', 409);
     if (!has(them, get)) throw fail('pythia doesn’t have those spares.', 409);
@@ -104,7 +110,10 @@ const LocalBank = {
     // she thinks about it for a moment, then takes any fair trade
     setTimeout(() => {
       if (t.status !== 'open') return;
-      const move = (from, to, list) => { for (const c of list) { const o = from[c.id]; o.n--; if (c.foil) o.f--; const q = to[c.id] || (to[c.id] = { n: 0, f: 0, t: Date.now() }); q.n++; if (c.foil) q.f++; } };
+      const move = (from, to, list) => { for (const c of list) {
+        const o = from[c.id]; o.n--; if (c.gild) o.g = gOf(o).filter(n => n !== c.gild); else if (c.foil) o.f--;
+        const q = to[c.id] || (to[c.id] = { n: 0, f: 0, t: Date.now() }); q.n++; if (c.gild) (q.g = q.g || []).push(c.gild); else if (c.foil) q.f++;
+      } };
       move(s.own, them, give); move(them, s.own, get); t.status = 'done'; t.done = Date.now(); storeSave(s);
       if (typeof tradeSettled === 'function') tradeSettled(t);
     }, 1800);
@@ -116,17 +125,21 @@ const LocalBank = {
   async open(set) {
     const s = G.save;
     if (s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
-    const force = { '#mythic': 'M', '#epic': 'E' }[location.hash] || null;   // add #mythic or #epic to the address to see the big reveals
-    const pull = rollPack(set, Math.random, force), t = Date.now(), seen = new Set();
+    // add #divine, #mythic or #epic to the address to see the big reveals, or #gilded for a gilded card third
+    const force = { '#divine': 'D', '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
+    const pull = rollPack(set, Math.random, force), t = Date.now(), seen = new Set(), gilt = {};
+    if (location.hash === '#gilded') Object.assign(pull[2], { gild: true, foil: false });
     for (const p of pull) {
       p.isNew = !s.own[p.id] && !seen.has(p.id); seen.add(p.id);
       const o = s.own[p.id] || (s.own[p.id] = { n: 0, f: 0, t });
-      o.n++; if (p.foil) o.f++;
+      o.n++;
+      if (p.gild) { s.serial = s.serial || {}; p.gild = gilt[p.id] = s.serial[p.id] = (s.serial[p.id] || 0) + 1; (o.g = o.g || []).push(p.gild); }   // numbered on this page only
+      else { p.gild = 0; if (p.foil) o.f++; }
       const rank = id => (CARD[id] ? RAR[CARD[id].r].rank : -1);
       if (rank(p.id) > rank(s.best)) s.best = p.id;
     }
     s.coins -= PACK_PRICE; s.packs++; storeSave(s);
-    return { pull, coins: s.coins };
+    return { pull, coins: s.coins, gilt };
   },
   async reroll() { return this.load(); },
 };
@@ -149,7 +162,7 @@ const ServerBank = {
     } finally { clearTimeout(timer); }
   },
   guest() { return { guest: true, coins: 0, gems: 0, own: {}, ach: [], daily: { list: [] }, weekly: { list: [] }, welcome: 0, caught: [] }; },
-  shape(d) { const own = {}; for (const [id, v] of Object.entries(d.own || {})) own[id] = { n: v[0], f: v[1] }; return Object.assign({}, d, { own, guest: false }); },
+  shape(d) { const own = {}; for (const [id, v] of Object.entries(d.own || {})) own[id] = { n: v[0], f: v[1], g: v[2] || [] }; return Object.assign({}, d, { own, guest: false }); },
   async load(game = CFG.game) {
     if (!this.token()) return this.guest();
     try { return this.shape(await this.call('GET', `/me?game=${game}`)); }
@@ -168,5 +181,8 @@ const ServerBank = {
   async cancel(id) { return this.call('POST', `/trades/cancel?game=${CFG.game}`, { id }); },
 };
 const Bank = CFG.api ? ServerBank : LocalBank;
-function ownedCount(own = G.own, set = null) { return (set ? setCards(set) : CARDS).filter(c => own[c.id]).length; }
+function ownedCount(own = G.own, set = null) { return (set ? SETS[set].base : BASE_CARDS).filter(c => own[c.id]).length; }
+const progText = (n = ownedCount()) => `${n}/${BASE_CARDS.length}`;
+// what the bank says a card list now holds ({id: [n, foil, gilded numbers]}), into G.own
+function ownIn(list) { for (const [id, v] of Object.entries(list || {})) { if (v[0] > 0) G.own[id] = Object.assign(G.own[id] || {}, { n: v[0], f: v[1], g: v[2] || [] }); else delete G.own[id]; } }
 const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));

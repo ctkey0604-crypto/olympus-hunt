@@ -116,6 +116,13 @@ html.rot,html.rot *{touch-action:none!important}
 .card[data-h=art2] .holo{clip-path:inset(14.3% 7.8% 42.9% 7.8%);opacity:calc(.2 + var(--hyp,0)*.36)}
 .card[data-h=full] .holo{opacity:calc(.12 + var(--hyp,0)*.26)}
 .card[data-foil] .holo{clip-path:none;opacity:calc(.16 + var(--hyp,0)*.3)}
+/* Divine: the rainbow over the whole card, its colours turning slowly; Gilded: bands of gold that move as it tilts */
+.card[data-h=divine] .holo{opacity:calc(.07 + var(--hyp,0)*.16);animation:prism 4s linear infinite;
+  background:repeating-linear-gradient(118deg,#c05048 0 .5%,#c0a040 .5% 1%,#60b058 1% 1.5%,#3e98a8 1.5% 2%,#5068c8 2% 2.5%,#a060c0 2.5% 3%);background-size:300% 300%}
+@keyframes prism{to{filter:hue-rotate(360deg)}}
+.card[data-gild] .holo{clip-path:none;mix-blend-mode:overlay;opacity:calc(.32 + var(--hyp,0)*.4);
+  background:repeating-linear-gradient(118deg,#8f6c1c 0 2%,#ffe08a 2% 3.4%,#fff6d8 3.4% 4%,#c9a032 4% 6.5%);background-size:300% 300%}
+@media (prefers-reduced-motion:reduce){.card[data-h=divine] .holo{animation:none}}
 .tag{position:absolute;right:6%;top:-3.5%;transform:translateZ(2px) rotate(6deg);font:400 calc(var(--cw)*.085)/1 var(--display);padding:.12em .35em .02em;
   background:var(--clay);color:#1a0d06;box-shadow:0 0 0 2px #1a0d06,3px 3px 0 #000;opacity:0;pointer-events:none;letter-spacing:.04em}
 .tag.on{animation:stamp .45s cubic-bezier(.2,1.8,.4,1) forwards}
@@ -161,6 +168,11 @@ html.rot,html.rot *{touch-action:none!important}
 .slot canvas{width:100%;height:100%;display:block;border-radius:4px;box-shadow:0 4px 12px #000a}
 .slot.miss canvas{box-shadow:none;opacity:.85}
 .slot .n{position:absolute;right:-4px;top:-6px;font:500 14px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.slot .g,.tile .g,.mini .g{background:linear-gradient(90deg,#c9a032,#fff2b8,#e6b844)!important;color:#1a0d06}
+.slot .g{position:absolute;left:-4px;top:-6px;font:500 13px/1 var(--ui);padding:4px 6px;box-shadow:2px 2px 0 #000;max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.grid .beyond{grid-column:1/-1;margin:8px 0 0;color:var(--bone-dim);font-size:15px}
+.grid .beyond b{color:#d4c8ff;font:400 26px/1 var(--display);margin-right:4px}
+.bhead p b.dv{color:#d4c8ff}
 .slot .f{position:absolute;left:-4px;bottom:-6px;font:500 14px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
 .slot:hover canvas{transform:translateY(-3px)}
 .slot.miss{cursor:default}
@@ -258,8 +270,6 @@ html.rot,html.rot *{touch-action:none!important}
 .tile canvas{width:100%;aspect-ratio:5/7;height:auto;display:block;border-radius:4px;box-shadow:0 4px 12px #000a;transition:transform .12s}
 .tile:hover canvas{transform:translateY(-3px)}
 .tile .n{position:absolute;right:-4px;top:-6px;font:500 14px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
-.tile .n.l{background:#c0412e;color:#fff4e6}
-.tile.last canvas{box-shadow:0 4px 12px #000a,0 0 0 2px #c0412e88}
 .tile .f{position:absolute;left:-4px;top:-6px;font:500 13px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
 .tile small{font-size:14px;color:var(--bone-dim);display:flex;justify-content:center;gap:4px;align-items:center}
 .tile .ask{position:absolute;left:0;right:0;top:0;aspect-ratio:5/7;display:none;place-items:center;align-content:center;gap:6px;padding:8px;border-radius:4px;
@@ -284,6 +294,12 @@ html.rot,html.rot *{touch-action:none!important}
 .sides{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;align-items:center}
 .side h5{margin:0 0 6px;font:500 14px var(--ui);color:var(--bone-mute)}
 .minis{display:flex;gap:6px;flex-wrap:wrap}
+/* the little keyboard for a turned page (78_trade.js) */
+.kb{display:grid;gap:5px;margin:2px 0 12px;max-width:560px}
+.kb div{display:flex;gap:4px;justify-content:center}
+.kb button{flex:1 1 0;min-width:0;min-height:42px;border:0;padding:0;background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 2px 0 #000;color:var(--bone);font:500 18px/1 var(--ui)}
+.kb button:active{transform:translateY(2px);box-shadow:inset 0 0 0 2px var(--line)}
+.kb button.wide{flex:1.7 1 0;color:var(--bone-dim)}
 .mini{position:relative;width:54px;border:0;padding:0;background:none}
 .mini canvas{width:54px;height:auto;aspect-ratio:5/7;display:block;border-radius:3px;box-shadow:0 2px 6px #000a}
 .mini .f{position:absolute;left:-3px;bottom:-4px;font:500 11px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff);color:#1a0d06;padding:2px 3px}
@@ -1869,8 +1885,11 @@ const RAR = {
   R: { name: 'Rare',     mat: 'Silver', rank: 2, base: '#aab4c0', lo: '#5a6472', hi: '#f2f6fa', ink: '#141a22', glow: '#9fd0ff', holo: 'art' },
   E: { name: 'Epic',     mat: 'Gold',   rank: 3, base: '#e6b844', lo: '#8f6c1c', hi: '#fff2b8', ink: '#2a1e08', glow: '#ffcf4a', holo: 'art2' },
   M: { name: 'Mythic',   mat: 'Ichor',  rank: 4, base: '#fff0c0', lo: '#c99a2e', hi: '#ffffff', ink: '#2a1e08', glow: '#fff4d0', holo: 'full' },
+  // Divine (12 Dec 2026): above Mythic, two a set, in about 1 pack in 150. Numbered past the end of the set (61/60, 62/60), so
+  // a set is complete without them, and the forge can't make them: they only come out of packs, or in a trade.
+  D: { name: 'Divine',   mat: 'Starlight', rank: 5, base: '#2c2560', lo: '#100c2a', hi: '#e4ecff', ink: '#100c2a', glow: '#d4c8ff', holo: 'divine' },
 };
-const RARS = ['C', 'U', 'R', 'E', 'M'];
+const RARS = ['C', 'U', 'R', 'E', 'M', 'D'];
 
 // A pack: five slots, each a chance of each rarity. The best card always comes out last.
 const SLOTS = [
@@ -1878,9 +1897,12 @@ const SLOTS = [
   { C: 1 },
   { C: .88, U: .12 },
   { U: .82, R: .18 },
-  { R: .72, E: .21, M: .07 },
+  { R: .7133, E: .21, M: .07, D: .0067 },
 ];
 const FOIL = .05;                       // any card, any slot
+// Gilded (12 Dec 2026): about 1 card in 1,000 comes out gilded, any card in any slot (instead of foil). The server numbers
+// every gilded copy of a card in the order they're pulled (Gilded Zeus No. 3), and the number goes with it in a trade.
+const GILD = .001;
 const PACK_PRICE = 100;                 // coins, for every series
 const PITY = 40;                        // a player who opens PITY - 1 packs of a set without a Mythic gets one in the next
 
@@ -1888,9 +1910,10 @@ const PITY = 40;                        // a player who opens PITY - 1 packs of 
    Balance (node olympus-cards/tools/pack_sim.js): a player has about 70 gems after 10 packs, 450 after 30, then makes about
    30 a pack, which is about 35 a day in each game once the achievements are done. Power-ups cost about 3 gems for each minute
    of play they save: a small one is about a day's gems, a weekly one about four or five days'. */
-const SELL = { C: 1, U: 3, R: 10, E: 30, M: 120 };    // gems for one spare
+const SELL = { C: 1, U: 3, R: 10, E: 30, M: 120, D: 600 };    // gems for one spare
 const FOIL_SELL = 3;                                   // a foil spare sells for three times as much
-const FORGE = { C: 10, U: 25, R: 60, E: 150, M: 500 }; // gems to make a card you don't have yet
+const GILD_SELL = 10;                                  // a gilded one for ten times as much
+const FORGE = { C: 10, U: 25, R: 60, E: 150, M: 500 }; // gems to make a card you don't have yet (never a Divine)
 
 // Power-ups, bought with gems. Buying one makes a grant on the server; the game it's for applies it the next time it can,
 // and keeps the grant's id in its save so it can never apply twice. A limit is per day or per week (midnight UTC; weeks start
@@ -1986,6 +2009,9 @@ const OH1 = [
   { id: 'poseidon',     name: 'Poseidon',          r: 'M', kind: 'Olympian', grp: 'poseidon',  bg: 'shore',      title: 'The Earth-Shaker', txt: 'When the ground trembles, he is angry.' },
   { id: 'hades',        name: 'Hades',             r: 'M', kind: 'Olympian', grp: 'hades',     bg: 'underworld', title: 'Lord of the Dead', txt: 'Everyone visits his kingdom eventually.' },
   { id: 'zeus',         name: 'Zeus',              r: 'M', kind: 'Olympian', grp: 'zeus',      bg: 'storm',      title: 'King of Olympus', txt: 'The sky is his, and so is the last word.' },
+  // Divine: painted whole (paint: DIVINE_ART in olympus-cards/src/20_cards.js), numbered after the set
+  { id: 'brothers',     name: 'The Three Brothers', r: 'D', kind: 'Olympians', grp: 'zeus',     paint: 'brothers', title: 'Sky, Sea and Underworld', txt: 'They drew lots for the world. Nobody asked for a redraw.' },
+  { id: 'olympus',      name: 'Mount Olympus',     r: 'D', kind: 'Realm',    grp: 'zeus',      paint: 'olympus',  title: 'Home of the Gods', txt: 'Above the clouds, where the feast never ends.' },
 ];
 
 // Brick & Coin, Series I: Millbrook. The art is Brick & Coin's own (olympus-cards/build.py copies its art code):
@@ -2057,6 +2083,9 @@ const BC1 = [
   { id: 'bc_pixcoin',   name: 'PixCoin',         r: 'E', kind: 'Market',   grp: 'market', bg: 'board',  art: { k: 'pixcoin' },                    txt: 'Up thirty percent, down forty, up again by lunch. Hold on tight.' },
   // Mythic: the tallest thing for a hundred miles
   { id: 'bc_tower',     name: 'Tycoon Tower',    r: 'M', kind: 'Landmark', grp: 'landmarks', bg: 'night', art: { k: 'lm', id: 'tower' },       txt: 'The tallest thing for a hundred miles. Your name is at the top.' },
+  // Divine: the brick and the coin the town was built on
+  { id: 'bc_brick',     name: 'The Golden Brick', r: 'D', kind: 'Relic',    grp: 'landmarks', paint: 'brick', title: 'The First Brick', txt: 'Laid where Millbrook began. Solid gold, of course.' },
+  { id: 'bc_coin',      name: 'The Lucky Coin',   r: 'D', kind: 'Relic',    grp: 'landmarks', paint: 'coin',  title: 'The First Coin', txt: 'It picked where the town would stand. Never once tails.' },
 ];
 
 // Every set. A set's pack art and colours are picked by its game in the page; the cards and odds live here.
@@ -2066,10 +2095,14 @@ const SETS = {
 };
 const SET_IDS = Object.keys(SETS);
 const CARD = {};
-for (const s of Object.values(SETS)) s.cards.forEach((c, i) => {
-  if (CARD[c.id]) throw new Error('Two cards share the id ' + c.id);
-  c.no = i + 1; c.set = s.id; if (!c.art) c.spr = c.spr || c.id; CARD[c.id] = c;
-});
+for (const s of Object.values(SETS)) {
+  s.cards.forEach((c, i) => {
+    if (CARD[c.id]) throw new Error('Two cards share the id ' + c.id);
+    c.no = i + 1; c.set = s.id; if (!c.art && !c.paint) c.spr = c.spr || c.id; CARD[c.id] = c;
+  });
+  s.base = s.cards.filter(c => c.r !== 'D');      // the set to complete; its Divines come after it (61/60)
+  s.size = s.base.length;
+}
 const byRar = set => Object.fromEntries(RARS.map(r => [r, SETS[set].cards.filter(c => c.r === r)]));
 const BY_RAR = Object.fromEntries(SET_IDS.map(id => [id, byRar(id)]));
 
@@ -2081,13 +2114,19 @@ function cardOdds(c) {
 }
 function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
 function foilOdds() { return 1 - (1 - FOIL) ** SLOTS.length; }
+function gildOdds() { return 1 - (1 - GILD) ** SLOTS.length; }
 // What of a card a player may sell or trade: every copy but one, and the one kept is a foil if they have a foil.
-function spareOf(n, f) {
-  n = Math.max(0, Math.floor(n) || 0); f = Math.max(0, Math.min(n, Math.floor(f) || 0));
-  return f > 0 ? { plain: n - f, foil: f - 1 } : { plain: Math.max(0, n - 1), foil: 0 };
+// n counts every copy, gilded ones too; g of them are gilded. A gilded copy is extra: it can go as long as a plain or foil
+// copy stays; if gilded copies are all there is, the first (lowest number) stays. gild: how many gilded may go.
+function spareOf(n, f, g = 0) {
+  n = Math.max(0, Math.floor(n) || 0); g = Math.max(0, Math.min(n, Math.floor(g) || 0));
+  const b = n - g; f = Math.max(0, Math.min(b, Math.floor(f) || 0));
+  const out = f > 0 ? { plain: b - f, foil: f - 1 } : { plain: Math.max(0, b - 1), foil: 0 };
+  out.gild = b > 0 ? g : Math.max(0, g - 1);
+  return out;
 }
-const cardValue = (id, foil) => SELL[CARD[id].r] * (foil ? FOIL_SELL : 1);      // in gems, as a spare sells
-const tradeValue = list => list.reduce((n, c) => n + cardValue(c.id, c.foil), 0);
+const cardValue = (id, foil, gild) => SELL[CARD[id].r] * (gild ? GILD_SELL : foil ? FOIL_SELL : 1);      // in gems, as a spare sells
+const tradeValue = list => list.reduce((n, c) => n + cardValue(c.id, c.foil, c.gild), 0);
 // Neither side may be worth more than about twice the other (a little slack so Commons can be swapped two for one).
 const tradeFair = (a, b) => a > 0 && b > 0 && Math.max(a, b) <= 2 * Math.min(a, b) + 3;
 function oneIn(p) { const n = 1 / p; return n < 1.5 ? 'nearly every pack' : `about 1 in ${n < 10 ? Math.round(n * 10) / 10 : Math.round(n)} packs`; }
@@ -2106,7 +2145,8 @@ function rollPack(set, rnd, force) {
     let c, tries = 0;
     do { const pool = pools[r]; c = pool[Math.floor(rnd() * pool.length)]; } while (seen.has(c.id) && ++tries < 20);
     seen.add(c.id);
-    out.push({ id: c.id, foil: rnd() < FOIL });
+    const x = rnd(), gild = x < GILD;                 // one draw for the finish: gilded, foil or plain
+    out.push({ id: c.id, foil: !gild && x < GILD + FOIL, gild });
   });
   // commons in a random order, then by rarity, so the best card is always the last one turned over
   return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
@@ -2117,17 +2157,19 @@ function rollPack(set, rnd, force) {
      shows what it's told. The player's sign-in is the game's (same site, same browser).
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
-const VERSION = '0.5';
+const VERSION = '0.6';                  // 0.6: Divine cards and gilded copies (12 Dec 2026)
 const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
 const SET = CFG.sets[0];                 // the pack first on show (this game's own)
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
 const setCards = set => SETS[set].cards;
+const BASE_CARDS = CARDS.filter(c => c.r !== 'D');      // the sets to complete (each set's Divines come after it: 61/60)
+const gOf = o => (o && o.g) || [];                      // the numbers of the gilded copies of a card someone has
 const GAME_INFO = { oh: { name: 'Olympus Hunt', url: 'https://olympushunt.com' }, bc: { name: 'Brick & Coin', url: 'https://brickncoin.com' } };
 const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game (an overlay); not the test page in a viewer's frame
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null, serial: {} }; }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -2158,7 +2200,7 @@ function pythiaOwn(s) {
   if (s.pythia) return s.pythia;
   let a = 7; const rnd = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const own = {};
-  for (let i = 0; i < 30; i++) for (const p of rollPack(i % 2 ? 'bc1' : 'oh1', rnd)) { const o = own[p.id] || (own[p.id] = { n: 0, f: 0 }); o.n++; if (p.foil) o.f++; }
+  for (let i = 0; i < 30; i++) for (const p of rollPack(i % 2 ? 'bc1' : 'oh1', rnd)) { const o = own[p.id] || (own[p.id] = { n: 0, f: 0 }); o.n++; if (p.gild) (o.g = o.g || []).push(900 + i); else if (p.foil) o.f++; }
   return (s.pythia = own);
 }
 function localPower(s, now = Date.now()) {
@@ -2172,13 +2214,16 @@ function localPower(s, now = Date.now()) {
 const LocalBank = {
   async load() {
     const s = G.save;
-    return { local: true, coins: s.coins, gems: s.gems, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
+    return { local: true, coins: s.coins, gems: s.gems, own: s.own, gilt: Object.assign({}, s.serial), ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
   },
-  async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library)
-    const s = G.save, own = s.own; let got = 0, sold = 0;
-    for (const x of cards) { const o = own[x.id], sp = !o ? { plain: 0, foil: 0 } : x.all ? { plain: o.n - o.f, foil: o.f } : spareOf(o.n, o.f); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('Those spares aren’t there any more. One of every card stays unless you sell your last one.', 409); }
-    for (const x of cards) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
-    const out = Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]]));
+  async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library); gilded ones by number
+    const s = G.save, own = s.own, gl = cards.filter(x => x.gild > 0), rest = cards.filter(x => !(x.gild > 0)); let got = 0, sold = 0;
+    const gone = () => fail('Those spares aren’t there any more. One of every card stays unless you sell your last one.', 409);
+    for (const x of rest) { const o = own[x.id], g = gOf(o).length, sp = !o ? { plain: 0, foil: 0 } : x.all ? { plain: o.n - o.f - g, foil: o.f } : spareOf(o.n, o.f, g); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw gone(); }
+    for (const x of gl) { const o = own[x.id]; if (!o || !gOf(o).includes(x.gild) || (!x.all && spareOf(o.n, o.f, gOf(o).length).gild < gl.filter(y => y.id === x.id).length)) throw gone(); }
+    for (const x of rest) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
+    for (const x of gl) { const o = own[x.id]; o.g = gOf(o).filter(n => n !== x.gild); o.n--; got += SELL[CARD[x.id].r] * GILD_SELL; sold++; }
+    const out = Object.fromEntries(cards.map(x => { const o = own[x.id]; return [x.id, gOf(o).length ? [o.n, o.f, o.g] : [o.n, o.f]]; }));
     for (const x of cards) if (own[x.id].n <= 0) delete own[x.id];
     s.gems += got; storeSave(s);
     return { sold, got, gems: s.gems, own: out };
@@ -2204,11 +2249,12 @@ const LocalBank = {
   async spares(name) {
     if (name.trim().toLowerCase() !== 'pythia') throw fail('On this test page the only other player is Pythia. Type her name.', 404);
     const own = pythiaOwn(G.save);
-    return { name: 'pythia', ready: true, spares: Object.entries(own).map(([id, o]) => ({ id, ...spareOf(o.n, o.f) })).filter(x => x.plain + x.foil > 0) };
+    return { name: 'pythia', ready: true, spares: Object.entries(own).map(([id, o]) => { const g = gOf(o), sp = spareOf(o.n, o.f, g.length); return { id, plain: sp.plain, foil: sp.foil, gild: g.slice(g.length - sp.gild) }; })
+      .filter(x => x.plain + x.foil + x.gild.length > 0) };
   },
   async offer(to, give, get) {
-    const s = G.save, them = pythiaOwn(s), has = (own, list) => { const t = {}; for (const c of list) { const k = c.id + (c.foil ? '*' : ''); t[k] = (t[k] || 0) + 1; }
-      return Object.entries(t).every(([k, n]) => { const id = k.replace('*', ''), o = own[id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); return n <= (k.endsWith('*') ? sp.foil : sp.plain); }); };
+    const s = G.save, them = pythiaOwn(s), has = (own, list) => { const t = {}; for (const c of list) { const k = c.id + (c.gild ? '#' : c.foil ? '*' : ''); t[k] = (t[k] || 0) + 1; }
+      return list.every(c => !c.gild || gOf(own[c.id]).includes(c.gild)) && Object.entries(t).every(([k, n]) => { const id = k.replace(/[*#]$/, ''), o = own[id], sp = spareOf(o ? o.n : 0, o ? o.f : 0, gOf(o).length); return n <= (k.endsWith('#') ? sp.gild : k.endsWith('*') ? sp.foil : sp.plain); }); };
     if (!tradeFair(tradeValue(give), tradeValue(get))) throw fail('That trade is too one-sided. Make the two sides closer in value.');
     if (!has(s.own, give)) throw fail('You can only trade spares: one of every card stays in your Library.', 409);
     if (!has(them, get)) throw fail('pythia doesn’t have those spares.', 409);
@@ -2217,7 +2263,10 @@ const LocalBank = {
     // she thinks about it for a moment, then takes any fair trade
     setTimeout(() => {
       if (t.status !== 'open') return;
-      const move = (from, to, list) => { for (const c of list) { const o = from[c.id]; o.n--; if (c.foil) o.f--; const q = to[c.id] || (to[c.id] = { n: 0, f: 0, t: Date.now() }); q.n++; if (c.foil) q.f++; } };
+      const move = (from, to, list) => { for (const c of list) {
+        const o = from[c.id]; o.n--; if (c.gild) o.g = gOf(o).filter(n => n !== c.gild); else if (c.foil) o.f--;
+        const q = to[c.id] || (to[c.id] = { n: 0, f: 0, t: Date.now() }); q.n++; if (c.gild) (q.g = q.g || []).push(c.gild); else if (c.foil) q.f++;
+      } };
       move(s.own, them, give); move(them, s.own, get); t.status = 'done'; t.done = Date.now(); storeSave(s);
       if (typeof tradeSettled === 'function') tradeSettled(t);
     }, 1800);
@@ -2229,17 +2278,21 @@ const LocalBank = {
   async open(set) {
     const s = G.save;
     if (s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
-    const force = { '#mythic': 'M', '#epic': 'E' }[location.hash] || null;   // add #mythic or #epic to the address to see the big reveals
-    const pull = rollPack(set, Math.random, force), t = Date.now(), seen = new Set();
+    // add #divine, #mythic or #epic to the address to see the big reveals, or #gilded for a gilded card third
+    const force = { '#divine': 'D', '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
+    const pull = rollPack(set, Math.random, force), t = Date.now(), seen = new Set(), gilt = {};
+    if (location.hash === '#gilded') Object.assign(pull[2], { gild: true, foil: false });
     for (const p of pull) {
       p.isNew = !s.own[p.id] && !seen.has(p.id); seen.add(p.id);
       const o = s.own[p.id] || (s.own[p.id] = { n: 0, f: 0, t });
-      o.n++; if (p.foil) o.f++;
+      o.n++;
+      if (p.gild) { s.serial = s.serial || {}; p.gild = gilt[p.id] = s.serial[p.id] = (s.serial[p.id] || 0) + 1; (o.g = o.g || []).push(p.gild); }   // numbered on this page only
+      else { p.gild = 0; if (p.foil) o.f++; }
       const rank = id => (CARD[id] ? RAR[CARD[id].r].rank : -1);
       if (rank(p.id) > rank(s.best)) s.best = p.id;
     }
     s.coins -= PACK_PRICE; s.packs++; storeSave(s);
-    return { pull, coins: s.coins };
+    return { pull, coins: s.coins, gilt };
   },
   async reroll() { return this.load(); },
 };
@@ -2262,7 +2315,7 @@ const ServerBank = {
     } finally { clearTimeout(timer); }
   },
   guest() { return { guest: true, coins: 0, gems: 0, own: {}, ach: [], daily: { list: [] }, weekly: { list: [] }, welcome: 0, caught: [] }; },
-  shape(d) { const own = {}; for (const [id, v] of Object.entries(d.own || {})) own[id] = { n: v[0], f: v[1] }; return Object.assign({}, d, { own, guest: false }); },
+  shape(d) { const own = {}; for (const [id, v] of Object.entries(d.own || {})) own[id] = { n: v[0], f: v[1], g: v[2] || [] }; return Object.assign({}, d, { own, guest: false }); },
   async load(game = CFG.game) {
     if (!this.token()) return this.guest();
     try { return this.shape(await this.call('GET', `/me?game=${game}`)); }
@@ -2281,7 +2334,10 @@ const ServerBank = {
   async cancel(id) { return this.call('POST', `/trades/cancel?game=${CFG.game}`, { id }); },
 };
 const Bank = CFG.api ? ServerBank : LocalBank;
-function ownedCount(own = G.own, set = null) { return (set ? setCards(set) : CARDS).filter(c => own[c.id]).length; }
+function ownedCount(own = G.own, set = null) { return (set ? SETS[set].base : BASE_CARDS).filter(c => own[c.id]).length; }
+const progText = (n = ownedCount()) => `${n}/${BASE_CARDS.length}`;
+// what the bank says a card list now holds ({id: [n, foil, gilded numbers]}), into G.own
+function ownIn(list) { for (const [id, v] of Object.entries(list || {})) { if (v[0] > 0) G.own[id] = Object.assign(G.own[id] || {}, { n: v[0], f: v[1], g: v[2] || [] }); else delete G.own[id]; } }
 const esc = t => String(t).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 /* ============================== CARD ART ==================================
    Cards, card backs, the pack and the room are all drawn in code, in art pixels, then scaled up K times so the pixels
@@ -2455,7 +2511,7 @@ function subject(c, full) {
   let k = b.k; while (k > 1 && (b.cv.width * k > maxW || b.cv.height * k > maxH)) k--;
   return { cv: b.cv, k, bust };
 }
-const isFull = c => c.r === 'M' || !!(c.art && c.art.k === 'lm');   // Mythics and landmarks are full art
+const isFull = c => c.r === 'M' || c.r === 'D' || !!(c.art && c.art.k === 'lm');   // Mythics, Divines and landmarks are full art
 function drawSprite(x, id, cx, gy, k, float) { drawCv(x, sprCanvas(id), cx, gy, k, float); }
 function drawCv(x, s, cx, gy, k, float, noShadow) {
   if (!s || !k) return;
@@ -2471,6 +2527,7 @@ function frame(x, r) {
   box(x, 2, 0, CW - 4, CH, INK); box(x, 0, 2, CW, CH - 4, INK); box(x, 1, 1, CW - 2, CH - 2, INK);
   box(x, 2, 1, CW - 4, CH - 2, m.lo); box(x, 1, 2, CW - 2, CH - 4, m.lo);
   box(x, 2, 2, CW - 4, CH - 4, m.base);
+  if (r === 'D') starlight(x);
   if (r === 'M') for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 6 || j < 6 || i >= CW - 6 || j >= CH - 6) box(x, i, j, 1, 1, ICHOR[((i + j) >> 2) % ICHOR.length]);
   box(x, 2, 2, CW - 4, 1, m.hi); box(x, 2, 2, 1, CH - 4, m.hi); box(x, 3, CH - 3, CW - 5, 1, m.lo); box(x, CW - 3, 3, 1, CH - 5, m.lo);
   box(x, 5, 5, CW - 10, CH - 10, m.lo); box(x, 6, 6, CW - 12, CH - 12, PANEL);
@@ -2483,8 +2540,86 @@ function frame(x, r) {
     box(x, 6, 6, CW - 12, 1, '#5b9bd5'); box(x, 6, CH - 7, CW - 12, 1, '#5b9bd5');
   } else if (r === 'E') {     // rosettes in the corners
     for (const [i, j] of [[3, 3], [CW - 6, 3], [3, CH - 6], [CW - 6, CH - 6]]) { box(x, i + 1, j, 1, 3, m.hi); box(x, i, j + 1, 3, 1, m.hi); box(x, i + 1, j + 1, 1, 1, m.lo); }
+  } else if (r === 'D') {     // a prism of light around the art, and stars on the frame
+    prismRing(x, 5, 5, CW - 10, CH - 10);
+    for (const [i, j] of [[3, 3], [CW - 4, 3], [3, CH - 4], [CW - 4, CH - 4], [3, CH / 2], [CW - 4, CH / 2]]) sparkle(x, i, j, 1, '#c8b8ff');
   }
 }
+/* ---- Divine (12 Dec 2026): the starlight frame; and Gilded, gold leaf over any frame ---- */
+const PRISM = ['#ff9a8a', '#ffd88a', '#e8ff9a', '#9af0b0', '#8ae0ff', '#9ab0ff', '#d09aff', '#ff9ae0'];
+function starlight(x) {        // the frame's band: the night sky, full of stars
+  const q = rng(7331);
+  for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 5 || j < 5 || i >= CW - 5 || j >= CH - 5) {
+    const v = q(); box(x, i, j, 1, 1, v < .07 ? '#ffffff' : v < .12 ? '#c8b8ff' : v < .14 ? '#ffe9a8' : (i * 3 + j) % 7 ? '#241e52' : '#2c2560');
+  }
+}
+function prismRing(x, X, Y, W, H) {   // a 1px line of rainbow round a box, the colours walking round it
+  let k = 0; const put = (i, j) => box(x, i, j, 1, 1, PRISM[(k++ >> 2) % PRISM.length]);
+  for (let i = X; i < X + W; i++) put(i, Y); for (let j = Y + 1; j < Y + H; j++) put(X + W - 1, j);
+  for (let i = X + W - 2; i >= X; i--) put(i, Y + H - 1); for (let j = Y + H - 2; j > Y; j--) put(X, j);
+}
+function sparkle(x, cx, cy, r, col, core = '#ffffff') { box(x, cx - r, cy, r * 2 + 1, 1, col); box(x, cx, cy - r, 1, r * 2 + 1, col); box(x, cx, cy, 1, 1, core); }
+// Gilded: gold leaf over the frame's band, engraved in a diamond lattice. The rarity keeps a line of its colour inside it.
+function gildFrame(x, r) {
+  for (let i = 2; i < CW - 2; i++) for (let j = 2; j < CH - 2; j++) if (i < 5 || j < 5 || i >= CW - 5 || j >= CH - 5) {
+    const d = ((i + j) & 3) === 0 || ((i - j + 512) & 3) === 0;
+    box(x, i, j, 1, 1, d ? '#b8862a' : (i + j) & 1 ? '#f6d36b' : '#ebc152');
+  }
+  box(x, 2, 2, CW - 4, 1, '#fff2b8'); box(x, 2, 2, 1, CH - 4, '#fff2b8'); box(x, 3, CH - 3, CW - 5, 1, '#8f6c1c'); box(x, CW - 3, 3, 1, CH - 5, '#8f6c1c');
+  if (r === 'D') prismRing(x, 5, 5, CW - 10, CH - 10);
+  else { const m = RAR[r]; box(x, 5, 5, CW - 10, 1, m.base); box(x, 5, CH - 6, CW - 10, 1, m.base); box(x, 5, 5, 1, CH - 10, m.base); box(x, CW - 6, 5, 1, CH - 10, m.base); }
+  for (const [i, j] of [[3, 3], [CW - 4, 3], [3, CH - 4], [CW - 4, CH - 4]]) sparkle(x, i, j, 1, '#fff2b8');
+}
+// A figure with a line of starlight round it, standing on gy (whole scale k)
+function haloFig(x, id, cx, gy, k, col = '#e4ecff') {
+  const s = sprCanvas(id); if (!s) return;
+  const w = s.width * k, h = s.height * k, X0 = Math.round(cx - w / 2), Y0 = gy - h + 1, glow = solidCanvas(s, col);
+  x.imageSmoothingEnabled = false;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) x.drawImage(glow, X0 + dx, Y0 + dy, w, h);
+  x.drawImage(s, X0, Y0, w, h);
+}
+// The Divine paintings: each fills the whole card (x, X, Y, W, H, gy, r as a scene). Millbrook's are in 22_bcart.js.
+const DIVINE_ART = {
+  // the three sons of Cronus over the three realms they drew lots for: the sea, the sky and the underworld
+  brothers(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0a0820', '#141038', '#221a52', '#2e2464', '#3a2c70']);
+    stars(x, X, Y, W, gy - Y - 16, 46, r() * 1e9, ['#ffffff', '#c8b8ff', '#ffe9a8', '#8a7ec8']);
+    const q = rng(r() * 1e9); for (let i = 0; i < 70; i++) { const t = q(); box(x, X + Math.round(t * W), Y + 12 + Math.round(t * 20 + (q() - .5) * 9), 1, 1, i % 3 ? '#3e3478' : '#6a5eb0'); }   // the Milky Way
+    const third = Math.round(W / 3), base = gy - 16;
+    bands(x, X, base, third, Y + H - base, ['#2c7a90', '#1e5a74', '#163e58']);                           // the sea
+    for (let j = base + 2; j < Y + H; j += 4) for (let k = (j >> 2) % 3; k < third; k += 5) box(x, X + k, j, 2, 1, '#bfe6ff');
+    bands(x, X + W - third, base, third, Y + H - base, ['#2a1e3a', '#1c1428', '#120c1a']);               // the underworld
+    for (let k = 2; k < third; k += 5) { box(x, X + W - third + k, base - 1, 1, 3, '#7fe08a'); box(x, X + W - third + k, base - 2, 1, 1, '#c8ffd0'); }
+    box(x, X + third, base + 3, W - 2 * third, Y + H - base, '#f6f0ff');                                // the sky's clouds, between
+    for (let k = third - 2; k <= W - third + 2; k += 7) cloud(x, X + k, base + 3, 9, '#f6f0ff', '#c8b8e8');
+    bolt(x, X + Math.round(W / 2) - 3, Y + 15, 2, '#ffd463', '#fff6d8');
+    haloFig(x, 'poseidon', X + 15, gy - 5, 2); haloFig(x, 'hades', X + W - 15, gy - 5, 2); haloFig(x, 'zeus', X + W / 2, gy, 2);
+  },
+  // Mount Olympus at night, above a sea of clouds, the gods' temple lit on its peak
+  olympus(x, X, Y, W, H, gy, r) {
+    bands(x, X, Y, W, gy - Y, ['#0a0820', '#161040', '#2a1c58', '#4a2a6a', '#7a3a6a', '#b85a6a']);
+    stars(x, X, Y, W, 40, 50, r() * 1e9, ['#ffffff', '#c8b8ff', '#ffe9a8', '#8a7ec8']);
+    sparkle(x, X + 12, Y + 22, 2, '#c8b8ff'); sparkle(x, X + W - 13, Y + 28, 1, '#ffe9a8');
+    const px = X + Math.round(W / 2), py = Y + 38;
+    x.fillStyle = '#ffe9a81c';
+    for (let a = -3; a <= 3; a++) { x.beginPath(); x.moveTo(px, py - 8); x.lineTo(px + a * 15 - 4, Y); x.lineTo(px + a * 15 + 4, Y); x.closePath(); x.fill(); }   // its light
+    for (let k = 0; k < W; k++) {                                                                       // the mountain, lit from the left
+      const d = Math.abs(X + k - px), top = py + Math.round(d * 1.2 + (d > 5 ? Math.sin(k * .9) * 1.5 : 0)); if (top >= gy) continue;
+      const lit = X + k < px, snow = Math.max(0, 11 - Math.round(d * .45));
+      box(x, X + k, top, 1, gy - top, lit ? '#5a4e86' : '#3a3260');
+      if (snow) box(x, X + k, top, 1, snow, lit ? '#f6f0ff' : '#b8b0d8');
+    }
+    disc(x, px, py - 8, 15, '#ffe9a814'); disc(x, px, py - 8, 10, '#ffe9a81c');
+    const tx = px - 11, ty = py - 1;                                                                   // the temple: steps, columns, a gold roof
+    box(x, tx - 1, ty, 24, 2, '#cfc9bc'); box(x, tx, ty - 1, 22, 1, '#ebe6db');
+    for (let i = 0; i < 4; i++) { box(x, tx + 1 + i * 6, ty - 10, 3, 9, '#f6f0ff'); box(x, tx + 3 + i * 6, ty - 10, 1, 9, '#a39dc0'); }
+    for (let i = 0; i < 3; i++) box(x, tx + 4 + i * 6, ty - 9, 3, 8, '#ffd46355');
+    box(x, tx - 1, ty - 12, 24, 2, '#e6b844');
+    for (let j = 0; j < 5; j++) box(x, tx + j * 2, ty - 13 - j, 22 - j * 4, 1, j % 2 ? '#fff2b8' : '#e6b844');
+    for (let k = -6; k < W + 8; k += 9) cloud(x, X + k, gy - 7 + (k & 1), 11, '#f6f0ff', '#c8b8e8');   // the sea of clouds
+    box(x, X, gy - 3, W, Y + H - gy + 3, '#f6f0ff');
+  },
+};
 function text(x, s, X, Y, font, col, shadow = INK, align = 'left') {
   x.font = font; x.textAlign = align; x.textBaseline = 'alphabetic';
   if (shadow) { x.fillStyle = shadow; x.fillText(s, X + 1, Y + 1); }
@@ -2497,12 +2632,22 @@ function wrap(x, s, font, w) {
 }
 
 /* ---- the front of a card ---- */
-const FRONTS = {};
-function cardFront(id, foil) {
-  const key = id + (foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
-  const c = CARD[id], m = RAR[c.r], full = isFull(c), [cv, x] = pen(CW, CH), seed = rng(hash(id)), sub = subject(c, full);
+const FRONTS = {}, TIGHT = new Set();
+// gild: a gilded copy's number (0 for none): gold leaf on the frame, its name in gold, and "Gilded No. 3" on it
+function cardFront(id, foil, gild = 0) {
+  gild = Math.max(0, Math.floor(Number(gild) || 0));
+  const key = id + (gild ? '#' + gild : foil ? '*' : ''); if (FRONTS[key]) return FRONTS[key];
+  const c = CARD[id], m = RAR[c.r], full = isFull(c), [cv, x] = pen(CW, CH), seed = rng(hash(id));
   frame(x, c.r);
-  if (full) {                 // Mythics (and landmarks) are full art: the scene fills the card, the figure stands on the words' panel
+  if (gild) gildFrame(x, c.r);
+  if (c.paint) {              // Divines: a painting over the whole card
+    x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
+    DIVINE_ART[c.paint](x, 6, 6, CW - 12, CH - 12, FULL.gy, seed);
+    x.restore();
+    box(x, 6, 6, CW - 12, 12, '#0a0820b3');
+    box(x, 6, FULL.panel, CW - 12, CH - 6 - FULL.panel, '#100c2af2'); prismRing(x, 6, FULL.panel, CW - 12, 1);
+  } else if (full) {
+    const sub = subject(c, full);                 // Mythics (and landmarks) are full art: the scene fills the card, the figure stands on the words' panel
     x.save(); x.beginPath(); x.rect(6, 6, CW - 12, CH - 12); x.clip();
     SCENES[c.bg](x, 6, 6, CW - 12, CH - 12, FULL.gy, seed);
     drawCv(x, sub.cv, CW / 2, FULL.gy, sub.k);
@@ -2510,6 +2655,7 @@ function cardFront(id, foil) {
     box(x, 6, 6, CW - 12, 12, '#140d0bb3');
     box(x, 6, FULL.panel, CW - 12, CH - 6 - FULL.panel, '#140d0bf0'); box(x, 6, FULL.panel, CW - 12, 1, m.lo);
   } else {
+    const sub = subject(c, full);
     box(x, ART.x - 1, ART.y - 1, ART.w + 2, ART.h + 2, m.lo);
     x.save(); x.beginPath(); x.rect(ART.x, ART.y, ART.w, ART.h); x.clip();
     const gy = ART.y + ART.h - 8, float = c.bg === 'sky';
@@ -2521,10 +2667,11 @@ function cardFront(id, foil) {
   }
   // name; a long one steps down a size to fit
   let ns = 11; x.font = `${ns}px ${FD}`; while (x.measureText(c.name).width > CW - 18 && ns > 8) x.font = `${--ns}px ${FD}`;
-  text(x, c.name, 9, 15, `${ns}px ${FD}`, '#f0e4cc');
+  text(x, c.name, 9, 15, `${ns}px ${FD}`, gild ? '#ffe08a' : '#f0e4cc');
   // type line: monster, god or Titan
   const ty = full ? FULL.panel + 8 : 81;
   text(x, c.kind, 9, ty, `500 6px ${FU}`, m.hi);
+  if (gild) text(x, `Gilded No. ${gild}`, CW - 9, ty, `500 6px ${FU}`, '#ffe08a', null, 'right');
   // words: the title (gods and Titans), then the flavour text, at the largest size that fits
   const top = full ? FULL.panel + 10 : 85, room = (full ? 113 : 110) - top;
   let fs = 6, lines;
@@ -2534,11 +2681,12 @@ function cardFront(id, foil) {
     if (lines.length * (fs + 1.5) <= room) break;
   }
   lines.forEach(([t, f, col], i) => text(x, t, 9, top + fs + i * (fs + 1.5), f, col, null));
+  if (lines.length * (fs + 1.5) > room) TIGHT.add(id);   // (test/check.js: every card's words fit)
   // foot: series, rarity in words, number
   const fy = CH - 9;
   text(x, SETS[c.set].short, 9, fy + 1, `5px ${FU}`, '#85735d', null);
   text(x, m.name, CW / 2, fy + 1, `500 5px ${FU}`, m.hi, null, 'center');
-  text(x, `${String(c.no).padStart(2, '0')}/${SETS[c.set].cards.length}`, CW - 9, fy + 1, `5px ${FU}`, '#85735d', null, 'right');
+  text(x, `${String(c.no).padStart(2, '0')}/${SETS[c.set].size}`, CW - 9, fy + 1, `5px ${FU}`, c.r === 'D' ? '#c8b8ff' : '#85735d', null, 'right');   // a Divine: 61/60
   return (FRONTS[key] = cv);
 }
 
@@ -2577,10 +2725,13 @@ function cardMissing(id) {
   box(x, 1, 1, CW - 2, CH - 2, '#1a1210'); box(x, 2, 2, CW - 4, CH - 4, '#231915');
   for (let i = 4; i < CW - 4; i += 4) { box(x, i, 2, 2, 1, '#3e2c24'); box(x, i, CH - 3, 2, 1, '#3e2c24'); }
   for (let j = 4; j < CH - 4; j += 4) { box(x, 2, j, 1, 2, '#3e2c24'); box(x, CW - 3, j, 1, 2, '#3e2c24'); }
-  const s = c.art ? bcSubject(c).cv : sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
+  if (c.r === 'D') { stars(x, 3, 3, CW - 6, CH - 6, 34, hash(id), ['#3a3070', '#2c2560', '#4a3e88']); prismRing(x, 2, 2, CW - 4, CH - 4); }
+  const s = c.paint ? null : c.art ? bcSubject(c).cv : sprCanvas(c.spr), sh = s && solidCanvas(s, '#2e221c');
   if (sh) { let k = c.art ? bcSubject(c).k : spriteScale(c.spr, 70, 56, SPR_K); while (k > 1 && (sh.width * k > 70 || sh.height * k > 56)) k--; x.drawImage(sh, Math.round(CW / 2 - sh.width * k / 2), Math.round(68 - sh.height * k), sh.width * k, sh.height * k); }
-  text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, '#4a382e', null, 'center');
-  text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, '#5e483b', null, 'center');
+  const dv = c.r === 'D';
+  if (dv) text(x, '?', CW / 2, 62, `40px ${FD}`, '#3a3070', null, 'center');
+  text(x, String(c.no).padStart(2, '0'), CW / 2, 98, `16px ${FD}`, dv ? '#5a4e98' : '#4a382e', null, 'center');
+  text(x, RAR[c.r].name, CW / 2, 109, `500 6px ${FU}`, dv ? '#8a7ec8' : '#5e483b', null, 'center');
   return (MISS[id] = cv);
 }
 
@@ -2871,6 +3022,40 @@ Object.assign(SCENES, {
   },
 });
 
+/* ---- Millbrook's two Divines (12 Dec 2026): the gold brick and the lucky coin, over the town at night ---- */
+function bcNight(x, X, Y, W, H, gy, r) {
+  bands(x, X, Y, W, gy - Y, ['#0a0820', '#141038', '#221a52', '#2e2464', '#3a2c70']);
+  stars(x, X, Y, W, gy - Y - 22, 44, r() * 1e9, ['#ffffff', '#c8b8ff', '#ffe9a8', '#8a7ec8']);
+  houses(x, X, W, gy, ['#1e1838', '#241e44', '#1a1630'], r() * 1e9, true);
+  box(x, X, gy, W, Y + H - gy, '#14101e');
+}
+function glowAt(x, cx, cy, R) { for (let i = R; i > 0; i -= 4) disc(x, cx, cy, i, '#ffe9a812'); }
+Object.assign(DIVINE_ART, {
+  brick(x, X, Y, W, H, gy, r) {
+    bcNight(x, X, Y, W, H, gy, r);
+    const cx = X + Math.round(W / 2), cy = Y + 44, w = 40, h = 14, d = 8, x0 = cx - Math.round((w + d) / 2), y0 = cy - Math.round(h / 2) + Math.round(d / 2);
+    glowAt(x, cx, cy, 32);
+    for (let j = 1; j <= d; j++) box(x, x0 + j, y0 - j, w, 1, j > d - 2 ? '#fff6d0' : '#fff2b8');        // its top
+    for (let i = 1; i <= d; i++) box(x, x0 + w - 1 + i, y0 - i, 1, h, i === 1 ? '#c9a032' : '#a8842a');   // its end
+    box(x, x0, y0, w, h, '#e6b844'); box(x, x0, y0 + h - 3, w, 3, '#c9a032'); box(x, x0, y0, w, 1, '#fff2b8'); box(x, x0, y0, 1, h, '#ffe08a');
+    text(x, 'B&C', x0 + w / 2, y0 + h - 3, `11px ${FD}`, '#8f6c1c', null, 'center');
+    sparkle(x, x0 - 3, y0 - d - 3, 2, '#fff2b8'); sparkle(x, x0 + w + d + 1, y0 + h, 1, '#ffe9a8'); sparkle(x, cx + 8, y0 - d - 9, 1, '#ffffff');
+  },
+  coin(x, X, Y, W, H, gy, r) {
+    bcNight(x, X, Y, W, H, gy, r);
+    const cx = X + Math.round(W / 2), cy = Y + 42, R = 19;
+    glowAt(x, cx, cy, 34);
+    disc(x, cx + 2, cy + 2, R, '#8f6c1c');                                         // its edge, turned a little
+    disc(x, cx, cy, R, '#e6b844'); disc(x, cx - 1, cy - 1, R - 2, '#f6d36b');
+    ring(x, cx, cy, R - 4, '#c9a032');
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; box(x, Math.round(cx + Math.cos(a) * (R - 2)), Math.round(cy + Math.sin(a) * (R - 2)), 1, 1, '#b8862a'); }
+    ring(x, cx, cy, R, '#fff2b8', Math.PI * .9, Math.PI * 1.6);
+    text(x, 'B&C', cx, cy + 4, `13px ${FD}`, '#8f6c1c', null, 'center');
+    box(x, cx - 10, cy - 11, 3, 1, '#ffffff'); box(x, cx - 11, cy - 10, 1, 3, '#ffffff');
+    sparkle(x, cx - R - 4, cy - 12, 2, '#fff2b8'); sparkle(x, cx + R + 3, cy + 8, 1, '#ffe9a8'); sparkle(x, cx + 12, cy - R - 5, 1, '#ffffff');
+  },
+});
+
 /* ---- Brick & Coin's card back: a brick wall and a gold coin ---- */
 let BACK_BC = null;
 function cardBackBC() {
@@ -2993,14 +3178,14 @@ const SFX = {
   // the moment before a big card turns: a hum that climbs. Returns a function that stops it.
   tell(r) {
     if (!live()) return () => {};
-    const t = now(), ctx = SND.ctx, dur = { R: .55, E: .95, M: 1.6 }[r] || .5, base = { R: 220, E: 196, M: 110 }[r];
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r === 'M' ? .16 : .1, t + dur); g.connect(SND.out);
+    const t = now(), ctx = SND.ctx, dur = { R: .55, E: .95, M: 1.6, D: 2.35 }[r] || .5, base = { R: 220, E: 196, M: 110, D: 82 }[r];
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r === 'D' ? .18 : r === 'M' ? .16 : .1, t + dur); g.connect(SND.out);
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.setValueAtTime(5, t); lfo.frequency.linearRampToValueAtTime(16, t + dur); lg.gain.value = .5; lfo.connect(lg);
     const oscs = [1, 1.5, 2.003].map(m => { const o = ctx.createOscillator(); o.type = m === 1 ? 'sawtooth' : 'sine'; o.frequency.setValueAtTime(base * m, t); o.frequency.exponentialRampToValueAtTime(base * m * 2, t + dur); return o; });
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(400, t); lp.frequency.exponentialRampToValueAtTime(3000, t + dur); lp.connect(g);
     const trem = ctx.createGain(); trem.gain.value = .6; lg.connect(trem.gain); trem.connect(lp);
     oscs.forEach(o => { o.connect(trem); o.start(t); }); lfo.start(t);
-    if (r === 'M') hiss(t, dur, .12, 'bandpass', 300, 4000, 2);
+    if (r === 'M' || r === 'D') hiss(t, dur, r === 'D' ? .16 : .12, 'bandpass', 300, r === 'D' ? 7000 : 4000, 2);
     return () => { const e = now(); g.gain.cancelScheduledValues(e); g.gain.setTargetAtTime(0, e, .03); oscs.forEach(o => o.stop(e + .2)); lfo.stop(e + .2); };
   },
   // the card turns over: the sound says how good it is
@@ -3014,6 +3199,11 @@ const SFX = {
       [62, 66, 69, 74, 78, 81].forEach((n, i) => pluck(t + .05 + i * .055, NOTE(n), .12, 1.2));
       [50, 57, 62, 66].forEach(n => tone(t + .1, 'sawtooth', NOTE(n), 1.8, .025, NOTE(n), .25));
       bell(t + .36, NOTE(86), .08, 2);
+    } else if (r === 'D') {        // Divine: a choir of open fifths swells under a long fall of bells, like stars coming out
+      tone(t, 'sine', 55, 2.4, .6, 27); hiss(t, 1.4, .35, 'lowpass', 4000, 150); hiss(t + .1, 1.3, .18, 'highpass', 5000, 11000);
+      [38, 45, 50, 57, 62].forEach((n, i) => tone(t + .04 * i, 'sawtooth', NOTE(n), 4.2, .03, NOTE(n), .9));
+      [62, 69, 74, 78, 81, 86, 90, 93, 98].forEach((n, i) => pluck(t + .15 + i * .07, NOTE(n), .12, 2));
+      [98, 102, 105, 110, 105, 98].forEach((n, i) => bell(t + .8 + i * .2, NOTE(n), .06, 3));
     } else {
       tone(t, 'sine', 70, 1.4, .55, 28); hiss(t, .9, .4, 'lowpass', 3000, 120); hiss(t, .5, .25, 'highpass', 4000, 9000);
       [38, 45, 50, 57].forEach(n => tone(t + .05, 'sawtooth', NOTE(n), 3, .035, NOTE(n), .4));
@@ -3022,6 +3212,12 @@ const SFX = {
     }
   },
   dup() { if (live()) pluck(now() + .05, NOTE(60), .06, .3); },
+  gild() {                                        // a gilded card: a bright shower of coins and bells
+    if (!live()) return; const t = now();
+    [88, 91, 95, 100, 103, 107].forEach((n, i) => bell(t + i * .06, NOTE(n), .06, 1.4));
+    for (let i = 0; i < 8; i++) { const f = NOTE(96 + (i % 4) * 3); tone(t + .05 + i * .045, 'square', f, .05, .02, f); }
+    hiss(t, .5, .08, 'highpass', 6000, 10000);
+  },
   /* ---- the shop and trades (step 4): every action has its own sound ---- */
   arm() { if (!live()) return; const t = now(); tone(t, 'square', 880, .035, .035, 880); tone(t + .05, 'square', 1175, .05, .035, 1175); },   // "tap again to confirm"
   no() { if (!live()) return; const t = now(); tone(t, 'square', 190, .09, .05, 150); tone(t + .1, 'square', 150, .14, .05, 110); },       // refused: a soft low buzz
@@ -3191,7 +3387,7 @@ function loop(ts) {
 }
 /* ============================== THE PACK ==================================
    Tearing it open: grab the top edge and drag across. The tear follows your finger (it only ever goes forward),
-   the foil crinkles faster as you drag faster, and light leaks out of the opening in the colour of the best card
+   the foil crinkles faster as you drag faster, and warm light leaks out of the opening (brighter for a bigger build-up)
    inside: silver-blue for a Rare, gold for an Epic, white-hot for a Mythic.
    ========================================================================== */
 const PK = { el: null, cv: null, body: null, sh: null, st: null, drag: null, clock: 0, glint: -1, glintT: 1.2, auto: null, gi: 0 };
@@ -3217,7 +3413,9 @@ function packNew() {
   drawPack(PK.cv, PK.st);
 }
 
-function packArm(pull) { const best = CARD[pull[pull.length - 1].id].r; PK.st.best = best; PK.st.glow = RAR[best].glow; }
+// The light from the opening is the same warm colour for every pack (13 Dec 2026: it used to be the best card's colour, which
+// gave the pack away); only how bright it is, and a flicker, follow the last card's rolled build-up (G.tellLv, 60_reveal.js).
+function packArm(pull) { G.tellLv = tellLevel(pull); PK.st.best = ['R', 'R', 'E', 'M'][G.tellLv]; PK.st.glow = '#fff2d8'; }
 
 // a screen point in the pack's art pixels
 function packLocal(e) {
@@ -3310,7 +3508,7 @@ function packTick(dt, raw) {
   // the light inside builds as the tear opens; the strip peels further the longer it gets
   const want = s.gone ? PK.gi : s.t > 0 ? (GLOW_I[s.best] || .4) * Math.min(1, s.t / PW * 1.4) * .8 : 0;
   s.gi += (want - s.gi) * Math.min(1, dt * 8);
-  if (s.best === 'M' && s.t > PW * .3) s.gi *= .85 + Math.random() * .3;   // a Mythic flickers
+  if (s.best === 'M' && s.t > PW * .3) s.gi *= .85 + Math.random() * .3;   // the biggest build-up flickers
   s.peel += (Math.min(1.15, .2 + s.t / PW * 1.1) - s.peel) * Math.min(1, dt * 12);
   s.sheen = (PK.body.p.ry.x / 14) - (PK.body.p.x.x / Math.max(300, L.W)) * .6;
   // a glint runs along the tear line now and then, to say "here"
@@ -3326,28 +3524,47 @@ function packTick(dt, raw) {
 }
 /* ============================== THE REVEAL ================================
    Five cards come out of the pack face down, commons on top and the best card at the bottom. Each tap (or swipe)
-   sends the card you're looking at down to the tray and turns the next one over. Before a Rare or better turns, it
-   tells you: it lifts, trembles, glows in its colour and the hum climbs. Epics dim the room; a Mythic dims it
-   further, pulls the light in, and freezes time for a beat when it lands.
+   sends the card you're looking at down to the tray and turns the next one over. Before the last card turns it builds
+   up (TELL_LV): it lifts, trembles, glows and the hum climbs, the same for any card, its size only a hint. Once turned,
+   an Epic flashes; a Mythic darkens the room and freezes time for a beat; a Divine does that and lets the stars out.
    ========================================================================== */
-const TELL = { R: .5, E: .95, M: 1.55 };
+// The tell (13 Dec 2026, Connor: "don't spoil the rarity too much with the effects before you flip"). Only the last card
+// builds up, every pack, in the same warm light whatever it is. How big the build-up is (level 1-3) leans on its rarity but
+// is rolled (TELL_ODDS), so a big one is a hope, not a promise. The cards before it turn without warning, so a gilded one
+// is a surprise. Everything that says what a card is (its colours, the flash, the sounds) happens once it has turned.
+const TELL_LV = [null,
+  { t: .8, dim: .4, gather: 22, shake: 1, snd: 'R', aura: .55 },
+  { t: 1.15, dim: .65, gather: 45, shake: 1.6, snd: 'E', aura: .8 },
+  { t: 1.6, dim: .85, gather: 80, shake: 2.4, snd: 'M', aura: .95 }];
+const TELL_ODDS = { R: [.5, .35, .15], E: [.3, .45, .25], M: [.2, .4, .4], D: [.15, .4, .45] };
+const TELL_COLS = ['#fff2d8', '#ffe9a8', '#ffffff', '#f0e4cc'], TELL_GLOW = '#fff2d8';
+function tellLevel(pull) {
+  const w = TELL_ODDS[CARD[pull[pull.length - 1].id].r] || [1, 0, 0]; let x = Math.random();
+  for (let i = 0; i < 3; i++) if ((x -= w[i]) < 0) return i + 1;
+  return 1;
+}
+const GOLD = ['#ffd463', '#fff2b8', '#e6b844', '#ffffff', '#c9a032'];
+// once turned, a gilded card lands at least like an Epic, in gold
+const tellOf = k => k.p.gild && RAR[k.c.r].rank < 3 ? 'E' : k.c.r;
 const BURST = {
   R: { n: 36, cols: ['#9fd0ff', '#f2f6fa', '#5b9bd5'], speed: 340 },
   E: { n: 70, cols: ['#ffcf4a', '#fff2b8', '#e6b844', '#ffffff'], speed: 460 },
   M: { n: 150, cols: ['#ffffff', '#fff0b0', '#ffd6e0', '#c8f0ff', '#d8ffd0'], speed: 620 },
+  D: { n: 220, cols: ['#ffffff', '#c8b8ff', '#8ae0ff', '#ffd88a', '#ff9ae0', '#9af0b0'], speed: 760 },
 };
 
 // solo: a card shown front-on only (the library's close-up), with no back to turn
 function cardEl(p, solo) {
   const c = CARD[p.id], el = document.createElement('div');
   el.className = solo ? 'card solo' : 'card'; el.dataset.r = c.r;
-  if (RAR[c.r].holo) el.dataset.h = isFull(c) ? 'full' : RAR[c.r].holo;
+  if (RAR[c.r].holo) el.dataset.h = c.r === 'D' ? 'divine' : isFull(c) ? 'full' : RAR[c.r].holo;
   if (p.foil) el.dataset.foil = '';
-  el.style.setProperty('--glow', RAR[c.r].glow);
+  if (p.gild) el.dataset.gild = '';
+  el.style.setProperty('--glow', p.gild && RAR[c.r].rank < 3 ? '#ffd463' : RAR[c.r].glow);
   el.innerHTML = (solo ? '' : '<div class="aura"></div><div class="face back"></div>') + '<div class="face front"><div class="holo"></div><div class="glare"></div></div>'
     + `<div class="face tagw" style="overflow:visible;box-shadow:none;transform:${solo ? '' : 'rotateY(180deg) '}translateZ(1px)"><b class="tag">New</b></div>`;
   if (!solo) el.querySelector('.back').prepend(copyCv(cardBack(gameOf(c.set))));
-  el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil)));
+  el.querySelector('.front').prepend(copyCv(cardFront(p.id, p.foil, p.gild)));
   return el;
 }
 function copyCv(src) { const c = mkCanvas(src.width, src.height); c.getContext('2d').drawImage(src, 0, 0); return c; }
@@ -3388,18 +3605,20 @@ function cardScreen(k) {           // a card's centre on screen, CSS px
 }
 function reveal(k) {
   G.busy = true;
-  const r = k.c.r, fast = G.fast, tell = TELL[r] ? TELL[r] * (fast ? .55 : 1) * (REDUCED ? .5 : 1) : 0;
+  const last = k === G.cards[G.cards.length - 1], T = last ? TELL_LV[G.tellLv || 1] : null, fast = G.fast;
+  const tell = T ? T.t * (fast ? .55 : 1) * (REDUCED ? .5 : 1) : 0;
   k.el.style.zIndex = '40';
   k.body.to({ x: L.showX, y: L.showY - 6, s: 1.03, r: 0 }, 'snap');
   hideCap();
   if (!tell) { setTimeout(() => turn(k), fast ? 60 : 90); return; }
-  // the tell
-  const stop = SFX.tell(r), aura = k.el.querySelector('.aura'), sc = cardScreen(k);
-  aura.animate([{ opacity: 0, transform: 'translateZ(-1px) scale(.8)' }, { opacity: r === 'R' ? .55 : .9, transform: 'translateZ(-1px) scale(1.12)' }], { duration: tell * 1000, easing: 'ease-in', fill: 'forwards' });
-  if (RAR[r].rank >= 3) document.getElementById('dim').style.opacity = r === 'M' ? '1' : '.7';
-  gather(sc.x, sc.y, r === 'M' ? 90 : r === 'E' ? 45 : 18, BURST[r].cols, Math.max(L.W, L.H) * .45);
-  k.tremble = r === 'M' ? 2.6 : r === 'E' ? 1.6 : .9; k.trembleT = 0; k.trembleDur = tell;
-  if (r === 'M') vibrate(15);
+  // the tell: the same warm light for every card, only its size rolled
+  k.told = true; k.el.style.setProperty('--glow', TELL_GLOW);
+  const stop = SFX.tell(T.snd), aura = k.el.querySelector('.aura'), sc = cardScreen(k);
+  aura.animate([{ opacity: 0, transform: 'translateZ(-1px) scale(.8)' }, { opacity: T.aura, transform: 'translateZ(-1px) scale(1.12)' }], { duration: tell * 1000, easing: 'ease-in', fill: 'forwards' });
+  document.getElementById('dim').style.opacity = String(T.dim);
+  gather(sc.x, sc.y, T.gather, TELL_COLS, Math.max(L.W, L.H) * .45);
+  k.tremble = T.shake; k.trembleT = 0; k.trembleDur = tell;
+  if (G.tellLv === 3) vibrate(15);
   setTimeout(() => { k.tremble = 0; stop(); turn(k); }, tell * 1000);
 }
 function turn(k) {
@@ -3408,14 +3627,26 @@ function turn(k) {
   k.body.onFlip(90, () => landed(k));
 }
 function landed(k) {
-  const r = k.c.r, rank = RAR[r].rank, sc = cardScreen(k), aura = k.el.querySelector('.aura');
+  const r = k.c.r, gild = !!k.p.gild, rank = RAR[tellOf(k)].rank, sc = cardScreen(k), aura = k.el.querySelector('.aura');
   aura.getAnimations().forEach(a => a.cancel()); aura.style.opacity = '0';
   SFX.reveal(r);
   if (BURST[r]) burst(sc.x, sc.y, BURST[r].n, { cols: BURST[r].cols, speed: BURST[r].speed, grav: 140, drag: 2.2, life: 1.1, size: [1, 2], add: true });
-  if (r === 'M') { hitStop(.16); shake(14); flash(.75); vibrate([40, 50, 80]); setTimeout(() => burst(sc.x, sc.y, 60, { cols: BURST.M.cols, speed: 900, grav: 0, drag: 3, life: .8, add: true }), 160); }
+  if (gild) {                // gilded: a shower of gold, whatever the card
+    setTimeout(SFX.gild, 140);
+    setTimeout(() => burst(sc.x, sc.y, 110, { cols: GOLD, speed: 700, grav: 220, drag: 1.8, life: 1.5, size: [1, 3], add: true }), 90);
+    if (RAR[r].rank < 3) { hitStop(.09); shake(7); flash(.4); vibrate([30, 40, 60]); }
+  }
+  if (r === 'D') {           // Divine: time stops, the room goes white, and the stars come out
+    hitStop(.26); shake(18); flash(.95); vibrate([40, 40, 40, 40, 140]);
+    setTimeout(() => burst(sc.x, sc.y, 120, { cols: BURST.D.cols, speed: 1150, grav: 0, drag: 2.6, life: 1.1, add: true }), 160);
+    setTimeout(() => burst(sc.x, sc.y, 90, { cols: ['#ffffff', '#c8b8ff', '#ffe9a8'], speed: 420, grav: -30, drag: 1, life: 2.4, size: [1, 2], add: true }), 600);
+  } else if (r === 'M') { hitStop(.16); shake(14); flash(.75); vibrate([40, 50, 80]); setTimeout(() => burst(sc.x, sc.y, 60, { cols: BURST.M.cols, speed: 900, grav: 0, drag: 3, life: .8, add: true }), 160); }
   else if (r === 'E') { hitStop(.07); shake(7); flash(.35); vibrate(30); }
   else if (r === 'R') shake(2.5);
-  if (rank >= 3) setTimeout(() => { document.getElementById('dim').style.opacity = '0'; }, r === 'M' ? 900 : 300);   // only the card that dimmed the room lifts it
+  if (r === 'D') setTimeout(() => note(`A Divine card! About 1 pack in ${Math.round(1 / rarOdds('D'))} has one.`, 4200), 900);
+  else if (gild) setTimeout(() => note(`Gilded! Only about 1 card in ${Math.round(1 / GILD)} comes out gilded. This is No. ${k.p.gild}.`, 4200), 900);
+  if (r === 'D' || r === 'M') document.getElementById('dim').style.opacity = '1';      // once turned: the room goes dark for the biggest
+  if (k.told || r === 'D' || r === 'M') setTimeout(() => { document.getElementById('dim').style.opacity = '0'; }, r === 'D' ? 1500 : r === 'M' ? 900 : 300);   // only the card that dimmed the room lifts it
   k.body.push({ s: rank >= 2 ? .9 : .3 });
   k.state = 'shown'; G.shown = k;
   showCap(k);
@@ -3445,9 +3676,10 @@ function summary() {
     const s = L.spread[i]; k.state = 'spread'; k.el.style.zIndex = String(10 + i);
     setTimeout(() => k.body.to({ x: s.x, y: s.y, s: L.ss, r: s.r }, 'base'), i * 50);
   });
-  const best = G.cards[G.cards.length - 1], news = G.cards.filter(k => k.p.isNew).length;
+  const score = k => RAR[k.c.r].rank + (k.p.gild ? 4.5 : 0);         // a gilded card beats a Mythic, a Divine beats both
+  const best = G.cards.reduce((a, k) => score(k) > score(a) ? k : a, G.cards[G.cards.length - 1]), news = G.cards.filter(k => k.p.isNew).length;
   setTimeout(() => {
-    showCap(null, `Best pull: ${best.c.name}`, `${RAR[best.c.r].name}${best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
+    showCap(null, `Best pull: ${best.p.gild ? 'Gilded ' : ''}${best.c.name}`, `${RAR[best.c.r].name}${best.p.gild ? ` · No. ${best.p.gild}` : best.p.foil ? ' · Foil' : ''} · ${news ? `${news} new for your library` : 'nothing new this time'}`, L.sumCapY);
   }, 300);
   SFX.whoosh(.12, .35, 300, 1400);
 }
@@ -3515,8 +3747,8 @@ function showCap(k, title, sub, y) {
   if (k) {
     const own = G.own[k.p.id], m = RAR[k.c.r];
     title = k.c.name;
-    sub = `${m.name}${k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
-    b.style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
+    sub = `${m.name}${k.p.gild ? ` · Gilded No. ${k.p.gild}` : k.p.foil ? ' · Foil' : ''} · ${k.p.isNew ? 'new to your library' : `you have ${own ? own.n : 1}`}`;
+    b.style.color = k.p.gild ? '#ffe08a' : m.rank >= 2 ? m.glow : 'var(--bone)';
     y = L.capY;
   } else b.style.color = 'var(--bone)';
   const beside = k && L.side;                  // a phone on its side: the words sit to the right of the card
@@ -3537,20 +3769,24 @@ function libraryRender() {
   oddsRender();
 }
 function shelf(setId) {
-  const own = G.own, set = SETS[setId], cards = set.cards, have = ownedCount(own, setId), el = document.createElement('section');
+  const own = G.own, set = SETS[setId], cards = set.base, have = ownedCount(own, setId), el = document.createElement('section');
+  const dv = set.cards.filter(c => c.r === 'D'), dvHave = dv.filter(c => own[c.id]).length;
   el.className = 'shelf'; el.id = 'lib-' + setId;
   el.innerHTML = `<div class="bhead"><div><h2>${esc(set.name)}</h2><p>${G.guest ? 'Log in to start your library.'
-    : `<b>${have}</b> of ${cards.length} cards · ${cards.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`}</p></div><span class="shelf-game">${esc(GAME_INFO[set.game].name)}</span></div>`
+    : `<b>${have}</b> of ${set.size} cards${dvHave ? ` · <b class="dv">${dvHave} of ${dv.length} Divine</b>` : ''} · ${set.cards.reduce((n, c) => n + (own[c.id] ? own[c.id].n : 0), 0)} pulled in all`}</p></div><span class="shelf-game">${esc(GAME_INFO[set.game].name)}</span></div>`
     // the progress bar, a segment per card in its rarity's colour
     + `<div class="bar">${cards.map(c => `<i style="width:${100 / cards.length}%;background:${own[c.id] ? RAR[c.r].base : 'transparent'}"></i>`).join('')}</div>`;
   const grid = document.createElement('div'); grid.className = 'grid'; el.appendChild(grid);
-  for (const c of cards) {
-    const o = own[c.id], b = document.createElement('button');
-    b.className = 'slot' + (o ? '' : ' miss'); b.dataset.id = c.id;
-    b.setAttribute('aria-label', o ? `${c.name}, ${RAR[c.r].name}, you have ${o.n}` : `Card ${c.no}, not found yet`);
-    b.appendChild(copyCv(o ? cardFront(c.id, o.f > 0 && o.f === o.n) : cardMissing(c.id)));
+  for (const c of set.cards) {
+    // the Divines come after the set, under their own line: a set is complete without them
+    if (c.r === 'D' && c === dv[0]) grid.insertAdjacentHTML('beforeend', `<p class="beyond"><b>Divine</b> · beyond the set: about 1 pack in ${Math.round(1 / rarOdds('D'))}, and never forged</p>`);
+    const o = own[c.id], g = gOf(o), b = document.createElement('button');
+    b.className = 'slot' + (o ? '' : ' miss') + (c.r === 'D' ? ' dv' : ''); b.dataset.id = c.id;
+    b.setAttribute('aria-label', o ? `${c.name}, ${RAR[c.r].name}${g.length ? ', gilded' : ''}, you have ${o.n}` : `Card ${c.no}, ${c.r === 'D' ? 'Divine, ' : ''}not found yet`);
+    b.appendChild(copyCv(o ? (g.length ? cardFront(c.id, false, g[0]) : cardFront(c.id, o.f > 0 && o.f === o.n)) : cardMissing(c.id)));
     if (o && o.n > 1) b.insertAdjacentHTML('beforeend', `<span class="n">×${o.n}</span>`);
     if (o && o.f) b.insertAdjacentHTML('beforeend', `<span class="f">Foil${o.f > 1 ? ' ×' + o.f : ''}</span>`);
+    if (g.length) b.insertAdjacentHTML('beforeend', `<span class="g">Gilded No. ${g.join(', ')}</span>`);
     if (!o) b.tabIndex = -1;
     grid.appendChild(b);
   }
@@ -3558,24 +3794,26 @@ function shelf(setId) {
 }
 function oddsRender() {
   document.getElementById('odds').innerHTML = RARS.map(r => {
-    const p = rarOdds(r), m = RAR[r];
-    return `<div><span style="color:${m.rank ? m.base : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${m.base}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
-  }).join('') + `<div><span>Foil</span><s style="width:${foilOdds() * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / foilOdds())}</em></div>`;
+    const p = rarOdds(r), m = RAR[r], col = r === 'D' ? m.glow : m.base;
+    return `<div><span style="color:${m.rank ? col : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${r === 'D' ? 'linear-gradient(90deg,#9ab0ff,#d09aff,#ff9ae0)' : col}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
+  }).join('') + `<div><span>Foil</span><s style="width:${foilOdds() * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / foilOdds())}</em></div>`
+    + `<div><span style="color:#ffe08a">Gilded</span><s style="width:3%;background:linear-gradient(90deg,#c9a032,#fff2b8,#e6b844)"></s><em>1 in ${Math.round(1 / gildOdds())}</em></div>`;
 }
 
 /* ---- one card, up close ---- */
 const INS = { k: null, drag: null };
-function inspectOpen(id, foil) {
+function inspectOpen(id, foil, gild = 0) {
   const o = G.own[id], c = CARD[id], m = RAR[c.r], ov = document.getElementById('inspect');
   if (INS.k) INS.k.body.kill();
-  const el = cardEl({ id, foil }, true); ov.appendChild(el);          // front only: nothing to flip, no back to flash
+  const el = cardEl({ id, foil, gild }, true); ov.appendChild(el);          // front only: nothing to flip, no back to flash
   const big = Math.min(L.W * .8, (L.H - 150) / 1.4, 470) / L.cw;
   INS.k = { el, body: new Body(el, { y: 60, s: big * .7, o: 0 }, el.querySelectorAll('.face')), big };
   INS.k.body.to({ y: -24, s: big, o: 1 }, 'base');
   ov.querySelector('#insInfo b').textContent = c.name;
-  ov.querySelector('#insInfo b').style.color = m.rank >= 2 ? m.glow : 'var(--bone)';
-  const spares = o ? o.n - 1 : 0;
-  ov.querySelector('#insInfo span').textContent = `${m.name} · ${SETS[c.set].name} No. ${c.no} of ${setCards(c.set).length} · `
+  ov.querySelector('#insInfo b').style.color = gild ? '#ffe08a' : m.rank >= 2 ? m.glow : 'var(--bone)';
+  const spares = o ? o.n - 1 : 0, S = SETS[c.set];
+  ov.querySelector('#insInfo span').textContent = `${m.name} · ${S.name} No. ${c.no}${c.r === 'D' ? `, beyond the set’s ${S.size}` : ` of ${S.size}`} · `
+    + (gild ? `Gilded No. ${gild}${G.gilt[id] ? ` of ${G.gilt[id]} pulled so far` : ''} · ` : '')
     + (o ? `you have ${o.n}${spares ? ` (${spares} spare${spares > 1 ? 's' : ''})` : ''}${o.f ? ` · ${o.f} foil` : ''}` : 'not found yet') + ` · comes in ${oneIn(cardOdds(c))}`;
   ov.hidden = false; INS.sway = 0;
   SFX.whoosh(.08, .18, 900, 2400);
@@ -3700,7 +3938,8 @@ function spareTiles(set) {
   const out = [];
   for (const c of setCards(set)) {
     const o = G.own[c.id]; if (!o) continue;
-    const sp = spareOf(o.n, o.f);
+    const g = gOf(o), sp = spareOf(o.n, o.f, g.length);
+    for (const no of g.slice(g.length - sp.gild)) out.push({ id: c.id, foil: false, gild: no, n: 1, gems: SELL[c.r] * GILD_SELL });   // gilded: one tile each, never in Sell all
     if (sp.plain) out.push({ id: c.id, foil: false, n: sp.plain, gems: SELL[c.r] });
     if (sp.foil) out.push({ id: c.id, foil: true, n: sp.foil, gems: SELL[c.r] * FOIL_SELL });
   }
@@ -3712,15 +3951,16 @@ function lastTiles(set) {
   const out = [];
   for (const c of setCards(set)) {
     const o = G.own[c.id]; if (!o || o.n < 1) continue;
-    const sp = spareOf(o.n, o.f); if (sp.plain + sp.foil) continue;
-    out.push({ id: c.id, foil: o.f > 0, n: 1, gems: SELL[c.r] * (o.f > 0 ? FOIL_SELL : 1), last: true });
+    const g = gOf(o), sp = spareOf(o.n, o.f, g.length); if (sp.plain + sp.foil + sp.gild) continue;
+    if (o.n === g.length) out.push({ id: c.id, foil: false, gild: g[0], n: 1, gems: SELL[c.r] * GILD_SELL, last: true });   // only a gilded copy left
+    else out.push({ id: c.id, foil: o.f > 0, n: 1, gems: SELL[c.r] * (o.f > 0 ? FOIL_SELL : 1), last: true });
   }
   return out;
 }
 
 function shopRender() {
   const box = $('shopBody'), gems = G.gems;
-  const tiles = CFG.sets.flatMap(spareTiles), nSpare = tiles.reduce((n, t) => n + t.n, 0), lasts = CFG.sets.flatMap(lastTiles);
+  const tiles = CFG.sets.flatMap(spareTiles), nSpare = tiles.filter(t => !t.gild).reduce((n, t) => n + t.n, 0), lasts = CFG.sets.flatMap(lastTiles);
   const seg = [['power', 'Power-ups'], ['sell', `Sell cards${nSpare ? ` <i>${nSpare}</i>` : ''}`], ['forge', 'Forge']]
     .map(([k, t]) => `<button type="button" data-shop="${k}" aria-pressed="${SHOP.tab === k}">${t}</button>`).join('');
   const head = `<div class="ach-head"><div><h2>Shop</h2><p>You have ${gemTag(gems)} · gems come from selling cards</p></div></div><div class="seg" role="group" aria-label="Shop">${seg}</div>`;
@@ -3728,7 +3968,7 @@ function shopRender() {
   box.innerHTML = head + (SHOP.tab === 'sell' ? sellHtml(tiles, nSpare, lasts) : SHOP.tab === 'forge' ? forgeHtml() : powerHtml());
   if (SHOP.tab === 'power') for (const el of box.querySelectorAll('[data-icon]')) el.replaceWith(Object.assign(puIcon(el.dataset.icon), { className: '' }));
   for (const el of box.querySelectorAll('[data-card]')) {
-    const id = el.dataset.card, cv = el.dataset.miss ? cardMissing(id) : cardFront(id, el.dataset.foil === '1');
+    const id = el.dataset.card, cv = el.dataset.miss ? cardMissing(id) : cardFront(id, el.dataset.foil === '1', Number(el.dataset.gild) || 0);
     el.replaceWith(copyCv(cv));
   }
 }
@@ -3771,19 +4011,19 @@ async function buyPowerup(id, btn) {
 
 /* ---- selling cards: spares first (extra copies), then your last copies, which leave the Library ---- */
 function sellHtml(tiles, nSpare, lasts) {
-  if (!lasts.length && !nSpare) return `<p class="empty">No cards yet. Open a pack, then sell cards here for gems.</p>`;
-  const worth = tiles.reduce((n, t) => n + t.n * t.gems, 0), arm = SHOP.armed === 'sellall';
-  let out = nSpare ? `<div class="sellbar"><p>You have <b>${nSpare} spare${nSpare > 1 ? 's' : ''}</b> worth ${gemTag(worth)}. A spare is an extra copy: selling spares never takes a card out of your Library.</p>`
+  if (!lasts.length && !tiles.length) return `<p class="empty">No cards yet. Open a pack, then sell cards here for gems.</p>`;
+  const bulk = tiles.filter(t => !t.gild), worth = bulk.reduce((n, t) => n + t.n * t.gems, 0), arm = SHOP.armed === 'sellall', gilt = tiles.some(t => t.gild);
+  let out = nSpare ? `<div class="sellbar"><p>You have <b>${nSpare} spare${nSpare > 1 ? 's' : ''}</b> worth ${gemTag(worth)}. A spare is an extra copy: selling spares never takes a card out of your Library.${gilt ? ' Gilded cards never go in Sell all: sell those one at a time.' : ''}</p>`
     + `<div class="acts"><button class="btn main${arm ? ' armed' : ''}" type="button" data-sellall>${arm ? `Sell all ${nSpare} for ${worth}?` : 'Sell all spares'}</button>${arm ? '<button class="btn" type="button" data-unarm>Keep them</button>' : ''}</div></div>`
     : `<p class="empty">No spares right now. When a pack gives you a card you already have, the extra copy is a <b>spare</b>. You can still sell your last copy of a card below: it leaves your Library.</p>`;
-  out += `<p class="lead-p">A card sells for ${RARS.map(r => `${RAR[r].name} ${SELL[r]}`).join(' · ')} gems, and a foil one for ${FOIL_SELL} times as much. Tap a card to sell one.</p>`;
-  const tile = t => { const key = `sell:${t.id}:${t.foil ? 1 : 0}:${t.last ? 1 : 0}`, arm = SHOP.armed === key, name = esc(CARD[t.id].name);
-    return `<button class="tile${t.last ? ' last' : ''}${arm ? ' armed' : ''}" type="button" data-sell="${t.id}" data-foil="${t.foil ? 1 : 0}"${t.last ? ' data-last="1"' : ''} aria-label="${name}${t.foil ? ', foil' : ''}: ${t.last ? 'your last one' : `${t.n} spare${t.n > 1 ? 's' : ''}`}, ${t.gems} gems${t.last ? '' : ' each'}">`
-      + `<i data-card="${t.id}" data-foil="${t.foil ? 1 : 0}"></i>${t.last ? '<span class="n l">Last one</span>' : `<span class="n">×${t.n}</span>`}${t.foil ? '<span class="f">Foil</span>' : ''}`
-      + `<small>+${gemTag(t.gems)}${t.last ? '' : ' each'}</small><span class="ask">${t.last ? `Sell your last ${name} for <b>${t.gems} gems</b>? It leaves your Library.` : `Sell one for <b>${t.gems} gems</b>?`}<br>Tap again</span></button>`; };
+  out += `<p class="lead-p">A card sells for ${RARS.map(r => `${RAR[r].name} ${SELL[r]}`).join(' · ')} gems, a foil one for ${FOIL_SELL} times as much and a gilded one for ${GILD_SELL} times. Tap a card to sell one.</p>`;
+  const tile = t => { const key = `sell:${t.id}:${t.foil ? 1 : 0}:${t.last ? 1 : 0}:${t.gild || 0}`, arm = SHOP.armed === key, name = (t.gild ? 'Gilded ' : '') + esc(CARD[t.id].name) + (t.gild ? ` No. ${t.gild}` : '');
+    return `<button class="tile${t.last ? ' last' : ''}${arm ? ' armed' : ''}" type="button" data-sell="${t.id}" data-foil="${t.foil ? 1 : 0}"${t.gild ? ` data-gild="${t.gild}"` : ''}${t.last ? ' data-last="1"' : ''} aria-label="${name}${t.foil ? ', foil' : ''}: ${t.last ? 'your last one' : `${t.n} spare${t.n > 1 ? 's' : ''}`}, ${t.gems} gems${t.last ? '' : ' each'}">`
+      + `<i data-card="${t.id}" data-foil="${t.foil ? 1 : 0}"${t.gild ? ` data-gild="${t.gild}"` : ''}></i>${t.last ? '' : `<span class="n">×${t.n}</span>`}${t.gild ? `<span class="f g">No. ${t.gild}</span>` : t.foil ? '<span class="f">Foil</span>' : ''}`
+      + `<small>+${gemTag(t.gems)}${t.last ? '' : ' each'}</small><span class="ask">${t.last ? `Sell your last ${name} for <b>${t.gems} gems</b>? It leaves your Library.` : t.gild ? `Sell ${name} for <b>${t.gems} gems</b>? Its number goes with it.` : `Sell one for <b>${t.gems} gems</b>?`}<br>Tap again</span></button>`; };
   for (const set of CFG.sets) {
     const ts = tiles.filter(t => CARD[t.id].set === set), ls = lasts.filter(t => CARD[t.id].set === set); if (!ts.length && !ls.length) continue;
-    if (ts.length) out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${ts.reduce((n, t) => n + t.n, 0)} spares</small></h3><div class="tiles">${ts.map(tile).join('')}</div>`;
+    if (ts.length) out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${ts.reduce((n, t) => n + t.n, 0)} spare${ts.reduce((n, t) => n + t.n, 0) > 1 ? 's' : ''}</small></h3><div class="tiles">${ts.map(tile).join('')}</div>`;
     if (ls.length) out += `<h3 class="sec-h">${ts.length ? 'Only one left' : esc(SETS[set].name)}<small>${ls.length} card${ls.length > 1 ? 's' : ''} you have one of · selling it takes it out of your Library</small></h3><div class="tiles">${ls.map(tile).join('')}</div>`;
   }
   return out;
@@ -3792,34 +4032,34 @@ async function sellSome(list, els) {
   if (SHOP.busy) return; SHOP.busy = true;
   try {
     const r = await Bank.sell(list);
-    for (const [id, [n, f]] of Object.entries(r.own || {})) { if (n > 0) G.own[id] = Object.assign(G.own[id] || {}, { n, f }); else delete G.own[id]; }
+    ownIn(r.own);
     els.forEach((el, i) => setTimeout(() => flyToGems(el), i * 70));
     SFX.sell(r.sold);
     setTimeout(() => { setGems(r.gems, 'bump'); plusAt($('gems'), `+${r.got}`); shopRender(); }, Math.min(900, 380 + els.length * 70));
     const gone = list.filter(x => x.all && !G.own[x.id]).map(x => CARD[x.id].name);
     note(gone.length ? `Sold your last ${gone.join(', ')} for ${r.got} gems. ${gone.length > 1 ? 'They’ve' : 'It’s'} left your Library.` : `Sold ${r.sold} ${list.some(x => x.all) ? 'card' : 'spare'}${r.sold > 1 ? 's' : ''} for ${r.got} gems.`);
-    $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+    $('prog').textContent = progText();
   } catch (e) { refuse(e.message); refresh(); }
   finally { SHOP.busy = false; }
 }
 function sellOne(btn) {
-  const id = btn.dataset.sell, foil = btn.dataset.foil === '1', last = btn.dataset.last === '1', key = `sell:${id}:${foil ? 1 : 0}:${last ? 1 : 0}`;
+  const id = btn.dataset.sell, foil = btn.dataset.foil === '1', last = btn.dataset.last === '1', gild = Number(btn.dataset.gild) || 0, key = `sell:${id}:${foil ? 1 : 0}:${last ? 1 : 0}:${gild}`;
   if (!armed(key)) return shopRender();
   // all: the last copy may go too (a spare tile asks for spares only, so it can never take the last one by mistake)
-  sellSome([Object.assign({ id, plain: foil ? 0 : 1, foil: foil ? 1 : 0 }, last ? { all: true } : {})], [btn.querySelector('canvas')]);
+  sellSome([Object.assign(gild ? { id, gild } : { id, plain: foil ? 0 : 1, foil: foil ? 1 : 0 }, last ? { all: true } : {})], [btn.querySelector('canvas')]);
 }
 function sellAll() {
   if (!armed('sellall')) return shopRender();
-  const tiles = CFG.sets.flatMap(spareTiles), list = {};
+  const tiles = CFG.sets.flatMap(spareTiles).filter(t => !t.gild), list = {};
   for (const t of tiles) { const x = list[t.id] || (list[t.id] = { id: t.id, plain: 0, foil: 0 }); if (t.foil) x.foil += t.n; else x.plain += t.n; }
-  sellSome(Object.values(list), [...$('shopBody').querySelectorAll('.tile canvas')].slice(0, 14));
+  sellSome(Object.values(list), [...$('shopBody').querySelectorAll('.tile:not([data-gild]) canvas')].slice(0, 14));
 }
 
 /* ---- the forge ---- */
 function forgeHtml() {
-  let out = `<p class="lead-p">Make a card you’re missing. It goes straight into your Library. Forging costs ${RARS.map(r => `${RAR[r].name} ${FORGE[r]}`).join(' · ')} gems.</p>`, any = false;
+  let out = `<p class="lead-p">Make a card you’re missing. It goes straight into your Library. Forging costs ${RARS.filter(r => FORGE[r]).map(r => `${RAR[r].name} ${FORGE[r]}`).join(' · ')} gems. Divine cards can’t be forged: they only come out of packs.</p>`, any = false;
   for (const set of CFG.sets) {
-    const miss = setCards(set).filter(c => !G.own[c.id]); if (!miss.length) continue; any = true;
+    const miss = SETS[set].base.filter(c => !G.own[c.id]); if (!miss.length) continue; any = true;
     out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${miss.length} missing</small></h3><div class="tiles">`
       + miss.map(c => { const price = FORGE[c.r], key = 'forge:' + c.id, arm = SHOP.armed === key;
         return `<button class="tile${arm ? ' armed' : ''}${G.gems < price ? ' poor' : ''}" type="button" data-forge="${c.id}" aria-label="Forge card ${c.no}, ${RAR[c.r].name}, for ${price} gems">`
@@ -3834,9 +4074,9 @@ async function forgeOne(btn) {
   if (SHOP.busy) return; SHOP.busy = true;
   try {
     const r = await Bank.forge(id);
-    G.own[id] = { n: 1, f: 0, t: Date.now() }; setGems(r.gems, 'drop'); SFX.forge();
+    G.own[id] = { n: 1, f: 0, g: [], t: Date.now() }; setGems(r.gems, 'drop'); SFX.forge();
     btn.classList.add('gone'); burstAt(btn, ['#ff8a2b', '#ffd463', '#fff6d8']);
-    $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+    $('prog').textContent = progText();
     setTimeout(() => { shopRender(); inspectOpen(id, false); SFX.reveal(c.r); note(`Forged: ${c.name}. It’s in your Library now.`); }, 900);
   } catch (e) { refuse(e.message); refresh(); }
   finally { setTimeout(() => { SHOP.busy = false; }, 900); }
@@ -3889,7 +4129,20 @@ function shopClick(e) {
    rule again and swaps the cards in one go, so a trade either happens whole or not at all.
    On the test page the only other player is Pythia, who takes any fair offer after a moment.
    ========================================================================== */
-const TR = { data: null, loading: false, compose: false, name: '', them: null, give: [], get: [], busy: false, armed: null, armT: 0 };
+const TR = { data: null, loading: false, compose: false, name: '', them: null, give: [], get: [], busy: false, armed: null, armT: 0, kb: false };
+// On a turned page (a game showing this upright on a sideways phone) the phone's own keyboard comes up sideways, so there
+// the name is typed on this little one instead, drawn upright with the page (13 Dec 2026). Account names are a-z, 0-9 and _.
+const turned = () => document.documentElement.classList.contains('rot');
+const KB_ROWS = ['1234567890', 'qwertyuiop', 'asdfghjkl', 'zxcvbnm_'];
+function kbHtml() {
+  return `<div class="kb" role="group" aria-label="Keyboard">${KB_ROWS.map((r, i) => `<div>${[...r].map(ch => `<button type="button" data-key="${ch}">${ch}</button>`).join('')}`
+    + (i === KB_ROWS.length - 1 ? '<button type="button" class="wide" data-key="back" aria-label="Delete">Del</button>' : '') + '</div>').join('')}</div>`;
+}
+function kbPress(k) {
+  TR.name = k === 'back' ? TR.name.slice(0, -1) : (TR.name + k).slice(0, 20);
+  const inp = $('trName'); if (inp) inp.value = TR.name;
+  SFX.tap();
+}
 
 async function tradesLoad() {
   if (G.guest) { tradesRender(); return; }
@@ -3900,9 +4153,10 @@ async function tradesLoad() {
   $('tradeDot').hidden = !(TR.data && TR.data.incoming.length);
   if (G.tab === 'trades') tradesRender();
 }
-// a small card: one canvas, foil marked; data-look opens it up close
+// a small card: one canvas, foil or gilded marked; data-look opens it up close
 function mini(c, extra = '') {
-  return `<button class="mini" type="button" data-look="${c.id}" data-foil="${c.foil ? 1 : 0}" ${extra} aria-label="${esc(CARD[c.id].name)}${c.foil ? ', foil' : ''}"><i data-card="${c.id}" data-foil="${c.foil ? 1 : 0}"></i>${c.foil ? '<span class="f">Foil</span>' : ''}</button>`;
+  const g = Number(c.gild) || 0, at = `data-foil="${c.foil ? 1 : 0}"${g ? ` data-gild="${g}"` : ''}`;
+  return `<button class="mini" type="button" data-look="${c.id}" ${at} ${extra} aria-label="${g ? 'Gilded ' : ''}${esc(CARD[c.id].name)}${g ? ` No. ${g}` : c.foil ? ', foil' : ''}"><i data-card="${c.id}" ${at}></i>${g ? `<span class="f g">No. ${g}</span>` : c.foil ? '<span class="f">Foil</span>' : ''}</button>`;
 }
 const hoursLeft = (at, ms) => fmtLeft(Math.max(0, at + ms - Date.now()));
 
@@ -3921,7 +4175,7 @@ function tradesRender() {
   let out = head(`Swap spare cards with other players, card for card. Up to ${R.max} cards a side, ${R.perDay} trades a day (${d.today} today). Offers last ${R.days} days.`);
   if (d.local) out += `<p class="waiting">This is the test page: the only other player here is <b>Pythia</b>. She takes any fair offer.</p>`;
   if (TR.compose) out += composeHtml();
-  const myHas = c => { const o = G.own[c.id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); return c.foil ? sp.foil > 0 : sp.plain > 0; };
+  const myHas = c => { const o = G.own[c.id], g = gOf(o), sp = spareOf(o ? o.n : 0, o ? o.f : 0, g.length); return c.gild ? g.includes(c.gild) && sp.gild > 0 : c.foil ? sp.foil > 0 : sp.plain > 0; };
   out += `<h3 class="sec-h">Offers for you<small>${d.incoming.length || 'none right now'}</small></h3>`
     + d.incoming.map(t => { const can = t.get.every(myHas), arm = TR.armed === 'accept:' + t.id;
       return `<div class="offer in"><div class="who"><span>From <b>${esc(t.from)}</b></span><span>${hoursLeft(t.at, d.expires)} left</span></div>`
@@ -3938,19 +4192,20 @@ function tradesRender() {
     const how = { done: 'Traded', declined: 'Declined', cancelled: 'Cancelled', expired: 'Ran out of time', failed: 'Called off (the spares were gone)' };
     out += `<h3 class="sec-h">Lately</h3><div class="past">` + d.past.map(t => {
       const mine = t.from === (d.me || 'you'), other = mine ? t.to : t.from, gave = mine ? t.give : t.get, got = mine ? t.get : t.give;
-      return `<div><b>${how[t.status] || t.status}</b> with ${esc(other)}: ${gave.map(c => esc(CARD[c.id].name)).join(', ')} for ${got.map(c => esc(CARD[c.id].name)).join(', ')}</div>`;
+      const nm = c => (c.gild ? 'Gilded ' : '') + esc(CARD[c.id].name) + (c.gild ? ` No. ${c.gild}` : '');
+      return `<div><b>${how[t.status] || t.status}</b> with ${esc(other)}: ${gave.map(nm).join(', ')} for ${got.map(nm).join(', ')}</div>`;
     }).join('') + '</div>';
   }
   box.innerHTML = out;
   mountCards(box);
-  const inp = $('trName'); if (inp && TR.focus) { TR.focus = false; inp.focus(); }
+  const inp = $('trName'); if (inp && TR.focus) { TR.focus = false; if (!turned()) inp.focus(); }
 }
-function mountCards(box) { for (const el of box.querySelectorAll('[data-card]')) el.replaceWith(copyCv(el.dataset.miss ? cardMissing(el.dataset.card) : cardFront(el.dataset.card, el.dataset.foil === '1'))); }
+function mountCards(box) { for (const el of box.querySelectorAll('[data-card]')) el.replaceWith(copyCv(el.dataset.miss ? cardMissing(el.dataset.card) : cardFront(el.dataset.card, el.dataset.foil === '1', Number(el.dataset.gild) || 0))); }
 
 /* ---- making an offer ---- */
 function composeHtml() {
-  let out = `<div class="compose"><h3 class="sec-h">New trade</h3><form class="find" data-find><input id="trName" placeholder="Player’s name" value="${esc(TR.name)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-label="Player’s name">`
-    + `<button class="btn" type="submit">Find</button><button class="btn" type="button" data-tr="close">Cancel</button></form>`;
+  let out = `<div class="compose"><h3 class="sec-h">New trade</h3><form class="find" data-find><input id="trName" placeholder="Player’s name" value="${esc(TR.name)}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="20" aria-label="Player’s name"${turned() ? ' readonly inputmode="none"' : ''}>`
+    + `<button class="btn" type="submit">Find</button><button class="btn" type="button" data-tr="close">Cancel</button></form>` + (turned() && TR.kb ? kbHtml() : '');
   const T = TR.them;
   if (T) {
     const vg = tradeValue(TR.give), vt = tradeValue(TR.get), fair = tradeFair(vg, vt), both = TR.give.length && TR.get.length;
@@ -3967,28 +4222,34 @@ function composeHtml() {
 }
 function mySpares() {
   const out = [];
-  for (const c of CARDS) { const o = G.own[c.id]; if (o) { const sp = spareOf(o.n, o.f); if (sp.plain + sp.foil) out.push({ id: c.id, ...sp }); } }
+  for (const c of CARDS) { const o = G.own[c.id]; if (o) { const g = gOf(o), sp = spareOf(o.n, o.f, g.length); if (sp.plain + sp.foil + sp.gild) out.push({ id: c.id, plain: sp.plain, foil: sp.foil, gild: g.slice(g.length - sp.gild) }); } }
   return out;
 }
-// every spare as a card to pick; the badge says how many more of it can still go in
+// every spare as a card to pick; the badge says how many more of it can still go in. Each gilded copy is its own card.
 function pickHtml(list, chosen, side) {
-  return list.flatMap(s => [[s, false, s.plain], [s, true, s.foil]].filter(x => x[2] > 0).map(([s2, foil, n]) => {
-    const used = chosen.filter(c => c.id === s2.id && c.foil === foil).length, left = n - used;
-    return mini({ id: s2.id, foil }, `data-pick="${side}" data-id="${s2.id}" data-f="${foil ? 1 : 0}"${left ? '' : ' disabled'}`).replace('</button>', `<span class="n">${left}</span></button>`)
-      .replace('class="mini"', `class="mini${used ? ' on' : ''}"`);
-  })).join('');
+  return list.flatMap(s => [
+    ...(s.gild || []).map(no => {
+      const used = chosen.some(c => c.id === s.id && c.gild === no);
+      return mini({ id: s.id, gild: no }, `data-pick="${side}" data-id="${s.id}" data-g="${no}"${used ? ' disabled' : ''}`).replace('class="mini"', `class="mini${used ? ' on' : ''}"`);
+    }),
+    ...[[s, false, s.plain], [s, true, s.foil]].filter(x => x[2] > 0).map(([s2, foil, n]) => {
+      const used = chosen.filter(c => c.id === s2.id && !c.gild && c.foil === foil).length, left = n - used;
+      return mini({ id: s2.id, foil }, `data-pick="${side}" data-id="${s2.id}" data-f="${foil ? 1 : 0}"${left ? '' : ' disabled'}`).replace('</button>', `<span class="n">${left}</span></button>`)
+        .replace('class="mini"', `class="mini${used ? ' on' : ''}"`);
+    })]).join('');
 }
 async function tradeFind(name) {
-  name = String(name || '').trim(); TR.name = name;
+  name = String(name || '').trim(); TR.name = name; TR.kb = false;
   if (!name) return refuse('Type the name of the player you want to trade with.');
   try { const r = await Bank.spares(name); TR.them = r; TR.give = []; TR.get = []; SFX.tap(); if (!r.ready) note(`${r.name} can’t trade yet: they need ${TRADE.minPacks} packs opened and ${TRADE.minEarned} coins earned by playing.`, 4500); }
   catch (e) { refuse(e.message); }
   tradesRender();
 }
-function tradePick(side, id, foil) {
+function tradePick(side, id, foil, gild = 0) {
   const list = side === 'give' ? TR.give : TR.get;
   if (list.length >= TRADE.max) return refuse(`Up to ${TRADE.max} cards a side.`);
-  list.push({ id, foil }); SFX.pick(true); tradesRender();
+  if (gild && list.some(c => c.id === id && c.gild === gild)) return;
+  list.push(gild ? { id, foil: false, gild } : { id, foil }); SFX.pick(true); tradesRender();
 }
 function tradeUnpick(side, i) { (side === 'give' ? TR.give : TR.get).splice(i, 1); SFX.pick(false); tradesRender(); }
 async function tradeSend() {
@@ -4010,9 +4271,9 @@ async function tradeAct(act, id) {
     const r = await Bank[act](id);
     TR.data = r;
     if (act === 'accept') {
-      for (const [cid, [n, f]] of Object.entries(r.own || {})) { if (n > 0) G.own[cid] = Object.assign(G.own[cid] || {}, { n, f }); else delete G.own[cid]; }
+      ownIn(r.own);
       SFX.traded(); note(`Traded! You got ${r.got.map(c => CARD[c.id].name).join(', ')}.`, 4200);
-      $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+      $('prog').textContent = progText();
     } else if (act === 'decline') { SFX.declined(); note('Offer declined.'); }
     else { SFX.declined(); note('Offer cancelled.'); }
   } catch (e) { refuse(e.message); await tradesLoad(); }
@@ -4024,7 +4285,7 @@ async function tradeAct(act, id) {
 // the test page's pretend player answered (LocalBank)
 function tradeSettled(t) {
   SFX.traded(); note(`Pythia took your offer: you got ${t.get.map(c => CARD[c.id].name).join(', ')}.`, 4200);
-  $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  $('prog').textContent = progText();
   if (G.tab === 'trades') tradesLoad(); else if (G.tab === 'shop') shopRender(); else if (G.tab === 'library') libraryRender();
 }
 
@@ -4033,14 +4294,16 @@ function tradeClick(e) {
   const b = t.closest('[data-tr]');
   if (b) {
     const a = b.dataset.tr;
-    if (a === 'new') { TR.compose = true; TR.focus = true; SFX.tap(); return tradesRender(); }
-    if (a === 'close') { TR.compose = false; TR.them = null; TR.give = []; TR.get = []; SFX.tap(); return tradesRender(); }
+    if (a === 'new') { TR.compose = true; TR.focus = true; TR.kb = turned(); SFX.tap(); return tradesRender(); }
+    if (a === 'close') { TR.compose = false; TR.them = null; TR.give = []; TR.get = []; TR.kb = false; SFX.tap(); return tradesRender(); }
     if (a === 'send') return tradeSend();
     return tradeAct(a, b.dataset.id);
   }
-  const p = t.closest('[data-pick]'); if (p) return tradePick(p.dataset.pick, p.dataset.id, p.dataset.f === '1');
+  const kb = t.closest('[data-key]'); if (kb) return kbPress(kb.dataset.key);
+  if (t.id === 'trName' && turned() && !TR.kb) { TR.kb = true; return tradesRender(); }
+  const p = t.closest('[data-pick]'); if (p) return tradePick(p.dataset.pick, p.dataset.id, p.dataset.f === '1', Number(p.dataset.g) || 0);
   const u = t.closest('[data-unpick]'); if (u) { const [side, i] = u.dataset.unpick.split(':'); return tradeUnpick(side, Number(i)); }
-  const l = t.closest('[data-look]'); if (l) return inspectOpen(l.dataset.look, l.dataset.foil === '1');
+  const l = t.closest('[data-look]'); if (l) return inspectOpen(l.dataset.look, l.dataset.foil === '1', Number(l.dataset.gild) || 0);
 }
 function tradeSubmit(e) { if (e.target.closest('[data-find]')) { e.preventDefault(); tradeFind($('trName').value); } }
 /* ============================== MAIN ======================================
@@ -4050,7 +4313,7 @@ function tradeSubmit(e) { if (e.target.closest('[data-find]')) { e.preventDefaul
    many coins there are now (postMessage).
    ========================================================================== */
 const G = {
-  mode: 'boot', save: loadSave(), own: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  mode: 'boot', save: loadSave(), own: {}, gilt: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
   set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
@@ -4146,7 +4409,7 @@ function setHint() {
 }
 function hintPulse() { $('hint').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', color: '#f0e4cc' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
 function bumpProg(n = ownedCount()) {
-  const p = $('prog'); p.textContent = `${n}/${CARDS.length}`;
+  const p = $('prog'); p.textContent = progText(n);
   p.classList.remove('bump'); void p.offsetWidth; p.classList.add('bump');
 }
 function setCoins(n, bump) {
@@ -4166,8 +4429,8 @@ function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.cl
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
   G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
-  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power;
-  $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
+  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power; G.gilt = Object.assign({}, st.gilt || {});
+  $('prog').textContent = progText();
   $('tradeDot').hidden = !(st.trades > 0);
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
   $('achDot').hidden = !(st.caught && st.caught.length) && !owed;
@@ -4215,7 +4478,7 @@ G.buy = (explicit = false) => {
   }
   setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
   G.buying = Bank.open(G.set).then(r => {
-    G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons();
+    G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons(); Object.assign(G.gilt, r.gilt || {});
     return true;
   }).catch(e => {
     note(e.message); if (e.data && typeof e.data.coins === 'number') setCoins(e.data.coins); else setCoins(G.coins + PACK_PRICE);
@@ -4226,7 +4489,7 @@ G.buy = (explicit = false) => {
 // the tear is done: the cards are in the library (the server put them there when it rolled them)
 G.opened = () => {
   const t = Date.now();
-  for (const p of G.pull) { const o = G.own[p.id] || (G.own[p.id] = { n: 0, f: 0, t }); if (Bank === ServerBank) { o.n++; if (p.foil) o.f++; } }
+  for (const p of G.pull) { const o = G.own[p.id] || (G.own[p.id] = { n: 0, f: 0, g: [], t }); if (Bank === ServerBank) { o.n++; if (p.gild) (o.g = o.g || []).push(p.gild); else if (p.foil) o.f++; } }
   if (G.state) G.state.packs = (G.state.packs || 0) + 1;
   hideCap(); setHint();
 };
@@ -4249,7 +4512,7 @@ function bindInput() {
     if (e.target.closest('button')) return;
     if (G.mode === 'pack' || G.mode === 'tearing') { if (packDown(e)) st.setPointerCapture(e.pointerId); }
     else if (G.mode === 'reveal') { if (cardDown(e)) st.setPointerCapture(e.pointerId); else G.tapDown = { id: e.pointerId, x: e.clientX, y: e.clientY }; }
-    else if (G.mode === 'summary') { const el = e.target.closest('.card'), k = el && G.cards.find(q => q.el === el); if (k) inspectOpen(k.p.id, k.p.foil); }
+    else if (G.mode === 'summary') { const el = e.target.closest('.card'), k = el && G.cards.find(q => q.el === el); if (k) inspectOpen(k.p.id, k.p.foil, k.p.gild); }
   });
   addEventListener('pointermove', e => {
     G.ptr = { x: e.clientX, y: e.clientY };
@@ -4280,7 +4543,7 @@ function bindInput() {
   $('bSound').onclick = () => { sndInit(); setMute(!G.save.mute); };
   $('skip').onclick = () => { if (G.mode !== 'reveal') return; G.fast = true; G.setMode('reveal'); advance(); };
   $('sets').onclick = e => { const b = e.target.closest('[data-set]'); if (b) pickSet(b.dataset.set); };
-  $('shelves').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id]; inspectOpen(b.dataset.id, o.f > 0); };
+  $('shelves').onclick = e => { const b = e.target.closest('.slot'); if (!b || b.classList.contains('miss')) return; const o = G.own[b.dataset.id], g = gOf(o); inspectOpen(b.dataset.id, !g.length && o.f > 0, g[0] || 0); };
   $('achBody').onclick = e => { const b = e.target.closest('[data-swap]'); if (b) swapBounty(Number(b.dataset.swap), b); const g = e.target.closest('[data-game]'); if (g) achGame(g.dataset.game); };
   $('insClose').onclick = inspectClose;
   $('inspect').addEventListener('pointerdown', e => {
@@ -4379,7 +4642,7 @@ function start(data) {
   fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
-window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, RAR, SETS, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K } };   // for test/check.js
+window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, CARD, RAR, SETS, SELL, GILD_SELL, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K, TIGHT } };   // for test/check.js
 try { window.claude?.hot?.snapshot?.(() => ({ save: G.save })); } catch (e) {}
 if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
 }

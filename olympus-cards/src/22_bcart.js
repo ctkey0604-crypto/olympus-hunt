@@ -184,6 +184,40 @@ Object.assign(SCENES, {
   },
 });
 
+/* ---- Millbrook's two Divines (12 Dec 2026): the gold brick and the lucky coin, over the town at night ---- */
+function bcNight(x, X, Y, W, H, gy, r) {
+  bands(x, X, Y, W, gy - Y, ['#0a0820', '#141038', '#221a52', '#2e2464', '#3a2c70']);
+  stars(x, X, Y, W, gy - Y - 22, 44, r() * 1e9, ['#ffffff', '#c8b8ff', '#ffe9a8', '#8a7ec8']);
+  houses(x, X, W, gy, ['#1e1838', '#241e44', '#1a1630'], r() * 1e9, true);
+  box(x, X, gy, W, Y + H - gy, '#14101e');
+}
+function glowAt(x, cx, cy, R) { for (let i = R; i > 0; i -= 4) disc(x, cx, cy, i, '#ffe9a812'); }
+Object.assign(DIVINE_ART, {
+  brick(x, X, Y, W, H, gy, r) {
+    bcNight(x, X, Y, W, H, gy, r);
+    const cx = X + Math.round(W / 2), cy = Y + 44, w = 40, h = 14, d = 8, x0 = cx - Math.round((w + d) / 2), y0 = cy - Math.round(h / 2) + Math.round(d / 2);
+    glowAt(x, cx, cy, 32);
+    for (let j = 1; j <= d; j++) box(x, x0 + j, y0 - j, w, 1, j > d - 2 ? '#fff6d0' : '#fff2b8');        // its top
+    for (let i = 1; i <= d; i++) box(x, x0 + w - 1 + i, y0 - i, 1, h, i === 1 ? '#c9a032' : '#a8842a');   // its end
+    box(x, x0, y0, w, h, '#e6b844'); box(x, x0, y0 + h - 3, w, 3, '#c9a032'); box(x, x0, y0, w, 1, '#fff2b8'); box(x, x0, y0, 1, h, '#ffe08a');
+    text(x, 'B&C', x0 + w / 2, y0 + h - 3, `11px ${FD}`, '#8f6c1c', null, 'center');
+    sparkle(x, x0 - 3, y0 - d - 3, 2, '#fff2b8'); sparkle(x, x0 + w + d + 1, y0 + h, 1, '#ffe9a8'); sparkle(x, cx + 8, y0 - d - 9, 1, '#ffffff');
+  },
+  coin(x, X, Y, W, H, gy, r) {
+    bcNight(x, X, Y, W, H, gy, r);
+    const cx = X + Math.round(W / 2), cy = Y + 42, R = 19;
+    glowAt(x, cx, cy, 34);
+    disc(x, cx + 2, cy + 2, R, '#8f6c1c');                                         // its edge, turned a little
+    disc(x, cx, cy, R, '#e6b844'); disc(x, cx - 1, cy - 1, R - 2, '#f6d36b');
+    ring(x, cx, cy, R - 4, '#c9a032');
+    for (let i = 0; i < 28; i++) { const a = i / 28 * Math.PI * 2; box(x, Math.round(cx + Math.cos(a) * (R - 2)), Math.round(cy + Math.sin(a) * (R - 2)), 1, 1, '#b8862a'); }
+    ring(x, cx, cy, R, '#fff2b8', Math.PI * .9, Math.PI * 1.6);
+    text(x, 'B&C', cx, cy + 4, `13px ${FD}`, '#8f6c1c', null, 'center');
+    box(x, cx - 10, cy - 11, 3, 1, '#ffffff'); box(x, cx - 11, cy - 10, 1, 3, '#ffffff');
+    sparkle(x, cx - R - 4, cy - 12, 2, '#fff2b8'); sparkle(x, cx + R + 3, cy + 8, 1, '#ffe9a8'); sparkle(x, cx + 12, cy - R - 5, 1, '#ffffff');
+  },
+});
+
 /* ---- Brick & Coin's card back: a brick wall and a gold coin ---- */
 let BACK_BC = null;
 function cardBackBC() {

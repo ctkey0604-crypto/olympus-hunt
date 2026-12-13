@@ -64,14 +64,14 @@ const SFX = {
   // the moment before a big card turns: a hum that climbs. Returns a function that stops it.
   tell(r) {
     if (!live()) return () => {};
-    const t = now(), ctx = SND.ctx, dur = { R: .55, E: .95, M: 1.6 }[r] || .5, base = { R: 220, E: 196, M: 110 }[r];
-    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r === 'M' ? .16 : .1, t + dur); g.connect(SND.out);
+    const t = now(), ctx = SND.ctx, dur = { R: .55, E: .95, M: 1.6, D: 2.35 }[r] || .5, base = { R: 220, E: 196, M: 110, D: 82 }[r];
+    const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(r === 'D' ? .18 : r === 'M' ? .16 : .1, t + dur); g.connect(SND.out);
     const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.setValueAtTime(5, t); lfo.frequency.linearRampToValueAtTime(16, t + dur); lg.gain.value = .5; lfo.connect(lg);
     const oscs = [1, 1.5, 2.003].map(m => { const o = ctx.createOscillator(); o.type = m === 1 ? 'sawtooth' : 'sine'; o.frequency.setValueAtTime(base * m, t); o.frequency.exponentialRampToValueAtTime(base * m * 2, t + dur); return o; });
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(400, t); lp.frequency.exponentialRampToValueAtTime(3000, t + dur); lp.connect(g);
     const trem = ctx.createGain(); trem.gain.value = .6; lg.connect(trem.gain); trem.connect(lp);
     oscs.forEach(o => { o.connect(trem); o.start(t); }); lfo.start(t);
-    if (r === 'M') hiss(t, dur, .12, 'bandpass', 300, 4000, 2);
+    if (r === 'M' || r === 'D') hiss(t, dur, r === 'D' ? .16 : .12, 'bandpass', 300, r === 'D' ? 7000 : 4000, 2);
     return () => { const e = now(); g.gain.cancelScheduledValues(e); g.gain.setTargetAtTime(0, e, .03); oscs.forEach(o => o.stop(e + .2)); lfo.stop(e + .2); };
   },
   // the card turns over: the sound says how good it is
@@ -85,6 +85,11 @@ const SFX = {
       [62, 66, 69, 74, 78, 81].forEach((n, i) => pluck(t + .05 + i * .055, NOTE(n), .12, 1.2));
       [50, 57, 62, 66].forEach(n => tone(t + .1, 'sawtooth', NOTE(n), 1.8, .025, NOTE(n), .25));
       bell(t + .36, NOTE(86), .08, 2);
+    } else if (r === 'D') {        // Divine: a choir of open fifths swells under a long fall of bells, like stars coming out
+      tone(t, 'sine', 55, 2.4, .6, 27); hiss(t, 1.4, .35, 'lowpass', 4000, 150); hiss(t + .1, 1.3, .18, 'highpass', 5000, 11000);
+      [38, 45, 50, 57, 62].forEach((n, i) => tone(t + .04 * i, 'sawtooth', NOTE(n), 4.2, .03, NOTE(n), .9));
+      [62, 69, 74, 78, 81, 86, 90, 93, 98].forEach((n, i) => pluck(t + .15 + i * .07, NOTE(n), .12, 2));
+      [98, 102, 105, 110, 105, 98].forEach((n, i) => bell(t + .8 + i * .2, NOTE(n), .06, 3));
     } else {
       tone(t, 'sine', 70, 1.4, .55, 28); hiss(t, .9, .4, 'lowpass', 3000, 120); hiss(t, .5, .25, 'highpass', 4000, 9000);
       [38, 45, 50, 57].forEach(n => tone(t + .05, 'sawtooth', NOTE(n), 3, .035, NOTE(n), .4));
@@ -93,6 +98,12 @@ const SFX = {
     }
   },
   dup() { if (live()) pluck(now() + .05, NOTE(60), .06, .3); },
+  gild() {                                        // a gilded card: a bright shower of coins and bells
+    if (!live()) return; const t = now();
+    [88, 91, 95, 100, 103, 107].forEach((n, i) => bell(t + i * .06, NOTE(n), .06, 1.4));
+    for (let i = 0; i < 8; i++) { const f = NOTE(96 + (i % 4) * 3); tone(t + .05 + i * .045, 'square', f, .05, .02, f); }
+    hiss(t, .5, .08, 'highpass', 6000, 10000);
+  },
   /* ---- the shop and trades (step 4): every action has its own sound ---- */
   arm() { if (!live()) return; const t = now(); tone(t, 'square', 880, .035, .035, 880); tone(t + .05, 'square', 1175, .05, .035, 1175); },   // "tap again to confirm"
   no() { if (!live()) return; const t = now(); tone(t, 'square', 190, .09, .05, 150); tone(t + .1, 'square', 150, .14, .05, 110); },       // refused: a soft low buzz
