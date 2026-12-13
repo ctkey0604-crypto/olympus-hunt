@@ -200,39 +200,83 @@ export function wallSprite(mask, v, band = null, slit = false) {
     }
   });
 }
-// A wooden palisade: sharpened logs lashed together, with a strip of the team's cloth.
-export function palisadeSprite(v, band) {
-  return cached('pal' + (v % 3) + band, 18, 34, 0, 30, (x, sx, sy) => {
-    const R = seeded(v * 17 + 3);
-    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx + 1, sy, 16, 2);
-    for (let i = 0; i < 4; i++) {
-      const lx = sx + i * 4, h = 21 + ((R() * 3) | 0), ly = sy - h;
-      x.fillStyle = INK; x.fillRect(lx, ly, 5, h + 1); x.fillRect(lx + 2, ly - 2, 1, 2); x.fillRect(lx + 1, ly - 1, 3, 1);
-      x.fillStyle = '#8a5a34'; x.fillRect(lx + 1, ly + 1, 3, h - 1);
-      x.fillStyle = '#a3713f'; x.fillRect(lx + 1, ly + 1, 1, h - 1);
-      x.fillStyle = '#5a3a22'; x.fillRect(lx + 3, ly + 1, 1, h - 1);
-      x.fillStyle = '#c09a63'; x.fillRect(lx + 2, ly - 1, 1, 2);
-    }
-    x.fillStyle = INK; x.fillRect(sx, sy - 14, 17, 4); x.fillStyle = band; x.fillRect(sx + 1, sy - 13, 15, 2);
+// WOODEN WALLS THAT JOIN UP, like Clash of Clans: each piece looks at its neighbours (mask: 1 north, 2 east, 4 south,
+// 8 west) and draws one continuous palisade. Runs going left-right show their face of logs; runs going up-down show the
+// tops of the logs as one line, with a post at each piece and the face only where the run ends. The canvas starts
+// above the tile (walls stand taller than their tile): draw it at the tile's top-left minus (ax, ay).
+export const PAL_H = 15;
+const LOG = { seam: '#5a3a22', hi: '#a3713f', mid: '#8a5a34', tip: '#c09a63', top: '#6b4528', side: '#4e321d' };
+function palFace(x, xa, xb, top, bl, band, inkL, inkR) {
+  // a run of upright logs from xa to xb, standing on the line bl, their tips near top
+  x.fillStyle = INK; x.fillRect(xa, bl, xb - xa, 1);
+  for (let lx = xa; lx < xb; lx += 4) {
+    const t = top - [0, 2, 1, 2][(lx >> 2) & 3], w = Math.min(4, xb - lx);
+    x.fillStyle = INK; x.fillRect(lx, t - 1, w, bl - t + 1); if (w >= 3) { x.fillRect(lx + 1, t - 2, 2, 1); x.fillRect(lx + 2, t - 3, 1, 1); }
+    x.fillStyle = LOG.mid; x.fillRect(lx + 1, t, Math.max(0, w - 1), bl - t);
+    x.fillStyle = LOG.hi; x.fillRect(lx + 1, t, 1, bl - t);
+    x.fillStyle = LOG.seam; x.fillRect(lx, t + 1, 1, bl - t - 1);
+    if (w >= 3) { x.fillStyle = LOG.tip; x.fillRect(lx + 2, t - 2, 1, 2); x.fillRect(lx + 1, t - 1, 1, 1); }
+  }
+  if (inkL) { x.fillStyle = INK; x.fillRect(xa - 1, top - 3, 1, bl - top + 4); }
+  if (inkR) { x.fillStyle = INK; x.fillRect(xb, top - 3, 1, bl - top + 4); }
+  x.fillStyle = INK; x.fillRect(xa, bl - 10, xb - xa, 4); x.fillStyle = band; x.fillRect(xa, bl - 9, xb - xa, 2);
+}
+function palStrip(x, xa, xb, ya, yb, band) {
+  // the tops of a north-south run of logs, seen from above
+  x.fillStyle = INK; x.fillRect(xa - 1, ya, xb - xa + 2, yb - ya);
+  x.fillStyle = LOG.top; x.fillRect(xa, ya, xb - xa, yb - ya);
+  x.fillStyle = LOG.side; x.fillRect(xb - 2, ya, 2, yb - ya);
+  for (let y = ya + ((3 - (ya % 3)) % 3); y < yb; y += 3) { x.fillStyle = LOG.hi; x.fillRect(xa + 1, y, xb - xa - 3, 1); x.fillStyle = LOG.tip; x.fillRect(xa + 3, y, 2, 1); }
+}
+export function palisadeTile(mask, band) {
+  const H = PAL_H, oy = H + 16;
+  return cached('pt' + mask + band, 18, oy + 18, 1, oy, (x, ax, ay) => {
+    const bl = ay + 12, cx = ax + 8, N = mask & 1, E = mask & 2, S = mask & 4, W = mask & 8, lone = !(N || E || S || W);
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(ax + (W || lone ? 0 : 4), bl + 1, (E || lone ? 16 : 12) - (W || lone ? 0 : 4), 2);
+    // An up-down run is one continuous line of log tops; posts stand only at corners, junctions and the near end.
+    if (N) palStrip(x, cx - 4, cx + 4, bl - 16 - H + 1, bl - H + 1, band);
+    if (W || lone) palFace(x, ax, cx - 4, bl - H + 1, bl, band, lone && !W, false);
+    if (E || lone) palFace(x, cx + 4, ax + 16, bl - H + 1, bl, band, false, lone && !E);
+    if (E || W || !S || lone) palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, !W && !lone, !E && !lone);   // the post, a little taller
+    else if (!N) { palStrip(x, cx - 4, cx + 4, bl - H - 2, bl - H + 1, band); x.fillStyle = INK; x.fillRect(cx - 4, bl - H - 3, 8, 1); }   // the far end of a run: a rounded cap
   });
 }
-// A door in the palisade, in a frame with the team's colour on the lintel. Open while a teammate passes.
-export function doorSprite(open, band) {
-  return cached('door' + open + band, 18, 34, 0, 30, (x, sx, sy) => {
-    const top = sy - 22;
-    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx + 1, sy, 16, 2);
-    for (const px of [sx, sx + 13]) { x.fillStyle = INK; x.fillRect(px, top - 3, 4, 26); x.fillStyle = '#6b4528'; x.fillRect(px + 1, top - 2, 2, 24); }
-    x.fillStyle = INK; x.fillRect(sx, top - 2, 17, 4); x.fillStyle = band; x.fillRect(sx + 1, top - 1, 15, 2);
-    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(sx + 4, top + 2, 9, 20); x.fillStyle = '#6b4528'; x.fillRect(sx + 4, top + 2, 2, 20); }
+// A door in the palisade, turned to sit along its wall: a framed door facing you in a left-right wall, a hatch of
+// planks seen from above in an up-down one. Open (a dark gap) while a teammate passes.
+export function doorTile(mask, open, band) {
+  const H = PAL_H, oy = H + 16, upDown = (mask & 5) && !(mask & 10);
+  return cached('dt' + mask + open + band + upDown, 18, oy + 18, 1, oy, (x, ax, ay) => {
+    const bl = ay + 12, cx = ax + 8;
+    if (upDown) {
+      if (mask & 1) palStrip(x, cx - 4, cx + 4, bl - 16 - H + 1, bl - 16 - H + 6, band);
+      const ya = bl - 16 - H + 6, yb = bl - H + 1;
+      if (open) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(cx - 4, ya, 8, yb - ya); }
+      else {
+        x.fillStyle = INK; x.fillRect(cx - 5, ya, 10, yb - ya);
+        x.fillStyle = LOG.mid; x.fillRect(cx - 4, ya, 8, yb - ya);
+        x.fillStyle = LOG.seam; x.fillRect(cx - 1, ya, 1, yb - ya);
+        x.fillStyle = '#636a72'; x.fillRect(cx - 4, ya + 2, 8, 1); x.fillRect(cx - 4, yb - 3, 8, 1);
+      }
+      palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);                      // the post at the near end
+      return;
+    }
+    const top = bl - H - 2;
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(ax, bl + 1, 16, 2);
+    for (const px of [ax, ax + 13]) { x.fillStyle = INK; x.fillRect(px - (px === ax && !(mask & 8) ? 1 : 0), top - 2, 4, bl - top + 3); x.fillStyle = LOG.mid; x.fillRect(px + 1, top - 1, 2, bl - top + 1); x.fillStyle = LOG.hi; x.fillRect(px + 1, top - 1, 1, bl - top + 1); }
+    x.fillStyle = INK; x.fillRect(ax, top - 1, 16, 4); x.fillStyle = band; x.fillRect(ax + 1, top, 14, 2);
+    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(ax + 4, top + 3, 9, bl - top - 3); x.fillStyle = '#6b4528'; x.fillRect(ax + 4, top + 3, 2, bl - top - 3); }
     else {
-      x.fillStyle = INK; x.fillRect(sx + 3, top + 2, 11, 21);
-      x.fillStyle = '#8a5a34'; x.fillRect(sx + 4, top + 2, 9, 20);
-      x.fillStyle = '#6b4528'; x.fillRect(sx + 7, top + 2, 1, 20); x.fillRect(sx + 10, top + 2, 1, 20);
-      x.fillStyle = '#636a72'; x.fillRect(sx + 4, top + 6, 9, 1); x.fillRect(sx + 4, top + 16, 9, 1);
-      x.fillStyle = '#c9a032'; x.fillRect(sx + 11, top + 11, 1, 2);
+      x.fillStyle = INK; x.fillRect(ax + 3, top + 3, 11, bl - top - 2);
+      x.fillStyle = LOG.mid; x.fillRect(ax + 4, top + 3, 9, bl - top - 3);
+      x.fillStyle = '#6b4528'; x.fillRect(ax + 7, top + 3, 1, bl - top - 3); x.fillRect(ax + 10, top + 3, 1, bl - top - 3);
+      x.fillStyle = '#636a72'; x.fillRect(ax + 4, top + 6, 9, 1); x.fillRect(ax + 4, bl - 4, 9, 1);
+      x.fillStyle = '#c9a032'; x.fillRect(ax + 11, top + 9, 1, 2);
     }
   });
 }
+// The old single-piece names, for the build bar's pictures.
+export const palisadeSprite = (v, band) => palisadeTile(10, band);
+export const doorSprite = (open, band) => doorTile(10, open, band);
 // The Hearth: a ring of stones under the team's banner. The fire in it is drawn every frame.
 export function hearthSprite(band) {
   return cached('hearth' + band, 34, 46, 17, 40, (x, sx, sy) => {

@@ -5,8 +5,8 @@
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
-import { lerp, clamp } from '../shared/util.js';
-import { treeSprite, rockSprite, bushSprite, wallSprite, palisadeSprite, doorSprite, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
+import { lerp, clamp, angDiff } from '../shared/util.js';
+import { treeSprite, rockSprite, bushSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawText } from './font.js';
 
@@ -71,27 +71,49 @@ function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
       break;
     }
     case 'bow': {
-      const pull = drawFrac * 5;
-      for (const col of [INK, '#8a5a34']) {
-        const off = col === INK ? 1 : 0;
-        ctx.fillStyle = col;
-        for (let k = -8; k <= 8; k++) { const bend = 4 * (1 - (k / 8) ** 2); const X = hx + c * (2 + bend) + px * k, Y = hy + s * (2 + bend) + py * k; ctx.fillRect(Math.round(X) - off, Math.round(Y) - off, 1 + off * 2, 1 + off * 2); }
-      }
-      const top = [hx + c * 2 + px * 8, hy + s * 2 + py * 8], bot = [hx + c * 2 - px * 8, hy + s * 2 - py * 8];
-      const sx = hx + c * (2 - pull), sy = hy + s * (2 - pull);
+      // A short hunting bow: about as tall as the fighter's chest, not the whole fighter.
+      const H = 5, pull = drawFrac * 3.5, arc = (k) => 2.5 * (1 - (k / H) ** 2);
+      const pts = [];
+      for (let k = -H; k <= H; k += 0.5) pts.push([hx + c * (1 + arc(k)) + px * k, hy + s * (1 + arc(k)) + py * k]);
+      ctx.fillStyle = INK; for (const [X, Y] of pts) { ctx.fillRect(Math.round(X) - 1, Math.round(Y), 3, 1); ctx.fillRect(Math.round(X), Math.round(Y) - 1, 1, 3); }
+      ctx.fillStyle = '#8a5a34'; for (const [X, Y] of pts) ctx.fillRect(Math.round(X), Math.round(Y), 1, 1);
+      const top = [hx + c * 1 + px * H, hy + s * 1 + py * H], bot = [hx + c * 1 - px * H, hy + s * 1 - py * H];
+      const sx = hx + c * (1 - pull), sy = hy + s * (1 - pull);
       pline(ctx, top[0], top[1], sx, sy, '#f3e9d4'); pline(ctx, bot[0], bot[1], sx, sy, '#f3e9d4');
-      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 2), Math.round(hy + s * 2), 1, 1);
-      if (drawFrac > 0) { seg(ctx, sx, sy, a, 0, 13, '#c09a63', 1, false); seg(ctx, sx, sy, a, 12, 15, '#d5dbe5', 1, false); }
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 3.5), Math.round(hy + s * 3.5), 1, 1);
+      if (drawFrac > 0) { seg(ctx, sx, sy, a, 0, 9, '#c09a63', 1, false); seg(ctx, sx, sy, a, 8, 10, '#d5dbe5', 1, false); }
       break;
     }
   }
 }
 // Which body frame a fighter shows, and where its weapon points.
-function poseOf(m, f, t) {
+const DOWN = Math.PI / 2;
+const mixAngle = (a, b, k) => a + angDiff(a, b) * k;
+// Each weapon's resting carry, and how far it leans from the aim toward it: the sword low and forward, the spear
+// upright, the axe over the shoulder, the dagger down by the side, the bow lowered. It still follows where you aim.
+function carryAngle(w, aim, dir, flip) {
+  const side = dir === 'side', R = (right, left) => (flip ? left : right);
+  switch (w) {
+    case 'sword':  return mixAngle(aim, side ? R(0.9, Math.PI - 0.9) : dir === 'front' ? DOWN - 0.5 : -DOWN + 0.5, 0.4);
+    case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
+    case 'spear':  return mixAngle(aim, side ? R(-0.9, -Math.PI + 0.9) : dir === 'front' ? DOWN - 0.45 : -DOWN - 0.35, 0.45);
+    case 'axe':    return mixAngle(aim, side ? R(-2.3, -Math.PI + 2.3) : dir === 'front' ? DOWN - 0.8 : -DOWN + 0.6, 0.6);
+    case 'bow':    return mixAngle(aim, side ? R(0.6, Math.PI - 0.6) : dir === 'front' ? DOWN : -DOWN, 0.35);
+  }
+  return aim;
+}
+// How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
+const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 300 };
+// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker.
+function poseOf(m, f, t, st) {
   const C = m.cfg.fighter, s = Math.sin(f.aim), c = Math.cos(f.aim);
-  const dir = s > 0.72 ? 'front' : s < -0.72 ? 'back' : 'side', flip = dir === 'side' && c < 0;
+  let dir = st.dir || 'side', flip = st.flip ?? c < 0;
+  if (dir === 'side') { if (s > 0.8) dir = 'front'; else if (s < -0.8) dir = 'back'; }
+  else if (Math.abs(s) < 0.62) dir = 'side'; else dir = s > 0 ? 'front' : 'back';
+  if (c < -0.15) flip = true; else if (c > 0.15) flip = false;
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
-  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: D.kind === 'bow' ? f.aim : f.aim + 0.5 * (flip ? -1 : 1), ext: 0, draw: 0, roll: -1 };
+  const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
+  const out = { dir, flip: dir === 'side' && flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, dir === 'side' && flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200 };
   if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
@@ -99,17 +121,17 @@ function poseOf(m, f, t) {
     const side = a.side ? -1 : 1;
     if (a.t < S.windup) {
       const p = a.t / S.windup;
-      out.frame = a.w === 'axe' ? 'over' : 'wind';
+      out.frame = a.w === 'axe' ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
       if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = a.w === 'axe' ? -Math.PI / 2 + (c < 0 ? -0.4 : 0.4) : f.aim - side * (S.arc / 2 + 0.4) * p;
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
-      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle';
+      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 9 : 6) * e * (1 - rec); }
       else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
     return out;
   }
-  if (a && a.type === 'draw') { out.frame = 'hit'; out.w = 'bow'; out.r = a.r; out.ang = f.aim; out.draw = clamp(a.t / D.drawTime, 0, 1); return out; }
+  if (a && a.type === 'draw') { out.frame = 'hit'; out.w = 'bow'; out.r = a.r; out.ang = f.aim; out.k = 900; out.draw = clamp(a.t / D.drawTime, 0, 1); return out; }
   if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return out; }
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   if (f.moving) {
@@ -288,6 +310,11 @@ function bar(ctx, x, y, w, k, col) {
 }
 function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return f && f.act && f.act.type === 'open' ? f.act.t / f.act.dur : 0; }
 
+// Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall, door or arrow slit next to it.
+function joinMask(map, tx, ty) {
+  const j = (x, y) => { if (x < 0 || y < 0 || x >= map.n || y >= map.n) return false; const k = map.sKind[y * map.n + x]; return k >= 1 && k <= 4; };
+  return (j(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (j(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
+}
 // A built piece: palisade, stone wall, door, arrow slit or Hearth, in its team's colour, shaking when hit.
 function drawPiece(ctx, m, b, t, o, tags) {
   if (!b) return;
@@ -295,14 +322,15 @@ function drawPiece(ctx, m, b, t, o, tags) {
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
   const stoneish = (x, y) => { const k = map.sKind[y * map.n + x]; return k === 2 || k === 4; };
-  if (b.kind === 'wall') { const s = palisadeSprite(v, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay); }
+  const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
+  if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
   else if (b.kind === 'stone' || b.kind === 'slit') {
     const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
     const s = wallSprite(mask, v % 8, tm.color, b.kind === 'slit');
     ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
   } else if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
-    const s = doorSprite(open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
+    const s = doorTile(mask, open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay);
   } else if (b.kind === 'hearth') {
     const s = hearthSprite(tm.color); ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
@@ -322,7 +350,20 @@ function drawPiece(ctx, m, b, t, o, tags) {
 }
 
 function drawFighter(ctx, m, f, x, y, fx, o, tags) {
-  const t = o.time, F = bodyFrames(f.look), pose = poseOf(m, f, t);
+  const t = o.time, F = bodyFrames(f.look);
+  let st = fx.pose.get(f.id);
+  if (!st) { st = { dir: null, flip: null, ang: null, vel: 0 }; fx.pose.set(f.id, st); }
+  const pose = poseOf(m, f, t, st);
+  st.dir = pose.dir; st.flip = pose.flip;
+  // The weapon hangs on a damped spring from the hand: it follows the target angle with a little weight and overshoot.
+  const dt = Math.min(0.05, o.dt || 1 / 60);
+  if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
+  else {
+    const k = pose.k, damp = 2 * Math.sqrt(k) * 0.72, diff = angDiff(st.ang, pose.ang);
+    st.vel += (k * diff - damp * st.vel) * dt; st.ang += st.vel * dt;
+    if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
+  }
+  pose.ang = st.ang;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
   const trail = fx.trails.get(f.id);
   if (trail) for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(F.ghost, Math.round(p.x - F.ghost.width / 2), Math.round(p.y - F.ghost.height)); }
@@ -341,7 +382,8 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
     const behind = pose.dir === 'back' || (pose.dir === 'side' && Math.sin(pose.ang) < -0.35);
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, pose.ext, pose.draw); };
+    const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
+    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw); };
     if (behind) drawW();
     ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy);
     if (!behind) drawW();
@@ -427,10 +469,9 @@ function drawGhost(ctx, m, g, t) {
   for (let i = 0; i < TS; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + TS - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1); }
   ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
   let s;
-  if (g.kind === 'wall') s = palisadeSprite(1, tm.color);
-  else if (g.kind === 'door') s = doorSprite(false, tm.color);
-  else s = wallSprite(0, 1, tm.color, g.kind === 'slit');
-  ctx.drawImage(s.c, x0 - s.ax, by - s.ay);
+  const mask = joinMask(m.map, g.tx, g.ty);                       // shows how it will join the walls next to it
+  if (g.kind === 'wall' || g.kind === 'door') { s = g.kind === 'wall' ? palisadeTile(mask, tm.color) : doorTile(mask, false, tm.color); ctx.drawImage(s.c, x0 - s.ax, y0 - s.ay); }
+  else { s = wallSprite(0, 1, tm.color, g.kind === 'slit'); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   ctx.globalAlpha = 1;
 }
 function drawAim(ctx, m, me, info, alpha) {

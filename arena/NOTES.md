@@ -5,7 +5,7 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (296 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (305 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); kills-only scoring (first to
   100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -13,6 +13,11 @@ and the project layout. This file is how to work on it and where things stand.
   from trees and rocks; Greek fire; shipments; chests that refill; the respawn weapon picker; whole-body animations in
   three directions; bots with jobs (builder, guard, fighters) that raid together; seats that real players can take
   over or leave mid-match, keeping real players on one team.
+- **Look and feel (latest pass):** wooden walls join up by themselves, Clash of Clans style: each wall looks at its
+  neighbours and draws one joined run, so an up-and-down wall reads as one fence instead of a stack of logs. Dragging
+  to build locks to a straight line and fills any gaps. No floors anywhere (forts are grass inside; the Agora keeps
+  its marble). Weapons swing on a spring: they lag a little behind your aim and settle, each at its own speed (the
+  dagger snaps, the axe is heavy) and each with its own resting carry. The bow is smaller (about chest high).
 - **Known gaps:**
   - In bot-only matches Hearths almost never fall: raids happen and walls break, but builders and guards keep up.
     Fine for now (people raid better); worth watching once people play.
@@ -26,7 +31,8 @@ and the project layout. This file is how to work on it and where things stand.
 - Open `public/index.html` (double-click works). The **Playtest** tab sets teams (2/3/4), per team (4/6/8), kills to
   win (50/100/150), time limit, bot skill, run speed, damage, stamina and the shipment beam. Saved in that browser.
 - Laptop: WASD move, Shift sprint, Space/right click roll, mouse aim and click to attack, E use, Q swap, H heal,
-  G Greek fire, T shipment, B build (1-4 pick a piece; click or drag to place; right click or B to stop), Esc pause.
+  G Greek fire, T shipment, B build (1-4 pick a piece; click, or drag for a straight line; right click or B to stop),
+  Esc pause.
 - Phone: left thumb moves (push to the edge to sprint), the red button attacks (hold = auto-aim, drag = aim), Roll,
   Use, Heal, Swap, Fire, Ship and Build round it. In build mode the red button becomes Place.
 
@@ -54,6 +60,8 @@ All in `src/shared/config.js` and `src/shared/data.js`.
 - **Feel:** `fighter.speed`, `sprintMul`, `stamina`, `staminaRegen`, `regenDelay`, `sprintCost`, `rollCost`,
   `exhaustedUntil`, `rollTime`, `rollSafe` (the window nothing can hurt you), `rollSpeed`.
 - **Weapons** (`WEAPONS` in data.js): `dmg`, `reach`, `arc`, `windup` (the warning), `recover`, `moveMul`, `knock`.
+  How they *look* in the hand is screen-only, in `src/client/render.js`: `carryAngle` (resting carry per weapon) and
+  `STIFF` (how springy: higher snaps faster, lower swings heavier).
   An unarmored fighter at 100 health falls to about 6 sword hits (2.5 s of steady hitting).
 - **Building:** `PIECES` in data.js (cost, health); `build.pieceCap`, `vsMelee` / `vsAxe` / `vsArrow` / `vsHearth`
   (how hard each hit hurts a piece), `build.fire` (Greek fire), `map.buildRadius` (how far from the Hearth you may build),

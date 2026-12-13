@@ -19,7 +19,7 @@ import { bodyFrames } from './body.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -94,14 +94,14 @@ function frame(ts) {
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
-      const [tx, ty] = buildTile(m, G.me, toWorld), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
+      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
       G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
-    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
+    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost });
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }

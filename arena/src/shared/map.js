@@ -143,7 +143,7 @@ export function generateMap(seed, cfg) {
     }
   }
 
-  // 8. The forts: an open meadow all round (room to build), a plank floor inside, walls placed as pieces at the start.
+  // 8. The forts: an open meadow all round (room to build), grass inside, walls placed as pieces at the start.
   for (const f of forts) {
     for (let y = f.ty - CLEAR - 1; y <= f.ty + CLEAR + 1; y++) for (let x = f.tx - CLEAR - 1; x <= f.tx + CLEAR + 1; x++) {
       const d = Math.hypot(x - f.tx, y - f.ty);
@@ -151,7 +151,8 @@ export function generateMap(seed, cfg) {
       const v = get(x, y);
       if (v !== T.DIRT) set(x, y, d < CLEAR - 1 || R() < 0.7 ? (fbm(seed + 3, x, y, 12) > 0.6 ? T.MEADOW : T.GRASS) : (TILE_FLAGS[v] || v === T.SAND ? T.GRASS : v));
     }
-    for (let y = f.ty - 3; y <= f.ty + 3; y++) for (let x = f.tx - 3; x <= f.tx + 3; x++) set(x, y, T.FLOOR);
+    // No floor: inside the walls is plain grass (the road stops at the gate).
+    for (let y = f.ty - 4; y <= f.ty + 4; y++) for (let x = f.tx - 4; x <= f.tx + 4; x++) set(x, y, fbm(seed + 3, x, y, 12) > 0.6 ? T.MEADOW : T.GRASS);
     const dx = ct - f.tx, dy = ct - f.ty;                         // the main gate faces the middle
     const gate = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) * 4, 0] : [0, Math.sign(dy) * 4];
     const back = [-gate[0], -gate[1]];

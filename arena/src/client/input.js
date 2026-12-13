@@ -11,6 +11,7 @@
 
 import { WEAPONS, BUILD_MENU } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
+import { buildCheck } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 
 const KEYS = {
@@ -32,7 +33,7 @@ export const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1 },   // build mode: which piece, the last tile placed while holding
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null },   // build mode: the piece, and the line being laid while held
   loadout: null,
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
@@ -41,7 +42,7 @@ export const Input = {
 };
 export function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Input.build.lastTile = -1;
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -177,10 +178,27 @@ export function sample(m, me, toWorld) {
   const latch = I.latch;
   b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
   b.use = I.held.use || k('use') || !!latch.use;
-  // In build mode the attack button places the piece; held, it keeps placing as you move onto new tiles.
+  // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
+  // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
+  // skipped quietly. Pieces join up with their neighbours by themselves.
   if (I.build.on) {
-    const [tx, ty] = buildTile(m, me, toWorld), key = ty * m.map.n + tx;
-    if ((latch.atk || I.held.atk || k('atk')) && key !== I.build.lastTile) { b.build = { kind: I.build.piece, tx, ty }; I.build.lastTile = key; }
+    const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk'));
+    let [tx, ty] = buildTile(m, me, toWorld);
+    if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
+    else if (!B.anchor) { B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else {
+      const [ax, ay] = B.anchor;
+      if (!B.axis && (tx !== ax || ty !== ay)) B.axis = Math.abs(tx - ax) >= Math.abs(ty - ay) ? 'x' : 'y';
+      if (B.axis === 'x') ty = ay; else if (B.axis === 'y') tx = ax;
+      let [lx, ly] = B.last;
+      while ((lx !== tx || ly !== ty) && B.queue.length < 24) { lx += Math.sign(tx - lx); ly += Math.sign(ty - ly); B.queue.push([lx, ly, false]); }
+      B.last = [tx, ty];
+    }
+    B.cur = B.anchor ? [tx, ty] : null;
+    while (B.queue.length) {
+      const [qx, qy, first] = B.queue.shift();
+      if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
+    }
   } else b.atk = I.held.atk || k('atk') || !!latch.atk;
   I.latch = {};
 
