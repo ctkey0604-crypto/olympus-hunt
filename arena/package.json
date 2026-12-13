@@ -1,0 +1,11 @@
+{
+  "name": "arena",
+  "private": true,
+  "type": "module",
+  "description": "Inspirapixel's battle royale prototype (working title: arena). No packages needed: node build.mjs makes public/index.html.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node test/sim_check.mjs",
+    "play": "node test/play_check.mjs"
+  }
+}

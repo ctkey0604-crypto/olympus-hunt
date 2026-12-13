@@ -1,0 +1,74 @@
+// Opens the built game in a headless browser, plays a little on a laptop-sized screen and on a phone held sideways,
+// checks nothing errors, and saves screenshots to test/shots/ to look at.
+//
+//   node build.mjs && node test/play_check.mjs
+
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const { chromium, devices } = createRequire(import.meta.url)('playwright');   // installed globally, so loaded the older way
+const PAGE = pathToFileURL(join(HERE, '..', 'public', 'index.html')).href;
+const SHOTS = join(HERE, 'shots');
+mkdirSync(SHOTS, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let problems = 0;
+
+async function session(name, contextOpts, play) {
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext(contextOpts);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(PAGE);
+  await sleep(1200);
+  await play(page, n => page.screenshot({ path: join(SHOTS, `${name}-${n}.png`) }));
+  if (errors.length) { problems += errors.length; console.log(`${name}: ${errors.length} error(s)\n  ` + errors.slice(0, 5).join('\n  ')); }
+  else console.log(`${name}: no errors`);
+  await browser.close();
+}
+
+// Laptop: mouse and keyboard.
+await session('laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }, async (page, shot) => {
+  await shot('1-title');
+  await page.click('#playBtn');
+  await sleep(1500);
+  await shot('2-countdown');
+  await sleep(5200);
+  // run toward the Cornucopia, swinging
+  await page.mouse.move(640, 300);
+  await page.keyboard.down('KeyW');
+  await sleep(900);
+  await page.keyboard.up('KeyW');
+  await page.mouse.down(); await sleep(400); await page.mouse.up();
+  await shot('3-rush');
+  const st = await page.evaluate(() => { const G = window.ARENA; return { phase: G.m.phase, me: { hp: G.me.hp, x: G.me.x | 0, y: G.me.y | 0, weapons: G.me.weapons }, alive: G.m.fighters.filter(f => f.alive).length }; });
+  console.log('laptop state:', JSON.stringify(st));
+  // let the bots play out a while, and look at a fight from the bots' side too
+  await page.evaluate(() => { const G = window.ARENA; G.me.hp = 99999; G.me.maxHp = 99999; });
+  await sleep(6000);
+  await shot('4-later');
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  await shot('5-pause');
+});
+
+// Phone held sideways, with touch.
+await session('phone', { ...devices['iPhone 13 landscape'] }, async (page, shot) => {
+  await shot('1-title');
+  await page.tap('#playBtn');
+  await sleep(1200);
+  await page.touchscreen.tap(200, 250);           // first touch shows the touch controls
+  await sleep(6000);
+  await shot('2-start');
+  const box = await page.locator('#tAtk').boundingBox();
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+  await sleep(4000);
+  await shot('3-play');
+});
+
+console.log(problems ? `${problems} problem(s)` : 'All good');
+process.exit(problems ? 1 : 0);
