@@ -834,7 +834,7 @@ function generateMap(seed, cfg) {
     }
   }
 
-  // 8. The forts: an open meadow all round (room to build), a plank floor inside, walls placed as pieces at the start.
+  // 8. The forts: an open meadow all round (room to build), grass inside, walls placed as pieces at the start.
   for (const f of forts) {
     for (let y = f.ty - CLEAR - 1; y <= f.ty + CLEAR + 1; y++) for (let x = f.tx - CLEAR - 1; x <= f.tx + CLEAR + 1; x++) {
       const d = Math.hypot(x - f.tx, y - f.ty);
@@ -842,7 +842,8 @@ function generateMap(seed, cfg) {
       const v = get(x, y);
       if (v !== T.DIRT) set(x, y, d < CLEAR - 1 || R() < 0.7 ? (fbm(seed + 3, x, y, 12) > 0.6 ? T.MEADOW : T.GRASS) : (TILE_FLAGS[v] || v === T.SAND ? T.GRASS : v));
     }
-    for (let y = f.ty - 3; y <= f.ty + 3; y++) for (let x = f.tx - 3; x <= f.tx + 3; x++) set(x, y, T.FLOOR);
+    // No floor: inside the walls is plain grass (the road stops at the gate).
+    for (let y = f.ty - 4; y <= f.ty + 4; y++) for (let x = f.tx - 4; x <= f.tx + 4; x++) set(x, y, fbm(seed + 3, x, y, 12) > 0.6 ? T.MEADOW : T.GRASS);
     const dx = ct - f.tx, dy = ct - f.ty;                         // the main gate faces the middle
     const gate = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) * 4, 0] : [0, Math.sign(dy) * 4];
     const back = [-gate[0], -gate[1]];
@@ -2724,39 +2725,83 @@ function wallSprite(mask, v, band = null, slit = false) {
     }
   });
 }
-// A wooden palisade: sharpened logs lashed together, with a strip of the team's cloth.
-function palisadeSprite(v, band) {
-  return cached('pal' + (v % 3) + band, 18, 34, 0, 30, (x, sx, sy) => {
-    const R = seeded(v * 17 + 3);
-    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx + 1, sy, 16, 2);
-    for (let i = 0; i < 4; i++) {
-      const lx = sx + i * 4, h = 21 + ((R() * 3) | 0), ly = sy - h;
-      x.fillStyle = INK; x.fillRect(lx, ly, 5, h + 1); x.fillRect(lx + 2, ly - 2, 1, 2); x.fillRect(lx + 1, ly - 1, 3, 1);
-      x.fillStyle = '#8a5a34'; x.fillRect(lx + 1, ly + 1, 3, h - 1);
-      x.fillStyle = '#a3713f'; x.fillRect(lx + 1, ly + 1, 1, h - 1);
-      x.fillStyle = '#5a3a22'; x.fillRect(lx + 3, ly + 1, 1, h - 1);
-      x.fillStyle = '#c09a63'; x.fillRect(lx + 2, ly - 1, 1, 2);
-    }
-    x.fillStyle = INK; x.fillRect(sx, sy - 14, 17, 4); x.fillStyle = band; x.fillRect(sx + 1, sy - 13, 15, 2);
+// WOODEN WALLS THAT JOIN UP, like Clash of Clans: each piece looks at its neighbours (mask: 1 north, 2 east, 4 south,
+// 8 west) and draws one continuous palisade. Runs going left-right show their face of logs; runs going up-down show the
+// tops of the logs as one line, with a post at each piece and the face only where the run ends. The canvas starts
+// above the tile (walls stand taller than their tile): draw it at the tile's top-left minus (ax, ay).
+const PAL_H = 15;
+const LOG = { seam: '#5a3a22', hi: '#a3713f', mid: '#8a5a34', tip: '#c09a63', top: '#6b4528', side: '#4e321d' };
+function palFace(x, xa, xb, top, bl, band, inkL, inkR) {
+  // a run of upright logs from xa to xb, standing on the line bl, their tips near top
+  x.fillStyle = INK; x.fillRect(xa, bl, xb - xa, 1);
+  for (let lx = xa; lx < xb; lx += 4) {
+    const t = top - [0, 2, 1, 2][(lx >> 2) & 3], w = Math.min(4, xb - lx);
+    x.fillStyle = INK; x.fillRect(lx, t - 1, w, bl - t + 1); if (w >= 3) { x.fillRect(lx + 1, t - 2, 2, 1); x.fillRect(lx + 2, t - 3, 1, 1); }
+    x.fillStyle = LOG.mid; x.fillRect(lx + 1, t, Math.max(0, w - 1), bl - t);
+    x.fillStyle = LOG.hi; x.fillRect(lx + 1, t, 1, bl - t);
+    x.fillStyle = LOG.seam; x.fillRect(lx, t + 1, 1, bl - t - 1);
+    if (w >= 3) { x.fillStyle = LOG.tip; x.fillRect(lx + 2, t - 2, 1, 2); x.fillRect(lx + 1, t - 1, 1, 1); }
+  }
+  if (inkL) { x.fillStyle = INK; x.fillRect(xa - 1, top - 3, 1, bl - top + 4); }
+  if (inkR) { x.fillStyle = INK; x.fillRect(xb, top - 3, 1, bl - top + 4); }
+  x.fillStyle = INK; x.fillRect(xa, bl - 10, xb - xa, 4); x.fillStyle = band; x.fillRect(xa, bl - 9, xb - xa, 2);
+}
+function palStrip(x, xa, xb, ya, yb, band) {
+  // the tops of a north-south run of logs, seen from above
+  x.fillStyle = INK; x.fillRect(xa - 1, ya, xb - xa + 2, yb - ya);
+  x.fillStyle = LOG.top; x.fillRect(xa, ya, xb - xa, yb - ya);
+  x.fillStyle = LOG.side; x.fillRect(xb - 2, ya, 2, yb - ya);
+  for (let y = ya + ((3 - (ya % 3)) % 3); y < yb; y += 3) { x.fillStyle = LOG.hi; x.fillRect(xa + 1, y, xb - xa - 3, 1); x.fillStyle = LOG.tip; x.fillRect(xa + 3, y, 2, 1); }
+}
+function palisadeTile(mask, band) {
+  const H = PAL_H, oy = H + 16;
+  return cached('pt' + mask + band, 18, oy + 18, 1, oy, (x, ax, ay) => {
+    const bl = ay + 12, cx = ax + 8, N = mask & 1, E = mask & 2, S = mask & 4, W = mask & 8, lone = !(N || E || S || W);
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(ax + (W || lone ? 0 : 4), bl + 1, (E || lone ? 16 : 12) - (W || lone ? 0 : 4), 2);
+    // An up-down run is one continuous line of log tops; posts stand only at corners, junctions and the near end.
+    if (N) palStrip(x, cx - 4, cx + 4, bl - 16 - H + 1, bl - H + 1, band);
+    if (W || lone) palFace(x, ax, cx - 4, bl - H + 1, bl, band, lone && !W, false);
+    if (E || lone) palFace(x, cx + 4, ax + 16, bl - H + 1, bl, band, false, lone && !E);
+    if (E || W || !S || lone) palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, !W && !lone, !E && !lone);   // the post, a little taller
+    else if (!N) { palStrip(x, cx - 4, cx + 4, bl - H - 2, bl - H + 1, band); x.fillStyle = INK; x.fillRect(cx - 4, bl - H - 3, 8, 1); }   // the far end of a run: a rounded cap
   });
 }
-// A door in the palisade, in a frame with the team's colour on the lintel. Open while a teammate passes.
-function doorSprite(open, band) {
-  return cached('door' + open + band, 18, 34, 0, 30, (x, sx, sy) => {
-    const top = sy - 22;
-    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx + 1, sy, 16, 2);
-    for (const px of [sx, sx + 13]) { x.fillStyle = INK; x.fillRect(px, top - 3, 4, 26); x.fillStyle = '#6b4528'; x.fillRect(px + 1, top - 2, 2, 24); }
-    x.fillStyle = INK; x.fillRect(sx, top - 2, 17, 4); x.fillStyle = band; x.fillRect(sx + 1, top - 1, 15, 2);
-    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(sx + 4, top + 2, 9, 20); x.fillStyle = '#6b4528'; x.fillRect(sx + 4, top + 2, 2, 20); }
+// A door in the palisade, turned to sit along its wall: a framed door facing you in a left-right wall, a hatch of
+// planks seen from above in an up-down one. Open (a dark gap) while a teammate passes.
+function doorTile(mask, open, band) {
+  const H = PAL_H, oy = H + 16, upDown = (mask & 5) && !(mask & 10);
+  return cached('dt' + mask + open + band + upDown, 18, oy + 18, 1, oy, (x, ax, ay) => {
+    const bl = ay + 12, cx = ax + 8;
+    if (upDown) {
+      if (mask & 1) palStrip(x, cx - 4, cx + 4, bl - 16 - H + 1, bl - 16 - H + 6, band);
+      const ya = bl - 16 - H + 6, yb = bl - H + 1;
+      if (open) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(cx - 4, ya, 8, yb - ya); }
+      else {
+        x.fillStyle = INK; x.fillRect(cx - 5, ya, 10, yb - ya);
+        x.fillStyle = LOG.mid; x.fillRect(cx - 4, ya, 8, yb - ya);
+        x.fillStyle = LOG.seam; x.fillRect(cx - 1, ya, 1, yb - ya);
+        x.fillStyle = '#636a72'; x.fillRect(cx - 4, ya + 2, 8, 1); x.fillRect(cx - 4, yb - 3, 8, 1);
+      }
+      palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);                      // the post at the near end
+      return;
+    }
+    const top = bl - H - 2;
+    x.fillStyle = 'rgba(0,0,0,.22)'; x.fillRect(ax, bl + 1, 16, 2);
+    for (const px of [ax, ax + 13]) { x.fillStyle = INK; x.fillRect(px - (px === ax && !(mask & 8) ? 1 : 0), top - 2, 4, bl - top + 3); x.fillStyle = LOG.mid; x.fillRect(px + 1, top - 1, 2, bl - top + 1); x.fillStyle = LOG.hi; x.fillRect(px + 1, top - 1, 1, bl - top + 1); }
+    x.fillStyle = INK; x.fillRect(ax, top - 1, 16, 4); x.fillStyle = band; x.fillRect(ax + 1, top, 14, 2);
+    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(ax + 4, top + 3, 9, bl - top - 3); x.fillStyle = '#6b4528'; x.fillRect(ax + 4, top + 3, 2, bl - top - 3); }
     else {
-      x.fillStyle = INK; x.fillRect(sx + 3, top + 2, 11, 21);
-      x.fillStyle = '#8a5a34'; x.fillRect(sx + 4, top + 2, 9, 20);
-      x.fillStyle = '#6b4528'; x.fillRect(sx + 7, top + 2, 1, 20); x.fillRect(sx + 10, top + 2, 1, 20);
-      x.fillStyle = '#636a72'; x.fillRect(sx + 4, top + 6, 9, 1); x.fillRect(sx + 4, top + 16, 9, 1);
-      x.fillStyle = '#c9a032'; x.fillRect(sx + 11, top + 11, 1, 2);
+      x.fillStyle = INK; x.fillRect(ax + 3, top + 3, 11, bl - top - 2);
+      x.fillStyle = LOG.mid; x.fillRect(ax + 4, top + 3, 9, bl - top - 3);
+      x.fillStyle = '#6b4528'; x.fillRect(ax + 7, top + 3, 1, bl - top - 3); x.fillRect(ax + 10, top + 3, 1, bl - top - 3);
+      x.fillStyle = '#636a72'; x.fillRect(ax + 4, top + 6, 9, 1); x.fillRect(ax + 4, bl - 4, 9, 1);
+      x.fillStyle = '#c9a032'; x.fillRect(ax + 11, top + 9, 1, 2);
     }
   });
 }
+// The old single-piece names, for the build bar's pictures.
+const palisadeSprite = (v, band) => palisadeTile(10, band);
+const doorSprite = (open, band) => doorTile(10, open, band);
 // The Hearth: a ring of stones under the team's banner. The fire in it is drawn every frame.
 function hearthSprite(band) {
   return cached('hearth' + band, 34, 46, 17, 40, (x, sx, sy) => {
@@ -2783,7 +2828,7 @@ function tentSprite(band, shade) {
   });
 }
 
-return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, bushSprite, WALL_H, wallSprite, palisadeSprite, doorSprite, hearthSprite, tentSprite };
+return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, palisadeSprite, doorSprite, hearthSprite, tentSprite };
 })();
 
 // ---- client/body.js ----
@@ -2984,8 +3029,8 @@ const __client_render_js = (() => {
 const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
-const { lerp, clamp } = __shared_util_js;
-const { treeSprite, rockSprite, bushSprite, wallSprite, palisadeSprite, doorSprite, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
+const { lerp, clamp, angDiff } = __shared_util_js;
+const { treeSprite, rockSprite, bushSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
 const { drawText } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
@@ -3061,27 +3106,49 @@ function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
       break;
     }
     case 'bow': {
-      const pull = drawFrac * 5;
-      for (const col of [INK, '#8a5a34']) {
-        const off = col === INK ? 1 : 0;
-        ctx.fillStyle = col;
-        for (let k = -8; k <= 8; k++) { const bend = 4 * (1 - (k / 8) ** 2); const X = hx + c * (2 + bend) + px * k, Y = hy + s * (2 + bend) + py * k; ctx.fillRect(Math.round(X) - off, Math.round(Y) - off, 1 + off * 2, 1 + off * 2); }
-      }
-      const top = [hx + c * 2 + px * 8, hy + s * 2 + py * 8], bot = [hx + c * 2 - px * 8, hy + s * 2 - py * 8];
-      const sx = hx + c * (2 - pull), sy = hy + s * (2 - pull);
+      // A short hunting bow: about as tall as the fighter's chest, not the whole fighter.
+      const H = 5, pull = drawFrac * 3.5, arc = (k) => 2.5 * (1 - (k / H) ** 2);
+      const pts = [];
+      for (let k = -H; k <= H; k += 0.5) pts.push([hx + c * (1 + arc(k)) + px * k, hy + s * (1 + arc(k)) + py * k]);
+      ctx.fillStyle = INK; for (const [X, Y] of pts) { ctx.fillRect(Math.round(X) - 1, Math.round(Y), 3, 1); ctx.fillRect(Math.round(X), Math.round(Y) - 1, 1, 3); }
+      ctx.fillStyle = '#8a5a34'; for (const [X, Y] of pts) ctx.fillRect(Math.round(X), Math.round(Y), 1, 1);
+      const top = [hx + c * 1 + px * H, hy + s * 1 + py * H], bot = [hx + c * 1 - px * H, hy + s * 1 - py * H];
+      const sx = hx + c * (1 - pull), sy = hy + s * (1 - pull);
       pline(ctx, top[0], top[1], sx, sy, '#f3e9d4'); pline(ctx, bot[0], bot[1], sx, sy, '#f3e9d4');
-      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 2), Math.round(hy + s * 2), 1, 1);
-      if (drawFrac > 0) { seg(ctx, sx, sy, a, 0, 13, '#c09a63', 1, false); seg(ctx, sx, sy, a, 12, 15, '#d5dbe5', 1, false); }
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 3.5), Math.round(hy + s * 3.5), 1, 1);
+      if (drawFrac > 0) { seg(ctx, sx, sy, a, 0, 9, '#c09a63', 1, false); seg(ctx, sx, sy, a, 8, 10, '#d5dbe5', 1, false); }
       break;
     }
   }
 }
 // Which body frame a fighter shows, and where its weapon points.
-function poseOf(m, f, t) {
+const DOWN = Math.PI / 2;
+const mixAngle = (a, b, k) => a + angDiff(a, b) * k;
+// Each weapon's resting carry, and how far it leans from the aim toward it: the sword low and forward, the spear
+// upright, the axe over the shoulder, the dagger down by the side, the bow lowered. It still follows where you aim.
+function carryAngle(w, aim, dir, flip) {
+  const side = dir === 'side', R = (right, left) => (flip ? left : right);
+  switch (w) {
+    case 'sword':  return mixAngle(aim, side ? R(0.9, Math.PI - 0.9) : dir === 'front' ? DOWN - 0.5 : -DOWN + 0.5, 0.4);
+    case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
+    case 'spear':  return mixAngle(aim, side ? R(-0.9, -Math.PI + 0.9) : dir === 'front' ? DOWN - 0.45 : -DOWN - 0.35, 0.45);
+    case 'axe':    return mixAngle(aim, side ? R(-2.3, -Math.PI + 2.3) : dir === 'front' ? DOWN - 0.8 : -DOWN + 0.6, 0.6);
+    case 'bow':    return mixAngle(aim, side ? R(0.6, Math.PI - 0.6) : dir === 'front' ? DOWN : -DOWN, 0.35);
+  }
+  return aim;
+}
+// How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
+const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 300 };
+// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker.
+function poseOf(m, f, t, st) {
   const C = m.cfg.fighter, s = Math.sin(f.aim), c = Math.cos(f.aim);
-  const dir = s > 0.72 ? 'front' : s < -0.72 ? 'back' : 'side', flip = dir === 'side' && c < 0;
+  let dir = st.dir || 'side', flip = st.flip ?? c < 0;
+  if (dir === 'side') { if (s > 0.8) dir = 'front'; else if (s < -0.8) dir = 'back'; }
+  else if (Math.abs(s) < 0.62) dir = 'side'; else dir = s > 0 ? 'front' : 'back';
+  if (c < -0.15) flip = true; else if (c > 0.15) flip = false;
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
-  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: D.kind === 'bow' ? f.aim : f.aim + 0.5 * (flip ? -1 : 1), ext: 0, draw: 0, roll: -1 };
+  const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
+  const out = { dir, flip: dir === 'side' && flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, dir === 'side' && flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200 };
   if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
@@ -3089,17 +3156,17 @@ function poseOf(m, f, t) {
     const side = a.side ? -1 : 1;
     if (a.t < S.windup) {
       const p = a.t / S.windup;
-      out.frame = a.w === 'axe' ? 'over' : 'wind';
+      out.frame = a.w === 'axe' ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
       if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = a.w === 'axe' ? -Math.PI / 2 + (c < 0 ? -0.4 : 0.4) : f.aim - side * (S.arc / 2 + 0.4) * p;
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
-      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle';
+      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 9 : 6) * e * (1 - rec); }
       else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
     return out;
   }
-  if (a && a.type === 'draw') { out.frame = 'hit'; out.w = 'bow'; out.r = a.r; out.ang = f.aim; out.draw = clamp(a.t / D.drawTime, 0, 1); return out; }
+  if (a && a.type === 'draw') { out.frame = 'hit'; out.w = 'bow'; out.r = a.r; out.ang = f.aim; out.k = 900; out.draw = clamp(a.t / D.drawTime, 0, 1); return out; }
   if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return out; }
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   if (f.moving) {
@@ -3278,6 +3345,11 @@ function bar(ctx, x, y, w, k, col) {
 }
 function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return f && f.act && f.act.type === 'open' ? f.act.t / f.act.dur : 0; }
 
+// Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall, door or arrow slit next to it.
+function joinMask(map, tx, ty) {
+  const j = (x, y) => { if (x < 0 || y < 0 || x >= map.n || y >= map.n) return false; const k = map.sKind[y * map.n + x]; return k >= 1 && k <= 4; };
+  return (j(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (j(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
+}
 // A built piece: palisade, stone wall, door, arrow slit or Hearth, in its team's colour, shaking when hit.
 function drawPiece(ctx, m, b, t, o, tags) {
   if (!b) return;
@@ -3285,14 +3357,15 @@ function drawPiece(ctx, m, b, t, o, tags) {
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
   const stoneish = (x, y) => { const k = map.sKind[y * map.n + x]; return k === 2 || k === 4; };
-  if (b.kind === 'wall') { const s = palisadeSprite(v, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay); }
+  const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
+  if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
   else if (b.kind === 'stone' || b.kind === 'slit') {
     const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
     const s = wallSprite(mask, v % 8, tm.color, b.kind === 'slit');
     ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
   } else if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
-    const s = doorSprite(open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
+    const s = doorTile(mask, open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay);
   } else if (b.kind === 'hearth') {
     const s = hearthSprite(tm.color); ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
@@ -3312,7 +3385,20 @@ function drawPiece(ctx, m, b, t, o, tags) {
 }
 
 function drawFighter(ctx, m, f, x, y, fx, o, tags) {
-  const t = o.time, F = bodyFrames(f.look), pose = poseOf(m, f, t);
+  const t = o.time, F = bodyFrames(f.look);
+  let st = fx.pose.get(f.id);
+  if (!st) { st = { dir: null, flip: null, ang: null, vel: 0 }; fx.pose.set(f.id, st); }
+  const pose = poseOf(m, f, t, st);
+  st.dir = pose.dir; st.flip = pose.flip;
+  // The weapon hangs on a damped spring from the hand: it follows the target angle with a little weight and overshoot.
+  const dt = Math.min(0.05, o.dt || 1 / 60);
+  if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
+  else {
+    const k = pose.k, damp = 2 * Math.sqrt(k) * 0.72, diff = angDiff(st.ang, pose.ang);
+    st.vel += (k * diff - damp * st.vel) * dt; st.ang += st.vel * dt;
+    if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
+  }
+  pose.ang = st.ang;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
   const trail = fx.trails.get(f.id);
   if (trail) for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(F.ghost, Math.round(p.x - F.ghost.width / 2), Math.round(p.y - F.ghost.height)); }
@@ -3331,7 +3417,8 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
     const behind = pose.dir === 'back' || (pose.dir === 'side' && Math.sin(pose.ang) < -0.35);
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, pose.ext, pose.draw); };
+    const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
+    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw); };
     if (behind) drawW();
     ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy);
     if (!behind) drawW();
@@ -3417,10 +3504,9 @@ function drawGhost(ctx, m, g, t) {
   for (let i = 0; i < TS; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + TS - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1); }
   ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
   let s;
-  if (g.kind === 'wall') s = palisadeSprite(1, tm.color);
-  else if (g.kind === 'door') s = doorSprite(false, tm.color);
-  else s = wallSprite(0, 1, tm.color, g.kind === 'slit');
-  ctx.drawImage(s.c, x0 - s.ax, by - s.ay);
+  const mask = joinMask(m.map, g.tx, g.ty);                       // shows how it will join the walls next to it
+  if (g.kind === 'wall' || g.kind === 'door') { s = g.kind === 'wall' ? palisadeTile(mask, tm.color) : doorTile(mask, false, tm.color); ctx.drawImage(s.c, x0 - s.ax, y0 - s.ay); }
+  else { s = wallSprite(0, 1, tm.color, g.kind === 'slit'); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   ctx.globalAlpha = 1;
 }
 function drawAim(ctx, m, me, info, alpha) {
@@ -3600,6 +3686,7 @@ return { MINI_COLORS, makeTerrain, pline };
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
+const { buildCheck } = __shared_build_js;
 const { angTo } = __shared_util_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build, loadout }
@@ -3611,6 +3698,7 @@ const { angTo } = __shared_util_js;
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws Greek fire, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
+
 
 
 
@@ -3635,7 +3723,7 @@ const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1 },   // build mode: which piece, the last tile placed while holding
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null },   // build mode: the piece, and the line being laid while held
   loadout: null,
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
@@ -3644,7 +3732,7 @@ const Input = {
 };
 function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Input.build.lastTile = -1;
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -3780,10 +3868,27 @@ function sample(m, me, toWorld) {
   const latch = I.latch;
   b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
   b.use = I.held.use || k('use') || !!latch.use;
-  // In build mode the attack button places the piece; held, it keeps placing as you move onto new tiles.
+  // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
+  // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
+  // skipped quietly. Pieces join up with their neighbours by themselves.
   if (I.build.on) {
-    const [tx, ty] = buildTile(m, me, toWorld), key = ty * m.map.n + tx;
-    if ((latch.atk || I.held.atk || k('atk')) && key !== I.build.lastTile) { b.build = { kind: I.build.piece, tx, ty }; I.build.lastTile = key; }
+    const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk'));
+    let [tx, ty] = buildTile(m, me, toWorld);
+    if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
+    else if (!B.anchor) { B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else {
+      const [ax, ay] = B.anchor;
+      if (!B.axis && (tx !== ax || ty !== ay)) B.axis = Math.abs(tx - ax) >= Math.abs(ty - ay) ? 'x' : 'y';
+      if (B.axis === 'x') ty = ay; else if (B.axis === 'y') tx = ax;
+      let [lx, ly] = B.last;
+      while ((lx !== tx || ly !== ty) && B.queue.length < 24) { lx += Math.sign(tx - lx); ly += Math.sign(ty - ly); B.queue.push([lx, ly, false]); }
+      B.last = [tx, ty];
+    }
+    B.cur = B.anchor ? [tx, ty] : null;
+    while (B.queue.length) {
+      const [qx, qy, first] = B.queue.shift();
+      if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
+    }
   } else b.atk = I.held.atk || k('atk') || !!latch.atk;
   I.latch = {};
 
@@ -4255,7 +4360,7 @@ const { bodyFrames } = __client_body_js;
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -4330,14 +4435,14 @@ function frame(ts) {
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
-      const [tx, ty] = buildTile(m, G.me, toWorld), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
+      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
       G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
-    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
+    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost });
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
