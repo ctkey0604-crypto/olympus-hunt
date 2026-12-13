@@ -99,7 +99,7 @@ const OH_ACH = [
   { id: 'rank_high', name: 'Reach High Rank', coins: 200, kind: 'story', t: 1, m: s => n0(s.rank) >= 1 ? 1 : 0 },
   { id: 'rank_god', name: 'Reach God Rank', coins: 300, kind: 'story', t: 1, m: s => n0(s.rank) >= 2 ? 1 : 0 },
   ...OH_TITANS.map(t => ({ id: 'titan_' + t, name: 'Beat the Titan ' + cap(t), coins: 100, kind: 'story', t: 1, count: true, m: s => RANK_PRE.reduce((n, pre) => n + cnt(s, pre + t + '_hunt'), 0) })),
-  { id: 'typhon', name: 'Slay Typhon', coins: 500, kind: 'story', t: 1, count: true, m: s => cnt(s, TYPHON) },
+  { id: 'typhon', name: 'Slay Typhon', coins: 500, kind: 'story', t: 1, count: true, v2: true, m: s => cnt(s, TYPHON) },
   ...OH_NORSE.map(g => ({ id: 'norse_' + g, name: 'Beat ' + cap(g) + ' in the North', coins: 100, kind: 'story', t: 1, count: true, m: s => cnt(s, 'gr_' + g + '_hunt') })),
   { id: 'fenrir', name: 'Slay Fenrir', coins: 400, kind: 'story', t: 1, count: true, m: s => cnt(s, FENRIR) },
   // a run of the Endless Hunt since the bank first saw the game (each run adds to its clear count, and leaves its wave in last)
@@ -131,7 +131,7 @@ const OH_BOUNTY = {
   clear3: { t: 3, text: () => 'Clear 3 hunts', d: x => x.clears },
   top2: { t: 2, text: p => `Clear 2 hunts on ${RANK_NAME[p.rank || 0]}`, d: x => x.top },
   god1: { t: 1, text: () => 'Beat any god or Titan', d: x => x.gods },
-  wave5: { t: 1, text: () => 'Reach wave 5 in the Endless Hunt', d: x => x.wave5, ok: p => (p.typhon || 0) >= 1 },
+  wave5: { t: 1, text: () => 'Reach wave 5 in the Endless Hunt', d: x => x.wave5, ok: p => (p.slew || p.typhon || 0) >= 1 },   // (typhon: as kept before 13 Dec 2026)
   forge1: { t: 1, text: () => 'Forge or refine a piece of gear', d: x => x.forge },
 };
 const OH_WEEKLY = { clear15: { t: 15, text: () => 'Clear 15 hunts this week', d: x => x.clears } };
@@ -157,8 +157,10 @@ function ohDelta(prev, s) {
   z.forge = gear(s) > gear(prev) ? 1 : 0;
   return z;
 }
-// The progress a game keeps for its bounties: its rank, and whether Typhon has fallen (the Endless Hunt).
-function ohProg(s) { return { rank: Math.min(2, Math.floor(n0(s.rank))), typhon: won(s, TYPHON) }; }
+// The progress a game keeps for its bounties: its rank, and whether Typhon has fallen (the Endless Hunt). Its keys must not
+// be achievement ids: until 13 Dec 2026 "whether Typhon has fallen" was kept as typhon, the id of Slay Typhon, so any save
+// with Typhon slain paid it, even one from before the reset (Slay Typhon is v2 for that, so the mixed-up value goes once).
+function ohProg(s) { return { rank: Math.min(2, Math.floor(n0(s.rank))), slew: won(s, TYPHON) }; }
 
 /* ---------- Brick & Coin: what pays ----------
    Brick & Coin's own server works these numbers out from the saves it stores (bcSummary in brick-and-coin/server/index.js)
@@ -466,7 +468,8 @@ async function me(env, user, game, now) {
     if (r.meta.changes) { welcome = WELCOME; await env.DB.prepare('INSERT INTO card_ledger (user, at, coins, why) VALUES (?, ?, ?, ?)').bind(user, now, WELCOME, 'welcome gift').run(); }
   }
   const allProg = parse(w.prog, {});
-  if (game === 'oh' && !allProg.oh) {
+  // (and once more after the measures changed (ACH_V), so the page shows the new ones, and pays what they now owe, at once)
+  if (game === 'oh' && (!allProg.oh || obj(allProg.oh)._v !== ACH_V)) {
     const { results } = await env.DB.prepare('SELECT data FROM saves WHERE name = ?').bind(user).all();
     for (const row of results || []) { const s = parse(row.data, null); if (s) caught.push(...await cardsOnSave(env, user, 'oh', s, null, now)); }
   }
@@ -492,7 +495,8 @@ async function me(env, user, game, now) {
     own: ownOut(new Map([...withGilded(own, gl)].filter(([, r]) => r.n > 0))), gilt: Object.fromEntries((gilt || []).map(r => [r.card, r.n])),
     pity: Object.fromEntries((pity || []).map(r => [r.card_set, PITY - 1 - r.since])),
     // before: a milestone a game had reached before the reset (it pays again in a new game)
-    ach: G.ach.map(a => { const p = Math.min(a.t, n0(prog[a.id])), d = done.has(a.id);
+    // (progress kept before the measures changed (ACH_V) isn't shown: it's measured again at the game's next sync)
+    ach: G.ach.map(a => { const p = a.v2 && prog._v !== ACH_V ? 0 : Math.min(a.t, n0(prog[a.id])), d = done.has(a.id);
       const before = !d && p < a.t && !a.count && !a.prog && !a.co && Object.values(obj(prog._base)).some(b => n0(obj(b)[a.id]) >= a.t);
       return { id: a.id, name: a.name, coins: a.coins, kind: a.kind, t: a.t, p, done: d, ...(before ? { before: true } : {}) }; }),
     daily: { reset: nextDay(now) - now, reroll: !!b.daily && !b.daily.rerolled, list: bounties(b.daily, G.bounty, BOUNTY_COINS, i => `d:${b.day}:${i}`) },

@@ -9,7 +9,9 @@
 // Checks: the hunt lists the server pays for match the game's; guests can't use the bank; the welcome gift is paid once;
 // packs cost 100 coins, are rolled on the server, only open with the coins, one at a time; achievements pay once, from the
 // saves PUT, and catch up from saves stored before the first visit; bounties only count hunts with play time behind them,
-// pay once and cap at their target; a bounty swaps once a day; no 39 packs in a row without a Mythic.
+// pay once and cap at their target; a bounty swaps once a day; no 39 packs in a row without a Mythic; gods pay on any rank,
+// and Endless waves, armor sets, refining, every hunt and another company can be done again, while a save the bank saw
+// before that change (its record rewritten in the local database) gets nothing for what it had already done.
 const path = require('path'), fs = require('fs'), { execFileSync } = require('child_process');
 const BASE = process.argv[2] || 'http://localhost:8788', CONFIG = process.argv[3], PERSIST = process.argv[4], BC = process.argv[5];
 const ROOT = path.resolve(__dirname, '..', '..');
@@ -171,6 +173,105 @@ async function step4(BC) {
     ok(bc.status === 401, 'Brick & Coin’s server passes the new routes on only for a signed-in player');
   }
   await rareCards(u2, t2);
+}
+
+// 13 Dec 2026 (Connor: "can't redo old ones", "did it, nothing paid", "wrong progress shown"): gods, side gods and Bandits
+// count on any rank; an Endless run, another armor set, another weapon refined to the top, every hunt once more and another
+// company pay again; a save the bank saw before this change (ACH_V) is measured again from where it is, so nothing it did
+// before pays; milestones done before the reset say so on the page.
+async function achAgain(BC, OH_HUNTS) {
+  console.log('Achievements on any rank, and done again (13 Dec 2026)');
+  const whyOf = w => (w.awards || []).map(x => x.why);
+  const achOf = (me, id) => me.ach.find(a => a.id === id) || {};
+  {
+    // a new game on God Rank: 8 hunts on Normal and High Rank (no gods), then gods only on the higher ranks
+    const g = await account('tr'); await call('GET', '/api/cards/me?game=oh', undefined, g);
+    const eight = ['stolen_herd', 'hill_slingers', 'wolf_woods', 'golden_stag', 'vineyard_riot', 'panther_path', 'owl_grove', 'bronze_wall'];
+    const cl = Object.fromEntries([...eight, ...eight.map(id => 'hr_' + id)].map(id => [id, 1]));
+    let w = await put(g, 1, save({ rank: 2, playtime: 3000, cleared: cl }), null);
+    ok(!whyOf(w).some(x => /^Beat /.test(x)), 'a new God Rank game with no gods beaten pays no gods');
+    w = await put(g, 1, save({ rank: 2, playtime: 3200, cleared: { ...cl, gr_hermes_hunt: 1 } }), w.at);
+    ok(whyOf(w).includes('Beat Hermes') && w.awards.find(x => x.why === 'Beat Hermes').coins === 50, `Hermes beaten on God Rank pays 50 (${whyOf(w).join(', ')})`);
+    w = await put(g, 1, save({ rank: 2, playtime: 3400, cleared: { ...cl, gr_hermes_hunt: 1, hr_pan_hunt: 1, hr_road_bandits: 1 } }), w.at);
+    ok(whyOf(w).includes('Beat Pan') && whyOf(w).some(x => /Bandits on the Road/.test(x)), 'Pan and the Bandits beaten on High Rank pay too');
+    const me = (await call('GET', '/api/cards/me?game=oh', undefined, g)).d;
+    ok(!me.ach.some(a => a.before), 'a game started after the reset has nothing marked done before it');
+  }
+  {
+    // A game from before the reset at God Rank, already with High and God Rank gods, an Endless record of 25, one full armor
+    // set, one weapon at the top and every Normal Rank hunt cleared once.
+    const o = await account('tv'), who = await whoIs(o), OLDT = 1765000000000, run = `$.oh._base."o${OLDT}"`;
+    await call('GET', '/api/cards/me?game=oh', undefined, o);
+    const cl = { ...Object.fromEntries(OH_HUNTS.map(id => [id, 1])), hr_road_bandits: 1, hr_hermes_hunt: 2, hr_pan_hunt: 1, hr_stolen_herd: 1, hr_hill_slingers: 1,
+      hr_wolf_woods: 1, hr_golden_stag: 1, hr_owl_grove: 1, gr_artemis_hunt: 1, gr_stolen_herd: 1, gr_hill_slingers: 1, gr_wolf_woods: 1, gr_golden_stag: 1,
+      gr_owl_grove: 1, gr_bronze_wall: 1, gr_typhon_hunt: 1, gr_endless_hunt: 3 };
+    const sets = ['traveler:head', 'traveler:chest', 'traveler:legs', 'traveler:feet', 'brigand:head', 'brigand:chest', 'brigand:legs', 'brigand:feet', 'herdsman:head'];
+    let play = 20000;
+    const old = (o = {}) => save({ createdAt: OLDT, rank: 2, playtime: play, cleared: cl, weapons: ['bronze_sword', 'bandit_spear', 'hill_bow'], refine: { bandit_spear: 5, hill_bow: 2 },
+      pieces: sets, endless: { best: 25, last: 25 }, ...o });
+    let w = await put(o, 1, old(), null);
+    ok(!(w.awards || []).length, `a God Rank save from before the reset: what it had done pays nothing (${whyOf(w).join(', ') || 'nothing'})`);
+    // As the bank kept it before this change: gods counted on Normal Rank only (1 each), the Endless record as a number (25),
+    // "Typhon has fallen" kept under Slay Typhon's id, and no ACH_V. Measured the new way without the re-measure, it would
+    // pay High and God Rank gods, waves 10 and 20, and Slay Typhon.
+    const v1 = [['road_bandits', 1], ['god_hermes', 1], ['god_artemis', 1], ['side_pan', 1], ['endless_10', 25], ['endless_20', 25], ['endless_30', 25], ['armor_set', 4], ['refine_top', 5]];
+    ok(sqlLocal(`UPDATE card_wallet SET prog = json_set(json_remove(prog, '$.oh._v', '${run}._v'), ${v1.map(([id, v]) => `'${run}.${id}', ${v}`).join(', ')}, '$.oh.endless_30', 25, '$.oh.typhon', 1) WHERE user = '${who}'`) === 1,
+      'the bank’s record of it as it was before this change (local database)');
+    const c0 = (await call('GET', '/api/cards/peek', undefined, o)).d.coins;
+    let me = (await call('GET', '/api/cards/me?game=oh', undefined, o)).d;
+    ok(!me.caught.length && me.coins === c0, `opening the page measures it again and pays nothing for what it had done (${me.caught.map(x => x.why).join(', ') || 'nothing'})`);
+    ok(['endless_10', 'endless_20', 'endless_30', 'god_hermes'].every(id => achOf(me, id).p === 0 && !achOf(me, id).done),
+      'the waves and Hermes show 0 until they’re done again');
+    ok(achOf(me, 'armor_set').p === 1 && achOf(me, 'refine_top').p === 2 && achOf(me, 'all_0').p === 0,
+      'armor shows the next set’s pieces (1/4), refine the next weapon (+2 of 5), every hunt 0/50');
+    play += 60; w = await put(o, 1, old(), w.at);
+    ok(!(w.awards || []).length, 'and its next save pays nothing either');
+    ok(achOf(me, 'rank_high').before && achOf(me, 'rank_god').before && !achOf(me, 'god_hermes').before && !achOf(me, 'endless_10').before,
+      'Reach High Rank and Reach God Rank say done before the reset; Hermes and the waves don’t');
+    // done again, one at a time
+    const pays = (w, why, coins) => (w.awards || []).some(x => x.why === why && x.coins === coins);
+    play += 200; cl.gr_hermes_hunt = 1; w = await put(o, 1, old(), w.at);
+    ok(pays(w, 'Beat Hermes', 50), 'Hermes beaten again, on God Rank: pays 50');
+    play += 200; cl.gr_endless_hunt = 4; w = await put(o, 1, old({ endless: { best: 25, last: 12 } }), w.at);
+    ok(pays(w, 'Reach wave 10 in the Endless Hunt', 100) && !whyOf(w).some(x => /wave 20/.test(x)), 'a new Endless run to wave 12 pays wave 10 (100), not wave 20');
+    play += 200; sets.push('herdsman:chest', 'herdsman:legs'); w = await put(o, 1, old({ endless: { best: 25, last: 12 } }), w.at);
+    ok(!whyOf(w).includes('Forge a full armor set') && achOf((await call('GET', '/api/cards/me?game=oh', undefined, o)).d, 'armor_set').p === 3, 'three pieces of a second set: 3/4, not paid yet');
+    play += 200; sets.push('herdsman:feet'); w = await put(o, 1, old({ endless: { best: 25, last: 12 } }), w.at);
+    ok(pays(w, 'Forge a full armor set', 75), 'the second full armor set pays 75');
+    play += 200; w = await put(o, 1, old({ endless: { best: 25, last: 12 }, refine: { bandit_spear: 5, hill_bow: 5 } }), w.at);
+    ok(pays(w, 'Refine a weapon to the top', 100), 'a second weapon refined to the top pays 100');
+    play += 295; for (const id of OH_HUNTS) cl[id] = (cl[id] || 0) + 1;
+    w = await put(o, 1, old({ endless: { best: 25, last: 12 }, refine: { bandit_spear: 5, hill_bow: 5 } }), w.at);
+    ok(pays(w, 'Clear every Normal Rank hunt', 150), 'every Normal Rank hunt cleared once more pays 150');
+    play += 200; cl.gr_typhon_hunt = 2; w = await put(o, 1, old({ endless: { best: 25, last: 12 }, refine: { bandit_spear: 5, hill_bow: 5 } }), w.at);
+    ok(pays(w, 'Slay Typhon', 500), 'Typhon slain again pays 500');
+    me = (await call('GET', '/api/cards/me?game=oh', undefined, o)).d;
+    ok(achOf(me, 'endless_10').done && achOf(me, 'armor_set').done && achOf(me, 'endless_20').p === 12, 'the page agrees: done, and wave 12 of 20');
+  }
+  if (!BC) { console.log('  (skipped another company: give Brick & Coin’s local server as the 4th argument)'); return; }
+  {
+    const bc = async (method, p, body, token) => { const r = await fetch(BC + p, { method, headers: Object.assign({ 'Content-Type': 'application/json' }, token ? { Authorization: 'Bearer ' + token } : {}), body: body === undefined ? undefined : JSON.stringify(body) }); let d = {}; try { d = await r.json(); } catch {} return { status: r.status, d }; };
+    const nm = name('be'), t = (await bc('POST', '/api/register', { name: nm, password: 'secret1' })).d.token;
+    await bc('GET', '/api/cards/me?game=bc', undefined, t);
+    const OLD = Date.UTC(2026, 10, 20), run = `$.bc._base."cLone Mill|wood|${OLD}"`;
+    const sub = company => ({ company, start: 'wood', level: 1, cash: 1000, lots: [{ b: 'hq', lv: 1 }], news: [], stats: { sales: 0, built: 0 }, hold: {}, pubHold: {}, props: [], pub: null });
+    const co = cos => JSON.stringify({ v: 4, company: 'Lone Mill', start: 'wood', born: OLD, level: 3, cash: 5000, lots: [{ b: 'hq', lv: 1 }], orders: { list: [], rep: 0, next: 0, done: 0, n: 0 },
+      stats: { sales: 0, built: 1 }, hold: {}, pubHold: {}, props: [], pub: null, grp: { cos: cos.map(sub) } });
+    const body = (save, base, n) => ({ save, tab: 'testtab03', base, company: 'Lone Mill', nw: 2e5, level: 3, cos: n });
+    let r = await bc('POST', '/api/save', body(co([]), 0, 1), t);
+    ok(r.status === 200 && !(r.d.awards || []).some(a => /company/.test(a.why)), 'Brick & Coin: one company from before the reset pays no company');
+    // as the bank kept it before this change: "Start a second company" 1 of 2, and no ACH_V
+    ok(sqlLocal(`UPDATE card_wallet SET prog = json_set(json_remove(prog, '$.bc._v', '${run}._v'), '${run}.company2', 1, '$.bc.company2', 1) WHERE user = '${nm}'`) === 1,
+      'the bank’s record of it as it was before this change (local database)');
+    let me = (await bc('GET', '/api/cards/me?game=bc', undefined, t)).d;
+    ok(achOf(me, 'company2').p === 0 && !achOf(me, 'company2').done, 'the page doesn’t show the old 1 of 2 as done');
+    r = await bc('POST', '/api/save', body(co([]), r.d.savedAt, 1), t);
+    ok(r.status === 200 && !(r.d.awards || []).length, 'its next save pays nothing (the old 1 of 2 isn’t taken as done)');
+    r = await bc('POST', '/api/save', body(co(['Second Co']), r.d.savedAt, 2), t);
+    ok(r.status === 200 && (r.d.awards || []).some(a => a.why === 'Start another company' && a.coins === 100), `another company pays 100 (${(r.d.awards || []).map(a => a.why).join(', ') || 'nothing'})`);
+    r = await bc('POST', '/api/save', body(co(['Second Co']), r.d.savedAt, 2), t);
+    ok(r.status === 200 && !(r.d.awards || []).length, 'and only once');
+  }
 }
 
 // 12 Dec 2026: genuinely rare cards. Gilded copies are numbered by the server, sell for ten times, and trade with their
@@ -424,8 +525,8 @@ async function rareCards(u2, t2) {
     ok(worst < PITY, `30 more packs open (${mythics} Mythics, longest run without one: ${worst})`);
   } else console.log('  (skipped bad-luck protection: give the wrangler config and persist dir to run it)');
 
-  if (CONFIG && PERSIST) await step4(BC);
-  else console.log('  (skipped gems, power-ups and trades: give the wrangler config and persist dir to run them)');
+  if (CONFIG && PERSIST) { await achAgain(BC, OH_HUNTS); await step4(BC); }
+  else console.log('  (skipped redoing achievements, gems, power-ups and trades: give the wrangler config and persist dir to run them)');
 
   ok(true, 'done');
   console.log(fails.length ? `\n${fails.length} failed` : '\nall passed');

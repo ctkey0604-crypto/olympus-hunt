@@ -93,6 +93,13 @@ node olympus-cards/test/game_check.js http://127.0.0.1:8788
   stood when the bank first saw it (`bcPerCo` in `src/cards.js`). Before, the bank used the best level of all your
   companies, so a second company reaching Market Row paid nothing if the first was past it before the reset. A level-up
   since the reset that's still in a company's news (its last 12 items) counts for companies the bank only sees later.
+- Achievements can be done again (13 Dec 2026, Connor: "can't redo old ones", "did it, nothing paid", "wrong progress
+  shown"). Gods, side gods and the Bandits count on any rank. An Endless run, another full armor set, another weapon refined
+  to the top, every hunt of a rank once more and another Brick & Coin company pay even if an older game did them first
+  (`base`/`prog` in `src/cards.js`). Saves the bank saw before this are measured again from where they stood (`ACH_V`), so
+  nothing done before pays twice. A rank or landmark reached before the reset says so on the page and pays again in a new
+  game. The bounty key for "Typhon has fallen" was `typhon`, which is also Slay Typhon's id, so any save with Typhon slain
+  paid it, even one from before the reset. It's `slew` now.
 - New tables only; no existing table changes. Step 4 added `card_trade` and `card_guard`: a batch that must happen whole
   (a sale, a forge, a purchase, a trade's swap) writes a guard row after each step that has to change exactly one row
   (`ok = changes()`, CHECK ok = 1), so if anything changed meanwhile the whole batch rolls back.
