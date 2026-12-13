@@ -487,11 +487,13 @@ const BASE_CONFIG = {
     wood: 8, stone: 6,             // per hit on a tree or rock
     axe: 2, fists: 0.6,            // an axe gathers twice as fast; bare hands a bit slower
     max: 300,                      // most of each you can carry
+    tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles (about 4 axe hits, 8 sword hits)
+    regrow: 150, reform: 180,      // seconds until a stump is a tree again, and pebbles a rock
   },
 
   build: {
     pieceCap: 150,                 // pieces per team
-    vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsStrike: 120,    // how much of a hit walls take
+    vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsCrate: 120,     // how much of a hit walls take
     vsHearth: 1,                   // swings hurt a Hearth fully: a few raiders inside can put it out in about 20 seconds
     fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 70, throw: 70, speed: 220 },
   },
@@ -499,10 +501,10 @@ const BASE_CONFIG = {
   shipment: {
     on: true,
     cost: 120,                     // coins
-    beamTime: 30,                  // the blue beam shows where it lands this long before it does
+    flightTime: 6,                 // a catapult flings the crate in: its shadow shows where it lands this long before
     openTime: 3,                   // holding "use" this long opens the crate; a hit stops it
-    strikeRadius: 18,              // the landing strike hurts anyone standing in the beam
-    strikeDamage: 30,
+    crushRadius: 14,               // the crate hurts anyone standing right where it lands
+    crushDamage: 30,
   },
 
   bots: {
@@ -527,7 +529,6 @@ const PLAYTEST = {
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
-  beam:     { label: 'Shipment beam', choices: [30, 15], names: ['30 s', '15 s'], def: 30 },
 };
 
 const players = cfg => cfg.match.teams * cfg.match.teamSize;
@@ -538,7 +539,6 @@ function makeConfig(pt = {}) {
   const cfg = deepMerge(BASE_CONFIG, {
     match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), timeLimit: v('minutes') * 60 },
     bots: { skill: v('skill') },
-    shipment: { beamTime: v('beam') },
   });
   cfg.fighter.speed *= v('speed');
   cfg.fighter.rollSpeed *= v('speed');
@@ -698,7 +698,7 @@ const { PIECES } = __shared_data_js;
 
 
 
-const T = { GRASS: 0, MEADOW: 1, DIRT: 2, MARBLE: 3, BUSH: 4, WATER: 5, TREE: 6, ROCK: 7, WALL: 8, FLOOR: 9, FOREST: 10, SAND: 11, RUBBLE: 13 };
+const T = { GRASS: 0, MEADOW: 1, DIRT: 2, MARBLE: 3, BUSH: 4, WATER: 5, TREE: 6, ROCK: 7, WALL: 8, FLOOR: 9, FOREST: 10, SAND: 11, RUBBLE: 13, STUMP: 12, PEBBLES: 14 };   // STUMP and PEBBLES: what a felled tree and a broken rock leave
 // What each tile does. SOLID: you can't walk through. SHOT: stops arrows. HIDE: hides whoever stands in it.
 const F = { SOLID: 1, SHOT: 2, HIDE: 4 };
 const TILE_FLAGS = new Uint8Array(16);
@@ -907,6 +907,7 @@ function generateMap(seed, cfg) {
     // Pieces built on the map (walls, doors, Hearths): which kind and whose, tile by tile. The match keeps the pieces
     // themselves; these two arrays are a quick lookup for moving and shooting.
     sKind: new Uint8Array(n * n), sTeam: new Int8Array(n * n).fill(-1),
+    worn: new Uint16Array(n * n),        // how much wood or stone each tree or rock has given (it goes at cfg.gather.tree/rock)
   };
 }
 
@@ -1116,7 +1117,7 @@ function pieceDamage(m, b, cause, w, amount) {
   const B = m.cfg.build, mat = PIECES[b.kind].mat;
   if (cause === 'melee') return amount * (mat === 'hearth' ? B.vsHearth : w === 'axe' ? B.vsAxe : B.vsMelee);
   if (cause === 'arrow') return amount * B.vsArrow;
-  if (cause === 'strike') return B.vsStrike;
+  if (cause === 'crate') return B.vsCrate;
   if (cause === 'fire') return amount * (mat === 'wood' ? B.fire.wood : mat === 'stone' ? B.fire.stone : B.fire.hearth);
   return amount;
 }
@@ -1193,6 +1194,76 @@ function startFire(m, x, y, team, owner) {
 return { tileOf, pieceAt, teamPieces, addPiece, removePiece, pieceDamage, damagePiece, buildCheck, tryBuild, startFire };
 })();
 
+// ---- shared/nature.js ----
+const __shared_nature_js = (() => {
+const { T } = __shared_map_js;
+const { emit } = __shared_events_js;
+// TREES AND ROCKS. Every hit on one gives wood or stone and wears it down. A tree that has given all it has falls
+// over and leaves a stump you can walk over; a rock crumbles into pebbles. Both come back after a while, as long as
+// nobody (and nothing) is in the way, so the map never runs out and the forest slowly closes back in.
+
+
+
+
+// The outer two rings of trees are the edge of the world: they give wood but never fall.
+const edge = (map, tx, ty) => Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) < 2;
+
+// How much a tree or rock holds before it goes. Same units as the wood and stone it gives.
+function natureLeft(m, tx, ty) {
+  const map = m.map, i = ty * map.n + tx, v = map.tiles[i], G = m.cfg.gather;
+  const full = v === T.TREE ? G.tree : v === T.ROCK ? G.rock : 0;
+  return { full, left: Math.max(0, full - map.worn[i]), frac: full ? map.worn[i] / full : 0 };
+}
+
+// A melee hit on the tile at (tx, ty). Returns true if it was a tree or rock.
+function hitNature(m, f, tx, ty, w, x, y) {
+  const map = m.map;
+  if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n) return false;
+  const i = ty * map.n + tx, v = map.tiles[i];
+  if (v !== T.TREE && v !== T.ROCK) return false;
+  const G = m.cfg.gather, res = v === T.TREE ? 'wood' : 'stone';
+  const n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
+  const before = f[res];
+  f[res] = Math.min(G.max, f[res] + n);
+  emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max, tx, ty });
+  if (edge(map, tx, ty)) return true;
+  map.worn[i] = Math.min(65535, map.worn[i] + n);
+  if (map.worn[i] < (v === T.TREE ? G.tree : G.rock)) return true;
+  // It goes: the tree falls away from whoever cut it, the rock breaks apart.
+  map.tiles[i] = v === T.TREE ? T.STUMP : T.PEBBLES;
+  map.worn[i] = 0;
+  const TS = map.tile, cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
+  m.regrow.push({ i, tile: v, t: m.time + (v === T.TREE ? G.regrow : G.reform) });
+  emit(m, v === T.TREE ? 'treeFall' : 'rockBreak', { id: f.id, tx, ty, x: cx, y: cy + TS / 2, dir: f.x <= cx ? 1 : -1 });
+  return true;
+}
+
+// Stumps grow back into trees, pebbles back into rocks. If something is standing there, it waits a little longer.
+function updateNature(m) {
+  if (!m.regrow.length || m.tick % 30 !== 0) return;
+  const map = m.map, TS = map.tile;
+  for (let k = m.regrow.length - 1; k >= 0; k--) {
+    const r = m.regrow[k];
+    if (m.time < r.t) continue;
+    const tx = r.i % map.n, ty = (r.i - tx) / map.n, x0 = tx * TS, y0 = ty * TS;
+    const inside = (x, y, pad) => x > x0 - pad && x < x0 + TS + pad && y > y0 - pad && y < y0 + TS + pad;
+    const built = map.sKind[r.i] > 0;
+    let blocked = built;
+    for (const g of m.fighters) if (!blocked && g.alive && inside(g.x, g.y, g.r + 2)) blocked = true;
+    for (const l of m.loot) if (!blocked && inside(l.x, l.y, 6)) blocked = true;
+    for (const d of m.drops) if (!blocked && d.state !== 'open' && inside(d.x, d.y, 4)) blocked = true;
+    for (const c of m.chests) if (!blocked && inside(c.x, c.y, 0)) blocked = true;
+    if (blocked) { r.t = m.time + (built ? 30 : 5); continue; }     // built over: much later; someone there: soon
+    map.tiles[r.i] = r.tile;
+    map.worn[r.i] = 0;
+    m.regrow.splice(k, 1);
+    emit(m, 'regrow', { tx, ty, x: x0 + TS / 2, y: y0 + TS, tile: r.tile });
+  }
+}
+
+return { natureLeft, hitNature, updateNature };
+})();
+
 // ---- shared/combat.js ----
 const __shared_combat_js = (() => {
 const { WEAPONS, RARITY, ITEMS, PIECES } = __shared_data_js;
@@ -1202,8 +1273,10 @@ const { T } = __shared_map_js;
 const { spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { pieceAt, pieceDamage, damagePiece, startFire } = __shared_build_js;
+const { hitNature } = __shared_nature_js;
 // COMBAT: swings, arrows, rolls, sprinting and stamina, healing, Greek fire, damage, deaths, coins.
 // Everything a fighter does with their buttons, except opening things and building (match.js, build.js).
+
 
 
 
@@ -1328,28 +1401,25 @@ function meleeHits(m, f, a, D) {
     const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
     if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
   }
-  // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone.
-  const TS = m.map.tile;
-  for (const k of [-1, -0.5, 0, 0.5, 1]) {
-    const an = a.aim + (k * D.arc) / 2, dist = Math.min(D.reach, 22) + 2;
-    const px = f.x + Math.cos(an) * dist, py = f.y - 4 + Math.sin(an) * dist;
-    const tx = Math.floor(px / TS), ty = Math.floor(py / TS), key = ty * m.map.n + tx;
-    if (a.tiles.includes(key)) continue;
-    a.tiles.push(key);
-    const b = pieceAt(m, tx, ty);
-    if (b) {
-      if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee');
+  // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
+  // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to
+  // you is hit, not skipped over.
+  const TS = m.map.tile, far = Math.min(D.reach, 22) + 2;
+  for (const k of [0, -0.5, 0.5, -1, 1]) {
+    const an = a.aim + (k * D.arc) / 2, c = Math.cos(an), s = Math.sin(an);
+    for (const dist of [far * 0.45, far * 0.72, far]) {
+      const px = f.x + c * dist, py = f.y - 4 + s * dist;
+      const tx = Math.floor(px / TS), ty = Math.floor(py / TS), key = ty * m.map.n + tx;
+      const b = pieceAt(m, tx, ty), tile = b ? -1 : tileAt(m.map, tx, ty);
+      if (!b && tile !== T.TREE && tile !== T.ROCK) continue;        // open ground: look further along
+      if (!a.tiles.includes(key)) {
+        a.tiles.push(key);
+        if (b) { if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee'); }
+        else if (!a.gathered) { a.gathered = true; hitNature(m, f, tx, ty, a.w, px, py); }
+      }
       break;
     }
-    const tile = tileAt(m.map, tx, ty);
-    if ((tile === T.TREE || tile === T.ROCK) && !a.gathered) { a.gathered = true; gather(m, f, tile === T.TREE ? 'wood' : 'stone', a.w, px, py); break; }
   }
-}
-function gather(m, f, res, w, x, y) {
-  const G = m.cfg.gather, n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
-  const before = f[res];
-  f[res] = Math.min(G.max, f[res] + n);
-  emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max });
 }
 
 function fireArrow(m, f, a, frac) {
@@ -1555,10 +1625,12 @@ const { emit } = __shared_events_js;
 const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } = __shared_combat_js;
 const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
+const { updateNature } = __shared_nature_js;
 // ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
 // Teams start in their forts; a fallen fighter comes back at the team's Hearth (or the camp behind the fort while the
 // Hearth is out); the first team to the kill target wins, or the team ahead when time runs out.
 // The match is plain data, so later a Cloudflare server can run it and send it to phones as it is.
+
 
 
 
@@ -1577,7 +1649,7 @@ function createMatch({ seed, cfg, people = [] }) {
   const m = {
     seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown, liveT: 0,
     rng: hash(seed, 1234), nextId: 1,
-    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {},
+    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, regrow: [],
     teams: [], events: [], winner: -1, stats: { kills: {} },
   };
   const names = NAMES.slice();
@@ -1823,7 +1895,7 @@ function openChest(m, f, c) {
   emit(m, 'chest', { id: f.id, chest: c.id, kind: c.kind, x: c.x, y: c.y });
 }
 
-// ---- Shipments: coins buy one; a blue beam marks where it lands; anyone can open it ----
+// ---- Shipments: coins buy a supply crate, flung in by catapult; its shadow marks where it lands; anyone can open it ----
 
 const shipCost = m => m.cfg.shipment.cost;
 const ownDrop = (m, f) => m.drops.find(d => d.owner === f.id && d.state !== 'open');
@@ -1835,30 +1907,31 @@ function callShipment(m, f) {
   if (ownDrop(m, f)) { emit(m, 'shipNo', { id: f.id, why: 'busy' }); return; }
   let spot = null;
   for (let k = 0; k < 12 && !spot; k++) {
-    const a = rnd(m) * Math.PI * 2, d = 12 + rnd(m) * 20, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
+    const a = rnd(m) * Math.PI * 2, d = S.crushRadius + 12 + rnd(m) * 16, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;   // a few steps away, not on your head
     if (walkableTile(m.map, Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)) && !solidAt(m.map, x - 8, y - 8) && !solidAt(m.map, x + 8, y + 8)) spot = { x, y };
   }
   spot = spot || nearestOpen(m.map, f.x, f.y);
   f.coins -= S.cost; f.ships++;
-  const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, state: 'beam', t: S.beamTime, total: S.beamTime, by: 0 };
+  const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, state: 'flying', t: S.flightTime, total: S.flightTime, by: 0,
+    from: Math.atan2(m.map.forts[f.team].y - spot.y, m.map.forts[f.team].x - spot.x) };   // it comes from the direction of home
   m.drops.push(d);
-  emit(m, 'beam', { id: f.id, drop: d.id, x: d.x, y: d.y });
+  emit(m, 'shipCall', { id: f.id, drop: d.id, x: d.x, y: d.y });
 }
 
 function updateDrops(m, dt) {
   const S = m.cfg.shipment, TS = m.map.tile;
   for (const d of m.drops) {
-    if (d.state === 'beam') {
+    if (d.state === 'flying') {
       d.t -= dt;
       if (d.t <= 0) {
         d.state = 'crate'; d.t = 0;
-        for (const g of m.fighters) {                       // the strike: don't stand in the beam
+        for (const g of m.fighters) {                       // don't stand where it lands
           const dd = Math.hypot(g.x - d.x, g.y - d.y);
-          if (g.alive && dd < S.strikeRadius) hurt(m, g, S.strikeDamage, null, 'strike', null, ((g.x - d.x) / (dd || 1)) * 200, ((g.y - d.y) / (dd || 1)) * 200);
+          if (g.alive && dd < S.crushRadius) hurt(m, g, S.crushDamage, null, 'crate', null, ((g.x - d.x) / (dd || 1)) * 200, ((g.y - d.y) / (dd || 1)) * 200);
         }
         const cx = Math.floor(d.x / TS), cy = Math.floor(d.y / TS);
-        for (let ty = cy - 1; ty <= cy + 1; ty++) for (let tx = cx - 1; tx <= cx + 1; tx++) { const b = pieceAt(m, tx, ty); if (b) damagePiece(m, b, pieceDamage(m, b, 'strike'), null, 'strike'); }
-        emit(m, 'strike', { drop: d.id, x: d.x, y: d.y });
+        for (let ty = cy - 1; ty <= cy + 1; ty++) for (let tx = cx - 1; tx <= cx + 1; tx++) { const b = pieceAt(m, tx, ty); if (b) damagePiece(m, b, pieceDamage(m, b, 'crate'), null, 'crate'); }
+        emit(m, 'crateLand', { drop: d.id, x: d.x, y: d.y });
       }
     } else if (d.state === 'crate') {
       if (d.by) { const o = m.fighters.find(f => f.id === d.by); if (!o || !o.alive || !o.act || o.act.type !== 'open' || o.act.id !== d.id) d.by = 0; }
@@ -1875,6 +1948,7 @@ function openDrop(m, f, d) {
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
 function updateWorld(m) {
+  updateNature(m);
   for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
   if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);
   for (const tm of m.teams) {
@@ -2282,7 +2356,7 @@ function nearestResource(m, f, kind) {
   const fort = m.map.forts[f.team], TS = TSZ(m), key = 'res' + f.team + '_' + kind;
   m._res = m._res || {};
   const c = m._res[key];
-  if (c && m.time - c.t < 20) return c.spot;
+  if (c && m.time - c.t < 20 && (!c.spot || tileAt(m.map, c.spot.tx, c.spot.ty) === kind)) return c.spot;   // (unless it was felled)
   let spot = null;
   for (let r = 4; r < 40 && !spot; r++) for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
     if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
@@ -2314,7 +2388,7 @@ function act(m, f, b, I, dt) {
         const key = b.gkind + b.gid;
         if (key !== b.errKey) { b.errKey = key; b.errT = 0; } else b.errT += dt;
         const drop = b.gkind === 'drop' ? m.drops.find(d => d.id === b.gid) : null;
-        const limit = b.gkind === 'chest' ? 12 : b.gkind === 'item' ? 10 : drop && drop.state === 'beam' ? drop.t + 15 : 15;
+        const limit = b.gkind === 'chest' ? 12 : b.gkind === 'item' ? 10 : drop && drop.state === 'flying' ? drop.t + 15 : 15;
         if (b.errT > limit) { if (b.gid) b.ignore[b.gid] = m.time + 25; b.goal = null; b.errKey = ''; b.thinkT = 0; return finishAim(m, f, b, I, null, dt); }
       }
       const far = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
@@ -2354,6 +2428,7 @@ function doJob(m, f, b, I, arrived) {
     return { x: cx, y: cy };
   }
   if (j.kind === 'gather') {
+    if (tileAt(m.map, j.tx, j.ty) !== (j.res === 'wood' ? T.TREE : T.ROCK)) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // it fell: find another
     if (d > 26 && !arrived) return null;
     if (f[j.res] >= m.cfg.gather.max - 5) { b.goal = null; b.thinkT = 0; return null; }
     if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
@@ -2387,9 +2462,9 @@ function doErrand(m, f, b, I) {
   } else if (b.gkind === 'drop') {
     const d = m.drops.find(d2 => d2.id === b.gid);
     if (!d || d.state === 'open') { b.goal = null; b.thinkT = 0; return; }
-    if (d.state === 'beam') {
+    if (d.state === 'flying') {
       const dd = Math.hypot(d.x - f.x, d.y - f.y);
-      if (dd < m.cfg.shipment.strikeRadius + 8) { const a = angTo(d.x, d.y, f.x, f.y); I.mx = Math.cos(a); I.my = Math.sin(a); }
+      if (dd < m.cfg.shipment.crushRadius + 8) { const a = angTo(d.x, d.y, f.x, f.y); I.mx = Math.cos(a); I.my = Math.sin(a); }
       else if (dd < 40) { I.mx = I.my = 0; }
     } else if (Math.hypot(d.x - f.x, d.y - f.y) < R + 2) {
       const t = useTarget(m, f);
@@ -2600,10 +2675,12 @@ for (const [k, p] of Object.entries(CHEST_PALS)) {
   const pal = Object.assign({}, PAL, p);
   CHESTS[k] = { shut: makeSprite(CHEST, pal), open: makeSprite(CHEST_OPEN, pal) };
 }
-const CRATE = ['.wwwwwwwwwwww.', 'wbbbbbbbbbbbbw', 'wBbbbbyybbbbBw', 'wBbbbyybbbbbBw', 'wBbbyyyyyybbBw', 'wBbbbbbyybbbBw', 'wBbbbbyybbbbBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'];
-const CRATE_SPR = makeSprite(CRATE, Object.assign({}, PAL, { w: '#e9c04f', b: '#4f8fc7', B: '#2c5684', y: '#ffffff' }));
-const CRATE_OPEN = makeSprite(['.wwwwwwwwwwww.', 'wkkkkkkkkkkkkw', 'wkkkkkkkkkkkkw', 'wBbbbbbbbbbbBw', 'wBbbbbbbbbbbBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'],
-  Object.assign({}, PAL, { w: '#e9c04f', b: '#4f8fc7', B: '#2c5684' }));
+// The supply crate: planks, iron bands, a gold coin on the front (it was bought with coins).
+const CRATE = ['.wwwwwwwwwwww.', 'wbbbbbbbbbbbbw', 'wbbbbbyybbbbbw', 'wBBBByYYyBBBBw', 'wbbbbyYyybbbbw', 'wbbbbbyybbbbbw', 'wBBBBBBBBBBBBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'];
+const CRATE_PAL = { w: '#7d8087', b: '#a87a48', B: '#6b4528', y: '#ebc152', Y: '#fff0b0' };
+const CRATE_SPR = makeSprite(CRATE, Object.assign({}, PAL, CRATE_PAL));
+const CRATE_OPEN = makeSprite(['.wwwwwwwwwwww.', 'wkkkkkkkkkkkkw', 'wkkkkkkkkkkkkw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'],
+  Object.assign({}, PAL, CRATE_PAL));
 
 const ICONS = {
   dagger: ['.........', '.......w.', '......wW.', '.....wW..', '..y.wW...', '...yW....', '..ny.....', '.n.......', '.........'],
@@ -2643,11 +2720,12 @@ function cached(key, w, h, ax, ay, draw) {
   if (!s) { const c = mkCanvas(w, h); draw(cx2(c), ax, ay); s = { c, ax, ay }; SPR_CACHE.set(key, s); }
   return s;
 }
-function treeSprite(v) {
-  return cached('tree' + v, 40, 52, 20, 47, (x, sx, sy) => {
+// shadow: false gives the tree with no shadow on the ground (for one that's falling over).
+function treeSprite(v, shadow = true) {
+  return cached('tree' + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
     const kind = v % 3, R = seeded(v * 977 + 13);
     if (kind === 2) {                                 // pine
-      ellipse(x, sx, sy + 1, 10, 3, 'rgba(0,0,0,.3)');
+      if (shadow) ellipse(x, sx, sy + 1, 10, 3, 'rgba(0,0,0,.3)');
       x.fillStyle = INK; x.fillRect(sx - 2, sy - 6, 4, 7); x.fillStyle = '#5a3a22'; x.fillRect(sx - 1, sy - 6, 2, 6);
       for (let i = 0; i < 4; i++) {
         const y = sy - 6 - i * 7, w = 11 - i * 2;
@@ -2657,7 +2735,7 @@ function treeSprite(v) {
       return;
     }
     const olive = kind === 1;
-    ellipse(x, sx + 2, sy + 1, 12, 4, 'rgba(0,0,0,.3)');
+    if (shadow) ellipse(x, sx + 2, sy + 1, 12, 4, 'rgba(0,0,0,.3)');
     x.fillStyle = INK; x.fillRect(sx - 3, sy - 12, 6, 13);
     x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - 2, sy - 12, 4, 12); x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + 1, sy - 12, 1, 12);
     const cy = sy - 22, c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
@@ -2677,6 +2755,30 @@ function rockSprite(v) {
       ellipse(x, sx - 4, sy - 11, 3, 1, v % 3 === 1 ? '#a08c74' : '#cfc9bc');
       pline(x, sx + 3, sy - 11, sx + 6, sy - 4, '#4e4235'); pline(x, sx - 6, sy - 3, sx - 1, sy - 2, '#4e4235');
     }
+  });
+}
+// What a felled tree leaves: a stump with its rings showing. Pines leave a thinner one.
+function stumpSprite(v) {
+  return cached('stump' + (v % 3), 20, 16, 10, 12, (x, sx, sy) => {
+    const kind = v % 3, olive = kind === 1, w = kind === 2 ? 2 : 3;
+    ellipse(x, sx + 1, sy + 1, w + 3, 2, 'rgba(0,0,0,.3)');
+    x.fillStyle = INK; x.fillRect(sx - w - 1, sy - 5, w * 2 + 2, 6);
+    x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
+    x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
+    ellipse(x, sx, sy - 5, w + 1, 1, INK); ellipse(x, sx, sy - 5, w, 1, '#d8b98a');
+    x.fillStyle = '#b58a5a'; x.fillRect(sx - 1, sy - 5, 2, 1);
+    x.fillStyle = '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
+  });
+}
+// What a broken rock leaves: a little heap of stones you can walk over.
+function pebblesSprite(v) {
+  return cached('pebbles' + (v % 3), 24, 14, 12, 11, (x, sx, sy) => {
+    const brown = v % 3 === 1, cols = brown ? ['#6d5d4b', '#857360', '#a08c74'] : ['#6f6a64', '#8d8780', '#aaa39a'];
+    const stones = [[-5, -1, 2], [1, -2, 3], [5, 0, 2], [-1, 1, 2], [-3, -3, 1]];
+    for (const [ox, oy] of stones) ellipse(x, sx + ox, sy + oy + 1, 2, 1, 'rgba(0,0,0,.25)');
+    for (const [ox, oy, r] of stones) ellipse(x, sx + ox, sy + oy - 1, r + 1, Math.max(1, r - 1) + 1, INK);
+    for (const [ox, oy, r] of stones) { ellipse(x, sx + ox, sy + oy - 1, r, Math.max(1, r - 1), cols[0]); x.fillStyle = cols[2]; x.fillRect(sx + ox - 1, sy + oy - 2, 1, 1); }
+    x.fillStyle = cols[1]; x.fillRect(sx, sy - 3, 2, 1);
   });
 }
 function bushSprite(v) {
@@ -2828,7 +2930,7 @@ function tentSprite(band, shade) {
   });
 }
 
-return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, palisadeSprite, doorSprite, hearthSprite, tentSprite };
+return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, palisadeSprite, doorSprite, hearthSprite, tentSprite };
 })();
 
 // ---- client/body.js ----
@@ -3030,12 +3132,12 @@ const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { treeSprite, rockSprite, bushSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
+const { treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
 const { drawText } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
-// shipment beams, the building preview, and markers at the screen's edge.
+// incoming supply crates, the building preview, and markers at the screen's edge.
 
 
 
@@ -3177,6 +3279,51 @@ function poseOf(m, f, t, st) {
 }
 
 // ---------- one frame ----------
+// ---- trees and rocks wearing down, falling, crumbling, growing back ----
+const WOBBLE = 0.3;
+const FALL = 0.8;
+const LIE = 0.9;
+const FADE = 0.5;
+const CRUMBLE = 0.4;
+const GROW = 0.5;
+const backOut = p => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;      // overshoots a touch, then settles
+// The more a tree has been cut, the deeper the notch in its trunk; a rock cracks once, then again.
+function wear(ctx, k, v, cx, by, frac, h) {
+  if (!(frac > 0)) return;
+  if (k === T.TREE) {
+    const pine = v % 3 === 2, half = pine ? 2 : 3, d = Math.min(half + 1, 1 + Math.floor(frac * (half + 1))), right = h & 1;
+    const x0 = right ? cx + half - d + 1 : cx - half, y = by - (pine ? 4 : 5);
+    ctx.fillStyle = INK; ctx.fillRect(x0, y - 1, d, 1); ctx.fillRect(right ? x0 : x0 + d - 1, y - 1, 1, 3);
+    ctx.fillStyle = '#d8b98a'; ctx.fillRect(x0, y, d - 1 || 1, 1);
+    ctx.fillStyle = '#b58a5a'; ctx.fillRect(x0, y + 1, Math.max(1, d - 1), 1);
+    return;
+  }
+  const small = v % 3 === 0, oy = small ? by - 4 : by - 6, col = '#2e2a26';
+  const path = (pts) => { for (let n = 1; n < pts.length; n++) pline(ctx, cx + pts[n - 1][0], oy + pts[n - 1][1], cx + pts[n][0], oy + pts[n][1], col); };
+  if (frac > 0.2) path(small ? [[1, -5], [-1, -3], [1, 0]] : [[1, -7], [-1, -4], [1, -1], [-1, 2]]);
+  if (frac > 0.55) { path(small ? [[-4, -1], [-2, 1]] : [[-6, -2], [-3, 0], [-5, 3]]); path(small ? [[1, -3], [4, -2]] : [[-1, -4], [3, -3], [5, 0]]); }
+}
+// A felled tree tips over from its stump, slowly then fast, bounces once, lies there a moment and fades.
+function drawFall(ctx, map, fl, viewer) {
+  const TS = map.tile, h = h2(fl.tx + map.seed, fl.ty), s = treeSprite(h % 9, false), cx = fl.tx * TS + 8 + ((h >> 8) % 3) - 1, by = (fl.ty + 1) * TS;
+  const p = clamp(fl.a / FALL, 0, 1), after = fl.a - FALL;
+  let ang = (Math.PI / 2) * p ** 2.4;
+  if (after > 0) ang = Math.PI / 2 - 0.12 * Math.sin(clamp(after / 0.22, 0, 1) * Math.PI);
+  let alpha = after > LIE ? clamp(1 - (after - LIE) / FADE, 0, 1) : 1;
+  if (viewer && viewer.alive && Math.abs(viewer.y - by) < 40 && Math.abs(viewer.x - cx) < 48) alpha *= 0.6;   // don't hide whoever you're watching
+  if (alpha <= 0) return;
+  ctx.save(); ctx.globalAlpha = alpha; ctx.translate(cx, by - 4); ctx.rotate(ang * fl.dir); ctx.drawImage(s.c, -s.ax, -s.ay + 4); ctx.restore();
+}
+// A broken rock splits in two halves that sink and fade.
+function drawCrumble(ctx, map, cr) {
+  const TS = map.tile, h = h2(cr.tx + map.seed, cr.ty), s = rockSprite(h % 9), cx = cr.tx * TS + 8 + ((h >> 8) % 3) - 1, by = (cr.ty + 1) * TS;
+  const p = clamp(cr.a / CRUMBLE, 0, 1), off = Math.round(p * 4), sink = Math.round(p * p * 6), W = s.c.width, H = s.c.height;
+  ctx.globalAlpha = 1 - p;
+  ctx.drawImage(s.c, 0, 0, s.ax, H - sink, Math.round(cx - s.ax) - off, by - s.ay + sink, s.ax, H - sink);
+  ctx.drawImage(s.c, s.ax, 0, W - s.ax, H - sink, Math.round(cx) + off, by - s.ay + sink, W - s.ax, H - sink);
+  ctx.globalAlpha = 1;
+}
+
 function drawWorld(V, m, cam, fx, o) {
   const ctx = V.ctx, W = V.w, H = V.h, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile;
   const camX = Math.round(cam.x), camY = Math.round(cam.y);
@@ -3216,7 +3363,9 @@ function drawWorld(V, m, cam, fx, o) {
   }
   // scorch marks and the ground under fires
   for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; ellipse(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
-  // loot on the ground: a coloured glow by rarity, a light beam for Rare and Legendary
+  // where a supply crate is about to land: its shadow, growing as it comes
+  for (const d of m.drops) if (d.state === 'flying' && inView(d.x, d.y, 30)) drawLanding(ctx, m, d, t);
+  // loot on the ground: a coloured glow by rarity; Rare and Legendary twinkle
   for (const l of m.loot) {
     if (!inView(l.x, l.y, 20)) continue;
     const age = m.time - l.t, p = l.t < 0 ? 1 : clamp(age / 0.3, 0, 1);
@@ -3224,9 +3373,17 @@ function drawWorld(V, m, cam, fx, o) {
     const spr = itemSprite(l.item), rc = l.item.k === 'weapon' ? RARITY[l.item.r].color : null;
     const fade = age > m.cfg.loot.despawn - 5 && l.t >= 0 ? (Math.floor(t * 6) % 2 ? 0.4 : 1) : 1;
     ctx.globalAlpha = 0.4 * fade; ellipse(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
-    if (rc && l.item.r >= 2) { ctx.globalAlpha = (0.25 + 0.1 * Math.sin(t * 4 + l.id)) * fade; ctx.fillStyle = rc; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 26, 2, 22); ctx.globalAlpha = fade; }
     const bob = p >= 1 ? Math.round(Math.sin(t * 3 + l.id)) : 0;
     ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob));
+    if (rc && l.item.r >= 2) {                          // Rare and Legendary twinkle now and then
+      const ph = (t * 0.8 + l.id * 0.37) % 1;
+      if (ph < 0.18) {
+        const sx = Math.round(x + spr.width / 2 - 2), sy = Math.round(y - spr.height - 2 + bob), big = ph > 0.05 && ph < 0.13;
+        ctx.fillStyle = '#ffffff'; ctx.fillRect(sx, sy, 1, 1);
+        ctx.fillStyle = rc; ctx.fillRect(sx - 1, sy, 1, 1); ctx.fillRect(sx + 1, sy, 1, 1); ctx.fillRect(sx, sy - 1, 1, 1); ctx.fillRect(sx, sy + 1, 1, 1);
+        if (big) { ctx.fillRect(sx - 2, sy, 1, 1); ctx.fillRect(sx + 2, sy, 1, 1); ctx.fillRect(sx, sy - 2, 1, 1); ctx.fillRect(sx, sy + 2, 1, 1); }
+      }
+    }
     ctx.globalAlpha = 1;
   }
 
@@ -3235,12 +3392,15 @@ function drawWorld(V, m, cam, fx, o) {
   list.length = 0;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = ty * map.n + tx, v = map.tiles[i];
-    if (v === T.TREE || v === T.ROCK || v === T.WALL || v === T.BUSH) list.push({ y: (ty + 1) * TS - (v === T.BUSH ? 3 : 0), k: v, tx, ty });
+    if (v === T.TREE || v === T.ROCK || v === T.WALL || v === T.BUSH || v === T.STUMP) list.push({ y: (ty + 1) * TS - (v === T.BUSH ? 3 : 0), k: v, tx, ty });
+    else if (v === T.PEBBLES) list.push({ y: (ty + 1) * TS - 8, k: v, tx, ty });
     if (map.sKind[i]) list.push({ y: (ty + 1) * TS, k: 'piece', o: m.builds[i], tx, ty });
   }
   for (const f2 of map.forts) if (inView(f2.camp.x, f2.camp.y, 40)) list.push({ y: f2.camp.y + 6, k: 'tent', o: f2 });
+  for (const fl of fx.falls) if (inView((fl.tx + 0.5) * TS, (fl.ty + 1) * TS, 60)) list.push({ y: (fl.ty + 1) * TS + 0.5, k: 'fall', o: fl });
+  for (const cr of fx.crumbles) if (inView((cr.tx + 0.5) * TS, (cr.ty + 1) * TS)) list.push({ y: (cr.ty + 1) * TS + 0.5, k: 'crumble', o: cr });
   for (const c of m.chests) if (inView(c.x, c.y, 20)) list.push({ y: c.y + 4, k: 'chest', o: c });
-  for (const d of m.drops) if (d.state !== 'beam' && inView(d.x, d.y, 20)) list.push({ y: d.y + 4, k: 'crate', o: d });
+  for (const d of m.drops) if (d.state !== 'flying' && inView(d.x, d.y, 20)) list.push({ y: d.y + 4, k: 'crate', o: d });
   const viewer = o.viewer;
   for (const f of m.fighters) {
     if (!f.alive) continue;
@@ -3257,11 +3417,15 @@ function drawWorld(V, m, cam, fx, o) {
     if (e.k === 'crate') { const d = e.o, s = d.state === 'open' ? CRATE_OPEN : CRATE_SPR; ctx.globalAlpha = d.state === 'open' ? clamp(1 - (d.t - 5) / 3, 0, 1) : 1; ctx.drawImage(s, Math.round(d.x - s.width / 2), Math.round(d.y - s.height + 4)); ctx.globalAlpha = 1; if (d.state === 'crate' && d.by) bar(ctx, d.x, d.y - 16, 16, progressOf(m, d.by), '#5b9bd5'); continue; }
     if (e.k === 'tent') { const tm = TEAMS[e.o.team], s = tentSprite(tm.color, tm.shade); ctx.drawImage(s.c, Math.round(e.o.camp.x - s.ax), Math.round(e.o.camp.y + 6 - s.ay)); continue; }
     if (e.k === 'piece') { drawPiece(ctx, m, e.o, t, o, tags); continue; }
-    const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS;
+    if (e.k === 'fall') { drawFall(ctx, map, e.o, viewer); continue; }
+    if (e.k === 'crumble') { drawCrumble(ctx, map, e.o); continue; }
+    const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS, i = e.ty * map.n + e.tx;
     let s;
     if (e.k === T.TREE) s = treeSprite(h % 9);
     else if (e.k === T.ROCK) s = rockSprite(h % 9);
     else if (e.k === T.BUSH) s = bushSprite(h % 8);
+    else if (e.k === T.STUMP) s = stumpSprite(h % 9);
+    else if (e.k === T.PEBBLES) s = pebblesSprite(h % 9);
     else {
       const wall = (x, y) => map.tiles[y * map.n + x] === T.WALL;
       const mask = (e.ty > 0 && wall(e.tx, e.ty - 1) ? 1 : 0) | (e.tx < map.n - 1 && wall(e.tx + 1, e.ty) ? 2 : 0) | (e.ty < map.n - 1 && wall(e.tx, e.ty + 1) ? 4 : 0) | (e.tx > 0 && wall(e.tx - 1, e.ty) ? 8 : 0);
@@ -3271,7 +3435,16 @@ function drawWorld(V, m, cam, fx, o) {
     let fade = 1;      // a tree's leaves go see-through when the one you're watching walks behind them
     if (e.k === T.TREE && viewer && viewer.alive && viewer.y < by - 2 && viewer.y > by - 40 && Math.abs(viewer.x - bx) < 14) fade = 0.45;
     if (fade < 1) ctx.globalAlpha = fade;
-    ctx.drawImage(s.c, Math.round(bx - s.ax + ((h >> 8) % 3) - 1), by - s.ay);
+    // A hit makes a tree or rock shiver for a moment; one growing back swells up from the ground.
+    const wob = fx.wobble.get(i), shake = wob ? Math.round(Math.sin(wob.a * 60) * 1.5 * (1 - wob.a / WOBBLE)) * wob.dir : 0;
+    const cx = bx + ((h >> 8) % 3) - 1 + shake, grow = fx.grows.get(i);
+    if (grow !== undefined && (e.k === T.TREE || e.k === T.ROCK)) {
+      const k = backOut(clamp(grow / GROW, 0, 1));
+      ctx.save(); ctx.translate(cx, by); ctx.scale(k, k); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
+    } else {
+      ctx.drawImage(s.c, Math.round(cx - s.ax), by - s.ay);
+      if (e.k === T.TREE || e.k === T.ROCK) wear(ctx, e.k, h % 9, Math.round(cx), by, map.worn[i] / (e.k === T.TREE ? m.cfg.gather.tree : m.cfg.gather.rock), h);
+    }
     ctx.globalAlpha = 1;
   }
   for (const tg of tags) tg();
@@ -3319,7 +3492,7 @@ function drawWorld(V, m, cam, fx, o) {
   }
   for (const n of fx.nums) { const k = n.t / n.max; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ctx, n.text, n.x, n.y - 14 - k * 10, n.col); ctx.globalAlpha = 1; }
 
-  for (const d of m.drops) if (d.state === 'beam') drawBeam(ctx, d, t, camY);
+  for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
   const me = o.me;
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
@@ -3479,22 +3652,30 @@ function drawSlash(ctx, s) {
   }
   ctx.globalAlpha = 1;
 }
-function drawBeam(ctx, d, t, camY) {
-  const x = Math.round(d.x), y = Math.round(d.y), top = camY - 10, k = 1 - d.t / d.total;
-  const pulse = 0.75 + 0.25 * Math.sin(t * 20);
-  ctx.globalAlpha = 0.14 * pulse; ctx.fillStyle = '#5b9bd5'; ctx.fillRect(x - 7, top, 14, y - top);
-  ctx.globalAlpha = 0.4 * pulse; ctx.fillRect(x - 3, top, 6, y - top);
-  ctx.globalAlpha = 0.9; ctx.fillStyle = '#e6f2ff'; ctx.fillRect(x - 1, top, 2 + (k > 0.8 ? 1 : 0), y - top);
-  ctx.globalAlpha = 0.85;
-  for (let b = 0; b < 2; b++) {
-    let px = x, py = top;
-    const seed = Math.floor(t * 14) + b * 77;
-    while (py < y) { const ny = py + 10 + (h2(seed, py) % 14), nx = x + ((h2(seed + 1, py) % 13) - 6) * (0.4 + k * 0.6); pline(ctx, px, py, nx, Math.min(ny, y), '#c8e6ff'); px = nx; py = ny; }
+// A supply crate on its way: a dashed ring where it will land (stand clear!) and its shadow, which grows and darkens as
+// the crate comes in. Then the crate itself, flung by a catapult from home's side of the map, tumbling as it comes.
+const FLY = 1.1;
+function drawLanding(ctx, m, d, t) {
+  const k = clamp(1 - d.t / d.total, 0, 1), near = d.t < FLY ? 1 - d.t / FLY : 0, R = m.cfg.shipment.crushRadius;
+  ctx.globalAlpha = 0.12 + 0.3 * near; ellipse(ctx, d.x, d.y + 2, Math.round(4 + 7 * near), Math.round(2 + 3 * near), '#000'); ctx.globalAlpha = 1;
+  const blink = d.t < 2 && Math.floor(t * 8) % 2;
+  ctx.fillStyle = blink ? '#ffffff' : '#ebc152';
+  const n = 16;
+  for (let i = 0; i < n; i += 2) {                // the dashes creep round
+    const a = (i / n) * Math.PI * 2 + t * 0.8;
+    ctx.fillRect(Math.round(d.x + Math.cos(a) * R), Math.round(d.y + 2 + Math.sin(a) * R * 0.55), 2, 1);
   }
+  if (k < 1) drawText(ctx, String(Math.ceil(d.t)), d.x, d.y + R * 0.55 + 6, '#ebc152');
+}
+function drawFlyingCrate(ctx, m, d) {
+  // It comes in from the side your fort is on (from straight above it would be off the top of the screen).
+  const side = Math.cos(d.from) >= 0 ? 1 : -1, p = clamp(1 - d.t / FLY, 0, 1);
+  const x = d.x + side * 160 * (1 - p), y = d.y - 80 * (1 - p * p);
+  const s = CRATE_SPR, spin = -side * (1 - p) * 5;
+  ctx.globalAlpha = 0.5; ctx.fillStyle = '#d8d0c0';                    // a few streaks behind it
+  for (let i = 1; i <= 3; i++) ctx.fillRect(Math.round(x + side * i * 6), Math.round(y - s.height / 2 - i * 2), 2, 1);
   ctx.globalAlpha = 1;
-  ctx.fillStyle = '#9fc8ef';
-  for (let i = 0; i < 24; i += 2) { const a = (i / 24) * Math.PI * 2 + t * 2; ctx.fillRect(Math.round(x + Math.cos(a) * 18), Math.round(y + Math.sin(a) * 10), 2, 1); }
-  drawText(ctx, String(Math.ceil(d.t)), x, y + 8, '#e6f2ff');
+  ctx.save(); ctx.translate(Math.round(x), Math.round(y - s.height / 2)); ctx.rotate(spin); ctx.drawImage(s, -Math.round(s.width / 2), -Math.round(s.height / 2)); ctx.restore();
 }
 // The building preview: the piece itself, see-through, on a green tile where it fits or a red one where it doesn't.
 function drawGhost(ctx, m, g, t) {
@@ -3535,13 +3716,13 @@ function edgeMarkers(ctx, V, m, camX, camY, me, t) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), 1, 1);
     if (label) drawText(ctx, label, ex, ey + (ey > H / 2 ? -11 : 5), col);
   };
-  for (const d of m.drops) if (d.state !== 'open' && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#5b9bd5', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
+  for (const d of m.drops) if (d.state !== 'open' && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
   const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
   if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
 }
 
 
-return { createView, drawWorld, PIECES };
+return { createView, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, drawWorld, FLY, PIECES };
 })();
 
 // ---- client/terrain.js ----
@@ -3573,7 +3754,7 @@ const GROUND_OF = [];
 GROUND_OF[T.GRASS] = gi('grass'); GROUND_OF[T.MEADOW] = gi('meadow'); GROUND_OF[T.DIRT] = gi('dirt'); GROUND_OF[T.MARBLE] = gi('marble');
 GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.TREE] = gi('forest'); GROUND_OF[T.ROCK] = gi('grass');
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
-GROUND_OF[T.RUBBLE] = gi('rubble');
+GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('forest'); GROUND_OF[T.PEBBLES] = gi('grass');   // the ground stays as it was
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
 const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#cf6a2f'), C_RING_D = rgb('#86391a'), C_INK = rgb('#1a1210');
 
@@ -3581,7 +3762,7 @@ const MINI_COLORS = [];
 Object.assign(MINI_COLORS, {
   [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#d3c7ad', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
   [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
-  [T.RUBBLE]: '#8f8677',
+  [T.RUBBLE]: '#8f8677', [T.STUMP]: '#3f5f2a', [T.PEBBLES]: '#6b7550',
 });
 
 // A fast mix of three whole numbers into one (the ground is painted pixel by pixel, so this runs a lot).
@@ -3631,11 +3812,11 @@ function makeTerrain(map) {
     for (let ty = t0y; ty < t0y + CH / TS; ty++) for (let tx = t0x; tx < t0x + CH / TS; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
-      if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK) {
+      if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES) {
         if (R() < 0.22) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
         const fl = t === T.MEADOW ? 2 : R() < 0.06 ? 1 : 0;
         for (let k = 0; k < fl; k++) if (R() < 0.7) { const cc = ['#f0e4cc', '#ebc152', '#d9493b', '#b58fd6'][(R() * 4) | 0], px = R() * 15, py = R() * 15; dot(cc, px, py); if (R() < 0.3) dot(cc, px + 1, py + 1); }
-      } else if (t === T.FOREST || t === T.TREE) {
+      } else if (t === T.FOREST || t === T.TREE || t === T.STUMP) {
         if (R() < 0.5) dot(R() < 0.5 ? '#5a4630' : '#2b4724', R() * 15, R() * 15, 2, 1);
         if (R() < 0.3) { const px = R() * 13, py = 2 + R() * 12; dot('#30491f', px, py, 1, 2); dot('#30491f', px + 2, py, 1, 2); }
       } else if (t === T.DIRT) {
@@ -3674,6 +3855,8 @@ function makeTerrain(map) {
       for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) { x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); }
       return c;
     },
+    // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
+    miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
   };
 }
 function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
@@ -4287,9 +4470,7 @@ const SFX = {
   chest:  (d, t) => { tone(d, t, 0.12, 0.12, 'sawtooth', 220, 120); tone(d, t + 0.1, 0.18, 0.15, 'triangle', 880); tone(d, t + 0.16, 0.25, 0.12, 'triangle', 1320); },
   heal:   (d, t) => { tone(d, t, 0.25, 0.18, 'sine', 520, 780); tone(d, t + 0.08, 0.25, 0.12, 'sine', 780, 1040); },
   cannon: (d, t) => { noise(d, t, 1.1, 0.9, 'lowpass', 260, 60); tone(d, t, 0.7, 0.6, 'sine', 70, 28); },
-  beam:   (d, t) => { tone(d, t, 0.35, 0.18, 'sawtooth', 1400, 180); noise(d, t, 0.4, 0.25, 'highpass', 3000, 800); },
   crackle:(d, t) => noise(d, t, 0.06, 0.12, 'highpass', 3500, 2000),
-  strike: (d, t) => { noise(d, t, 0.12, 0.8, 'highpass', 2500, 800); noise(d, t + 0.05, 1.4, 0.9, 'lowpass', 900, 70); tone(d, t, 0.5, 0.4, 'sine', 90, 30); },
   crate:  (d, t) => { [660, 880, 1320, 1760].forEach((f, i) => tone(d, t + i * 0.07, 0.3, 0.14, 'triangle', f)); },
   count:  (d, t) => tone(d, t, 0.12, 0.2, 'square', 660),
   start:  (d, t) => { tone(d, t, 1.6, 0.3, 'sine', 220, 210, 0.01); tone(d, t, 1.4, 0.18, 'triangle', 440, 430, 0.01); noise(d, t, 0.6, 0.3, 'lowpass', 400, 80); },
@@ -4305,6 +4486,11 @@ const SFX = {
   pick:   (d, t) => { tone(d, t, 0.06, 0.3, 'triangle', 1700, 1100); noise(d, t, 0.05, 0.25, 'highpass', 3000); },
   place:  (d, t) => { tone(d, t, 0.08, 0.3, 'square', 180, 120); noise(d, t, 0.08, 0.2, 'lowpass', 900); tone(d, t + 0.06, 0.06, 0.12, 'square', 360); },
   splinter:(d, t) => { noise(d, t, 0.35, 0.6, 'bandpass', 1100, 300, 0.7); tone(d, t, 0.2, 0.25, 'sawtooth', 160, 60); },
+  launch: (d, t) => { tone(d, t, 0.18, 0.3, 'triangle', 220, 70); noise(d, t, 0.12, 0.2, 'bandpass', 700, 300, 2); },
+  whistle:(d, t) => { tone(d, t, 1.2, 0.12, 'sine', 1500, 500, 0.15); noise(d, t, 1.2, 0.08, 'bandpass', 2000, 900, 3); },
+  land:   (d, t) => { tone(d, t, 0.35, 0.6, 'sine', 120, 35); noise(d, t, 0.5, 0.6, 'lowpass', 1200, 120); noise(d, t + 0.02, 0.25, 0.3, 'bandpass', 1400, 400, 0.8); },
+  creak:  (d, t) => { tone(d, t, 0.45, 0.12, 'sawtooth', 90, 140, 0.08); noise(d, t, 0.4, 0.12, 'bandpass', 500, 900, 4); },
+  timber: (d, t) => { tone(d, t, 0.3, 0.55, 'sine', 110, 40); noise(d, t, 0.45, 0.5, 'lowpass', 900, 150); noise(d, t + 0.03, 0.3, 0.25, 'bandpass', 2500, 1200, 0.8); },
   crumble:(d, t) => { noise(d, t, 0.5, 0.6, 'lowpass', 1200, 120); for (let i = 0; i < 4; i++) tone(d, t + i * 0.05, 0.08, 0.15, 'triangle', 600 - i * 90, 300); },
   ignite: (d, t) => { noise(d, t, 0.6, 0.5, 'bandpass', 600, 2400, 0.6); noise(d, t + 0.1, 0.5, 0.2, 'highpass', 3000, 1500); },
   hearthDown: (d, t) => { noise(d, t, 1.4, 0.7, 'lowpass', 500, 60); tone(d, t, 1.2, 0.4, 'sine', 110, 40); [392, 330, 262].forEach((f, i) => tone(d, t + 0.2 + i * 0.2, 0.5, 0.14, 'triangle', f)); },
@@ -4331,7 +4517,8 @@ const { botInputs } = __shared_bots_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU } = __shared_data_js;
 const { buildCheck } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
-const { createView, drawWorld } = __client_render_js;
+const { T } = __shared_map_js;
+const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, FLY } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
 const { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc } = __client_hud_js;
@@ -4358,9 +4545,10 @@ const { bodyFrames } = __client_body_js;
 
 
 
+
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -4372,7 +4560,7 @@ const F = id => G.byId.get(id);
 function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
   G.terrain = makeTerrain(m.map);
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0;
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
 }
 function startTitle() {
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
@@ -4389,7 +4577,7 @@ function startMatch() {
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You', loadout: Settings.loadout }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   Input.loadout = G.me.loadout;
-  setMiniMap(G.terrain.minimap());
+  G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
@@ -4530,6 +4718,21 @@ function updateFx(dt) {
     if (tr) { for (const p of tr) p.a -= dt * 5; while (tr.length && tr[0].a <= 0) tr.shift(); if (!tr.length) fx.trails.delete(f.id); }
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
+  for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
+  for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
+  fx.crumbles = fx.crumbles.filter(c => (c.a += dt) < CRUMBLE);
+  if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
+  fx.falls = fx.falls.filter(fl => {
+    fl.a += dt;
+    if (!fl.landed && fl.a >= FALL) {                   // it hits the ground: leaves and dust all along where it lands
+      fl.landed = true;
+      const TS = G.m ? G.m.map.tile : 16, x0 = (fl.tx + 0.5) * TS, y0 = (fl.ty + 1) * TS - 2;
+      for (let d = 8; d <= 40; d += 8) burst(x0 + fl.dir * d, y0, d > 20 ? 5 : 2, d > 20 ? ['#35521f', '#5a8634', '#6d9a3e', '#8a5a34'] : ['#8a5a34', '#c8b48a'], 45, 3);
+      sfx('timber', x0, y0);
+      const [v] = where(x0, y0); G.shake = Math.max(G.shake, v * 2.5);
+    }
+    return fl.a < FALL + LIE + FADE;
+  });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -4557,7 +4760,7 @@ function onEvent(e) {
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0;
       burst(g.x, g.y, Math.min(12, 3 + e.amount / 4), e.cause === 'fire' ? ['#ff7a2b', '#ffd463'] : armorHit ? ['#c9d6e3', '#ffffff', '#a7c4d8'] : ['#d9493b', '#ff7a5c', '#7f2618'], 70, 8);
-      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'strike') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
+      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
       if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' ? 0.075 : 0.035); }
@@ -4572,7 +4775,7 @@ function onEvent(e) {
       sfx('cannon', g.x, g.y, 0.6, 0.12);
       const cl = isMe(e.id) || (k && isMe(k.id)) ? 'me' : '';
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
-      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'strike' ? 'was struck by lightning' : 'fell'}`, cl);
+      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
       if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
       if (isMe(e.id)) { play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer; G.deathCamT = G.time + 1.8; }
       break;
@@ -4599,8 +4802,31 @@ function onEvent(e) {
     case 'arrowDrop': burst(e.x, e.y, 2, ['#8a6b42'], 15, 1); break;
     case 'gather': {
       burst(e.x, e.y, 5, e.res === 'wood' ? ['#8a5a34', '#c09a63', '#5a8634'] : ['#a39d91', '#77716a', '#cfc9bc'], 50, 4);
+      if (e.tx !== undefined) { const g = F(e.id); fx.wobble.set(e.ty * G.m.map.n + e.tx, { a: 0, dir: g && g.x > (e.tx + 0.5) * G.m.map.tile ? -1 : 1 }); }
+      if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) burst(e.x, e.y - 18, 3, ['#5a8634', '#6d9a3e', '#35521f'], 20, 10);   // a few leaves shaken loose
       sfx(e.res === 'wood' ? 'chop' : 'pick', e.x, e.y, 0.8);
       if (isMe(e.id)) { if (e.amount) num(me.x, me.y - 6, `+${e.amount} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); else if (e.full) toast(`You can't carry more ${e.res}`); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      break;
+    }
+    case 'treeFall': {
+      fx.falls.push({ tx: e.tx, ty: e.ty, dir: e.dir, a: 0, landed: false });
+      sfx('creak', e.x, e.y, 0.9);
+      if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
+      break;
+    }
+    case 'rockBreak': {
+      fx.crumbles.push({ tx: e.tx, ty: e.ty, a: 0 });
+      burst(e.x, e.y - 6, 18, ['#a39d91', '#77716a', '#cfc9bc', '#5a554f'], 80, 8, 2);
+      burst(e.x, e.y - 2, 8, ['#c8bfae', '#d8d0c0'], 30, 2);
+      sfx('crumble', e.x, e.y, 1.1);
+      const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);
+      if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
+      break;
+    }
+    case 'regrow': {
+      fx.grows.set(e.ty * G.m.map.n + e.tx, 0);
+      if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 4, 6, e.tile === T.TREE ? ['#5a8634', '#6d9a3e', '#8a9a6c'] : ['#a39d91', '#77716a'], 25, 4);
+      if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
     }
     case 'build': { burst(e.x, e.y + 4, 8, ['#c8b48a', '#8a6b42'], 40, 2); sfx('place', e.x, e.y); break; }
@@ -4625,25 +4851,26 @@ function onEvent(e) {
     case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
-    case 'beam': {
+    case 'shipCall': {
       if (quiet()) break;
-      const f = F(e.id), [v, p] = where(e.x, e.y);
-      play('beam', Math.max(0.3, v), p);
-      if (isMe(e.id)) toast('Shipment on its way. Everyone can see the beam!', 'gold');
-      else feed(`${dot(f.team)}<span style="color:#9fc8ef">A shipment beam lights up</span>`);
+      const f = F(e.id);
+      play('launch', 0.7);
+      if (isMe(e.id)) toast('A supply crate is on its way. Don’t stand under it!', 'gold');
+      else feed(`${dot(f.team)}<span style="color:#ebc152">A supply crate is coming in</span>`);
       break;
     }
-    case 'strike': {
+    case 'crateLand': {
       const [v] = where(e.x, e.y);
-      fx.flash = Math.max(fx.flash, v * 0.6); G.shake = Math.max(G.shake, v * 5);
-      fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 40, life: 0.5, max: 0.5, col: '#c8e6ff' });
-      burst(e.x, e.y, 24, ['#e6f2ff', '#5b9bd5', '#ffffff'], 120, 4);
-      sfx('strike', e.x, e.y, 1, 0.3);
+      G.shake = Math.max(G.shake, v * 4);
+      fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 28, life: 0.45, max: 0.45, col: '#c8b48a' });
+      burst(e.x, e.y, 20, ['#c8b48a', '#a39a8a', '#8a6b42'], 90, 2);
+      burst(e.x, e.y - 6, 8, ['#a87a48', '#6b4528'], 60, 8);
+      sfx('land', e.x, e.y, 1, 0.2);
       break;
     }
     case 'crateStart': { const f = F(e.id); sfx('crackle', f.x, f.y); break; }
     case 'crateOpen': {
-      burst(e.x, e.y - 4, 16, ['#5b9bd5', '#ebc152', '#ffffff'], 70, 8); sfx('crate', e.x, e.y);
+      burst(e.x, e.y - 4, 16, ['#a87a48', '#ebc152', '#fff0b0'], 70, 8); sfx('crate', e.x, e.y);
       if (quiet()) break;
       const f = F(e.id), o = F(e.owner);
       if (e.stolen) feed(`${dot(f.team)}${esc(f.name)} stole ${esc(o.name)}’s shipment!`, isMe(e.id) || isMe(e.owner) ? 'me' : '');
