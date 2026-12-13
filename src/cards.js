@@ -79,34 +79,50 @@ const n0 = v => typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : 0;
 const won = (s, id) => n0(obj(s.cleared)[id]) > 0 ? 1 : 0;
 const wonAnyRank = (s, id) => Math.max(...RANK_PRE.map(p => won(s, p + id)));
 const cnt = (s, id) => Math.floor(n0(obj(s.cleared)[id]));          // times a hunt has been cleared
+const cntAll = (s, id) => RANK_PRE.reduce((n, pre) => n + cnt(s, pre + id), 0);   // on any rank (13 Dec 2026: High and God Rank count too)
 const rankOfId = id => id.startsWith('gr_') ? 2 : id.startsWith('hr_') ? 1 : 0;
 
 // One achievement: id, what to do, coins, story or mastery, and m(save): how far a save has got (paid once it reaches t).
 // count: m counts things done (hunts cleared, orders delivered), so a save from before the reset (RESET_AT) has to do them
 // again; any other achievement is a milestone, which a save that had reached it before the reset no longer pays for.
+// base(save) and prog(save, b) (13 Dec 2026, Connor: "can't redo old ones"): an achievement that can be done again in its
+// own way. base is what the bank keeps from a save when it first sees it (undefined for a game started after the reset);
+// prog is the progress since then. v2: its measure changed on 13 Dec 2026, so saves seen before then are measured again
+// from where they are now (ACH_V), and nothing done before then pays twice.
+const ACH_V = 2;
+const fullSets = s => { const per = {}; for (const p of arr(s.pieces)) { const set = String(p).split(':')[0]; if (set !== 'traveler') per[set] = (per[set] || 0) + 1; } return per; };
+const tops = s => { const weapons = new Set(arr(s.weapons)); return Object.entries(obj(s.refine)).filter(([k, v]) => weapons.has(k)).map(([, v]) => Math.floor(n0(v))); };
 const OH_ACH = [
-  { id: 'road_bandits', name: 'Clear “Bandits on the Road”', coins: 25, kind: 'story', t: 1, count: true, m: s => cnt(s, 'road_bandits') },
-  ...OH_GODS.map(([g, coins]) => ({ id: 'god_' + g, name: 'Beat ' + cap(g), coins, kind: 'story', t: 1, count: true, m: s => cnt(s, g + '_hunt') })),
-  ...OH_SIDE.map(g => ({ id: 'side_' + g, name: 'Beat ' + cap(g), coins: 75, kind: 'story', t: 1, count: true, m: s => cnt(s, g + '_hunt') })),
+  { id: 'road_bandits', name: 'Clear “Bandits on the Road”', coins: 25, kind: 'story', t: 1, count: true, v2: true, m: s => cntAll(s, 'road_bandits') },
+  ...OH_GODS.map(([g, coins]) => ({ id: 'god_' + g, name: 'Beat ' + cap(g), coins, kind: 'story', t: 1, count: true, v2: true, m: s => cntAll(s, g + '_hunt') })),
+  ...OH_SIDE.map(g => ({ id: 'side_' + g, name: 'Beat ' + cap(g), coins: 75, kind: 'story', t: 1, count: true, v2: true, m: s => cntAll(s, g + '_hunt') })),
   { id: 'rank_high', name: 'Reach High Rank', coins: 200, kind: 'story', t: 1, m: s => n0(s.rank) >= 1 ? 1 : 0 },
   { id: 'rank_god', name: 'Reach God Rank', coins: 300, kind: 'story', t: 1, m: s => n0(s.rank) >= 2 ? 1 : 0 },
   ...OH_TITANS.map(t => ({ id: 'titan_' + t, name: 'Beat the Titan ' + cap(t), coins: 100, kind: 'story', t: 1, count: true, m: s => RANK_PRE.reduce((n, pre) => n + cnt(s, pre + t + '_hunt'), 0) })),
   { id: 'typhon', name: 'Slay Typhon', coins: 500, kind: 'story', t: 1, count: true, m: s => cnt(s, TYPHON) },
   ...OH_NORSE.map(g => ({ id: 'norse_' + g, name: 'Beat ' + cap(g) + ' in the North', coins: 100, kind: 'story', t: 1, count: true, m: s => cnt(s, 'gr_' + g + '_hunt') })),
   { id: 'fenrir', name: 'Slay Fenrir', coins: 400, kind: 'story', t: 1, count: true, m: s => cnt(s, FENRIR) },
-  ...[[10, 100], [20, 200], [30, 400]].map(([w, coins]) => ({ id: 'endless_' + w, name: `Reach wave ${w} in the Endless Hunt`, coins, kind: 'story', t: w,
-    m: s => Math.floor(n0(obj(s.endless).best)) })),
-  { id: 'armor_set', name: 'Forge a full armor set', coins: 75, kind: 'mastery', t: 4, m: s => {
-    const per = {}; for (const p of arr(s.pieces)) { const set = String(p).split(':')[0]; if (set !== 'traveler') per[set] = (per[set] || 0) + 1; }
-    return Math.min(4, Math.max(0, ...Object.values(per)));
-  } },
-  { id: 'refine_top', name: 'Refine a weapon to the top', coins: 100, kind: 'mastery', t: 5, m: s => {
-    const weapons = new Set(arr(s.weapons)); let best = 0;
-    for (const [k, v] of Object.entries(obj(s.refine))) if (weapons.has(k)) best = Math.max(best, Math.floor(n0(v)));
-    return Math.min(5, best);
-  } },
-  ...[0, 1, 2].map(r => ({ id: 'all_' + r, name: `Clear every ${RANK_NAME[r]} hunt`, coins: [150, 250, 400][r], kind: 'mastery', t: OH_HUNTS.length,
-    m: s => OH_HUNTS.filter(id => won(s, RANK_PRE[r] + id)).length })),
+  // a run of the Endless Hunt since the bank first saw the game (each run adds to its clear count, and leaves its wave in last)
+  ...[[10, 100], [20, 200], [30, 400]].map(([w, coins]) => ({ id: 'endless_' + w, name: `Reach wave ${w} in the Endless Hunt`, coins, kind: 'story', t: w, v2: true,
+    m: s => Math.floor(n0(obj(s.endless).best)),
+    base: s => [cnt(s, ENDLESS), Math.floor(n0(obj(s.endless).best))],
+    prog: (s, b) => { const [runs, best] = Array.isArray(b) ? b : [0, 0], e = obj(s.endless); if (cnt(s, ENDLESS) <= runs) return 0;
+      return Math.max(Math.floor(n0(e.last)), Math.floor(n0(e.best)) > best ? Math.floor(n0(e.best)) : 0); } })),
+  // another full set (pieces of a set not yet whole show as progress)
+  { id: 'armor_set', name: 'Forge a full armor set', coins: 75, kind: 'mastery', t: 4, v2: true,
+    m: s => Math.min(4, Math.max(0, ...Object.values(fullSets(s)))),
+    base: s => Object.values(fullSets(s)).filter(n => n >= 4).length,
+    prog: (s, b) => { const v = Object.values(fullSets(s)); return v.filter(n => n >= 4).length > n0(b) ? 4 : Math.min(3, Math.max(0, ...v.filter(n => n < 4))); } },
+  // another weapon refined to the top
+  { id: 'refine_top', name: 'Refine a weapon to the top', coins: 100, kind: 'mastery', t: 5, v2: true,
+    m: s => Math.min(5, Math.max(0, ...tops(s))),
+    base: s => tops(s).filter(v => v >= 5).length,
+    prog: (s, b) => { const v = tops(s); return v.filter(x => x >= 5).length > n0(b) ? 5 : Math.min(4, Math.max(0, ...v.filter(x => x < 5))); } },
+  // every hunt of a rank cleared once more than the fewest any of them had been
+  ...[0, 1, 2].map(r => ({ id: 'all_' + r, name: `Clear every ${RANK_NAME[r]} hunt`, coins: [150, 250, 400][r], kind: 'mastery', t: OH_HUNTS.length, v2: true,
+    m: s => OH_HUNTS.filter(id => won(s, RANK_PRE[r] + id)).length,
+    base: s => Math.min(...OH_HUNTS.map(id => cnt(s, RANK_PRE[r] + id))),
+    prog: (s, b) => OH_HUNTS.filter(id => cnt(s, RANK_PRE[r] + id) > n0(b)).length })),
 ];
 
 // Daily bounties: three a day from this pool, picked for each player. ok(prog): whether it suits how far they've got.
@@ -170,7 +186,7 @@ const BC_ACH = [
   { id: 'public', name: 'Take a company public', coins: 200, kind: 'mastery', t: 1, co: 'pub', m: s => n0(s.pub) ? 1 : 0 },
   { id: 'stock', name: 'Buy into a stock', coins: 25, kind: 'mastery', t: 1, co: 'stock', m: s => n0(s.stock) ? 1 : 0 },
   { id: 'property', name: 'Buy your first property', coins: 50, kind: 'mastery', t: 1, co: 'prop', m: s => n0(s.prop) ? 1 : 0 },
-  { id: 'company2', name: 'Start a second company', coins: 100, kind: 'mastery', t: 2, m: s => Math.min(2, Math.floor(n0(s.cos))) },
+  { id: 'company2', name: 'Start another company', coins: 100, kind: 'mastery', t: 1, count: true, v2: true, m: s => Math.max(0, Math.floor(n0(s.cos)) - 1) },
   ...BC_LANDMARKS.map(([id, name]) => ({ id: 'lm_' + id, name: `Finish the ${name}`, coins: 200, kind: 'mastery', t: 1, m: s => arr(s.lm).includes(id) ? 1 : 0 })),
   { id: 'top10', name: 'Make the players’ top 10', coins: 300, kind: 'mastery', t: 1, m: s => n0(s.top10) ? 1 : 0 },
 ];
@@ -320,16 +336,22 @@ export async function cardsOnSave(env, user, game, save, prev, now = Date.now())
     const w = await ensureWallet(env, user, now), allProg = parse(w.prog, {}), old = obj(allProg[game]), fresh = G.prog(save);
     // progress only goes up: the best each achievement has reached in any save, plus what bounties need to know
     p = { ...old, ...fresh };
+    // achievements whose measure changed (v2) start over, once
+    if (old._v !== ACH_V) { for (const a of G.ach) if (a.v2) delete p[a.id]; p._v = ACH_V; }
     // where this game (save or company) stood when the bank first saw it, if it was started before RESET_AT (see there)
-    const base = { ...obj(old._base) }, run = runOf(game, save);
-    if (!(run in base)) base[run] = runStart(game, save) >= RESET_AT ? {} : Object.fromEntries(G.ach.map(a => [a.id, n0(a.m(save))]));
+    const base = { ...obj(old._base) }, run = runOf(game, save), newer = runStart(game, save) >= RESET_AT, baseOf = a => a.base ? a.base(save) : n0(a.m(save));
+    if (!(run in base)) base[run] = newer ? { _v: ACH_V } : { ...Object.fromEntries(G.ach.map(a => [a.id, baseOf(a)])), _v: ACH_V };
+    else if (obj(base[run])._v !== ACH_V) {                          // seen before the measures changed: those are measured from now
+      const b = { ...obj(base[run]), _v: ACH_V }; if (!newer) for (const a of G.ach) if (a.v2) b[a.id] = baseOf(a); base[run] = b;
+    }
     const runs = Object.keys(base); if (runs.length > 12) delete base[runs[0]];
     p._base = base;
     const perCo = G.perCo && Array.isArray(save.cl);                 // (a Brick & Coin server from before cl: as one company)
     for (const a of G.ach) {
       if (perCo && a.co) continue;
-      const mv = n0(a.m(save)), b0 = n0(base[run] && base[run][a.id]), got = a.count ? mv - b0 : b0 >= a.t ? 0 : mv;
-      p[a.id] = Math.max(n0(old[a.id]), Math.min(a.t, Math.max(0, got)));
+      const b = base[run] && base[run][a.id], mv = n0(a.m(save)), b0 = n0(b);
+      const got = a.prog ? a.prog(save, newer ? undefined : b) : a.count ? mv - b0 : b0 >= a.t ? 0 : mv;
+      p[a.id] = Math.max(n0(p[a.id]), Math.min(a.t, Math.max(0, got)));
     }
     if (perCo) G.perCo(save, old, p);
     for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number') p[k] = Math.max(n0(old[k]), n0(fresh[k]));
@@ -469,7 +491,10 @@ async function me(env, user, game, now) {
     game, coins: w.coins, gems: w.gems, packs: w.packs, welcome, caught, power, trades: tr ? tr.n : 0, grand: gt ? gt.n : 0,
     own: ownOut(new Map([...withGilded(own, gl)].filter(([, r]) => r.n > 0))), gilt: Object.fromEntries((gilt || []).map(r => [r.card, r.n])),
     pity: Object.fromEntries((pity || []).map(r => [r.card_set, PITY - 1 - r.since])),
-    ach: G.ach.map(a => ({ id: a.id, name: a.name, coins: a.coins, kind: a.kind, t: a.t, p: Math.min(a.t, n0(prog[a.id])), done: done.has(a.id) })),
+    // before: a milestone a game had reached before the reset (it pays again in a new game)
+    ach: G.ach.map(a => { const p = Math.min(a.t, n0(prog[a.id])), d = done.has(a.id);
+      const before = !d && p < a.t && !a.count && !a.prog && !a.co && Object.values(obj(prog._base)).some(b => n0(obj(b)[a.id]) >= a.t);
+      return { id: a.id, name: a.name, coins: a.coins, kind: a.kind, t: a.t, p, done: d, ...(before ? { before: true } : {}) }; }),
     daily: { reset: nextDay(now) - now, reroll: !!b.daily && !b.daily.rerolled, list: bounties(b.daily, G.bounty, BOUNTY_COINS, i => `d:${b.day}:${i}`) },
     weekly: { reset: nextWeek(now) - now, list: bounties(b.weekly, G.weekly, WEEKLY_COINS, () => 'w:' + b.week) },
   };

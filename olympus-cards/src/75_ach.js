@@ -9,7 +9,8 @@ function fmtIn(ms) {
 }
 function achRow(a, swap) {
   const pct = Math.min(100, a.p / a.t * 100), num = a.pct ? `${Math.round(pct)}%` : a.t > 1 ? `${Math.min(a.p, a.t)}/${a.t}` : '';
-  return `<div class="arow${a.done ? ' done' : ''}${swap ? ' has-swap' : ''}"><span class="an">${esc(a.text || a.name)}</span>`
+  // before: done in this game before the reset (12 Dec 2026), so it pays again only in a new game
+  return `<div class="arow${a.done ? ' done' : ''}${a.before ? ' before' : ''}${swap ? ' has-swap' : ''}"><span class="an">${esc(a.text || a.name)}${a.before ? '<small>Done before 12 Dec · pays again in a new game</small>' : ''}</span>`
     + (a.t > 1 ? `<span class="ab" aria-hidden="true"><i style="width:${a.done ? 100 : pct}%"></i></span>` : '<span></span>') + `<span class="ap">${num}</span>`
     + `<span class="ac">+${a.coins.toLocaleString('en-US')}${coinSvg()}</span>`
     + (swap ? `<button class="btn swap" type="button" data-swap="${a.i}">Swap</button>` : `<span class="ad" aria-label="${a.done ? 'Done' : 'Not done yet'}">${a.done ? '✓' : ''}</span>`) + '</div>';
@@ -36,7 +37,7 @@ function achRender() {
   box.innerHTML = sw + `<div class="ach-head"><div><h2>${esc(GAME_INFO[game].name)}</h2><p><b>${done}</b> of ${ach.length} achievements · ${left.toLocaleString('en-US')} coins still to earn${away ? ' there' : ''}</p></div>`
     + (away ? `<a class="btn main" href="${GAME_INFO[game].url}" target="_blank" rel="noopener">Play ${esc(GAME_INFO[game].name)}</a>` : '') + '</div>'
     + (away ? `<p class="away">${left.toLocaleString('en-US')} coins are waiting for you in ${esc(GAME_INFO[game].name)}, with the same account. Its coins land here too.</p>` : '')
-    + `<p class="away">Achievements pay for what you do from now on. Anything you did before Trading Cards has to be done again: beat the god again, deliver the orders again.</p>`
+    + `<p class="away">Achievements pay for what you do from 12 December on${game === 'oh' ? ', on any rank. Beat the god again, forge another armor set, refine another weapon to the top, clear every hunt once more, or reach the wave in a new Endless run. Reaching a rank pays again in a new game.' : '. Each company counts on its own: reach a level or build your first factory with another company, found another company, deliver more orders. A landmark pays again in a new game.'}</p>`
     + sec('Today’s bounties', `New ones in <span data-reset="${Date.now() + (daily.reset || 0)}">${fmtIn(daily.reset || 0)}</span>${daily.reroll && !away ? ' · you can swap one today' : ''}`,
       daily.list.map(b => achRow(b, !away && daily.reroll && !b.done && b.p < b.t)).join(''))
     + sec('This week', `Resets in <span data-reset="${Date.now() + (weekly.reset || 0)}">${fmtIn(weekly.reset || 0)}</span>`, weekly.list.map(b => achRow(b)).join(''))
