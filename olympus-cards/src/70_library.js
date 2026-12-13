@@ -38,7 +38,8 @@ function oddsRender() {
     const p = rarOdds(r), m = RAR[r], col = r === 'D' ? m.glow : m.base;
     return `<div><span style="color:${m.rank ? col : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${r === 'D' ? 'linear-gradient(90deg,#9ab0ff,#d09aff,#ff9ae0)' : col}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
   }).join('') + `<div><span>Foil</span><s style="width:${foilOdds() * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / foilOdds())}</em></div>`
-    + `<div><span style="color:#ffe08a">Gilded</span><s style="width:3%;background:linear-gradient(90deg,#c9a032,#fff2b8,#e6b844)"></s><em>1 in ${Math.round(1 / gildOdds())}</em></div>`;
+    + `<div><span style="color:#ffe08a">Gilded</span><s style="width:3%;background:linear-gradient(90deg,#c9a032,#fff2b8,#e6b844)"></s><em>1 in ${Math.round(1 / gildOdds())}</em></div>`
+    + `<p class="grand-odds"><b>Grand pack</b> (${GRAND.gems} gems, ${GRAND.slots.length} cards): an Epic or better in every one · Mythic 1 in ${(1 / rarOdds('M', GRAND.slots)).toFixed(1)} · Divine 1 in ${Math.round(1 / rarOdds('D', GRAND.slots))} · a foil 1 card in ${Math.round(1 / GRAND.foil)} · gilded 1 card in ${Math.round(1 / GRAND.gild)}</p>`;
 }
 
 /* ---- one card, up close ---- */

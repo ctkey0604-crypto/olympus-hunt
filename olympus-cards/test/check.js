@@ -9,7 +9,7 @@
 // points at Achievements; a forced Mythic (#mythic) gets its full reveal; a Chromebook and a phone held upright and
 // sideways work; an old v0.2 library still loads; the shop sells spares, buys power-ups (asking twice) and forges, and a
 // trade with the pretend player goes through, on a laptop and a phone; no errors in the console. Exits 1 on any failure.
-const { chromium } = require('playwright');
+const { chromium, devices } = require('playwright');
 const path = require('path'), fs = require('fs');
 
 const PAGE = 'file://' + path.resolve(__dirname, '..', 'public', 'index.html');
@@ -176,6 +176,28 @@ async function tapThrough(page, shots, prefix) {
   ok(await gemsNow() - gg0 === await page.evaluate(id => window.__cards.SELL[window.__cards.CARD[id].r] * window.__cards.GILD_SELL, gl.id), `and pays ${await gemsNow() - gg0} gems, ten times a plain one`);
   await page.context().close();
 
+  console.log('Grand packs (13 Dec 2026): eight cards for gems');
+  for (const [label, opts] of [['laptop', { viewport: { width: 1280, height: 800 } }], ['phone', { ...devices['iPhone 13'] }]]) {
+    page = await open(browser, opts);
+    const g0 = await page.evaluate(() => window.__cards.G.gems);
+    await page.click('#bKind'); await wait(900);
+    ok(await page.evaluate(() => window.__cards.G.kind === 'grand' && /grand pack/i.test(document.getElementById('bOpen').textContent)), `${label}: the switch under the button makes it a grand pack`);
+    if (label === 'laptop') await page.screenshot({ path: path.join(OUT, 'grand1-pack.png') });
+    else await page.screenshot({ path: path.join(OUT, 'grand1-pack-phone.png') });
+    await page.evaluate(() => window.__cards.autoTear(.55));
+    await page.waitForFunction(() => window.__cards.G.mode === 'reveal', null, { timeout: 8000 }); await wait(700);
+    for (let i = 0; i < 14 && await page.evaluate(() => window.__cards.G.mode !== 'summary'); i++) {
+      await page.waitForFunction(() => !window.__cards.G.busy, null, { timeout: 8000 }); await page.evaluate(() => window.__cards.advance()); await wait(450);
+    }
+    await page.waitForFunction(() => window.__cards.G.mode === 'summary', null, { timeout: 9000 }); await wait(1000);
+    const r = await page.evaluate(() => { const A = window.__cards, rs = A.G.cards.map(k => k.el.getBoundingClientRect());
+      return { n: A.G.cards.length, last: A.CARD[A.G.pull[A.G.pull.length - 1].id].r, gems: A.G.gems, inside: rs.every(b => b.left >= -2 && b.right <= innerWidth + 2 && b.top >= 0 && b.bottom <= innerHeight) }; });
+    ok(r.n === 8 && ['E', 'M', 'D'].includes(r.last) && r.gems === g0 - 500, `${label}: eight cards, the last Epic or better (${r.last}), for 500 gems`);
+    ok(r.inside, `${label}: all eight fit on the screen after the pack`);
+    await page.screenshot({ path: path.join(OUT, `grand2-summary-${label}.png`) });
+    await page.context().close();
+  }
+
   console.log('Chromebook: a click opens the pack, and the close-up never shows a card back');
   page = await open(browser, { viewport: { width: 1366, height: 768 }, userAgent: 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36' });
   ok(await page.evaluate(() => getComputedStyle(document.getElementById('bOpen')).opacity === '1'), 'an Open pack button shows under the pack');
@@ -248,7 +270,8 @@ async function tapThrough(page, shots, prefix) {
     await pg.click('.tile[data-sell]'); await pg.click('.tile[data-sell]'); await wait(1300);
     ok(await gems() > g1, `${label}: selling one spare pays gems (+${await gems() - g1})`);
     await pg.click('[data-sellall]'); await pg.click('[data-sellall]'); await wait(1600);
-    ok(await pg.evaluate(() => !document.querySelector('.tile[data-sell]:not([data-last])') && Object.values(window.__cards.G.own).every(o => o.n === 1 || (o.f > 0 && o.n === o.f && o.n === 1))), `${label}: Sell all sells every spare and keeps one of each card`);
+    const leftOver = await pg.evaluate(() => [...document.querySelectorAll('.tile[data-sell]:not([data-last]):not([data-gild])')].map(t => t.dataset.sell).concat(Object.entries(window.__cards.G.own).filter(([, o]) => o.n - (o.g || []).length > 1).map(([id]) => id)));
+    ok(!leftOver.length, `${label}: Sell all sells every spare (gilded ones stay, to sell one at a time) and keeps one of each card` + (leftOver.length ? ': left ' + leftOver.join(', ') : ''));
     // 13 Dec 2026: a card you have one of can be sold too, after asking (it leaves the Library)
     const last = await pg.evaluate(() => { const t = document.querySelector('.tile[data-last]'); return t && t.dataset.sell; }), g2 = await gems(), have = await pg.evaluate(() => Object.keys(window.__cards.G.own).length);
     await pg.click('.tile[data-last]'); await wait(200);

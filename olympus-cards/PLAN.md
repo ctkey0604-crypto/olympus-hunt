@@ -102,6 +102,7 @@ The list as it was:
   bounties.
 
 ### Gems, and why players keep collecting
+- **Grand packs:** 8 cards for 500 gems (2 a day), the gems' big buy. See NOTES.md for the odds and the gamble.
 - **Spares sell freely; a last copy only when you ask for it.** "Sell all spares" and the spare tiles never touch the copy
   the Library keeps. Since 13 Dec 2026 (Connor: "make sure you can sell your cards") a card you have one of can be sold
   too, from its own tile with a warning ("It leaves your Library"); the forge can make it again. Trades stay spares only.

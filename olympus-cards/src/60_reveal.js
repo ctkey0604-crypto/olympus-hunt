@@ -61,7 +61,8 @@ function spill() {
     PK.el.style.zIndex = '5';
     G.cards.forEach((k, i) => {
       k.el.style.zIndex = String(10 + (G.cards.length - i));
-      setTimeout(() => k.body.to({ x: L.showX + (i - 2) * 1.5, y: L.showY + (i - 2) * -1.5, s: .94, r: (Math.random() - .5) * 4 }, 'base'), i * 35);
+      const c = (G.cards.length - 1) / 2;
+      setTimeout(() => k.body.to({ x: L.showX + (i - c) * 1.5, y: L.showY + (i - c) * -1.5, s: .94, r: (Math.random() - .5) * 4 }, 'base'), i * 35);
     });
     G.idx = 0; G.shown = null; G.trayN = 0; G.busy = false;
     G.setMode('reveal');

@@ -395,7 +395,25 @@ function cardMissing(id) {
 }
 
 /* ---- the pack: terracotta foil, a red-figure Zeus in a gold medallion, crimped ends ---- */
-function packImage(set = G.set) { return gameOf(set) === 'bc' ? packImageBC() : packImageOH(); }
+function packImage(set = G.set, kind = G.kind) {
+  const base = gameOf(set) === 'bc' ? packImageBC() : packImageOH();
+  return kind === 'grand' ? grandImage(gameOf(set), base) : base;
+}
+// A grand pack (13 Dec 2026): the same pack in gold, with gold rails down its sides and a gold plate: GRAND · 8 cards
+const GRAND_IMG = {};
+function grandImage(game, base) {
+  if (GRAND_IMG[game]) return GRAND_IMG[game];
+  const [cv, x] = pen(PW, PH), med = game === 'bc' ? [PW / 2, 84, 32] : [PW / 2, 89, 34];
+  x.drawImage(base, 0, 0, PW, PH);
+  x.save(); x.beginPath(); x.rect(1, 1, PW - 2, PH - 2); x.arc(med[0], med[1], med[2], 0, Math.PI * 2); x.clip('evenodd');
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#ffd46366'; x.fillRect(0, 0, PW, PH); x.restore();   // the foil turns gold
+  for (let j = 9; j < PH - 9; j++) for (const i of [1, PW - 4]) { box(x, i, j, 3, 1, j % 6 < 3 ? '#fff2b8' : '#e6b844'); box(x, i + (i > 2 ? 0 : 2), j, 1, 1, '#8f6c1c'); }
+  const cx = PW / 2;
+  box(x, cx - 31, PH - 23, 62, 12, INK); box(x, cx - 30, PH - 22, 60, 10, '#e6b844'); box(x, cx - 30, PH - 22, 60, 1, '#fff2b8'); box(x, cx - 30, PH - 13, 60, 1, '#8f6c1c');
+  text(x, 'GRAND · 8 cards', cx, PH - 14.5, `500 7px ${FU}`, '#2a1e08', null, 'center');
+  for (const [i, j, r] of [[9, 62, 2], [PW - 10, 112, 2], [14, 120, 1], [PW - 15, 58, 1]]) sparkle(x, i, j, r, '#fff2b8');
+  return (GRAND_IMG[game] = cv);
+}
 let PACK_IMG = null;
 function packImageOH() {
   if (PACK_IMG) return PACK_IMG;

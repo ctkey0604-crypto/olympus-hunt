@@ -4,7 +4,7 @@
      shows what it's told. The player's sign-in is the game's (same site, same browser).
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
-const VERSION = '0.6';                  // 0.6: Divine cards and gilded copies (12 Dec 2026)
+const VERSION = '0.7';                  // 0.6: Divine cards and gilded copies (12 Dec 2026); 0.7: grand packs (13 Dec)
 const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
 const SET = CFG.sets[0];                 // the pack first on show (this game's own)
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
@@ -16,7 +16,7 @@ const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null, serial: {} }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null, serial: {}, grands: [] }; }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -35,7 +35,8 @@ function storeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s));
 
 /* ---- the bank ----
    load() -> { coins, gems, own: {id: {n, f}}, ach, daily, weekly, guest, welcome, caught, power, trades }
-   open(set) -> { pull: [{id, foil, isNew}], coins }      reroll(i) -> the same as load()
+   open(set, kind) -> { pull: [{id, foil, gild, isNew}], coins, gems, grand }  (kind 'grand': a grand pack for gems; grand:
+   grand packs opened today)      reroll(i) -> the same as load()
    sell(cards) -> { sold, got, gems, own }   forge(id) -> { id, gems }   buy(item) -> { grant, gems, power }
    trades() -> { ready, why, incoming, outgoing, past, ... }   spares(name) -> { name, ready, spares }
    offer(to, give, get), accept(id), decline(id), cancel(id) -> trades() (accept also { own, got, gave })
@@ -58,10 +59,11 @@ function localPower(s, now = Date.now()) {
   }
   return { used, waiting: {} };
 }
+function localGrands(s, now = Date.now()) { return (s.grands || []).filter(t => t >= now - now % DAY_MS).length; }
 const LocalBank = {
   async load() {
     const s = G.save;
-    return { local: true, coins: s.coins, gems: s.gems, own: s.own, gilt: Object.assign({}, s.serial), ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
+    return { local: true, coins: s.coins, gems: s.gems, own: s.own, gilt: Object.assign({}, s.serial), ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0, grand: localGrands(s) };
   },
   async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library); gilded ones by number
     const s = G.save, own = s.own, gl = cards.filter(x => x.gild > 0), rest = cards.filter(x => !(x.gild > 0)); let got = 0, sold = 0;
@@ -122,12 +124,14 @@ const LocalBank = {
   async accept() { throw fail('That offer isn’t open any more.', 409); },
   async decline() { throw fail('That offer isn’t open any more.', 409); },
   async cancel(id) { const t = G.save.trades.find(x => x.id === id && x.status === 'open'); if (!t) throw fail('That offer isn’t open any more.', 409); t.status = 'cancelled'; storeSave(G.save); return this.trades(); },
-  async open(set) {
-    const s = G.save;
-    if (s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
+  async open(set, kind) {
+    const s = G.save, grand = kind === 'grand';
+    if (grand && localGrands(s) >= GRAND.perDay) throw fail(`That’s ${GRAND.perDay} grand packs today, the most there can be. More tomorrow.`, 429);
+    if (grand && s.gems < GRAND.gems) throw fail(`A grand pack is ${GRAND.gems} gems. You have ${s.gems}.`, 402);
+    if (!grand && s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
     // add #divine, #mythic or #epic to the address to see the big reveals, or #gilded for a gilded card third
     const force = { '#divine': 'D', '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
-    const pull = rollPack(set, Math.random, force), t = Date.now(), seen = new Set(), gilt = {};
+    const pull = grand ? rollPack(set, Math.random, force, GRAND.slots, GRAND) : rollPack(set, Math.random, force), t = Date.now(), seen = new Set(), gilt = {};
     if (location.hash === '#gilded') Object.assign(pull[2], { gild: true, foil: false });
     for (const p of pull) {
       p.isNew = !s.own[p.id] && !seen.has(p.id); seen.add(p.id);
@@ -138,8 +142,9 @@ const LocalBank = {
       const rank = id => (CARD[id] ? RAR[CARD[id].r].rank : -1);
       if (rank(p.id) > rank(s.best)) s.best = p.id;
     }
-    s.coins -= PACK_PRICE; s.packs++; storeSave(s);
-    return { pull, coins: s.coins, gilt };
+    if (grand) { s.gems -= GRAND.gems; (s.grands = (s.grands || []).slice(-20)).push(t); } else s.coins -= PACK_PRICE;
+    s.packs++; storeSave(s);
+    return { pull, coins: s.coins, gems: s.gems, grand: localGrands(s), gilt };
   },
   async reroll() { return this.load(); },
 };
@@ -168,7 +173,7 @@ const ServerBank = {
     try { return this.shape(await this.call('GET', `/me?game=${game}`)); }
     catch (e) { if (e.status === 401) return this.guest(); throw e; }
   },
-  async open(set) { return this.call('POST', `/open?game=${CFG.game}`, { set }); },
+  async open(set, kind) { return this.call('POST', `/open?game=${CFG.game}`, kind === 'grand' ? { set, kind } : { set }); },
   async reroll(i) { return this.shape(await this.call('POST', `/reroll?game=${CFG.game}`, { i })); },
   async sell(cards) { return this.call('POST', `/sell?game=${CFG.game}`, { cards }); },
   async forge(id) { return this.call('POST', `/forge?game=${CFG.game}`, { id }); },

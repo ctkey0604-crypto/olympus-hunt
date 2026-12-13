@@ -7,8 +7,8 @@
 //      in each game from bounties), so prices can be kept at "a small one is about a day, a weekly one about 4-5 days".
 const fs = require('fs'), path = require('path');
 const src = fs.readFileSync(path.join(__dirname, '..', 'shared', 'cards_data.js'), 'utf8');
-const D = new Function(src + '; return { SETS, SLOTS, FOIL, GILD, PITY, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, rarOdds, gildOdds };')();
-const { SETS, SLOTS, FOIL, GILD, PITY, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, rarOdds, gildOdds } = D;
+const D = new Function(src + '; return { SETS, SLOTS, FOIL, GILD, GRAND, PITY, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, rarOdds, gildOdds, pickRar };')();
+const { SETS, SLOTS, FOIL, GILD, GRAND, PITY, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, rarOdds, gildOdds, pickRar } = D;
 // what one copy sells for: gilded, foil or plain (one draw, as rollPack does)
 const value = r => { const x = Math.random(); return SELL[r] * (x < GILD ? GILD_SELL : x < GILD + FOIL ? FOIL_SELL : 1); };
 const DAY_PACKS = 1.2;                     // 3 daily bounties x 30 coins + the weekly 200 / 7, a pack being 100 coins
@@ -63,3 +63,12 @@ for (const [game, list] of Object.entries(POWERUPS)) for (const p of list)
   console.log(`  ${game}  ${p.name.padEnd(18)} ${String(p.gems).padStart(4)} gems  ${(p.gems / perDay).toFixed(1).padStart(4)} days of play  (${p.limit} a ${p.per})`);
 console.log(`\nThe rare ones: a Divine in about 1 pack in ${Math.round(1 / rarOdds('D'))} (each one 1 in ${Math.round(2 / rarOdds('D'))}), a gilded card 1 in ${Math.round(1 / gildOdds())} packs (1 card in ${Math.round(1 / GILD)}), a gilded Divine 1 in ${Math.round(1 / (rarOdds('D') * GILD)).toLocaleString('en-US')} packs`);
 console.log(`  Forging: ${Object.entries(FORGE).map(([r, g]) => `${r} ${g} (${(g / perDay).toFixed(1)} days)`).join(' · ')}`);
+
+// 5. a grand pack, as a gamble: what selling all of one brings back, against its price
+{
+  const N = 200000, v = []; let sum = 0;
+  for (let i = 0; i < N; i++) { let g = 0; for (const s of GRAND.slots) { const r = pickRar(s, Math.random), x = Math.random(); g += SELL[r] * (x < GRAND.gild ? GILD_SELL : x < GRAND.gild + GRAND.foil ? FOIL_SELL : 1); } sum += g; v.push(g); }
+  v.sort((a, b) => a - b); const at = k => { const n = v.filter(g => g >= k).length; return n ? `1 in ${Math.round(N / n).toLocaleString('en-US')}` : 'never'; };
+  console.log(`\nA grand pack (${GRAND.gems} gems, ${GRAND.slots.length} cards), selling every card: ${Math.round(sum / N)} gems back on average (${Math.round(sum / N / GRAND.gems * 100)}%), median ${v[N >> 1]}`);
+  console.log(`  pays for itself ${at(GRAND.gems)} · doubles ${at(GRAND.gems * 2)} · triples ${at(GRAND.gems * 3)} · ten times ${at(GRAND.gems * 10)}`);
+}

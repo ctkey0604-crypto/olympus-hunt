@@ -30,6 +30,13 @@ things are now.
     (`gildFrame`), a gold tell and a shower of gold when it turns (`SFX.gild`). Sells for 10 times. A gilded copy is
     extra: it's a spare while a plain or foil copy of the card stays; if it's the only copy, it stays (unless sold as a
     last copy, on purpose). Never in Sell all.
+- **Grand packs (13 Dec 2026, Connor: "bigger expensive gem packs", "a chance it can pay back, but not much", "risk to
+  reward"):** eight cards for 500 gems, two a day, picked with the switch under the open button (beside it on a short
+  screen). The last card is always Epic or better; a Divine comes in about 1 in 20; a foil is 1 card in 4 and a gilded
+  one 1 card in 100. As a gamble it loses on the whole (selling all of one brings back about 40% of its price), but
+  about 1 in 15 pays for itself, 1 in 60 doubles it, 1 in 2,000 brings back ten times (`node tools/pack_sim.js`, section 5).
+  `GRAND` in `shared/cards_data.js`; the server takes the gems and writes its ledger row in one batch, which also counts
+  the day's grand packs (`openPack` in `src/cards.js`). Coins still buy only the normal pack.
 - **The build-up before a card turns gives little away (13 Dec 2026, Connor: "don't spoil the rarity too much"):** only the
   last card of a pack builds up, every pack, in the same warm light whatever it is; its size (1-3) is rolled, leaning on
   the card's rarity (`TELL_LV`, `TELL_ODDS` in `src/60_reveal.js`), and the light from the torn pack follows that roll,

@@ -34,6 +34,24 @@ const FOIL = .05;                       // any card, any slot
 // every gilded copy of a card in the order they're pulled (Gilded Zeus No. 3), and the number goes with it in a trade.
 const GILD = .001;
 const PACK_PRICE = 100;                 // coins, for every series
+// A grand pack (13 Dec 2026, Connor: "bigger expensive gem packs", "a chance it can pay back, but not much", "risk to reward"):
+// eight cards for gems only, the last always Epic or better, a Divine in about 1 in 20, and more shine: a foil 1 card in 4,
+// a gilded one 1 card in 100. Selling all of one brings back about 40% of its price on average (tools/pack_sim.js), so it's a
+// gamble that loses on the whole: about 1 in 15 pays for itself, 1 in 60 doubles it, 1 in 2,500 brings back ten times.
+// Up to perDay a day (midnight UTC).
+const GRAND = {
+  gems: 500, perDay: 2, foil: .25, gild: .01,
+  slots: [
+    { C: 1 },
+    { C: 1 },
+    { C: .6, U: .4 },
+    { U: 1 },
+    { U: .5, R: .5 },
+    { R: 1 },
+    { R: .55, E: .35, M: .09, D: .01 },
+    { E: .7, M: .26, D: .04 },
+  ],
+};
 const PITY = 40;                        // a player who opens PITY - 1 packs of a set without a Mythic gets one in the next
 
 /* ---- gems (PLAN.md section 4): spare cards sell for gems; gems forge missing cards and buy power-ups ----
@@ -242,7 +260,7 @@ function cardOdds(c) {
   for (const s of SLOTS) miss *= 1 - (s[c.r] || 0) / BY_RAR[c.set][c.r].length;
   return 1 - miss;
 }
-function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
+function rarOdds(r, slots = SLOTS) { let miss = 1; for (const s of slots) miss *= 1 - (s[r] || 0); return 1 - miss; }
 function foilOdds() { return 1 - (1 - FOIL) ** SLOTS.length; }
 function gildOdds() { return 1 - (1 - GILD) ** SLOTS.length; }
 // What of a card a player may sell or trade: every copy but one, and the one kept is a foil if they have a foil.
@@ -268,18 +286,19 @@ function pickRar(slot, rnd) {
 }
 // One pack of a set. rnd: a function giving 0..1 (the server passes one built on crypto.getRandomValues).
 // force: 'M' or 'E' makes the last card that rarity (bad-luck protection, and #mythic in the standalone page).
-function rollPack(set, rnd, force) {
+// slots: SLOTS for a pack, GRAND.slots for a grand pack; shine: the foil and gilded odds (a grand pack's are GRAND's).
+function rollPack(set, rnd, force, slots = SLOTS, shine = { foil: FOIL, gild: GILD }) {
   const out = [], seen = new Set(), pools = BY_RAR[set];
-  SLOTS.forEach((s, i) => {
-    const r = i === SLOTS.length - 1 && force ? force : pickRar(s, rnd);
+  slots.forEach((s, i) => {
+    const r = i === slots.length - 1 && force ? force : pickRar(s, rnd);
     let c, tries = 0;
     do { const pool = pools[r]; c = pool[Math.floor(rnd() * pool.length)]; } while (seen.has(c.id) && ++tries < 20);
     seen.add(c.id);
-    const x = rnd(), gild = x < GILD;                 // one draw for the finish: gilded, foil or plain
-    out.push({ id: c.id, foil: !gild && x < GILD + FOIL, gild });
+    const x = rnd(), gild = x < shine.gild;           // one draw for the finish: gilded, foil or plain
+    out.push({ id: c.id, foil: !gild && x < shine.gild + shine.foil, gild });
   });
   // commons in a random order, then by rarity, so the best card is always the last one turned over
-  return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
+  return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < slots.length - 2 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
 }
 
-export { RAR, RARS, SLOTS, FOIL, GILD, PACK_PRICE, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, gildOdds, oneIn, pickRar, rollPack, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, cardValue, tradeValue, tradeFair };
+export { RAR, RARS, SLOTS, FOIL, GILD, PACK_PRICE, GRAND, PITY, SETS, SET_IDS, CARD, BY_RAR, cardOdds, rarOdds, foilOdds, gildOdds, oneIn, pickRar, rollPack, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, cardValue, tradeValue, tradeFair };

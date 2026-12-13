@@ -5,7 +5,7 @@
    many coins there are now (postMessage).
    ========================================================================== */
 const G = {
-  mode: 'boot', save: loadSave(), own: {}, gilt: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  mode: 'boot', save: loadSave(), own: {}, gilt: {}, kind: 'pack', grand: 0, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
   set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
@@ -23,17 +23,21 @@ function layout() {
   const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
   const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
   const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
-  const ph = Math.max(150, Math.min((H - topH - setsH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
-  const packCy = topH + setsH + (H - topH - setsH - 104) / 2;
+  const kindH = H < 520 ? 0 : 46;                                     // the grand pack switch under the open button (beside it when short)
+  const ph = Math.max(150, Math.min((H - topH - setsH - 120 - kindH) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + setsH + (H - topH - setsH - 104 - kindH) / 2;
   Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
     capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
-  const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
-  L.tray = [0, 1, 2, 3, 4].map(j => ({ x: (j - 2) * step, y: ty }));
-  // after a pack: the five in a gentle fan, the words under them, then the buttons
-  const room = H - topH - setsH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
-  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + setsH + Math.max(8, (room - sh - 150) / 2);
+  // n: the cards in this pack (five, or eight in a grand pack); c: the middle one
+  const n = G.pull ? G.pull.length : (G.kind === 'grand' ? GRAND.slots : SLOTS).length, c = (n - 1) / 2;
+  const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / n), ty = H - band / 2 - safeB / 2 - H / 2;
+  L.n = n; L.tray = [...Array(n)].map((_, j) => ({ x: (j - c) * step, y: ty }));
+  // after a pack: the cards in a gentle fan, the words under them, then the buttons
+  // (the fan's width: n cards overlapping by .14, plus room for the tilted ends)
+  const room = H - topH - setsH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 40) / (.86 * (n - 1) + 1.12)) / cw, (room - 150) / (cw * 1.4), .72));
+  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / (n - 1)), top0 = topH + setsH + Math.max(8, (room - sh - 150) / 2);
   L.ss = ss;
-  L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
+  L.spread = [...Array(n)].map((_, i) => ({ x: (i - c) * gap, y: top0 + sh / 2 + (i - c) ** 2 * sw * .14 / (c * c) - H / 2, r: (i - c) * 7 / c }));
   L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
   const br = $('bLibrary').getBoundingClientRect();
   L.libraryPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
@@ -47,7 +51,7 @@ function relayout() {
   layout(); drawRoom($('bg'), L.W, L.H); fxResize();
   if (G.mode === 'pack' || G.mode === 'tearing') { PK.body.jump({ y: L.packY }); PK.sh.jump({ y: L.packY + L.ph * .52 }); }
   for (const [i, k] of G.cards.entries()) {
-    if (k.state === 'stack') k.body.jump({ x: L.showX + (i - 2) * 1.5, y: L.showY + (i - 2) * -1.5, s: .94 });
+    if (k.state === 'stack') k.body.jump({ x: L.showX + (i - (G.cards.length - 1) / 2) * 1.5, y: L.showY + (i - (G.cards.length - 1) / 2) * -1.5, s: .94 });
     else if (k.state === 'shown') k.body.jump({ x: L.showX, y: L.showY, s: 1 });
     else if (k.state === 'tray') { const j = G.cards.filter((q, n) => n < i && q.state === 'tray').length; k.body.jump({ x: L.tray[j].x, y: L.tray[j].y, s: L.ts }); }
     else if (k.state === 'spread') k.body.jump({ x: L.spread[i].x, y: L.spread[i].y, s: L.ss, r: L.spread[i].r });
@@ -75,20 +79,35 @@ function pickSet(id) {
   if (G.mode !== 'pack' || G.pull) return;
   G.set = id; renderSets(); SFX.tap(); newPack();
 }
-const canBuy = () => !G.guest && G.coins >= PACK_PRICE;
+// A pack is 100 coins; a grand pack (G.kind 'grand': eight cards, the last Epic or better) GRAND.gems gems, GRAND.perDay a day.
+const grandLeft = () => Math.max(0, GRAND.perDay - (G.grand || 0));
+const canBuy = () => !G.guest && (G.kind === 'grand' ? G.gems >= GRAND.gems && grandLeft() > 0 : G.coins >= PACK_PRICE);
+const price = () => G.kind === 'grand' ? `${GRAND.gems}${gemSvg()}` : `${PACK_PRICE}${coinSvg()}`;
 // The open button says the price; without the coins it says what's missing (and the tap goes to Achievements).
 function setButtons() {
-  const coin = coinSvg(), b = $('bOpen'), a = $('bAgain');
+  const b = $('bOpen'), a = $('bAgain'), grand = G.kind === 'grand';
   b.classList.toggle('short', !canBuy() && !G.pull);
-  b.innerHTML = G.pull ? 'Open pack' : G.guest ? 'Log in to earn coins' : canBuy() ? `Open pack · ${PACK_PRICE}${coin}` : 'Earn coins to open';
+  b.innerHTML = G.pull ? `Open ${grand ? 'grand ' : ''}pack` : G.guest ? 'Log in to earn coins' : canBuy() ? `Open ${grand ? 'grand ' : ''}pack · ${price()}`
+    : grand ? (grandLeft() ? 'Not enough gems' : 'No more grand packs today') : 'Earn coins to open';
   a.classList.toggle('short', !canBuy());
-  a.innerHTML = canBuy() ? `Open another · ${PACK_PRICE}${coin}` : G.guest ? 'Log in to earn coins' : 'Earn more coins';
+  a.innerHTML = canBuy() ? `Open another · ${price()}` : G.guest ? 'Log in to earn coins' : grand ? 'Back to packs' : 'Earn more coins';
+  // the switch under the open button: a grand pack instead, or back to a pack
+  const k = $('bKind'); k.hidden = !(G.mode === 'pack' && !G.pull && !G.guest); k.classList.toggle('on', grand);
+  if (!k.hidden) k.innerHTML = grand ? `Back to a pack · ${PACK_PRICE}${coinSvg()}`
+    : `<b>Grand pack</b> 8 cards, an Epic or better · ${GRAND.gems}${gemSvg()}${grandLeft() < GRAND.perDay ? ` <small>· ${grandLeft()} left today</small>` : ''}`;
+}
+function toggleKind() {
+  if (G.pull || G.buying || G.mode !== 'pack' || G.guest) return;
+  G.kind = G.kind === 'grand' ? 'pack' : 'grand'; SFX.pick(G.kind === 'grand');
+  if (G.kind === 'grand' && !canBuy()) note(grandLeft() ? `A grand pack is ${GRAND.gems} gems and you have ${G.gems}. Sell cards in the Shop for more.` : `That’s ${GRAND.perDay} grand packs today. More tomorrow.`, 4200);
+  layout(); newPack();
 }
 function setHint() {
   const h = $('hint'), tap = G.hover ? 'Click' : 'Tap', first = (G.state && G.state.packs || G.save.packs) <= 2;
   let t = '', y = L.packHintY;
   if (G.mode === 'pack') t = G.pull || canBuy() ? `${tap} the pack to open it, or <b>drag across it</b> to tear it yourself`
     : G.guest ? `Packs cost ${PACK_PRICE} coins. <b>Log in</b> to ${esc(CFG.gameName || 'the game')} to earn them.`
+    : G.kind === 'grand' ? (grandLeft() ? `A grand pack costs ${GRAND.gems} gems. You have ${G.gems}. Sell cards in the <b>Shop</b> for gems.` : `That’s ${GRAND.perDay} grand packs today. More tomorrow.`)
     : `A pack costs ${PACK_PRICE} coins. You have ${G.coins}. <b>Achievements</b> shows how to earn more.`;
   else if (G.mode === 'reveal' && !G.fast) {
     if (!G.shown && !G.busy && G.idx === 0) { t = `${tap} to turn over the first card`; y = L.side ? L.capY + 30 : L.capY; }
@@ -97,7 +116,10 @@ function setHint() {
   const beside = L.side && G.mode === 'reveal';
   h.style.left = beside ? L.capX + 'px' : ''; h.style.textAlign = beside ? 'left' : '';
   h.innerHTML = t; h.style.top = y + 'px'; h.style.opacity = t ? '1' : '0';
-  if (G.mode === 'pack') $('bOpen').style.top = Math.min(y + (t ? h.offsetHeight : 0) + 12, L.H - 56 - ($('sbp').offsetHeight || 0)) + 'px';
+  if (G.mode === 'pack') {
+    const under = !$('bKind').hidden && L.H >= 520;
+    $('packBar').style.top = Math.min(y + (t ? h.offsetHeight : 0) + 12, L.H - 56 - (under ? 46 : 0) - ($('sbp').offsetHeight || 0)) + 'px';
+  }
 }
 function hintPulse() { $('hint').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', color: '#f0e4cc' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
 function bumpProg(n = ownedCount()) {
@@ -121,7 +143,7 @@ function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.cl
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
   G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
-  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power; G.gilt = Object.assign({}, st.gilt || {});
+  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power; G.gilt = Object.assign({}, st.gilt || {}); G.grand = st.grand || 0;
   $('prog').textContent = progText();
   $('tradeDot').hidden = !(st.trades > 0);
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
@@ -162,18 +184,23 @@ function newPack() {
 G.buy = (explicit = false) => {
   if (G.pull) return Promise.resolve(true);
   if (G.buying) return G.buying;
+  const grand = G.kind === 'grand';
   if (!canBuy()) {
     SFX.no(); hintPulse();
-    if (explicit && !G.guest) showTab('ach');
+    if (grand) note(grandLeft() ? `A grand pack is ${GRAND.gems} gems and you have ${G.gems}. Sell cards in the Shop for more.` : `That’s ${GRAND.perDay} grand packs today. More tomorrow.`, 4200);
+    else if (explicit && !G.guest) showTab('ach');
     else if (!G.guest) note(`A pack is ${PACK_PRICE} coins and you have ${G.coins}. Earn coins with achievements and bounties.`);
     return Promise.resolve(false);
   }
-  setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
-  G.buying = Bank.open(G.set).then(r => {
-    G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons(); Object.assign(G.gilt, r.gilt || {});
-    return true;
+  if (grand) setGems(G.gems - GRAND.gems, 'drop'); else setCoins(G.coins - PACK_PRICE);   // shown at once; the server's number follows
+  G.buying = Bank.open(G.set, G.kind).then(r => {
+    G.pull = r.pull; G.seen = ownedCount(); layout(); packArm(r.pull); setCoins(r.coins); Object.assign(G.gilt, r.gilt || {});
+    if (typeof r.gems === 'number') setGems(r.gems); if (typeof r.grand === 'number') G.grand = r.grand;
+    setButtons(); return true;
   }).catch(e => {
-    note(e.message); if (e.data && typeof e.data.coins === 'number') setCoins(e.data.coins); else setCoins(G.coins + PACK_PRICE);
+    note(e.message);
+    if (grand) setGems(e.data && typeof e.data.gems === 'number' ? e.data.gems : G.gems + GRAND.gems);
+    else if (e.data && typeof e.data.coins === 'number') setCoins(e.data.coins); else setCoins(G.coins + PACK_PRICE);
     return false;
   }).finally(() => { G.buying = null; });
   return G.buying;
@@ -187,7 +214,10 @@ G.opened = () => {
 };
 function again() {
   if (G.mode !== 'summary') return;
-  if (!canBuy()) { SFX.tap(); if (!G.guest) showTab('ach'); return; }
+  if (!canBuy()) {
+    if (G.kind === 'grand') G.kind = 'pack';               // out of gems or grand packs: the next is a pack
+    else { SFX.tap(); if (!G.guest) showTab('ach'); return; }
+  }
   SFX.tap(); G.setMode('between'); collect(newPack);
 }
 function setMute(m) {
@@ -224,6 +254,7 @@ function bindInput() {
 
   $('bAgain').onclick = again;
   $('bOpen').onclick = () => { sndInit(); if (G.mode === 'pack') autoTear(.55); };
+  $('bKind').onclick = () => { sndInit(); toggleKind(); };
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { sndInit(); showTab(b.dataset.tab); };
   $('bLibrary2').onclick = () => { sndInit(); showTab('library'); };
   $('coins').onclick = () => { sndInit(); showTab('ach'); };
@@ -331,7 +362,7 @@ function start(data) {
     else if (h === '#shop') showTab('shop'); else if (h === '#trades') showTab('trades');
   };
   Promise.race([Promise.all([fonts, loaded]), new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
-  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
+  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; for (const k in GRAND_IMG) delete GRAND_IMG[k]; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
 window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, CARD, RAR, SETS, SELL, GILD_SELL, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K, TIGHT } };   // for test/check.js

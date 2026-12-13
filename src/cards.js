@@ -5,7 +5,7 @@
 //   - A bounty pays once too: its payment is a row like an achievement's, keyed by the day (or week).
 //   - Every coin in or out is a ledger row with its reason.
 // New tables only (CREATE TABLE IF NOT EXISTS). Nothing here reads or writes the existing tables, except reading saves.
-import { RAR, SETS, CARD, PACK_PRICE, PITY, rollPack, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, tradeValue, tradeFair } from './cards_data.js';
+import { RAR, SETS, CARD, PACK_PRICE, GRAND, SLOTS, PITY, rollPack, SELL, FOIL_SELL, GILD_SELL, FORGE, POWERUPS, POWERUP, TRADE, spareOf, tradeValue, tradeFair } from './cards_data.js';
 
 const WELCOME = 300;                 // coins, the first time a logged-in player opens Trading Cards
 // 12 Dec 2026 (Connor): achievements pay only for progress made from now on. A game started before RESET_AT (an Olympus
@@ -402,7 +402,7 @@ export async function cardsRoute(req, env, url, user) {
     // test only: a local server started with the var CARDS_TEST = '1' forces a gilded third card or a Divine when the request
     // asks (X-Cards-Test: gild or divine), so test/server_check.js needn't open a thousand packs. Never set on the live Workers.
     const b = await body(req), test = env.CARDS_TEST === '1' ? String(req.headers.get('X-Cards-Test') || '') : '';
-    const r = await openPack(env, user.name, String(b.set || ''), now, test); return json(r, r.status || 200);
+    const r = await openPack(env, user.name, String(b.set || ''), now, test, b.kind === 'grand' ? 'grand' : 'pack'); return json(r, r.status || 200);
   }
   if (path === '/api/cards/reroll' && method === 'POST') { const b = await body(req); const r = await reroll(env, user.name, game, Number(b.i), now); return json(r, r.status || 200); }
   // step 4: gems, power-ups and trades
@@ -450,7 +450,7 @@ async function me(env, user, game, now) {
   }
   w = await env.DB.prepare('SELECT * FROM card_wallet WHERE user = ?').bind(user).first();
   const G = GAMES[game], prog = obj(parse(w.prog, {})[game]);
-  const [{ results: own }, { results: ach }, b, { results: pity }, power, tr, { results: gl }, { results: gilt }] = await Promise.all([
+  const [{ results: own }, { results: ach }, b, { results: pity }, power, tr, { results: gl }, { results: gilt }, gt] = await Promise.all([
     env.DB.prepare('SELECT card, n, foil FROM card_own WHERE user = ?').bind(user).all(),
     env.DB.prepare('SELECT id FROM card_ach WHERE user = ? AND game = ?').bind(user, game).all(),
     bountyRows(env, user, game, now, prog),
@@ -459,13 +459,14 @@ async function me(env, user, game, now) {
     env.DB.prepare("SELECT COUNT(*) AS n FROM card_trade WHERE other = ? AND status = 'open' AND at > ?").bind(user, now - TRADE.days * DAY).first(),
     env.DB.prepare('SELECT card, no FROM card_gilded WHERE user = ? ORDER BY no').bind(user).all(),
     env.DB.prepare('SELECT card, n FROM card_serial WHERE card IN (SELECT card FROM card_gilded WHERE user = ?)').bind(user).all(),
+    env.DB.prepare(GRAND_TODAY).bind(user, dayStart(now)).first(),
   ]);
   await env.DB.prepare('UPDATE card_wallet SET seen = ? WHERE user = ?').bind(now, user).run();
   const done = new Set((ach || []).map(r => r.id));
   const bounties = (row, defs, coins, idOf) => row ? parse(row.ids, []).map((id, i) => ({ i, id, text: defs[id] ? defs[id].text(prog) : id, t: defs[id] ? defs[id].t : 1,
     p: n0(parse(row.prog, [])[i]), coins, done: done.has(idOf(i)), pct: !!(defs[id] && defs[id].pct) })) : [];
   return {
-    game, coins: w.coins, gems: w.gems, packs: w.packs, welcome, caught, power, trades: tr ? tr.n : 0,
+    game, coins: w.coins, gems: w.gems, packs: w.packs, welcome, caught, power, trades: tr ? tr.n : 0, grand: gt ? gt.n : 0,
     own: ownOut(new Map([...withGilded(own, gl)].filter(([, r]) => r.n > 0))), gilt: Object.fromEntries((gilt || []).map(r => [r.card, r.n])),
     pity: Object.fromEntries((pity || []).map(r => [r.card_set, PITY - 1 - r.since])),
     ach: G.ach.map(a => ({ id: a.id, name: a.name, coins: a.coins, kind: a.kind, t: a.t, p: Math.min(a.t, n0(prog[a.id])), done: done.has(a.id) })),
@@ -475,26 +476,47 @@ async function me(env, user, game, now) {
 }
 
 // Open a pack: take the coins, roll it here, put the cards in the library. Bad-luck protection: after PITY - 1 packs of a
-// set without a Mythic, the next has one.
-async function openPack(env, user, set, now, test = '') {
+// set without a Mythic, the next has one. kind 'grand': a grand pack, eight cards for GRAND.gems gems, GRAND.perDay a day
+// (counted by its ledger rows, written in the same batch that takes the gems).
+const GRAND_TODAY = "SELECT COUNT(*) AS n FROM card_ledger WHERE user = ? AND why LIKE 'grand:%' AND at >= ?";
+async function openPack(env, user, set, now, test = '', kind = 'pack') {
   if (!SETS[set]) return { error: 'There’s no pack like that.', status: 400 };
+  const grand = kind === 'grand', DB = env.DB;
   await ensureWallet(env, user, now);
-  const take = await env.DB.prepare('UPDATE card_wallet SET coins = coins - ?, packs = packs + 1, last = ? WHERE user = ? AND coins >= ? AND last <= ?')
-    .bind(PACK_PRICE, now, user, PACK_PRICE, now - OPEN_GAP).run();
-  if (!take.meta.changes) {
-    const w = await env.DB.prepare('SELECT coins FROM card_wallet WHERE user = ?').bind(user).first();
-    return w && w.coins < PACK_PRICE ? { error: `You need ${PACK_PRICE} coins to open a pack.`, coins: w.coins, status: 402 } : { error: 'One pack at a time.', status: 429 };
+  if (grand) {
+    let took = true;
+    try {
+      await DB.batch([
+        DB.prepare(`UPDATE card_wallet SET gems = gems - ?, packs = packs + 1, last = ? WHERE user = ? AND gems >= ? AND last <= ? AND (${GRAND_TODAY}) < ?`)
+          .bind(GRAND.gems, now, user, GRAND.gems, now - OPEN_GAP, user, dayStart(now), GRAND.perDay), guardChanged(DB),
+        DB.prepare('INSERT INTO card_ledger (user, at, gems, why) VALUES (?, ?, ?, ?)').bind(user, now, -GRAND.gems, 'grand:' + set),
+        guardClear(DB),
+      ]);
+    } catch (e) { took = false; }
+    if (!took) {
+      const [w, c] = await Promise.all([DB.prepare('SELECT gems FROM card_wallet WHERE user = ?').bind(user).first(), DB.prepare(GRAND_TODAY).bind(user, dayStart(now)).first()]);
+      if (c.n >= GRAND.perDay) return { error: `That’s ${GRAND.perDay} grand packs today, the most there can be. More tomorrow.`, gems: w.gems, status: 429 };
+      if (w.gems < GRAND.gems) return { error: `A grand pack is ${GRAND.gems} gems. You have ${w.gems}.`, gems: w.gems, status: 402 };
+      return { error: 'One pack at a time.', status: 429 };
+    }
+  } else {
+    const take = await DB.prepare('UPDATE card_wallet SET coins = coins - ?, packs = packs + 1, last = ? WHERE user = ? AND coins >= ? AND last <= ?')
+      .bind(PACK_PRICE, now, user, PACK_PRICE, now - OPEN_GAP).run();
+    if (!take.meta.changes) {
+      const w = await DB.prepare('SELECT coins FROM card_wallet WHERE user = ?').bind(user).first();
+      return w && w.coins < PACK_PRICE ? { error: `You need ${PACK_PRICE} coins to open a pack.`, coins: w.coins, status: 402 } : { error: 'One pack at a time.', status: 429 };
+    }
   }
   try {
     const p = await env.DB.prepare('SELECT since FROM card_pity WHERE user = ? AND card_set = ?').bind(user, set).first(), since = p ? p.since : 0;
     // a Divine counts as a Mythic for the bad-luck protection
-    const pull = rollPack(set, rnd, test === 'divine' ? 'D' : since >= PITY - 1 ? 'M' : null);
+    const pull = grand ? rollPack(set, rnd, test === 'divine' ? 'D' : since >= PITY - 1 ? 'M' : null, GRAND.slots, GRAND)
+      : rollPack(set, rnd, test === 'divine' ? 'D' : since >= PITY - 1 ? 'M' : null);
     if (test === 'gild') Object.assign(pull[2], { gild: true, foil: false });
     const mythic = pull.some(c => RAR[CARD[c.id].r].rank >= RAR.M.rank);
     const ids = [...new Set(pull.map(c => c.id))];
-    const { results: had } = await env.DB.prepare(`SELECT card FROM card_own WHERE user = ? AND n > 0 AND card IN (${ids.map(() => '?').join(',')})`).bind(user, ...ids).all();
+    const { results: had } = await DB.prepare(`SELECT card FROM card_own WHERE user = ? AND n > 0 AND card IN (${ids.map(() => '?').join(',')})`).bind(user, ...ids).all();
     const have = new Set((had || []).map(r => r.card));
-    const DB = env.DB;
     await DB.batch([
       ...pull.map(c => DB.prepare(`INSERT INTO card_own (user, card, n, foil, at) VALUES (?, ?, 1, ?, ?)
         ON CONFLICT(user, card) DO UPDATE SET n = n + 1, foil = foil + excluded.foil`).bind(user, c.id, c.foil ? 1 : 0, now)),
@@ -503,7 +525,7 @@ async function openPack(env, user, set, now, test = '') {
         DB.prepare('INSERT INTO card_serial (card, n) VALUES (?, 1) ON CONFLICT(card) DO UPDATE SET n = n + 1').bind(c.id),
         DB.prepare('INSERT INTO card_gilded (card, no, user, at) SELECT card, n, ?, ? FROM card_serial WHERE card = ?').bind(user, now, c.id)]),
       DB.prepare(`INSERT INTO card_pity (user, card_set, since) VALUES (?, ?, ?) ON CONFLICT(user, card_set) DO UPDATE SET since = excluded.since`).bind(user, set, mythic ? 0 : since + 1),
-      DB.prepare('INSERT INTO card_ledger (user, at, coins, why) VALUES (?, ?, ?, ?)').bind(user, now, -PACK_PRICE, 'pack:' + set),
+      ...(grand ? [] : [DB.prepare('INSERT INTO card_ledger (user, at, coins, why) VALUES (?, ?, ?, ?)').bind(user, now, -PACK_PRICE, 'pack:' + set)]),
     ]);
     const seen = new Set(), nos = {}, gi = [...new Set(pull.filter(c => c.gild).map(c => c.id))];
     if (gi.length) {
@@ -515,10 +537,13 @@ async function openPack(env, user, set, now, test = '') {
       const isNew = !have.has(c.id) && !seen.has(c.id); seen.add(c.id);
       return c.gild && nos[c.id] ? { id: c.id, foil: false, gild: nos[c.id].no, isNew } : { id: c.id, foil: c.foil, isNew };
     });
-    const w = await DB.prepare('SELECT coins FROM card_wallet WHERE user = ?').bind(user).first();
-    return { pull: out, coins: w.coins, pity: mythic ? PITY - 1 : PITY - 2 - since, gilt: Object.fromEntries(Object.values(nos).map(r => [r.card, r.of])) };
+    const [w, gt] = await Promise.all([DB.prepare('SELECT coins, gems FROM card_wallet WHERE user = ?').bind(user).first(), DB.prepare(GRAND_TODAY).bind(user, dayStart(now)).first()]);
+    return { pull: out, coins: w.coins, gems: w.gems, grand: gt ? gt.n : 0, pity: mythic ? PITY - 1 : PITY - 2 - since, gilt: Object.fromEntries(Object.values(nos).map(r => [r.card, r.of])) };
   } catch (e) {
-    await env.DB.prepare('UPDATE card_wallet SET coins = coins + ?, packs = packs - 1 WHERE user = ?').bind(PACK_PRICE, user).run();   // the pack never opened: the coins go back
+    // the pack never opened: the coins (or gems) go back
+    if (grand) await DB.batch([DB.prepare('UPDATE card_wallet SET gems = gems + ?, packs = packs - 1 WHERE user = ?').bind(GRAND.gems, user),
+      DB.prepare('DELETE FROM card_ledger WHERE user = ? AND at = ? AND why = ?').bind(user, now, 'grand:' + set)]);
+    else await DB.prepare('UPDATE card_wallet SET coins = coins + ?, packs = packs - 1 WHERE user = ?').bind(PACK_PRICE, user).run();
     throw e;
   }
 }

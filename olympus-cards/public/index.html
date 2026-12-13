@@ -85,6 +85,7 @@ html.rot,html.rot *{touch-action:none!important}
 .btn.main:hover{background:var(--clay-hi)}
 .btn.main.short{background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #000;color:var(--bone-dim)}
 .btn .coin{margin-left:2px}
+.btn .gem,#bKind .gem{width:18px;height:16px;shape-rendering:crispEdges;flex:none;margin-left:2px;vertical-align:-3px}
 #prog.bump{animation:bump .5s}
 @keyframes fade{from{background:#0000}}
 @keyframes bump{30%{transform:scale(1.5);color:#fff}}
@@ -135,8 +136,21 @@ html.rot,html.rot *{touch-action:none!important}
 #hint b{color:var(--gold);font-weight:500}
 #acts{position:absolute;left:16px;right:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #acts.on{opacity:1;pointer-events:auto}
-#bOpen{position:absolute;left:0;right:0;margin:0 auto;width:max-content;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+/* the open button, and under it (beside it on a short screen) the grand pack switch */
+#packBar{position:absolute;left:12px;right:12px;z-index:25;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+@media (max-height:520px){#packBar{flex-direction:row;justify-content:center;flex-wrap:wrap}}
+#bOpen{opacity:0;pointer-events:none;transition:opacity .25s}
 #bOpen.on{opacity:1;pointer-events:auto}
+/* a grand pack instead (13 Dec 2026): the switch under the open button */
+#bKind{pointer-events:auto;max-width:100%;min-height:38px;padding:6px 12px;border:0;
+  background:#1d1411d9;box-shadow:inset 0 0 0 2px #e6b84466;color:var(--bone);font:500 15px/1.2 var(--ui);display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+#bKind[hidden]{display:none}
+#odds .grand-odds{grid-column:1/-1;margin:8px 0 0;color:var(--bone-dim);font-size:15px}
+#odds .grand-odds b{color:#ffe08a;font-weight:500}
+#bKind:hover{box-shadow:inset 0 0 0 2px #e6b844cc}
+#bKind b{color:#ffe08a;font-weight:600}
+#bKind small{color:var(--bone-dim);font-size:13px}
+#bKind.on{background:#e6b84426;box-shadow:inset 0 0 0 2px #e6b844}
 #skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #skip.on{opacity:1;pointer-events:auto}
 /* which pack: one button per game's series, under the top bar */
@@ -340,7 +354,7 @@ html.rot,html.rot *{touch-action:none!important}
   <div id="pack" role="button" tabindex="0" aria-label="Card pack. Drag across the top edge, or press Space, to tear it open."><canvas id="packCv"></canvas></div>
   <div id="cap"><b></b><span></span></div>
   <div id="hint"></div>
-  <button class="btn main" id="bOpen">Open pack</button>
+  <div id="packBar"><button class="btn main" id="bOpen">Open pack</button><button class="kind" id="bKind" type="button" hidden></button></div>
   <div id="acts">
     <button class="btn main" id="bAgain">Open another pack</button>
     <button class="btn" id="bLibrary2">Library</button>
@@ -1902,6 +1916,24 @@ const FOIL = .05;                       // any card, any slot
 // every gilded copy of a card in the order they're pulled (Gilded Zeus No. 3), and the number goes with it in a trade.
 const GILD = .001;
 const PACK_PRICE = 100;                 // coins, for every series
+// A grand pack (13 Dec 2026, Connor: "bigger expensive gem packs", "a chance it can pay back, but not much", "risk to reward"):
+// eight cards for gems only, the last always Epic or better, a Divine in about 1 in 20, and more shine: a foil 1 card in 4,
+// a gilded one 1 card in 100. Selling all of one brings back about 40% of its price on average (tools/pack_sim.js), so it's a
+// gamble that loses on the whole: about 1 in 15 pays for itself, 1 in 60 doubles it, 1 in 2,500 brings back ten times.
+// Up to perDay a day (midnight UTC).
+const GRAND = {
+  gems: 500, perDay: 2, foil: .25, gild: .01,
+  slots: [
+    { C: 1 },
+    { C: 1 },
+    { C: .6, U: .4 },
+    { U: 1 },
+    { U: .5, R: .5 },
+    { R: 1 },
+    { R: .55, E: .35, M: .09, D: .01 },
+    { E: .7, M: .26, D: .04 },
+  ],
+};
 const PITY = 40;                        // a player who opens PITY - 1 packs of a set without a Mythic gets one in the next
 
 /* ---- gems (PLAN.md section 4): spare cards sell for gems; gems forge missing cards and buy power-ups ----
@@ -2110,7 +2142,7 @@ function cardOdds(c) {
   for (const s of SLOTS) miss *= 1 - (s[c.r] || 0) / BY_RAR[c.set][c.r].length;
   return 1 - miss;
 }
-function rarOdds(r) { let miss = 1; for (const s of SLOTS) miss *= 1 - (s[r] || 0); return 1 - miss; }
+function rarOdds(r, slots = SLOTS) { let miss = 1; for (const s of slots) miss *= 1 - (s[r] || 0); return 1 - miss; }
 function foilOdds() { return 1 - (1 - FOIL) ** SLOTS.length; }
 function gildOdds() { return 1 - (1 - GILD) ** SLOTS.length; }
 // What of a card a player may sell or trade: every copy but one, and the one kept is a foil if they have a foil.
@@ -2136,18 +2168,19 @@ function pickRar(slot, rnd) {
 }
 // One pack of a set. rnd: a function giving 0..1 (the server passes one built on crypto.getRandomValues).
 // force: 'M' or 'E' makes the last card that rarity (bad-luck protection, and #mythic in the standalone page).
-function rollPack(set, rnd, force) {
+// slots: SLOTS for a pack, GRAND.slots for a grand pack; shine: the foil and gilded odds (a grand pack's are GRAND's).
+function rollPack(set, rnd, force, slots = SLOTS, shine = { foil: FOIL, gild: GILD }) {
   const out = [], seen = new Set(), pools = BY_RAR[set];
-  SLOTS.forEach((s, i) => {
-    const r = i === SLOTS.length - 1 && force ? force : pickRar(s, rnd);
+  slots.forEach((s, i) => {
+    const r = i === slots.length - 1 && force ? force : pickRar(s, rnd);
     let c, tries = 0;
     do { const pool = pools[r]; c = pool[Math.floor(rnd() * pool.length)]; } while (seen.has(c.id) && ++tries < 20);
     seen.add(c.id);
-    const x = rnd(), gild = x < GILD;                 // one draw for the finish: gilded, foil or plain
-    out.push({ id: c.id, foil: !gild && x < GILD + FOIL, gild });
+    const x = rnd(), gild = x < shine.gild;           // one draw for the finish: gilded, foil or plain
+    out.push({ id: c.id, foil: !gild && x < shine.gild + shine.foil, gild });
   });
   // commons in a random order, then by rarity, so the best card is always the last one turned over
-  return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < 3 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
+  return out.map((p, i) => ({ p, k: RAR[CARD[p.id].r].rank * 10 + (i < slots.length - 2 ? rnd() : i) })).sort((a, b) => a.k - b.k).map(o => o.p);
 }
 /* ============================== THE BANK ==================================
    Where the coins and cards live. The card list and odds are in shared/cards_data.js (joined in before this file).
@@ -2155,7 +2188,7 @@ function rollPack(set, rnd, force) {
      shows what it's told. The player's sign-in is the game's (same site, same browser).
    - Standalone (olympus-cards/public/index.html, for quick tests): a pretend bank kept in this browser, with test coins.
    ========================================================================== */
-const VERSION = '0.6';                  // 0.6: Divine cards and gilded copies (12 Dec 2026)
+const VERSION = '0.7';                  // 0.6: Divine cards and gilded copies (12 Dec 2026); 0.7: grand packs (13 Dec)
 const CFG = Object.assign({ game: null, gameName: '', api: null, token: null, tokenJson: false, home: null, sets: ['oh1', 'bc1'] }, typeof TC_CFG === 'object' ? TC_CFG : {});
 const SET = CFG.sets[0];                 // the pack first on show (this game's own)
 const CARDS = CFG.sets.flatMap(id => SETS[id].cards);   // every card in every set this page shows
@@ -2167,7 +2200,7 @@ const EMBED = window.parent !== window && !!CFG.game;  // opened inside the game
 const SAVE_KEY = 'oh-cards-v1';          // the standalone library, and the sound setting (kept as it was in v0.2)
 
 /* ---- this browser's own bits: the sound setting, and the standalone library ---- */
-function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null, serial: {} }; }
+function blankSave() { return { v: 1, own: {}, packs: 0, mute: false, best: null, coins: 100000, gems: 2000, power: {}, trades: [], pythia: null, serial: {}, grands: [] }; }
 function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -2186,7 +2219,8 @@ function storeSave(s) { try { localStorage.setItem(SAVE_KEY, JSON.stringify(s));
 
 /* ---- the bank ----
    load() -> { coins, gems, own: {id: {n, f}}, ach, daily, weekly, guest, welcome, caught, power, trades }
-   open(set) -> { pull: [{id, foil, isNew}], coins }      reroll(i) -> the same as load()
+   open(set, kind) -> { pull: [{id, foil, gild, isNew}], coins, gems, grand }  (kind 'grand': a grand pack for gems; grand:
+   grand packs opened today)      reroll(i) -> the same as load()
    sell(cards) -> { sold, got, gems, own }   forge(id) -> { id, gems }   buy(item) -> { grant, gems, power }
    trades() -> { ready, why, incoming, outgoing, past, ... }   spares(name) -> { name, ready, spares }
    offer(to, give, get), accept(id), decline(id), cancel(id) -> trades() (accept also { own, got, gave })
@@ -2209,10 +2243,11 @@ function localPower(s, now = Date.now()) {
   }
   return { used, waiting: {} };
 }
+function localGrands(s, now = Date.now()) { return (s.grands || []).filter(t => t >= now - now % DAY_MS).length; }
 const LocalBank = {
   async load() {
     const s = G.save;
-    return { local: true, coins: s.coins, gems: s.gems, own: s.own, gilt: Object.assign({}, s.serial), ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
+    return { local: true, coins: s.coins, gems: s.gems, own: s.own, gilt: Object.assign({}, s.serial), ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0, grand: localGrands(s) };
   },
   async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library); gilded ones by number
     const s = G.save, own = s.own, gl = cards.filter(x => x.gild > 0), rest = cards.filter(x => !(x.gild > 0)); let got = 0, sold = 0;
@@ -2273,12 +2308,14 @@ const LocalBank = {
   async accept() { throw fail('That offer isn’t open any more.', 409); },
   async decline() { throw fail('That offer isn’t open any more.', 409); },
   async cancel(id) { const t = G.save.trades.find(x => x.id === id && x.status === 'open'); if (!t) throw fail('That offer isn’t open any more.', 409); t.status = 'cancelled'; storeSave(G.save); return this.trades(); },
-  async open(set) {
-    const s = G.save;
-    if (s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
+  async open(set, kind) {
+    const s = G.save, grand = kind === 'grand';
+    if (grand && localGrands(s) >= GRAND.perDay) throw fail(`That’s ${GRAND.perDay} grand packs today, the most there can be. More tomorrow.`, 429);
+    if (grand && s.gems < GRAND.gems) throw fail(`A grand pack is ${GRAND.gems} gems. You have ${s.gems}.`, 402);
+    if (!grand && s.coins < PACK_PRICE) throw Object.assign(new Error(`You need ${PACK_PRICE} coins to open a pack.`), { status: 402 });
     // add #divine, #mythic or #epic to the address to see the big reveals, or #gilded for a gilded card third
     const force = { '#divine': 'D', '#mythic': 'M', '#epic': 'E' }[location.hash] || null;
-    const pull = rollPack(set, Math.random, force), t = Date.now(), seen = new Set(), gilt = {};
+    const pull = grand ? rollPack(set, Math.random, force, GRAND.slots, GRAND) : rollPack(set, Math.random, force), t = Date.now(), seen = new Set(), gilt = {};
     if (location.hash === '#gilded') Object.assign(pull[2], { gild: true, foil: false });
     for (const p of pull) {
       p.isNew = !s.own[p.id] && !seen.has(p.id); seen.add(p.id);
@@ -2289,8 +2326,9 @@ const LocalBank = {
       const rank = id => (CARD[id] ? RAR[CARD[id].r].rank : -1);
       if (rank(p.id) > rank(s.best)) s.best = p.id;
     }
-    s.coins -= PACK_PRICE; s.packs++; storeSave(s);
-    return { pull, coins: s.coins, gilt };
+    if (grand) { s.gems -= GRAND.gems; (s.grands = (s.grands || []).slice(-20)).push(t); } else s.coins -= PACK_PRICE;
+    s.packs++; storeSave(s);
+    return { pull, coins: s.coins, gems: s.gems, grand: localGrands(s), gilt };
   },
   async reroll() { return this.load(); },
 };
@@ -2319,7 +2357,7 @@ const ServerBank = {
     try { return this.shape(await this.call('GET', `/me?game=${game}`)); }
     catch (e) { if (e.status === 401) return this.guest(); throw e; }
   },
-  async open(set) { return this.call('POST', `/open?game=${CFG.game}`, { set }); },
+  async open(set, kind) { return this.call('POST', `/open?game=${CFG.game}`, kind === 'grand' ? { set, kind } : { set }); },
   async reroll(i) { return this.shape(await this.call('POST', `/reroll?game=${CFG.game}`, { i })); },
   async sell(cards) { return this.call('POST', `/sell?game=${CFG.game}`, { cards }); },
   async forge(id) { return this.call('POST', `/forge?game=${CFG.game}`, { id }); },
@@ -2734,7 +2772,25 @@ function cardMissing(id) {
 }
 
 /* ---- the pack: terracotta foil, a red-figure Zeus in a gold medallion, crimped ends ---- */
-function packImage(set = G.set) { return gameOf(set) === 'bc' ? packImageBC() : packImageOH(); }
+function packImage(set = G.set, kind = G.kind) {
+  const base = gameOf(set) === 'bc' ? packImageBC() : packImageOH();
+  return kind === 'grand' ? grandImage(gameOf(set), base) : base;
+}
+// A grand pack (13 Dec 2026): the same pack in gold, with gold rails down its sides and a gold plate: GRAND · 8 cards
+const GRAND_IMG = {};
+function grandImage(game, base) {
+  if (GRAND_IMG[game]) return GRAND_IMG[game];
+  const [cv, x] = pen(PW, PH), med = game === 'bc' ? [PW / 2, 84, 32] : [PW / 2, 89, 34];
+  x.drawImage(base, 0, 0, PW, PH);
+  x.save(); x.beginPath(); x.rect(1, 1, PW - 2, PH - 2); x.arc(med[0], med[1], med[2], 0, Math.PI * 2); x.clip('evenodd');
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#ffd46366'; x.fillRect(0, 0, PW, PH); x.restore();   // the foil turns gold
+  for (let j = 9; j < PH - 9; j++) for (const i of [1, PW - 4]) { box(x, i, j, 3, 1, j % 6 < 3 ? '#fff2b8' : '#e6b844'); box(x, i + (i > 2 ? 0 : 2), j, 1, 1, '#8f6c1c'); }
+  const cx = PW / 2;
+  box(x, cx - 31, PH - 23, 62, 12, INK); box(x, cx - 30, PH - 22, 60, 10, '#e6b844'); box(x, cx - 30, PH - 22, 60, 1, '#fff2b8'); box(x, cx - 30, PH - 13, 60, 1, '#8f6c1c');
+  text(x, 'GRAND · 8 cards', cx, PH - 14.5, `500 7px ${FU}`, '#2a1e08', null, 'center');
+  for (const [i, j, r] of [[9, 62, 2], [PW - 10, 112, 2], [14, 120, 1], [PW - 15, 58, 1]]) sparkle(x, i, j, r, '#fff2b8');
+  return (GRAND_IMG[game] = cv);
+}
 let PACK_IMG = null;
 function packImageOH() {
   if (PACK_IMG) return PACK_IMG;
@@ -3583,7 +3639,8 @@ function spill() {
     PK.el.style.zIndex = '5';
     G.cards.forEach((k, i) => {
       k.el.style.zIndex = String(10 + (G.cards.length - i));
-      setTimeout(() => k.body.to({ x: L.showX + (i - 2) * 1.5, y: L.showY + (i - 2) * -1.5, s: .94, r: (Math.random() - .5) * 4 }, 'base'), i * 35);
+      const c = (G.cards.length - 1) / 2;
+      setTimeout(() => k.body.to({ x: L.showX + (i - c) * 1.5, y: L.showY + (i - c) * -1.5, s: .94, r: (Math.random() - .5) * 4 }, 'base'), i * 35);
     });
     G.idx = 0; G.shown = null; G.trayN = 0; G.busy = false;
     G.setMode('reveal');
@@ -3795,7 +3852,8 @@ function oddsRender() {
     const p = rarOdds(r), m = RAR[r], col = r === 'D' ? m.glow : m.base;
     return `<div><span style="color:${m.rank ? col : 'var(--clay-hi)'}">${m.name}</span><s style="width:${Math.max(3, p * 100)}%;background:${r === 'D' ? 'linear-gradient(90deg,#9ab0ff,#d09aff,#ff9ae0)' : col}"></s><em>${p > .98 ? 'every pack' : '1 in ' + (1 / p < 10 ? (1 / p).toFixed(1) : Math.round(1 / p))}</em></div>`;
   }).join('') + `<div><span>Foil</span><s style="width:${foilOdds() * 100}%;background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff)"></s><em>1 in ${Math.round(1 / foilOdds())}</em></div>`
-    + `<div><span style="color:#ffe08a">Gilded</span><s style="width:3%;background:linear-gradient(90deg,#c9a032,#fff2b8,#e6b844)"></s><em>1 in ${Math.round(1 / gildOdds())}</em></div>`;
+    + `<div><span style="color:#ffe08a">Gilded</span><s style="width:3%;background:linear-gradient(90deg,#c9a032,#fff2b8,#e6b844)"></s><em>1 in ${Math.round(1 / gildOdds())}</em></div>`
+    + `<p class="grand-odds"><b>Grand pack</b> (${GRAND.gems} gems, ${GRAND.slots.length} cards): an Epic or better in every one · Mythic 1 in ${(1 / rarOdds('M', GRAND.slots)).toFixed(1)} · Divine 1 in ${Math.round(1 / rarOdds('D', GRAND.slots))} · a foil 1 card in ${Math.round(1 / GRAND.foil)} · gilded 1 card in ${Math.round(1 / GRAND.gild)}</p>`;
 }
 
 /* ---- one card, up close ---- */
@@ -4311,7 +4369,7 @@ function tradeSubmit(e) { if (e.target.closest('[data-find]')) { e.preventDefaul
    many coins there are now (postMessage).
    ========================================================================== */
 const G = {
-  mode: 'boot', save: loadSave(), own: {}, gilt: {}, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
+  mode: 'boot', save: loadSave(), own: {}, gilt: {}, kind: 'pack', grand: 0, coins: 0, gems: 0, power: null, state: null, guest: false, tab: 'packs', pull: null, buying: null,
   set: SET, others: {}, achGame: CFG.game || null,
   cards: [], idx: 0, shown: null, trayN: 0, busy: false, fast: false,
   hover: matchMedia('(hover: hover) and (pointer: fine)').matches, ptr: null, dragCard: null, tapDown: null,
@@ -4329,17 +4387,21 @@ function layout() {
   const side = W > H * 1.4 && H < 620, mainH = H - topH - band, capH = side ? 0 : 92;
   const ch = Math.max(150, Math.min(mainH - capH - 8, W * (side ? .4 : .72) * 1.4, 480)), cw = Math.round(ch / 1.4);
   const showCy = topH + (mainH - capH) / 2 + (side ? 0 : 4), showX = side ? -Math.round(Math.min(W * .2, cw * .8)) : 0;
-  const ph = Math.max(150, Math.min((H - topH - setsH - 120) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
-  const packCy = topH + setsH + (H - topH - setsH - 104) / 2;
+  const kindH = H < 520 ? 0 : 46;                                     // the grand pack switch under the open button (beside it when short)
+  const ph = Math.max(150, Math.min((H - topH - setsH - 120 - kindH) * .9, W * .7 * 1.5, 560)), pw = Math.round(ph / 1.5);
+  const packCy = topH + setsH + (H - topH - setsH - 104 - kindH) / 2;
   Object.assign(L, { W, H, cw, pw, ph, topH, side, showX, packY: packCy - H / 2, showY: showCy - H / 2, inPack: pw * .84 / cw,
     capY: side ? showCy - 44 : showCy + ch / 2 + 12, capX: side ? W / 2 + showX + cw / 2 + 28 : 0, packHintY: packCy + ph / 2 + 16, ts: trayH / (cw * 1.4) });
-  const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / 5), ty = H - band / 2 - safeB / 2 - H / 2;
-  L.tray = [0, 1, 2, 3, 4].map(j => ({ x: (j - 2) * step, y: ty }));
-  // after a pack: the five in a gentle fan, the words under them, then the buttons
-  const room = H - topH - setsH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 24) / 4.9) / (cw * .86), (room - 150) / (cw * 1.4), .72));
-  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / 4), top0 = topH + setsH + Math.max(8, (room - sh - 150) / 2);
+  // n: the cards in this pack (five, or eight in a grand pack); c: the middle one
+  const n = G.pull ? G.pull.length : (G.kind === 'grand' ? GRAND.slots : SLOTS).length, c = (n - 1) / 2;
+  const tw = trayH / 1.4, step = Math.min(tw * 1.2, (W - 32) / n), ty = H - band / 2 - safeB / 2 - H / 2;
+  L.n = n; L.tray = [...Array(n)].map((_, j) => ({ x: (j - c) * step, y: ty }));
+  // after a pack: the cards in a gentle fan, the words under them, then the buttons
+  // (the fan's width: n cards overlapping by .14, plus room for the tilted ends)
+  const room = H - topH - setsH - 16 - safeB, ss = Math.max(.3, Math.min(((W - 40) / (.86 * (n - 1) + 1.12)) / cw, (room - 150) / (cw * 1.4), .72));
+  const sw = cw * ss, sh = sw * 1.4, gap = Math.min(sw * .86, (W - 24 - sw) / (n - 1)), top0 = topH + setsH + Math.max(8, (room - sh - 150) / 2);
   L.ss = ss;
-  L.spread = [0, 1, 2, 3, 4].map(i => ({ x: (i - 2) * gap, y: top0 + sh / 2 + (i - 2) ** 2 * sw * .035 - H / 2, r: (i - 2) * 3.5 }));
+  L.spread = [...Array(n)].map((_, i) => ({ x: (i - c) * gap, y: top0 + sh / 2 + (i - c) ** 2 * sw * .14 / (c * c) - H / 2, r: (i - c) * 7 / c }));
   L.sumCapY = top0 + sh + sw * .14 + 18; L.actsY = L.sumCapY + 70;
   const br = $('bLibrary').getBoundingClientRect();
   L.libraryPt = { x: br.left + br.width / 2 - W / 2, y: br.top + br.height / 2 - H / 2 };
@@ -4353,7 +4415,7 @@ function relayout() {
   layout(); drawRoom($('bg'), L.W, L.H); fxResize();
   if (G.mode === 'pack' || G.mode === 'tearing') { PK.body.jump({ y: L.packY }); PK.sh.jump({ y: L.packY + L.ph * .52 }); }
   for (const [i, k] of G.cards.entries()) {
-    if (k.state === 'stack') k.body.jump({ x: L.showX + (i - 2) * 1.5, y: L.showY + (i - 2) * -1.5, s: .94 });
+    if (k.state === 'stack') k.body.jump({ x: L.showX + (i - (G.cards.length - 1) / 2) * 1.5, y: L.showY + (i - (G.cards.length - 1) / 2) * -1.5, s: .94 });
     else if (k.state === 'shown') k.body.jump({ x: L.showX, y: L.showY, s: 1 });
     else if (k.state === 'tray') { const j = G.cards.filter((q, n) => n < i && q.state === 'tray').length; k.body.jump({ x: L.tray[j].x, y: L.tray[j].y, s: L.ts }); }
     else if (k.state === 'spread') k.body.jump({ x: L.spread[i].x, y: L.spread[i].y, s: L.ss, r: L.spread[i].r });
@@ -4381,20 +4443,35 @@ function pickSet(id) {
   if (G.mode !== 'pack' || G.pull) return;
   G.set = id; renderSets(); SFX.tap(); newPack();
 }
-const canBuy = () => !G.guest && G.coins >= PACK_PRICE;
+// A pack is 100 coins; a grand pack (G.kind 'grand': eight cards, the last Epic or better) GRAND.gems gems, GRAND.perDay a day.
+const grandLeft = () => Math.max(0, GRAND.perDay - (G.grand || 0));
+const canBuy = () => !G.guest && (G.kind === 'grand' ? G.gems >= GRAND.gems && grandLeft() > 0 : G.coins >= PACK_PRICE);
+const price = () => G.kind === 'grand' ? `${GRAND.gems}${gemSvg()}` : `${PACK_PRICE}${coinSvg()}`;
 // The open button says the price; without the coins it says what's missing (and the tap goes to Achievements).
 function setButtons() {
-  const coin = coinSvg(), b = $('bOpen'), a = $('bAgain');
+  const b = $('bOpen'), a = $('bAgain'), grand = G.kind === 'grand';
   b.classList.toggle('short', !canBuy() && !G.pull);
-  b.innerHTML = G.pull ? 'Open pack' : G.guest ? 'Log in to earn coins' : canBuy() ? `Open pack · ${PACK_PRICE}${coin}` : 'Earn coins to open';
+  b.innerHTML = G.pull ? `Open ${grand ? 'grand ' : ''}pack` : G.guest ? 'Log in to earn coins' : canBuy() ? `Open ${grand ? 'grand ' : ''}pack · ${price()}`
+    : grand ? (grandLeft() ? 'Not enough gems' : 'No more grand packs today') : 'Earn coins to open';
   a.classList.toggle('short', !canBuy());
-  a.innerHTML = canBuy() ? `Open another · ${PACK_PRICE}${coin}` : G.guest ? 'Log in to earn coins' : 'Earn more coins';
+  a.innerHTML = canBuy() ? `Open another · ${price()}` : G.guest ? 'Log in to earn coins' : grand ? 'Back to packs' : 'Earn more coins';
+  // the switch under the open button: a grand pack instead, or back to a pack
+  const k = $('bKind'); k.hidden = !(G.mode === 'pack' && !G.pull && !G.guest); k.classList.toggle('on', grand);
+  if (!k.hidden) k.innerHTML = grand ? `Back to a pack · ${PACK_PRICE}${coinSvg()}`
+    : `<b>Grand pack</b> 8 cards, an Epic or better · ${GRAND.gems}${gemSvg()}${grandLeft() < GRAND.perDay ? ` <small>· ${grandLeft()} left today</small>` : ''}`;
+}
+function toggleKind() {
+  if (G.pull || G.buying || G.mode !== 'pack' || G.guest) return;
+  G.kind = G.kind === 'grand' ? 'pack' : 'grand'; SFX.pick(G.kind === 'grand');
+  if (G.kind === 'grand' && !canBuy()) note(grandLeft() ? `A grand pack is ${GRAND.gems} gems and you have ${G.gems}. Sell cards in the Shop for more.` : `That’s ${GRAND.perDay} grand packs today. More tomorrow.`, 4200);
+  layout(); newPack();
 }
 function setHint() {
   const h = $('hint'), tap = G.hover ? 'Click' : 'Tap', first = (G.state && G.state.packs || G.save.packs) <= 2;
   let t = '', y = L.packHintY;
   if (G.mode === 'pack') t = G.pull || canBuy() ? `${tap} the pack to open it, or <b>drag across it</b> to tear it yourself`
     : G.guest ? `Packs cost ${PACK_PRICE} coins. <b>Log in</b> to ${esc(CFG.gameName || 'the game')} to earn them.`
+    : G.kind === 'grand' ? (grandLeft() ? `A grand pack costs ${GRAND.gems} gems. You have ${G.gems}. Sell cards in the <b>Shop</b> for gems.` : `That’s ${GRAND.perDay} grand packs today. More tomorrow.`)
     : `A pack costs ${PACK_PRICE} coins. You have ${G.coins}. <b>Achievements</b> shows how to earn more.`;
   else if (G.mode === 'reveal' && !G.fast) {
     if (!G.shown && !G.busy && G.idx === 0) { t = `${tap} to turn over the first card`; y = L.side ? L.capY + 30 : L.capY; }
@@ -4403,7 +4480,10 @@ function setHint() {
   const beside = L.side && G.mode === 'reveal';
   h.style.left = beside ? L.capX + 'px' : ''; h.style.textAlign = beside ? 'left' : '';
   h.innerHTML = t; h.style.top = y + 'px'; h.style.opacity = t ? '1' : '0';
-  if (G.mode === 'pack') $('bOpen').style.top = Math.min(y + (t ? h.offsetHeight : 0) + 12, L.H - 56 - ($('sbp').offsetHeight || 0)) + 'px';
+  if (G.mode === 'pack') {
+    const under = !$('bKind').hidden && L.H >= 520;
+    $('packBar').style.top = Math.min(y + (t ? h.offsetHeight : 0) + 12, L.H - 56 - (under ? 46 : 0) - ($('sbp').offsetHeight || 0)) + 'px';
+  }
 }
 function hintPulse() { $('hint').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.12)', color: '#f0e4cc' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' }); }
 function bumpProg(n = ownedCount()) {
@@ -4427,7 +4507,7 @@ function note(text, ms = 3200) { const n = $('note'); n.textContent = text; n.cl
 // What the bank says: coins, the library, achievements. The welcome gift and catch-up coins get a note.
 function applyState(st) {
   G.state = st; G.guest = !!st.guest; G.own = st.own || {}; if (CFG.game) G.others[CFG.game] = st;
-  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power; G.gilt = Object.assign({}, st.gilt || {});
+  setCoins(st.coins || 0); setGems(st.gems || 0); G.power = st.power || G.power; G.gilt = Object.assign({}, st.gilt || {}); G.grand = st.grand || 0;
   $('prog').textContent = progText();
   $('tradeDot').hidden = !(st.trades > 0);
   const owed = (st.ach || []).some(a => !a.done && a.p >= a.t);
@@ -4468,18 +4548,23 @@ function newPack() {
 G.buy = (explicit = false) => {
   if (G.pull) return Promise.resolve(true);
   if (G.buying) return G.buying;
+  const grand = G.kind === 'grand';
   if (!canBuy()) {
     SFX.no(); hintPulse();
-    if (explicit && !G.guest) showTab('ach');
+    if (grand) note(grandLeft() ? `A grand pack is ${GRAND.gems} gems and you have ${G.gems}. Sell cards in the Shop for more.` : `That’s ${GRAND.perDay} grand packs today. More tomorrow.`, 4200);
+    else if (explicit && !G.guest) showTab('ach');
     else if (!G.guest) note(`A pack is ${PACK_PRICE} coins and you have ${G.coins}. Earn coins with achievements and bounties.`);
     return Promise.resolve(false);
   }
-  setCoins(G.coins - PACK_PRICE);                         // shown at once; the server's number follows
-  G.buying = Bank.open(G.set).then(r => {
-    G.pull = r.pull; G.seen = ownedCount(); packArm(r.pull); setCoins(r.coins); setButtons(); Object.assign(G.gilt, r.gilt || {});
-    return true;
+  if (grand) setGems(G.gems - GRAND.gems, 'drop'); else setCoins(G.coins - PACK_PRICE);   // shown at once; the server's number follows
+  G.buying = Bank.open(G.set, G.kind).then(r => {
+    G.pull = r.pull; G.seen = ownedCount(); layout(); packArm(r.pull); setCoins(r.coins); Object.assign(G.gilt, r.gilt || {});
+    if (typeof r.gems === 'number') setGems(r.gems); if (typeof r.grand === 'number') G.grand = r.grand;
+    setButtons(); return true;
   }).catch(e => {
-    note(e.message); if (e.data && typeof e.data.coins === 'number') setCoins(e.data.coins); else setCoins(G.coins + PACK_PRICE);
+    note(e.message);
+    if (grand) setGems(e.data && typeof e.data.gems === 'number' ? e.data.gems : G.gems + GRAND.gems);
+    else if (e.data && typeof e.data.coins === 'number') setCoins(e.data.coins); else setCoins(G.coins + PACK_PRICE);
     return false;
   }).finally(() => { G.buying = null; });
   return G.buying;
@@ -4493,7 +4578,10 @@ G.opened = () => {
 };
 function again() {
   if (G.mode !== 'summary') return;
-  if (!canBuy()) { SFX.tap(); if (!G.guest) showTab('ach'); return; }
+  if (!canBuy()) {
+    if (G.kind === 'grand') G.kind = 'pack';               // out of gems or grand packs: the next is a pack
+    else { SFX.tap(); if (!G.guest) showTab('ach'); return; }
+  }
   SFX.tap(); G.setMode('between'); collect(newPack);
 }
 function setMute(m) {
@@ -4530,6 +4618,7 @@ function bindInput() {
 
   $('bAgain').onclick = again;
   $('bOpen').onclick = () => { sndInit(); if (G.mode === 'pack') autoTear(.55); };
+  $('bKind').onclick = () => { sndInit(); toggleKind(); };
   for (const b of document.querySelectorAll('#tabs button')) b.onclick = () => { sndInit(); showTab(b.dataset.tab); };
   $('bLibrary2').onclick = () => { sndInit(); showTab('library'); };
   $('coins').onclick = () => { sndInit(); showTab('ach'); };
@@ -4637,7 +4726,7 @@ function start(data) {
     else if (h === '#shop') showTab('shop'); else if (h === '#trades') showTab('trades');
   };
   Promise.race([Promise.all([fonts, loaded]), new Promise(r => setTimeout(r, 2500))]).then(begin, begin);
-  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; }).catch(() => {});
+  fonts.then(() => { if (!begun) return; for (const k in FRONTS) delete FRONTS[k]; for (const k in MISS) delete MISS[k]; BACK = null; PACK_IMG = null; BACK_BC = null; PACK_BC = null; for (const k in GRAND_IMG) delete GRAND_IMG[k]; }).catch(() => {});
   if (EMBED) try { parent.postMessage({ tc: 'ready' }, location.origin); } catch (e) {}
 }
 window.__cards = { G, L, PK, newPack, autoTear, advance, showTab, inspectOpen, refresh, rollPack, CARDS, CARD, RAR, SETS, SELL, GILD_SELL, Bank, SHOP, TR, shopRender, tradesLoad, POWERUPS, art: { cardFront, cardBack, cardMissing, packImage, artScale, sprCanvas, subject, SPR_K, TIGHT } };   // for test/check.js

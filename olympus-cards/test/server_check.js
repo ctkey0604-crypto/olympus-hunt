@@ -218,6 +218,25 @@ async function rareCards(u2, t2) {
   ok((await call('POST', '/api/cards/sell', { cards: [{ id: gc.id, gild: gc.gild, all: true }] }, t2)).status === 409, 'and only once');
   me = await call('GET', '/api/cards/me?game=oh', undefined, tg);
   ok(me.d.gilt[gc.id] === undefined || me.d.gilt[gc.id] >= gc.gild, 'its number is never given again (the count only goes up)');
+
+  // 13 Dec 2026: grand packs, for gems only: eight cards, the last Epic or better, two a day
+  console.log('Grand packs');
+  const { GRAND } = await import('file://' + path.join(ROOT, 'src', 'cards_data.js').replace(/\\/g, '/'));
+  ok(sqlLocal(`UPDATE card_wallet SET gems = ${GRAND.gems * 2 + 100}, coins = 1000 WHERE user = '${ug}';`) === 1, 'test gems in the local database');
+  const grand = async () => { await wait(270); return call('POST', '/api/cards/open', { set: 'bc1', kind: 'grand' }, tg); };
+  let gp = await grand();
+  ok(gp.status === 200 && gp.d.pull.length === GRAND.slots.length && ['E', 'M', 'D'].includes(CARD[gp.d.pull[gp.d.pull.length - 1].id].r) && gp.d.pull.every(c => CARD[c.id].set === 'bc1'),
+    `a grand pack has ${GRAND.slots.length} cards, the last Epic or better (${CARD[gp.d.pull[gp.d.pull.length - 1].id].name})`);
+  ok(gp.d.gems === GRAND.gems + 100 && gp.d.coins === 1000 && gp.d.grand === 1, `it costs ${GRAND.gems} gems and no coins`);
+  gp = await grand();
+  ok(gp.status === 200 && gp.d.grand === 2 && gp.d.gems === 100, 'a second one the same day');
+  ok(sqlLocal(`UPDATE card_wallet SET gems = 5000 WHERE user = '${ug}';`) === 1, 'more test gems');
+  gp = await grand();
+  ok(gp.status === 429 && /grand packs today/.test(gp.d.error) && (await call('GET', '/api/cards/peek', undefined, tg)).d.gems === 5000, `not a third: ${GRAND.perDay} a day, and the gems stay`);
+  const tz = await account('tz'); await call('GET', '/api/cards/me?game=oh', undefined, tz);
+  gp = await call('POST', '/api/cards/open', { set: 'oh1', kind: 'grand' }, tz);
+  ok(gp.status === 402 && /gems/.test(gp.d.error), 'without the gems, no grand pack');
+  ok((await call('GET', '/api/cards/me?game=oh', undefined, tg)).d.grand === 2, 'the page knows how many grand packs are left today');
 }
 
 (async () => {

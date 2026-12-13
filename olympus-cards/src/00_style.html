@@ -70,6 +70,7 @@ html.rot,html.rot *{touch-action:none!important}
 .btn.main:hover{background:var(--clay-hi)}
 .btn.main.short{background:var(--glaze-3);box-shadow:inset 0 0 0 2px var(--line),0 3px 0 #000;color:var(--bone-dim)}
 .btn .coin{margin-left:2px}
+.btn .gem,#bKind .gem{width:18px;height:16px;shape-rendering:crispEdges;flex:none;margin-left:2px;vertical-align:-3px}
 #prog.bump{animation:bump .5s}
 @keyframes fade{from{background:#0000}}
 @keyframes bump{30%{transform:scale(1.5);color:#fff}}
@@ -120,8 +121,21 @@ html.rot,html.rot *{touch-action:none!important}
 #hint b{color:var(--gold);font-weight:500}
 #acts{position:absolute;left:16px;right:16px;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #acts.on{opacity:1;pointer-events:auto}
-#bOpen{position:absolute;left:0;right:0;margin:0 auto;width:max-content;z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
+/* the open button, and under it (beside it on a short screen) the grand pack switch */
+#packBar{position:absolute;left:12px;right:12px;z-index:25;display:flex;flex-direction:column;align-items:center;gap:8px;pointer-events:none}
+@media (max-height:520px){#packBar{flex-direction:row;justify-content:center;flex-wrap:wrap}}
+#bOpen{opacity:0;pointer-events:none;transition:opacity .25s}
 #bOpen.on{opacity:1;pointer-events:auto}
+/* a grand pack instead (13 Dec 2026): the switch under the open button */
+#bKind{pointer-events:auto;max-width:100%;min-height:38px;padding:6px 12px;border:0;
+  background:#1d1411d9;box-shadow:inset 0 0 0 2px #e6b84466;color:var(--bone);font:500 15px/1.2 var(--ui);display:flex;gap:6px;align-items:center;justify-content:center;flex-wrap:wrap}
+#bKind[hidden]{display:none}
+#odds .grand-odds{grid-column:1/-1;margin:8px 0 0;color:var(--bone-dim);font-size:15px}
+#odds .grand-odds b{color:#ffe08a;font-weight:500}
+#bKind:hover{box-shadow:inset 0 0 0 2px #e6b844cc}
+#bKind b{color:#ffe08a;font-weight:600}
+#bKind small{color:var(--bone-dim);font-size:13px}
+#bKind.on{background:#e6b84426;box-shadow:inset 0 0 0 2px #e6b844}
 #skip{position:absolute;right:max(16px,env(safe-area-inset-right,0px));z-index:25;opacity:0;pointer-events:none;transition:opacity .25s}
 #skip.on{opacity:1;pointer-events:auto}
 /* which pack: one button per game's series, under the top bar */
