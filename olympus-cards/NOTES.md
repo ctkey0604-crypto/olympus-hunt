@@ -10,7 +10,7 @@ things are now.
   server when a save syncs; a pack costs 100. The banner took the Brick & Coin banner's place on olympushunt.com (other
   builds, like itch.io, keep the Brick & Coin banner, since they have no card server).
 - **Brick & Coin v0.52** (step 3): the same page over Brick & Coin, in its colours, with Series I · Millbrook.
-- **Step 4 (v0.5 of the page):** a **Shop** tab (Power-ups for each game, Sell spares, Forge) and a **Trades** tab, and a
+- **Step 4 (v0.5 of the page):** a **Shop** tab (Power-ups for each game, Sell cards, Forge) and a **Trades** tab, and a
   gem counter next to the coins. Selling, buying and forging ask twice ("tap again"); every action has its own sound
   (`SFX.sell`, `forge`, `buy`, `sent`, `traded`, `declined`, `no`, `arm`, `pick`, `gem` in `src/30_audio.js`) and a
   movement (a sold card flies into the gem counter, a forged card comes up close, a bought power-up glows).
@@ -32,7 +32,7 @@ things are now.
 | `src/30_audio.js`, `src/40_motion.js` | Sound (`SFX`); springs, particles, the main loop. `LITE` (Chromebooks) halves the particles and repaints the foil less. |
 | `src/50_pack.js` | Tearing the pack. A press buys it first (`G.buy`: the server rolls it), then it tears. |
 | `src/60_reveal.js`, `src/70_library.js`, `src/75_ach.js` | The reveal and summary; the Library and close-up; Achievements (bounties with a daily swap, story, mastery). |
-| `src/77_shop.js` | The Shop: power-ups (pictures in `PU_ART`), selling spares, the forge, "tap again" (`armed`), the little movements. |
+| `src/77_shop.js` | The Shop: power-ups (pictures in `PU_ART`), selling cards (spares, and last copies when asked), the forge, "tap again" (`armed`), the little movements. |
 | `src/78_trade.js` | Trades: offers for you and yours, the composer (find a player, pick spares, the fairness meter), recent trades. |
 | `src/90_main.js` | State, layout, tabs, input, start-up, messages to the game (`postMessage`: `close`, `coins`). `window.__cards` is a test hook: keep it. |
 | `build.py` | Writes `public/index.html` (test page), `../public/cards.html` (Olympus Hunt, served as `/cards`) and `../src/cards_data.js` (for the server). Copies Olympus Hunt's sprite code out of `game-src/`. |
@@ -60,6 +60,11 @@ node olympus-cards/test/game_check.js http://127.0.0.1:8788
 - An achievement pays once per account (one row per account, game and id). A bounty's payment is a row too, keyed by the
   day or week. A hunt counts toward a bounty only with 60 seconds of new play time behind it.
 - Daily bounties reset at midnight UTC, weeks on Monday.
+- Brick & Coin's levels and firsts (producer, factory, going public, a stock, a property) count company by company (13 Dec
+  2026): its server sends each company on its own (`cl` in the summary), and a company pays for getting past where it
+  stood when the bank first saw it (`bcPerCo` in `src/cards.js`). Before, the bank used the best level of all your
+  companies, so a second company reaching Market Row paid nothing if the first was past it before the reset. A level-up
+  since the reset that's still in a company's news (its last 12 items) counts for companies the bank only sees later.
 - New tables only; no existing table changes. Step 4 added `card_trade` and `card_guard`: a batch that must happen whole
   (a sale, a forge, a purchase, a trade's swap) writes a guard row after each step that has to change exactly one row
   (`ok = changes()`, CHECK ok = 1), so if anything changed meanwhile the whole batch rolls back.

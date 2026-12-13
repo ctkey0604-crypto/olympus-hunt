@@ -55,7 +55,13 @@ async function step4(BC) {
   const g0 = (await call('GET', '/api/cards/peek', undefined, t1)).d.gems;
   let r = await call('POST', '/api/cards/sell', { cards: [{ id: spareId, plain: 1, foil: 0 }] }, t1);
   ok(r.status === 200 && r.d.got === SELL[CARD[spareId].r] && r.d.gems === g0 + r.d.got && r.d.own[spareId][0] === own[spareId][0] - 1, `a spare ${CARD[spareId].name} sells for ${SELL[CARD[spareId].r]} gems`);
-  ok(oneId && (await call('POST', '/api/cards/sell', { cards: [{ id: oneId, plain: 1, foil: 0 }] }, t1)).status === 409, 'the only copy of a card can’t be sold');
+  ok(oneId && (await call('POST', '/api/cards/sell', { cards: [{ id: oneId, plain: 1, foil: 0 }] }, t1)).status === 409, 'the only copy of a card can’t be sold as a spare');
+  // 13 Dec 2026: it can be sold when the player says so (all: true), and then it's gone from the Library
+  const g1x = (await call('GET', '/api/cards/peek', undefined, t1)).d.gems;
+  r = await call('POST', '/api/cards/sell', { cards: [{ id: oneId, plain: 1, foil: 0, all: true }] }, t1);
+  const ownX = await ownOf(t1);
+  ok(r.status === 200 && r.d.gems === g1x + SELL[CARD[oneId].r] && r.d.own[oneId][0] === 0 && !ownX[oneId], `a last copy sells when asked for (${CARD[oneId].name}), and leaves the Library`);
+  ok((await call('POST', '/api/cards/sell', { cards: [{ id: oneId, plain: 1, foil: 0, all: true }] }, t1)).status === 409, 'and it can’t be sold twice');
   own = await ownOf(t1);
   const lastSpare = Object.keys(own).find(id => own[id][1] === 0 && own[id][0] === 2);
   if (lastSpare) {

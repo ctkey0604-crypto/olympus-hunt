@@ -102,7 +102,9 @@ The list as it was:
   bounties.
 
 ### Gems, and why players keep collecting
-- **The first copy of every card can't be sold.** It stays in the Library for good, and only spares can be sold.
+- **Spares sell freely; a last copy only when you ask for it.** "Sell all spares" and the spare tiles never touch the copy
+  the Library keeps. Since 13 Dec 2026 (Connor: "make sure you can sell your cards") a card you have one of can be sold
+  too, from its own tile with a warning ("It leaves your Library"); the forge can make it again. Trades stay spares only.
 - Selling and forging prices:
 
   | | Common | Uncommon | Rare | Epic | Mythic |

@@ -61,12 +61,14 @@ const LocalBank = {
     const s = G.save;
     return { local: true, coins: s.coins, gems: s.gems, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
   },
-  async sell(cards) {
+  async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library)
     const s = G.save, own = s.own; let got = 0, sold = 0;
-    for (const x of cards) { const o = own[x.id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('You can only sell spares: one of every card stays in your Library.', 409); }
+    for (const x of cards) { const o = own[x.id], sp = !o ? { plain: 0, foil: 0 } : x.all ? { plain: o.n - o.f, foil: o.f } : spareOf(o.n, o.f); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('Those spares aren’t there any more. One of every card stays unless you sell your last one.', 409); }
     for (const x of cards) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
+    const out = Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]]));
+    for (const x of cards) if (own[x.id].n <= 0) delete own[x.id];
     s.gems += got; storeSave(s);
-    return { sold, got, gems: s.gems, own: Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]])) };
+    return { sold, got, gems: s.gems, own: out };
   },
   async forge(id) {
     const s = G.save, c = CARD[id], price = FORGE[c.r];

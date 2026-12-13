@@ -198,7 +198,14 @@ async function tapThrough(page, shots, prefix) {
     await pg.click('.tile[data-sell]'); await pg.click('.tile[data-sell]'); await wait(1300);
     ok(await gems() > g1, `${label}: selling one spare pays gems (+${await gems() - g1})`);
     await pg.click('[data-sellall]'); await pg.click('[data-sellall]'); await wait(1600);
-    ok(await pg.evaluate(() => !document.querySelector('.tile[data-sell]') && Object.values(window.__cards.G.own).every(o => o.n === 1 || (o.f > 0 && o.n === o.f && o.n === 1))), `${label}: Sell all sells every spare and keeps one of each card`);
+    ok(await pg.evaluate(() => !document.querySelector('.tile[data-sell]:not([data-last])') && Object.values(window.__cards.G.own).every(o => o.n === 1 || (o.f > 0 && o.n === o.f && o.n === 1))), `${label}: Sell all sells every spare and keeps one of each card`);
+    // 13 Dec 2026: a card you have one of can be sold too, after asking (it leaves the Library)
+    const last = await pg.evaluate(() => { const t = document.querySelector('.tile[data-last]'); return t && t.dataset.sell; }), g2 = await gems(), have = await pg.evaluate(() => Object.keys(window.__cards.G.own).length);
+    await pg.click('.tile[data-last]'); await wait(200);
+    ok(!!last && await pg.evaluate(id => !!window.__cards.G.own[id] && /leaves your Library/.test(document.querySelector('.tile.armed .ask').textContent), last) && await gems() === g2, `${label}: a last copy can be sold, and the first tap warns it leaves the Library`);
+    await pg.click('.tile[data-last].armed'); await wait(1300);
+    ok(await pg.evaluate(([id, n]) => !window.__cards.G.own[id] && Object.keys(window.__cards.G.own).length === n - 1, [last, have]) && await gems() > g2, `${label}: the second tap sells it: gone from the Library (+${await gems() - g2} gems)`);
+    if (label === 'laptop') await pg.screenshot({ path: path.join(OUT, 's1b-sold-last.png') });
     await pg.click('[data-shop="forge"]'); await wait(300);
     const miss = await pg.evaluate(() => document.querySelectorAll('.tile[data-forge]').length);
     await pg.click('.tile[data-forge]:not(.poor)'); await pg.click('.tile[data-forge]:not(.poor)'); await wait(1500);

@@ -257,6 +257,8 @@ html.rot,html.rot *{touch-action:none!important}
 .tile canvas{width:100%;aspect-ratio:5/7;height:auto;display:block;border-radius:4px;box-shadow:0 4px 12px #000a;transition:transform .12s}
 .tile:hover canvas{transform:translateY(-3px)}
 .tile .n{position:absolute;right:-4px;top:-6px;font:500 14px/1 var(--ui);background:var(--gold);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
+.tile .n.l{background:#c0412e;color:#fff4e6}
+.tile.last canvas{box-shadow:0 4px 12px #000a,0 0 0 2px #c0412e88}
 .tile .f{position:absolute;left:-4px;top:-6px;font:500 13px/1 var(--ui);background:linear-gradient(90deg,#ff9a8a,#ffe08a,#9af0b0,#8ac8ff,#e0a0ff);color:#1a0d06;padding:4px 6px;box-shadow:2px 2px 0 #000}
 .tile small{font-size:14px;color:var(--bone-dim);display:flex;justify-content:center;gap:4px;align-items:center}
 .tile .ask{position:absolute;left:0;right:0;top:0;aspect-ratio:5/7;display:none;place-items:center;align-content:center;gap:6px;padding:8px;border-radius:4px;
@@ -2170,12 +2172,14 @@ const LocalBank = {
     const s = G.save;
     return { local: true, coins: s.coins, gems: s.gems, own: s.own, ach: [], daily: { list: [] }, weekly: { list: [] }, guest: false, welcome: 0, caught: [], power: localPower(s), trades: 0 };
   },
-  async sell(cards) {
+  async sell(cards) {      // spares, or with all: true every copy (the last one leaves the Library)
     const s = G.save, own = s.own; let got = 0, sold = 0;
-    for (const x of cards) { const o = own[x.id], sp = spareOf(o ? o.n : 0, o ? o.f : 0); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('You can only sell spares: one of every card stays in your Library.', 409); }
+    for (const x of cards) { const o = own[x.id], sp = !o ? { plain: 0, foil: 0 } : x.all ? { plain: o.n - o.f, foil: o.f } : spareOf(o.n, o.f); if (!o || x.plain > sp.plain || x.foil > sp.foil) throw fail('Those spares aren’t there any more. One of every card stays unless you sell your last one.', 409); }
     for (const x of cards) { const o = own[x.id]; o.n -= x.plain + x.foil; o.f -= x.foil; got += SELL[CARD[x.id].r] * (x.plain + x.foil * FOIL_SELL); sold += x.plain + x.foil; }
+    const out = Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]]));
+    for (const x of cards) if (own[x.id].n <= 0) delete own[x.id];
     s.gems += got; storeSave(s);
-    return { sold, got, gems: s.gems, own: Object.fromEntries(cards.map(x => [x.id, [own[x.id].n, own[x.id].f]])) };
+    return { sold, got, gems: s.gems, own: out };
   },
   async forge(id) {
     const s = G.save, c = CARD[id], price = FORGE[c.r];
@@ -3700,15 +3704,26 @@ function spareTiles(set) {
   }
   return out;
 }
+// cards you have only one of (no spares left): that copy can be sold too, and then the card leaves the Library
+// (Connor, 13 Dec 2026: "make sure you can sell your cards")
+function lastTiles(set) {
+  const out = [];
+  for (const c of setCards(set)) {
+    const o = G.own[c.id]; if (!o || o.n < 1) continue;
+    const sp = spareOf(o.n, o.f); if (sp.plain + sp.foil) continue;
+    out.push({ id: c.id, foil: o.f > 0, n: 1, gems: SELL[c.r] * (o.f > 0 ? FOIL_SELL : 1), last: true });
+  }
+  return out;
+}
 
 function shopRender() {
   const box = $('shopBody'), gems = G.gems;
-  const tiles = CFG.sets.flatMap(spareTiles), nSpare = tiles.reduce((n, t) => n + t.n, 0);
+  const tiles = CFG.sets.flatMap(spareTiles), nSpare = tiles.reduce((n, t) => n + t.n, 0), lasts = CFG.sets.flatMap(lastTiles);
   const seg = [['power', 'Power-ups'], ['sell', `Sell cards${nSpare ? ` <i>${nSpare}</i>` : ''}`], ['forge', 'Forge']]
     .map(([k, t]) => `<button type="button" data-shop="${k}" aria-pressed="${SHOP.tab === k}">${t}</button>`).join('');
-  const head = `<div class="ach-head"><div><h2>Shop</h2><p>You have ${gemTag(gems)} · gems come from selling spare cards</p></div></div><div class="seg" role="group" aria-label="Shop">${seg}</div>`;
-  if (G.guest) { box.innerHTML = head + `<div class="guest"><h3>Log in to use the shop</h3><p>Sell spare cards for gems, then spend them on power-ups in both games, or forge cards you’re missing. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account.</p></div>`; return; }
-  box.innerHTML = head + (SHOP.tab === 'sell' ? sellHtml(tiles, nSpare) : SHOP.tab === 'forge' ? forgeHtml() : powerHtml());
+  const head = `<div class="ach-head"><div><h2>Shop</h2><p>You have ${gemTag(gems)} · gems come from selling cards</p></div></div><div class="seg" role="group" aria-label="Shop">${seg}</div>`;
+  if (G.guest) { box.innerHTML = head + `<div class="guest"><h3>Log in to use the shop</h3><p>Sell cards for gems, then spend them on power-ups in both games, or forge cards you’re missing. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account.</p></div>`; return; }
+  box.innerHTML = head + (SHOP.tab === 'sell' ? sellHtml(tiles, nSpare, lasts) : SHOP.tab === 'forge' ? forgeHtml() : powerHtml());
   if (SHOP.tab === 'power') for (const el of box.querySelectorAll('[data-icon]')) el.replaceWith(Object.assign(puIcon(el.dataset.icon), { className: '' }));
   for (const el of box.querySelectorAll('[data-card]')) {
     const id = el.dataset.card, cv = el.dataset.miss ? cardMissing(id) : cardFront(id, el.dataset.foil === '1');
@@ -3752,20 +3767,22 @@ async function buyPowerup(id, btn) {
   finally { SHOP.busy = false; }
 }
 
-/* ---- selling spares ---- */
-function sellHtml(tiles, nSpare) {
-  if (!nSpare) return `<p class="empty">No spares yet. When a pack gives you a card you already have, the extra copy is a <b>spare</b>: sell it here for gems. One of every card always stays in your Library.</p>`;
+/* ---- selling cards: spares first (extra copies), then your last copies, which leave the Library ---- */
+function sellHtml(tiles, nSpare, lasts) {
+  if (!lasts.length && !nSpare) return `<p class="empty">No cards yet. Open a pack, then sell cards here for gems.</p>`;
   const worth = tiles.reduce((n, t) => n + t.n * t.gems, 0), arm = SHOP.armed === 'sellall';
-  let out = `<div class="sellbar"><p>You have <b>${nSpare} spare${nSpare > 1 ? 's' : ''}</b> worth ${gemTag(worth)}. One of every card always stays in your Library.</p>`
+  let out = nSpare ? `<div class="sellbar"><p>You have <b>${nSpare} spare${nSpare > 1 ? 's' : ''}</b> worth ${gemTag(worth)}. A spare is an extra copy: selling spares never takes a card out of your Library.</p>`
     + `<div class="acts"><button class="btn main${arm ? ' armed' : ''}" type="button" data-sellall>${arm ? `Sell all ${nSpare} for ${worth}?` : 'Sell all spares'}</button>${arm ? '<button class="btn" type="button" data-unarm>Keep them</button>' : ''}</div></div>`
-    + `<p class="lead-p">Each spare sells for ${RARS.map(r => `${RAR[r].name} ${SELL[r]}`).join(' · ')} gems, and a foil one for ${FOIL_SELL} times as much. Tap a card to sell one.</p>`;
+    : `<p class="empty">No spares right now. When a pack gives you a card you already have, the extra copy is a <b>spare</b>. You can still sell your last copy of a card below: it leaves your Library.</p>`;
+  out += `<p class="lead-p">A card sells for ${RARS.map(r => `${RAR[r].name} ${SELL[r]}`).join(' · ')} gems, and a foil one for ${FOIL_SELL} times as much. Tap a card to sell one.</p>`;
+  const tile = t => { const key = `sell:${t.id}:${t.foil ? 1 : 0}:${t.last ? 1 : 0}`, arm = SHOP.armed === key, name = esc(CARD[t.id].name);
+    return `<button class="tile${t.last ? ' last' : ''}${arm ? ' armed' : ''}" type="button" data-sell="${t.id}" data-foil="${t.foil ? 1 : 0}"${t.last ? ' data-last="1"' : ''} aria-label="${name}${t.foil ? ', foil' : ''}: ${t.last ? 'your last one' : `${t.n} spare${t.n > 1 ? 's' : ''}`}, ${t.gems} gems${t.last ? '' : ' each'}">`
+      + `<i data-card="${t.id}" data-foil="${t.foil ? 1 : 0}"></i>${t.last ? '<span class="n l">Last one</span>' : `<span class="n">×${t.n}</span>`}${t.foil ? '<span class="f">Foil</span>' : ''}`
+      + `<small>+${gemTag(t.gems)}${t.last ? '' : ' each'}</small><span class="ask">${t.last ? `Sell your last ${name} for <b>${t.gems} gems</b>? It leaves your Library.` : `Sell one for <b>${t.gems} gems</b>?`}<br>Tap again</span></button>`; };
   for (const set of CFG.sets) {
-    const ts = tiles.filter(t => CARD[t.id].set === set); if (!ts.length) continue;
-    out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${ts.reduce((n, t) => n + t.n, 0)} spares</small></h3><div class="tiles">`
-      + ts.map(t => { const key = `sell:${t.id}:${t.foil ? 1 : 0}`, arm = SHOP.armed === key;
-        return `<button class="tile${arm ? ' armed' : ''}" type="button" data-sell="${t.id}" data-foil="${t.foil ? 1 : 0}" aria-label="${esc(CARD[t.id].name)}${t.foil ? ', foil' : ''}: ${t.n} spare${t.n > 1 ? 's' : ''}, ${t.gems} gems each">`
-          + `<i data-card="${t.id}" data-foil="${t.foil ? 1 : 0}"></i><span class="n">×${t.n}</span>${t.foil ? '<span class="f">Foil</span>' : ''}`
-          + `<small>+${gemTag(t.gems)} each</small><span class="ask">Sell one for <b>${t.gems} gems</b>?<br>Tap again</span></button>`; }).join('') + '</div>';
+    const ts = tiles.filter(t => CARD[t.id].set === set), ls = lasts.filter(t => CARD[t.id].set === set); if (!ts.length && !ls.length) continue;
+    if (ts.length) out += `<h3 class="sec-h">${esc(SETS[set].name)}<small>${ts.reduce((n, t) => n + t.n, 0)} spares</small></h3><div class="tiles">${ts.map(tile).join('')}</div>`;
+    if (ls.length) out += `<h3 class="sec-h">${ts.length ? 'Only one left' : esc(SETS[set].name)}<small>${ls.length} card${ls.length > 1 ? 's' : ''} you have one of · selling it takes it out of your Library</small></h3><div class="tiles">${ls.map(tile).join('')}</div>`;
   }
   return out;
 }
@@ -3777,15 +3794,17 @@ async function sellSome(list, els) {
     els.forEach((el, i) => setTimeout(() => flyToGems(el), i * 70));
     SFX.sell(r.sold);
     setTimeout(() => { setGems(r.gems, 'bump'); plusAt($('gems'), `+${r.got}`); shopRender(); }, Math.min(900, 380 + els.length * 70));
-    note(`Sold ${r.sold} spare${r.sold > 1 ? 's' : ''} for ${r.got} gems.`);
+    const gone = list.filter(x => x.all && !G.own[x.id]).map(x => CARD[x.id].name);
+    note(gone.length ? `Sold your last ${gone.join(', ')} for ${r.got} gems. ${gone.length > 1 ? 'They’ve' : 'It’s'} left your Library.` : `Sold ${r.sold} ${list.some(x => x.all) ? 'card' : 'spare'}${r.sold > 1 ? 's' : ''} for ${r.got} gems.`);
     $('prog').textContent = `${ownedCount()}/${CARDS.length}`;
   } catch (e) { refuse(e.message); refresh(); }
   finally { SHOP.busy = false; }
 }
 function sellOne(btn) {
-  const id = btn.dataset.sell, foil = btn.dataset.foil === '1', key = `sell:${id}:${foil ? 1 : 0}`;
+  const id = btn.dataset.sell, foil = btn.dataset.foil === '1', last = btn.dataset.last === '1', key = `sell:${id}:${foil ? 1 : 0}:${last ? 1 : 0}`;
   if (!armed(key)) return shopRender();
-  sellSome([{ id, plain: foil ? 0 : 1, foil: foil ? 1 : 0 }], [btn.querySelector('canvas')]);
+  // all: the last copy may go too (a spare tile asks for spares only, so it can never take the last one by mistake)
+  sellSome([Object.assign({ id, plain: foil ? 0 : 1, foil: foil ? 1 : 0 }, last ? { all: true } : {})], [btn.querySelector('canvas')]);
 }
 function sellAll() {
   if (!armed('sellall')) return shopRender();

@@ -454,7 +454,7 @@ async function me(env, user, game, now) {
     p: n0(parse(row.prog, [])[i]), coins, done: done.has(idOf(i)), pct: !!(defs[id] && defs[id].pct) })) : [];
   return {
     game, coins: w.coins, gems: w.gems, packs: w.packs, welcome, caught, power, trades: tr ? tr.n : 0,
-    own: Object.fromEntries((own || []).filter(r => CARD[r.card]).map(r => [r.card, [r.n, r.foil]])),
+    own: Object.fromEntries((own || []).filter(r => CARD[r.card] && r.n > 0).map(r => [r.card, [r.n, r.foil]])),
     pity: Object.fromEntries((pity || []).map(r => [r.card_set, PITY - 1 - r.since])),
     ach: G.ach.map(a => ({ id: a.id, name: a.name, coins: a.coins, kind: a.kind, t: a.t, p: Math.min(a.t, n0(prog[a.id])), done: done.has(a.id) })),
     daily: { reset: nextDay(now) - now, reroll: !!b.daily && !b.daily.rerolled, list: bounties(b.daily, G.bounty, BOUNTY_COINS, i => `d:${b.day}:${i}`) },
@@ -477,7 +477,7 @@ async function openPack(env, user, set, now) {
     const p = await env.DB.prepare('SELECT since FROM card_pity WHERE user = ? AND card_set = ?').bind(user, set).first(), since = p ? p.since : 0;
     const pull = rollPack(set, rnd, since >= PITY - 1 ? 'M' : null), mythic = pull.some(c => CARD[c.id].r === 'M');
     const ids = [...new Set(pull.map(c => c.id))];
-    const { results: had } = await env.DB.prepare(`SELECT card FROM card_own WHERE user = ? AND card IN (${ids.map(() => '?').join(',')})`).bind(user, ...ids).all();
+    const { results: had } = await env.DB.prepare(`SELECT card FROM card_own WHERE user = ? AND n > 0 AND card IN (${ids.map(() => '?').join(',')})`).bind(user, ...ids).all();
     const have = new Set((had || []).map(r => r.card));
     const DB = env.DB;
     await DB.batch([
@@ -552,21 +552,27 @@ const giveCards = (DB, user, id, t, now) => DB.prepare(`INSERT INTO card_own (us
   ON CONFLICT(user, card) DO UPDATE SET n = n + excluded.n, foil = foil + excluded.foil`).bind(user, id, t.plain + t.foil, t.foil, now);
 const ownOut = rows => Object.fromEntries([...rows.values()].map(r => [r.card, [r.n, r.foil]]));
 
-// Sell spares for gems: cards [{id, plain, foil}] (how many plain and foil copies of each).
+// Sell cards for gems: cards [{id, plain, foil}] (how many plain and foil copies of each). Spares only, unless the entry
+// says all: true (13 Dec 2026, Connor: "make sure you can sell your cards"): then every copy may go, the last one too, and
+// the card leaves the Library (its row stays at n = 0, which reads as not owned).
+const TAKE_ANY = 'UPDATE card_own SET n = n - ?, foil = foil - ? WHERE user = ? AND card = ? AND n - foil >= ? AND foil >= ?';
 async function sell(env, user, cards, now) {
-  const want = tally(cards);
-  if (!want.size) return { error: 'Pick some spare cards to sell.', status: 400 };
+  const want = tally(cards), every = new Set((Array.isArray(cards) ? cards : []).filter(x => x && x.all === true).map(x => String(x.id)));
+  if (!want.size) return { error: 'Pick some cards to sell.', status: 400 };
   await ensureWallet(env, user, now);
   const rows = await ownRows(env, user, [...want.keys()]);
-  if (!hasSpares(rows, want)) return { error: 'You can only sell spares: one of every card stays in your Library.', status: 409 };
+  const spares = new Map([...want].filter(([id]) => !every.has(id))), whole = [...want].filter(([id]) => every.has(id));
+  if (!hasSpares(rows, spares)) return { error: 'Those spares aren’t there any more. One of every card stays unless you sell your last one.', status: 409 };
+  if (whole.some(([id, t]) => { const r = rows.get(id); return !r || t.plain > r.n - r.foil || t.foil > r.foil; })) return { error: 'You don’t have that many of that card.', status: 409 };
   let gems = 0, n = 0;
   for (const [id, t] of want) { gems += SELL[CARD[id].r] * (t.plain + t.foil * FOIL_SELL); n += t.plain + t.foil; }
-  const DB = env.DB;
+  const DB = env.DB, gone = whole.filter(([id, t]) => rows.get(id).n === t.plain + t.foil).map(([id]) => id);
   try {
     await DB.batch([
-      ...[...want].flatMap(([id, t]) => [takeSpares(DB, user, id, t), guardChanged(DB)]),
+      ...[...spares].flatMap(([id, t]) => [takeSpares(DB, user, id, t), guardChanged(DB)]),
+      ...whole.flatMap(([id, t]) => [DB.prepare(TAKE_ANY).bind(t.plain + t.foil, t.foil, user, id, t.plain, t.foil), guardChanged(DB)]),
       DB.prepare('UPDATE card_wallet SET gems = gems + ? WHERE user = ?').bind(gems, user), guardChanged(DB),
-      DB.prepare('INSERT INTO card_ledger (user, at, gems, why) VALUES (?, ?, ?, ?)').bind(user, now, gems, `sold ${n} spare${n > 1 ? 's' : ''}`),
+      DB.prepare('INSERT INTO card_ledger (user, at, gems, why) VALUES (?, ?, ?, ?)').bind(user, now, gems, `sold ${n} card${n > 1 ? 's' : ''}` + (gone.length ? ` (last copy: ${gone.join(', ')})` : '')),
       guardClear(DB),
     ]);
   } catch (e) { return { error: 'Your cards changed meanwhile. Try again.', status: 409 }; }
