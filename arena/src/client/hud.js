@@ -1,10 +1,12 @@
-// THE HUD: health and armor, weapons, heals, Favor, players left, the fog timer, the minimap, the kill feed,
-// banners and the prompt for what "use" would do. It only touches the page when a value actually changes.
+// THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
+// the comeback countdown with its weapon picker, the minimap, the kill feed, banners and the "use" prompt.
+// It only touches the page when a value actually changes.
 
-import { WEAPONS, RARITY, ITEMS } from '../shared/data.js';
-import { aliveTeams, weaponOf } from '../shared/combat.js';
-import { useTarget, shipCost, ownDrop } from '../shared/match.js';
-import { iconURL } from './art.js';
+import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, LOADOUT } from '../shared/data.js';
+import { weaponOf } from '../shared/combat.js';
+import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
+import { buildCheck } from '../shared/build.js';
+import { iconURL, palisadeSprite, wallSprite, doorSprite } from './art.js';
 
 const $ = id => document.getElementById(id);
 const cache = {};
@@ -13,41 +15,54 @@ const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cach
 export const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const weaponName = w => (w.r ? RARITY[w.r].name + ' ' : '') + WEAPONS[w.w].name;
-export const itemName = it => it.k === 'weapon' ? weaponName(it) : it.k === 'herb' || it.k === 'elixir' ? `${ITEMS[it.k].name}${it.n > 1 ? ' x' + it.n : ''}` : ITEMS[it.k].name;
+export const itemName = it => it.k === 'weapon' ? weaponName(it) : it.k === 'coins' ? `${it.n} coins` : (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') ? `${ITEMS[it.k].name}${it.n > 1 ? ' x' + it.n : ''}` : ITEMS[it.k].name;
 
-export function initHud() {
-  for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
-  for (const k of Object.keys(cache)) delete cache[k];
-  $('feed').textContent = ''; $('toasts').textContent = '';
+// Little pictures of each piece for the build bar, in your team's colour.
+const PIECE_URL = {};
+export function pieceURL(kind, team) {
+  const key = kind + team;
+  if (PIECE_URL[key]) return PIECE_URL[key];
+  const col = TEAMS[team].color;
+  const s = kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col) : wallSprite(0, 1, col, kind === 'slit');
+  const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
+  c.getContext('2d').drawImage(s.c, 0, 0);
+  return (PIECE_URL[key] = c.toDataURL());
 }
 
-export function updateHud(m, me, viewer, o) {
-  const teams = aliveTeams(m).size, people = m.fighters.filter(f => f.alive).length;
-  set('hAlive', 'text', String(m.cfg.match.teamSize > 1 ? teams : people));
-  document.querySelector('#hAlive + span').textContent = m.cfg.match.teamSize > 1 ? 'teams left' : 'left';
-  set('hKills', 'text', String(me.kills));
-  set('hKillsL', 'text', me.kills === 1 ? 'kill' : 'kills');
-  set('hFavor', 'text', String(me.favor));
-  // fog timer
-  const g = m.ring;
-  let ft = '', fv = '';
-  if (m.phase === 'countdown') { ft = 'The Games begin in'; fv = fmtTime(m.countdown); }
-  else if (m.phase === 'over') { ft = ''; fv = ''; }
-  else if (g.state === 'wait') { ft = 'Fog moves in'; fv = fmtTime(g.t); }
-  else if (g.state === 'shrink') { ft = 'The fog is closing'; fv = fmtTime(g.t); }
-  else { ft = 'The fog has closed'; }
-  set('hFogText', 'text', ft); set('hFogTime', 'text', fv);
-  const outside = viewer && viewer.alive && Math.hypot(viewer.x - g.x, viewer.y - g.y) > g.r;
-  cls('hFog', 'warn', g.state === 'shrink' || !!outside);
-  if (outside) set('hFogText', 'text', 'You are in the fog!');
+export function initHud(m, me, onPiece, onLoadout) {
+  for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
+  for (const k of Object.keys(cache)) delete cache[k];
+  $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
+  $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
+  $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
+  $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
+    const P = PIECES[k], cost = Object.entries(P.cost).map(([r, n]) => `${n} ${r}`).join(' + ');
+    return `<button type="button" class="bp" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
+  }).join('');
+  $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
+  $('loadouts').innerHTML = LOADOUT.map(w => `<button type="button" data-w="${w}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('');
+  $('loadouts').onclick = e => { const b = e.target.closest('button'); if (b) onLoadout(b.dataset.w); };
+}
 
-  // health and armor
+export function updateHud(m, me, o) {
+  // scoreboard
+  const lead = Math.max(...m.teams.map(t => t.kills));
+  for (const t of m.teams) {
+    const el = $('tm' + t.id);
+    const k = 'tm' + t.id + ':' + t.kills + (t.hearth ? '' : '*') + (t.kills === lead && lead > 0 ? 'L' : '');
+    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.kills; el.classList.toggle('lead', t.kills === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
+  }
+  set('clock', 'text', fmtTime(timeLeft(m)));
+  set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
+
+  // health, armor, stamina
   const hp = Math.max(0, me.hp), ar = me.armor;
   set('hpFill', 'width', (hp / me.maxHp) * 100 + '%'); set('hpGhost', 'width', (hp / me.maxHp) * 100 + '%');
-  set('hpText', 'text', String(Math.ceil(hp)));
+  set('hpText', 'text', me.alive ? String(Math.ceil(hp)) : '');
   set('armorFill', 'width', Math.min(100, ar) + '%'); set('armorText', 'text', ar > 0 ? String(Math.ceil(ar)) : '');
-  cls('bars', 'dead', !me.alive);
-  $('hpFill').parentElement.classList.toggle('low', hp < 30 && me.alive);
+  set('stamFill', 'width', (me.stamina / me.maxStamina) * 100 + '%');
+  cls('stamBar', 'tired', me.exhausted);
+  cls('hpFill', 'low', false); $('hpFill').parentElement.classList.toggle('low', hp < 30 && me.alive);
   // weapons
   for (let i = 0; i < 2; i++) {
     const w = me.weapons[i], id = 'slot' + i, el = $(id);
@@ -61,57 +76,78 @@ export function updateHud(m, me, viewer, o) {
     }
     cls(id, 'on', me.slot === i);
   }
-  // heals and shipments
   set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
   set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
-  const cost = shipCost(m, me), can = m.cfg.shipment.on && me.favor >= cost && !ownDrop(m, me) && m.phase === 'live';
+  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Greek fire"><b>${me.items.fire}</b><kbd>G</kbd>`);
+  set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
+  const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
   cls('itShip', 'ready', can); cls('tShip', 'off', !can);
-  set('itShip', 'display', m.cfg.shipment.on ? '' : 'none'); set('tShip', 'display', m.cfg.shipment.on ? '' : 'none');
+
+  // the build bar
+  set('buildBar', 'hidden', !o.building || !me.alive);
+  if (o.building) {
+    for (const el of $('buildPieces').children) {
+      const k = el.dataset.k, P = PIECES[k], short = Object.entries(P.cost).some(([r, n]) => me[r] < n);
+      const key = k + (o.piece === k) + short;
+      if (cache['bp' + k] !== key) { cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.querySelector('em').classList.toggle('no', short); }
+    }
+    const why = o.ghost ? (o.ghost.ok ? (o.ghost.upgrade ? 'Upgrade this wall to stone' : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : o.ghost.why) : '';
+    set('buildWhy', 'text', why); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok));
+  }
+  set('tAtkLabel', 'text', o.building ? 'Place' : '');
+
+  // coming back after a fall
+  const dead = !me.alive && m.phase === 'live';
+  set('respawn', 'hidden', !dead);
+  if (dead) {
+    const tm = m.teams[me.team];
+    set('respawnText', 'html', `Back in ${Math.max(1, Math.ceil(me.respawnT))}<small>${tm.hearth ? 'at your Hearth. Pick what you come back with:' : 'Your Hearth is out: you’ll come back at the camp. Pick what you come back with:'}</small>`);
+    for (const el of $('loadouts').children) { const on = el.dataset.w === me.loadout; const k = 'lo' + el.dataset.w; if (cache[k] !== on) { cache[k] = on; el.classList.toggle('on', on); } }
+  }
 
   // what "use" would do
   let p = '', useLabel = '';
-  if (me.alive && m.phase === 'live') {
+  if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
     if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
     else if (t && t.kind === 'loot') {
       const w = t.o.item, old = me.weapons[me.slot];
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
-    } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'feast' ? 'Feast chest' : t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
+    } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
 }
+export { buildCheck };
 
 // ---- the minimap ----
 let miniImg = null;
 export function setMiniMap(img) { miniImg = img; }
-export function drawMini(m, me, viewer, t) {
+export function drawMini(m, me, t) {
   const c = $('mini'), x = c.getContext('2d'), S = c.width, map = m.map, k = S / map.w;
   x.imageSmoothingEnabled = false;
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
-  const g = m.ring;
-  // fog outside the circle
-  x.save(); x.beginPath(); x.rect(0, 0, S, S); x.arc(g.x * k, g.y * k, Math.max(0, g.r * k), 0, Math.PI * 2, true);
-  x.fillStyle = 'rgba(170,184,150,.55)'; x.fill('evenodd'); x.restore();
-  x.strokeStyle = '#ffffff'; x.lineWidth = 1; x.beginPath(); x.arc(g.x * k, g.y * k, g.r * k, 0, Math.PI * 2); x.stroke();
-  if (g.state === 'wait' && m.phase === 'live') { x.setLineDash([3, 3]); x.strokeStyle = '#ffffffbb'; x.beginPath(); x.arc(g.tx * k, g.ty * k, g.tr * k, 0, Math.PI * 2); x.stroke(); x.setLineDash([]); }
-  // shipments (everyone sees the beams), the Feast
+  for (const b of Object.values(m.builds)) { x.fillStyle = b.kind === 'hearth' ? '#ffd463' : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(map.tile * k)), Math.max(1, Math.ceil(map.tile * k))); }
+  for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
+    const tm = TEAMS[f.team];
+    x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;
+    x.beginPath(); x.arc(f.x * k, f.y * k, m.cfg.map.buildRadius * map.tile * k, 0, Math.PI * 2); x.stroke();
+    if (!m.teams[f.team].hearth && Math.floor(t * 3) % 2) { x.fillStyle = '#d9493b'; x.fillRect(Math.round(f.x * k) - 2, Math.round(f.y * k) - 2, 5, 5); }
+  }
   for (const d of m.drops) if (d.state !== 'open') { x.fillStyle = Math.floor(t * 4) % 2 ? '#e6f2ff' : '#5b9bd5'; x.fillRect(Math.round(d.x * k) - 2, Math.round(d.y * k) - 2, 5, 5); }
-  if (m.feast.state === 'called' || (m.feast.state === 'spawned' && m.chests.some(c2 => c2.kind === 'feast' && !c2.opened))) { x.fillStyle = '#ebc152'; x.fillRect(Math.round(map.cx * k) - 3, Math.round(map.cy * k) - 3, 7, 7); }
-  // you and your team
   for (const f of m.fighters) {
-    if (!f.alive || f.team !== (viewer || me).team) continue;
+    if (!f.alive || f.team !== me.team) continue;
     const px = f.x * k, py = f.y * k;
-    if (f === (viewer || me)) {
+    if (f === me) {
       x.fillStyle = '#000'; x.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
       x.fillStyle = '#ebc152'; x.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3);
       x.fillStyle = '#fff'; x.fillRect(Math.round(px + Math.cos(f.aim) * 4), Math.round(py + Math.sin(f.aim) * 4), 1, 1);
-    } else { x.fillStyle = '#9fc8ef'; x.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3); }
+    } else { x.fillStyle = TEAMS[f.team].light; x.fillRect(Math.round(px) - 1, Math.round(py) - 1, 3, 3); }
   }
 }
 
@@ -120,10 +156,14 @@ export function feed(html, cls2 = '') {
   const el = document.createElement('div');
   el.innerHTML = html; if (cls2) el.className = cls2;
   const f = $('feed'); f.appendChild(el);
-  while (f.children.length > 5) f.firstChild.remove();
-  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 6000);
+  while (f.children.length > 4) f.firstChild.remove();
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 600); }, 5000);
 }
+let lastToast = '', lastToastT = 0;
 export function toast(text, kind = '') {
+  const now = performance.now();
+  if (text === lastToast && now - lastToastT < 900) return;      // the same message twice in a row is noise
+  lastToast = text; lastToastT = now;
   const el = document.createElement('div');
   el.textContent = text; if (kind) el.className = kind;
   const t = $('toasts'); t.appendChild(el);

@@ -15,22 +15,23 @@ const GROUNDS = {
   water:  ['#2c6a8a', '#2a6383', '#3b82a3', '#2f7092'],
   rubble: ['#8f8677', '#7d7466', '#a39a8a', '#6f675a'],
   marble: ['#d3c7ad', '#c3b69b', '#c9bca1', '#b8ab90'],
+  planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
 };
 const G_IDX = Object.keys(GROUNDS), GC = G_IDX.map(k => GROUNDS[k].map(rgb));
 const gi = k => G_IDX.indexOf(k);
 const GROUND_OF = [];
 GROUND_OF[T.GRASS] = gi('grass'); GROUND_OF[T.MEADOW] = gi('meadow'); GROUND_OF[T.DIRT] = gi('dirt'); GROUND_OF[T.MARBLE] = gi('marble');
 GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.TREE] = gi('forest'); GROUND_OF[T.ROCK] = gi('grass');
-GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.PEDESTAL] = gi('marble'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
-GROUND_OF[T.HORN] = gi('marble'); GROUND_OF[T.RUBBLE] = gi('rubble');
-const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand');
+GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
+GROUND_OF[T.RUBBLE] = gi('rubble');
+const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
 const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#cf6a2f'), C_RING_D = rgb('#86391a'), C_INK = rgb('#1a1210');
 
 export const MINI_COLORS = [];
 Object.assign(MINI_COLORS, {
   [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#d3c7ad', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
-  [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.PEDESTAL]: '#8f98a8', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
-  [T.HORN]: '#e9c04f', [T.RUBBLE]: '#8f8677',
+  [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
+  [T.RUBBLE]: '#8f8677',
 });
 
 // A fast mix of three whole numbers into one (the ground is painted pixel by pixel, so this runs a lot).
@@ -41,14 +42,17 @@ export function makeTerrain(map) {
   const tileType = (tx, ty) => (tx < 0 || ty < 0 || tx >= n || ty >= n ? T.TREE : map.tiles[ty * n + tx]);
   // Which ground a pixel shows, with the borders jittered in 2-pixel steps.
   const groundAt = (px, py) => {
+    const own = tileType(Math.floor(px / TS), Math.floor(py / TS));
+    if (own === T.FLOOR) return PLANKS;
     const cx = px >> 1, cy = py >> 1, h = hash(seed, cx, cy);
     const jx = ((h & 7) - 3.5) * 0.9, jy = (((h >> 3) & 7) - 3.5) * 0.9;
-    return GROUND_OF[tileType(Math.floor((px + jx) / TS), Math.floor((py + jy) / TS))];
+    const g = GROUND_OF[tileType(Math.floor((px + jx) / TS), Math.floor((py + jy) / TS))];
+    return g === PLANKS ? GROUND_OF[own] : g;
   };
 
   function paint(cx, cy) {
     const c = mkCanvas(CH, CH), x = c.getContext('2d'), img = x.createImageData(CH, CH), buf = new Uint32Array(img.data.buffer);
-    const ox = cx * CH, oy = cy * CH, pedR = map.pedR;
+    const ox = cx * CH, oy = cy * CH, ringR = map.agoraR - 10;
     for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
       const px = ox + i, py = oy + j, g = groundAt(px, py), cols = GC[g], h = hash(seed + 5, px, py) & 255;
       let col;
@@ -56,14 +60,17 @@ export function makeTerrain(map) {
         const tx = Math.floor(px / TS), ty = Math.floor(py / TS), light = (tx + ty) % 2 === 0;
         col = px % TS === 0 || py % TS === 0 ? C_GROUT : h < 30 ? cols[light ? 2 : 3] : cols[light ? 0 : 1];
         const d = Math.hypot(px - map.cx, py - map.cy);
-        if (Math.abs(d - pedR) < 1.7) col = C_RING;
-        else if (Math.abs(d - pedR) < 2.7) col = C_RING_D;
-        else if (Math.abs(d - (pedR - 20)) < 0.9 && (Math.floor(Math.atan2(py - map.cy, px - map.cx) * 24) & 1)) col = C_RING_D;
+        if (Math.abs(d - ringR) < 1.7) col = C_RING;
+        else if (Math.abs(d - ringR) < 2.7) col = C_RING_D;
+        else if (Math.abs(d - (ringR - 20)) < 0.9 && (Math.floor(Math.atan2(py - map.cy, px - map.cx) * 24) & 1)) col = C_RING_D;
+      } else if (g === PLANKS) {                              // boards laid across the fort, joints staggered
+        const row = Math.floor(py / 5), seamX = (px + row * 11) % 23 === 0;
+        col = py % 5 === 0 || seamX ? cols[3] : h < 24 ? cols[2] : h < 60 ? cols[1] : cols[0];
       } else if (g === WATER) {
         const land = groundAt(px, py - 1) !== WATER || groundAt(px + 1, py) !== WATER || groundAt(px - 1, py) !== WATER || groundAt(px, py + 1) !== WATER;
         col = land ? C_FOAM : h < 20 ? cols[2] : h < 60 ? cols[1] : cols[0];
       } else {
-        col = h < 34 ? cols[1] : h < 56 ? cols[2] : h < 64 ? cols[3] : cols[0];
+        col = h < 22 ? cols[1] : h < 36 ? cols[2] : h < 40 ? cols[3] : cols[0];
         if (g === SAND && (groundAt(px, py - 1) === WATER || groundAt(px, py + 1) === WATER)) col = C_WET;
       }
       buf[j * CH + i] = col;
@@ -75,8 +82,8 @@ export function makeTerrain(map) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
       if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK) {
-        if (R() < 0.45) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
-        const fl = t === T.MEADOW ? 3 : R() < 0.12 ? 1 : 0;
+        if (R() < 0.22) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
+        const fl = t === T.MEADOW ? 2 : R() < 0.06 ? 1 : 0;
         for (let k = 0; k < fl; k++) if (R() < 0.7) { const cc = ['#f0e4cc', '#ebc152', '#d9493b', '#b58fd6'][(R() * 4) | 0], px = R() * 15, py = R() * 15; dot(cc, px, py); if (R() < 0.3) dot(cc, px + 1, py + 1); }
       } else if (t === T.FOREST || t === T.TREE) {
         if (R() < 0.5) dot(R() < 0.5 ? '#5a4630' : '#2b4724', R() * 15, R() * 15, 2, 1);
@@ -92,12 +99,6 @@ export function makeTerrain(map) {
       } else if (t === T.MARBLE && R() < 0.1) {
         let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#9c9078', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
       }
-    }
-    // The pedestals everyone starts on: round bronze plates.
-    for (const p of map.pedestals) {
-      const px = p.x - ox, py = p.y - oy;
-      if (px < -10 || py < -10 || px > CH + 10 || py > CH + 10) continue;
-      ellipse(x, px, py + 1, 7, 4, INK); ellipse(x, px, py, 7, 4, '#7a6a4a'); ellipse(x, px, py - 1, 6, 3, '#c9a032'); ellipse(x, px - 1, py - 2, 3, 1, '#e9c04f');
     }
     return c;
   }

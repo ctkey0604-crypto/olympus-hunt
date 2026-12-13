@@ -21,8 +21,10 @@ import { fileURLToPath } from 'node:url';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const SRC = join(HERE, 'src');
 const ENTRY = join(SRC, 'client', 'main.js');
-const VERSION = '0.1';
+const VERSION = '0.2';
 
+// Joins one entry file and everything it imports into one script.
+export function bundle(entry) {
 const mods = new Map();          // path -> { id, deps, code }
 const order = [];
 function load(path, stack = []) {
@@ -51,14 +53,17 @@ function load(path, stack = []) {
   mods.set(path, mod); order.push(mod);
   return mod;
 }
-load(ENTRY);
+load(entry);
+return `(() => {\n'use strict';\nconst ARENA_VERSION = ${JSON.stringify(VERSION)};\n${order.map(m => `// ---- ${relative(SRC, m.path)} ----\n${m.code}`).join('\n')}})();\n`;
+}
 
+export function buildGame() {
 const read = p => readFileSync(join(SRC, p), 'utf8');
 const font = name => 'data:font/woff2;base64,' + readFileSync(join(SRC, 'page', 'fonts', name)).toString('base64');
 let css = read('page/style.css').replace(/url\(FONT:([\w.-]+)\)/g, (_, n) => `url(${font(n)})`);
 css = read('page/fonts/digits.css') + '\n' + css;
 const body = read('page/body.html');
-const js = `(() => {\n'use strict';\nconst ARENA_VERSION = ${JSON.stringify(VERSION)};\n${order.map(m => `// ---- ${relative(SRC, m.path)} ----\n${m.code}`).join('\n')}})();\n`;
+const js = bundle(ENTRY);
 
 const TITLE = 'Arena (working title) · Inspirapixel';
 const SEARCH = 'A top-down pixel-art battle royale prototype: you against bots in a Greek-flavoured arena. Grab weapons at the Cornucopia or run for the trees, dash out of the way of swings, call in shipments with Favor, and outlast the closing fog. Works with touch, mouse or keyboard.';
@@ -89,4 +94,7 @@ mkdirSync(join(HERE, 'public'), { recursive: true });
 mkdirSync(join(HERE, 'dist'), { recursive: true });
 writeFileSync(join(HERE, 'public', 'index.html'), page);
 writeFileSync(join(HERE, 'dist', 'artifact.html'), page);
-console.log(`public/index.html: ${(Buffer.byteLength(page) / 1024).toFixed(0)} KB, ${order.length} source files, version ${VERSION}`);
+console.log(`public/index.html: ${(Buffer.byteLength(page) / 1024).toFixed(0)} KB, ${(js.match(/^\/\/ ---- /gm) || []).length} source files, version ${VERSION}`);
+}
+// Run as a command (node build.mjs), build the game; imported by a tool, do nothing until asked.
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildGame();

@@ -1,23 +1,22 @@
-// MENUS: the title screen (sponsor, Playtest settings, how to play), the results after a match, and pause.
+// MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
 // Choices and records are kept in this browser only (localStorage), and the game works without them.
 
 import { PLAYTEST } from '../shared/config.js';
-import { SPONSORS, SPONSOR_IDS } from '../shared/data.js';
+import { TEAMS } from '../shared/data.js';
 import { esc } from './hud.js';
 
 const $ = id => document.getElementById(id);
-const KEY = 'arena.settings.v1', REC = 'arena.records.v1';
+const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
 const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
-export const Settings = load(KEY, { sponsor: 'sparta', pt: {} });
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, bestPlace: 0 });
+export const Settings = load(KEY, { pt: {}, loadout: 'sword' });
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0 });
 export const saveSettings = () => save(KEY, Settings);
 export function recordMatch(me, won) {
-  Records.matches++; Records.kills += me.kills;
+  Records.matches++; Records.kills += me.kills; Records.built += me.built;
   if (won) Records.wins++;
   Records.bestKills = Math.max(Records.bestKills, me.kills);
-  Records.bestPlace = Records.bestPlace ? Math.min(Records.bestPlace, me.place) : me.place;
   save(REC, Records);
 }
 
@@ -45,18 +44,10 @@ export function drawBrand() {
 
 export function buildMenu(onPlay) {
   drawBrand();
-  // tabs
   for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
     for (const o of document.querySelectorAll('.tabs button')) o.classList.toggle('on', o === b);
     for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== 'tab-' + b.dataset.tab;
   });
-  // sponsors
-  const sp = $('sponsors');
-  sp.innerHTML = SPONSOR_IDS.map(id => { const s = SPONSORS[id]; return `<button type="button" class="sp" data-id="${id}" style="--c:${s.color}"><b style="color:${s.color}">${esc(s.name)}</b><span>${esc(s.bonus)}</span></button>`; }).join('');
-  const mark = () => { for (const b of sp.children) b.classList.toggle('on', b.dataset.id === Settings.sponsor); };
-  sp.addEventListener('click', e => { const b = e.target.closest('.sp'); if (!b) return; Settings.sponsor = b.dataset.id; saveSettings(); mark(); });
-  mark();
-  // playtest settings
   const rows = $('ptRows');
   const drawPt = () => {
     rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {
@@ -76,52 +67,41 @@ export function buildMenu(onPlay) {
 }
 export function showRecords() {
   const r = Records;
-  $('records').textContent = r.matches ? `${r.matches} match${r.matches > 1 ? 'es' : ''} · ${r.wins} win${r.wins === 1 ? '' : 's'} · ${r.kills} kills · best ${r.bestKills} in one match` : 'Your first Games await.';
+  $('records').textContent = r.matches ? `${r.matches} match${r.matches > 1 ? 'es' : ''} · ${r.wins} win${r.wins === 1 ? '' : 's'} · ${r.kills} kills · ${r.built} pieces built` : 'Your first match awaits.';
 }
 
 export function howtoHTML(touch) {
   const rows = touch ? [
-    ['Move', 'Left thumb, anywhere on the left side'],
+    ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
     ['Attack', 'Hold the red button to attack the nearest enemy. Drag it to aim yourself. A bow draws while held and shoots when you let go'],
-    ['Dash', 'Dash button. You can’t be hurt mid-dash'],
+    ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
+    ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
     ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
-    ['Heal', 'Heal button (uses Elixir when badly hurt, otherwise Herbs)'],
-    ['Swap', 'Swap button, or tap a weapon'],
-    ['Shipment', 'Ship button, when you have the Favor'],
+    ['Heal · Swap · Fire', 'Their buttons. Fire throws Greek fire, which burns walls down'],
+    ['Shipment', 'Ship button, when you have the coins'],
   ] : [
-    ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows'],
+    ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
-    ['Dash', 'Right click, <kbd>Space</kbd>, <kbd>Shift</kbd> or <kbd>K</kbd>. You can’t be hurt mid-dash'],
+    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Nothing can hurt you for the first part of a roll. Costs stamina'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
     ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
-    ['Heal', '<kbd>H</kbd> or <kbd>C</kbd>'],
-    ['Swap weapon', '<kbd>Q</kbd>, <kbd>L</kbd> or the mouse wheel'],
-    ['Shipment', '<kbd>B</kbd> (costs Favor)'],
+    ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
+    ['Greek fire', '<kbd>G</kbd> throws it. It burns walls down'],
+    ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    (touch ? '' : '') + `<p>Kills, chests and the crowned leader earn Favor. Spend it on a shipment: a blue beam shows everyone where it lands, so guard it. The fog closes in: stay inside the white circle. Bushes hide you until you attack.</p>`;
+    `<p>Kills win the match. Hit trees and rocks to gather wood and stone, then build walls, doors and arrow slits near your Hearth. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
 }
 
 const STAT = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-export function showResults(m, me, opts) {
-  const won = m.phase === 'over' && m.winner === me.team;
-  const total = m.cfg.match.teamSize > 1 ? new Set(m.fighters.map(f => f.team)).size : m.fighters.length;
-  const place = won ? 1 : me.place || '?';
-  $('rPlace').textContent = '#' + place;
-  $('rPlace').className = won ? 'win' : '';
-  $('rTitle').textContent = won ? (m.cfg.match.teamSize > 1 ? 'Champions!' : 'Champion!') : me.alive ? 'Still standing' : 'Fallen';
-  let sub = `${place === '?' ? '' : 'out of ' + total + (m.cfg.match.teamSize > 1 ? ' teams' : '')}`;
-  if (!won && !me.alive) {
-    const k = m.fighters.find(f => f.id === me.killedBy);
-    const how = me.killedWith === 'fog' ? 'lost in the fog' : me.killedWith === 'strike' ? 'struck by a shipment’s lightning' : k ? `to ${k.name}${me.killedWith && me.killedWith !== 'fists' ? '’s ' + me.killedWith : '’s fists'}` : '';
-    sub += how ? ' · ' + how : '';
-  }
-  $('rSub').textContent = sub;
-  const acc = me.shots ? Math.round((me.hits / Math.max(1, me.shots)) * 100) + '%' : '-';
-  const alive = (me.alive ? m.time : me.deathT) - m.cfg.match.countdown;
-  $('rStats').innerHTML = STAT(me.kills, 'kills') + STAT(Math.round(me.dmgDealt), 'damage') + STAT(Math.round(me.dmgTaken), 'taken') +
-    STAT(Math.floor(Math.max(0, alive) / 60) + ':' + String(Math.floor(Math.max(0, alive) % 60)).padStart(2, '0'), 'survived') +
-    STAT(me.favorEarned, 'Favor earned') + STAT(me.chests, 'chests') + STAT(me.ships, 'shipments') + STAT(acc, 'bow accuracy');
-  $('rWatch').hidden = !opts.canWatch;
+export function showResults(m, me) {
+  const won = m.winner === me.team, draw = m.winner === -2;
+  $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
+  $('rTitle').className = won ? 'win' : '';
+  const order = m.teams.slice().sort((a, b) => b.kills - a.kills);
+  $('rTeams').innerHTML = order.map(t => `<div class="${t.id === me.team ? 'you' : ''}" style="--c:${TEAMS[t.id].color}"><b>${t.kills}</b><span>${esc(t.name)}${t.id === me.team ? ' (you)' : ''}</span></div>`).join('');
+  $('rStats').innerHTML = STAT(me.kills, 'kills') + STAT(me.deaths, 'falls') + STAT(Math.round(me.dmgDealt), 'damage') + STAT(me.built, 'pieces built') +
+    STAT(me.coinsEarned, 'coins earned') + STAT(me.chests, 'chests') + STAT(me.ships, 'shipments') + STAT(me.shots ? Math.round((me.hits / me.shots) * 100) + '%' : '-', 'bow accuracy');
   $('results').hidden = false;
 }

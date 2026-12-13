@@ -1,80 +1,101 @@
-// COMBAT: swings, arrows, dashes, healing, damage, deaths, Favor and the bounty.
-// Everything a fighter does with their buttons, except opening things (that's in match.js).
+// COMBAT: swings, arrows, rolls, sprinting and stamina, healing, Greek fire, damage, deaths, coins.
+// Everything a fighter does with their buttons, except opening things and building (match.js, build.js).
 
-import { WEAPONS, RARITY, ITEMS, mod } from './data.js';
+import { WEAPONS, RARITY, ITEMS, PIECES } from './data.js';
 import { clamp, lerp, angTo, angDiff, segDist2 } from './util.js';
-import { lineClear } from './physics.js';
+import { firstBlock, lineClear, tileAt } from './physics.js';
+import { T } from './map.js';
 import { spawnLoot } from './loot.js';
+import { emit } from './events.js';
+import { pieceAt, pieceDamage, damagePiece, startFire } from './build.js';
 
-export const emit = (m, type, data) => { data.type = type; m.events.push(data); };
+export { emit };
 export const weaponOf = f => f.weapons[f.slot] || { w: 'fists', r: 0 };
-export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, dash: false, use: false, swap: false, heal: false, call: false };
+export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
+export const rolling = f => f.rollT > 0;
+// The part of a roll where nothing can hurt you.
+export function rollSafe(m, f) {
+  if (f.rollT <= 0) return false;
+  const age = m.cfg.fighter.rollTime - f.rollT, [a, b] = m.cfg.fighter.rollSafe;
+  return age >= a && age <= b;
+}
 
-// Is `target` hidden from `viewer` (someone in a bush, too far away, not just attacking or hit)?
+// Is `target` hidden from `viewer` (someone in a bush, not close, not just attacking or hit)?
 export function hiddenFrom(m, target, viewer) {
   if (!target.inBush || m.time < target.revealT) return false;
   if (viewer && viewer.team === target.team) return false;
   if (viewer && Math.hypot(viewer.x - target.x, viewer.y - target.y) < m.cfg.fighter.bushSeeRange) return false;
   return true;
 }
-
-export function gainFavor(m, f, amount, why) {
-  const n = Math.round(amount * mod(f, 'favor'));
-  f.favor += n; f.favorEarned += n;
-  emit(m, 'favor', { id: f.id, amount: n, why });
+export function gainCoins(m, f, n, why) {
+  if (n <= 0) return;
+  f.coins += n; f.coinsEarned += n;
+  emit(m, 'coins', { id: f.id, amount: n, why });
 }
 
-// The buttons one fighter pressed this tick: aim, dash, swap, heal, attack.
+// The buttons one fighter pressed this tick: aim, roll, sprint, swap, heal, Greek fire, attack.
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
-  f.dashCd -= dt; f.swapCd -= dt; f.cd -= dt;
+  f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
   if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = I.aim;
   let mx = +I.mx || 0, my = +I.my || 0;
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   f.mx = mx; f.my = my;
-  if (m.phase === 'countdown') { f.mx = f.my = 0; return; }
+  if (m.phase === 'countdown') { f.mx = f.my = 0; f.sprinting = false; return; }
 
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   const committed = a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup;   // past the windup, a swing can't be cancelled
 
-  if (pressed('dash') && f.dashCd <= 0 && f.dashT <= 0 && !committed) {
+  // Roll: costs stamina, can't be done while exhausted, and the first part of it can't be hurt.
+  if (pressed('roll') && f.rollT <= 0 && f.rollCd <= -0.05 && !f.exhausted && f.stamina > 0 && !committed) {
     if (a) cancelAct(m, f);
     const dir = ml > 0.2 ? Math.atan2(my, mx) : f.aim;
-    f.dx = Math.cos(dir); f.dy = Math.sin(dir);
-    f.dashT = C.dashTime; f.dashCd = C.dashCooldown * mod(f, 'dashCd');
-    emit(m, 'dash', { id: f.id });
+    f.rdx = Math.cos(dir); f.rdy = Math.sin(dir);
+    f.rollT = C.rollTime; f.sprinting = false;
+    useStamina(m, f, C.rollCost);
+    emit(m, 'roll', { id: f.id });
   }
-  if (pressed('swap') && !committed) {
+  if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
+  // Sprint: held, while moving, with stamina left, not attacking.
+  f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
+  if (f.sprinting) useStamina(m, f, C.sprintCost * dt);
+  // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
+  if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
+  if (f.exhausted && f.stamina >= C.exhaustedUntil) f.exhausted = false;
+
+  if (pressed('swap') && !committed && f.rollT <= 0) {
     if (f.act && f.act.type !== 'use') cancelAct(m, f);
     f.slot ^= 1; f.swapCd = C.swapTime;
     emit(m, 'swap', { id: f.id });
   }
-  if (pressed('heal') && !f.act && f.dashT <= 0) startHeal(m, f, I.heal);
+  if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
+  if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
 
-  // Attacking stops healing and opening.
+  // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
-  const ready = !f.act && f.cd <= 0 && f.swapCd <= 0 && f.dashT <= 0;
+  const ready = !f.act && f.cd <= 0 && f.swapCd <= 0 && f.rollT <= 0 && f.rollCd <= 0;
   if (D.kind === 'melee') {
-    if (I.atk && ready) f.act = { type: 'swing', w: W.w, r: W.r, t: 0, aim: f.aim, struck: false, hit: [] };
+    if (I.atk && ready) { f.act = { type: 'swing', w: W.w, r: W.r, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: (f.swings++ % 2) }; f.shieldT = 0; f.sprinting = false; }
   } else if (D.kind === 'bow') {
-    if (I.atk && ready) { f.act = { type: 'draw', w: W.w, r: W.r, t: 0 }; emit(m, 'draw', { id: f.id }); }
+    if (I.atk && ready) { f.act = { type: 'draw', w: W.w, r: W.r, t: 0 }; f.shieldT = 0; f.sprinting = false; emit(m, 'draw', { id: f.id }); }
     if (f.act && f.act.type === 'draw') {
-      f.act.t += dt * mod(f, 'drawSpeed');
+      f.act.t += dt;
       if (!I.atk) fireArrow(m, f, f.act, clamp(f.act.t / D.drawTime, 0, 1));
     }
   }
   if (f.act && f.act.type === 'swing') updateSwing(m, f, dt);
-  if (f.act && f.act.type === 'use') {
-    f.act.t += dt;
-    if (f.act.t >= f.act.dur) finishHeal(m, f);
-  }
+  if (f.act && f.act.type === 'use') { f.act.t += dt; if (f.act.t >= f.act.dur) finishHeal(m, f); }
+}
+function useStamina(m, f, n) {
+  f.stamina = Math.max(0, f.stamina - n); f.staminaT = m.time;
+  if (f.stamina <= 0 && !f.exhausted) { f.exhausted = true; f.sprinting = false; emit(m, 'exhausted', { id: f.id }); }
 }
 
 export function cancelAct(m, f) {
   const a = f.act;
   if (!a) return;
-  if (a.type === 'open') { const o = a.kind === 'drop' ? m.drops.find(d => d.id === a.id) : null; if (o && o.by === f.id) o.by = 0; }
+  if (a.type === 'open' && a.kind === 'drop') { const o = m.drops.find(d => d.id === a.id); if (o && o.by === f.id) o.by = 0; }
   f.act = null;
 }
 
@@ -85,7 +106,7 @@ function updateSwing(m, f, dt) {
     a.struck = true; a.aim = f.aim;
     f.vx += Math.cos(a.aim) * D.lunge; f.vy += Math.sin(a.aim) * D.lunge;
     f.revealT = m.time + m.cfg.fighter.revealTime;
-    emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim });
+    emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim, side: a.side });
   }
   if (a.struck && a.t <= D.windup + D.active + dt * 0.5) meleeHits(m, f, a, D);
   if (a.t >= D.windup + D.active + D.recover) f.act = null;
@@ -98,22 +119,53 @@ function meleeHits(m, f, a, D) {
     if (d > D.reach + g.r) continue;
     const ang = angTo(f.x, f.y, g.x, g.y);
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
-    if (!lineClear(m.map, f.x, f.y, g.x, g.y)) continue;       // no hitting through walls
+    if (!lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
-    const dmg = D.dmg * RARITY[a.r].mult * mod(f, 'meleeDmg') * (m.cfg.damageMul || 1);
+    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
     if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
   }
+  // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone.
+  const TS = m.map.tile;
+  for (const k of [-1, -0.5, 0, 0.5, 1]) {
+    const an = a.aim + (k * D.arc) / 2, dist = Math.min(D.reach, 22) + 2;
+    const px = f.x + Math.cos(an) * dist, py = f.y - 4 + Math.sin(an) * dist;
+    const tx = Math.floor(px / TS), ty = Math.floor(py / TS), key = ty * m.map.n + tx;
+    if (a.tiles.includes(key)) continue;
+    a.tiles.push(key);
+    const b = pieceAt(m, tx, ty);
+    if (b) {
+      if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee');
+      break;
+    }
+    const tile = tileAt(m.map, tx, ty);
+    if ((tile === T.TREE || tile === T.ROCK) && !a.gathered) { a.gathered = true; gather(m, f, tile === T.TREE ? 'wood' : 'stone', a.w, px, py); break; }
+  }
+}
+function gather(m, f, res, w, x, y) {
+  const G = m.cfg.gather, n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
+  const before = f[res];
+  f[res] = Math.min(G.max, f[res] + n);
+  emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max });
 }
 
 function fireArrow(m, f, a, frac) {
   const D = WEAPONS.bow, speed = lerp(D.minSpeed, D.maxSpeed, frac), range = lerp(D.minRange, D.maxRange, frac);
-  const dmg = lerp(D.minDmg, D.maxDmg, frac ** 1.4) * RARITY[a.r].mult * mod(f, 'bowDmg') * (m.cfg.damageMul || 1);
+  const dmg = lerp(D.minDmg, D.maxDmg, frac ** 1.4) * RARITY[a.r].mult * (m.cfg.damageMul || 1);
   const c = Math.cos(f.aim), s = Math.sin(f.aim);
-  m.projectiles.push({ id: m.nextId++, x: f.x + c * 6, y: f.y + s * 6, px: f.x, py: f.y, vx: c * speed, vy: s * speed,
+  m.projectiles.push({ id: m.nextId++, kind: 'arrow', x: f.x + c * 6, y: f.y + s * 6, px: f.x, py: f.y, vx: c * speed, vy: s * speed,
     owner: f.id, team: f.team, dmg, life: range / speed, knock: D.knock * (0.5 + frac), r: a.r, full: frac >= 0.98, dodged: [] });
   f.cd = D.recover; f.act = null; f.shots++;
   f.revealT = m.time + m.cfg.fighter.revealTime;
   emit(m, 'shoot', { id: f.id, frac });
+}
+function throwFire(m, f) {
+  if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
+  const B = m.cfg.build.fire, c = Math.cos(f.aim), s = Math.sin(f.aim);
+  f.items.fire--; f.shieldT = 0;
+  m.projectiles.push({ id: m.nextId++, kind: 'jar', x: f.x + c * 5, y: f.y + s * 5, px: f.x, py: f.y, vx: c * B.speed, vy: s * B.speed,
+    owner: f.id, team: f.team, life: B.throw / B.speed, max: B.throw / B.speed, dodged: [] });
+  f.revealT = m.time + m.cfg.fighter.revealTime;
+  emit(m, 'throw', { id: f.id });
 }
 
 export function updateProjectiles(m, dt) {
@@ -121,22 +173,53 @@ export function updateProjectiles(m, dt) {
   for (const p of m.projectiles) {
     p.px = p.x; p.py = p.y;
     const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-    if (!lineClear(m.map, p.x, p.y, nx, ny)) { emit(m, 'thunk', { x: nx, y: ny }); continue; }
+    const blk = firstBlock(m.map, p.x, p.y, nx, ny, p.team);
+    if (blk) {
+      if (p.kind === 'jar') { startFire(m, p.x, p.y, p.team, p.owner); continue; }
+      const b = pieceAt(m, blk.tx, blk.ty);
+      if (b && b.team !== p.team) damagePiece(m, b, pieceDamage(m, b, 'arrow', 'bow', p.dmg), m.fighters.find(o => o.id === p.owner) || null, 'arrow');
+      emit(m, 'thunk', { x: nx, y: ny });
+      continue;
+    }
+    p.x = nx; p.y = ny; p.life -= dt;
+    if (p.kind === 'jar') {                                // a jar flies over people and bursts where it lands
+      if (p.life > 0) keep.push(p); else startFire(m, p.x, p.y, p.team, p.owner);
+      continue;
+    }
     let done = false;
     for (const g of m.fighters) {
-      if (!g.alive || g.team === p.team || g.id === p.owner) continue;
-      if (segDist2(g.x, g.y, p.x, p.y, nx, ny) > (g.r + 2) ** 2) continue;
-      if (g.dashT > 0) { if (!p.dodged.includes(g.id)) { p.dodged.push(g.id); emit(m, 'dodge', { id: g.id }); } continue; }
+      if (!g.alive || g.team === p.team) continue;
+      if (segDist2(g.x, g.y, p.px, p.py, nx, ny) > (g.r + 2) ** 2) continue;
+      if (rollSafe(m, g)) { if (!p.dodged.includes(g.id)) { p.dodged.push(g.id); emit(m, 'dodge', { id: g.id }); } continue; }
       const owner = m.fighters.find(o => o.id === p.owner);
       const sp = Math.hypot(p.vx, p.vy);
       if (hurt(m, g, p.dmg, owner || null, 'arrow', 'bow', (p.vx / sp) * p.knock, (p.vy / sp) * p.knock) && owner) owner.hits++;
       done = true; break;
     }
     if (done) continue;
-    p.x = nx; p.y = ny; p.life -= dt;
     if (p.life > 0) keep.push(p); else emit(m, 'arrowDrop', { x: p.x, y: p.y });
   }
   m.projectiles = keep;
+}
+
+// Fires burn for a few seconds: enemies standing in them get hurt, enemy pieces in reach burn down.
+export function updateFires(m, dt) {
+  const B = m.cfg.build.fire, TS = m.map.tile;
+  for (const fi of m.fires) {
+    fi.t -= dt; fi.acc += dt;
+    if (fi.acc < 0.25) continue;
+    fi.acc -= 0.25;
+    const owner = m.fighters.find(o => o.id === fi.owner) || null;
+    for (const g of m.fighters) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25, owner, 'fire', 'fire');
+    const r = Math.ceil((fi.r + 8) / TS), cx = Math.floor(fi.x / TS), cy = Math.floor(fi.y / TS);
+    for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
+      const b = pieceAt(m, tx, ty);
+      if (!b || b.team === fi.team) continue;
+      if (Math.hypot((tx + 0.5) * TS - fi.x, (ty + 0.5) * TS - fi.y) > fi.r + 9) continue;
+      damagePiece(m, b, pieceDamage(m, b, 'fire', null, 0.25), owner, 'fire');
+    }
+  }
+  m.fires = m.fires.filter(fi => fi.t > 0);
 }
 
 function startHeal(m, f, which) {
@@ -145,30 +228,32 @@ function startHeal(m, f, which) {
   let item = which === 'herb' || which === 'elixir' ? which : null;
   if (!item) item = missing > 45 && f.items.elixir ? 'elixir' : f.items.herb ? 'herb' : f.items.elixir ? 'elixir' : null;
   if (!item || !f.items[item]) { emit(m, 'noHeal', { id: f.id }); return; }
-  f.act = { type: 'use', item, t: 0, dur: ITEMS[item].useTime / mod(f, 'healSpeed') };
+  f.act = { type: 'use', item, t: 0, dur: ITEMS[item].useTime };
+  f.sprinting = false;
   emit(m, 'healStart', { id: f.id, item });
 }
 function finishHeal(m, f) {
-  const item = f.act.item, amt = ITEMS[item].heal * mod(f, 'healAmt');
+  const item = f.act.item, amt = ITEMS[item].heal;
   f.items[item]--; f.act = null;
   const before = f.hp;
   f.hp = Math.min(f.maxHp, f.hp + amt);
   emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item });
 }
 
-// Damage. Armor takes it first (the fog ignores armor). Returns the damage done (0 if dodged).
+// Damage. Armor takes it first. A roll's safe moment and the shield you come back with stop it. Returns the damage done.
 export function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (!g.alive || m.phase === 'over') return 0;
-  if (g.dashT > 0 && cause !== 'fog') { emit(m, 'dodge', { id: g.id }); return 0; }
+  if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
+  if (m.time < g.shieldT) return 0;
   amount = Math.max(1, Math.round(amount));
-  let toArmor = 0;
-  if (cause !== 'fog') { toArmor = Math.min(g.armor, amount); g.armor -= toArmor; }
+  const toArmor = Math.min(g.armor, amount);
+  g.armor -= toArmor;
   g.hp -= amount - toArmor;
   g.dmgTaken += amount;
   if (src) src.dmgDealt += amount;
   g.vx += kx; g.vy += ky;
   g.hurtT = m.time; g.revealT = Math.max(g.revealT, m.time + 0.6);
-  if (src) g.hurtBy = src.id;
+  if (src) { g.hurtBy = src.id; g.lastHitBy = src.id; g.lastHitT = m.time; }
   if (g.act && g.act.type === 'open') cancelAct(m, g);
   emit(m, 'hit', { id: g.id, by: src ? src.id : 0, amount, armor: toArmor, broke: toArmor > 0 && g.armor <= 0, cause, w, x: g.x, y: g.y });
   if (g.hp <= 0) kill(m, g, src, cause, w);
@@ -176,44 +261,29 @@ export function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
 }
 
 function kill(m, g, src, cause, w) {
-  g.alive = false; g.hp = 0; g.deathT = m.time; g.act = null; g.dashT = 0;
-  g.killedBy = src ? src.id : 0; g.killedWith = w || cause;
-  // Everything they carried falls to the ground.
+  g.alive = false; g.hp = 0; g.deathT = m.time; g.act = null; g.rollT = 0; g.sprinting = false; g.deaths++;
+  // Credit: whoever hit them, or whoever hit them in the last few seconds if something else finished them.
+  let killer = src && src.team !== g.team ? src : null;
+  if (!killer && g.lastHitBy && m.time - g.lastHitT < 6) { const k = m.fighters.find(o => o.id === g.lastHitBy); if (k && k.team !== g.team) killer = k; }
+  g.killedBy = killer ? killer.id : 0; g.killedWith = w || cause;
+  // What they carried falls to the ground: weapons they found, heals, fire, half their coins.
   const items = [];
-  for (const wp of g.weapons) if (wp) items.push({ k: 'weapon', w: wp.w, r: wp.r });
+  for (const wp of g.weapons) if (wp && (wp.r > 0 || wp.w !== g.loadout)) items.push({ k: 'weapon', w: wp.w, r: wp.r });
   if (g.items.herb) items.push({ k: 'herb', n: g.items.herb });
   if (g.items.elixir) items.push({ k: 'elixir', n: g.items.elixir });
-  if (g.armor >= 40) items.push({ k: 'scraps' });
-  g.weapons = [null, null]; g.items = { herb: 0, elixir: 0 }; g.armor = 0;
+  if (g.items.fire) items.push({ k: 'fire', n: g.items.fire });
+  const spill = Math.floor(g.coins * m.cfg.coins.dropShare);
+  if (spill > 0) { items.push({ k: 'coins', n: spill }); g.coins -= spill; }
+  g.weapons = [null, null]; g.items = { herb: 0, elixir: 0, fire: 0 }; g.armor = 0;
   if (items.length) spawnLoot(m, g.x, g.y, items);
   const key = w || cause;
   m.stats.kills[key] = (m.stats.kills[key] || 0) + 1;
-  const wasBounty = g.bounty, victimKills = g.kills;
-  g.bounty = false;
-  if (src && src !== g && src.team !== g.team) {
-    src.kills++;
-    gainFavor(m, src, m.cfg.favor.kill, 'kill');
-    if (wasBounty) gainFavor(m, src, m.cfg.favor.bountyPerKill * victimKills, 'bounty');
+  if (killer) {
+    killer.kills++;
+    m.teams[killer.team].kills++;
+    gainCoins(m, killer, m.cfg.coins.kill, 'kill');
   }
-  // Placing: when the last of a team falls, the team's place is the number of teams still standing, plus one.
-  const alive = aliveTeams(m);
-  if (!alive.has(g.team)) for (const t of m.fighters) if (t.team === g.team) t.place = alive.size + 1;
-  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, bounty: wasBounty });
-  updateBounty(m);
-}
-
-export function aliveTeams(m) {
-  const s = new Set();
-  for (const f of m.fighters) if (f.alive) s.add(f.team);
-  return s;
-}
-
-// The crown goes to whoever leads in kills (at least bountyMinKills). The holder keeps it on a tie.
-function updateBounty(m) {
-  const cur = m.fighters.find(f => f.alive && f.bounty) || null;
-  let best = null;
-  for (const f of m.fighters) if (f.alive && f.kills >= m.cfg.favor.bountyMinKills && (!best || f.kills > best.kills)) best = f;
-  if (cur && best && cur.kills >= best.kills) best = cur;
-  for (const f of m.fighters) f.bounty = f === best;
-  if (best && best !== cur) emit(m, 'bounty', { id: best.id });
+  const tm = m.teams[g.team];
+  g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
+  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1 });
 }

@@ -72,7 +72,18 @@ const SFX = {
   click:  (d, t) => tone(d, t, 0.04, 0.1, 'square', 1200),
   deny:   (d, t) => tone(d, t, 0.12, 0.15, 'square', 130, 110),
   favor:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
-  bounty: (d, t) => { [784, 988, 1175].forEach((f, i) => tone(d, t + i * 0.08, 0.3, 0.14, 'square', f)); },
+  roll:   (d, t) => { noise(d, t, 0.2, 0.25, 'lowpass', 700, 200); noise(d, t + 0.05, 0.12, 0.15, 'bandpass', 1800, 600, 0.8); },
+  chop:   (d, t) => { tone(d, t, 0.07, 0.35, 'square', 240, 120); noise(d, t, 0.06, 0.3, 'bandpass', 1400, 700, 1.5); },
+  pick:   (d, t) => { tone(d, t, 0.06, 0.3, 'triangle', 1700, 1100); noise(d, t, 0.05, 0.25, 'highpass', 3000); },
+  place:  (d, t) => { tone(d, t, 0.08, 0.3, 'square', 180, 120); noise(d, t, 0.08, 0.2, 'lowpass', 900); tone(d, t + 0.06, 0.06, 0.12, 'square', 360); },
+  splinter:(d, t) => { noise(d, t, 0.35, 0.6, 'bandpass', 1100, 300, 0.7); tone(d, t, 0.2, 0.25, 'sawtooth', 160, 60); },
+  crumble:(d, t) => { noise(d, t, 0.5, 0.6, 'lowpass', 1200, 120); for (let i = 0; i < 4; i++) tone(d, t + i * 0.05, 0.08, 0.15, 'triangle', 600 - i * 90, 300); },
+  ignite: (d, t) => { noise(d, t, 0.6, 0.5, 'bandpass', 600, 2400, 0.6); noise(d, t + 0.1, 0.5, 0.2, 'highpass', 3000, 1500); },
+  hearthDown: (d, t) => { noise(d, t, 1.4, 0.7, 'lowpass', 500, 60); tone(d, t, 1.2, 0.4, 'sine', 110, 40); [392, 330, 262].forEach((f, i) => tone(d, t + 0.2 + i * 0.2, 0.5, 0.14, 'triangle', f)); },
+  hearthUp: (d, t) => { noise(d, t, 0.5, 0.3, 'bandpass', 400, 1800, 0.6); [262, 330, 392, 523].forEach((f, i) => tone(d, t + i * 0.1, 0.4, 0.13, 'triangle', f)); },
+  respawn:(d, t) => { tone(d, t, 0.3, 0.12, 'sine', 392, 523); tone(d, t + 0.12, 0.3, 0.1, 'sine', 523, 784); },
+  coins:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
+  pant:   (d, t) => { noise(d, t, 0.25, 0.12, 'bandpass', 900, 600, 2); noise(d, t + 0.35, 0.25, 0.1, 'bandpass', 900, 600, 2); },
 };
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).

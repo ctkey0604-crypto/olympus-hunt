@@ -11,14 +11,14 @@ function mem(n) {
 const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.414], [1, -1, 1.414], [-1, 1, 1.414], [-1, -1, 1.414]];
 
 // From pixel (sx, sy) to pixel (gx, gy). Returns a list of points to walk through, or null if there's no way.
-export function findPath(map, sx, sy, gx, gy, r = 5, maxNodes = 5000) {
+export function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000) {
   const n = map.n, TS = map.tile, M = mem(n);
   const s = Math.floor(sy / TS) * n + Math.floor(sx / TS);
   let gtx = Math.floor(gx / TS), gty = Math.floor(gy / TS);
-  if (!walkableTile(map, gtx, gty)) {                     // aiming at a wall: go to the nearest open tile instead
+  if (!walkableTile(map, gtx, gty, team)) {                     // aiming at a wall: go to the nearest open tile instead
     let found = false;
     for (let rr = 1; rr < 6 && !found; rr++) for (let oy = -rr; oy <= rr && !found; oy++) for (let ox = -rr; ox <= rr && !found; ox++)
-      if (walkableTile(map, gtx + ox, gty + oy)) { gtx += ox; gty += oy; found = true; }
+      if (walkableTile(map, gtx + ox, gty + oy, team)) { gtx += ox; gty += oy; found = true; }
     if (!found) return null;
   }
   const goal = gty * n + gtx;
@@ -41,8 +41,8 @@ export function findPath(map, sx, sy, gx, gy, r = 5, maxNodes = 5000) {
     const x = i % n, y = (i / n) | 0;
     for (const [dx, dy, c] of DIRS) {
       const nx = x + dx, ny = y + dy;
-      if (!walkableTile(map, nx, ny)) continue;
-      if (dx && dy && (!walkableTile(map, x + dx, y) || !walkableTile(map, x, y + dy))) continue;   // no cutting corners
+      if (!walkableTile(map, nx, ny, team)) continue;
+      if (dx && dy && (!walkableTile(map, x + dx, y, team) || !walkableTile(map, x, y + dy, team))) continue;   // no cutting corners
       const j = ny * n + nx, ng = M.g[i] + c;
       if (M.seen[j] === gen && ng >= M.g[j]) continue;
       M.seen[j] = gen; M.g[j] = ng; M.from[j] = i;
@@ -60,7 +60,7 @@ export function findPath(map, sx, sy, gx, gy, r = 5, maxNodes = 5000) {
   let cur = { x: sx, y: sy }, k = 0;
   while (k < pts.length) {
     let far = k;
-    for (let j = Math.min(pts.length - 1, k + 12); j > k; j--) if (pathClear(map, cur.x, cur.y, pts[j].x, pts[j].y, r + 1)) { far = j; break; }
+    for (let j = Math.min(pts.length - 1, k + 12); j > k; j--) if (pathClear(map, cur.x, cur.y, pts[j].x, pts[j].y, r + 1, team)) { far = j; break; }
     out.push(pts[far]); cur = pts[far]; k = far + 1;
   }
   return out;

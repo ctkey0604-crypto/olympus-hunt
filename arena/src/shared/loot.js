@@ -1,8 +1,9 @@
 // LOOT: rolling what a chest or shipment holds, and scattering items on the ground.
-// An item is plain data: { k: 'weapon', w: 'sword', r: 2 }, { k: 'herb', n: 2 }, { k: 'elixir', n: 1 }, { k: 'scraps' }, { k: 'plate' }.
+// An item is plain data: { k: 'weapon', w: 'sword', r: 2 }, { k: 'herb', n: 2 }, { k: 'elixir', n: 1 }, { k: 'fire', n: 1 },
+// { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
 
 import { rnd, pickWeighted } from './rng.js';
-import { LOOT, WEAPON_WEIGHTS, SPONSORS } from './data.js';
+import { LOOT, WEAPON_WEIGHTS, SHIPMENT } from './data.js';
 import { walkableTile, solidAt } from './physics.js';
 
 export function rollRarity(m, weights) {
@@ -12,20 +13,19 @@ export function rollRarity(m, weights) {
 function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
   if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
-  if (kind === 'elixir') return { k: 'elixir', n: 1 };
+  if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
   return { k: kind };
 }
-// One item per roll in the table.
-export function rollItems(m, tableId) {
+// One item per roll in the table, plus the chest's coins.
+export function rollItems(m, tableId, coins) {
   const tb = LOOT[tableId];
-  return tb.rolls.map(roll => makeItem(m, pickWeighted(m, roll), tb.rarity));
-}
-// A shipment: one strong weapon of the caller's sponsor's kind, plus the sponsor's extras.
-export function shipItems(m, sponsorId) {
-  const sp = SPONSORS[sponsorId] || SPONSORS.corinth;
-  const items = [makeItem(m, 'weapon', LOOT.ship.rarity, sp.ship.weapons)];
-  for (const e of sp.ship.extras) items.push(makeItem(m, e, LOOT.ship.rarity));
+  const items = tb.rolls.map(roll => makeItem(m, pickWeighted(m, roll), tb.rarity));
+  if (coins) items.push({ k: 'coins', n: coins[0] + Math.floor(rnd(m) * (coins[1] - coins[0] + 1)) });
   return items;
+}
+// A shipment: one strong weapon plus the extras.
+export function shipItems(m) {
+  return [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
 }
 // Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for drawing).
 export function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0) {
@@ -42,7 +42,4 @@ export function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0) {
     m.loot.push(l); out.push(l);
   });
   return out;
-}
-export function itemValue(item) {
-  return item.k === 'weapon' ? 1 + item.r : item.k === 'plate' ? 1.5 : item.k === 'elixir' ? 1.2 : 0.6;
 }

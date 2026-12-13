@@ -8,121 +8,129 @@ export const BASE_CONFIG = {
   tickRate: 60,                    // rule updates per second (online matches will likely run 20-30 and smooth the rest)
 
   match: {
-    players: 6,                    // everyone in the match, people and bots. The full game: 40-50.
-    teamSize: 1,                   // 1 = solos, 2 = duos
-    countdown: 6,                  // seconds standing on the pedestals before the start
-    maxTime: 1500,                 // safety net: a match never runs longer than this
+    teams: 3,                      // teams on the map (2, 3 or 4)
+    teamSize: 6,                   // seats per team; bots fill every seat no person takes
+    killsToWin: 100,               // the first team to this many kills wins (about 10-15 minutes)
+    timeLimit: 1800,               // ...or the team with the most kills when time runs out (30 minutes)
+    countdown: 3,                  // a moment in the fort before the start
+    respawn: 5,                    // seconds before a fallen fighter comes back at their Hearth
+    fallbackRespawn: 12,           // ...or at the camp behind their fort while the Hearth is out
+    spawnShield: 2,                // can't be hurt for this long after coming back (attacking ends it)
+    hearthRelight: 90,             // a destroyed Hearth lights itself again after this long
   },
 
   map: {
     tile: 16,
-    baseTiles: 42,                 // map width in tiles = baseTiles + tilesPerSqrtPlayer x the square root of the player count
-    tilesPerSqrtPlayer: 9,         // 6 players: 64 tiles across. 48 players: 104.
-    chestsPerPlayer: 2,            // ordinary chests around the map
-    extraChests: 6,
-    ruinsPerSqrtPlayer: 1.1,       // little ruined buildings with a chest inside
-    bushPatchesPerTile: 0.012,     // tall bushes to hide in (per tile of map width, squared)
-    hornLoot: 0.9,                 // weapons lying around the Cornucopia at the start, per player
+    baseTiles: 76,                 // map width in tiles = baseTiles + tilesPerSqrtPlayer x the square root of the players
+    tilesPerSqrtPlayer: 9,         // 18 players: 114 tiles across (1,800 pixels)
+    fortDistance: 0.64,            // how far the forts sit from the middle (share of half the map)
+    fortClear: 14,                 // open meadow kept around each fort, in tiles: room to build
+    buildRadius: 12,               // you may build this many tiles from your Hearth
+    chestsPerPlayer: 1.5,
+    extraChests: 8,
+    ruins: 2,                      // ruined buildings with loot, on top of one between every two forts
   },
 
   fighter: {
     radius: 5,
-    speed: 76,
+    speed: 70,
+    sprintMul: 1.6,                // sprinting speed
     hp: 100,
     maxArmor: 100,
-    dashSpeed: 300,
-    dashTime: 0.16,                // you can't be hurt while dashing
-    dashCooldown: 1.6,
+    stamina: 100,
+    staminaRegen: 34,              // per second, once you stop using it for a moment
+    regenDelay: 0.55,
+    sprintCost: 20,                // per second of sprinting
+    rollCost: 30,
+    exhaustedUntil: 35,            // run dry and you can't roll or sprint until it refills this far
+    exhaustedSpeed: 0.8,
+    rollTime: 0.42,                // how long a roll takes
+    rollSafe: [0.03, 0.3],         // the part of the roll where nothing can hurt you
+    rollSpeed: 185,                // speed at the start of a roll (it slows to a stop)
+    rollRecover: 0.12,             // after a roll, a moment before you can attack
     knockFriction: 9,              // how fast a knockback slows down
-    swapTime: 0.18,                // after swapping weapons you can't attack for this long
+    swapTime: 0.18,
     useRange: 20,                  // how close you must be to open, pick up or loot
+    buildReach: 58,                // how far away you can place a piece
     chestOpenTime: 0.45,
     revealTime: 1.2,               // attacking from a bush shows you for this long
-    bushSeeRange: 34,              // closer than this, someone in a bush can be seen
-    healMoveMul: 0.45,             // walking speed while healing
+    bushSeeRange: 34,
+    healMoveMul: 0.45,
     openMoveMul: 0.2,
-    view: { x: 250, y: 140 },      // how far a bot can "see", about the same as a phone screen
+    view: { x: 260, y: 150 },      // how far a bot can "see", about a phone screen
   },
 
-  ring: {
-    timeScale: 1,                  // Playtest "fog speed": bigger = slower fog
-    // each stage: wait (the next circle is shown), then shrink to `size` (share of the map's half-width), dps outside
-    stages: [
-      { wait: 45, shrink: 35, size: 0.78, dps: 2 },
-      { wait: 35, shrink: 30, size: 0.5, dps: 3 },
-      { wait: 30, shrink: 25, size: 0.28, dps: 5 },
-      { wait: 25, shrink: 20, size: 0.13, dps: 8 },
-      { wait: 20, shrink: 20, size: 0.03, dps: 12 },
-    ],
-    finalDps: 20,
-    damageEvery: 0.5,
+  coins: {
+    kill: 25,                      // to the one who lands the kill
+    dropShare: 0.5,                // share of a fallen fighter's coins that spills on the ground
+    chest: [4, 14],                // coins in an ordinary chest (lowest, highest)
+    bigChest: [20, 40],
   },
 
-  favor: {
-    kill: 100,
-    chest: 10,
-    bigChest: 20,
-    feastChest: 30,
-    bountyPerKill: 50,             // killing the crowned leader pays this x their kills, on top
-    bountyMinKills: 2,
+  chests: { refill: 75, bigRefill: 120 },   // opened chests fill up again after this long
+  loot: { despawn: 60 },                     // items on the ground disappear after this long
+
+  gather: {
+    wood: 8, stone: 6,             // per hit on a tree or rock
+    axe: 2, fists: 0.6,            // an axe gathers twice as fast; bare hands a bit slower
+    max: 300,                      // most of each you can carry
+  },
+
+  build: {
+    pieceCap: 150,                 // pieces per team
+    vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsStrike: 120,    // how much of a hit walls take
+    vsHearth: 1,                   // swings hurt a Hearth fully: a few raiders inside can put it out in about 20 seconds
+    fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 70, throw: 70, speed: 220 },
   },
 
   shipment: {
     on: true,
-    cost: 150,                     // Favor
+    cost: 120,                     // coins
     beamTime: 30,                  // the blue beam shows where it lands this long before it does
     openTime: 3,                   // holding "use" this long opens the crate; a hit stops it
     strikeRadius: 18,              // the landing strike hurts anyone standing in the beam
     strikeDamage: 30,
   },
 
-  feast: {
-    on: true,
-    stage: 2,                      // announced when this fog stage starts waiting
-    delay: 15,                     // the chests appear this long after the call
-    chests: 3,                     // + one per 8 players
-  },
-
   bots: {
     skill: 'normal',
     skills: {
-      easy:   { think: 0.3,  react: 0.6,  aimErr: 0.32, turn: 5,  dodge: 0.08, draw: 0.5,  strafe: 0.3, lead: 0.3, aggro: [0.25, 0.65] },
-      normal: { think: 0.18, react: 0.34, aimErr: 0.16, turn: 9,  dodge: 0.28, draw: 0.75, strafe: 0.6, lead: 0.7, aggro: [0.4, 0.85] },
-      hard:   { think: 0.1,  react: 0.18, aimErr: 0.07, turn: 16, dodge: 0.55, draw: 0.9,  strafe: 0.9, lead: 1,   aggro: [0.55, 0.95] },
+      easy:   { think: 0.3,  react: 0.6,  aimErr: 0.3,  turn: 5,  dodge: 0.1,  draw: 0.5,  strafe: 0.3, lead: 0.35, aggro: [0.3, 0.7] },
+      normal: { think: 0.18, react: 0.34, aimErr: 0.15, turn: 9,  dodge: 0.32, draw: 0.75, strafe: 0.6, lead: 0.75, aggro: [0.45, 0.85] },
+      hard:   { think: 0.1,  react: 0.18, aimErr: 0.06, turn: 16, dodge: 0.6,  draw: 0.9,  strafe: 0.9, lead: 1,    aggro: [0.6, 0.95] },
     },
-    pathsPerTick: 3,               // route searches allowed per tick, so big matches stay smooth
+    humanBoost: 0.12,              // bots get this much sharper for each real player on another team
+    pathsPerTick: 3,
   },
 };
 
 // The Playtest panel: each setting, its choices, and what it changes.
 export const PLAYTEST = {
-  players:   { label: 'Players',       choices: [6, 12, 24, 48], def: 6 },
-  mode:      { label: 'Mode',          choices: ['solo', 'duo'], names: ['Solos', 'Duos'], def: 'solo' },
-  skill:     { label: 'Bot skill',     choices: ['easy', 'normal', 'hard'], names: ['Easy', 'Normal', 'Hard'], def: 'normal' },
-  fog:       { label: 'Fog speed',     choices: [1.4, 1, 0.65], names: ['Slow', 'Normal', 'Fast'], def: 1 },
-  beam:      { label: 'Shipment beam', choices: [30, 15], names: ['30 s', '15 s'], def: 30 },
-  speed:     { label: 'Run speed',     choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
-  damage:    { label: 'Damage',        choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
-  dash:      { label: 'Dash recharge', choices: [2.2, 1.6, 1.1], names: ['Slow', 'Normal', 'Fast'], def: 1.6 },
+  teams:    { label: 'Teams',        choices: [2, 3, 4], def: 3 },
+  teamSize: { label: 'Per team',     choices: [4, 6, 8], def: 6 },
+  kills:    { label: 'Kills to win', choices: [50, 100, 150], def: 100 },
+  minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },
+  skill:    { label: 'Bot skill',    choices: ['easy', 'normal', 'hard'], names: ['Easy', 'Normal', 'Hard'], def: 'normal' },
+  speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
+  damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
+  stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
+  beam:     { label: 'Shipment beam', choices: [30, 15], names: ['30 s', '15 s'], def: 30 },
 };
+
+export const players = cfg => cfg.match.teams * cfg.match.teamSize;
 
 // Builds the config for one match from the Playtest choices.
 export function makeConfig(pt = {}) {
   const v = k => (pt[k] !== undefined ? pt[k] : PLAYTEST[k].def);
   const cfg = deepMerge(BASE_CONFIG, {
-    match: { players: v('players'), teamSize: v('mode') === 'duo' ? 2 : 1 },
+    match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), timeLimit: v('minutes') * 60 },
     bots: { skill: v('skill') },
     shipment: { beamTime: v('beam') },
-    fighter: { dashCooldown: v('dash') },
   });
   cfg.fighter.speed *= v('speed');
-  cfg.fighter.dashSpeed *= v('speed');
+  cfg.fighter.rollSpeed *= v('speed');
+  cfg.fighter.staminaRegen *= v('stamina');
   cfg.damageMul = v('damage');
-  // Small matches are short: their Feast comes one fog stage earlier, so it still happens.
-  if (cfg.match.players <= 12) cfg.feast.stage = 1;
-  // Bigger matches get a bigger map, so the fog takes longer to close in the same proportion.
-  const tiles = mapTiles(cfg);
-  cfg.ring.timeScale = v('fog') * (tiles / 64);
   return cfg;
 }
-export const mapTiles = cfg => Math.max(48, Math.min(160, Math.round(cfg.map.baseTiles + cfg.map.tilesPerSqrtPlayer * Math.sqrt(cfg.match.players))));
+export const mapTiles = cfg => Math.max(80, Math.min(170, Math.round(cfg.map.baseTiles + cfg.map.tilesPerSqrtPlayer * Math.sqrt(players(cfg)))));

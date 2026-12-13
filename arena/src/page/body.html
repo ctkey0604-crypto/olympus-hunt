@@ -1,17 +1,15 @@
 <canvas id="game" aria-label="The arena"></canvas>
 
 <div id="hud" hidden>
-  <div id="hTop">
-    <div id="hLeft">
-      <div class="stat"><b id="hAlive">0</b><span>left</span></div>
-      <div class="stat"><b id="hKills">0</b><span id="hKillsL">kills</span></div>
-      <div class="stat favor"><img class="ic" data-icon="favor" alt=""><b id="hFavor">0</b><span>Favor</span></div>
-    </div>
-    <div id="hFog"><span id="hFogText"></span><b id="hFogTime"></b></div>
-    <div id="hRight">
-      <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
-      <div id="feed" aria-live="polite"></div>
-    </div>
+  <div id="score"><div id="teams"></div><div id="clockBox"><b id="clock">30:00</b><span id="target">first to 100</span></div></div>
+  <div id="hLeft">
+    <span class="cnt coins" title="Coins"><img class="ic" data-icon="coins" alt="Coins"><b id="hCoins">0</b></span>
+    <span class="cnt" title="Wood"><img class="ic" data-icon="wood" alt="Wood"><b id="hWood">0</b></span>
+    <span class="cnt" title="Stone"><img class="ic" data-icon="stone" alt="Stone"><b id="hStone">0</b></span>
+  </div>
+  <div id="hRight">
+    <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
+    <div id="feed" aria-live="polite"></div>
   </div>
   <div id="toasts"></div>
   <div id="banner" hidden><div id="bannerMain"></div><div id="bannerSub"></div></div>
@@ -21,6 +19,7 @@
     <div id="bars">
       <div class="bar armor"><i id="armorFill"></i><span id="armorText"></span></div>
       <div class="bar hp"><s id="hpGhost"></s><i id="hpFill"></i><span id="hpText"></span></div>
+      <div class="bar stam" id="stamBar"><i id="stamFill"></i></div>
     </div>
     <div id="slots">
       <button type="button" class="slot" id="slot0"><img alt=""><span></span></button>
@@ -29,22 +28,33 @@
     <div id="pack">
       <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
       <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
-      <button type="button" class="item ship" id="itShip"><img class="ic" data-icon="favor" alt=""><span><kbd>B</kbd> Shipment</span><b id="shipCost">150</b></button>
+      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Greek fire"><b>0</b><kbd>G</kbd></button>
+      <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd>B</kbd> Build</span></button>
+      <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd>T</kbd> Shipment</span><b id="shipCost">120</b></button>
     </div>
   </div>
-  <div id="spectate" hidden><span>Watching <b id="specName"></b></span><button type="button" id="specNext">Next</button><button type="button" id="specSkip">Skip to the end</button><button type="button" id="specDone">Results</button></div>
+  <div id="buildBar" hidden>
+    <div id="buildPieces"></div>
+    <div id="buildInfo"><span id="buildWhy"></span><button type="button" id="buildDone">Done</button></div>
+  </div>
+  <div id="respawn" hidden>
+    <div id="respawnText"></div>
+    <div id="loadouts"></div>
+  </div>
   <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
 </div>
 
 <div id="touch" hidden>
   <div id="moveZone"></div>
   <div id="stickBase" hidden><div id="stickKnob"></div></div>
-  <button type="button" id="tAtk" aria-label="Attack. Hold to auto-aim, drag to aim"><span id="tAtkKnob"></span></button>
-  <button type="button" id="tDash" class="tb">Dash</button>
+  <button type="button" id="tAtk" aria-label="Attack. Hold to auto-aim, drag to aim"><span id="tAtkKnob"></span><em id="tAtkLabel"></em></button>
+  <button type="button" id="tRoll" class="tb">Roll</button>
   <button type="button" id="tUse" class="tb" hidden>Open</button>
   <button type="button" id="tSwap" class="tb">Swap</button>
   <button type="button" id="tHeal" class="tb">Heal</button>
-  <button type="button" id="tShip" class="tb ship">Ship<small id="tShipCost">150</small></button>
+  <button type="button" id="tFire" class="tb" hidden>Fire</button>
+  <button type="button" id="tBuild" class="tb">Build</button>
+  <button type="button" id="tShip" class="tb ship">Ship<small id="tShipCost">120</small></button>
 </div>
 
 <div id="menu">
@@ -52,18 +62,16 @@
     <section class="menu-main">
       <canvas id="brand" aria-label="Inspirapixel"></canvas>
       <h1>Arena<small>working title</small></h1>
-      <p class="tag">Step off the pedestal. Last one standing wins.</p>
+      <p class="tag">Three teams. Build up your fort, guard your Hearth, and get the kills. First team to the target wins.</p>
       <button type="button" id="playBtn" class="big">Play</button>
       <p id="records"></p>
     </section>
     <section class="menu-side">
       <div class="tabs" role="tablist">
-        <button type="button" role="tab" data-tab="sponsor" class="on">Sponsor</button>
-        <button type="button" role="tab" data-tab="playtest">Playtest</button>
+        <button type="button" role="tab" data-tab="playtest" class="on">Playtest</button>
         <button type="button" role="tab" data-tab="howto">How to play</button>
       </div>
-      <div class="tab" id="tab-sponsor"><p class="hint">The city you compete for. Its bonus is yours all match, and it decides what your shipments hold.</p><div id="sponsors"></div></div>
-      <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
+      <div class="tab" id="tab-playtest"><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
     </section>
   </div>
@@ -71,13 +79,11 @@
 
 <div id="results" hidden>
   <div class="card">
-    <div id="rPlace"></div>
     <div id="rTitle"></div>
-    <div id="rSub"></div>
+    <div id="rTeams"></div>
     <div id="rStats"></div>
     <div class="row">
       <button type="button" id="rAgain" class="big">Play again</button>
-      <button type="button" id="rWatch">Watch</button>
       <button type="button" id="rMenu">Menu</button>
     </div>
   </div>

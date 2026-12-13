@@ -1,69 +1,70 @@
-// ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every fighter's buttons.
+// ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
+// Teams start in their forts; a fallen fighter comes back at the team's Hearth (or the camp behind the fort while the
+// Hearth is out); the first team to the kill target wins, or the team ahead when time runs out.
 // The match is plain data, so later a Cloudflare server can run it and send it to phones as it is.
 
 import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
-import { moveCircle, nearestOpen, walkableTile, flagsAt } from './physics.js';
+import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, NAMES, LOOKS, SPONSOR_IDS, mod } from './data.js';
+import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, LOADOUT } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
-import { actFighter, updateProjectiles, hurt, emit, gainFavor, cancelAct, aliveTeams, weaponOf, NO_INPUT } from './combat.js';
+import { emit } from './events.js';
+import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } from './combat.js';
+import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild } from './build.js';
+import { joinSeat } from './seats.js';
 
-// people: [{ name, sponsor }] for the human players (offline: just you). Bots fill every other slot.
+// people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
   const map = generateMap(seed, cfg);
   const m = {
-    seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown,
+    seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown, liveT: 0,
     rng: hash(seed, 1234), nextId: 1,
-    fighters: [], projectiles: [], loot: [], chests: [], drops: [],
-    ring: null, feast: { state: 'idle', t: 0 }, events: [], winner: -1, stats: { kills: {} },
+    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {},
+    teams: [], events: [], winner: -1, stats: { kills: {} },
   };
-  // Fighters: teams of teamSize, people first. Teammates stand on neighbouring pedestals.
-  const P = cfg.match.players, ts = cfg.match.teamSize;
   const names = NAMES.slice();
   for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(rnd(m) * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
-  const offset = Math.floor(rnd(m) * P);
-  for (let i = 0; i < P; i++) {
-    const person = people[i], ped = map.pedestals[(i + offset) % P];
-    const look = person
-      ? { skin: pick(m, LOOKS.skin), hair: pick(m, LOOKS.hair), tunic: LOOKS.you }
-      : { skin: pick(m, LOOKS.skin), hair: pick(m, LOOKS.hair), tunic: pick(m, LOOKS.tunic) };
-    const f = makeFighter(m, {
-      name: person ? person.name : names[i % names.length], team: Math.floor(i / ts), ctrl: person ? 'human' : 'bot',
-      sponsor: person && person.sponsor ? person.sponsor : pick(m, SPONSOR_IDS), look, x: ped.x, y: ped.y,
-    });
-    f.aim = Math.atan2(map.cy - f.y, map.cx - f.x);
-    m.fighters.push(f);
+  let ni = 0;
+  for (const fort of map.forts) {
+    const T = TEAMS[fort.team];
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, kills: 0, hearth: true, hearthBackT: 0 });
+    for (const p of fort.pieces) addPiece(m, p.tx, p.ty, p.kind, fort.team);
+    addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
+    for (let s = 0; s < cfg.match.teamSize; s++) {
+      const sp = fort.spawns[s % fort.spawns.length];
+      const f = makeFighter(m, { name: names[ni++ % names.length], team: fort.team, x: sp.x, y: sp.y,
+        look: { skin: pick(m, LOOKS.skin), hair: pick(m, LOOKS.hair), tunic: [T.color, T.shade] } });
+      f.aim = Math.atan2(map.cy - f.y, map.cx - f.x);
+      m.fighters.push(f);
+    }
   }
-  // Chests, and the weapons lying around the Cornucopia.
-  for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false });
-  for (const s of map.hornLoot) {
-    const items = rollItems(m, 'ground');
-    if (rnd(m) < 0.3) items.push({ k: 'herb', n: 1 });
-    for (const it of items) m.loot.push({ id: m.nextId++, x: s.x, y: s.y, ox: s.x, oy: s.y, item: it, t: -1, lock: 0, lockT: 0 });
-  }
-  // The fog ring starts beyond the corners, then picks its first circle.
-  const half = map.w / 2;
-  m.ring = { stage: 0, state: 'wait', t: cfg.ring.stages[0].wait * cfg.ring.timeScale, dur: 1,
-    x: map.cx, y: map.cy, r: half * 1.45, fx: 0, fy: 0, fr: 0, tx: 0, ty: 0, tr: 0, acc: 0 };
-  chooseRingTarget(m);
+  for (const p of people) { const f = joinSeat(m, p.name); if (f && p.loadout) f.loadout = p.loadout; }
+  for (const f of m.fighters) arm(m, f);
+  for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false, refillT: 0 });
   return m;
 }
 
 function makeFighter(m, o) {
   const C = m.cfg.fighter;
-  const f = {
-    id: m.nextId++, name: o.name, team: o.team, ctrl: o.ctrl, sponsor: o.sponsor, look: o.look,
+  return {
+    id: m.nextId++, name: o.name, team: o.team, ctrl: 'bot', look: o.look,
     x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
-    hp: C.hp, maxHp: C.hp, armor: 0, alive: true, place: 0, killedBy: 0, killedWith: null, deathT: 0,
-    weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0 }, favor: 0,
-    kills: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, favorEarned: 0,
-    act: null, cd: 0, dashT: 0, dashCd: 0, dx: 0, dy: 0, swapCd: 0,
-    revealT: -9, hurtT: -9, hurtBy: 0, inBush: false, bounty: false, prev: {}, bot: null,
+    hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
+    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
+    weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
+    loadout: pick(m, LOADOUT),
+    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0,
+    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
-  f.armor = mod(f, 'startArmor', 0);
-  return f;
 }
+// What you come back with: a common weapon of your choice and a bundle of herbs.
+function arm(m, f) {
+  f.weapons = [{ w: f.loadout, r: 0 }, null]; f.slot = 0;
+  f.items = { herb: 1, elixir: 0, fire: 0 };
+}
+
+export const timeLeft = m => (m.phase === 'countdown' ? m.cfg.match.timeLimit : Math.max(0, m.cfg.match.timeLimit - (m.time - m.liveT)));
 
 // One tick. inputs: { [fighterId]: buttons }. Events from this tick end up in m.events (read them before the next step).
 export function stepMatch(m, inputs) {
@@ -75,24 +76,29 @@ export function stepMatch(m, inputs) {
     const before = Math.ceil(m.countdown);
     m.countdown -= dt;
     if (Math.ceil(m.countdown) !== before && m.countdown > 0) emit(m, 'count', { n: Math.ceil(m.countdown) });
-    if (m.countdown <= 0) { m.phase = 'live'; emit(m, 'start', {}); }
+    if (m.countdown <= 0) { m.phase = 'live'; m.liveT = m.time; emit(m, 'start', {}); }
   }
 
   for (const f of m.fighters) {
-    if (!f.alive) continue;
     const I = inputs[f.id] || NO_INPUT;
+    if (typeof I.loadout === 'string' && WEAPONS[I.loadout] && I.loadout !== 'fists') f.loadout = I.loadout;
+    if (!f.alive) {
+      if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
+      continue;
+    }
     interact(m, f, I, dt);
     if (I.call && !f.prev.call) callShipment(m, f);
+    if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
     actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, dash: !!I.dash, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call };
+    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire };
   }
   moveFighters(m, dt);
   updateProjectiles(m, dt);
+  updateFires(m, dt);
   autoPickup(m);
   if (m.phase === 'live') {
-    updateRing(m, dt);
     updateDrops(m, dt);
-    updateFeast(m, dt);
+    updateWorld(m);
     checkWin(m);
   } else if (m.phase === 'over') {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
@@ -100,29 +106,49 @@ export function stepMatch(m, inputs) {
   m.tick++; m.time += dt;
 }
 
+function respawn(m, f) {
+  const fort = m.map.forts[f.team], tm = m.teams[f.team];
+  let x, y;
+  if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
+  else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
+  const p = nearestOpen(m.map, x, y, f.team);
+  const C = m.cfg.fighter;
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, alive: true, hp: f.maxHp, armor: 0, stamina: C.stamina, exhausted: false,
+    sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
+  f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
+  arm(m, f);
+  emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth });
+}
+
 function moveFighters(m, dt) {
   const C = m.cfg.fighter, map = m.map, fr = Math.exp(-C.knockFriction * dt);
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    let sp = C.speed * mod(f, 'speed');
-    const a = f.act;
-    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
     let vx, vy;
-    if (f.dashT > 0) { vx = f.dx * C.dashSpeed; vy = f.dy * C.dashSpeed; f.dashT -= dt; }
-    else { vx = f.mx * sp; vy = f.my * sp; }
+    if (f.rollT > 0) {                                   // a roll: fast at first, slowing to a stop
+      const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
+      vx = f.rdx * sp; vy = f.rdy * sp;
+    } else {
+      let sp = C.speed;
+      const a = f.act;
+      if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+      if (f.sprinting) sp *= C.sprintMul;
+      else if (f.exhausted) sp *= C.exhaustedSpeed;
+      vx = f.mx * sp; vy = f.my * sp;
+    }
     vx += f.vx; vy += f.vy;
-    moveCircle(map, f, vx * dt, vy * dt, f.r);
+    moveCircle(map, f, vx * dt, vy * dt, f.r, f.team);
     f.vx *= fr; f.vy *= fr;
     if (Math.abs(f.vx) < 1) f.vx = 0;
     if (Math.abs(f.vy) < 1) f.vy = 0;
     f.moving = Math.hypot(f.x - f.px, f.y - f.py) > 0.2;
   }
-  // Fighters don't stand inside each other.
+  // Fighters don't stand inside each other (rolling slips past).
   const fs = m.fighters;
   for (let i = 0; i < fs.length; i++) {
     const a = fs[i]; if (!a.alive) continue;
     for (let j = i + 1; j < fs.length; j++) {
-      const b = fs[j]; if (!b.alive) continue;
+      const b = fs[j]; if (!b.alive || a.rollT > 0 || b.rollT > 0) continue;
       const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 >= min * min) continue;
       const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
@@ -130,7 +156,7 @@ function moveFighters(m, dt) {
     }
   }
   for (const f of fs) if (f.alive) {
-    moveCircle(map, f, 0, 0, f.r);
+    moveCircle(map, f, 0, 0, f.r, f.team);
     f.inBush = (flagsAt(map, f.x, f.y) & F.HIDE) !== 0;
   }
 }
@@ -152,10 +178,11 @@ function autoPickup(m) {
   }
   m.loot = keep;
 }
-// Heals and armor are picked up by walking over them (if there's room); a weapon too, if a hand is free.
+// Coins, heals, fire and armor are picked up by walking over them (if there's room); a weapon too, if a hand is free.
 function takeAuto(m, f, l) {
   const it = l.item;
-  if (it.k === 'herb' || it.k === 'elixir') {
+  if (it.k === 'coins') { gainCoins(m, f, it.n, 'pickup'); return true; }
+  if (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') {
     const room = ITEMS[it.k].max - f.items[it.k];
     if (room <= 0) return false;
     const n = Math.min(room, it.n);
@@ -166,7 +193,7 @@ function takeAuto(m, f, l) {
   if (it.k === 'scraps' || it.k === 'plate') {
     const cap = m.cfg.fighter.maxArmor;
     if (f.armor >= cap) return false;
-    f.armor = Math.min(cap, f.armor + ITEMS[it.k].armor * mod(f, 'armorGain'));
+    f.armor = Math.min(cap, f.armor + ITEMS[it.k].armor);
     emit(m, 'pickup', { id: f.id, item: it });
     return true;
   }
@@ -180,13 +207,13 @@ function takeAuto(m, f, l) {
   return false;
 }
 
-// What "use" would do for this fighter right now (also used by the screen to show the prompt): the closest weapon on
+// What "use" would do for this fighter right now (also used by the screen for the prompt): the closest weapon on
 // the ground, chest or landed shipment within reach.
 export function useTarget(m, f) {
   const R = m.cfg.fighter.useRange;
   let best = null, bd = R;
   for (const l of m.loot) {
-    if (l.item.k !== 'weapon' || (l.lock === f.id && m.time < l.lockT)) continue;   // not the one you just dropped
+    if (l.item.k !== 'weapon' || (l.lock === f.id && m.time < l.lockT)) continue;
     const d = Math.hypot(f.x - l.x, f.y - l.y);
     if (d < bd) { bd = d; best = { kind: 'loot', o: l }; }
   }
@@ -208,12 +235,12 @@ function interact(m, f, I, dt) {
   if (a && a.type === 'open') {
     const o = a.kind === 'drop' ? m.drops.find(d => d.id === a.id) : m.chests.find(c => c.id === a.id);
     const far = !o || Math.hypot(f.x - o.x, f.y - o.y) > m.cfg.fighter.useRange + 6;
-    if (!I.use || far || f.dashT > 0 || (a.kind === 'chest' && o.opened) || (a.kind === 'drop' && o.state !== 'crate')) { cancelAct(m, f); return; }
+    if (!I.use || far || f.rollT > 0 || (a.kind === 'chest' && o.opened) || (a.kind === 'drop' && o.state !== 'crate')) { cancelAct(m, f); return; }
     a.t += dt;
     if (a.t >= a.dur) { f.act = null; a.kind === 'drop' ? openDrop(m, f, o) : openChest(m, f, o); }
     return;
   }
-  if (!I.use || f.prev.use || a || f.dashT > 0 || m.phase === 'countdown') return;
+  if (!I.use || f.prev.use || a || f.rollT > 0 || m.phase === 'countdown') return;
   const tgt = useTarget(m, f);
   if (!tgt) return;
   if (tgt.kind === 'loot') {
@@ -233,38 +260,36 @@ function interact(m, f, I, dt) {
 
 function openChest(m, f, c) {
   c.opened = true; f.chests++;
-  const table = c.kind === 'chest' ? 'chest' : c.kind === 'big' ? 'big' : 'feast';
-  spawnLoot(m, c.x, c.y - 2, rollItems(m, table));
-  const fv = m.cfg.favor;
-  gainFavor(m, f, c.kind === 'chest' ? fv.chest : c.kind === 'big' ? fv.bigChest : fv.feastChest, 'chest');
+  c.refillT = m.time + (c.kind === 'big' ? m.cfg.chests.bigRefill : m.cfg.chests.refill);
+  const table = c.kind === 'big' ? 'big' : 'chest';
+  spawnLoot(m, c.x, c.y - 2, rollItems(m, table, c.kind === 'big' ? m.cfg.coins.bigChest : m.cfg.coins.chest));
   emit(m, 'chest', { id: f.id, chest: c.id, kind: c.kind, x: c.x, y: c.y });
 }
 
-// ---- Shipments: Favor buys one; a blue beam marks where it lands; anyone can open it ----
+// ---- Shipments: coins buy one; a blue beam marks where it lands; anyone can open it ----
 
-export const shipCost = (m, f) => Math.round(m.cfg.shipment.cost * mod(f, 'shipCost'));
+export const shipCost = m => m.cfg.shipment.cost;
 export const ownDrop = (m, f) => m.drops.find(d => d.owner === f.id && d.state !== 'open');
 
 function callShipment(m, f) {
   const S = m.cfg.shipment;
   if (!S.on || m.phase !== 'live') return;
-  const cost = shipCost(m, f);
-  if (f.favor < cost) { emit(m, 'shipNo', { id: f.id, why: 'favor' }); return; }
+  if (f.coins < S.cost) { emit(m, 'shipNo', { id: f.id, why: 'coins' }); return; }
   if (ownDrop(m, f)) { emit(m, 'shipNo', { id: f.id, why: 'busy' }); return; }
   let spot = null;
-  for (let k = 0; k < 10 && !spot; k++) {
-    const a = rnd(m) * Math.PI * 2, d = 10 + rnd(m) * 18, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
-    if (walkableTile(m.map, Math.floor(x / m.map.tile), Math.floor(y / m.map.tile))) spot = { x, y };
+  for (let k = 0; k < 12 && !spot; k++) {
+    const a = rnd(m) * Math.PI * 2, d = 12 + rnd(m) * 20, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;
+    if (walkableTile(m.map, Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)) && !solidAt(m.map, x - 8, y - 8) && !solidAt(m.map, x + 8, y + 8)) spot = { x, y };
   }
   spot = spot || nearestOpen(m.map, f.x, f.y);
-  f.favor -= cost; f.ships++;
-  const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, sponsor: f.sponsor, state: 'beam', t: S.beamTime, total: S.beamTime, by: 0 };
+  f.coins -= S.cost; f.ships++;
+  const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, state: 'beam', t: S.beamTime, total: S.beamTime, by: 0 };
   m.drops.push(d);
   emit(m, 'beam', { id: f.id, drop: d.id, x: d.x, y: d.y });
 }
 
 function updateDrops(m, dt) {
-  const S = m.cfg.shipment;
+  const S = m.cfg.shipment, TS = m.map.tile;
   for (const d of m.drops) {
     if (d.state === 'beam') {
       d.t -= dt;
@@ -274,6 +299,8 @@ function updateDrops(m, dt) {
           const dd = Math.hypot(g.x - d.x, g.y - d.y);
           if (g.alive && dd < S.strikeRadius) hurt(m, g, S.strikeDamage, null, 'strike', null, ((g.x - d.x) / (dd || 1)) * 200, ((g.y - d.y) / (dd || 1)) * 200);
         }
+        const cx = Math.floor(d.x / TS), cy = Math.floor(d.y / TS);
+        for (let ty = cy - 1; ty <= cy + 1; ty++) for (let tx = cx - 1; tx <= cx + 1; tx++) { const b = pieceAt(m, tx, ty); if (b) damagePiece(m, b, pieceDamage(m, b, 'strike'), null, 'strike'); }
         emit(m, 'strike', { drop: d.id, x: d.x, y: d.y });
       }
     } else if (d.state === 'crate') {
@@ -282,109 +309,41 @@ function updateDrops(m, dt) {
   }
   m.drops = m.drops.filter(d => d.state !== 'open' || d.t < 8);
 }
-
 function openDrop(m, f, d) {
   d.state = 'open'; d.t = 0; d.by = 0;
-  spawnLoot(m, d.x, d.y, shipItems(m, d.sponsor));
-  emit(m, 'crateOpen', { id: f.id, drop: d.id, stolen: d.owner !== f.id && d.team !== f.team, owner: d.owner, x: d.x, y: d.y });
+  spawnLoot(m, d.x, d.y, shipItems(m));
+  emit(m, 'crateOpen', { id: f.id, drop: d.id, stolen: d.team !== f.team, owner: d.owner, x: d.x, y: d.y });
 }
 
-// ---- The fog ring ----
+// ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
-function chooseRingTarget(m) {
-  const g = m.ring, st = m.cfg.ring.stages[g.stage], map = m.map, half = map.w / 2, TS = map.tile;
-  const tr = st.size * half;
-  const keepCentre = m.cfg.feast.on && g.stage <= m.cfg.feast.stage;
-  const maxShift = Math.min(Math.max(0, g.r - tr), half * 0.4);
-  let tx = keepCentre ? map.cx : g.x, ty = keepCentre ? map.cy : g.y;
-  for (let k = 0; k < 40; k++) {
-    const a = rnd(m) * Math.PI * 2, d = Math.sqrt(rnd(m)) * maxShift, x = g.x + Math.cos(a) * d, y = g.y + Math.sin(a) * d;
-    if (x < TS * 4 || y < TS * 4 || x > map.w - TS * 4 || y > map.h - TS * 4) continue;
-    if (keepCentre && Math.hypot(x - map.cx, y - map.cy) > tr - TS * 4) continue;
-    if (st.size < 0.2 && !walkableTile(map, Math.floor(x / TS), Math.floor(y / TS))) continue;   // the last circles end on dry land
-    tx = x; ty = y; break;
-  }
-  g.tx = tx; g.ty = ty; g.tr = tr;
-}
-
-function updateRing(m, dt) {
-  const g = m.ring, R = m.cfg.ring, stages = R.stages;
-  if (g.state === 'wait') {
-    g.t -= dt;
-    if (g.t <= 0) {
-      g.state = 'shrink'; g.dur = g.t = stages[g.stage].shrink * R.timeScale;
-      g.fx = g.x; g.fy = g.y; g.fr = g.r;
-      emit(m, 'ringShrink', { stage: g.stage });
-    }
-  } else if (g.state === 'shrink') {
-    g.t -= dt;
-    const k = Math.min(1, 1 - g.t / g.dur);
-    g.x = g.fx + (g.tx - g.fx) * k; g.y = g.fy + (g.ty - g.fy) * k; g.r = g.fr + (g.tr - g.fr) * k;
-    if (g.t <= 0) {
-      g.stage++;
-      if (g.stage < stages.length) {
-        g.state = 'wait'; g.t = stages[g.stage].wait * R.timeScale;
-        chooseRingTarget(m);
-        emit(m, 'ringWait', { stage: g.stage });
-        if (m.cfg.feast.on && g.stage === m.cfg.feast.stage && m.feast.state === 'idle') {
-          m.feast.state = 'called'; m.feast.t = m.cfg.feast.delay;
-          emit(m, 'feastCall', { t: m.cfg.feast.delay });
-        }
-      } else { g.state = 'done'; g.t = 0; }
-    }
-  }
-  // Damage outside the circle, a little at a time.
-  g.acc += dt;
-  if (g.acc >= R.damageEvery) {
-    g.acc -= R.damageEvery;
-    const dps = g.state === 'done' ? R.finalDps : stages[Math.min(g.stage, stages.length - 1)].dps;
-    for (const f of m.fighters) if (f.alive && Math.hypot(f.x - g.x, f.y - g.y) > g.r) hurt(m, f, dps * R.damageEvery, null, 'fog');
+function updateWorld(m) {
+  for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
+  if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);
+  for (const tm of m.teams) {
+    if (tm.hearth || m.time < tm.hearthBackT) continue;
+    const fort = m.map.forts[tm.id];
+    const had = pieceAt(m, fort.tx, fort.ty);
+    if (had) continue;
+    addPiece(m, fort.tx, fort.ty, 'hearth', tm.id, 0.6);
+    tm.hearth = true;
+    for (const g of m.fighters) if (g.alive) moveCircle(m.map, g, 0, 0, g.r, g.team);   // nobody stands inside it
+    emit(m, 'hearthUp', { team: tm.id, x: fort.x, y: fort.y });
   }
 }
-// Seconds until the fog next moves (or 0 while it's moving).
-export const ringTimer = m => (m.ring.state === 'wait' ? m.ring.t : 0);
 
-// ---- The Feast: called halfway through, the best chests appear at the Cornucopia ----
-
-function updateFeast(m, dt) {
-  const fe = m.feast;
-  if (fe.state !== 'called') return;
-  fe.t -= dt;
-  if (fe.t > 0) return;
-  fe.state = 'spawned';
-  const map = m.map, n = m.cfg.feast.chests + Math.floor(m.cfg.match.players / 8);
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + 0.4, d = map.tile * 2.4 + (map.pedR - map.tile * 2.4) * 0.45;
-    const p = nearestOpen(map, map.cx + Math.cos(a) * d, map.cy - 8 + Math.sin(a) * d);
-    m.chests.push({ id: m.nextId++, x: p.x, y: p.y, kind: 'feast', opened: false });
-  }
-  const herbs = [];
-  for (let i = 0; i < n; i++) herbs.push({ k: 'herb', n: 2 });
-  spawnLoot(m, map.cx, map.cy + map.tile * 1.5, herbs);
-  emit(m, 'feast', { x: map.cx, y: map.cy });
-}
-
-// ---- The end ----
+// ---- The end: the kill target, or the clock ----
 
 function checkWin(m) {
-  const alive = aliveTeams(m);
-  if (alive.size > 1 && m.time < m.cfg.match.maxTime) return;
-  let team;
-  if (alive.size === 1) team = [...alive][0];
-  else if (alive.size === 0) {                     // everyone fell on the same tick: the last to fall wins
-    let last = null;
-    for (const f of m.fighters) if (!last || f.deathT >= last.deathT) last = f;
-    team = last.team;
-  } else {                                          // out of time: the healthiest team wins
-    let best = null;
-    for (const f of m.fighters) if (f.alive && (!best || f.hp + f.armor > best.hp + best.armor)) best = f;
-    team = best.team;
-  }
-  m.phase = 'over'; m.winner = team;
-  for (const f of m.fighters) if (f.team === team) f.place = 1;
-  for (const f of m.fighters) if (f.alive && f.team !== team) f.place = 2;
+  const target = m.cfg.match.killsToWin;
+  let winner = -1;
+  const top = m.teams.slice().sort((a, b) => b.kills - a.kills);
+  if (top[0].kills >= target) winner = top[0].id;
+  else if (m.time - m.liveT >= m.cfg.match.timeLimit) winner = top[0].kills > top[1].kills ? top[0].id : -2;   // -2: a draw
+  else return;
+  m.phase = 'over'; m.winner = winner;
   for (const f of m.fighters) cancelAct(m, f);
-  emit(m, 'win', { team });
+  emit(m, 'win', { team: winner });
 }
 
 export { weaponOf };

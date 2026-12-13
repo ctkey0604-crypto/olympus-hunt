@@ -63,42 +63,12 @@ export function pline(x, x0, y0, x1, y1, col) {
 const hashi = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return ((h ^ (h >>> 15)) >>> 0) / 4294967296; };
 const seeded = s => { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; };
 
-/* ---------------------------------- FIGHTERS ---------------------------------- */
-// h/H hair, s/S skin, k eye, a/A tunic, t belt and trim, f sandals. A short chiton over bare legs.
-const BODY = [
-  '....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hHhhssss..', '..hHsssks...', '..hHsssss...', '...H.sss....',
-  '..taaaaat...', '.saaAaaaas..', '.saaAaaaas..', '.s.aAaaa.s..', '...tttttt...', '...aAaaaa...',
-  '...ss..ss...', '...sS..sS...', '...ff..ff...',
-];
-const WALK = ['....ss.s....', '....sS.S....', '....ff.ff...'];
-const FRAMES = {};
-// Every look gets: two frames (standing, walking), each facing right and left, plus white versions for hit flashes,
-// and a fallen version lying down.
-export function fighterFrames(look) {
-  const key = look.skin[0] + look.hair[0] + look.tunic[0];
-  if (FRAMES[key]) return FRAMES[key];
-  const pal = Object.assign({}, PAL, {
-    h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1],
-    t: '#5a3a22', f: '#7a5232', k: '#1a1210',
-  });
-  const walk = BODY.slice(0, 13).concat(WALK);
-  const out = [BODY, walk].map(rows => {
-    const n = makeSprite(rows, pal), f = flipCanvas(n);
-    return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff') };
-  });
-  out.dead = rotCanvas(out[0].n);
-  out.ghost = solidCanvas(out[0].n, look.tunic[0]);
-  out.ghostF = flipCanvas(out.ghost);
-  return (FRAMES[key] = out);
-}
-
 /* ---------------------------------- CHESTS, CRATES, ITEMS ---------------------------------- */
 const CHEST = ['.NNNNNNNNNN.', 'NnnnnnnnnnnN', 'NyyyyyyyyyyN', 'NnnnnyynnnnN', 'NnnnnyynnnnN', 'NnnnnnnnnnnN', 'NyyyyyyyyyyN', 'NnnnnnnnnnnN', 'NNNNNNNNNNNN'];
 const CHEST_OPEN = ['.NNNNNNNNNN.', 'NyyyyyyyyyyN', 'NNNNNNNNNNNN', 'NkkkkkkkkkkN', 'NyyyyyyyyyyN', 'NnnnnnnnnnnN', 'NyyyyyyyyyyN', 'NnnnnnnnnnnN', 'NNNNNNNNNNNN'];
 const CHEST_PALS = {
   chest: {},
   big: { n: '#c9a032', N: '#8f6c1c', y: '#fff0b0' },
-  feast: { n: '#7fa548', N: '#4e6e2b', y: '#e9c04f' },
 };
 export const CHESTS = {};
 for (const [k, p] of Object.entries(CHEST_PALS)) {
@@ -121,9 +91,13 @@ const ICONS = {
   elixir: ['..NN..', '..ww..', '..ww..', '.rrrr.', 'rrwrrr', 'rrrrRr', '.rrRR.'],
   scraps: ['.nnnn..', 'nnNnnn.', 'nNnnNnn', '.nnnnNn', '..nnnn.'],
   plate:  ['y.....y', 'yyy.yyy', 'yYyyyYy', 'yyYyYyy', '.yyyyy.', '.yYyYy.', '..yyy..'],
-  favor:  ['..y..', '.yyy.', 'yyWyy', '.yyy.', '..y..'],
+  coins:  ['.yyy.', 'yYyyy', 'yyYyy', 'yyyYy', '.yyy.'],
+  fire:   ['..yo..', '..oy..', '.kkkk.', 'RooooR', 'RoyyoR', 'RooooR', '.RRRR.'],
+  wood:   ['..nnnnnn', '.nyynnnN', '.nyynnnN', 'nnnnnnN.', 'NNNNNN..'],
+  stone:  ['..hhh..', '.hhWhhh', 'hhWhhhH', 'hhhhhH.', '.HHHH..'],
+  build:  ['.HHHHH', '.hhhhH', '...n..', '...n..', '...n..', '...n..'],
 };
-const ICON_PAL = Object.assign({}, PAL, { h: '#c7ccd1', W: '#8f98a8' });
+const ICON_PAL = Object.assign({}, PAL, { h: '#a7adb3', H: '#636a72', W: '#d5dbe5' });
 export const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
 export function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k]; }
@@ -194,8 +168,8 @@ export function bushSprite(v) {
 }
 // A block of ruined wall. mask: which sides have more wall (1 north, 2 east, 4 south, 8 west).
 export const WALL_H = 10;
-export function wallSprite(mask, v) {
-  return cached('wall' + mask + '_' + (v % 4), 18, 30, 1, 27, (x, sx, sy) => {
+export function wallSprite(mask, v, band = null, slit = false) {
+  return cached('wall' + mask + '_' + (v % 4) + band + slit, 18, 30, 1, 27, (x, sx, sy) => {
     const top = sy - 16 - WALL_H, front = sy - WALL_H, R = seeded(v * 31 + mask);
     const L = '#bdb29b', M = '#a99d86', D = '#8f8470', E = '#77705f';
     const S = mask & 4;
@@ -218,28 +192,69 @@ export function wallSprite(mask, v) {
     if (!(mask & 8)) x.fillRect(sx - 1, top - 1, 1, (S ? 16 : 16 + WALL_H) + 1);
     if (!S) x.fillRect(sx - 1, sy, 18, 1); else x.fillRect(sx, sy - WALL_H, 0, 0);
     x.fillStyle = '#d4cab3'; if (!(mask & 1)) x.fillRect(sx, top, 16, 1);
+    if (band && !S) { x.fillStyle = INK; x.fillRect(sx, front - 1, 16, 1); x.fillStyle = band; x.fillRect(sx, front, 16, 2); }
+    if (slit) {                                         // an arrow slit: a dark slot through the stone
+      x.fillStyle = INK; x.fillRect(sx + 7, top + 3, 2, 10);
+      x.fillStyle = '#77705f'; x.fillRect(sx + 6, top + 3, 1, 10);
+      if (!S) { x.fillStyle = INK; x.fillRect(sx + 7, front + 2, 2, WALL_H - 3); }
+    }
   });
 }
-// The Cornucopia: a great bronze horn on its side, mouth to the south, the tip curling up behind.
-export function hornSprite() {
-  return cached('horn', 72, 64, 36, 52, (x, sx, sy) => {
-    ellipse(x, sx + 3, sy + 1, 28, 6, 'rgba(0,0,0,.3)');
-    const pts = [];
-    for (let i = 0; i <= 24; i++) {
-      const t = i / 24;
-      const px = sx - 22 + t * 40 + Math.sin(t * Math.PI) * -4, py = sy - 30 + t * 18 - Math.sin(t * 3.2) * 8;
-      pts.push([px, py, 3 + t * t * 15]);
+// A wooden palisade: sharpened logs lashed together, with a strip of the team's cloth.
+export function palisadeSprite(v, band) {
+  return cached('pal' + (v % 3) + band, 18, 34, 0, 30, (x, sx, sy) => {
+    const R = seeded(v * 17 + 3);
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx + 1, sy, 16, 2);
+    for (let i = 0; i < 4; i++) {
+      const lx = sx + i * 4, h = 21 + ((R() * 3) | 0), ly = sy - h;
+      x.fillStyle = INK; x.fillRect(lx, ly, 5, h + 1); x.fillRect(lx + 2, ly - 2, 1, 2); x.fillRect(lx + 1, ly - 1, 3, 1);
+      x.fillStyle = '#8a5a34'; x.fillRect(lx + 1, ly + 1, 3, h - 1);
+      x.fillStyle = '#a3713f'; x.fillRect(lx + 1, ly + 1, 1, h - 1);
+      x.fillStyle = '#5a3a22'; x.fillRect(lx + 3, ly + 1, 1, h - 1);
+      x.fillStyle = '#c09a63'; x.fillRect(lx + 2, ly - 1, 1, 2);
     }
-    for (const [px, py, r] of pts) ellipse(x, px, py, r + 1, r * 0.8 + 1, INK);
-    const ramp = ['#5c4410', '#8f6c1c', '#c9a032', '#e9c04f', '#fff0b0'];
-    for (const [px, py, r] of pts) { ellipse(x, px, py, r, r * 0.8, ramp[1]); ellipse(x, px - r * 0.2, py - r * 0.25, r * 0.7, r * 0.5, ramp[2]); }
-    for (const [px, py, r] of pts) ellipse(x, px - r * 0.35, py - r * 0.45, Math.max(1, r * 0.3), Math.max(1, r * 0.15), ramp[3]);
-    for (let i = 4; i < pts.length; i += 4) { const [px, py, r] = pts[i]; pline(x, px, py - r * 0.8, px + r * 0.3, py + r * 0.8, ramp[0]); }
-    // the mouth, dark inside, with loot spilling out
-    const [mx, my, mr] = pts[pts.length - 1];
-    ellipse(x, mx + 2, my + 1, mr * 0.55, mr * 0.75, INK); ellipse(x, mx + 2, my + 1, mr * 0.4, mr * 0.6, '#2a1e19');
-    x.fillStyle = ramp[4]; x.fillRect(Math.round(mx), Math.round(my - mr * 0.6), 2, 1);
-    const spill = [['#c0412e', -2, 10], ['#e9c04f', 3, 12], ['#7fa548', 6, 9], ['#f3e9d4', 0, 14]];
-    for (const [c, ox, oy] of spill) { x.fillStyle = INK; x.fillRect(Math.round(mx + ox - 1), Math.round(my + oy - 1), 4, 4); x.fillStyle = c; x.fillRect(Math.round(mx + ox), Math.round(my + oy), 2, 2); }
+    x.fillStyle = INK; x.fillRect(sx, sy - 14, 17, 4); x.fillStyle = band; x.fillRect(sx + 1, sy - 13, 15, 2);
+  });
+}
+// A door in the palisade, in a frame with the team's colour on the lintel. Open while a teammate passes.
+export function doorSprite(open, band) {
+  return cached('door' + open + band, 18, 34, 0, 30, (x, sx, sy) => {
+    const top = sy - 22;
+    x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx + 1, sy, 16, 2);
+    for (const px of [sx, sx + 13]) { x.fillStyle = INK; x.fillRect(px, top - 3, 4, 26); x.fillStyle = '#6b4528'; x.fillRect(px + 1, top - 2, 2, 24); }
+    x.fillStyle = INK; x.fillRect(sx, top - 2, 17, 4); x.fillStyle = band; x.fillRect(sx + 1, top - 1, 15, 2);
+    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(sx + 4, top + 2, 9, 20); x.fillStyle = '#6b4528'; x.fillRect(sx + 4, top + 2, 2, 20); }
+    else {
+      x.fillStyle = INK; x.fillRect(sx + 3, top + 2, 11, 21);
+      x.fillStyle = '#8a5a34'; x.fillRect(sx + 4, top + 2, 9, 20);
+      x.fillStyle = '#6b4528'; x.fillRect(sx + 7, top + 2, 1, 20); x.fillRect(sx + 10, top + 2, 1, 20);
+      x.fillStyle = '#636a72'; x.fillRect(sx + 4, top + 6, 9, 1); x.fillRect(sx + 4, top + 16, 9, 1);
+      x.fillStyle = '#c9a032'; x.fillRect(sx + 11, top + 11, 1, 2);
+    }
+  });
+}
+// The Hearth: a ring of stones under the team's banner. The fire in it is drawn every frame.
+export function hearthSprite(band) {
+  return cached('hearth' + band, 34, 46, 17, 40, (x, sx, sy) => {
+    x.fillStyle = INK; x.fillRect(sx + 6, sy - 38, 3, 34); x.fillStyle = '#6b4528'; x.fillRect(sx + 7, sy - 37, 1, 32);
+    x.fillStyle = INK; x.fillRect(sx + 8, sy - 37, 11, 10); x.fillStyle = band; x.fillRect(sx + 9, sy - 36, 9, 8);
+    x.fillStyle = 'rgba(0,0,0,.2)'; x.fillRect(sx + 9, sy - 30, 9, 2);
+    ellipse(x, sx, sy - 1, 11, 6, 'rgba(0,0,0,.3)');
+    ellipse(x, sx, sy - 3, 10, 6, INK); ellipse(x, sx, sy - 3, 9, 5, '#77716a'); ellipse(x, sx, sy - 4, 6, 3, '#2a1e19');
+    const R = seeded(5);
+    for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; x.fillStyle = R() < 0.5 ? '#a39d91' : '#8d8780'; x.fillRect(Math.round(sx + Math.cos(a) * 8), Math.round(sy - 3 + Math.sin(a) * 4.5), 2, 1); }
+  });
+}
+// The camp behind each fort, where the team comes back while its Hearth is out.
+export function tentSprite(band, shade) {
+  return cached('tent' + band, 34, 28, 17, 24, (x, sx, sy) => {
+    ellipse(x, sx + 1, sy + 1, 14, 3, 'rgba(0,0,0,.25)');
+    for (let k = 0; k <= 16; k++) {
+      const w = Math.round(k * 0.85), y = sy - 16 + k;
+      x.fillStyle = INK; x.fillRect(sx - w - 1, y, w * 2 + 3, 1);
+      x.fillStyle = band; x.fillRect(sx - w, y, w + 1, 1); x.fillStyle = shade; x.fillRect(sx + 1, y, w, 1);
+    }
+    x.fillStyle = '#2a1e19'; for (let k = 8; k <= 16; k++) x.fillRect(sx - Math.round((k - 8) * 0.4), sy - 16 + k, Math.round((k - 8) * 0.8) + 1, 1);
+    x.fillStyle = INK; x.fillRect(sx, sy - 19, 1, 3);
   });
 }
