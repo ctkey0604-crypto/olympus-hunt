@@ -54,7 +54,7 @@ function spareTiles(set) {
 function shopRender() {
   const box = $('shopBody'), gems = G.gems;
   const tiles = CFG.sets.flatMap(spareTiles), nSpare = tiles.reduce((n, t) => n + t.n, 0);
-  const seg = [['power', 'Power-ups'], ['sell', `Sell spares${nSpare ? ` <i>${nSpare}</i>` : ''}`], ['forge', 'Forge']]
+  const seg = [['power', 'Power-ups'], ['sell', `Sell cards${nSpare ? ` <i>${nSpare}</i>` : ''}`], ['forge', 'Forge']]
     .map(([k, t]) => `<button type="button" data-shop="${k}" aria-pressed="${SHOP.tab === k}">${t}</button>`).join('');
   const head = `<div class="ach-head"><div><h2>Shop</h2><p>You have ${gemTag(gems)} · gems come from selling spare cards</p></div></div><div class="seg" role="group" aria-label="Shop">${seg}</div>`;
   if (G.guest) { box.innerHTML = head + `<div class="guest"><h3>Log in to use the shop</h3><p>Sell spare cards for gems, then spend them on power-ups in both games, or forge cards you’re missing. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account.</p></div>`; return; }
