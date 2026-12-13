@@ -875,26 +875,36 @@ async function bcSummary(env, saveText, nw) {
   const cos = [R, ...(R.grp && Array.isArray(R.grp.cos) ? R.grp.cos : [])].filter(c => c && typeof c === 'object');
   const n = v => typeof v === 'number' && isFinite(v) && v > 0 ? v : 0;
   let level = 1, producer = 0, factory = 0, pub = 0, stock = 0, prop = 0, ups = 0, sales = 0, built = 0, shares = 0;
+  const cl = [];   // each company on its own (13 Dec 2026): the bank counts levels and firsts company by company
   for (const c of cos) {
-    level = Math.max(level, Math.min(10, Math.floor(n(c.level)) || 1));
+    const o = { k: `${c.company}|${c.start || ''}|${c.born || ''}`.slice(0, 80), lv: Math.min(10, Math.floor(n(c.level)) || 1), producer: 0, factory: 0, pub: 0, stock: 0, prop: 0, up: [] };
+    level = Math.max(level, o.lv);
     for (const L of Array.isArray(c.lots) ? c.lots : []) {
       if (!L || typeof L.b !== 'string' || !PRODUCT_IDS.includes(L.b)) continue;
-      if (RAW_GOODS.includes(L.b)) producer = 1; else factory = 1;
+      if (RAW_GOODS.includes(L.b)) o.producer = 1; else o.factory = 1;
       ups += Math.max(0, Math.min(11, Math.floor(n(L.lv))) - 1);
     }
-    if (c.pub && c.pub.ticker) pub = 1;
-    for (const h of Object.values(c.hold && typeof c.hold === 'object' ? c.hold : {})) if (h && n(h.q) > 0) { stock = 1; shares += n(h.q); }
-    for (const h of Object.values(c.pubHold && typeof c.pubHold === 'object' ? c.pubHold : {})) if (h && n(h.q) > 0) { stock = 1; shares += n(h.q); }
-    if (Array.isArray(c.props) && c.props.some(p => p && p.own)) prop = 1;
+    if (c.pub && c.pub.ticker) o.pub = 1;
+    for (const h of Object.values(c.hold && typeof c.hold === 'object' ? c.hold : {})) if (h && n(h.q) > 0) { o.stock = 1; shares += n(h.q); }
+    for (const h of Object.values(c.pubHold && typeof c.pubHold === 'object' ? c.pubHold : {})) if (h && n(h.q) > 0) { o.stock = 1; shares += n(h.q); }
+    if (Array.isArray(c.props) && c.props.some(p => p && p.own)) o.prop = 1;
+    // when it reached each level, from its news ("X reaches Level 2: ..."; wt is seconds on the world clock, src/35_world.js)
+    for (const e of Array.isArray(c.news) ? c.news.slice(0, 12) : []) {
+      const m = e && typeof e.text === 'string' && / reaches Level (\d+):/.exec(e.text);
+      if (m && n(e.wt) > 0) o.up.push([Number(m[1]), Math.round((WORLD_EPOCH + n(e.wt)) * 1000)]);
+    }
+    producer |= o.producer; factory |= o.factory; pub |= o.pub; stock |= o.stock; prop |= o.prop;
     sales += n(c.stats && c.stats.sales); built += n(c.stats && c.stats.built);
+    cl.push(o);
   }
   const lm = Object.entries(R.lm && typeof R.lm === 'object' ? R.lm : {}).filter(([, v]) => v && v.st >= 3).map(([k]) => k).slice(0, 10);
   // the players' top 10 (real players only, as the leaderboard counts them)
   let top10 = 0;
   if (n(nw) > 0) { const r = await env.DB.prepare(`SELECT COUNT(*) AS k FROM players WHERE company IS NOT NULL AND nw > ? AND ${NOT_HIDDEN}`).bind(n(nw), ...HIDDEN).first(); top10 = r && r.k < 10 ? 1 : 0; }
   return { co: `${R.company}|${R.start || ''}|${R.born || ''}`.slice(0, 80), level, producer, factory, orders: Math.floor(n(R.orders && R.orders.done)), pub, stock, prop,
-    cos: cos.length, lm, top10, ups, sales: Math.round(sales), built: Math.floor(built), shares: Math.round(shares * 1e4) / 1e4 };
+    cos: cos.length, lm, top10, ups, sales: Math.round(sales), built: Math.floor(built), shares: Math.round(shares * 1e4) / 1e4, cl: cl.slice(0, 12) };
 }
+const WORLD_EPOCH = Date.UTC(2026, 10, 1) / 1000;   // the world clock's start (WORLD.epoch in src/35_world.js)
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }); }
 async function readJson(req) { try { return await req.json(); } catch (e) { return {}; } }
 const hex = buf => [...new Uint8Array(buf)].map(x => x.toString(16).padStart(2, '0')).join('');

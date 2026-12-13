@@ -145,21 +145,26 @@ function ohProg(s) { return { rank: Math.min(2, Math.floor(n0(s.rank))), typhon:
    again), level (the best of your companies), producer and factory (1 once you've built one), orders (delivered in all),
    pub, stock, prop (1 once you've gone public, hold shares, own a property), cos (companies), lm (finished landmark ids),
    top10 (1 if you're in the players' top 10), and the running totals bounties count: ups (building levels above 1), sales
-   (dollars of sales), built (buildings ever built) and shares (shares held, to see a trade). */
+   (dollars of sales), built (buildings ever built) and shares (shares held, to see a trade).
+   cl (13 Dec 2026): each company on its own: k (name|start|born), lv, producer, factory, pub, stock, prop, and up: [level,
+   time] for each "reaches Level" still in its news. The levels and firsts (co below) count company by company: a company
+   pays for getting past where it stood when the bank first saw it, so reaching Market Row with a second company pays even
+   though your first company was past it before the reset. A level-up since the reset that's still in a company's news counts
+   too, for companies the bank only sees from now on. */
 export const BC_LEVELS = ['', 'Main Street', 'Market Row', 'Industrial Park', 'Gold Hill', 'Harbour', 'Railway', 'Bank Street', 'Research Lab', 'Grand Exchange', 'Tycoon Row'];
 const BC_LEVEL_NW = [0, 0, 1e4, 1e5, 1e6, 5e6, 25e6, 1e8, 5e8, 2.5e9, 1e10];
 export const BC_LANDMARKS = [['clock', 'Clock Tower'], ['station', 'Grand Station'], ['opera', 'Opera House'], ['hall', 'Exhibition Hall'], ['tower', 'Tycoon Tower']];
 const BC_ACH = [
-  { id: 'producer', name: 'Build your first producer', coins: 25, kind: 'story', t: 1, m: s => n0(s.producer) ? 1 : 0 },
-  { id: 'factory', name: 'Build your first factory', coins: 25, kind: 'story', t: 1, m: s => n0(s.factory) ? 1 : 0 },
+  { id: 'producer', name: 'Build your first producer', coins: 25, kind: 'story', t: 1, co: 'producer', m: s => n0(s.producer) ? 1 : 0 },
+  { id: 'factory', name: 'Build your first factory', coins: 25, kind: 'story', t: 1, co: 'factory', m: s => n0(s.factory) ? 1 : 0 },
   ...[[2, 75], [3, 150], [4, 300], [5, 400], [6, 500], [7, 600], [8, 700], [9, 800], [10, 1000]].map(([n, coins]) =>
-    ({ id: 'lv' + n, name: `Reach Level ${n}: ${BC_LEVELS[n]}`, coins, kind: 'story', t: 1, m: s => n0(s.level) >= n ? 1 : 0 })),
+    ({ id: 'lv' + n, name: `Reach Level ${n}: ${BC_LEVELS[n]}`, coins, kind: 'story', t: 1, co: 'lv', lv: n, m: s => n0(s.level) >= n ? 1 : 0 })),
   { id: 'order1', name: 'Deliver your first order', coins: 50, kind: 'mastery', t: 1, count: true, m: s => Math.floor(n0(s.orders)) },
   { id: 'order10', name: 'Deliver 10 orders', coins: 100, kind: 'mastery', t: 10, count: true, m: s => Math.floor(n0(s.orders)) },
   { id: 'order50', name: 'Deliver 50 orders', coins: 200, kind: 'mastery', t: 50, count: true, m: s => Math.floor(n0(s.orders)) },
-  { id: 'public', name: 'Take a company public', coins: 200, kind: 'mastery', t: 1, m: s => n0(s.pub) ? 1 : 0 },
-  { id: 'stock', name: 'Buy into a stock', coins: 25, kind: 'mastery', t: 1, m: s => n0(s.stock) ? 1 : 0 },
-  { id: 'property', name: 'Buy your first property', coins: 50, kind: 'mastery', t: 1, m: s => n0(s.prop) ? 1 : 0 },
+  { id: 'public', name: 'Take a company public', coins: 200, kind: 'mastery', t: 1, co: 'pub', m: s => n0(s.pub) ? 1 : 0 },
+  { id: 'stock', name: 'Buy into a stock', coins: 25, kind: 'mastery', t: 1, co: 'stock', m: s => n0(s.stock) ? 1 : 0 },
+  { id: 'property', name: 'Buy your first property', coins: 50, kind: 'mastery', t: 1, co: 'prop', m: s => n0(s.prop) ? 1 : 0 },
   { id: 'company2', name: 'Start a second company', coins: 100, kind: 'mastery', t: 2, m: s => Math.min(2, Math.floor(n0(s.cos))) },
   ...BC_LANDMARKS.map(([id, name]) => ({ id: 'lm_' + id, name: `Finish the ${name}`, coins: 200, kind: 'mastery', t: 1, m: s => arr(s.lm).includes(id) ? 1 : 0 })),
   { id: 'top10', name: 'Make the players’ top 10', coins: 300, kind: 'mastery', t: 1, m: s => n0(s.top10) ? 1 : 0 },
@@ -189,12 +194,33 @@ function bcDelta(_prev, s, old) {
   z.trade = n0(s.shares) !== n0(last.shares) ? 1 : 0;
   return z;
 }
+// The levels and firsts, company by company (see cl above). _co keeps where each company stood when the bank first saw it.
+const BC_CO = ['producer', 'factory', 'pub', 'stock', 'prop'];
+function bcPerCo(s, old, p) {
+  const seen = { ...obj(old._co) };
+  for (const c of arr(s.cl).slice(0, 12)) {
+    const k = String(obj(c).k || '').slice(0, 80); if (!k) continue;
+    const lv = Math.min(10, Math.max(1, Math.floor(n0(c.lv)) || 1));
+    if (!obj(seen[k]).lv) {
+      if (n0(Number(k.split('|')[2])) >= RESET_AT) seen[k] = { lv: 1, ...Object.fromEntries(BC_CO.map(f => [f, 0])) };   // a game started since the reset: all of it counts
+      else {
+        let b = lv;
+        for (const u of arr(c.up)) { const n = Math.floor(n0(arr(u)[0])); if (n0(arr(u)[1]) >= RESET_AT && n >= 2 && n <= lv) b = Math.min(b, n - 1); }
+        seen[k] = { lv: Math.max(1, b), ...Object.fromEntries(BC_CO.map(f => [f, n0(c[f]) ? 1 : 0])) };
+      }
+    }
+    const b = seen[k];
+    for (const a of BC_ACH) if (a.co && (a.co === 'lv' ? lv >= a.lv && b.lv < a.lv : n0(c[a.co]) && !b[a.co])) p[a.id] = a.t;
+  }
+  const ks = Object.keys(seen); while (ks.length > 24) delete seen[ks.shift()];
+  p._co = seen;
+}
 function bcProg(s) { return { level: Math.min(10, Math.max(1, Math.floor(n0(s.level)) || 1)), _last: { co: String(s.co || '').slice(0, 80), orders: n0(s.orders), ups: n0(s.ups), sales: n0(s.sales), built: n0(s.built), shares: n0(s.shares) } }; }
 
 // Each game's rules. weeklyFor: which weekly bounty a player gets (the first that suits them).
 const GAMES = {
   oh: { ach: OH_ACH, bounty: OH_BOUNTY, weekly: OH_WEEKLY, delta: ohDelta, prog: ohProg },
-  bc: { ach: BC_ACH, bounty: BC_BOUNTY, weekly: BC_WEEKLY, delta: bcDelta, prog: bcProg },
+  bc: { ach: BC_ACH, bounty: BC_BOUNTY, weekly: BC_WEEKLY, delta: bcDelta, prog: bcProg, perCo: bcPerCo },
 };
 const weeklyFor = (G, prog) => [Object.keys(G.weekly).find(id => !G.weekly[id].ok || G.weekly[id].ok(prog))].filter(Boolean);
 
@@ -294,10 +320,13 @@ export async function cardsOnSave(env, user, game, save, prev, now = Date.now())
     if (!(run in base)) base[run] = runStart(game, save) >= RESET_AT ? {} : Object.fromEntries(G.ach.map(a => [a.id, n0(a.m(save))]));
     const runs = Object.keys(base); if (runs.length > 12) delete base[runs[0]];
     p._base = base;
+    const perCo = G.perCo && Array.isArray(save.cl);                 // (a Brick & Coin server from before cl: as one company)
     for (const a of G.ach) {
+      if (perCo && a.co) continue;
       const mv = n0(a.m(save)), b0 = n0(base[run] && base[run][a.id]), got = a.count ? mv - b0 : b0 >= a.t ? 0 : mv;
       p[a.id] = Math.max(n0(old[a.id]), Math.min(a.t, Math.max(0, got)));
     }
+    if (perCo) G.perCo(save, old, p);
     for (const k of Object.keys(fresh)) if (typeof fresh[k] === 'number') p[k] = Math.max(n0(old[k]), n0(fresh[k]));
     x = G.delta(prev, save, old);
     allProg[game] = p;

@@ -306,6 +306,26 @@ async function step4(BC) {
     await wait(300);
     const p2 = await call('POST', '/api/cards/open', { set: 'bc1' }, ohTok);
     ok(p2.status === 200 && p2.d.coins === p1.d.coins - 100, 'and through Olympus Hunt, from the same coins');
+
+    // 13 Dec 2026 (Connor reached Market Row with another company and nothing paid): levels count company by company
+    console.log('Brick & Coin levels, company by company');
+    const t3 = (await bc('POST', '/api/register', { name: name('bd'), password: 'secret1' })).d.token;
+    await bc('GET', '/api/cards/me?game=bc', undefined, t3);
+    const OLD = Date.UTC(2026, 10, 20), wt = ms => ms / 1000 - Date.UTC(2026, 10, 1) / 1000, DAYMS = 86400000;
+    const sub = (company, level, news = []) => ({ company, start: 'wood', level, cash: 1000, lots: [{ b: 'hq', lv: 1 }], news, stats: { sales: 0, built: 0 }, hold: {}, pubHold: {}, props: [], pub: null });
+    // a company from before the reset at Level 5 (its level-up news is from before it too), and a second company at Level 1
+    const grp = (...cos) => co({ company: 'Old Mill', born: OLD, level: 5, news: [{ text: 'Old Mill reaches Level 5: Harbour is open!', kind: 'you', wt: wt(OLD + DAYMS) }], grp: { cos } });
+    const gsave = (save, base) => ({ save, tab: 'testtab02', base, company: 'Old Mill', nw: 6e6, level: 5, cos: 3 });
+    const lvWhy = r => (r.d.awards || []).map(a => a.why).filter(w => /^Reach Level/.test(w));
+    let g = await bc('POST', '/api/save', gsave(grp(sub('Second Co', 1)), 0), t3);
+    ok(g.status === 200 && !lvWhy(g).length, 'a company that was past Market Row before the reset pays no levels');
+    g = await bc('POST', '/api/save', gsave(grp(sub('Second Co', 2, [{ text: 'Second Co reaches Level 2: Market Row is open!', kind: 'you', wt: wt(Date.now()) }])), g.d.savedAt), t3);
+    ok(g.status === 200 && lvWhy(g).join() === 'Reach Level 2: Market Row', `the second company reaching Market Row pays it (${lvWhy(g).join(', ') || 'nothing'})`);
+    // a company the bank first sees already at Level 3: its "reaches Level 3" since the reset still counts, nothing below it
+    g = await bc('POST', '/api/save', gsave(grp(sub('Second Co', 2), sub('Third Co', 3, [{ text: 'Third Co reaches Level 3: Industrial Park is open!', kind: 'you', wt: wt(Date.now() - 60000) }])), g.d.savedAt), t3);
+    ok(g.status === 200 && lvWhy(g).join() === 'Reach Level 3: Industrial Park', `a level-up since the reset still in a company’s news counts (${lvWhy(g).join(', ') || 'nothing'})`);
+    g = await bc('POST', '/api/save', gsave(grp(sub('Second Co', 2), sub('Third Co', 3)), g.d.savedAt), t3);
+    ok(g.status === 200 && !(g.d.awards || []).length, 'and the same companies again pay nothing');
   } else console.log('  (skipped Brick & Coin: give its local server as the 4th argument)');
 
   if (CONFIG && PERSIST) {
