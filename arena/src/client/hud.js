@@ -46,11 +46,11 @@ export function initHud(m, me, onPiece, onLoadout) {
 
 export function updateHud(m, me, o) {
   // scoreboard
-  const lead = Math.max(...m.teams.map(t => t.kills));
+  const lead = Math.max(...m.teams.map(t => t.score));
   for (const t of m.teams) {
     const el = $('tm' + t.id);
-    const k = 'tm' + t.id + ':' + t.kills + (t.hearth ? '' : '*') + (t.kills === lead && lead > 0 ? 'L' : '');
-    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.kills; el.classList.toggle('lead', t.kills === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
+    const k = 'tm' + t.id + ':' + t.score + (t.hearth ? '' : '*') + (t.score === lead && lead > 0 ? 'L' : '');
+    if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
   }
   set('clock', 'text', fmtTime(timeLeft(m)));
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));

@@ -10,7 +10,8 @@ export const BASE_CONFIG = {
   match: {
     teams: 3,                      // teams on the map (2, 3 or 4)
     teamSize: 6,                   // seats per team; bots fill every seat no person takes
-    killsToWin: 100,               // the first team to this many kills wins (about 10-15 minutes)
+    killsToWin: 100,               // the first team to this many points wins: 1 a kill (about 10-15 minutes)
+    hearthPoints: 25,              // putting out an enemy Hearth is worth this many points ('win': it ends the match)
     timeLimit: 1800,               // ...or the team with the most kills when time runs out (30 minutes)
     countdown: 3,                  // a moment in the fort before the start
     respawn: 5,                    // seconds before a fallen fighter comes back at their Hearth
@@ -110,7 +111,8 @@ export const BASE_CONFIG = {
 export const PLAYTEST = {
   teams:    { label: 'Teams',        choices: [2, 3, 4], def: 3 },
   teamSize: { label: 'Per team',     choices: [4, 6, 8], def: 6 },
-  kills:    { label: 'Kills to win', choices: [50, 100, 150], def: 100 },
+  kills:    { label: 'Points to win', choices: [50, 100, 150], def: 100 },
+  hearth:   { label: 'Hearth worth', choices: [25, 50, 'win'], names: ['25 points', '50 points', 'The win'], def: 25 },
   minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },
   skill:    { label: 'Bot skill',    choices: ['easy', 'normal', 'hard'], names: ['Easy', 'Normal', 'Hard'], def: 'normal' },
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
@@ -124,7 +126,7 @@ export const players = cfg => cfg.match.teams * cfg.match.teamSize;
 export function makeConfig(pt = {}) {
   const v = k => (pt[k] !== undefined ? pt[k] : PLAYTEST[k].def);
   const cfg = deepMerge(BASE_CONFIG, {
-    match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), timeLimit: v('minutes') * 60 },
+    match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), hearthPoints: v('hearth'), timeLimit: v('minutes') * 60 },
     bots: { skill: v('skill') },
   });
   cfg.fighter.speed *= v('speed');

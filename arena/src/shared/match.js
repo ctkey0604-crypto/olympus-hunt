@@ -29,7 +29,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   let ni = 0;
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
-    m.teams.push({ id: fort.team, name: T.name, color: T.color, kills: 0, hearth: true, hearthBackT: 0 });
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths
     for (const p of fort.pieces) addPiece(m, p.tx, p.ty, p.kind, fort.team);
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
@@ -335,14 +335,15 @@ function updateWorld(m) {
   }
 }
 
-// ---- The end: the kill target, or the clock ----
+// ---- The end: the points target, a Hearth put out (if that's set to win), or the clock ----
 
 function checkWin(m) {
   const target = m.cfg.match.killsToWin;
   let winner = -1;
-  const top = m.teams.slice().sort((a, b) => b.kills - a.kills);
-  if (top[0].kills >= target) winner = top[0].id;
-  else if (m.time - m.liveT >= m.cfg.match.timeLimit) winner = top[0].kills > top[1].kills ? top[0].id : -2;   // -2: a draw
+  const top = m.teams.slice().sort((a, b) => b.score - a.score);
+  if (m.hearthWin) winner = m.hearthWin.by;
+  else if (top[0].score >= target) winner = top[0].id;
+  else if (m.time - m.liveT >= m.cfg.match.timeLimit) winner = top[0].score > top[1].score ? top[0].id : -2;   // -2: a draw
   else return;
   m.phase = 'over'; m.winner = winner;
   for (const f of m.fighters) cancelAct(m, f);

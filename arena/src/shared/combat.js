@@ -278,7 +278,7 @@ function kill(m, g, src, cause, w) {
   m.stats.kills[key] = (m.stats.kills[key] || 0) + 1;
   if (killer) {
     killer.kills++;
-    m.teams[killer.team].kills++;
+    m.teams[killer.team].kills++; m.teams[killer.team].score++;
     gainCoins(m, killer, m.cfg.coins.kill, 'kill');
   }
   const tm = m.teams[g.team];

@@ -40,7 +40,11 @@ export function damagePiece(m, b, amount, src, cause) {
   if (b.kind === 'hearth') {
     const tm = m.teams[b.team];
     tm.hearth = false; tm.hearthBackT = m.time + m.cfg.match.hearthRelight;
-    emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: src ? src.team : -1, x, y });
+    // Putting out an enemy Hearth is worth a lot of points, or the match itself (a Playtest setting).
+    const by = src && src.team !== b.team ? m.teams[src.team] : null, P = m.cfg.match.hearthPoints;
+    let points = 0;
+    if (by) { by.hearths++; if (P === 'win') m.hearthWin = { by: by.id, team: b.team }; else { points = P; by.score += P; } }
+    emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points, win: P === 'win' && !!by, x, y });
   }
 }
 

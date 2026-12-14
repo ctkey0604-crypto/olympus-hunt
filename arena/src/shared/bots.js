@@ -26,7 +26,7 @@ const wv = w => (w ? WEAPON_VALUE[w.w] * RARITY[w.r].mult : WEAPON_VALUE.fists);
 const gearValue = f => Math.max(wv(f.weapons[0]), wv(f.weapons[1]));
 const byId = (m, id) => (id ? m.fighters.find(g => g.id === id) : null);
 const TSZ = m => m.map.tile;
-const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.kills - a.kills)[0];
+const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.score - a.score)[0];
 
 function brain(m, f) {
   const base = m.cfg.bots.skills[m.cfg.bots.skill] || m.cfg.bots.skills.normal;
@@ -171,7 +171,7 @@ function teamPlan(m, team) {
   m._plans = m._plans || {};
   let p = m._plans[team];
   if (!p || m.time > p.until) {
-    const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.kills - a.kills);
+    const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
     const raid = m.time > 40 && rnd(m) < 0.55;
     p = m._plans[team] = { raid, target: rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id, until: m.time + (raid ? 50 : 35 + rnd(m) * 45) };
   }

@@ -10,6 +10,7 @@ import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { blocksMove } from '../src/shared/physics.js';
 import { PIECES } from '../src/shared/data.js';
+import { damagePiece } from '../src/shared/build.js';
 import { joinSeat, leaveSeat, humansOn, teamForPeople } from '../src/shared/seats.js';
 
 const quick = process.argv.includes('quick');
@@ -61,6 +62,8 @@ function run(pt, seed, inspect = true) {
   for (const t of m.teams) {
     const sum = m.fighters.filter(f => f.team === t.id).reduce((a, f) => a + f.kills, 0);
     if (sum !== t.kills) fail(`seed ${seed}: team ${t.name} shows ${t.kills} kills but its fighters have ${sum}`);
+    const P = m.cfg.match.hearthPoints, want = t.kills + (P === 'win' ? 0 : P * t.hearths);
+    if (t.score !== want) fail(`seed ${seed}: team ${t.name} has ${t.score} points but ${t.kills} kills and ${t.hearths} Hearths make ${want}`);
   }
   if (m.winner === -1) fail(`seed ${seed}: the match ended with no result`);
   return { m, ev, sig: sig.join('|'), worstTick };
@@ -89,6 +92,27 @@ function run(pt, seed, inspect = true) {
   if (!failures) console.log(`Seats: 9 people joined as ${first.length} on one team and ${rest.length} on the next; leaving handed the seat to a bot`);
 }
 
+// Hearths: putting out an enemy Hearth scores its points (or wins the match, if set to), and only for the other team.
+for (const worth of [25, 'win']) {
+  const m = createMatch({ seed: 9, cfg: makeConfig({ hearth: worth }) });
+  m.phase = 'live';
+  const attacker = m.fighters.find(f => f.team === 1), hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 0);
+  damagePiece(m, hearth, 1e6, attacker, 'melee');
+  stepMatch(m, {});
+  const t1 = m.teams[1];
+  if (m.teams[0].hearth) fail(`Hearth (${worth}): the Hearth did not go out`);
+  if (worth === 'win' && !(m.phase === 'over' && m.winner === 1)) fail(`Hearth (win): putting out a Hearth did not win the match (phase ${m.phase}, winner ${m.winner})`);
+  if (worth !== 'win' && (t1.score !== 25 || m.phase === 'over')) fail(`Hearth (25): the attackers have ${t1.score} points, not 25`);
+}
+{
+  const m = createMatch({ seed: 9, cfg: makeConfig({}) });
+  m.phase = 'live';
+  const own = m.fighters.find(f => f.team === 0), hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 0);
+  damagePiece(m, hearth, 1e6, own, 'fire');
+  if (m.teams.some(t => t.score)) fail('Hearth: burning your own Hearth gave someone points');
+}
+if (!failures) console.log('Hearths: putting one out scores 25 for the other team, or wins the match when set to');
+
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
 for (const set of SETS) {
   const pt = { teams: set.teams || 3, teamSize: set.teamSize || 6, skill: set.skill || 'normal' };
@@ -98,7 +122,7 @@ for (const set of SETS) {
     if (!r) continue;
     all.time.push(r.m.time - r.m.cfg.match.countdown);
     all.tick = Math.max(all.tick, r.worstTick);
-    const k = r.m.teams.map(t => t.kills).sort((a, b) => b - a);
+    const k = r.m.teams.map(t => t.score).sort((a, b) => b - a);
     all.margin.push(k[0] - k[1]);
     for (const [key, v] of Object.entries(r.ev)) all.ev[key] = (all.ev[key] || 0) + v;
   }

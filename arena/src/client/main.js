@@ -80,7 +80,7 @@ function frame(ts) {
         n++;
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
-        if (playing) inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { loadout: Input.loadout };
+        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { loadout: Input.loadout };   // (tests can hand you to a bot)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
@@ -110,7 +110,7 @@ function frame(ts) {
       if (m.phase === 'countdown') {
         c.hidden = false;
         const n = String(Math.ceil(m.countdown));
-        if (c.dataset.n !== n) { c.dataset.n = n; const tm = TEAMS[G.me.team]; c.innerHTML = `${n}<small>You fight for <b style="color:${tm.color}">${esc(tm.name)}</b>. First team to ${m.cfg.match.killsToWin} kills wins</small>`; }
+        if (c.dataset.n !== n) { c.dataset.n = n; const tm = TEAMS[G.me.team]; c.innerHTML = `${n}<small>You fight for <b style="color:${tm.color}">${esc(tm.name)}</b>. First team to ${m.cfg.match.killsToWin} points wins. A kill is 1, an enemy Hearth ${m.cfg.match.hearthPoints === 'win' ? 'wins the match' : 'is ' + m.cfg.match.hearthPoints}</small>`; }
       } else c.hidden = true;
       $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over');
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me); }
@@ -257,7 +257,8 @@ function onEvent(e) {
       if (quiet()) break;
       const won = G.m.winner === me.team;
       if (G.m.winner === -2) banner('Time!', 'A draw', '', 3);
-      else banner(won ? 'Victory!' : 'Defeat', `${G.m.teams[G.m.winner].name} reached ${G.m.teams[G.m.winner].kills}`, won ? 'gold' : 'red', 3);
+      else if (G.m.hearthWin) banner(won ? 'Victory!' : 'Defeat', `${G.m.teams[G.m.winner].name} put out ${G.m.teams[G.m.hearthWin.team].name}’s Hearth`, won ? 'gold' : 'red', 3);
+      else banner(won ? 'Victory!' : 'Defeat', `${G.m.teams[G.m.winner].name} reached ${G.m.teams[G.m.winner].score}`, won ? 'gold' : 'red', 3);
       play(won ? 'win' : 'lose');
       finish(won);
       break;
@@ -315,8 +316,11 @@ function onEvent(e) {
       if (quiet()) break;
       play('hearthDown', 0.9);
       const tm = G.m.teams[e.team];
-      if (me && e.team === me.team) banner('Your Hearth is out!', `You come back at the camp until it relights in ${G.m.cfg.match.hearthRelight} s`, 'red', 3.5);
-      else feed(`${dot(e.team)}${esc(tm.name)}’s Hearth is out`, e.byTeam === me.team ? 'me' : '');
+      const by = e.byTeam >= 0 ? G.m.teams[e.byTeam] : null, pts = e.points ? ` +${e.points}` : '';
+      if (e.win) break;                                    // the match is over: the win banner says it
+      if (me && e.team === me.team) banner('Your Hearth is out!', `${by ? esc(by.name) + pts + '. ' : ''}You come back at the camp until it relights in ${G.m.cfg.match.hearthRelight} s`, 'red', 3.5);
+      else if (me && e.byTeam === me.team) { banner(`Hearth destroyed!${pts}`, `${esc(tm.name)} come back at their camp for a while`, 'gold', 3); bump('teams'); }
+      else feed(`${by ? dot(e.byTeam) + esc(by.name) + ' put out ' : ''}${dot(e.team)}${esc(tm.name)}’s Hearth${pts}`);
       break;
     }
     case 'hearthUp': if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;

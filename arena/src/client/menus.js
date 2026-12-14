@@ -91,7 +91,7 @@ export function howtoHTML(touch) {
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Kills win the match. Hit trees and rocks to gather wood and stone, then build walls, doors and arrow slits near your Hearth. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Hit trees and rocks to gather wood and stone, then build walls, doors and arrow slits near your Hearth. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
 }
 
 const STAT = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
@@ -99,8 +99,8 @@ export function showResults(m, me) {
   const won = m.winner === me.team, draw = m.winner === -2;
   $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
   $('rTitle').className = won ? 'win' : '';
-  const order = m.teams.slice().sort((a, b) => b.kills - a.kills);
-  $('rTeams').innerHTML = order.map(t => `<div class="${t.id === me.team ? 'you' : ''}" style="--c:${TEAMS[t.id].color}"><b>${t.kills}</b><span>${esc(t.name)}${t.id === me.team ? ' (you)' : ''}</span></div>`).join('');
+  const order = m.teams.slice().sort((a, b) => b.score - a.score);
+  $('rTeams').innerHTML = order.map(t => `<div class="${t.id === me.team ? 'you' : ''}" style="--c:${TEAMS[t.id].color}"><b>${t.score}</b><span>${esc(t.name)}${t.id === me.team ? ' (you)' : ''}</span></div>`).join('');
   $('rStats').innerHTML = STAT(me.kills, 'kills') + STAT(me.deaths, 'falls') + STAT(Math.round(me.dmgDealt), 'damage') + STAT(me.built, 'pieces built') +
     STAT(me.coinsEarned, 'coins earned') + STAT(me.chests, 'chests') + STAT(me.ships, 'shipments') + STAT(me.shots ? Math.round((me.hits / me.shots) * 100) + '%' : '-', 'bow accuracy');
   $('results').hidden = false;
