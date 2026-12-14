@@ -522,6 +522,54 @@ body.building #armoryPick{display:none}
 #count .num{margin-top:2px;font-size:clamp(34px,calc(var(--u)*6),56px)}
 @media (max-height:500px){#count{top:2%}#count .intro{padding:4px 10px 6px;gap:0}#count .intro small{font-size:10px}#count .tname{font-size:38px}#count .goal{display:none}#count .num{font-size:28px}}
 #menu.panel-open .lobby-side{display:none}
+/* the scoreboard during a match (hold Tab, or tap the scores at the top) */
+#score{cursor:pointer;pointer-events:auto}
+#board{position:absolute;left:50%;top:calc(var(--top) + 52px);transform:translateX(-50%);width:min(860px,94vw);max-height:calc(100% - var(--top) - 150px);overflow:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 14px 40px #000a;padding:10px 12px;display:grid;gap:8px;z-index:6;pointer-events:auto}
+.board-head{display:flex;justify-content:space-between;align-items:baseline}
+.board-head b{font-family:var(--display);font-weight:400;font-size:22px;color:var(--bone)}
+.board-head small{font-size:11px;color:var(--bone-mute)}
+#boardTeams{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+.rteam .hout{margin:0;font-size:11px;color:var(--blood)}
+.rteam li.down span{opacity:.5}
+@media (max-height:500px){#board{top:calc(var(--top) + 40px);max-height:calc(100% - var(--top) - 60px);padding:6px 8px}.board-head b{font-size:16px}#board .rteam li{font-size:11px;padding:1px 2px}#board .rteam header b{font-size:18px}}
+@media (max-height:500px){#board .rteam li:nth-child(n+4){display:grid}}
+#board .rteam li{font-size:13px}
+@media (max-height:500px){#board .rteam li{font-size:11px}}
+/* the pause menu: actions in a column; Controls opens the list beside them */
+.pause-card{width:min(340px,94vw);max-width:none;transition:width .2s}
+#pause.wide .pause-card{width:min(860px,96vw)}
+.pause-grid{display:grid;gap:14px}
+#pause.wide .pause-grid{grid-template-columns:300px minmax(0,1fr)}
+.pause-card .col{margin-bottom:0}
+.pause-card .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pause-card .hint{margin:2px 0 0;font-size:11px;color:var(--bone-mute)}
+#pHowto{max-height:calc(100vh - 140px);overflow:auto;font-size:13px}
+@media (max-height:500px){#pause h2{font-size:30px;margin-bottom:6px}.pause-card .col{gap:5px}.pause-card .col button:not(.big){min-height:34px;padding:6px 12px}#pause .big{font-size:22px;padding:6px 18px}#pause.wide .pause-grid{grid-template-columns:220px minmax(0,1fr)}#pHowto{max-height:calc(100vh - 80px);font-size:11px}}
+.pause-grid{align-items:start}
+/* the first-match guide, under your wood and stone */
+#guide{position:absolute;left:var(--lft);top:calc(var(--top) + 42px);width:230px;background:#130d0bdd;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold);padding:7px 10px 8px 12px;display:grid;gap:3px;pointer-events:none;animation:guideIn .3s ease-out}
+@keyframes guideIn{from{opacity:0;transform:translateX(-10px)}}
+#guide small{font-size:10px;letter-spacing:.14em;color:var(--gold)}
+#guide b{font-weight:500;font-size:14px;color:var(--bone);line-height:1.25}
+#guide i{display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}
+#guide i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--gold);transition:width .3s}
+#guide span{font-size:11px;color:var(--bone-mute)}
+#guide.tick{box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--olive),0 0 14px #9bbb5566}
+#guide.tick b{color:var(--olive)}
+#guide.tick b::before{content:'✓ ';color:var(--olive)}
+#guide.done{box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--olive)}
+#guide.done b{color:var(--olive)}
+body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px);width:230px}
+@media (max-height:500px){#guide{width:200px;padding:5px 8px 6px 10px}#guide b{font-size:12px}body.touch #guide{left:calc(50% - 100px);width:200px;bottom:calc(var(--bot) + 58px)}}
+/* callouts: your big moments, short and loud */
+#callout{position:absolute;left:0;right:0;top:24%;display:grid;justify-items:center;gap:0;pointer-events:none;text-align:center}
+#callout b{font-family:var(--display);font-weight:400;font-size:clamp(34px,calc(var(--u)*7),60px);line-height:1;color:var(--gold);text-transform:uppercase;letter-spacing:.03em;text-shadow:0 3px 0 #000,2px 0 0 #000,-2px 0 0 #000,0 -2px 0 #000,0 0 18px #ebc15255}
+#callout small{font-size:13px;color:var(--bone);text-shadow:0 1px 0 #000,1px 0 0 #000,-1px 0 0 #000}
+#callout.pop b{animation:callPop .5s cubic-bezier(.2,1.6,.4,1)}
+#callout.pop{animation:callOut 1.7s ease-in forwards}
+@keyframes callPop{from{transform:scale(2.2);opacity:0}}
+@keyframes callOut{0%,75%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
+@media (max-height:500px){#callout{top:20%}#callout b{font-size:30px}#callout small{font-size:11px}}
 
 </style>
 </head>
@@ -539,6 +587,9 @@ body.building #armoryPick{display:none}
     <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
     <div id="feed" aria-live="polite"></div>
   </div>
+  <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
+  <div id="guide" hidden></div>
+  <div id="callout" hidden></div>
   <div id="toasts"></div>
   <div id="banner" hidden><div id="bannerMain"></div><div id="bannerSub"></div></div>
   <div id="count" hidden></div>
@@ -663,15 +714,19 @@ body.building #armoryPick{display:none}
 </div>
 
 <div id="pause" hidden>
-  <div class="card">
+  <div class="card pause-card">
     <h2>Paused</h2>
-    <div class="col">
-      <button type="button" id="pResume" class="big">Resume</button>
-      <button type="button" id="pSound"></button>
-      <button type="button" id="pRestart">Restart match</button>
-      <button type="button" id="pMenu">Quit to menu</button>
+    <div class="pause-grid">
+      <div class="col">
+        <button type="button" id="pResume" class="big">Resume</button>
+        <div class="pair"><button type="button" id="pSound"></button><button type="button" id="pMusic"></button></div>
+        <button type="button" id="pControls">Controls</button>
+        <button type="button" id="pRestart">Restart match</button>
+        <button type="button" id="pMenu">Leave match</button>
+        <p class="hint">Leaving or restarting before the end earns no XP.</p>
+      </div>
+      <div id="pHowto" hidden></div>
     </div>
-    <div id="pHowto"></div>
   </div>
 </div>
 
@@ -5737,6 +5792,7 @@ const SFX = {
   hearthUp: (d, t) => { noise(d, t, 0.5, 0.3, 'bandpass', 400, 1800, 0.6); [262, 330, 392, 523].forEach((f, i) => tone(d, t + i * 0.1, 0.4, 0.13, 'triangle', f)); },
   respawn:(d, t) => { tone(d, t, 0.3, 0.12, 'sine', 392, 523); tone(d, t + 0.12, 0.3, 0.1, 'sine', 523, 784); },
   coins:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
+  streak: (d, t) => { [659, 880, 1175].forEach((f, i) => tone(d, t + i * 0.06, 0.18, 0.16, 'square', f)); tone(d, t + 0.18, 0.4, 0.12, 'triangle', 1568); },
   levelup:(d, t) => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(d, t + i * 0.07, 0.45, 0.16, 'triangle', f)); noise(d, t + 0.3, 0.6, 0.12, 'highpass', 5000, 3000); },
   pant:   (d, t) => { noise(d, t, 0.25, 0.12, 'bandpass', 900, 600, 2); noise(d, t + 0.35, 0.25, 0.1, 'bandpass', 900, 600, 2); },
 };
@@ -5838,7 +5894,8 @@ const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.g
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
 const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
-const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '' });
+const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
+const saveRecords = () => save(REC, Records);
 const saveSettings = () => save(KEY, Settings);
 
 // ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
@@ -5953,25 +6010,27 @@ function showRecords() {
 function howtoHTML(touch) {
   const rows = touch ? [
     ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
-    ['Attack', 'Hold the red button to attack the nearest enemy. Drag it to aim yourself. A bow draws while held and shoots when you let go'],
-    ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
-    ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
-    ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
-    ['Heal · Swap · Fire', 'Their buttons. Fire throws a firebomb, which burns walls down'],
+    ['Attack', 'Hold the red button to attack the nearest enemy; drag it to aim. A bow draws while held and shoots when you let go'],
+    ['Roll', 'Roll button. A roll dodges anything for a moment. Costs stamina'],
+    ['Build', 'Build, then pick a piece: the preview turns green where it fits, Place puts it down (hold and walk for a line). Tap one of your pieces to upgrade or remove it'],
+    ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
+    ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
     ['Shipment', 'Ship button, when you have the coins'],
+    ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Nothing can hurt you for the first part of a roll. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
-    ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
-    ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
-    ['Firebomb', '<kbd>G</kbd> throws one. It burns walls down'],
+    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Click to place, drag for a line. Click one of your pieces to upgrade or remove it. Right click or <kbd>B</kbd> to stop'],
+    ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
+    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
+    ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
+    ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build walls any shape you like. Build an armory for weapons (pick yours when you fall, or take one there); tap one of your pieces in build mode to upgrade or remove it. Weapons break when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+    `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back beside it; if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;
 }
 
 // ---- the end of a match: who won and how, every team's players, the match's best player, and what you earned ----
@@ -5983,6 +6042,18 @@ function portrait(cv, look) {
   const fr = bodyFrames(look).front.idle, x = cv.getContext('2d'), W = cv.width, H = cv.height, img = fr.n;
   x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
   x.drawImage(img, Math.round(W / 2 - fr.ox - 1), H - 2 - img.height);
+}
+// Every team, best first, each with its players (best first): takedowns and falls. live: during the match (the
+// scoreboard), which also says whose Hearth is out.
+function teamTables(m, me, live = false) {
+  const order = m.teams.slice().sort((a, b) => b.score - a.score);
+  return order.map(t => {
+    const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
+    const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
+    const out = live && !t.hearth ? `<p class="hout">Hearth out${t.hearthBackT ? ', back in ' + fmtTime(t.hearthBackT - m.time) : ''}</p>` : '';
+    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header>${out}<ol>`
+      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}${live && !f.alive ? ' down' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
+  }).join('');
 }
 let anim = 0;
 function showResults(m, me, prog) {
@@ -5996,14 +6067,8 @@ function showResults(m, me, prog) {
   $('rSub').textContent = `${how} · ${fmtTime(m.time - m.liveT)}`;
 
   // every team, best first, with its players
-  const order = m.teams.slice().sort((a, b) => b.score - a.score);
-  $('rTeams').style.setProperty('--n', order.length);
-  $('rTeams').innerHTML = order.map(t => {
-    const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
-    const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
-    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header><ol>`
-      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
-  }).join('');
+  $('rTeams').style.setProperty('--n', m.teams.length);
+  $('rTeams').innerHTML = teamTables(m, me);
 
   // the match's best player
   const best = m.fighters.slice().sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills)[0];
@@ -6056,13 +6121,66 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Records, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, showResults };
+return { Settings, Records, saveRecords, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+})();
+
+// ---- client/guide.js ----
+const __client_guide_js = (() => {
+const { Records, saveRecords } = __client_menus_js;
+const { play } = __client_audio_js;
+// THE FIRST-MATCH GUIDE: for someone new, one small step at a time in the corner of the screen (wood, walls, an
+// armory, a weapon, a takedown), each ticked off as it happens. Once all are done it doesn't show again (Settings
+// can bring it back). Where you got to is saved with your records.
+
+
+
+
+const $ = id => document.getElementById(id);
+const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
+// Each step: what to do, how far along you are (val), and the goal.
+const STEPS = [
+  { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
+  { text: t => `${t ? 'Tap Build' : 'Press B'} and wall in your Hearth`, goal: 3, val: (m, me) => me.built },
+  { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
+  { text: t => `Take a weapon at your Armory${t ? '' : ' (E)'}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
+  { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
+];
+const G = { doneT: 0, last: -1 };
+const guideOn = () => (Records.guide || 0) < STEPS.length;
+function resetGuide() { Records.guide = 0; saveRecords(); }
+
+function updateGuide(m, me, touch, now) {
+  const el = $('guide');
+  const i = Records.guide || 0;
+  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { el.hidden = true; return; }
+  if (i === STEPS.length) {                          // all done: a last word, then gone for good
+    el.hidden = false;
+    if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
+    if (now - G.doneT > 7) { Records.guide = STEPS.length + 1; saveRecords(); el.hidden = true; }
+    return;
+  }
+  const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
+  el.hidden = !me.alive;
+  if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
+  const key = i + ':' + v + ':' + touch;
+  if (el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = `<small>FIRST MATCH · ${i + 1} of ${STEPS.length}</small><b>${S.text(touch)}</b>` + (S.goal > 1 ? `<i style="--p:${Math.round((v / S.goal) * 100)}%"></i><span>${v} / ${S.goal}</span>` : '');
+  }
+  if (v >= S.goal) {                                 // ticked: a moment to see it, then the next step
+    if (!G.doneT) { G.doneT = now; el.classList.add('tick'); play('favor', 0.8); }
+    else if (now - G.doneT > 1.2) { Records.guide = i + 1; saveRecords(); }
+  }
+}
+
+return { guideOn, resetGuide, updateGuide };
 })();
 
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } = __shared_data_js;
 const { myLevel } = __client_menus_js;
+const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
@@ -6070,6 +6188,7 @@ const { setMuted, isMuted, setMusic, isMusicOn } = __client_audio_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
 
 
 
@@ -6093,6 +6212,7 @@ function initLobby(settings, save) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
     else if (b.dataset.act === 'music') setMusic(!isMusicOn());
+    else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
     drawSettings();
@@ -6247,9 +6367,10 @@ function drawSettings() {
   $('settingsPanel').innerHTML = `
     <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
     <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
+    <div class="lk"><span>First-match guide</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
-    <p class="hint">Hearthenfell v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
+    <p class="hint">Everything here is saved on this device.</p>`;
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 const playerName = () => (L.settings.name || '').trim() || 'You';
@@ -6319,14 +6440,16 @@ const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, st
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
 const { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
-const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } = __client_menus_js;
+const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker } = __client_lobby_js;
-const { play, unlockAudio, setMuted, isMuted, setSong } = __client_audio_js;
+const { updateGuide } = __client_guide_js;
+const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
 const { iconURL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
 
 
 
@@ -6378,7 +6501,7 @@ function startMatch() {
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
-  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
+  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
@@ -6389,6 +6512,37 @@ function startMatch() {
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
+}
+// Big short words for your own moments: two or three takedowns in a row, a streak, ending someone else's streak,
+// getting back at whoever got you, and the first takedown of the match. One at a time, the biggest wins.
+function callouts(g, k) {
+  const isMe = id => G.me && id === G.me.id;
+  const C = G.calls || (G.calls = { streak: {}, multi: 0, lastT: -9, first: false, nemesis: 0 });
+  const was = C.streak[g.id] || 0;
+  C.streak[g.id] = 0;
+  if (k) C.streak[k.id] = (C.streak[k.id] || 0) + 1;
+  const first = !C.first && !!k; if (k) C.first = true;
+  if (isMe(g.id)) { C.multi = 0; C.nemesis = k ? k.id : 0; return; }
+  if (!k || !isMe(k.id)) return;
+  C.multi = G.time - C.lastT < 4.5 ? C.multi + 1 : 1; C.lastT = G.time;
+  const run = C.streak[k.id];
+  let word = '', sub = '';
+  if (C.multi >= 4) word = 'Unstoppable';
+  else if (C.multi === 3) word = 'Triple takedown';
+  else if (C.multi === 2) word = 'Double takedown';
+  else if (was >= 3) { word = 'Shutdown'; sub = `You ended ${g.name}'s run of ${was}`; }
+  else if (C.nemesis && g.id === C.nemesis) { word = 'Revenge'; sub = `${g.name} got you last time`; }
+  else if (run === 3) { word = 'On a roll'; sub = '3 without falling'; }
+  else if (run === 5) { word = 'Rampage'; sub = '5 without falling'; }
+  else if (run === 8 || (run > 8 && run % 4 === 0)) { word = 'Legendary'; sub = `${run} without falling`; }
+  else if (first) { word = 'First takedown'; sub = 'of the match'; }
+  if (g.id === C.nemesis) C.nemesis = 0;
+  if (!word) return;
+  const el = $('callout');
+  el.innerHTML = `<b>${esc(word)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  clearTimeout(G.calloutT); G.calloutT = setTimeout(() => { el.hidden = true; }, 1700);
+  play('streak', 0.8);
 }
 function finish(won) {
   if (G.recorded) return;
@@ -6453,6 +6607,11 @@ function frame(ts) {
       }
       else updatePieceMenu(m, G.me, null);
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
+      updateGuide(m, G.me, Input.mode === 'touch', G.time);
+      // the scoreboard: while Tab is held, or tapped open on a phone (tap the scores at the top)
+      const showBoard = (G.boardKey || G.boardTap) && m.phase !== 'countdown' && $('results').hidden && !G.paused;
+      $('board').hidden = !showBoard;
+      if (showBoard && G.time - (G.boardT || 0) > 0.4) { G.boardT = G.time; $('boardTeams').style.setProperty('--n', m.teams.length); $('boardTeams').innerHTML = teamTables(m, G.me, true); }
       const c = $('count');
       if (m.phase === 'countdown') {
         // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
@@ -6470,7 +6629,7 @@ function frame(ts) {
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
       } else { c.hidden = true; c.dataset.match = ''; }
-      $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over');
+      $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard);
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
     }
   }
@@ -6579,7 +6738,7 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Punch trees for wood, then ${Input.mode === 'touch' ? 'tap Build' : 'press B'} and wall in your Hearth`, 'gold', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -6614,6 +6773,7 @@ function onEvent(e) {
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
       else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
       if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
+      callouts(g, k);
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
         play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
         G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
@@ -6772,8 +6932,12 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
+  pauseLabels();
+  if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
+}
+function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
-  if (on) $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
+  $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
 }
 function checkRotate() {
   $('rotate').hidden = !(G.state === 'play' && Input.mode === 'touch' && innerHeight > innerWidth && !G.rotateOk);
@@ -6807,12 +6971,19 @@ function boot() {
     }
     return false;
   };
+  addEventListener('keydown', e => { if (e.code === 'Tab' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
+  addEventListener('keyup', e => { if (e.code === 'Tab') G.boardKey = false; });
+  addEventListener('blur', () => { G.boardKey = false; });
+  $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
+  $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
-  $('pSound').addEventListener('click', () => { setMuted(!isMuted()); $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on'; });
+  $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
+  $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
+  $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
   $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
   $('rAgain').addEventListener('click', startMatch);
