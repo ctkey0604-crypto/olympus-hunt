@@ -11,7 +11,7 @@
 
 import { WEAPONS, BUILD_MENU } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
-import { buildCheck } from '../shared/build.js';
+import { buildCheck, sizeOf } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 
 const KEYS = {
@@ -150,10 +150,11 @@ export function autoAim(m, me, facing) {
 }
 
 // The tile build mode points at: under the mouse, or just in front of you on a phone or keyboard.
-export function buildTile(m, me, toWorld) {
-  const TS = m.map.tile;
-  if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor(w.x / TS), Math.floor(w.y / TS)]; }
-  const a = Input.face, x = me.x + Math.cos(a) * 18, y = me.y + Math.sin(a) * 18;
+// The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
+export function buildTile(m, me, toWorld, size = 1) {
+  const TS = m.map.tile, half = ((size - 1) * TS) / 2;
+  if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)]; }
+  const a = Input.face, r = 18 + (size - 1) * 14, x = me.x + Math.cos(a) * r - half, y = me.y + Math.sin(a) * r - half;
   return [Math.floor(x / TS), Math.floor(y / TS)];
 }
 
@@ -181,10 +182,11 @@ export function sample(m, me, toWorld) {
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
   // skipped quietly. Pieces join up with their neighbours by themselves.
   if (I.build.on) {
-    const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk'));
-    let [tx, ty] = buildTile(m, me, toWorld);
+    const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
+    let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
     else if (!B.anchor) { B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings and the remove tool: one per press
     else {
       const [ax, ay] = B.anchor;
       if (!B.axis && (tx !== ax || ty !== ay)) B.axis = Math.abs(tx - ax) >= Math.abs(ty - ay) ? 'x' : 'y';

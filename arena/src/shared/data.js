@@ -34,16 +34,35 @@ export const ITEMS = {
   plate:  { name: 'Bronze plate',   armor: 50 },
 };
 
-// Building. Pieces sit on the tile grid inside your fort's area. kind numbers are what the map stores.
-// door: your team walks through it. slit: your team's arrows and spears go through it, nobody walks through.
+// Building. Pieces sit on the tile grid inside your territory (near your Hearth or one of your buildings).
+// kind numbers are what the map stores. door: your team walks through it, nobody else does.
+// Buildings are 2x2: each claims ground round it (claim, in tiles) where your team may build, is worth points to
+// whoever destroys it, and does a job: see BUILDINGS below. max: how many a team may have. anywhere: it may go
+// anywhere outside enemy territory (and brings its own claim with it), which is how a team spreads out.
 export const PIECES = {
-  wall:   { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
-  stone:  { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 700, mat: 'stone' },
-  door:   { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
-  slit:   { kind: 4, name: 'Arrow slit',  cost: { stone: 15, wood: 10 }, hp: 480, mat: 'stone' },
-  hearth: { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
+  wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
+  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 700, mat: 'stone' },
+  door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
+  hearth:  { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
+  armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
+             blurb: 'Your team comes back with a sword' },
+  mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
+             blurb: 'Wood for your team every 10 s. Build it by trees, anywhere' },
+  quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
+             blurb: 'Stone for your team every 10 s. Build it by rocks, anywhere' },
+  tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
+             blurb: 'Shoots enemies that come close' },
+  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true,
+             blurb: 'Your team can come back here. Build it anywhere' },
 };
-export const BUILD_MENU = ['wall', 'stone', 'door', 'slit'];
+export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'remove'];
+// What the buildings do, tuned here.
+export const BUILDINGS = {
+  income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
+  tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
+  armory: { weapon: 'sword' },                               // what your team comes back with while it stands
+  refund: 0.5,                                               // taking your own piece down gives back this much
+};
 export const PIECE_BY_KIND = {};
 for (const [id, p] of Object.entries(PIECES)) PIECE_BY_KIND[p.kind] = id;
 

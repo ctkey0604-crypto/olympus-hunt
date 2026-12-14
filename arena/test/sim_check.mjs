@@ -32,6 +32,8 @@ function run(pt, seed, inspect = true) {
     worstTick = Math.max(worstTick, performance.now() - t0);
     for (const e of m.events) {
       ev[e.type] = (ev[e.type] || 0) + 1;
+      if (e.type === 'build' && PIECES[e.kind].size) ev.build_b = (ev.build_b || 0) + 1;
+      if (e.type === 'pieceBreak' && PIECES[e.kind].size) ev.break_b = (ev.break_b || 0) + 1;
       if (e.type === 'death' || e.type === 'build' || e.type === 'pieceBreak') sig.push(`${m.tick}:${e.type}:${e.id || e.kind}`);
       if (e.type === 'death') ev['by_' + e.w] = (ev['by_' + e.w] || 0) + 1;
       if (e.type === 'crateOpen' && e.stolen) ev.stolen = (ev.stolen || 0) + 1;
@@ -44,9 +46,9 @@ function run(pt, seed, inspect = true) {
         if (f.hp > f.maxHp + 0.01 || f.armor > cfg.fighter.maxArmor + 0.01 || f.stamina < 0 || f.stamina > f.maxStamina + 0.01) fail(`seed ${seed}: ${f.name} hp ${f.hp} armor ${f.armor} stamina ${f.stamina} out of range`);
       }
       // the map's quick lookup must agree with the pieces the match keeps
-      const builds = Object.values(m.builds);
+      const builds = Object.values(m.builds), covered = builds.reduce((a, b) => a + (PIECES[b.kind].size || 1) ** 2, 0);
       let marked = 0; for (const k of m.map.sKind) if (k) marked++;
-      if (marked !== builds.length) fail(`seed ${seed}: ${marked} tiles marked built but ${builds.length} pieces`);
+      if (marked !== covered) fail(`seed ${seed}: ${marked} tiles marked built but the pieces cover ${covered}`);
       for (const b of builds) if (m.map.sKind[b.i] !== PIECES[b.kind].kind || m.map.sTeam[b.i] !== b.team) { fail(`seed ${seed}: piece ${b.kind} at ${b.tx},${b.ty} not on the map`); break; }
     }
     // A bot that hasn't moved 16 pixels in 25 seconds is stuck, unless it's chopping, building, healing or waiting for a crate to land.
@@ -62,8 +64,8 @@ function run(pt, seed, inspect = true) {
   for (const t of m.teams) {
     const sum = m.fighters.filter(f => f.team === t.id).reduce((a, f) => a + f.kills, 0);
     if (sum !== t.kills) fail(`seed ${seed}: team ${t.name} shows ${t.kills} kills but its fighters have ${sum}`);
-    const P = m.cfg.match.hearthPoints, want = t.kills + (P === 'win' ? 0 : P * t.hearths);
-    if (t.score !== want) fail(`seed ${seed}: team ${t.name} has ${t.score} points but ${t.kills} kills and ${t.hearths} Hearths make ${want}`);
+    const P = m.cfg.match.hearthPoints, want = t.kills + (P === 'win' ? 0 : P * t.hearths) + t.bpoints;
+    if (t.score !== want) fail(`seed ${seed}: team ${t.name} has ${t.score} points but ${t.kills} kills, ${t.hearths} Hearths and ${t.bpoints} building points make ${want}`);
   }
   if (m.winner === -1) fail(`seed ${seed}: the match ended with no result`);
   return { m, ev, sig: sig.join('|'), worstTick };
@@ -141,7 +143,7 @@ for (const set of SETS) {
   console.log(`\n${pt.teams} teams of ${pt.teamSize}, ${pt.skill} bots, ${n} matches to 50 kills`);
   console.log(`  length: avg ${(avg / 60).toFixed(1)} min (${(sorted[0] / 60).toFixed(1)}-${(sorted[sorted.length - 1] / 60).toFixed(1)}) · winning margin avg ${(all.margin.reduce((a, b) => a + b, 0) / n).toFixed(1)} kills · slowest tick ${all.tick.toFixed(2)} ms`);
   console.log(`  kills by: ${weapons}`);
-  console.log(`  per match: built ${((E.build || 0) / n).toFixed(0)} · broken ${((E.pieceBreak || 0) / n).toFixed(1)} · Hearths out ${((E.hearthDown || 0) / n).toFixed(1)} · fire thrown ${((E.throw || 0) / n).toFixed(1)} · gathers ${((E.gather || 0) / n).toFixed(0)} · trees felled ${((E.treeFall || 0) / n).toFixed(0)} · rocks broken ${((E.rockBreak || 0) / n).toFixed(0)} · grew back ${((E.regrow || 0) / n).toFixed(0)}`);
+  console.log(`  per match: built ${((E.build || 0) / n).toFixed(0)} · broken ${((E.pieceBreak || 0) / n).toFixed(1)} · Hearths out ${((E.hearthDown || 0) / n).toFixed(1)} · fire thrown ${((E.throw || 0) / n).toFixed(1)} · gathers ${((E.gather || 0) / n).toFixed(0)} · buildings ${((E.build_b || 0) / n).toFixed(1)} (broken ${((E.break_b || 0) / n).toFixed(1)}) · trees felled ${((E.treeFall || 0) / n).toFixed(0)} · rocks broken ${((E.rockBreak || 0) / n).toFixed(0)} · grew back ${((E.regrow || 0) / n).toFixed(0)}`);
   console.log(`  per match: rolls ${((E.roll || 0) / n).toFixed(0)} (dodged ${((E.dodge || 0) / n).toFixed(0)}) · out of breath ${((E.exhausted || 0) / n).toFixed(0)} · shipments ${((E.shipCall || 0) / n).toFixed(1)} (stolen ${((E.stolen || 0) / n).toFixed(1)}) · chests ${((E.chest || 0) / n).toFixed(0)} · stuck bots ${E.stuck || 0}`);
 }
 console.log(failures ? `\n${failures} problem(s) found` : '\nAll checks passed');

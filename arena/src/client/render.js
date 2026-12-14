@@ -5,9 +5,9 @@
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
-import { hearthSafe } from '../shared/build.js';
+import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
+import { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawText } from './font.js';
 
@@ -238,11 +238,23 @@ export function drawWorld(V, m, cam, fx, o) {
     const h = h2(tx, ty);
     if (((t * 2 + (h & 15)) | 0) % 5 === 0) { ctx.fillStyle = '#e6f2ff'; ctx.fillRect(tx * TS + (h % 12) + 2, ty * TS + ((h >> 4) % 12) + 2, 2, 1); }
   }
-  // where you may build, while you're building: the edge of your fort's area, dotted
+  // where you may build, while you're building: the edge of your territory (near your Hearth or your buildings), dotted
   if (o.ghost && o.me) {
-    const fort = map.forts[o.me.team], R = m.cfg.map.buildRadius * TS + TS / 2, n = Math.floor((R * 2 * Math.PI) / 6);
-    ctx.fillStyle = 'rgba(255,255,255,.5)';
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = fort.x + Math.cos(a) * R, y = fort.y + Math.sin(a) * R; if (inView(x, y, 4)) ctx.fillRect(Math.round(x), Math.round(y), 2, 2); }
+    const team = o.me.team, in_ = new Map(), claim = (x, y) => { const k = y * map.n + x; if (!in_.has(k)) in_.set(k, claimOf(m, team, x, y)); return in_.get(k); };
+    const march = Math.floor(t * 6);
+    ctx.fillStyle = TEAMS[team].light; ctx.globalAlpha = 0.75;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      if (!claim(tx, ty)) continue;
+      const x0 = tx * TS, y0 = ty * TS;
+      for (let i = 0; i < TS; i += 2) {
+        if (((i + march) >> 1) % 2) continue;
+        if (!claim(tx, ty - 1)) ctx.fillRect(x0 + i, y0, 1, 1);
+        if (!claim(tx, ty + 1)) ctx.fillRect(x0 + TS - 1 - i, y0 + TS - 1, 1, 1);
+        if (!claim(tx - 1, ty)) ctx.fillRect(x0, y0 + TS - 1 - i, 1, 1);
+        if (!claim(tx + 1, ty)) ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
@@ -285,22 +297,6 @@ export function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
-  // ---- your fort's plan: an outline on the ground wherever a wall, door or arrow slit still needs building ----
-  const vt = o.viewer ? o.viewer.team : -1;
-  if (vt >= 0 && map.forts[vt] && inView(map.forts[vt].x, map.forts[vt].y, 120)) {
-    const tm = TEAMS[vt], march = Math.floor(t * 6);
-    for (const p of map.forts[vt].pieces) {
-      if (map.sKind[p.ty * map.n + p.tx]) continue;
-      const x0 = p.tx * TS, y0 = p.ty * TS, col = p.kind === 'door' ? '#ebc152' : p.kind === 'slit' ? '#e8e4da' : tm.light;
-      ctx.globalAlpha = 0.16; ctx.fillStyle = col; ctx.fillRect(x0 + 1, y0 + 1, TS - 2, TS - 2);
-      ctx.globalAlpha = 0.75; ctx.fillStyle = col;
-      for (let i = 0; i < TS - 2; i++) if (((i + march) >> 1) % 2 === 0) { ctx.fillRect(x0 + 1 + i, y0 + 1, 1, 1); ctx.fillRect(x0 + TS - 2 - i, y0 + TS - 2, 1, 1); ctx.fillRect(x0 + 1, y0 + TS - 2 - i, 1, 1); ctx.fillRect(x0 + TS - 2, y0 + 1 + i, 1, 1); }
-      if (p.kind === 'door') { ctx.fillRect(x0 + 6, y0 + 5, 4, 7); }
-      else if (p.kind === 'slit') { ctx.fillRect(x0 + 7, y0 + 4, 2, 8); }
-      ctx.globalAlpha = 1;
-    }
-  }
-
   // ---- everything that stands up, sorted top to bottom ----
   const list = o.list || (o.list = []);
   list.length = 0;
@@ -308,7 +304,7 @@ export function drawWorld(V, m, cam, fx, o) {
     const i = ty * map.n + tx, v = map.tiles[i];
     if (v === T.TREE || v === T.ROCK || v === T.WALL || v === T.BUSH || v === T.STUMP) list.push({ y: (ty + 1) * TS - (v === T.BUSH ? 3 : 0), k: v, tx, ty });
     else if (v === T.PEBBLES) list.push({ y: (ty + 1) * TS - 8, k: v, tx, ty });
-    if (map.sKind[i]) list.push({ y: (ty + 1) * TS, k: 'piece', o: m.builds[i], tx, ty });
+    if (map.sKind[i] && m.builds[i]) { const b = m.builds[i]; list.push({ y: (ty + sizeOf(b.kind)) * TS, k: 'piece', o: b, tx, ty }); }   // a building once, by its bottom row
   }
   for (const f2 of map.forts) if (inView(f2.camp.x, f2.camp.y, 40)) list.push({ y: f2.camp.y + 6, k: 'tent', o: f2 });
   for (const fl of fx.falls) if (inView((fl.tx + 0.5) * TS, (fl.ty + 1) * TS, 60)) list.push({ y: (fl.ty + 1) * TS + (fl.a < FALL ? 0.5 : -6), k: 'fall', o: fl });   // once down, people stand over it
@@ -433,26 +429,34 @@ function bar(ctx, x, y, w, k, col) {
 }
 function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return f && f.act && f.act.type === 'open' ? f.act.t / f.act.dur : 0; }
 
-// Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall, door or arrow slit next to it.
+// Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall or door next to it.
 // (Up and down, a wooden run only joins more wood: against stone it ends in a post of its own instead of drawing
 // its log tops over the stone's face or leaving a gap above it.)
 function joinMask(map, tx, ty) {
   const k = (x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
-  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 4; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
+  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
-// A built piece: palisade, stone wall, door, arrow slit or Hearth, in its team's colour, shaking when hit.
+// A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
 function drawPiece(ctx, m, b, t, o, tags) {
   if (!b) return;
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
-  const stoneish = (x, y) => { const k = map.sKind[y * map.n + x]; return k === 2 || k === 4; };
+  const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
+  if (isBuilding(b.kind)) {
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS;
+    ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
+    if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
+    if (t - b.hitT < 3) tags.push(() => bar(ctx, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
+    return;
+  }
   if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
-  else if (b.kind === 'stone' || b.kind === 'slit') {
+  else if (b.kind === 'stone') {
     const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
-    const s = wallSprite(mask, v % 8, tm.color, b.kind === 'slit');
+    const s = wallSprite(mask, v % 8, tm.color);
     ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
   } else if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
@@ -601,17 +605,28 @@ function drawFlyingCrate(ctx, m, d) {
   ctx.globalAlpha = 1;
   ctx.save(); ctx.translate(Math.round(x), Math.round(y - s.height / 2)); ctx.rotate(spin); ctx.drawImage(s, -Math.round(s.width / 2), -Math.round(s.height / 2)); ctx.restore();
 }
-// The building preview: the piece itself, see-through, on a green tile where it fits or a red one where it doesn't.
+// The building preview: the piece itself, see-through, on green ground where it fits or red where it doesn't. The
+// remove tool outlines the piece it would take down.
 function drawGhost(ctx, m, g, t) {
-  const TS = m.map.tile, x0 = g.tx * TS, y0 = g.ty * TS, by = y0 + TS, tm = TEAMS[g.team];
-  ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, TS, TS);
+  const TS = m.map.tile, tm = TEAMS[g.team];
+  if (g.kind === 'remove') {
+    const b = pieceAt(m, g.tx, g.ty), x0 = (b ? b.tx : g.tx) * TS, y0 = (b ? b.ty : g.ty) * TS, w = (b ? sizeOf(b.kind) : 1) * TS;
+    ctx.globalAlpha = 0.3; ctx.fillStyle = g.ok ? '#d9493b' : '#777'; ctx.fillRect(x0, y0, w, w);
+    ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#ff8a6c' : '#aaa';
+    for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
+    return;
+  }
+  const sz = sizeOf(g.kind), x0 = g.tx * TS, y0 = g.ty * TS, W = sz * TS, by = y0 + W;
+  ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
   ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c';
-  for (let i = 0; i < TS; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + TS - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1); }
+  for (let i = 0; i < W; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + W - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + W - 1, y0 + i, 1, 1); }
   ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
   let s;
-  const mask = joinMask(m.map, g.tx, g.ty);                       // shows how it will join the walls next to it
-  if (g.kind === 'wall' || g.kind === 'door') { s = g.kind === 'wall' ? palisadeTile(mask, tm.color) : doorTile(mask, false, tm.color); ctx.drawImage(s.c, x0 - s.ax, y0 - s.ay); }
-  else { s = wallSprite(0, 1, tm.color, g.kind === 'slit'); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
+  if (sz > 1) { s = buildingSprite(g.kind, tm.color, tm.shade, tm.light); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
+  else if (g.kind === 'wall' || g.kind === 'door') {
+    const mask = joinMask(m.map, g.tx, g.ty);                       // shows how it will join the walls next to it
+    s = g.kind === 'wall' ? palisadeTile(mask, tm.color) : doorTile(mask, false, tm.color); ctx.drawImage(s.c, x0 - s.ax, y0 - s.ay);
+  } else { s = wallSprite(0, 1, tm.color); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   ctx.globalAlpha = 1;
 }
 function drawAim(ctx, m, me, info, alpha) {
@@ -640,7 +655,8 @@ function edgeMarkers(ctx, V, m, camX, camY, me, t) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), 1, 1);
     if (label) drawText(ctx, label, ex, ey + (ey > H / 2 ? -11 : 5), col);
   };
-  for (const d of m.drops) if (d.state !== 'open' && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
+  for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152',   // your team's crates only: the rest is clutter
+ Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
   const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
   if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
 }

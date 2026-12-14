@@ -9,12 +9,12 @@
 import { rnd, rndRange, pickWeighted } from './rng.js';
 import { clamp, lerp, angTo, angDiff } from './util.js';
 import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES } from './data.js';
-import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile } from './physics.js';
-import { T } from './map.js';
+import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove } from './physics.js';
+import { T, TILE_FLAGS, F } from './map.js';
 import { findPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
-import { pieceAt, buildCheck, hearthSafe } from './build.js';
+import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } from './build.js';
 
 export function botInputs(m, out) {
   m._paths = m.cfg.bots.pathsPerTick;
@@ -48,7 +48,17 @@ function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
   const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
-  if (!f.alive) { b.path = null; b.goal = null; b.tgt = 0; return I; }
+  if (!f.alive) {
+    b.path = null; b.goal = null; b.tgt = 0;
+    if (b.spawnFor !== f.deathT) {                     // where to come back: often the outpost nearest the middle, if there is one
+      b.spawnFor = f.deathT;
+      const outs = Object.values(m.builds).filter(p => p.team === f.team && p.kind === 'outpost');
+      outs.sort((p, q) => Math.hypot(p.tx - m.map.cx / m.map.tile, p.ty - m.map.cy / m.map.tile) - Math.hypot(q.tx - m.map.cx / m.map.tile, q.ty - m.map.cy / m.map.tile));
+      b.spawnPick = outs.length && b.role === 'fighter' && rnd(m) < 0.6 ? outs[0].id : 0;
+    }
+    I.spawn = b.spawnPick;
+    return I;
+  }
   if (m.phase !== 'live') { b.aimA = f.aim; I.aim = b.aimA; return I; }
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); }
@@ -282,36 +292,209 @@ function raid(m, f, b) {
   return 'raid';
 }
 
-// Building: rebuild the fort's missing walls, then turn wooden walls to stone; gather when short.
-function buildJob(m, f, b, repairOnly = false) {
-  const fort = m.map.forts[f.team];
-  let want = null, wd = Infinity;
-  for (const p of fort.pieces) {                     // the missing piece of the plan nearest to me (so the team spreads out)
-    if (pieceAt(m, p.tx, p.ty) || b.ignore['t' + p.tx + ',' + p.ty] > m.time) continue;
-    const d = Math.hypot((p.tx + 0.5) * TSZ(m) - f.x, (p.ty + 0.5) * TSZ(m) - f.y) + (p.kind === 'slit' ? 2000 : 0);   // wood first, slits last
-    if (d < wd) { wd = d; want = { kind: p.kind, tx: p.tx, ty: p.ty }; }
+// ---------------- building, as a team ----------------
+// Bots don't follow a fixed blueprint: every couple of seconds each team looks at what actually stands (whoever built
+// it, in whatever shape) and lists what its base needs, in order:
+//  1. Close the gaps. A walk outward from the Hearth (and armory) that gets out is a gap; wall the spot on that walk
+//     that best joins walls already there (so bots finish what people started, in their shape), or else at the
+//     distance the team's walls already keep (4 tiles if there are none). The team's first piece out there is a door,
+//     on the side facing the middle.
+//  2. The buildings the team doesn't have yet: armory, lumber mill by trees, a watchtower facing the nearest enemy,
+//     a quarry by rocks, a second tower; and, once the match is under way, an outpost toward the middle.
+//  3. Turn the wooden walls round the Hearth to stone.
+// Each bot takes the first job nobody else has taken (seals, then buildings, then stone), nearest first.
+const SEAL_R = 7;
+function teamBuildPlan(m, team) {
+  m._bplan = m._bplan || {};
+  let p = m._bplan[team];
+  if (p && m.time < p.until) return p;
+  p = m._bplan[team] = { until: m.time + 2, jobs: [] };
+  const seals = sealJobs(m, team, 4);
+  p.sealed = seals.sealed; p.pref = seals.pref;
+  for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
+  if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
+    const have = k => countOf(m, team, k), wish = [];
+    if (!have('armory')) wish.push('armory');
+    if (!have('mill')) wish.push('mill');
+    if (!have('tower')) wish.push('tower');
+    if (!have('quarry')) wish.push('quarry');
+    if (have('tower') < 2 && have('armory')) wish.push('tower');
+    if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
+    const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
+    let k = 0;
+    for (const kind of wish) {                       // the first two on the list that have somewhere to go
+      if (k >= 2) break;
+      const at = findSpot(m, team, kind, p.pref, taken);
+      if (!at) continue;
+      p.jobs.push({ kind, tx: at.tx, ty: at.ty, order: 1 + k++ });
+      for (const [x, y] of footprint(kind, at.tx, at.ty)) taken.add(x + ',' + y);
+    }
   }
-  if (!want && !repairOnly) for (const p of fort.pieces) {
-    const pc = pieceAt(m, p.tx, p.ty);
-    if (pc && pc.team === f.team && pc.kind === 'wall' && !(b.ignore['t' + p.tx + ',' + p.ty] > m.time)) { want = { kind: 'stone', tx: p.tx, ty: p.ty }; break; }
+  if (p.sealed) {                                    // the ring is closed: stone it up, nearest the Hearth first
+    const fo = m.map.forts[team];
+    const walls = Object.values(m.builds).filter(b => b.team === team && b.kind === 'wall' && Math.max(Math.abs(b.tx - fo.tx), Math.abs(b.ty - fo.ty)) <= SEAL_R);
+    walls.sort((a, b) => Math.hypot(a.tx - fo.tx, a.ty - fo.ty) - Math.hypot(b.tx - fo.tx, b.ty - fo.ty));
+    for (const w of walls.slice(0, 3)) p.jobs.push({ kind: 'stone', tx: w.tx, ty: w.ty, order: 4 });
+  }
+  return p;
+}
+// Up to `max` gap-closing pieces, found one at a time (each one found counts as built while looking for the next).
+function sealJobs(m, team, max) {
+  const map = m.map, n = map.n, fo = map.forts[team], ct = { x: map.cx / map.tile, y: map.cy / map.tile };
+  const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
+  const mine = (x, y) => { const b = pieceAt(m, x, y); return b && b.team === team; };
+  const ds = [];
+  let door = false;
+  for (const b of Object.values(m.builds)) {
+    if (b.team !== team || isBuilding(b.kind) || b.kind === 'hearth') continue;
+    const d = cheb(b.tx, b.ty);
+    if (d > SEAL_R) continue;
+    ds.push(d); if (b.kind === 'door') door = true;
+  }
+  ds.sort((a, b) => a - b);
+  const pref = ds.length >= 6 ? Math.max(3, Math.min(SEAL_R - 1, ds[ds.length >> 1])) : 5;   // 5 leaves room inside for buildings
+  const planned = new Set(), jobs = [];
+  const core = [[fo.tx, fo.ty]];
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind === 'armory' && cheb(b.tx, b.ty) <= SEAL_R - 2) core.push([b.tx, b.ty]);
+  for (let k = 0; k < max; k++) {
+    // walk out from the core as an enemy would (doors shut, nothing built passable)
+    const prev = new Map(), q = [];
+    for (const [cx0, cy0] of core) for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+      const x = cx0 + ox, y = cy0 + oy, i = y * n + x;
+      if (!prev.has(i) && !blocksMove(map, x, y, -1) && !planned.has(i)) { prev.set(i, -1); q.push(i); }
+    }
+    let out = -1;
+    for (let h = 0; h < q.length && out < 0; h++) {
+      const i = q[h], x = i % n, y = (i - x) / n;
+      if (cheb(x, y) > SEAL_R) { out = i; break; }
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + ox, ny = y + oy, j = ny * n + nx;
+        if (prev.has(j) || blocksMove(map, nx, ny, -1) || planned.has(j)) continue;
+        prev.set(j, i); q.push(j);
+      }
+    }
+    if (out < 0) {                                    // no way out for an enemy: walled in
+      if (k === 0 && !teamCanLeave(m, team, core)) {   // ...but none for us either (no door): take down the wall facing the middle
+        let best = null, bs = -Infinity;
+        const toMid = Math.atan2(ct.y - fo.ty, ct.x - fo.tx);
+        for (const b of Object.values(m.builds)) {
+          if (b.team !== team || isBuilding(b.kind) || b.kind === 'hearth' || b.kind === 'door') continue;
+          const d = cheb(b.tx, b.ty);
+          if (d < 2 || d > SEAL_R || !prev.has((b.ty - 1) * n + b.tx) && !prev.has((b.ty + 1) * n + b.tx) && !prev.has(b.ty * n + b.tx - 1) && !prev.has(b.ty * n + b.tx + 1)) continue;
+          const sc = Math.cos(angDiff(Math.atan2(b.ty - fo.ty, b.tx - fo.tx), toMid));
+          if (sc > bs) { bs = sc; best = b; }
+        }
+        if (best) jobs.push({ kind: 'remove', tx: best.tx, ty: best.ty });
+      }
+      return { jobs, sealed: k === 0, pref };
+    }
+    // the best spot on that walk to close
+    let best = -1, bs = -Infinity;
+    const toMid = Math.atan2(ct.y - fo.ty, ct.x - fo.tx);
+    for (let i = prev.get(out); i >= 0; i = prev.get(i)) {
+      const x = i % n, y = (i - x) / n, d = cheb(x, y);
+      if (d < 2 || !claimOf(m, team, x, y) || map.tiles[i] === T.MARBLE) continue;
+      if (m.chests.some(c => Math.abs(Math.floor(c.x / map.tile) - x) <= 1 && Math.abs(Math.floor(c.y / map.tile) - y) <= 1)) continue;
+      let nb = 0, rough = 0;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        if (!ox && !oy) continue;
+        const j = (y + oy) * n + x + ox, side = !ox || !oy;   // pieces beside it count more than ones at a corner: straight runs
+        if (mine(x + ox, y + oy) || planned.has(j)) nb += side ? 2.5 : 1;
+        else if (TILE_FLAGS[map.tiles[j]] & F.SOLID) rough++;
+      }
+      let sc = nb * 4 + rough * 5 - Math.abs(d - pref) * 6;
+      if (!door) sc += 6 * Math.cos(angDiff(Math.atan2(y - fo.ty, x - fo.tx), toMid));
+      if (sc > bs) { bs = sc; best = i; }
+    }
+    if (best < 0) return { jobs, sealed: false, pref };
+    planned.add(best);
+    const x = best % n, y = (best - x) / n;
+    jobs.push({ kind: door ? 'wall' : 'door', tx: x, ty: y });
+    door = true;
+  }
+  return { jobs, sealed: false, pref };
+}
+// Can the team itself get from its Hearth out past the walls (its own doors open for it)?
+function teamCanLeave(m, team, core) {
+  const map = m.map, n = map.n, fo = map.forts[team], seen = new Set(), q = [];
+  for (const [cx0, cy0] of core) for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+    const x = cx0 + ox, y = cy0 + oy, i = y * n + x;
+    if (!seen.has(i) && !blocksMove(map, x, y, team)) { seen.add(i); q.push(i); }
+  }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % n, y = (i - x) / n;
+    if (Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) > SEAL_R) return true;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + oy) * n + x + ox; if (!seen.has(j) && !blocksMove(map, x + ox, y + oy, team)) { seen.add(j); q.push(j); } }
+  }
+  return false;
+}
+// Somewhere a 2x2 building of this kind fits and does its job.
+function findSpot(m, team, kind, pref, taken) {
+  const map = m.map, n = map.n, fo = map.forts[team], P = PIECES[kind];
+  const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
+  let near = null;
+  for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
+  const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
+  const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
+  let best = null, bs = Infinity;
+  for (let ty = Math.round(cy - R); ty <= cy + R; ty++) for (let tx = Math.round(cx - R); tx <= cx + R; tx++) {
+    const tiles = footprint(kind, tx, ty);
+    let ok = true, dmax = 0;
+    for (const [x, y] of tiles) {
+      if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || taken.has(x + ',' + y) || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
+      const d = cheb(x, y); dmax = Math.max(dmax, d);
+      if (d <= 1) { ok = false; break; }
+      if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
+    }
+    if (!ok || m.chests.some(c => tiles.some(([x, y]) => Math.abs(Math.floor(c.x / map.tile) - x) <= 1 && Math.abs(Math.floor(c.y / map.tile) - y) <= 1))) continue;
+    if (P.near) {
+      const want = P.near === 'tree' ? T.TREE : T.ROCK;
+      let found = false;
+      for (let y = ty - 2; y < ty + 4 && !found; y++) for (let x = tx - 2; x < tx + 4 && !found; x++) if (map.tiles[y * n + x] === want) found = true;
+      if (!found) continue;
+    }
+    const mid = { x: tx + 1, y: ty + 1 };
+    let sc;
+    if (kind === 'armory' || kind === 'tower') {        // inside the walls, with a tile of room all round (never blocking a door)
+      let tight = false;
+      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || taken.has(x + ',' + y)) tight = true;
+      if (tight) continue;
+    }
+    if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
+    else if (kind === 'tower') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
+    else if (kind === 'outpost') sc = Math.hypot(mid.x - cx, mid.y - cy);
+    else { if (dmax === pref) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }   // mills and quarries: off the ring
+    if (sc < bs) { bs = sc; best = { tx, ty }; }
+  }
+  return best;
+}
+function buildJob(m, f, b, wallsOnly = false) {
+  const p = teamBuildPlan(m, f.team), TS = TSZ(m);
+  const claimed = new Set();
+  for (const g of m.fighters) if (g !== f && g.team === f.team && g.bot && g.bot.job && g.bot.job.kind === 'build') claimed.add(g.bot.job.tx + ',' + g.bot.job.ty);
+  let want = null, wd = Infinity;
+  for (const j of p.jobs) {
+    if (wallsOnly && j.order > 0) continue;
+    if (claimed.has(j.tx + ',' + j.ty) || b.ignore['t' + j.tx + ',' + j.ty] > m.time) continue;
+    const d = j.order * 600 + Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y);
+    if (d < wd) { wd = d; want = j; }
   }
   if (want) {
-    const cost = PIECES[want.kind].cost;
-    const short = Object.entries(cost).find(([res, n]) => f[res] < n);
-    if (!short) { b.job = { kind: 'build', piece: want.kind, tx: want.tx, ty: want.ty }; b.goal = standBy(m, f, want.tx, want.ty); b.gkind = 'build'; return 'build'; }
+    const short = Object.entries(PIECES[want.kind] ? PIECES[want.kind].cost : {}).find(([res, n]) => f[res] < n);
+    if (!short) { b.job = { kind: 'build', piece: want.kind, tx: want.tx, ty: want.ty }; b.goal = standBy(m, f, want.tx, want.ty, sizeOf(want.kind)); b.gkind = 'build'; return 'build'; }
     return gatherJob(m, f, b, short[0]);
   }
-  if (repairOnly) return null;
+  if (wallsOnly) return null;
   if (f.wood < 120) return gatherJob(m, f, b, 'wood');
   if (f.stone < 100) return gatherJob(m, f, b, 'stone');
   return null;
 }
-// A spot to stand while building on (tx, ty): next to it, on the fort side.
-function standBy(m, f, tx, ty) {
+// A spot to stand while building at (tx, ty): beside it, on the Hearth's side.
+function standBy(m, f, tx, ty, s = 1) {
   const fort = m.map.forts[f.team], TS = TSZ(m);
   let best = null, bd = Infinity;
-  for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-    const nx = tx + ox, ny = ty + oy;
+  for (let ny = ty - 1; ny <= ty + s; ny++) for (let nx = tx - 1; nx <= tx + s; nx++) {
+    if (nx >= tx && nx < tx + s && ny >= ty && ny < ty + s) continue;
     if (!walkableTile(m.map, nx, ny, f.team) || pieceAt(m, nx, ny)) continue;
     const d = Math.hypot(nx - fort.tx, ny - fort.ty) + Math.hypot((nx + 0.5) * TS - f.x, (ny + 0.5) * TS - f.y) / TS * 0.3;
     if (d < bd) { bd = d; best = { x: (nx + 0.5) * TS, y: (ny + 0.5) * TS }; }
@@ -374,6 +557,14 @@ function act(m, f, b, I, dt) {
       const far = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
       const arrived = steer(m, f, b, I, b.goal.x, b.goal.y, dt, b.gkind === 'drop' ? 26 : b.gkind === 'raid' ? 10 : 3);
       if (b.noPath && b.mode === 'raid' && !arrived) { b.raidCache = null; b.goal = null; b.thinkT = 0; }
+      b.boxedT = b.noPath && !arrived ? (b.boxedT || 0) + dt : 0;
+      if (b.boxedT > 5 && !f.act) {                     // boxed in by our own walls: take the nearest one down, as a person would
+        const TS = TSZ(m), tx = Math.floor(f.x / TS), ty = Math.floor(f.y / TS);
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+          const pc = pieceAt(m, tx + ox, ty + oy);
+          if (pc && pc.team === f.team && (pc.kind === 'wall' || pc.kind === 'stone')) { I.build = { kind: 'remove', tx: pc.tx, ty: pc.ty }; b.boxedT = 0; break; }
+        }
+      }
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
       if (far > 140 && b.near > 220 && f.stamina > 45) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);

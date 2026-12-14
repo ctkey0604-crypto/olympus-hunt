@@ -1,7 +1,7 @@
 // COMBAT: swings, arrows, rolls, sprinting and stamina, healing, Greek fire, damage, deaths, coins.
 // Everything a fighter does with their buttons, except opening things and building (match.js, build.js).
 
-import { WEAPONS, RARITY, ITEMS, PIECES } from './data.js';
+import { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
 import { clamp, lerp, angTo, angDiff, segDist2 } from './util.js';
 import { firstBlock, lineClear, tileAt } from './physics.js';
 import { T } from './map.js';
@@ -168,12 +168,21 @@ function throwFire(m, f) {
   emit(m, 'throw', { id: f.id });
 }
 
+// A watchtower's arrow: shot from up high, so it flies over walls; the kill counts for whoever built the tower.
+export function towerShot(m, b, x, y, g) {
+  const T = BUILDINGS.tower, lead = Math.hypot(g.x - x, g.y - y) / T.speed;
+  const tx = g.x + g.vx * lead * 0.6, ty = g.y + g.vy * lead * 0.6, a = Math.atan2(ty - y, tx - x);
+  m.projectiles.push({ id: m.nextId++, kind: 'arrow', x, y, px: x, py: y, vx: Math.cos(a) * T.speed, vy: Math.sin(a) * T.speed, high: true,
+    owner: b.by, team: b.team, dmg: T.dmg * (m.cfg.damageMul || 1), life: (T.range + 30) / T.speed, knock: 60, r: 0, full: false, dodged: [] });
+  emit(m, 'shoot', { tower: b.id, x, y, frac: 0.5 });
+}
+
 export function updateProjectiles(m, dt) {
   const keep = [];
   for (const p of m.projectiles) {
     p.px = p.x; p.py = p.y;
     const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-    const blk = firstBlock(m.map, p.x, p.y, nx, ny, p.team);
+    const blk = p.high ? null : firstBlock(m.map, p.x, p.y, nx, ny, p.team);   // tower arrows fly over walls
     if (blk) {
       if (p.kind === 'jar') { startFire(m, p.x, p.y, p.team, p.owner); continue; }
       const b = pieceAt(m, blk.tx, blk.ty);

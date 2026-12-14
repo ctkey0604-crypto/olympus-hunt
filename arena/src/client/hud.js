@@ -5,8 +5,9 @@
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
 import { weaponOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
-import { buildCheck } from '../shared/build.js';
-import { iconURL, palisadeSprite, wallSprite, doorSprite } from './art.js';
+import { buildCheck, countOf } from '../shared/build.js';
+const armed = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
+import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } from './art.js';
 
 const $ = id => document.getElementById(id);
 const cache = {};
@@ -22,22 +23,24 @@ const PIECE_URL = {};
 export function pieceURL(kind, team) {
   const key = kind + team;
   if (PIECE_URL[key]) return PIECE_URL[key];
-  const col = TEAMS[team].color;
-  const s = kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col) : wallSprite(0, 1, col, kind === 'slit');
+  const tm = TEAMS[team], col = tm.color;
+  const s = kind === 'remove' ? removeIcon() : kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col)
+    : PIECES[kind].size ? buildingSprite(kind, col, tm.shade, tm.light) : wallSprite(0, 1, col);
   const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
   c.getContext('2d').drawImage(s.c, 0, 0);
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-export function initHud(m, me, onPiece) {
+export function initHud(m, me, onPiece, onSpawn) {
+  $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
   $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
-    const P = PIECES[k], cost = Object.entries(P.cost).map(([r, n]) => `${n} ${r}`).join(' + ');
-    return `<button type="button" class="bp" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
+    const P = PIECES[k] || { name: 'Remove', cost: {} }, cost = k === 'remove' ? 'half back' : Object.entries(P.cost).map(([r, n]) => `${n} ${r}`).join(' + ');
+    return `<button type="button" class="bp${P.size ? ' bld' : ''}${k === 'remove' ? ' rm' : ''}" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
@@ -90,11 +93,13 @@ export function updateHud(m, me, o) {
   set('buildBar', 'hidden', !o.building || !me.alive);
   if (o.building) {
     for (const el of $('buildPieces').children) {
-      const k = el.dataset.k, P = PIECES[k], short = Object.entries(P.cost).some(([r, n]) => me[r] < n);
-      const key = k + (o.piece === k) + short;
-      if (cache['bp' + k] !== key) { cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.querySelector('em').classList.toggle('no', short); }
+      const k = el.dataset.k, P = PIECES[k], short = !!P && Object.entries(P.cost).some(([r, n]) => me[r] < n), full = !!(P && P.max) && countOf(m, me.team, k) >= P.max;
+      const key = k + (o.piece === k) + short + full;
+      if (cache['bp' + k] !== key) { cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.querySelector('em').classList.toggle('no', short); }
     }
-    const why = o.ghost ? (o.ghost.ok ? (o.ghost.upgrade ? 'Upgrade this wall to stone' : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : o.ghost.why) : '';
+    const P = PIECES[o.piece], g = o.ghost;
+    const why = g ? (g.ok ? (g.upgrade ? 'Upgrade this wall to stone' : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
+      : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     set('buildWhy', 'text', why); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok));
   }
   set('tAtkLabel', 'text', o.building ? 'Place' : '');
@@ -110,7 +115,16 @@ export function updateHud(m, me, o) {
     const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
     const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
     set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
-      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${tm.hearth ? 'at your Hearth, with your fists' : 'Your Hearth is out: you come back at the camp'}</small>`);
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'at your Hearth' : 'Your Hearth is out: at the camp'}${armed(m, me.team) ? ', with a sword from the armory' : ', with your fists'}</small>`);
+    // where to come back: the Hearth or one of your outposts
+    const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
+    const dir = b => { const a = Math.atan2(b.ty - fo.ty, b.tx - fo.tx), k = Math.round(a / (Math.PI / 4) + 8) % 8; return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][k]; };
+    const key = outs.map(b => b.id).join(',') + ':' + (o.spawn || 0);
+    if (cache.spawnPick !== key) {
+      cache.spawnPick = key;
+      $('spawnPick').innerHTML = outs.length ? [`<button type="button" data-id="0" class="${o.spawn ? '' : 'on'}">${tm.hearth ? 'Hearth' : 'Camp'}</button>`]
+        .concat(outs.map(b => `<button type="button" data-id="${b.id}" class="${o.spawn === b.id ? 'on' : ''}">Outpost, ${dir(b)}</button>`)).join('') : '';
+    }
   }
 
   // what "use" would do
@@ -138,7 +152,7 @@ export function drawMini(m, me, t) {
   x.imageSmoothingEnabled = false;
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
-  for (const b of Object.values(m.builds)) { x.fillStyle = b.kind === 'hearth' ? '#ffd463' : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(map.tile * k)), Math.max(1, Math.ceil(map.tile * k))); }
+  for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;

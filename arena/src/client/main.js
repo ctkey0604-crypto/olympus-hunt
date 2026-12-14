@@ -6,7 +6,7 @@ import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
-import { buildCheck } from '../shared/build.js';
+import { buildCheck, sizeOf } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
@@ -52,7 +52,8 @@ function startMatch() {
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
-  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); });
+  Input.spawn = 0;
+  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -73,18 +74,19 @@ function frame(ts) {
     const step = 1 / m.cfg.tickRate, running = !G.paused;
     const playing = G.state === 'play';
     if (running) {
-      G.acc += dt;
+      const fast = G.speed || 1;                             // (tests can run the match faster)
+      G.acc += dt * fast;
       let n = 0;
-      while (G.acc >= step && n < 6) {
+      while (G.acc >= step && n < 6 * fast) {
         n++;
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
-        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : {};   // (tests can hand you to a bot)
+        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0 };   // (tests can hand you to a bot)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
       }
-      if (n >= 6) G.acc = 0;
+      if (n >= 6 * fast) G.acc = 0;
     }
     G.alpha = running ? clamp(G.acc / step, 0, 1) : 1;
     if (G.state === 'title') titleDirector();
@@ -94,7 +96,7 @@ function frame(ts) {
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
-      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
+      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(Input.build.piece)), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
       G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, team: G.me.team };
     }
     moveCam(dt);
@@ -103,7 +105,7 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
@@ -284,7 +286,7 @@ function onEvent(e) {
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
-    case 'shoot': { const f = F(e.id); sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
+    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
@@ -300,6 +302,7 @@ function onEvent(e) {
     }
     case 'treeFall': {
       fx.falls.push({ tx: e.tx, ty: e.ty, dir: e.dir, a: 0, landed: false });
+      G.terrain.refresh(e.tx, e.ty);
       sfx('creak', e.x, e.y, 0.9);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
@@ -315,18 +318,33 @@ function onEvent(e) {
     }
     case 'regrow': {
       fx.grows.set(e.ty * G.m.map.n + e.tx, 0);
+      if (e.tile === T.TREE) G.terrain.refresh(e.tx, e.ty);
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 4, 6, e.tile === T.TREE ? ['#5a8634', '#6d9a3e', '#8a9a6c'] : ['#a39d91', '#77716a'], 25, 4);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
     }
-    case 'build': { burst(e.x, e.y + 4, 8, ['#c8b48a', '#8a6b42'], 40, 2); sfx('place', e.x, e.y); break; }
+    case 'build': {
+      const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
+      burst(e.x, e.y + (big ? 10 : 4), big ? 20 : 8, ['#c8b48a', '#8a6b42'], big ? 70 : 40, 2); sfx('place', e.x, e.y, big ? 1 : 0.8);
+      if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
+      break;
+    }
+    case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
+    case 'income': if (me && e.team === me.team && me.alive) bump(e.res === 'wood' ? 'hWood' : 'hStone'); break;
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': { if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 6, 3, e.kind === 'wall' || e.kind === 'door' ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 40, 6); if (e.cause === 'melee') sfx(e.kind === 'wall' || e.kind === 'door' ? 'chop' : 'pick', e.x, e.y, 0.5); break; }
     case 'pieceBreak': {
       const wood = e.kind === 'wall' || e.kind === 'door';
       burst(e.x, e.y - 6, 22, wood ? ['#8a5a34', '#c09a63', '#5a3a22'] : ['#a39d91', '#77716a', '#cfc9bc'], 90, 8, 2);
       sfx(wood ? 'splinter' : 'crumble', e.x, e.y);
-      if (!quiet() && me && e.team === me.team && e.kind !== 'hearth' && where(e.x, e.y)[0] < 0.1) toast(`A ${PIECES[e.kind].name.toLowerCase()} of yours was destroyed`, 'bad');
+      if (PIECES[e.kind].size) { burst(e.x, e.y - 10, 26, wood ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 110, 12, 2); const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 4); }
+      if (quiet() || !me) break;
+      if (PIECES[e.kind].size && e.byTeam >= 0) {                // a building down: points for whoever did it
+        const by = G.m.teams[e.byTeam], name = PIECES[e.kind].name.toLowerCase();
+        if (e.team === me.team) toast(`${by.name} destroyed your ${name} (+${e.points})`, 'bad');
+        else if (e.byTeam === me.team) toast(`You destroyed their ${name} +${e.points}`, 'gold');
+        else feed(`${dot(e.byTeam)}${esc(by.name)} destroyed ${dot(e.team)}${esc(G.m.teams[e.team].name)}’s ${name}`);
+      } else if (e.team === me.team && e.kind !== 'hearth' && where(e.x, e.y)[0] < 0.1) toast(`A ${PIECES[e.kind].name.toLowerCase()} of yours was destroyed`, 'bad');
       break;
     }
     case 'hearthDown': {
@@ -409,10 +427,10 @@ function boot() {
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
-    const digit = /^Digit([1-4])$/.exec(e.code);
+    const digit = /^Digit([1-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] - 1;
-      if (Input.build.on) { setBuild(true, BUILD_MENU[i]); return true; }
+      if (Input.build.on) { if (BUILD_MENU[i]) setBuild(true, BUILD_MENU[i]); return true; }
       if (i < 2) { if (G.me.slot !== i) Input.press('swap'); return true; }
     }
     return false;

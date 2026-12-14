@@ -88,3 +88,13 @@ arena/
 5. **Content is data**: weapons, pieces, loot and teams are rows in `shared/data.js`.
 6. **One file of numbers** (`shared/config.js`), and a Playtest panel to change the big ones in the game.
 7. **One page, no installs**, crisp pixels at a whole-number zoom on every screen, phone first.
+
+## Later: online play (the vision, Dec 2026)
+
+- A Fortnite-style lobby: you and your friends wait together, then go into a match as a squad (on the same team).
+- Your own fighter: a customization area for body type, hair (style and colour), eyes, skin, and your colours. In a
+  match the tunic shows your team's colour (colors v colors has to read at a glance); your own colour goes on a trim,
+  cape or hat, and shows fully in the lobby.
+- Friends and invites, all tied to your InspiraPixel account.
+- The name: "Pixel Wars" is a placeholder; something more original is wanted.
+

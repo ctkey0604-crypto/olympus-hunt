@@ -347,6 +347,88 @@ export function hearthSprite(band) {
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; x.fillStyle = R() < 0.5 ? '#a39d91' : '#8d8780'; x.fillRect(Math.round(sx + Math.cos(a) * 8), Math.round(sy - 3 + Math.sin(a) * 4.5), 2, 1); }
   });
 }
+// THE 2x2 BUILDINGS, seen a little from above like everything else. The canvas puts the footprint's left edge at
+// x = 4 and its bottom edge at y = 61 (ax, ay), so it draws at the building's top-left tile like any piece.
+// col / shade / light: the team's colours, on roofs, banners and trim.
+function box(x, l, t, r, b, fill, ink = true) { if (ink) { x.fillStyle = INK; x.fillRect(l - 1, t - 1, r - l + 2, b - t + 2); } x.fillStyle = fill; x.fillRect(l, t, r - l, b - t); }
+function roof(x, l, r, top, bot, col, shade, light) {   // a hipped roof: narrower at the ridge, tiled rows
+  const h = bot - top;
+  for (let k = 0; k <= h; k++) {
+    const inset = Math.round(((h - k) / h) * 5), y = top + k;
+    x.fillStyle = INK; x.fillRect(l + inset - 1, y, r - l - inset * 2 + 2, 1);
+    x.fillStyle = k === 0 ? light : k % 3 === 2 ? shade : col; x.fillRect(l + inset, y, r - l - inset * 2, 1);
+  }
+  x.fillStyle = INK; x.fillRect(l - 1, bot + 1, r - l + 2, 1);
+}
+function planks(x, l, t, r, b, base, dark) {
+  box(x, l, t, r, b, base);
+  x.fillStyle = dark; for (let y = t + 3; y < b; y += 4) x.fillRect(l, y, r - l, 1);
+  for (let y = t; y < b; y += 4) x.fillRect(l + ((y * 7) % (r - l - 2)) + 1, y, 1, 3);
+}
+function stones(x, l, t, r, b) {
+  box(x, l, t, r, b, '#a99d86');
+  x.fillStyle = '#8f8470'; for (let y = t + 4; y < b; y += 5) x.fillRect(l, y, r - l, 1);
+  for (let y = t, row = 0; y < b; y += 5, row++) for (let xx = l + (row % 2 ? 3 : 6); xx < r; xx += 7) x.fillRect(xx, y, 1, Math.min(4, b - y));
+  x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
+}
+export function buildingSprite(kind, col, shade, light) {
+  return cached('bld' + kind + col, 40, 64, 4, 61, (x, sx, sy) => {
+    const L = sx, R = sx + 32, B = sy, mid = sx + 16;
+    ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
+    if (kind === 'armory') {                           // a stone hall, team roof, crossed swords over the door
+      stones(x, L + 2, B - 19, R - 2, B);
+      roof(x, L, R, B - 38, B - 20, col, shade, light);
+      box(x, mid - 4, B - 10, mid + 4, B, '#6b4528'); x.fillStyle = '#4e321d'; x.fillRect(mid, B - 10, 1, 10);
+      pline(x, mid - 5, B - 17, mid + 3, B - 12, '#d5dbe5'); pline(x, mid + 5, B - 17, mid - 3, B - 12, '#d5dbe5');
+      x.fillStyle = '#8a5a34'; x.fillRect(mid - 5, B - 17, 2, 2); x.fillRect(mid + 4, B - 17, 2, 2);
+      box(x, L + 5, B - 14, L + 9, B - 10, '#2a1e19'); box(x, R - 9, B - 14, R - 5, B - 10, '#2a1e19');
+    } else if (kind === 'mill') {                      // a plank shed with a saw wheel and a log pile
+      planks(x, L + 6, B - 17, R - 2, B, '#8a5a34', '#6b4528');
+      roof(x, L + 4, R, B - 32, B - 18, '#6b4528', '#4e321d', '#8a5a34');
+      x.fillStyle = col; x.fillRect(L + 9, B - 19, R - L - 13, 2);
+      box(x, mid + 2, B - 11, mid + 8, B, '#3a2618');
+      ellipse(x, L + 6, B - 10, 7, 7, INK); ellipse(x, L + 6, B - 10, 6, 6, '#b8bec8'); ellipse(x, L + 6, B - 10, 2, 2, '#6b6f75');
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; x.fillStyle = '#e6eaf0'; x.fillRect(Math.round(L + 6 + Math.cos(a) * 6), Math.round(B - 10 + Math.sin(a) * 6), 1, 1); }
+      for (const [ox, oy] of [[R - 12, B - 3], [R - 6, B - 3], [R - 9, B - 7]]) { ellipse(x, ox, oy, 3, 3, INK); ellipse(x, ox, oy, 2, 2, '#8a5a34'); x.fillStyle = '#d8b98a'; x.fillRect(ox, oy, 1, 1); }
+    } else if (kind === 'quarry') {                    // a crane over a pile of cut stone
+      for (const [ox, oy, w] of [[L + 3, B - 8, 9], [L + 13, B - 8, 9], [L + 23, B - 8, 7], [L + 7, B - 15, 9], [L + 17, B - 15, 8], [L + 11, B - 21, 8]]) stones(x, ox, oy, ox + w, oy + 7);
+      box(x, R - 6, B - 40, R - 4, B, '#6b4528');
+      box(x, L + 8, B - 40, R - 4, B - 38, '#6b4528');
+      x.fillStyle = '#c8b48a'; x.fillRect(L + 11, B - 37, 1, 12);
+      box(x, L + 9, B - 26, L + 14, B - 22, '#a99d86');
+      x.fillStyle = col; x.fillRect(R - 4, B - 39, 7, 4); x.fillStyle = shade; x.fillRect(R - 4, B - 36, 7, 1);
+      pline(x, L + 26, B - 3, L + 31, B - 9, '#6b4528'); pline(x, L + 29, B - 10, L + 33, B - 7, '#b8bec8');
+    } else if (kind === 'tower') {                     // four posts up to a lookout under a peaked roof, banner hung
+      for (const lx of [L + 4, L + 26]) box(x, lx, B - 34, lx + 3, B, '#6b4528');
+      for (const lx of [L + 10, L + 20]) box(x, lx, B - 34, lx + 3, B - 3, '#5a3a22');
+      pline(x, L + 6, B - 4, L + 27, B - 26, '#4e321d'); pline(x, L + 27, B - 4, L + 6, B - 26, '#4e321d');
+      planks(x, L + 1, B - 44, R - 1, B - 33, '#8a5a34', '#6b4528');
+      x.fillStyle = INK; x.fillRect(L + 3, B - 54, 1, 10); x.fillRect(R - 4, B - 54, 1, 10);
+      roof(x, L - 1, R + 1, B - 62, B - 54, col, shade, light);
+      box(x, mid - 3, B - 33, mid + 3, B - 22, col); x.fillStyle = shade; x.fillRect(mid - 3, B - 24, 6, 2); x.fillStyle = light; x.fillRect(mid - 1, B - 31, 2, 3);
+      x.fillStyle = INK; x.fillRect(mid - 1, B - 50, 3, 6); x.fillStyle = '#d9a27a'; x.fillRect(mid, B - 51, 1, 2);   // the archer
+    } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
+      for (let k = 0; k <= 14; k++) {
+        const w = Math.round(k * 0.95), y = B - 18 + k;
+        x.fillStyle = INK; x.fillRect(L + 12 - w - 1, y, w * 2 + 3, 1);
+        x.fillStyle = col; x.fillRect(L + 12 - w, y, w + 1, 1); x.fillStyle = shade; x.fillRect(L + 13, y, w, 1);
+      }
+      x.fillStyle = '#2a1e19'; for (let k = 6; k <= 14; k++) x.fillRect(L + 12 - Math.round((k - 6) * 0.4), B - 18 + k, Math.round((k - 6) * 0.8) + 1, 1);
+      box(x, R - 6, B - 38, R - 4, B, '#6b4528');
+      box(x, R - 4, B - 37, R + 4, B - 29, col); x.fillStyle = light; x.fillRect(R - 3, B - 36, 3, 2); x.fillStyle = shade; x.fillRect(R - 4, B - 31, 8, 2);
+      box(x, R - 13, B - 6, R - 7, B - 2, '#5a554f');
+    }
+  });
+}
+// A little picture of a building or tool for the build bar.
+export function removeIcon() {
+  return cached('removeIcon', 18, 18, 0, 0, x => {
+    pline(x, 4, 14, 12, 6, INK); pline(x, 5, 14, 13, 6, INK); pline(x, 4, 13, 12, 5, '#8a5a34');
+    box(x, 10, 2, 16, 7, '#b8bec8');
+    x.fillStyle = '#d9493b'; for (let k = 0; k < 6; k++) { x.fillRect(1 + k, 1 + k, 2, 1); x.fillRect(6 - k, 1 + k, 2, 1); }
+  });
+}
+
 // The camp behind each fort, where the team comes back while its Hearth is out.
 export function tentSprite(band, shade) {
   return cached('tent' + band, 34, 28, 17, 24, (x, sx, sy) => {

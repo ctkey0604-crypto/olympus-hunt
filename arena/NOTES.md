@@ -5,7 +5,7 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (326 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (369 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -23,7 +23,21 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Open forts, fists start (latest):** a fort starts as its Hearth and four corner posts, with its plan drawn as an
+- **Buildings and territory (latest):** you build wherever you like inside your territory (near your Hearth, or near
+  any of your buildings; never in the middle plaza or right by a chest). Walls don't claim ground, so nobody can wall
+  in the map. 2x2 buildings (`PIECES` in data.js, what they do in `BUILDINGS`): Armory (team comes back with a sword),
+  Lumber mill and Quarry (wood or stone to every teammate every 10 s; built by trees or rocks, anywhere outside enemy
+  territory), Watchtower (shoots enemies in range; the kill counts for whoever built it), Outpost (anywhere outside
+  enemy territory; your team can come back there: pick it on the death card). Each claims ground round it and is
+  worth 3-5 points to whoever destroys it. The Remove tool takes down your own piece for half its cost back. Walls
+  complete themselves: a piece that only touches another at a corner gets the corner filled in, free. Arrow slits
+  are gone.
+  Bots no longer follow a fixed fort plan: every 2 s each team looks at what stands (whoever built it) and lists what
+  its base needs: close the gaps (a walk out from the Hearth that escapes is a gap; they wall the spot that best
+  joins walls already there, so they finish people's walls in their shape; the first piece is a door facing the
+  middle), then the buildings it lacks, then stone. Walled in with no door, they take a wall down; buildings keep a
+  tile of room round them so they never block a door.
+- **Open forts, fists start:** a fort starts as its Hearth and four corner posts, with its plan drawn as an
   outline on the ground (walls, gold doors, white arrow slits). For the first 2 minutes no Hearth can be hurt
   (`match.safeTime`; a timer under the clock, banners at both ends, a shimmer round each Hearth). Everyone starts
   and comes back with nothing but fists (fists gather like a weapon); weapons, heals and armor are found, and all of
@@ -45,6 +59,8 @@ and the project layout. This file is how to work on it and where things stand.
   a shadow and a dashed ring mark the spot for 6 s, it tumbles in and lands a few steps from you, and it still
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
+  - With full bases (stone rings, watchtowers) bot raids rarely put out a Hearth now; they do break buildings.
+    Worth tuning once the weapon rules settle.
   - Bot raids: a team plans a raid every minute or two; its fighters meet outside the target fort, hack at the same
     door or wall until there's a way in, then at the Hearth (1300 health). About one or two Hearths fall per 30
     minutes of bot-only play (`hr/measure` style runs: `node` a script that steps matches and counts `hearthDown`).

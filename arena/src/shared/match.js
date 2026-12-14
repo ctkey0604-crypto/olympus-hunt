@@ -7,11 +7,11 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS } from './data.js';
+import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
-import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } from './combat.js';
-import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe } from './build.js';
+import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } from './combat.js';
+import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 
@@ -21,7 +21,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   const m = {
     seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown, liveT: 0,
     rng: hash(seed, 1234), nextId: 1,
-    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, regrow: [],
+    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, cover: {}, claimV: 0, regrow: [],
     teams: [], events: [], winner: -1, stats: { kills: {} },
   };
   const names = NAMES.slice();
@@ -29,8 +29,8 @@ export function createMatch({ seed, cfg, people = [] }) {
   let ni = 0;
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
-    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths
-    for (const p of fort.pieces) if (p.post) addPiece(m, p.tx, p.ty, p.kind, fort.team);   // just the corner posts: build the rest
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths plus buildings
+    for (const p of fort.posts) addPiece(m, p.tx, p.ty, 'wall', fort.team);   // just four corner posts: the team builds the rest, any way it likes
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
       const sp = fort.spawns[s % fort.spawns.length];
@@ -58,9 +58,11 @@ function makeFighter(m, o) {
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
-// What you come back with: nothing. Fists; weapons and heals are found (and dropped when you fall).
+// What you come back with: nothing but fists (weapons and heals are found, and dropped when you fall), unless your
+// team has an armory standing: then a plain sword.
 function arm(m, f) {
-  f.weapons = [null, null]; f.slot = 0;
+  const armory = Object.values(m.builds).some(b => b.team === f.team && b.kind === 'armory');
+  f.weapons = [armory ? { w: BUILDINGS.armory.weapon, r: 0 } : null, null]; f.slot = 0;
   f.items = { herb: 0, elixir: 0, fire: 0 };
 }
 
@@ -82,6 +84,7 @@ export function stepMatch(m, inputs) {
   for (const f of m.fighters) {
     const I = inputs[f.id] || NO_INPUT;
     if (!f.alive) {
+      if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
       continue;
     }
@@ -108,7 +111,9 @@ export function stepMatch(m, inputs) {
 function respawn(m, f) {
   const fort = m.map.forts[f.team], tm = m.teams[f.team];
   let x, y;
-  if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
+  const out = f.spawnAt ? Object.values(m.builds).find(b => b.id === f.spawnAt && b.team === f.team && b.kind === 'outpost') : null;
+  if (out) { const a = rnd(m) * Math.PI * 2; x = (out.tx + 1) * m.map.tile + Math.cos(a) * 26; y = (out.ty + 1) * m.map.tile + Math.sin(a) * 26; }
+  else if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
@@ -116,7 +121,7 @@ function respawn(m, f) {
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
-  emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth });
+  emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth && !out, outpost: !!out });
 }
 
 function moveFighters(m, dt) {
@@ -317,8 +322,31 @@ function openDrop(m, f, d) {
 
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
+// The buildings at work: mills and quarries hand out wood and stone, watchtowers shoot.
+function updateBuildings(m, dt) {
+  const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
+  for (const tm of m.teams) for (const b of buildingsOf(m, tm.id)) {
+    if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
+      const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res];
+      for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
+      emit(m, 'income', { team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+    }
+    if (b.kind === 'tower') {
+      b.cd = (b.cd || 0) - dt;
+      if (b.cd > 0) continue;
+      const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top
+      let tgt = null, bd = B.tower.range;
+      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d < bd) { bd = d; tgt = g; } }
+      if (!tgt) { b.cd = 0.3; continue; }
+      towerShot(m, b, x, y, tgt);
+      b.cd = B.tower.every;
+    }
+  }
+}
+
 function updateWorld(m) {
   updateNature(m);
+  updateBuildings(m, 1 / m.cfg.tickRate);
   if (m.phase === 'live' && !m.safeOver && !hearthSafe(m)) { m.safeOver = true; emit(m, 'safeOver', {}); }
   for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
   if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);

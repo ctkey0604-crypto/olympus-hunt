@@ -1,24 +1,72 @@
-// BUILDING. Pieces (walls, doors, arrow slits, the Hearth) sit on map tiles. The match keeps them in m.builds, keyed
-// by tile number; the map keeps a quick lookup (sKind, sTeam) for moving and shooting.
-// You can build within your fort's area, close enough to reach, on open ground nobody's standing on.
+// BUILDING. Pieces (walls, doors, the Hearth) sit on one map tile; buildings (armory, mill, quarry, watchtower,
+// outpost) cover 2x2. The match keeps each piece once in m.builds, keyed by its top-left tile; m.cover points a
+// building's other tiles back to it. The map keeps a quick lookup of every covered tile (sKind, sTeam) for moving
+// and shooting. You may build inside your territory: near your Hearth, or near one of your buildings.
 
-import { PIECES, BUILD_MENU } from './data.js';
+import { PIECES, BUILD_MENU, BUILDINGS } from './data.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { emit } from './events.js';
 
 export const tileOf = (m, x, y) => [Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)];
-export const pieceAt = (m, tx, ty) => (tx < 0 || ty < 0 || tx >= m.map.n || ty >= m.map.n ? null : m.builds[ty * m.map.n + tx] || null);
+export function pieceAt(m, tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= m.map.n || ty >= m.map.n) return null;
+  const i = ty * m.map.n + tx;
+  return m.builds[i] || (m.cover[i] !== undefined ? m.builds[m.cover[i]] || null : null);
+}
+export const sizeOf = kind => (PIECES[kind] && PIECES[kind].size) || 1;
+export const isBuilding = kind => sizeOf(kind) > 1;
+// The tiles a piece of this kind covers when placed at (tx, ty).
+export function footprint(kind, tx, ty) {
+  const s = sizeOf(kind), out = [];
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) out.push([tx + x, ty + y]);
+  return out;
+}
+// Middle of a piece, in pixels.
+export const pieceCenter = (m, b) => { const s = sizeOf(b.kind), TS = m.map.tile; return { x: (b.tx + s / 2) * TS, y: (b.ty + s / 2) * TS }; };
 export const teamPieces = (m, team) => Object.values(m.builds).filter(b => b.team === team && b.kind !== 'hearth').length;
+export const countOf = (m, team, kind) => Object.values(m.builds).filter(b => b.team === team && b.kind === kind).length;
+export const buildingsOf = (m, team) => Object.values(m.builds).filter(b => b.team === team && isBuilding(b.kind));
 
-export function addPiece(m, tx, ty, id, team, hpFrac = 1) {
-  const P = PIECES[id], i = ty * m.map.n + tx;
-  const b = { id: m.nextId++, tx, ty, i, kind: id, team, hp: Math.round(P.hp * hpFrac), maxHp: P.hp, hitT: -9 };
-  m.builds[i] = b; m.map.sKind[i] = P.kind; m.map.sTeam[i] = team;
+export function addPiece(m, tx, ty, id, team, hpFrac = 1, by = 0) {
+  const P = PIECES[id], n = m.map.n, i = ty * n + tx;
+  const b = { id: m.nextId++, tx, ty, i, kind: id, team, hp: Math.round(P.hp * hpFrac), maxHp: P.hp, hitT: -9, by };
+  m.builds[i] = b;
+  if (isBuilding(id)) m.claimV = (m.claimV || 0) + 1;       // territory changes
+  for (const [x, y] of footprint(id, tx, ty)) {
+    const j = y * n + x;
+    m.map.sKind[j] = P.kind; m.map.sTeam[j] = team;
+    if (j !== i) m.cover[j] = i;
+  }
   return b;
 }
 export function removePiece(m, b) {
-  delete m.builds[b.i]; m.map.sKind[b.i] = 0; m.map.sTeam[b.i] = -1;
+  const n = m.map.n;
+  delete m.builds[b.i];
+  if (isBuilding(b.kind)) m.claimV = (m.claimV || 0) + 1;
+  for (const [x, y] of footprint(b.kind, b.tx, b.ty)) {
+    const j = y * n + x;
+    m.map.sKind[j] = 0; m.map.sTeam[j] = -1;
+    delete m.cover[j];
+  }
 }
+
+// Territory: within buildRadius tiles of your Hearth's spot, or within a building's claim of it. Kept as a map of
+// tiles per team, worked out again only when a building goes up or comes down.
+function claimGrid(m, team) {
+  const C = m._claim || (m._claim = { v: -1, grids: [] });
+  if (C.v !== m.claimV) { C.v = m.claimV; C.grids = []; }
+  if (C.grids[team]) return C.grids[team];
+  const n = m.map.n, g = new Uint8Array(n * n), fo = m.map.forts[team];
+  const stamp = (cx, cy, r) => {
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(n - 1, Math.ceil(cy + r)); y++)
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(n - 1, Math.ceil(cx + r)); x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) g[y * n + x] = 1;
+  };
+  stamp(fo.tx + 0.5, fo.ty + 0.5, m.cfg.map.buildRadius);
+  for (const b of Object.values(m.builds)) if (b.team === team && isBuilding(b.kind)) stamp(b.tx + 1, b.ty + 1, PIECES[b.kind].claim);
+  return (C.grids[team] = g);
+}
+export const claimOf = (m, team, tx, ty) => tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && claimGrid(m, team)[ty * m.map.n + tx] === 1;
+export const enemyClaim = (m, team, tx, ty) => m.teams.some(t => t.id !== team && claimOf(m, t.id, tx, ty));
 
 // How much of a hit a piece takes, by what hit it.
 export function pieceDamage(m, b, cause, w, amount) {
@@ -34,51 +82,76 @@ export const hearthSafe = m => m.phase !== 'live' || m.time - m.liveT < m.cfg.ma
 
 export function damagePiece(m, b, amount, src, cause) {
   if (!b || m.phase === 'over' || amount <= 0) return;
-  if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: (b.tx + 0.5) * m.map.tile, y: (b.ty + 0.5) * m.map.tile, team: b.team, by: src ? src.id : 0 }); return; }
+  const c = pieceCenter(m, b);
+  if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: c.x, y: c.y, team: b.team, by: src ? src.id : 0 }); return; }
   b.hp -= amount; b.hitT = m.time;
-  const TS = m.map.tile, x = (b.tx + 0.5) * TS, y = (b.ty + 0.5) * TS;
-  emit(m, 'pieceHit', { x, y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });
+  emit(m, 'pieceHit', { x: c.x, y: c.y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });
   if (b.hp > 0) return;
   removePiece(m, b);
-  emit(m, 'pieceBreak', { x, y, kind: b.kind, team: b.team, by: src ? src.id : 0 });
+  const by = src && src.team !== b.team ? m.teams[src.team] : null, P = PIECES[b.kind];
+  let points = 0;
+  if (by && P.points) { points = P.points; by.score += points; by.bpoints += points; }   // a building is worth a few points
+  emit(m, 'pieceBreak', { x: c.x, y: c.y, kind: b.kind, team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points });
   if (b.kind === 'hearth') {
     const tm = m.teams[b.team];
     tm.hearth = false; tm.hearthBackT = m.time + m.cfg.match.hearthRelight;
     // Putting out an enemy Hearth is worth a lot of points, or the match itself (a Playtest setting).
-    const by = src && src.team !== b.team ? m.teams[src.team] : null, P = m.cfg.match.hearthPoints;
-    let points = 0;
-    if (by) { by.hearths++; if (P === 'win') m.hearthWin = { by: by.id, team: b.team }; else { points = P; by.score += P; } }
-    emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points, win: P === 'win' && !!by, x, y });
+    const HP = m.cfg.match.hearthPoints;
+    let hp = 0;
+    if (by) { by.hearths++; if (HP === 'win') m.hearthWin = { by: by.id, team: b.team }; else { hp = HP; by.score += HP; } }
+    emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points: hp, win: HP === 'win' && !!by, x: c.x, y: c.y });
   }
 }
 
-// Can this fighter build this piece on this tile right now? { ok, why, upgrade }
+// Can this fighter build this piece with its top-left on this tile right now? { ok, why, upgrade, short }
+// kind 'remove': can they take down their own piece here?
 export function buildCheck(m, f, kind, tx, ty) {
-  const P = PIECES[kind], map = m.map, TS = map.tile, n = map.n;
-  if (!P || !BUILD_MENU.includes(kind)) return { ok: false, why: 'Pick a piece to build' };
+  const map = m.map, TS = map.tile, n = map.n;
+  if (!BUILD_MENU.includes(kind)) return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
-  if (tx < 1 || ty < 1 || tx >= n - 1 || ty >= n - 1) return { ok: false, why: 'Out of bounds' };
-  const fort = map.forts[f.team], cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
-  if (Math.hypot(tx - fort.tx, ty - fort.ty) > m.cfg.map.buildRadius) return { ok: false, why: 'Only near your Hearth' };
-  if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach) return { ok: false, why: 'Too far away' };
-  if (Math.max(Math.abs(tx - fort.tx), Math.abs(ty - fort.ty)) <= 1) return { ok: false, why: 'Keep the Hearth clear' };
-  const have = pieceAt(m, tx, ty);
-  let upgrade = false;
-  if (have) {
-    if (have.team === f.team && have.kind === 'wall' && kind === 'stone') upgrade = true;
-    else return { ok: false, why: have.team === f.team ? 'Already built' : 'Taken' };
+  if (kind === 'remove') {
+    const b = pieceAt(m, tx, ty);
+    if (!b) return { ok: false, why: 'Point at one of your pieces' };
+    if (b.team !== f.team) return { ok: false, why: 'Not yours' };
+    if (b.kind === 'hearth') return { ok: false, why: 'The Hearth stays' };
+    const c = pieceCenter(m, b);
+    if (Math.hypot(c.x - f.x, c.y - f.y) > m.cfg.fighter.buildReach + (isBuilding(b.kind) ? 10 : 0)) return { ok: false, why: 'Too far away' };
+    return { ok: true, why: '', piece: b };
   }
-  const tile = map.tiles[ty * n + tx];
-  if (TILE_FLAGS[tile] & F.SOLID || tile === T.WATER) return { ok: false, why: 'Blocked' };
+  const P = PIECES[kind], s = sizeOf(kind), tiles = footprint(kind, tx, ty);
+  if (tiles.some(([x, y]) => x < 1 || y < 1 || x >= n - 1 || y >= n - 1)) return { ok: false, why: 'Out of bounds' };
+  const fort = map.forts[f.team], cx = (tx + s / 2) * TS, cy = (ty + s / 2) * TS;
+  if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach + (s > 1 ? 10 : 0)) return { ok: false, why: 'Too far away' };
+  // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
+  if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
+  else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
+  if (tiles.some(([x, y]) => map.tiles[y * n + x] === T.MARBLE)) return { ok: false, why: 'Nobody builds in the middle' };
+  for (const c of m.chests) { const ctx = Math.floor(c.x / TS), cty = Math.floor(c.y / TS); if (tiles.some(([x, y]) => Math.abs(x - ctx) <= 1 && Math.abs(y - cty) <= 1)) return { ok: false, why: 'Too close to a chest' }; }
+  if (tiles.some(([x, y]) => Math.max(Math.abs(x - fort.tx), Math.abs(y - fort.ty)) <= 1)) return { ok: false, why: 'Keep the Hearth clear' };
+  let upgrade = false;
+  for (const [x, y] of tiles) {
+    const have = pieceAt(m, x, y);
+    if (!have) continue;
+    if (s === 1 && have.team === f.team && have.kind === 'wall' && kind === 'stone') { upgrade = true; continue; }
+    return { ok: false, why: have.team === f.team ? 'Already built' : 'Taken' };
+  }
+  for (const [x, y] of tiles) { const t = map.tiles[y * n + x]; if (TILE_FLAGS[t] & F.SOLID || t === T.WATER) return { ok: false, why: 'Blocked' }; }
   if (!upgrade) {
+    const x0 = tx * TS, y0 = ty * TS, x1 = (tx + s) * TS, y1 = (ty + s) * TS;
     for (const g of m.fighters) {
       if (!g.alive) continue;
-      const nx = Math.max(tx * TS, Math.min(g.x, tx * TS + TS)), ny = Math.max(ty * TS, Math.min(g.y, ty * TS + TS));
+      const nx = Math.max(x0, Math.min(g.x, x1)), ny = Math.max(y0, Math.min(g.y, y1));
       if (Math.hypot(g.x - nx, g.y - ny) < g.r) return { ok: false, why: g === f ? 'You’re standing there' : 'Someone’s in the way' };
     }
-    for (const c of m.chests) if (Math.floor(c.x / TS) === tx && Math.floor(c.y / TS) === ty) return { ok: false, why: 'Blocked' };
-    for (const d of m.drops) if (d.state !== 'open' && Math.floor(d.x / TS) === tx && Math.floor(d.y / TS) === ty) return { ok: false, why: 'Blocked' };
+    for (const d of m.drops) if (d.state !== 'open' && d.x >= x0 && d.x < x1 && d.y >= y0 && d.y < y1) return { ok: false, why: 'Blocked' };
     if (teamPieces(m, f.team) >= m.cfg.build.pieceCap) return { ok: false, why: 'Your team can’t build any more' };
+    if (P.max && countOf(m, f.team, kind) >= P.max) return { ok: false, why: P.max === 1 ? `Your team has its ${P.name.toLowerCase()}` : `Your team has ${P.max} already` };
+    if (P.near) {                                     // mills by trees, quarries by rocks
+      const want = P.near === 'tree' ? T.TREE : T.ROCK;
+      let found = false;
+      for (let y = ty - 2; y < ty + s + 2 && !found; y++) for (let x = tx - 2; x < tx + s + 2 && !found; x++) if (x >= 0 && y >= 0 && x < n && y < n && map.tiles[y * n + x] === want) found = true;
+      if (!found) return { ok: false, why: P.near === 'tree' ? 'Build it next to trees' : 'Build it next to rocks' };
+    }
   }
   for (const [res, n2] of Object.entries(P.cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Needs ${n2} ${res}`, short: res };
   return { ok: true, why: '', upgrade };
@@ -87,20 +160,55 @@ export function buildCheck(m, f, kind, tx, ty) {
 export function tryBuild(m, f, req) {
   const c = buildCheck(m, f, req.kind, req.tx, req.ty);
   if (!c.ok) { emit(m, 'buildNo', { id: f.id, why: c.why }); return false; }
+  if (req.kind === 'remove') {                      // taking your own piece down: half its cost back
+    const b = c.piece, P = PIECES[b.kind], at = pieceCenter(m, b), share = BUILDINGS.refund * (b.hp / b.maxHp);
+    for (const [res, n2] of Object.entries(P.cost || {})) f[res] = Math.min(m.cfg.gather.max, (f[res] || 0) + Math.floor(n2 * share));
+    removePiece(m, b);
+    emit(m, 'unbuild', { id: f.id, kind: b.kind, team: b.team, x: at.x, y: at.y });
+    return true;
+  }
   const P = PIECES[req.kind];
   for (const [res, n2] of Object.entries(P.cost)) f[res] -= n2;
   let b;
   if (c.upgrade) {
     const old = pieceAt(m, req.tx, req.ty), frac = old.hp / old.maxHp;
     removePiece(m, old);
-    b = addPiece(m, req.tx, req.ty, req.kind, f.team, Math.max(0.5, frac));
-  } else b = addPiece(m, req.tx, req.ty, req.kind, f.team);
+    b = addPiece(m, req.tx, req.ty, req.kind, f.team, Math.max(0.5, frac), f.id);
+  } else b = addPiece(m, req.tx, req.ty, req.kind, f.team, 1, f.id);
+  if (isBuilding(req.kind)) b.cd = 0;
   f.built++;
-  emit(m, 'build', { id: f.id, kind: req.kind, upgrade: c.upgrade, x: (req.tx + 0.5) * m.map.tile, y: (req.ty + 0.5) * m.map.tile });
+  const at = pieceCenter(m, b);
+  emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y });
+  if (!c.upgrade && !isBuilding(req.kind)) linkCorners(m, f, b);
   return b;
 }
+// Walls complete themselves: a piece that only touches another of yours at a corner gets the corner filled in (free),
+// so the run joins up instead of leaving a diagonal step that looks like a gap.
+const WALLISH = k => k === 'wall' || k === 'stone' || k === 'door';
+function linkCorners(m, f, b) {
+  const map = m.map, n = map.n, TS = map.tile, fo = map.forts[f.team];
+  const mine = (x, y) => { const p = pieceAt(m, x, y); return p && p.team === f.team && WALLISH(p.kind); };
+  const free = (x, y) => {
+    if (x < 1 || y < 1 || x >= n - 1 || y >= n - 1 || pieceAt(m, x, y) || !claimOf(m, f.team, x, y)) return false;
+    const t = map.tiles[y * n + x];
+    if (TILE_FLAGS[t] & F.SOLID || t === T.WATER || t === T.MARBLE || Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 1) return false;
+    for (const g of m.fighters) { if (!g.alive) continue; const nx = Math.max(x * TS, Math.min(g.x, x * TS + TS)), ny = Math.max(y * TS, Math.min(g.y, y * TS + TS)); if (Math.hypot(g.x - nx, g.y - ny) < g.r) return false; }
+    for (const c of m.chests) if (Math.abs(Math.floor(c.x / TS) - x) <= 1 && Math.abs(Math.floor(c.y / TS) - y) <= 1) return false;
+    return true;
+  };
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const x = b.tx, y = b.ty;
+    if (!mine(x + dx, y + dy) || mine(x + dx, y) || mine(x, y + dy)) continue;
+    const opts = [[x + dx, y], [x, y + dy]].filter(([cx, cy]) => free(cx, cy));
+    if (!opts.length) continue;
+    opts.sort((p, q) => Math.hypot(q[0] - fo.tx, q[1] - fo.ty) - Math.hypot(p[0] - fo.tx, p[1] - fo.ty));   // the outer corner
+    const [cx, cy] = opts[0], kind = b.kind === 'stone' ? 'stone' : 'wall';
+    addPiece(m, cx, cy, kind, f.team, 1, f.id);
+    emit(m, 'build', { id: f.id, kind, team: f.team, auto: true, x: (cx + 0.5) * TS, y: (cy + 0.5) * TS });
+  }
+}
 
-// Greek fire: a jar bursts into flames that burn wooden walls fast, stone slowly, and enemies standing in it.
+// Firebombs: a jar bursts into flames that burn wooden walls fast, stone slowly, and enemies standing in it.
 export function startFire(m, x, y, team, owner) {
   const B = m.cfg.build.fire;
   m.fires.push({ id: m.nextId++, x, y, r: B.radius, t: B.time, max: B.time, team, owner, acc: 0 });

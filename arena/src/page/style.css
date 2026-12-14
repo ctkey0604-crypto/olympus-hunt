@@ -115,6 +115,10 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 .bp em.no{color:#ff8a6c}
 .bp kbd{position:absolute;left:3px;top:2px;font-size:9px;padding:0 3px}
 .bp.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
+#buildPieces{flex-wrap:wrap;justify-content:center;max-width:min(96vw,640px)}
+.bp.bld img{height:30px;width:auto;object-fit:contain}
+.bp.full{opacity:.45}
+.bp.rm b{color:#ff9a84}
 .bp.on b{color:var(--bone)}
 #buildInfo{display:flex;gap:8px;align-items:center;background:#000c;padding:3px 4px 3px 10px;border-radius:2px;font-size:12px}
 #buildWhy{color:var(--bone-dim)}
@@ -243,3 +247,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #target.safe{color:var(--gold,#ebc152)}
+#spawnPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#spawnPick:empty{display:none}
+#spawnPick button{padding:6px 10px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);color:var(--bone);font-size:12px}
+#spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}

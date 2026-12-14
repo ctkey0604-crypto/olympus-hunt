@@ -1,10 +1,10 @@
 // MOVING AND BUMPING. Fighters are circles; the map is a grid of square tiles, and built pieces sit on tiles too.
 // A fighter moves, and if it ends up overlapping something solid it is pushed back out the shortest way.
-// "team" matters for built pieces: your own doors let you through, your own arrow slits let your arrows through.
+// "team" matters for built pieces: your own doors let you through.
 
 import { TILE_FLAGS, F, T } from './map.js';
 
-export const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, SLIT: 4, HEARTH: 5 };
+export const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, HEARTH: 5 };   // 6-10: the 2x2 buildings
 
 export const tileAt = (map, tx, ty) => (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n ? T.TREE : map.tiles[ty * map.n + tx]);
 export const flagsAtTile = (map, tx, ty) => TILE_FLAGS[tileAt(map, tx, ty)];
@@ -24,7 +24,7 @@ export function blocksShot(map, tx, ty, team = -1) {
   const i = ty * map.n + tx;
   if (TILE_FLAGS[map.tiles[i]] & F.SHOT) return true;
   const k = map.sKind[i];
-  return k !== 0 && !(k === S.SLIT && map.sTeam[i] === team);
+  return k !== 0;
 }
 export const solidAt = (map, x, y, team) => blocksMove(map, Math.floor(x / map.tile), Math.floor(y / map.tile), team);
 export const walkableTile = (map, tx, ty, team) => !blocksMove(map, tx, ty, team);
