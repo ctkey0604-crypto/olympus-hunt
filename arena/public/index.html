@@ -594,11 +594,14 @@ const BASE_CONFIG = {
   bots: {
     skill: 'normal',
     skills: {
-      easy:   { think: 0.3,  react: 0.6,  aimErr: 0.3,  turn: 5,  dodge: 0.1,  draw: 0.5,  strafe: 0.3, lead: 0.35, aggro: [0.3, 0.7] },
-      normal: { think: 0.18, react: 0.34, aimErr: 0.15, turn: 9,  dodge: 0.32, draw: 0.75, strafe: 0.6, lead: 0.75, aggro: [0.45, 0.85] },
-      hard:   { think: 0.1,  react: 0.18, aimErr: 0.06, turn: 16, dodge: 0.6,  draw: 0.9,  strafe: 0.9, lead: 1,    aggro: [0.6, 0.95] },
+      // think: seconds between decisions; react: before acting on a new target (and noticing a swing coming);
+      // aimErr: radians off; turn: radians a second; dodge: chance to roll away from an attack they noticed;
+      // pause: longest breather after a swing (people don't swing again the instant they can).
+      easy:   { think: 0.36, react: 0.8,  aimErr: 0.36, turn: 4,  dodge: 0.06, draw: 0.5,  strafe: 0.25, lead: 0.3,  pause: 0.7,  aggro: [0.3, 0.7] },
+      normal: { think: 0.26, react: 0.5,  aimErr: 0.24, turn: 6,  dodge: 0.2,  draw: 0.7,  strafe: 0.45, lead: 0.6,  pause: 0.45, aggro: [0.45, 0.85] },
+      hard:   { think: 0.14, react: 0.26, aimErr: 0.1,  turn: 11, dodge: 0.45, draw: 0.85, strafe: 0.8,  lead: 0.9,  pause: 0.2,  aggro: [0.6, 0.95] },
     },
-    humanBoost: 0.12,              // bots get this much sharper for each real player on another team
+    humanBoost: 0,                 // (bots used to get sharper against real players; playtests found them too perfect)
     pathsPerTick: 3,
   },
 };
@@ -1946,6 +1949,7 @@ function createMatch({ seed, cfg, people = [] }) {
   for (const p of people) {                          // people wear the look they made (their team's colour on the tunic)
     const f = joinSeat(m, p.name);
     if (f && p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
+    if (f) f.party = p.party || 0;                    // friends who came as a party (online): shown with a gold marker
   }
   for (const f of m.fighters) arm(m, f);
   for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false, refillT: 0 });
@@ -3011,11 +3015,11 @@ function act(m, f, b, I, dt) {
         }
       }
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
-      if (far > 140 && b.near > 220 && f.stamina > 45) I.sprint = true;
+      if (far > 220 && b.near > 220 && f.stamina > 55) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);
       else if (b.mode === 'build' || b.mode === 'gather' || b.mode === 'raid') aimAt = doJob(m, f, b, I, arrived);
     }
-    if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.06) I.roll = true;
+    if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.025) I.roll = true;
     if (b.mode === 'retreat' && f.stamina > 30) I.sprint = true;
     if (b.callNow && !f.prev.call) { I.call = true; b.callNow = false; }
     if (!aimAt && tgt && tgt.alive && b.mode !== 'retreat') aimAt = { x: tgt.x, y: tgt.y };
@@ -3186,13 +3190,16 @@ function fight(m, f, b, I, tgt, dt) {
   else if (d > want) {
     const weave = d > want + 30 ? b.sk.strafe * 0.55 : 0;
     I.mx = Math.cos(toT) + Math.cos(perp) * weave; I.my = Math.sin(toT) + Math.sin(perp) * weave;
-    if (d > want + 60 && f.stamina > 40) I.sprint = true;                  // close the gap, keep stamina for a roll
+    if (d > want + 90 && f.stamina > 50) I.sprint = true;                  // close the gap, keep stamina for a roll
   } else {
     const back = f.act && f.act.type === 'swing' && f.act.struck && b.sk.strafe > 0.8;
     const a = back ? toT + Math.PI : perp;
     I.mx = Math.cos(a) * 0.5; I.my = Math.sin(a) * 0.5;
   }
-  if (b.react <= 0 && d < want + 6 && clear && Math.abs(angDiff(b.aimA, toT)) < 0.6) I.atk = true;
+  if (f.act && f.act.type === 'swing') b.swung = true;
+  else if (b.swung) { b.swung = false; b.holdT = rnd(m) * b.sk.pause; }   // a breather after each swing, longer for weaker bots
+  b.holdT = (b.holdT || 0) - dt;
+  if (b.react <= 0 && b.holdT <= 0 && d < want + 6 && clear && Math.abs(angDiff(b.aimA, toT)) < 0.6) I.atk = true;
   return { x: tgt.x + tvx * 0.06, y: tgt.y + tvy * 0.06 };
 }
 
@@ -3201,6 +3208,7 @@ function dodgeSwings(m, f, b, I, tgt, d) {
   const a = tgt.act;
   if (!a || a.type !== 'swing' || a.struck || a === b.lastSwing) return;
   if (d > WEAPONS[a.w].reach + 16) return;
+  if (a.t < b.sk.react * 0.45) return;                 // it takes a moment to see a swing coming: quick ones often land
   b.lastSwing = a;
   if (f.rollT > 0 || f.exhausted || f.stamina < m.cfg.fighter.rollCost || b.dodgeT > 0 || rnd(m) > b.sk.dodge) return;
   const away = angTo(tgt.x, tgt.y, f.x, f.y) + b.strafe * 0.9;
@@ -3922,7 +3930,7 @@ const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
-const { drawText } = __client_font_js;
+const { drawText, textSprite } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
@@ -4482,9 +4490,16 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     if (a && (a.type === 'use' || a.type === 'open')) bar(ctx, x, top - 5, a.kind === 'drop' ? 18 : 12, a.t / a.dur, a.type === 'use' ? '#9bbb55' : a.kind === 'drop' ? '#5b9bd5' : '#ebc152');
     if (isMe) return;
     const tc = TEAMS[f.team];
-    if (ally) {                                           // teammates: a little marker in the team colour, a bar if hurt
-      ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 2, top - 4, 5, 3); ctx.fillStyle = tc.light; ctx.fillRect(Math.round(x) - 1, top - 4, 3, 1); ctx.fillRect(Math.round(x), top - 3, 1, 1);
-      if (f.hp < f.maxHp) bar(ctx, x, top - 8, 12, f.hp / f.maxHp, tc.light);
+    if (ally) {                                           // teammates: their name above them, a bar if hurt; your party in gold
+      const party = !!(o.viewer && f.party && f.party === o.viewer.party);
+      if (f.hp < f.maxHp) bar(ctx, x, top - 4, 12, f.hp / f.maxHp, tc.light);
+      const ny = top - (f.hp < f.maxHp ? 11 : 8), w = textSprite(f.name, party ? '#ebc152' : tc.light).width;
+      drawText(ctx, f.name, x + (party ? 3 : 0), ny, party ? '#ebc152' : tc.light);
+      if (party) {                                       // a little gold diamond: in your party
+        const px = Math.round(x + 3 - w / 2 - 5), py = Math.round(ny + 2);
+        ctx.fillStyle = INK; ctx.fillRect(px - 2, py - 1, 5, 3); ctx.fillRect(px - 1, py - 2, 3, 5);
+        ctx.fillStyle = '#ebc152'; ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 1, 3);
+      }
       return;
     }
     const near = o.viewer && Math.hypot(f.x - o.viewer.x, f.y - o.viewer.y) < 90;
