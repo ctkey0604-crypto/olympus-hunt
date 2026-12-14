@@ -330,6 +330,38 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 .party.many .pslot.invite{width:clamp(56px,calc(var(--u)*10),96px);height:clamp(90px,calc(var(--u)*16),150px)}
 @media (max-height:500px){#modePick button{min-width:58px;padding:4px 6px}#modePick button b{font-size:14px}.party.many .pslot.invite{width:52px;height:84px}}
 @media (max-height:500px){.lobby-stage{justify-items:start;padding-left:6vw}.party.many .pslot.invite{width:40px;height:64px;margin-bottom:26px}.party.many .pslot.invite span{display:none}.party{gap:6px}}
+#armoryPick{position:absolute;left:50%;bottom:calc(var(--bot) + 108px);transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+#armoryPick[hidden]{display:none}
+#armoryPick button{display:grid;justify-items:center;gap:2px;width:58px;padding:5px 2px 4px;background:#000c;border:0;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
+#armoryPick button img{width:24px;height:24px;image-rendering:pixelated}
+#armoryPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--r,var(--gold))}
+#armoryPick button.has{opacity:.55}
+body.touch #armoryPick{bottom:calc(var(--bot) + 120px)}
+body.building #armoryPick{display:none}
+/* ---- the lobby, finished ---- */
+#menu{background:radial-gradient(ellipse at 50% 55%,#130d0b22 0,#130d0b88 55%,#0b0706ee 100%)}
+.logo{display:flex;align-items:center;gap:10px}
+#emblem{width:clamp(44px,calc(var(--u)*9),84px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #000)}
+.logo .sub{margin:2px 0 0;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--bone-mute)}
+.lobby-stage{position:relative;align-content:center;gap:4px}
+.lobby-stage::before{content:'';position:absolute;left:50%;bottom:8%;width:min(520px,70vw);height:42%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 70%,#ffd46322,transparent 70%);pointer-events:none}
+.squad{margin:0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--bone-mute)}
+.lobby-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
+.lobby-info{display:grid;gap:6px;justify-items:start;max-width:min(420px,48vw)}
+.card{background:#130d0bd9;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);border-radius:4px;padding:8px 12px}
+#recordCard b{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);font-weight:500}
+#records{margin:2px 0 0;display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--bone-dim)}
+#records b{font-family:var(--display);font-weight:400;font-size:20px;color:var(--bone);margin-right:3px}
+#tip{margin:0;font-size:13px;color:var(--bone-dim);opacity:0;transition:opacity .6s}
+#tip.show{opacity:1}
+.ver{margin:0;font-size:11px;color:var(--bone-mute)}
+.lobby-play{display:grid;justify-items:stretch;gap:6px;text-align:center;min-width:250px}
+.lobby-play #modePick{justify-content:center}
+.lobby-play #modeNote{text-align:center}
+@keyframes playGlow{0%,100%{box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000,0 0 0 #ffd46300}50%{box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000,0 0 18px #ffd46366}}
+#playBtn{font-size:36px;padding:12px 30px;animation:playGlow 2.4s ease-in-out infinite}
+@media (max-height:500px){.lobby-info{display:none}.lobby-play{min-width:0;padding:6px 8px;gap:4px}#playBtn{font-size:28px;padding:8px 20px}.logo .sub{display:none}#emblem{width:40px}.squad{display:none}}
+@media (max-height:500px){.lobby-nav button{padding:6px 8px;font-size:12px}.lobby-top h1{font-size:34px}.pslot.me canvas{width:124px}.pslot.me b{font-size:15px}.lobby-top{flex-wrap:nowrap}}
 
 </style>
 </head>
@@ -350,6 +382,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
   <div id="toasts"></div>
   <div id="banner" hidden><div id="bannerMain"></div><div id="bannerSub"></div></div>
   <div id="count" hidden></div>
+  <div id="armoryPick" hidden></div>
   <div id="prompt" hidden></div>
   <div id="hBottom">
     <div id="bars">
@@ -399,25 +432,32 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 <div id="menu">
   <div class="lobby">
     <header class="lobby-top">
-      <div class="lobby-brand"><canvas id="brand" aria-label="Inspirapixel"></canvas><h1>Hearthfall</h1></div>
+      <div class="lobby-brand"><canvas id="brand" aria-label="Inspirapixel"></canvas><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthfall</h1><p class="sub">colors v colors</p></div></div></div>
       <nav class="lobby-nav">
         <button type="button" data-panel="locker">Customize</button>
         <button type="button" data-panel="friends">Friends</button>
         <button type="button" data-panel="playtest">Playtest</button>
         <button type="button" data-panel="howto">How to play</button>
+        <button type="button" data-panel="settings">Settings</button>
       </nav>
     </header>
     <section class="lobby-stage">
+      <p class="squad" id="squadName">Your six</p>
       <div class="party" id="party">
         <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b></div>
       </div>
     </section>
-    <footer class="lobby-play">
-      <p class="tag">Colors v colors. Build up your fort, guard your Hearth, take theirs down.</p>
-      <div id="modePick" role="radiogroup" aria-label="Team size"></div>
-      <p id="modeNote"></p>
-      <button type="button" id="playBtn" class="big">Play</button>
-      <p id="records"></p>
+    <footer class="lobby-foot">
+      <div class="lobby-info">
+        <div class="card" id="recordCard"><b>Your record</b><p id="records"></p></div>
+        <p id="tip"></p>
+        <p class="ver">v0.2 · an Inspirapixel game</p>
+      </div>
+      <div class="lobby-play card">
+        <div id="modePick" role="radiogroup" aria-label="Team size"></div>
+        <p id="modeNote"></p>
+        <button type="button" id="playBtn" class="big">Play</button>
+      </div>
     </footer>
     <aside class="lobby-panel" id="lobbyPanel" hidden>
       <div class="panel-head"><b id="panelTitle"></b><button type="button" id="panelClose" aria-label="Close">×</button></div>
@@ -425,6 +465,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
+      <div class="tab" id="tab-settings" hidden><div id="settingsPanel"></div></div>
     </aside>
   </div>
 </div>
@@ -5055,7 +5096,8 @@ function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-function initHud(m, me, onPiece, onSpawn, onPick, onAct) {
+function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
+  $('armoryPick').onclick = e => { const b = e.target.closest('button'); if (b) onTake(b.dataset.w); };
   $('pmActs').onclick = e => { const b = e.target.closest('button'); if (b && !b.classList.contains('no')) onAct(b.dataset.k, +b.dataset.tx, +b.dataset.ty); };
   $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
   $('weaponPick').onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.w); };
@@ -5169,7 +5211,7 @@ function updateHud(m, me, o) {
   }
 
   // what "use" would do
-  let p = '', useLabel = '', upLabel = '';
+  let p = '', useLabel = '', upLabel = '', armory = null;
   if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
     if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
@@ -5181,7 +5223,8 @@ function updateHud(m, me, o) {
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
       const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
-      p = `${key}Take a ${weaponName(t.item).toLowerCase()}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      p = `${o.touch ? 'Tap a weapon to take it' : `Pick a weapon, or ${key.trim() ? key : ''}take a ${weaponName(t.item).toLowerCase()}`}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      armory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
@@ -5189,6 +5232,18 @@ function updateHud(m, me, o) {
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
   set('tUp', 'hidden', !upLabel);
+  // at your armory: every weapon it makes, to take (or swap to) right there
+  set('armoryPick', 'hidden', !armory);
+  if (armory) {
+    const r = armory.item.r, held = me.weapons.map(w => (w ? w.w + w.r : '')).join(','), key = r + ':' + o.pick + ':' + held;
+    if (cache.armoryPick !== key) {
+      cache.armoryPick = key;
+      $('armoryPick').innerHTML = BUILDINGS.armory.weapons.map(w => {
+        const has = me.weapons.some(x => x && x.w === w && x.r >= r);
+        return `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}${has ? ' has' : ''}" style="--r:${RARITY[r].color}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`;
+      }).join('');
+    }
+  }
 }
 
 
@@ -5328,7 +5383,7 @@ function drawBrand() {
 function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play' };
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings' };
   const open = name => {
     const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
     panel.hidden = same; panel.dataset.open = same ? '' : name;
@@ -5359,7 +5414,7 @@ function buildMenu(onPlay) {
 }
 function showRecords() {
   const r = Records;
-  $('records').textContent = r.matches ? `${r.matches} match${r.matches > 1 ? 'es' : ''} · ${r.wins} win${r.wins === 1 ? '' : 's'} · ${r.kills} kills · ${r.built} pieces built` : 'Your first match awaits.';
+  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span><span><b>${r.built}</b> built</span>` : 'Your first match awaits.';
 }
 
 function howtoHTML(touch) {
@@ -5399,121 +5454,6 @@ function showResults(m, me) {
 }
 
 return { Settings, Records, saveSettings, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, showResults };
-})();
-
-// ---- client/lobby.js ----
-const __client_lobby_js = (() => {
-const { CUSTOM, DEFAULT_LOOK, lookFrom } = __shared_data_js;
-const { PLAYTEST } = __shared_config_js;
-const { bodyFrames } = __client_body_js;
-const { ellipse } = __client_art_js;
-// THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
-// Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
-// now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
-
-
-
-
-
-
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null };
-const VIEWS = ['front', 'side', 'back'];
-
-const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
-
-// settings: the saved settings object (gets .look and .name); save(): writes it.
-function initLobby(settings, save) {
-  L.settings = settings; L.save = save;
-  drawLocker(); drawFriends(); showName(); drawModes(); drawParty();
-  settings.onPlaytest = () => { drawModes(); drawParty(); };
-  // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
-  $('modePick').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    settings.pt.teamSize = +b.dataset.n; save(); drawModes(); drawParty();
-    if (settings.redrawPlaytest) settings.redrawPlaytest();
-  });
-  $('locker').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); save(); drawLocker(); }
-    else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
-    else if (b.id === 'lkRandom') {
-      const c = {};
-      for (const k of Object.keys(CUSTOM)) c[k] = Math.floor(Math.random() * CUSTOM[k].options.length);
-      settings.look = c; save(); drawLocker();
-    }
-  });
-  $('locker').addEventListener('input', e => {
-    if (e.target.id !== 'lkName') return;
-    settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
-  });
-}
-const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
-const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
-const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
-function drawModes() {
-  const n = teamSize();
-  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
-  $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
-}
-// Room beside you for your party: one Invite slot for each other seat on your team.
-function drawParty() {
-  const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
-  for (const el of [...P.querySelectorAll('.invite')]) el.remove();
-  const slot = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends'; b.innerHTML = '<i>+</i><span>Invite</span>'; return b; };
-  for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
-  for (let i = 0; i < right; i++) P.appendChild(slot());
-  P.classList.toggle('many', others > 3);
-}
-const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
-const playerName = () => (L.settings.name || '').trim() || 'You';
-
-function swatch(k, i, opt, on) {
-  const col = Array.isArray(opt) ? opt[0] : opt, dark = Array.isArray(opt) ? opt[1] : opt;
-  return `<button type="button" class="sw${on ? ' on' : ''}" data-k="${k}" data-i="${i}" style="--c:${col};--d:${dark}" aria-label="${esc(CUSTOM[k].name)} ${i + 1}"></button>`;
-}
-function drawLocker() {
-  const c = lookChoices(), row = (label, html) => `<div class="lk"><span>${esc(label)}</span><div class="lkopts">${html}</div></div>`;
-  const words = k => CUSTOM[k].options.map((o, i) => `<button type="button" class="word${c[k] === i ? ' on' : ''}" data-k="${k}" data-i="${i}">${esc(CUSTOM[k].names[i])}</button>`).join('');
-  const sws = k => CUSTOM[k].options.map((o, i) => swatch(k, i, o, c[k] === i)).join('');
-  $('locker').innerHTML =
-    row('Name', `<input id="lkName" type="text" maxlength="12" placeholder="You" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false">`) +
-    row('Body', words('body')) + row('Skin', sws('skin')) + row('Hair', words('style')) + row('Hair colour', sws('hair')) +
-    row('Eyes', sws('eyes')) + row('Outfit', sws('outfit')) +
-    row('Turn', VIEWS.map(v => `<button type="button" class="word${L.dir === v ? ' on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')) +
-    `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
-}
-function drawFriends() {
-  $('friends').innerHTML = `
-    <h3>Your party</h3>
-    <p>Just you for now. Friends who join your party play on your team, and bots fill every other seat.</p>
-    <h3>Friends</h3>
-    <p>Online play is on its way. You'll sign in with your <b>InspiraPixel account</b> (the same one as Olympus Hunt), add friends by name, and invite them into your party with a link or from this list.</p>
-    <div class="frbtns"><button type="button" class="word" disabled>Sign in</button><button type="button" class="word" disabled>Copy invite link</button></div>
-    <p class="hint">Coming with online play.</p>`;
-}
-
-// Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
-function drawLobby(dt) {
-  const cv = $('meCanvas'); if (!cv || !L.settings) return;
-  L.t += dt;
-  if (L.turnT > 0) L.turnT -= dt;
-  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
-  if (L.walkT > 0) L.walkT -= dt;
-  const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
-  const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
-  const fr = set[name] || set.idle, x = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
-  // the stage: a soft glow in your outfit colour
-  x.globalAlpha = 0.35; ellipse(x, W / 2, H - 14, 22, 6, look.outfit[0]); x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
-  const k = 3, img = fr.n, gw = img.width, gh = img.height;
-  const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
-  x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
-}
-
-return { lookChoices, initLobby, playerName, drawLobby };
 })();
 
 // ---- client/audio.js ----
@@ -5619,6 +5559,165 @@ function play(name, vol = 1, pan = 0) {
 return { unlockAudio, setMuted, isMuted, play };
 })();
 
+// ---- client/lobby.js ----
+const __client_lobby_js = (() => {
+const { CUSTOM, DEFAULT_LOOK, lookFrom } = __shared_data_js;
+const { PLAYTEST } = __shared_config_js;
+const { bodyFrames } = __client_body_js;
+const { ellipse, INK } = __client_art_js;
+const { setMuted, isMuted } = __client_audio_js;
+// THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
+// Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
+// now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null };
+const VIEWS = ['front', 'side', 'back'];
+
+const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
+
+// settings: the saved settings object (gets .look and .name); save(): writes it.
+function initLobby(settings, save) {
+  L.settings = settings; L.save = save;
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip();
+  $('settingsPanel').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'sound') setMuted(!isMuted());
+    else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
+    else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
+    drawSettings();
+  });
+  settings.onPlaytest = () => { drawModes(); drawParty(); };
+  // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
+  $('modePick').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    settings.pt.teamSize = +b.dataset.n; save(); drawModes(); drawParty();
+    if (settings.redrawPlaytest) settings.redrawPlaytest();
+  });
+  $('locker').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); save(); drawLocker(); }
+    else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
+    else if (b.id === 'lkRandom') {
+      const c = {};
+      for (const k of Object.keys(CUSTOM)) c[k] = Math.floor(Math.random() * CUSTOM[k].options.length);
+      settings.look = c; save(); drawLocker();
+    }
+  });
+  $('locker').addEventListener('input', e => {
+    if (e.target.id !== 'lkName') return;
+    settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
+  });
+}
+const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
+const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
+const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
+function drawModes() {
+  const n = teamSize();
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+}
+// Room beside you for your party: one Invite slot for each other seat on your team.
+function drawParty() {
+  const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
+  for (const el of [...P.querySelectorAll('.invite')]) el.remove();
+  const slot = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends'; b.innerHTML = '<i>+</i><span>Invite</span>'; return b; };
+  for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
+  for (let i = 0; i < right; i++) P.appendChild(slot());
+  P.classList.toggle('many', others > 3);
+  $('squadName').textContent = { 2: 'Your duo', 4: 'Your squad', 6: 'Your six' }[teamSize()] || 'Your team';
+}
+// The Hearth, as the game's emblem: a stone ring with flames in the three team colours.
+function drawEmblem() {
+  const c = $('emblem'), x = c.getContext('2d');
+  x.clearRect(0, 0, 24, 24);
+  ellipse(x, 12, 19, 10, 4, INK); ellipse(x, 12, 19, 9, 3, '#77716a'); ellipse(x, 12, 18, 6, 2, '#2a1e19');
+  const tongue = (cx, h, cols) => { for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); x.fillStyle = k < 2 ? cols[0] : k < h - 3 ? cols[1] : cols[2]; x.fillRect(cx - (w >> 1), 18 - k, w, 1); } };
+  x.fillStyle = INK;
+  tongue(8, 10, ['#b8261c', '#ff5a3c', '#ffd2a8']); tongue(16, 11, ['#1f4fb0', '#4f9cff', '#d8f0ff']); tongue(12, 15, ['#c08a10', '#ffd23f', '#fff6c8']);
+}
+// Tips along the bottom, one at a time.
+const TIPS = [
+  'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
+  'Build an Armory: your team comes back with weapons, and you can swap weapons there.',
+  'A Lumber mill or Quarry gives your whole team wood or stone every 10 seconds.',
+  'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
+  'Roll through an attack: for a moment nothing can hurt you.',
+  'Tap one of your pieces in build mode to upgrade it or take it down.',
+  'An Outpost lets your team come back closer to the fight.',
+  'Firebombs burn wooden walls down fast. Stone takes longer.',
+];
+let tipI = Math.floor(Math.random() * TIPS.length);
+function nextTip() {
+  const el = $('tip'); if (!el) return;
+  el.classList.remove('show'); void el.offsetWidth;
+  el.textContent = 'Tip: ' + TIPS[tipI++ % TIPS.length]; el.classList.add('show');
+  setTimeout(nextTip, 7000);
+}
+function drawSettings() {
+  $('settingsPanel').innerHTML = `
+    <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
+    <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
+    <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
+    <p class="hint">Hearthfall v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
+}
+const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
+const playerName = () => (L.settings.name || '').trim() || 'You';
+
+function swatch(k, i, opt, on) {
+  const col = Array.isArray(opt) ? opt[0] : opt, dark = Array.isArray(opt) ? opt[1] : opt;
+  return `<button type="button" class="sw${on ? ' on' : ''}" data-k="${k}" data-i="${i}" style="--c:${col};--d:${dark}" aria-label="${esc(CUSTOM[k].name)} ${i + 1}"></button>`;
+}
+function drawLocker() {
+  const c = lookChoices(), row = (label, html) => `<div class="lk"><span>${esc(label)}</span><div class="lkopts">${html}</div></div>`;
+  const words = k => CUSTOM[k].options.map((o, i) => `<button type="button" class="word${c[k] === i ? ' on' : ''}" data-k="${k}" data-i="${i}">${esc(CUSTOM[k].names[i])}</button>`).join('');
+  const sws = k => CUSTOM[k].options.map((o, i) => swatch(k, i, o, c[k] === i)).join('');
+  $('locker').innerHTML =
+    row('Name', `<input id="lkName" type="text" maxlength="12" placeholder="You" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false">`) +
+    row('Body', words('body')) + row('Skin', sws('skin')) + row('Hair', words('style')) + row('Hair colour', sws('hair')) +
+    row('Eyes', sws('eyes')) + row('Outfit', sws('outfit')) +
+    row('Turn', VIEWS.map(v => `<button type="button" class="word${L.dir === v ? ' on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')) +
+    `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
+}
+function drawFriends() {
+  $('friends').innerHTML = `
+    <h3>Your party</h3>
+    <p>Just you for now. Friends who join your party play on your team, and bots fill every other seat.</p>
+    <h3>Friends</h3>
+    <p>Online play is on its way. You'll sign in with your <b>InspiraPixel account</b> (the same one as Olympus Hunt), add friends by name, and invite them into your party with a link or from this list.</p>
+    <div class="frbtns"><button type="button" class="word" disabled>Sign in</button><button type="button" class="word" disabled>Copy invite link</button></div>
+    <p class="hint">Coming with online play.</p>`;
+}
+
+// Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
+function drawLobby(dt) {
+  const cv = $('meCanvas'); if (!cv || !L.settings) return;
+  L.t += dt;
+  if (L.turnT > 0) L.turnT -= dt;
+  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
+  if (L.walkT > 0) L.walkT -= dt;
+  const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
+  const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
+  const fr = set[name] || set.idle, x = cv.getContext('2d');
+  const W = cv.width, H = cv.height;
+  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
+  // the stage: a soft glow in your outfit colour
+  x.globalAlpha = 0.35; ellipse(x, W / 2, H - 14, 22, 6, look.outfit[0]); x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
+  const k = 3, img = fr.n, gw = img.width, gh = img.height;
+  const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
+  x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
+}
+
+return { lookChoices, initLobby, playerName, drawLobby };
+})();
+
 // ---- client/main.js ----
 const __client_main_js = (() => {
 const { makeConfig } = __shared_config_js;
@@ -5695,7 +5794,8 @@ function startMatch() {
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
   initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); },
     w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); },
-    (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); });
+    (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); },
+    w => { Input.pick = w; Settings.pick = w; saveSettings(); Input.press('use'); });   // take a weapon at the armory
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
