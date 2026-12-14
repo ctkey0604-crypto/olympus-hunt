@@ -114,7 +114,7 @@ export const BASE_CONFIG = {
 // The Playtest panel: each setting, its choices, and what it changes.
 export const PLAYTEST = {
   teams:    { label: 'Teams',        choices: [2, 3, 4], def: 3 },
-  teamSize: { label: 'Per team',     choices: [4, 6, 8], def: 6 },
+  teamSize: { label: 'Per team',     choices: [2, 4, 6], names: ['Duos (2)', 'Squads (4)', 'Sixes (6)'], def: 6 },   // also picked in the lobby
   kills:    { label: 'Points to win', choices: [50, 100, 150], def: 100 },
   hearth:   { label: 'Hearth worth', choices: [25, 50, 'win'], names: ['25 points', '50 points', 'The win'], def: 25 },
   minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },

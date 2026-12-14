@@ -72,14 +72,14 @@
       </nav>
     </header>
     <section class="lobby-stage">
-      <div class="party">
-        <button type="button" class="pslot invite" data-panel="friends"><i>+</i><span>Invite</span></button>
+      <div class="party" id="party">
         <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b></div>
-        <button type="button" class="pslot invite" data-panel="friends"><i>+</i><span>Invite</span></button>
       </div>
     </section>
     <footer class="lobby-play">
       <p class="tag">Colors v colors. Build up your fort, guard your Hearth, take theirs down.</p>
+      <div id="modePick" role="radiogroup" aria-label="Team size"></div>
+      <p id="modeNote"></p>
       <button type="button" id="playBtn" class="big">Play</button>
       <p id="records"></p>
     </footer>

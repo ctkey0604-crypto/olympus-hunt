@@ -54,7 +54,7 @@ export function buildMenu(onPlay) {
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
     $('menu').classList.toggle('panel-open', !same);
   };
-  for (const b of document.querySelectorAll('#menu [data-panel]')) b.addEventListener('click', () => open(b.dataset.panel));
+  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
   $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
   const rows = $('ptRows');
   const drawPt = () => {
@@ -66,10 +66,11 @@ export function buildMenu(onPlay) {
   };
   rows.addEventListener('click', e => {
     const b = e.target.closest('.seg button'); if (!b) return;
-    const k = b.parentElement.dataset.k; Settings.pt[k] = PLAYTEST[k].choices[+b.dataset.i]; saveSettings(); drawPt();
+    const k = b.parentElement.dataset.k; Settings.pt[k] = PLAYTEST[k].choices[+b.dataset.i]; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest();
   });
-  $('ptReset').addEventListener('click', () => { Settings.pt = {}; saveSettings(); drawPt(); });
+  $('ptReset').addEventListener('click', () => { Settings.pt = {}; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest(); });
   drawPt();
+  Settings.redrawPlaytest = drawPt;                 // (the lobby's mode picker changes the same setting)
   $('playBtn').addEventListener('click', onPlay);
   showRecords();
 }

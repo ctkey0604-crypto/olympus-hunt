@@ -17,7 +17,7 @@ const quick = process.argv.includes('quick');
 // Tests use 50 kills to win so they run faster; the game's default is 100.
 const SETS = quick
   ? [{ n: 2 }, { teams: 2, teamSize: 4, n: 1 }]
-  : [{ n: 10 }, { skill: 'hard', n: 3 }, { skill: 'easy', n: 3 }, { teams: 2, n: 3 }, { teams: 4, teamSize: 4, n: 3 }, { teamSize: 8, n: 2 }];
+  : [{ n: 10 }, { skill: 'hard', n: 3 }, { skill: 'easy', n: 3 }, { teams: 2, n: 3 }, { teams: 4, teamSize: 4, n: 3 }, { teamSize: 2, n: 3 }];
 
 let failures = 0;
 const fail = msg => { failures++; console.log('  FAIL', msg); };

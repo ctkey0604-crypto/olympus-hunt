@@ -3,6 +3,7 @@
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
 
 import { CUSTOM, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
+import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
 import { ellipse } from './art.js';
 
@@ -16,7 +17,14 @@ export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  drawLocker(); drawFriends(); showName();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty();
+  settings.onPlaytest = () => { drawModes(); drawParty(); };
+  // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
+  $('modePick').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    settings.pt.teamSize = +b.dataset.n; save(); drawModes(); drawParty();
+    if (settings.redrawPlaytest) settings.redrawPlaytest();
+  });
   $('locker').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); save(); drawLocker(); }
@@ -31,6 +39,23 @@ export function initLobby(settings, save) {
     if (e.target.id !== 'lkName') return;
     settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
   });
+}
+const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
+const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
+const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
+function drawModes() {
+  const n = teamSize();
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+}
+// Room beside you for your party: one Invite slot for each other seat on your team.
+function drawParty() {
+  const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
+  for (const el of [...P.querySelectorAll('.invite')]) el.remove();
+  const slot = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends'; b.innerHTML = '<i>+</i><span>Invite</span>'; return b; };
+  for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
+  for (let i = 0; i < right; i++) P.appendChild(slot());
+  P.classList.toggle('many', others > 3);
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 export const playerName = () => (L.settings.name || '').trim() || 'You';

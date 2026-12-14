@@ -303,3 +303,12 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
 #pieceMenu.below{transform:translate(-50%,0)}
 #menu.panel-open .party{transform:translateX(calc(-1 * min(190px,24vw)));transition:transform .25s}.party{transition:transform .25s}
+#modePick{display:flex;gap:4px}
+#modePick button{display:grid;gap:1px;min-width:74px;padding:6px 10px;background:#130d0bcc;border:0;border-radius:3px;color:var(--bone);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
+#modePick button b{font-family:var(--display);font-weight:400;font-size:17px;line-height:1}
+#modePick button small{font-size:10px;color:var(--bone-mute)}
+#modePick button.on{background:var(--glaze-3);box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold)}
+#modeNote{margin:0;font-size:12px;color:var(--bone-mute)}
+.party.many .pslot.invite{width:clamp(56px,calc(var(--u)*10),96px);height:clamp(90px,calc(var(--u)*16),150px)}
+@media (max-height:500px){#modePick button{min-width:58px;padding:4px 6px}#modePick button b{font-size:14px}.party.many .pslot.invite{width:52px;height:84px}}
+@media (max-height:500px){.lobby-stage{justify-items:start;padding-left:6vw}.party.many .pslot.invite{width:40px;height:64px;margin-bottom:26px}.party.many .pslot.invite span{display:none}.party{gap:6px}}

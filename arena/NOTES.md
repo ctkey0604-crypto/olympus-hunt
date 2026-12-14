@@ -23,7 +23,10 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Bots more human, teammate names (latest):** bots no longer get sharper against real players (`bots.humanBoost`
+- **Team size in the lobby (latest):** Fortnite-style, players pick Duos (2 a team), Squads (4) or Sixes (6) above
+  the Play button; three teams by default, bots fill every empty seat. The lobby shows one Invite slot per other
+  seat on your team. Same setting as Playtest's "Per team" (now 2/4/6, default 6).
+- **Bots more human, teammate names:** bots no longer get sharper against real players (`bots.humanBoost`
   is 0). They need a moment to notice a swing before they can roll out of it (so quick attacks often land), take
   a short, varied breather after each swing (`pause` in each bot skill), react, turn and aim slower on Normal,
   and sprint and panic-roll less. Normal bots roll about 60 times a match (was about 200). Teammates show their
