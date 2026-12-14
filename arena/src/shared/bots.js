@@ -88,8 +88,10 @@ function decide(m, f, b) {
     const inFort = Math.hypot(best.x - fort.x, best.y - fort.y) < homeR;
     const need = 1.15 - b.aggro * 0.6 - (best.team === lead.id ? 0.15 : 0);
     const range = WEAPONS[weaponOf(f).w].kind === 'bow' ? 240 : 170;
-    const eh = enemyHearthNear(m, f, 70);
-    if (eh && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
+    const eh = enemyHearthNear(m, f, 70), j = b.job;
+    const committed = b.mode === 'raid' && j && j.kind === 'raid' && eff > 35 && Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y) < 70;
+    if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);          // at the wall or the Hearth: keep hacking
+    else if (eh && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
     else if (eff < 35 && heals && d > 90) mode = 'retreat';
     else if (odds < 0.6 - b.aggro * 0.3 && d > 55 && !attacked && !inFort && !mode) mode = 'retreat';
     else if (!mode && (d < 40 || attacked || (inFort && b.role !== 'fighter') || (odds > need && d < range))) mode = 'fight';
@@ -173,9 +175,31 @@ function teamPlan(m, team) {
   if (!p || m.time > p.until) {
     const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
     const raid = m.time > 40 && rnd(m) < 0.55;
-    p = m._plans[team] = { raid, target: rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id, until: m.time + (raid ? 50 : 35 + rnd(m) * 45) };
+    const target = rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id;
+    p = m._plans[team] = { raid, target, until: m.time + (raid ? 85 : 35 + rnd(m) * 45) };
+    if (raid) {                                        // meet outside their fort, on our side, then go in together
+      const fo = m.map.forts[target], home = m.map.forts[team], a = Math.atan2(home.y - fo.y, home.x - fo.x), d = (m.cfg.map.buildRadius + 3) * TSZ(m);
+      p.stage = nearestOpen(m.map, fo.x + Math.cos(a) * d, fo.y + Math.sin(a) * d, team);
+      p.go = false; p.stageT = m.time; p.breach = null; p.open = false; p.pathT = 0;
+    }
   }
   return p;
+}
+// The raid's way in: straight to the Hearth if there's a gap, else everyone hacks at the same wooden piece (the one
+// nearest the muster point), so their blows add up. Worked out for the whole team every few seconds.
+function raidWay(m, p) {
+  if (m.time < p.pathT || m._paths <= 0) return;
+  m._paths--; p.pathT = m.time + 3;
+  const fo = m.map.forts[p.target], TS = TSZ(m);
+  p.open = !!findPath(m.map, p.stage.x, p.stage.y, fo.x, fo.y + TS, 5, p.team ?? -1, 2500);
+  if (p.open) { p.breach = null; return; }
+  let best = null, bd = Infinity;
+  for (const pc of Object.values(m.builds)) {
+    if (pc.team !== p.target || pc.kind === 'hearth' || Math.hypot(pc.tx - fo.tx, pc.ty - fo.ty) > 7) continue;
+    const wood = pc.kind === 'wall' || pc.kind === 'door', dd = Math.hypot((pc.tx + 0.5) * TS - p.stage.x, (pc.ty + 0.5) * TS - p.stage.y) * (wood ? 1 : 3) - (pc.kind === 'door' ? 24 : 0);
+    if (dd < bd) { bd = dd; best = pc; }
+  }
+  p.breach = best ? { tx: best.tx, ty: best.ty } : null;
 }
 function joinRaid(m, f, b) {
   const p = teamPlan(m, f.team);
@@ -202,6 +226,22 @@ function raid(m, f, b) {
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
+    const p = m._plans && m._plans[f.team];
+    if (p && p.raid && p.target === lead.id && m.time < p.until) {   // a team raid: muster, then in together
+      p.team = f.team;
+      if (!p.go) {
+        const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
+        if (here >= 3 || m.time - p.stageT > 30) p.go = true;
+        else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
+      }
+      raidWay(m, p);
+      const tgt = p.open ? hearth : p.breach ? pieceAt(m, p.breach.tx, p.breach.ty) : null;
+      if (!tgt) { p.pathT = 0; return null; }
+      b.job = { kind: 'raid', tx: tgt.tx, ty: tgt.ty, melee: true };
+      const x = (tgt.tx + 0.5) * TS, y = (tgt.ty + 0.5) * TS, a = Math.atan2(f.y - y, f.x - x);
+      b.goal = nearestOpen(m.map, x + Math.cos(a) * 14, y + Math.sin(a) * 14, f.team); b.gkind = 'raid';
+      return 'raid';
+    }
     if (Math.hypot(fo.x - f.x, fo.y - f.y) > 220) {   // far away: walk to the fort first, work out the way in once there
       const a = Math.atan2(f.y - fo.y, f.x - fo.x);
       b.job = null; b.goal = nearestOpen(m.map, fo.x + Math.cos(a) * 110, fo.y + Math.sin(a) * 110, f.team); b.gkind = 'raid';
@@ -368,7 +408,7 @@ function doJob(m, f, b, I, arrived) {
     return { x: cx, y: cy + 4 };
   }
   if (j.kind === 'raid') {
-    if (!pieceAt(m, j.tx, j.ty)) { b.goal = null; b.thinkT = 0; return null; }
+    if (!pieceAt(m, j.tx, j.ty)) { b.goal = null; b.thinkT = 0; const p = m._plans && m._plans[f.team]; if (p) p.pathT = 0; return null; }
     if (j.melee) {                                     // hack at it, swapping a bow for something with an edge
       if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
       if (d < 30) { I.mx = I.my = 0; if (Math.abs(angDiff(b.aimA, angTo(f.x, f.y - 4, cx, cy))) < 0.5) I.atk = true; }

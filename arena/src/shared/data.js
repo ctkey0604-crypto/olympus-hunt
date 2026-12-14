@@ -42,7 +42,7 @@ export const PIECES = {
   stone:  { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 700, mat: 'stone' },
   door:   { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
   slit:   { kind: 4, name: 'Arrow slit',  cost: { stone: 15, wood: 10 }, hp: 480, mat: 'stone' },
-  hearth: { kind: 5, name: 'Hearth', hp: 2000, mat: 'hearth' },
+  hearth: { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
 };
 export const BUILD_MENU = ['wall', 'stone', 'door', 'slit'];
 export const PIECE_BY_KIND = {};

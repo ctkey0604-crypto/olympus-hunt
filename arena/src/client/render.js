@@ -417,9 +417,12 @@ function bar(ctx, x, y, w, k, col) {
 function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return f && f.act && f.act.type === 'open' ? f.act.t / f.act.dur : 0; }
 
 // Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall, door or arrow slit next to it.
+// (Up and down, a wooden run only joins more wood: against stone it ends in a post of its own instead of drawing
+// its log tops over the stone's face or leaving a gap above it.)
 function joinMask(map, tx, ty) {
-  const j = (x, y) => { if (x < 0 || y < 0 || x >= map.n || y >= map.n) return false; const k = map.sKind[y * map.n + x]; return k >= 1 && k <= 4; };
-  return (j(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (j(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
+  const k = (x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
+  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 4; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
+  return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
 // A built piece: palisade, stone wall, door, arrow slit or Hearth, in its team's colour, shaking when hit.
 function drawPiece(ctx, m, b, t, o, tags) {
