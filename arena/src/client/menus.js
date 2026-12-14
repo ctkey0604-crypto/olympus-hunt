@@ -45,7 +45,7 @@ export function drawBrand() {
 export function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play' };
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings' };
   const open = name => {
     const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
     panel.hidden = same; panel.dataset.open = same ? '' : name;
@@ -76,7 +76,7 @@ export function buildMenu(onPlay) {
 }
 export function showRecords() {
   const r = Records;
-  $('records').textContent = r.matches ? `${r.matches} match${r.matches > 1 ? 'es' : ''} · ${r.wins} win${r.wins === 1 ? '' : 's'} · ${r.kills} kills · ${r.built} pieces built` : 'Your first match awaits.';
+  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span><span><b>${r.built}</b> built</span>` : 'Your first match awaits.';
 }
 
 export function howtoHTML(touch) {

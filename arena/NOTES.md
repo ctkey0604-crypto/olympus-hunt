@@ -5,7 +5,7 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (404 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (416 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -23,7 +23,13 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Team size in the lobby (latest):** Fortnite-style, players pick Duos (2 a team), Squads (4) or Sixes (6) above
+- **Finished lobby (latest):** a logo (the Hearth with red, blue and yellow flames) and "colors v colors"; menu along the
+  top (Customize, Friends, Playtest, How to play, Settings: sound, start your look over, Playtest back to normal);
+  "Your squad" over the party; your record in a card, a rotating tip and the version bottom left; the team size
+  picker and a glowing Play button in one card bottom right; a soft spotlight and vignette over the match behind.
+  At your armory (alive), a row of its weapons: tap or click one to take it (into an empty hand, else in place of
+  the one you hold).
+- **Team size in the lobby:** Fortnite-style, players pick Duos (2 a team), Squads (4) or Sixes (6) above
   the Play button; three teams by default, bots fill every empty seat. The lobby shows one Invite slot per other
   seat on your team. Same setting as Playtest's "Per team" (now 2/4/6, default 6).
 - **Bots more human, teammate names:** bots no longer get sharper against real players (`bots.humanBoost`

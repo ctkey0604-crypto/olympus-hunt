@@ -64,25 +64,32 @@
 <div id="menu">
   <div class="lobby">
     <header class="lobby-top">
-      <div class="lobby-brand"><canvas id="brand" aria-label="Inspirapixel"></canvas><h1>Hearthfall</h1></div>
+      <div class="lobby-brand"><canvas id="brand" aria-label="Inspirapixel"></canvas><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthfall</h1><p class="sub">colors v colors</p></div></div></div>
       <nav class="lobby-nav">
         <button type="button" data-panel="locker">Customize</button>
         <button type="button" data-panel="friends">Friends</button>
         <button type="button" data-panel="playtest">Playtest</button>
         <button type="button" data-panel="howto">How to play</button>
+        <button type="button" data-panel="settings">Settings</button>
       </nav>
     </header>
     <section class="lobby-stage">
+      <p class="squad" id="squadName">Your six</p>
       <div class="party" id="party">
         <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b></div>
       </div>
     </section>
-    <footer class="lobby-play">
-      <p class="tag">Colors v colors. Build up your fort, guard your Hearth, take theirs down.</p>
-      <div id="modePick" role="radiogroup" aria-label="Team size"></div>
-      <p id="modeNote"></p>
-      <button type="button" id="playBtn" class="big">Play</button>
-      <p id="records"></p>
+    <footer class="lobby-foot">
+      <div class="lobby-info">
+        <div class="card" id="recordCard"><b>Your record</b><p id="records"></p></div>
+        <p id="tip"></p>
+        <p class="ver">v0.2 · an Inspirapixel game</p>
+      </div>
+      <div class="lobby-play card">
+        <div id="modePick" role="radiogroup" aria-label="Team size"></div>
+        <p id="modeNote"></p>
+        <button type="button" id="playBtn" class="big">Play</button>
+      </div>
     </footer>
     <aside class="lobby-panel" id="lobbyPanel" hidden>
       <div class="panel-head"><b id="panelTitle"></b><button type="button" id="panelClose" aria-label="Close">×</button></div>
@@ -90,6 +97,7 @@
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
+      <div class="tab" id="tab-settings" hidden><div id="settingsPanel"></div></div>
     </aside>
   </div>
 </div>

@@ -5,7 +5,8 @@
 import { CUSTOM, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
-import { ellipse } from './art.js';
+import { ellipse, INK } from './art.js';
+import { setMuted, isMuted } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -17,7 +18,14 @@ export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  drawLocker(); drawFriends(); showName(); drawModes(); drawParty();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip();
+  $('settingsPanel').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.act === 'sound') setMuted(!isMuted());
+    else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
+    else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
+    drawSettings();
+  });
   settings.onPlaytest = () => { drawModes(); drawParty(); };
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
@@ -56,6 +64,41 @@ function drawParty() {
   for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
   for (let i = 0; i < right; i++) P.appendChild(slot());
   P.classList.toggle('many', others > 3);
+  $('squadName').textContent = { 2: 'Your duo', 4: 'Your squad', 6: 'Your six' }[teamSize()] || 'Your team';
+}
+// The Hearth, as the game's emblem: a stone ring with flames in the three team colours.
+function drawEmblem() {
+  const c = $('emblem'), x = c.getContext('2d');
+  x.clearRect(0, 0, 24, 24);
+  ellipse(x, 12, 19, 10, 4, INK); ellipse(x, 12, 19, 9, 3, '#77716a'); ellipse(x, 12, 18, 6, 2, '#2a1e19');
+  const tongue = (cx, h, cols) => { for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); x.fillStyle = k < 2 ? cols[0] : k < h - 3 ? cols[1] : cols[2]; x.fillRect(cx - (w >> 1), 18 - k, w, 1); } };
+  x.fillStyle = INK;
+  tongue(8, 10, ['#b8261c', '#ff5a3c', '#ffd2a8']); tongue(16, 11, ['#1f4fb0', '#4f9cff', '#d8f0ff']); tongue(12, 15, ['#c08a10', '#ffd23f', '#fff6c8']);
+}
+// Tips along the bottom, one at a time.
+const TIPS = [
+  'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
+  'Build an Armory: your team comes back with weapons, and you can swap weapons there.',
+  'A Lumber mill or Quarry gives your whole team wood or stone every 10 seconds.',
+  'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
+  'Roll through an attack: for a moment nothing can hurt you.',
+  'Tap one of your pieces in build mode to upgrade it or take it down.',
+  'An Outpost lets your team come back closer to the fight.',
+  'Firebombs burn wooden walls down fast. Stone takes longer.',
+];
+let tipI = Math.floor(Math.random() * TIPS.length);
+function nextTip() {
+  const el = $('tip'); if (!el) return;
+  el.classList.remove('show'); void el.offsetWidth;
+  el.textContent = 'Tip: ' + TIPS[tipI++ % TIPS.length]; el.classList.add('show');
+  setTimeout(nextTip, 7000);
+}
+function drawSettings() {
+  $('settingsPanel').innerHTML = `
+    <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
+    <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
+    <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
+    <p class="hint">Hearthfall v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 export const playerName = () => (L.settings.name || '').trim() || 'You';
