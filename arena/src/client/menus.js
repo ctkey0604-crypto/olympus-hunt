@@ -10,7 +10,7 @@ const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
 const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
-export const Settings = load(KEY, { pt: {}, pick: 'sword' });
+export const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
 export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0 });
 export const saveSettings = () => save(KEY, Settings);
 export function recordMatch(me, won) {
@@ -44,10 +44,18 @@ export function drawBrand() {
 
 export function buildMenu(onPlay) {
   drawBrand();
-  for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => {
-    for (const o of document.querySelectorAll('.tabs button')) o.classList.toggle('on', o === b);
-    for (const t of document.querySelectorAll('.tab')) t.hidden = t.id !== 'tab-' + b.dataset.tab;
-  });
+  // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play' };
+  const open = name => {
+    const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
+    panel.hidden = same; panel.dataset.open = same ? '' : name;
+    $('panelTitle').textContent = TITLES[name] || '';
+    for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
+    for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
+    $('menu').classList.toggle('panel-open', !same);
+  };
+  for (const b of document.querySelectorAll('#menu [data-panel]')) b.addEventListener('click', () => open(b.dataset.panel));
+  $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
   const rows = $('ptRows');
   const drawPt = () => {
     rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {

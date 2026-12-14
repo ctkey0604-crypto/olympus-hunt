@@ -5,7 +5,7 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (388 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (404 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -23,7 +23,14 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Easier building (latest):** in build mode, tap or click one of your pieces: a panel over it says what it is
+- **Lobby and Customize (latest):** the title screen is a lobby: your fighter on show between two Invite slots, Play at
+  the bottom right, and panels along the top: Customize (name, body 1 or 2, skin, hair style (short, long,
+  ponytail, bun, spiky, bald), hair colour, eyes, outfit colour, turn the preview, Surprise me), Friends (what's
+  coming with online play), Playtest, How to play. Saved on this device (`Settings.look`, `Settings.name`). In a
+  match you wear it with your team's colour on the tunic and your outfit colour on the trim; bots get random looks
+  from the same lists. The options live in `CUSTOM` (shared/data.js); hair styles and body 2 are small edits to the
+  frame grids (`styled` in client/body.js). The online plan is in PLAN.md.
+- **Easier building:** in build mode, tap or click one of your pieces: a panel over it says what it is
   and offers its actions with their costs: Make it stone (walls), Upgrade to level N (armory), Remove (shows what
   you get back). The Remove tool left the build bar. At your armory, outside build mode, the prompt offers Take and
   Upgrade (U, or the Upgrade button on touch). Costs say what you have ("Needs 20 wood (you have 8)"). The Build

@@ -14,6 +14,7 @@ import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } from './menus.js';
+import { initLobby, drawLobby, lookChoices, playerName } from './lobby.js';
 import { play, unlockAudio, setMuted, isMuted } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
@@ -46,7 +47,7 @@ function startTitle() {
 function startMatch() {
   unlockAudio(); play('click');
   const cfg = makeConfig(Settings.pt);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You' }] }));
+  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
@@ -94,6 +95,7 @@ function frame(ts) {
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
+    if (!$('menu').hidden) drawLobby(dt);              // your fighter on show in the lobby
     if (G.terrain) G.terrain.warmStep();
     // the building preview
     G.ghost = null;
@@ -464,6 +466,7 @@ function boot() {
     return false;
   };
   buildMenu(startMatch);
+  initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));

@@ -89,13 +89,34 @@ arena/
 6. **One file of numbers** (`shared/config.js`), and a Playtest panel to change the big ones in the game.
 7. **One page, no installs**, crisp pixels at a whole-number zoom on every screen, phone first.
 
-## Later: online play (the vision, Dec 2026)
+## Online play (the vision, Dec 2026; the lobby and customizing are built, offline)
 
-- A Fortnite-style lobby: you and your friends wait together, then go into a match as a squad (on the same team).
-- Your own fighter: a customization area for body type, hair (style and colour), eyes, skin, and your colours. In a
-  match the tunic shows your team's colour (colors v colors has to read at a glance); your own colour goes on a trim,
-  cape or hat, and shows fully in the lobby.
-- Friends and invites, all tied to your InspiraPixel account.
+What players get: a Fortnite-style lobby (you on show, friends standing beside you), a Customize area (name, body,
+skin, hair style and colour, eyes, outfit colour), friends and invites, all on your InspiraPixel account (the same
+one as Olympus Hunt). In a match your tunic shows your team's colour and your outfit colour goes on the trim.
+
+Built so far (works offline): the lobby screen, Customize (saved on the device), your look and name in matches,
+bots with varied looks, and a Friends panel that explains what's coming. The look is a few numbers (indexes into
+`CUSTOM` in shared/data.js), so a server can check it and an account can store it.
+
+How the online part will work, step by step:
+1. **Sign in, profile.** Olympus Hunt's server (Cloudflare Worker + D1 database, root `src/index.js`) already has
+   InspiraPixel accounts: register, login, sessions, password reset. Hearthfall uses the same accounts; your name
+   and look are saved to the account (a small JSON profile), so they follow you to any device.
+2. **Parties and invites.** A Party (a Durable Object, like Olympus Hunt's rooms) per group, up to a team's size,
+   joined by a 5-letter code or an invite link (`?join=CODE`, as Olympus Hunt does). The leader presses Play; the
+   whole party goes into one match on one team (the seat rules in `shared/seats.js` already keep people together).
+3. **Friends.** Two small tables (friends, friend requests); add by name, accept or decline; see who's online and
+   invite them straight into your party.
+4. **The match server.** A Match (Durable Object) runs the same rules the browser runs now (`src/shared`: plain data,
+   no drawing, the same seed gives the same match). Each player's browser sends its buttons (the same input object
+   bots use) about 20 times a second; the server sends back what changed about 15 times a second; browsers smooth
+   other players' movement and move their own at once. Join in progress, leave anytime (a bot takes the seat).
+5. **Matchmaking.** Fill open matches first (people together, bots for the rest), start new ones as needed.
+6. **The Android app** (Capacitor) gets all of this for free: it's the same page.
+
+To decide before step 1: where Hearthfall lives (alongside Olympus Hunt on the same site and server, sharing
+sign-in directly, or its own site that checks the same accounts).
 - The name: Hearthfall (chosen Dec 2026). Checked 14 Dec 2026: hearthfall.com and hearthfall.net are registered
   (by others); hearthfallgame.com, playhearthfall.com and gethearthfall.com were free. Other small games use the
   name (an upcoming Steam game "HearthFall", several itch.io projects), so a trademark check is worth doing before

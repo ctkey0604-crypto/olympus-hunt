@@ -100,6 +100,50 @@ SIDE.walk2 = SIDE.walk;
 // Tucked into a ball for the roll; turned a quarter each frame.
 const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaaa', 'aaAaasssaa', '.aaaaaaaa.', '..fttttf..', '...ffff...'];
 
+// ---- customizing: hair styles and the second body type, as small edits to each frame's grid ----
+// Hair styles: short (as drawn), long, ponytail, bun, spiky, bald. Body 'b': the tunic flares at the hem.
+const HAIRY = c => c === 'h' || c === 'H';
+function styled(def, dir, style, body) {
+  if ((!style || style === 'short') && body !== 'b') return def;
+  let rows = def.rows.map(r => [...r]), hand = [...def.hand];
+  const W = Math.max(...rows.map(r => r.length));
+  for (const r of rows) while (r.length < W) r.push('.');
+  const at = (y, x) => (rows[y] && x >= 0 && x < W ? rows[y][x] : null);
+  const put = (y, x, c, over = '.') => { if (rows[y] && x >= 0 && x < W && over.includes(rows[y][x])) rows[y][x] = c; };
+  // where the hair is: the widest hair row, and the lowest head row
+  let L = W, R = -1;
+  for (let y = 0; y < 4; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x))) { L = Math.min(L, x); R = Math.max(R, x); }
+  if (R < 0) return def;
+  const mid = Math.round((L + R) / 2), back = dir === 'side' ? L : -1;   // side view faces right: the back of the head is on the left
+  if (style === 'long') {
+    if (dir === 'side') for (let y = 5; y <= 9; y++) { put(y, L, y % 2 ? 'H' : 'h', '.tsaA'); if (y < 8) put(y, L + 1, 'H', '.tsaA'); }
+    else if (dir === 'front') for (let y = 5; y <= 8; y++) { put(y, L, 'h', '.sS'); put(y, R, 'h', '.sS'); }
+    else for (let y = 6; y <= 8; y++) for (let x = L + 1; x < R; x++) put(y, x, (x + y) % 3 ? 'h' : 'H', 'sStaA');
+  } else if (style === 'ponytail') {
+    if (dir === 'side') { put(2, L - 1, 'h'); put(3, L - 1, 'h'); put(3, L - 2, 'H'); put(4, L - 2, 'h'); put(5, L - 2, 'H'); put(6, L - 2, 'h'); }
+    else if (dir === 'back') for (let y = 6; y <= 9; y++) put(y, mid, y % 2 ? 'H' : 'h', 'sStaA');
+  } else if (style === 'bald') {
+    for (let y = 0; y < 6; y++) for (let x = 0; x < W; x++) { if (at(y, x) === 'h') rows[y][x] = 's'; else if (at(y, x) === 'H') rows[y][x] = 'S'; }
+  }
+  if (style === 'spiky' || style === 'bun') {         // these stand up above the head: new rows on top
+    const add = style === 'spiky' ? [[...'.'.repeat(W)]] : [[...'.'.repeat(W)], [...'.'.repeat(W)]];
+    if (style === 'spiky') for (let x = L + 1; x < R; x += 2) add[0][x] = 'h';
+    else { const c = dir === 'side' ? mid - 2 : mid; add[0][c - 1] = 'h'; add[0][c] = 'h'; add[1][c - 1] = 'h'; add[1][c] = 'H'; }
+    rows = [...add, ...rows]; hand[1] += add.length;
+  }
+  if (body === 'b') {                                 // a flared hem: the last tunic row widens a pixel each side
+    for (let y = rows.length - 1; y >= 0; y--) {
+      const r = rows[y], xs = r.map((c, x) => (c === 'a' || c === 'A' ? x : -1)).filter(x => x >= 0);
+      if (xs.length < 4) continue;
+      const a = Math.min(...xs), b = Math.max(...xs);
+      if (a > 0 && r[a - 1] === '.') r[a - 1] = 'a';
+      if (b < W - 1 && r[b + 1] === '.') r[b + 1] = 'A';
+      break;
+    }
+  }
+  return { rows: rows.map(r => r.join('')), ox: def.ox, hand };
+}
+
 function frame(def, pal) {
   const n = makeSprite(def.rows, pal), f = flipCanvas(n), gw = Math.max(...def.rows.map(r => r.length));
   return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), ox: def.ox, gw, foot: def.rows.length - 1, hand: def.hand };
@@ -107,16 +151,17 @@ function frame(def, pal) {
 const CACHE = {};
 export const DIRS = ['side', 'front', 'back'];
 // Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front: {...}, back: {...}, roll: [4], dead, ghost }
+// look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
 export function bodyFrames(look) {
-  const key = look.skin[0] + look.hair[0] + look.tunic[0];
+  const key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body].join('|');
   if (CACHE[key]) return CACHE[key];
   const pal = Object.assign({}, PAL, {
-    h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: '#5a3a22', f: '#7a5232', k: '#1a1210',
+    h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
   });
   const out = {};
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(def, pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body), pal);
   }
   const r0 = makeSprite(ROLL, pal), r1 = rotCanvas(r0), r2 = rotCanvas(r1), r3 = rotCanvas(r2);
   out.roll = [r0, r1, r2, r3];

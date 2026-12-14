@@ -7,7 +7,7 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS } from './data.js';
+import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } from './combat.js';
@@ -35,12 +35,15 @@ export function createMatch({ seed, cfg, people = [] }) {
     for (let s = 0; s < cfg.match.teamSize; s++) {
       const sp = fort.spawns[s % fort.spawns.length];
       const f = makeFighter(m, { name: names[ni++ % names.length], team: fort.team, x: sp.x, y: sp.y,
-        look: { skin: pick(m, LOOKS.skin), hair: pick(m, LOOKS.hair), tunic: [T.color, T.shade] } });
+        look: botLook(m, T) });
       f.aim = Math.atan2(map.cy - f.y, map.cx - f.x);
       m.fighters.push(f);
     }
   }
-  for (const p of people) joinSeat(m, p.name);
+  for (const p of people) {                          // people wear the look they made (their team's colour on the tunic)
+    const f = joinSeat(m, p.name);
+    if (f && p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
+  }
   for (const f of m.fighters) arm(m, f);
   for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false, refillT: 0 });
   return m;
@@ -57,6 +60,13 @@ function makeFighter(m, o) {
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
+}
+// A bot's look: random choices from the customizing lists.
+function botLook(m, T) {
+  const c = {};
+  for (const k of Object.keys(CUSTOM)) c[k] = Math.floor(rnd(m) * CUSTOM[k].options.length);
+  if (c.style === 5 && rnd(m) < 0.6) c.style = 0;     // fewer bald heads
+  return lookFrom(c, T);
 }
 // The weapon your team's armory gives you (the kind you picked, at the armory's level), or null with no armory.
 export function armoryWeapon(m, f) {
