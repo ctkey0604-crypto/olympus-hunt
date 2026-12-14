@@ -275,12 +275,10 @@ function kill(m, g, src, cause, w) {
   let killer = src && src.team !== g.team ? src : null;
   if (!killer && g.lastHitBy && m.time - g.lastHitT < 6) { const k = m.fighters.find(o => o.id === g.lastHitBy); if (k && k.team !== g.team) killer = k; }
   g.killedBy = killer ? killer.id : 0; g.killedWith = w || cause;
-  // What they carried falls to the ground: every weapon (you come back with nothing), heals, fire, some coins.
-  const items = [];
-  for (const wp of g.weapons) if (wp) items.push({ k: 'weapon', w: wp.w, r: wp.r });
-  if (g.items.herb) items.push({ k: 'herb', n: g.items.herb });
-  if (g.items.elixir) items.push({ k: 'elixir', n: g.items.elixir });
-  if (g.items.fire) items.push({ k: 'fire', n: g.items.fire });
+  // What they carried breaks: weapons, heals and fire are gone (so nothing piles up on the ground). Some coins spill.
+  const items = [], lost = [];
+  for (const wp of g.weapons) if (wp) lost.push({ k: 'weapon', w: wp.w, r: wp.r });
+  for (const k of ['herb', 'elixir', 'fire']) if (g.items[k]) lost.push({ k, n: g.items[k] });
   const spill = Math.floor(g.coins * m.cfg.coins.dropShare);
   if (spill > 0) { items.push({ k: 'coins', n: spill }); g.coins -= spill; }
   g.weapons = [null, null]; g.items = { herb: 0, elixir: 0, fire: 0 }; g.armor = 0;
@@ -294,5 +292,5 @@ function kill(m, g, src, cause, w) {
   }
   const tm = m.teams[g.team];
   g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
-  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost: items.map(i => ({ ...i })) });
+  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost });
 }

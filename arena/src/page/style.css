@@ -1,4 +1,4 @@
-/* Arena: everything around the game picture. Olympus Hunt's colours: black glaze, terracotta, bone, gold.
+/* Hearthfall: everything around the game picture. Olympus Hunt's colours: black glaze, terracotta, bone, gold.
    Sized for a phone held sideways first; a laptop gets the same layout with more room. */
 @font-face{font-family:"Jersey 10";font-style:normal;font-weight:400;font-display:swap;src:url(FONT:jersey10-latin.woff2) format("woff2")}
 @font-face{font-family:"Pixelify Sans";font-style:normal;font-weight:400 700;font-display:swap;src:url(FONT:pixelify-latin.woff2) format("woff2")}
@@ -251,3 +251,9 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #spawnPick:empty{display:none}
 #spawnPick button{padding:6px 10px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);color:var(--bone);font-size:12px}
 #spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
+#weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:340px}
+#weaponPick:empty{display:none}
+#weaponPick em{width:100%;text-align:center;font-style:normal;font-size:12px;color:var(--gold,#ebc152)}
+#weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
+#weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
+#weaponPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}

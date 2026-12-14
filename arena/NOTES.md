@@ -1,11 +1,11 @@
-# Arena (working title) · notes
+# Hearthfall · notes
 
 Updated 13 Dec 2026, version **0.2**: the team mode. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (369 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (379 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -23,7 +23,17 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Buildings and territory (latest):** you build wherever you like inside your territory (near your Hearth, or near
+- **Hearthfall (latest):** the game has its name. Weapons: your team's Armory makes them. You come back holding the
+  weapon you picked on the death card (sword, spear, axe, bow, dagger), or walk up to the Armory and press Use to
+  take one. Its level sets their quality: build an Armory onto your Armory to upgrade (level 2: 80 stone + 60
+  coins, Fine; level 3: 140 stone + 120 coins, Rare); destroy theirs and they're back to fists. Weapons, heals and
+  fire break when you fall (only some coins spill). Chests hold no weapons: each gives coins, a heal and one extra
+  (scraps, firebomb, plate or herbs), and chests are shared out evenly between the teams' sides of the map. The only
+  Legendary weapons: golden chests in the middle (30%) and supply crates. Fighters have 125 health (was 100) so
+  fights last a bit longer; herbs heal 30, elixirs 85. Mills and quarries show their payout (+6 wood / +4 stone to
+  every teammate every 10 s) as a pop over you and sawdust or chips at the building. Bot raids also hit mills,
+  quarries and outposts out in the open, stay on task on the way, and go for the door; stone walls have 550 health.
+- **Buildings and territory:** you build wherever you like inside your territory (near your Hearth, or near
   any of your buildings; never in the middle plaza or right by a chest). Walls don't claim ground, so nobody can wall
   in the map. 2x2 buildings (`PIECES` in data.js, what they do in `BUILDINGS`): Armory (team comes back with a sword),
   Lumber mill and Quarry (wood or stone to every teammate every 10 s; built by trees or rocks, anywhere outside enemy
@@ -59,8 +69,7 @@ and the project layout. This file is how to work on it and where things stand.
   a shadow and a dashed ring mark the spot for 6 s, it tumbles in and lands a few steps from you, and it still
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
-  - With full bases (stone rings, watchtowers) bot raids rarely put out a Hearth now; they do break buildings.
-    Worth tuning once the weapon rules settle.
+  - Bot-only: about one Hearth falls per 30 minutes, and about 15 buildings.
   - Bot raids: a team plans a raid every minute or two; its fighters meet outside the target fort, hack at the same
     door or wall until there's a way in, then at the Hearth (1300 health). About one or two Hearths fall per 30
     minutes of bot-only play (`hr/measure` style runs: `node` a script that steps matches and counts `hearthDown`).

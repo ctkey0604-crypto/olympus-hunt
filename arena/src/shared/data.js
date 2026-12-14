@@ -27,8 +27,8 @@ export const RARITY = [
 
 // Things you carry. Heals take time to use; armor is put on at once; firebombs are thrown.
 export const ITEMS = {
-  herb:   { name: 'Herbs',  heal: 25, useTime: 1.3, max: 6 },
-  elixir: { name: 'Elixir', heal: 70, useTime: 3.2, max: 3 },
+  herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
+  elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
   fire:   { name: 'Firebomb', max: 3 },
   scraps: { name: 'Leather scraps', armor: 25 },
   plate:  { name: 'Bronze plate',   armor: 50 },
@@ -41,11 +41,11 @@ export const ITEMS = {
 // anywhere outside enemy territory (and brings its own claim with it), which is how a team spreads out.
 export const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
-  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 700, mat: 'stone' },
+  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
   hearth:  { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
-             blurb: 'Your team comes back with a sword' },
+             blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
              blurb: 'Wood for your team every 10 s. Build it by trees, anywhere' },
   quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
@@ -60,7 +60,13 @@ export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 
 export const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
-  armory: { weapon: 'sword' },                               // what your team comes back with while it stands
+  // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
+  // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
+  armory: {
+    weapons: ['sword', 'spear', 'axe', 'bow', 'dagger'],
+    levels: [{ r: 0 }, { r: 1, cost: { stone: 80, coins: 60 }, hp: 300 }, { r: 2, cost: { stone: 140, coins: 120 }, hp: 300 }],
+    takeEvery: 1,                                            // seconds between taking weapons there
+  },
   refund: 0.5,                                               // taking your own piece down gives back this much
 };
 export const PIECE_BY_KIND = {};
@@ -77,10 +83,14 @@ export const TEAMS = [
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
 export const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
+// Weapons come from your armory, not chests. The only Legendary weapons: the golden chests in the middle (sometimes)
+// and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
 export const LOOT = {
-  chest:  { rarity: [40, 40, 17, 3], rolls: [{ weapon: 60, scraps: 20, plate: 5, herb: 15 }, { herb: 45, elixir: 8, scraps: 20, weapon: 17, fire: 10 }] },
-  big:    { rarity: [5, 40, 42, 13], rolls: [{ weapon: 100 }, { herb: 30, elixir: 15, scraps: 25, plate: 30 }, { fire: 55, herb: 45 }] },
-  ship:   { rarity: [0, 0, 62, 38] },
+// Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
+  // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
+  chest:  { rarity: [100, 0, 0, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 40, fire: 25, plate: 10, herb: 25 }] },
+  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 60, herb: 40 }] },
+  ship:   { rarity: [0, 0, 0, 100] },
 };
 export const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };
 

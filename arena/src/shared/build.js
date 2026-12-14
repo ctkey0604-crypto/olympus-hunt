@@ -120,6 +120,17 @@ export function buildCheck(m, f, kind, tx, ty) {
   }
   const P = PIECES[kind], s = sizeOf(kind), tiles = footprint(kind, tx, ty);
   if (tiles.some(([x, y]) => x < 1 || y < 1 || x >= n - 1 || y >= n - 1)) return { ok: false, why: 'Out of bounds' };
+  if (kind === 'armory') {                          // an armory built onto your armory raises its level
+    const a = tiles.map(([x, y]) => pieceAt(m, x, y)).find(b => b && b.kind === 'armory' && b.team === f.team);
+    if (a) {
+      const L = BUILDINGS.armory.levels, lv = a.level || 1, at = pieceCenter(m, a);
+      if (lv >= L.length) return { ok: false, why: 'Your armory is as good as it gets', piece: a };
+      if (Math.hypot(at.x - f.x, at.y - f.y) > m.cfg.fighter.buildReach + 10) return { ok: false, why: 'Too far away', piece: a };
+      const cost = L[lv].cost;
+      for (const [res, n2] of Object.entries(cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Upgrade: needs ${n2} ${res}`, short: res, piece: a };
+      return { ok: true, why: '', upgrade: true, piece: a, cost, level: lv + 1 };
+    }
+  }
   const fort = map.forts[f.team], cx = (tx + s / 2) * TS, cy = (ty + s / 2) * TS;
   if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach + (s > 1 ? 10 : 0)) return { ok: false, why: 'Too far away' };
   // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
@@ -168,6 +179,14 @@ export function tryBuild(m, f, req) {
     return true;
   }
   const P = PIECES[req.kind];
+  if (req.kind === 'armory' && c.upgrade) {          // a better armory: better weapons for the whole team
+    const a = c.piece, L = BUILDINGS.armory.levels[c.level - 1];
+    for (const [res, n2] of Object.entries(c.cost)) f[res] -= n2;
+    a.level = c.level; a.maxHp += L.hp; a.hp += L.hp; f.built++;
+    const at = pieceCenter(m, a);
+    emit(m, 'armoryUp', { id: f.id, team: f.team, level: a.level, x: at.x, y: at.y });
+    return a;
+  }
   for (const [res, n2] of Object.entries(P.cost)) f[res] -= n2;
   let b;
   if (c.upgrade) {
@@ -175,7 +194,7 @@ export function tryBuild(m, f, req) {
     removePiece(m, old);
     b = addPiece(m, req.tx, req.ty, req.kind, f.team, Math.max(0.5, frac), f.id);
   } else b = addPiece(m, req.tx, req.ty, req.kind, f.team, 1, f.id);
-  if (isBuilding(req.kind)) b.cd = 0;
+  if (isBuilding(req.kind)) { b.cd = 0; if (req.kind === 'armory') b.level = 1; }
   f.built++;
   const at = pieceCenter(m, b);
   emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y });

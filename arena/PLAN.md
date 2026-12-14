@@ -1,10 +1,10 @@
-# Arena (working title) · the plan
+# Hearthfall · the plan
 
 An Inspirapixel game, **mobile first**: built in the browser, shipped as an Android app (Capacitor), then online
 (Cloudflare Durable Objects). Same font and pixel-art style as Olympus Hunt, but its
 own thing: **colors v colors**. Teams are Red, Blue, Yellow (and Purple with four); no Greek theme, no gods. Each
-team's Hearth burns in its colour. "arena" is the name in code until the game
-has a real one (ideas so far: Hearthfall, Emberhold, Obolrun).
+team's Hearth burns in its colour. The game is called **Hearthfall** (Dec 2026); "arena" stays as the folder
+and code name.
 
 
 Decisions log: the Greek theme was dropped (Dec 2026) because it felt like an Olympus Hunt sequel; teams became

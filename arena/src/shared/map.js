@@ -192,13 +192,18 @@ export function generateMap(seed, cfg) {
   const players = cfg.match.teams * cfg.match.teamSize;
   const want = Math.round(players * cfg.map.chestsPerPlayer + cfg.map.extraChests);
   const far = (x, y, d) => chests.every(c => Math.hypot(c.tx - x, c.ty - y) >= d);
-  for (let i = chests.filter(c => c.kind === 'chest').length, tries = 0; i < want && tries < want * 100; tries++) {
+  // Fair shares: each team's side of the map (whichever fort is nearest) gets the same number of chests.
+  const side = (x, y) => { let b = 0, bd = Infinity; forts.forEach((f, k) => { const d = Math.hypot(f.tx - x, f.ty - y); if (d < bd) { bd = d; b = k; } }); return b; };
+  const share = Math.ceil(want / forts.length), perSide = forts.map(() => 0);
+  for (let i = chests.filter(c => c.kind === 'chest').length, tries = 0; i < want && tries < want * 200; tries++) {
     const x = R.int(4, n - 5), y = R.int(4, n - 5), v = get(x, y);
     if (TILE_FLAGS[v] & F.SOLID || v === T.MARBLE || v === T.FLOOR || !seen[y * n + x]) continue;
     if (dc(x, y) < AGORA + 2 || nearFort(x, y, 2) || !far(x, y, 7)) continue;
+    const sd = side(x, y);
+    if (perSide[sd] >= share) continue;
     const tucked = solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1);
     if (!tucked && R() < 0.6) continue;
-    chests.push({ tx: x, ty: y, kind: 'chest' }); i++;
+    chests.push({ tx: x, ty: y, kind: 'chest' }); i++; perSide[sd]++;
   }
   for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; }
 

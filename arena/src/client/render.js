@@ -448,6 +448,11 @@ function drawPiece(ctx, m, b, t, o, tags) {
   if (isBuilding(b.kind)) {
     const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS;
     ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    if (b.kind === 'mill') {                           // the saw wheel turns
+      const wx = x0 - s.ax + 10 + shake, wy = bot - 10, a = t * 7;
+      for (let k = 0; k < 2; k++) { const aa = a + k * Math.PI / 2; pline(ctx, Math.round(wx - Math.cos(aa) * 4), Math.round(wy - Math.sin(aa) * 4), Math.round(wx + Math.cos(aa) * 4), Math.round(wy + Math.sin(aa) * 4), '#6b6f75'); }
+    }
+    if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
     if (t - b.hitT < 3) tags.push(() => bar(ctx, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
@@ -616,7 +621,8 @@ function drawGhost(ctx, m, g, t) {
     for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
     return;
   }
-  const sz = sizeOf(g.kind), x0 = g.tx * TS, y0 = g.ty * TS, W = sz * TS, by = y0 + W;
+  const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;          // an armory upgrade shows on the armory
+  const x0 = (on ? on.tx : g.tx) * TS, y0 = (on ? on.ty : g.ty) * TS, W = sz * TS, by = y0 + W;
   ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
   ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c';
   for (let i = 0; i < W; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + W - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + W - 1, y0 + i, 1, 1); }

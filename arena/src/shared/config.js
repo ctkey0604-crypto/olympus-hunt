@@ -37,7 +37,7 @@ export const BASE_CONFIG = {
     radius: 5,
     speed: 70,
     sprintMul: 1.6,                // sprinting speed
-    hp: 100,
+    hp: 125,                       // (was 100: fights were over a touch too fast)
     maxArmor: 100,
     stamina: 100,
     staminaRegen: 34,              // per second, once you stop using it for a moment
@@ -65,8 +65,8 @@ export const BASE_CONFIG = {
   coins: {
     kill: 25,                      // to the one who lands the kill
     dropShare: 0.5,                // share of a fallen fighter's coins that spills on the ground
-    chest: [4, 14],                // coins in an ordinary chest (lowest, highest)
-    bigChest: [20, 40],
+    chest: [6, 12],                // coins in an ordinary chest (lowest, highest)
+    bigChest: [25, 35],
   },
 
   chests: { refill: 75, bigRefill: 120 },   // opened chests fill up again after this long

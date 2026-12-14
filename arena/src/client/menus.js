@@ -10,7 +10,7 @@ const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
 const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
-export const Settings = load(KEY, { pt: {}, loadout: 'sword' });
+export const Settings = load(KEY, { pt: {}, pick: 'sword' });
 export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0 });
 export const saveSettings = () => save(KEY, Settings);
 export function recordMatch(me, won) {

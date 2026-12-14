@@ -160,7 +160,7 @@ export function buildTile(m, me, toWorld, size = 1) {
 
 // This tick's buttons for the person playing. toWorld(clientX, clientY) turns a screen point into a map point.
 export function sample(m, me, toWorld) {
-  const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
+  const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: I.pick };
   if (!I.enabled) { I.latch = {}; return b; }
   const k = a => KEYS[a].some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);

@@ -2,11 +2,11 @@
 // the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
-import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
+import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS } from '../shared/data.js';
 import { weaponOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck, countOf } from '../shared/build.js';
-const armed = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
+const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
 import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } from './art.js';
 
 const $ = id => document.getElementById(id);
@@ -31,8 +31,9 @@ export function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-export function initHud(m, me, onPiece, onSpawn) {
+export function initHud(m, me, onPiece, onSpawn, onPick) {
   $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
+  $('weaponPick').onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.w); };
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
@@ -93,12 +94,17 @@ export function updateHud(m, me, o) {
   set('buildBar', 'hidden', !o.building || !me.alive);
   if (o.building) {
     for (const el of $('buildPieces').children) {
-      const k = el.dataset.k, P = PIECES[k], short = !!P && Object.entries(P.cost).some(([r, n]) => me[r] < n), full = !!(P && P.max) && countOf(m, me.team, k) >= P.max;
-      const key = k + (o.piece === k) + short + full;
-      if (cache['bp' + k] !== key) { cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.querySelector('em').classList.toggle('no', short); }
+      const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
+      const cost = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
+      const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
+      const key = k + (o.piece === k) + short + full + (a ? a.level : 0);
+      if (cache['bp' + k] !== key) {
+        cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.querySelector('em').classList.toggle('no', short);
+        if (k === 'armory') { el.querySelector('b').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory'; el.querySelector('em').textContent = Object.entries(cost).map(([r, n]) => `${n} ${r}`).join(' + ') || 'done'; }
+      }
     }
     const P = PIECES[o.piece], g = o.ghost;
-    const why = g ? (g.ok ? (g.upgrade ? 'Upgrade this wall to stone' : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
+    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     set('buildWhy', 'text', why); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok));
   }
@@ -115,7 +121,14 @@ export function updateHud(m, me, o) {
     const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
     const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
     set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
-      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'at your Hearth' : 'Your Hearth is out: at the camp'}${armed(m, me.team) ? ', with a sword from the armory' : ', with your fists'}</small>`);
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'at your Hearth' : 'Your Hearth is out: at the camp'}${armory(m, me.team) ? ', with your pick from the armory' : ', with your fists (build an armory for weapons)'}</small>`);
+    // what the armory gives you when you're back (and when you take one there)
+    const a = armory(m, me.team), wkey = a ? (a.level || 1) + o.pick : '';
+    if (cache.weaponPick !== wkey) {
+      cache.weaponPick = wkey;
+      const r = a ? BUILDINGS.armory.levels[(a.level || 1) - 1].r : 0;
+      $('weaponPick').innerHTML = a ? `<em>Armory level ${a.level || 1}: ${RARITY[r].name.toLowerCase()} weapons</em>` + BUILDINGS.armory.weapons.map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
+    }
     // where to come back: the Hearth or one of your outposts
     const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
     const dir = b => { const a = Math.atan2(b.ty - fo.ty, b.tx - fo.tx), k = Math.round(a / (Math.PI / 4) + 8) % 8; return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][k]; };
@@ -137,6 +150,7 @@ export function updateHud(m, me, o) {
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
     } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
+    else if (t && t.kind === 'armory') { p = t.item ? `${key}Take a ${weaponName(t.item).toLowerCase()} from the armory` : ''; useLabel = 'Take'; }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);

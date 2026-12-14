@@ -8,7 +8,7 @@
 
 import { rnd, rndRange, pickWeighted } from './rng.js';
 import { clamp, lerp, angTo, angDiff } from './util.js';
-import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES } from './data.js';
+import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
 import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove } from './physics.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { findPath } from './path.js';
@@ -36,8 +36,9 @@ function brain(m, f) {
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
+  const pick = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1 });
   return {
-    sk, role, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
+    sk, role, pick, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
     roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', errT: 0, ignore: {}, job: null, breach: null,
@@ -47,7 +48,7 @@ function brain(m, f) {
 function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
-  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
+  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: b.pick };
   if (!f.alive) {
     b.path = null; b.goal = null; b.tgt = 0;
     if (b.spawnFor !== f.deathT) {                     // where to come back: often the outpost nearest the middle, if there is one
@@ -100,16 +101,19 @@ function decide(m, f, b) {
     const range = WEAPONS[weaponOf(f).w].kind === 'bow' ? 240 : 170;
     const eh = enemyHearthNear(m, f, 70), j = b.job;
     const committed = b.mode === 'raid' && j && j.kind === 'raid' && eff > 35 && Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y) < 70;
+    const plan = m._plans && m._plans[f.team], onRaid = b.mode === 'raid' && plan && plan.raid && m.time < plan.until && eff > 45;
     if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);          // at the wall or the Hearth: keep hacking
+    else if (onRaid && !attacked && d > 40) mode = raid(m, f, b);                // on the way with the team: don't stop for every fight
     else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
     else if (eff < 35 && heals && d > 90) mode = 'retreat';
     else if (odds < 0.6 - b.aggro * 0.3 && d > 55 && !attacked && !inFort && !mode) mode = 'retreat';
     else if (!mode && (d < 40 || attacked || (inFort && b.role !== 'fighter') || (odds > need && d < range))) mode = 'fight';
   }
   if (!mode) {
-    if (heals && (f.hp < 55 || (f.hp < f.maxHp - 22 && f.items.herb && b.near > 200))) mode = 'heal';
+    if (heals && (f.hp < f.maxHp * 0.45 || (f.hp < f.maxHp - 28 && f.items.herb && b.near > 200))) mode = 'heal';
     else if (b.role !== 'builder' && hearthSafe(m) && (early = buildJob(m, f, b, true))) mode = early;   // the safe start: everyone builds
     else if (b.role === 'builder') mode = buildJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
+    else if (armoryUp(m, f, b)) mode = 'build';
     else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || patrol(m, f, b);
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
@@ -159,6 +163,10 @@ function errand(m, f, b, reach) {
   };
   const gv = gearValue(f), worst = Math.min(wv(f.weapons[0]), wv(f.weapons[1]));
   for (const c of m.chests) if (!c.opened) consider(c.x, c.y, (c.kind === 'big' ? 1.8 : 1) * (gv < 1.2 ? 1.3 : 0.8), 'chest', c.id);
+  if (!f.weapons[0] || !f.weapons[1]) {                // the team's armory hands out weapons: worth a walk when a hand is empty
+    const a = Object.values(m.builds).find(p => p.team === f.team && p.kind === 'armory');
+    if (a) { const TS = TSZ(m); consider((a.tx + 1) * TS, (a.ty + 2) * TS + 6, f.weapons[0] || f.weapons[1] ? 1.5 : 4, 'armory', a.id); }
+  }
   for (const l of m.loot) {
     const it = l.item;
     let v = 0;
@@ -192,6 +200,12 @@ function teamPlan(m, team) {
       const fo = m.map.forts[target], home = m.map.forts[team], a = Math.atan2(home.y - fo.y, home.x - fo.x), d = (m.cfg.map.buildRadius + 3) * TSZ(m);
       p.stage = nearestOpen(m.map, fo.x + Math.cos(a) * d, fo.y + Math.sin(a) * d, team);
       p.go = false; p.stageT = m.time; p.breach = null; p.open = false; p.pathT = 0;
+      // ...or, often, go for one of their buildings out in the open (a mill, a quarry, an outpost): quicker points
+      const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost'));
+      if (soft.length && rnd(m) < 0.6) {
+        soft.sort((x, y) => Math.hypot(x.tx - home.tx, x.ty - home.ty) - Math.hypot(y.tx - home.tx, y.ty - home.ty));
+        p.bld = { tx: soft[0].tx, ty: soft[0].ty, id: soft[0].id };
+      }
     }
   }
   return p;
@@ -207,7 +221,7 @@ function raidWay(m, p) {
   let best = null, bd = Infinity;
   for (const pc of Object.values(m.builds)) {
     if (pc.team !== p.target || pc.kind === 'hearth' || Math.hypot(pc.tx - fo.tx, pc.ty - fo.ty) > 7) continue;
-    const wood = pc.kind === 'wall' || pc.kind === 'door', dd = Math.hypot((pc.tx + 0.5) * TS - p.stage.x, (pc.ty + 0.5) * TS - p.stage.y) * (wood ? 1 : 3) - (pc.kind === 'door' ? 24 : 0);
+    const wood = pc.kind === 'wall' || pc.kind === 'door', dd = Math.hypot((pc.tx + 0.5) * TS - p.stage.x, (pc.ty + 0.5) * TS - p.stage.y) * (wood ? 1 : 3) - (pc.kind === 'door' ? 90 : 0);   // the door is the weak spot
     if (dd < bd) { bd = dd; best = pc; }
   }
   p.breach = best ? { tx: best.tx, ty: best.ty } : null;
@@ -238,6 +252,14 @@ function raid(m, f, b) {
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];
+    if (p && p.raid && p.bld && p.target === lead.id && m.time < p.until) {   // a raid on a building out in the open
+      const tgt = pieceAt(m, p.bld.tx, p.bld.ty);
+      if (!tgt || tgt.id !== p.bld.id) { p.until = m.time; return null; }       // it's down: the raid's done
+      b.job = { kind: 'raid', tx: tgt.tx, ty: tgt.ty, melee: true };
+      const TS2 = TSZ(m), x = (tgt.tx + 1) * TS2, y = (tgt.ty + 1) * TS2, a = Math.atan2(f.y - y, f.x - x);
+      b.goal = nearestOpen(m.map, x + Math.cos(a) * 24, y + Math.sin(a) * 24, f.team); b.gkind = 'raid';
+      return 'raid';
+    }
     if (p && p.raid && p.target === lead.id && m.time < p.until) {   // a team raid: muster, then in together
       p.team = f.team;
       if (!p.go) {
@@ -330,6 +352,8 @@ function teamBuildPlan(m, team) {
       for (const [x, y] of footprint(kind, at.tx, at.ty)) taken.add(x + ',' + y);
     }
   }
+  const arm = Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
+  if (arm && (arm.level || 1) < BUILDINGS.armory.levels.length) p.jobs.push({ kind: 'armory', tx: arm.tx, ty: arm.ty, order: 3, upgrade: true });
   if (p.sealed) {                                    // the ring is closed: stone it up, nearest the Hearth first
     const fo = m.map.forts[team];
     const walls = Object.values(m.builds).filter(b => b.team === team && b.kind === 'wall' && Math.max(Math.abs(b.tx - fo.tx), Math.abs(b.ty - fo.ty)) <= SEAL_R);
@@ -475,12 +499,16 @@ function buildJob(m, f, b, wallsOnly = false) {
   let want = null, wd = Infinity;
   for (const j of p.jobs) {
     if (wallsOnly && j.order > 0) continue;
+    if (j.upgrade) {                                  // an armory upgrade: only for whoever has the stone and coins on them
+      const arm = pieceAt(m, j.tx, j.ty), lv = arm ? arm.level || 1 : 9, L = BUILDINGS.armory.levels[lv];
+      if (!L || Object.entries(L.cost).some(([res, n]) => (f[res] || 0) < n)) continue;
+    }
     if (claimed.has(j.tx + ',' + j.ty) || b.ignore['t' + j.tx + ',' + j.ty] > m.time) continue;
     const d = j.order * 600 + Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y);
     if (d < wd) { wd = d; want = j; }
   }
   if (want) {
-    const short = Object.entries(PIECES[want.kind] ? PIECES[want.kind].cost : {}).find(([res, n]) => f[res] < n);
+    const short = want.upgrade ? null : Object.entries(PIECES[want.kind] ? PIECES[want.kind].cost : {}).find(([res, n]) => f[res] < n);
     if (!short) { b.job = { kind: 'build', piece: want.kind, tx: want.tx, ty: want.ty }; b.goal = standBy(m, f, want.tx, want.ty, sizeOf(want.kind)); b.gkind = 'build'; return 'build'; }
     return gatherJob(m, f, b, short[0]);
   }
@@ -488,6 +516,17 @@ function buildJob(m, f, b, wallsOnly = false) {
   if (f.wood < 120) return gatherJob(m, f, b, 'wood');
   if (f.stone < 100) return gatherJob(m, f, b, 'stone');
   return null;
+}
+// Anyone passing their armory with the stone and coins for its next level puts them in.
+function armoryUp(m, f, b) {
+  const a = Object.values(m.builds).find(p => p.team === f.team && p.kind === 'armory');
+  if (!a) return false;
+  const L = BUILDINGS.armory.levels[a.level || 1];
+  if (!L || Object.entries(L.cost).some(([res, n]) => (f[res] || 0) < n)) return false;
+  const TS = TSZ(m);
+  if (Math.hypot((a.tx + 1) * TS - f.x, (a.ty + 1) * TS - f.y) > 320) return false;
+  b.job = { kind: 'build', piece: 'armory', tx: a.tx, ty: a.ty }; b.goal = standBy(m, f, a.tx, a.ty, 2); b.gkind = 'build';
+  return true;
 }
 // A spot to stand while building at (tx, ty): beside it, on the Hearth's side.
 function standBy(m, f, tx, ty, s = 1) {
@@ -588,7 +627,8 @@ function finishAim(m, f, b, I, aimAt, dt) {
 function doJob(m, f, b, I, arrived) {
   const j = b.job, TS = TSZ(m);
   if (!j) return null;
-  const cx = (j.tx + 0.5) * TS, cy = (j.ty + 0.5) * TS, d = Math.hypot(cx - f.x, cy - f.y);
+  const big = j.kind === 'raid' && pieceAt(m, j.tx, j.ty) && sizeOf(pieceAt(m, j.tx, j.ty).kind) > 1;   // a building: aim at its middle
+  const cx = (j.tx + (big ? 1 : 0.5)) * TS, cy = (j.ty + (big ? 1 : 0.5)) * TS, d = Math.hypot(cx - f.x, cy - f.y) - (big ? 12 : 0);
   if (j.kind === 'build') {
     if (d > m.cfg.fighter.buildReach - 8 && !arrived) return null;
     I.mx = I.my = 0;
@@ -622,6 +662,13 @@ function doJob(m, f, b, I, arrived) {
 // Opening a chest or crate, or swapping a weapon in, once there.
 function doErrand(m, f, b, I) {
   const R = m.cfg.fighter.useRange;
+  if (b.gkind === 'armory') {
+    const a = Object.values(m.builds).find(p => p.id === b.gid);
+    if (!a || (f.weapons[0] && f.weapons[1])) { b.goal = null; b.thinkT = 0; return; }
+    const t = useTarget(m, f);
+    if (t && t.kind === 'armory') { I.use = !f.prev.use; I.mx = I.my = 0; }
+    return;
+  }
   if (b.gkind === 'chest') {
     const c = m.chests.find(c2 => c2.id === b.gid);
     if (!c || c.opened) { b.goal = null; b.thinkT = 0; return; }

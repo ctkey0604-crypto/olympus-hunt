@@ -5,7 +5,7 @@
 import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
-import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
+import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS } from '../shared/data.js';
 import { buildCheck, sizeOf } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
@@ -52,8 +52,9 @@ function startMatch() {
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
-  Input.spawn = 0;
-  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); });
+  Input.spawn = 0; Input.pick = Settings.pick || 'sword';
+  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); },
+    w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -81,7 +82,7 @@ function frame(ts) {
         n++;
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
-        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0 };   // (tests can hand you to a bot)
+        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };   // (tests can hand you to a bot)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
@@ -97,7 +98,7 @@ function frame(ts) {
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
       const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(Input.build.piece)), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
-      G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, team: G.me.team };
+      G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
@@ -105,7 +106,7 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
@@ -329,8 +330,17 @@ function onEvent(e) {
       if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
       break;
     }
+    case 'armoryUp': {
+      burst(e.x, e.y - 10, 18, ['#ebc152', '#fff0b0', '#d5dbe5'], 70, 10); sfx('hearthUp', e.x, e.y, 0.8);
+      if (!quiet() && me && e.team === me.team) toast(`Armory level ${e.level}: ${RARITY[BUILDINGS.armory.levels[e.level - 1].r].name.toLowerCase()} weapons for everyone`, 'gold');
+      break;
+    }
     case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
-    case 'income': if (me && e.team === me.team && me.alive) bump(e.res === 'wood' ? 'hWood' : 'hStone'); break;
+    case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
+      if (where(e.x, e.y)[0] > 0.05) burst(e.x, e.y - 6, 8, e.res === 'wood' ? ['#d8b98a', '#c09a63', '#8a5a34'] : ['#cfc9bc', '#a39d91'], 40, 8);
+      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x + (e.res === 'wood' ? -6 : 6), me.y - 2, `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      break;
+    }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': { if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 6, 3, e.kind === 'wall' || e.kind === 'door' ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 40, 6); if (e.cause === 'melee') sfx(e.kind === 'wall' || e.kind === 'door' ? 'chop' : 'pick', e.x, e.y, 0.5); break; }
     case 'pieceBreak': {

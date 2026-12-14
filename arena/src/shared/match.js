@@ -58,11 +58,17 @@ function makeFighter(m, o) {
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
-// What you come back with: nothing but fists (weapons and heals are found, and dropped when you fall), unless your
-// team has an armory standing: then a plain sword.
+// The weapon your team's armory gives you (the kind you picked, at the armory's level), or null with no armory.
+export function armoryWeapon(m, f) {
+  const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
+  if (!a) return null;
+  const A = BUILDINGS.armory;
+  return { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r: A.levels[(a.level || 1) - 1].r };
+}
+// What you come back with: your armory's weapon if your team has one standing, else nothing but fists.
 function arm(m, f) {
-  const armory = Object.values(m.builds).some(b => b.team === f.team && b.kind === 'armory');
-  f.weapons = [armory ? { w: BUILDINGS.armory.weapon, r: 0 } : null, null]; f.slot = 0;
+  const w = armoryWeapon(m, f);
+  f.weapons = [w, null]; f.slot = 0;
   f.items = { herb: 0, elixir: 0, fire: 0 };
 }
 
@@ -83,6 +89,7 @@ export function stepMatch(m, inputs) {
 
   for (const f of m.fighters) {
     const I = inputs[f.id] || NO_INPUT;
+    if (typeof I.pick === 'string' && BUILDINGS.armory.weapons.includes(I.pick)) f.pick = I.pick;   // the armory weapon you want
     if (!f.alive) {
       if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
@@ -231,6 +238,12 @@ export function useTarget(m, f) {
     const dd = Math.hypot(f.x - d.x, f.y - d.y);
     if (dd < R + 4 && dd < bd + 4) { best = { kind: 'drop', o: d, busy: d.by && d.by !== f.id }; bd = dd; }
   }
+  for (const b of Object.values(m.builds)) {          // your armory: take a weapon
+    if (b.kind !== 'armory' || b.team !== f.team) continue;
+    const TS = m.map.tile, nx = Math.max(b.tx * TS, Math.min(f.x, (b.tx + 2) * TS)), ny = Math.max(b.ty * TS, Math.min(f.y, (b.ty + 2) * TS));
+    const d = Math.hypot(f.x - nx, f.y - ny);
+    if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
+  }
   return best;
 }
 
@@ -253,6 +266,12 @@ function interact(m, f, I, dt) {
     m.loot.splice(m.loot.indexOf(l), 1);
     if (old) spawnLoot(m, f.x, f.y, [{ k: 'weapon', w: old.w, r: old.r }], f.id, 1.2);
     emit(m, 'pickup', { id: f.id, item: l.item });
+  } else if (tgt.kind === 'armory') {                 // into an empty hand if there is one, else in place of what you hold
+    if (m.time < (f.armoryT || 0)) return;
+    f.armoryT = m.time + BUILDINGS.armory.takeEvery;
+    const slot = !f.weapons[f.slot] ? f.slot : !f.weapons[f.slot ^ 1] ? f.slot ^ 1 : f.slot;
+    f.weapons[slot] = { ...tgt.item }; f.slot = slot;
+    emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
   } else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {
