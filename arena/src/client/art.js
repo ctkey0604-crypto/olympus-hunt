@@ -76,10 +76,12 @@ for (const [k, p] of Object.entries(CHEST_PALS)) {
   CHESTS[k] = { shut: makeSprite(CHEST, pal), open: makeSprite(CHEST_OPEN, pal) };
 }
 // The supply crate: planks, iron bands, a gold coin on the front (it was bought with coins).
-const CRATE = ['.wwwwwwwwwwww.', 'wbbbbbbbbbbbbw', 'wbbbbbyybbbbbw', 'wBBBByYYyBBBBw', 'wbbbbyYyybbbbw', 'wbbbbbyybbbbbw', 'wBBBBBBBBBBBBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'];
+// Bigger than a chest and braced with an X, so the two are never mixed up.
+const CRATE = ['.wwwwwwwwwwwwww.', 'wBBBBBBBBBBBBBBw', 'wBBbbbbbbbbbbBBw', 'wBbBBbbbbbbBBbBw', 'wBbbbBByyBBbbbBw', 'wBbbbbyYYybbbbBw', 'wBbbbbyYyybbbbBw',
+  'wBbbbBByyBBbbbBw', 'wBbBBbbbbbbBBbBw', 'wBBbbbbbbbbbbBBw', 'wBBBBBBBBBBBBBBw', '.wwwwwwwwwwwwww.'];
 const CRATE_PAL = { w: '#7d8087', b: '#a87a48', B: '#6b4528', y: '#ebc152', Y: '#fff0b0' };
 export const CRATE_SPR = makeSprite(CRATE, Object.assign({}, PAL, CRATE_PAL));
-export const CRATE_OPEN = makeSprite(['.wwwwwwwwwwww.', 'wkkkkkkkkkkkkw', 'wkkkkkkkkkkkkw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', 'wbbbbbbbbbbbbw', 'wBBBBBBBBBBBBw', '.wwwwwwwwwwww.'],
+export const CRATE_OPEN = makeSprite(['.wwwwwwwwwwwwww.', 'wkkkkkkkkkkkkkkw', 'wkkkkkkkkkkkkkkw', 'wBBBBBBBBBBBBBBw', 'wBbBBbbbbbbBBbBw', 'wBbbbBBbbBBbbbBw', 'wBbBBbbbbbbBBbBw', 'wBBBBBBBBBBBBBBw', '.wwwwwwwwwwwwww.'],
   Object.assign({}, PAL, CRATE_PAL));
 
 const ICONS = {
@@ -154,6 +156,35 @@ export function rockSprite(v) {
       ellipse(x, sx, sy - 6, 11, 9, INK); ellipse(x, sx, sy - 6, 10, 8, v % 3 === 1 ? '#6d5d4b' : '#77716a'); ellipse(x, sx - 2, sy - 8, 7, 5, v % 3 === 1 ? '#857360' : '#a39d91');
       ellipse(x, sx - 4, sy - 11, 3, 1, v % 3 === 1 ? '#a08c74' : '#cfc9bc');
       pline(x, sx + 3, sy - 11, sx + 6, sy - 4, '#4e4235'); pline(x, sx - 6, sy - 3, sx - 1, sy - 2, '#4e4235');
+    }
+  });
+}
+// A tree lying where it fell: a long log from the stump, its crown squashed flat on the ground at the far end.
+// dir 1 lies to the right of the stump, -1 to the left. The anchor (ax, ay) is the stump end of the log.
+export function fallenSprite(v, dir) {
+  return cached('fallen' + v + '_' + dir, 64, 30, dir > 0 ? 4 : 59, 22, (x, sx, sy) => {
+    const kind = v % 3, olive = kind === 1, pine = kind === 2, R = seeded(v * 977 + 13);
+    const X = (d) => sx + d * dir, len = pine ? 20 : 17, cx = X(len + 10), cy = sy - 4;
+    // shadow along the ground
+    ellipse(x, X(len / 2 + 6), sy + 1, len / 2 + 14 | 0, 3, 'rgba(0,0,0,.28)');
+    // the log
+    const lo = Math.min(X(0), X(len)), hi = Math.max(X(0), X(len));
+    x.fillStyle = INK; x.fillRect(lo, cy - 3, hi - lo + 1, 6);
+    x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(lo, cy - 2, hi - lo + 1, 4);
+    x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(lo, cy + 1, hi - lo + 1, 1);
+    x.fillStyle = olive ? '#8f7f68' : '#8a5a34'; x.fillRect(lo, cy - 2, hi - lo + 1, 1);
+    for (let i = 3; i < len; i += 5) { x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(X(i), cy - 1, 1, 1); }
+    // the cut end, showing its rings
+    x.fillStyle = INK; x.fillRect(X(0) - (dir > 0 ? 1 : 0), cy - 3, 2, 6);
+    x.fillStyle = '#d8b98a'; x.fillRect(X(0) + (dir > 0 ? 0 : 0), cy - 2, 1, 4); x.fillStyle = '#b58a5a'; x.fillRect(X(0), cy - 1, 1, 2);
+    // the crown, flattened
+    if (pine) {
+      for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 6 - i, 5 - i, INK); }
+      for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 5 - i, 4 - i, i === 0 ? '#22391c' : '#2b4724'); x.fillStyle = '#3c6a30'; x.fillRect(px - 1, cy - 3 + i, 3, 1); }
+    } else {
+      const c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
+      ellipse(x, cx, cy, 13, 8, INK); ellipse(x, cx, cy, 12, 7, c[0]); ellipse(x, cx - dir, cy - 2, 9, 5, c[1]); ellipse(x, cx - 2 * dir, cy - 3, 5, 2, c[2]);
+      for (let i = 0; i < 12; i++) { x.fillStyle = R() < 0.5 ? c[3] : olive ? '#3e4a2c' : '#2c441a'; x.fillRect(Math.round(cx - 9 + R() * 18), Math.round(cy - 5 + R() * 10), 1, 1); }
     }
   });
 }

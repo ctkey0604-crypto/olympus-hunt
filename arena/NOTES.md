@@ -5,10 +5,10 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (320 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (326 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
-- **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); kills-only scoring (first to
-  100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
+- **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
+  25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
   sprint, roll and stamina; coins; building (wooden wall, stone wall, door, arrow slit) with wood and stone gathered
   from trees and rocks; Greek fire; shipments; chests that refill; the respawn weapon picker; whole-body animations in
   three directions; bots with jobs (builder, guard, fighters) that raid together; seats that real players can take
@@ -23,7 +23,13 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Shipments (latest):** no more light beam. The crate is flung in by catapult from your fort's side of the map:
+- **Hearths are worth points (latest):** putting out an enemy Hearth gives your team 25 points. The Playtest tab can
+  make it 50, or make it win the match outright. Team scores are points now; kills are still counted on their own.
+- **Polish pass (latest):** a felled tree lands as a log with its crown flat on the ground; a broken rock bursts into
+  chunks; standing behind a tree fades only its leaves; enemy names only over the one you're targeting; damage
+  numbers sit above the bars; the comeback panel has a backing; the Agora's ring is a muted inlay; the supply crate is
+  bigger, iron-framed and X-braced, so it never looks like a chest.
+- **Shipments:** no more light beam. The crate is flung in by catapult from your fort's side of the map:
   a shadow and a dashed ring mark the spot for 6 s, it tumbles in and lands a few steps from you, and it still
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
@@ -37,7 +43,7 @@ and the project layout. This file is how to work on it and where things stand.
 ## Playing it
 
 - Open `public/index.html` (double-click works). The **Playtest** tab sets teams (2/3/4), per team (4/6/8), kills to
-  win (50/100/150), time limit, bot skill, run speed, damage and stamina. Saved in that browser.
+  win (50/100/150), what a Hearth is worth (25/50/the win), time limit, bot skill, run speed, damage and stamina. Saved in that browser.
 - Laptop: WASD move, Shift sprint, Space/right click roll, mouse aim and click to attack, E use, Q swap, H heal,
   G Greek fire, T shipment, B build (1-4 pick a piece; click, or drag for a straight line; right click or B to stop),
   Esc pause.

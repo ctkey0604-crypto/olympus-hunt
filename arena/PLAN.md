@@ -8,7 +8,8 @@ has a real one (ideas so far: Hearthfall, Emberhold, Obolrun).
 ## The game, in one breath
 
 Quick team matches you can drop into and out of. Three teams (2-4 is a setting) of six, each with a fort on its
-own side of the map. **Kills are the only score**: the first team to 100 wins, or the team ahead after 30 minutes.
+own side of the map. **Points win**: 1 for a kill, 25 for putting out an enemy Hearth; the first team to 100 wins, or the team ahead after
+30 minutes.
 Fallen fighters come back at their team's **Hearth** a few seconds later; destroy a team's Hearth and they come back
 at a far camp, slower, until it relights. Chop trees and break rocks for wood and stone, **build** walls, doors and
 arrow slits round your fort; burn the enemy's down with **Greek fire**. Coins from kills and chests buy **shipments**:

@@ -9,7 +9,7 @@ import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
 import { buildCheck } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
-import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, FLY } from './render.js';
+import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc } from './hud.js';
@@ -172,7 +172,7 @@ function burst(x, y, n, cols, speed = 60, z = 6, size = 1) {
     P.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 30 + Math.random() * 60, g: 220, life: 0.35 + Math.random() * 0.35, max: 0.7, col: cols[(Math.random() * cols.length) | 0], s: size + (Math.random() < 0.3 ? 1 : 0) });
   }
 }
-function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, text: String(text), col, t: 0, max: 0.8 }); }
+function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
@@ -192,7 +192,7 @@ function updateFx(dt) {
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
   for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
-  fx.crumbles = fx.crumbles.filter(c => (c.a += dt) < CRUMBLE);
+  fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
   fx.falls = fx.falls.filter(fl => {
     fl.a += dt;
@@ -288,8 +288,8 @@ function onEvent(e) {
       break;
     }
     case 'rockBreak': {
-      fx.crumbles.push({ tx: e.tx, ty: e.ty, a: 0 });
-      burst(e.x, e.y - 6, 18, ['#a39d91', '#77716a', '#cfc9bc', '#5a554f'], 80, 8, 2);
+      fx.crumbles.push(crumbleFx(G.m.map, e.tx, e.ty));
+      burst(e.x, e.y - 6, 8, ['#a39d91', '#cfc9bc'], 60, 8);
       burst(e.x, e.y - 2, 8, ['#c8bfae', '#d8d0c0'], 30, 2);
       sfx('crumble', e.x, e.y, 1.1);
       const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);

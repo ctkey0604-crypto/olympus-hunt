@@ -25,7 +25,7 @@ GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.T
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
 GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('forest'); GROUND_OF[T.PEBBLES] = gi('grass');   // the ground stays as it was
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
-const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#cf6a2f'), C_RING_D = rgb('#86391a'), C_INK = rgb('#1a1210');
+const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#b77a55'), C_RING_D = rgb('#8a5a40'), C_RING_IN = rgb('#b9ab90'), C_INK = rgb('#1a1210');
 
 export const MINI_COLORS = [];
 Object.assign(MINI_COLORS, {
@@ -62,7 +62,7 @@ export function makeTerrain(map) {
         const d = Math.hypot(px - map.cx, py - map.cy);
         if (Math.abs(d - ringR) < 1.7) col = C_RING;
         else if (Math.abs(d - ringR) < 2.7) col = C_RING_D;
-        else if (Math.abs(d - (ringR - 20)) < 0.9 && (Math.floor(Math.atan2(py - map.cy, px - map.cx) * 24) & 1)) col = C_RING_D;
+        else if (Math.abs(d - (ringR - 20)) < 0.9 && (Math.floor(Math.atan2(py - map.cy, px - map.cx) * 24) & 1)) col = C_RING_IN;
       } else if (g === PLANKS) {                              // boards laid across the fort, joints staggered
         const row = Math.floor(py / 5), seamX = (px + row * 11) % 23 === 0;
         col = py % 5 === 0 || seamX ? cols[3] : h < 24 ? cols[2] : h < 60 ? cols[1] : cols[0];

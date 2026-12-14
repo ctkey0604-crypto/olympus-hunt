@@ -124,9 +124,10 @@ body.building #hBottom #pack{display:none}
 body.building #prompt{display:none}
 
 /* coming back: a countdown and the weapon you'll come back with */
-#respawn{position:absolute;left:50%;top:30%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none}
+#respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
+  background:rgba(16,11,8,.78);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 16px 14px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
 #respawnText{font-family:var(--display);font-size:clamp(28px,calc(var(--u)*7),56px);line-height:1;text-shadow:0 2px 0 #000}
-#respawnText small{display:block;font-family:var(--ui);font-size:14px;color:var(--bone-dim);margin-top:4px}
+#respawnText small{display:block;font-family:var(--ui);font-size:14px;color:var(--bone);margin-top:6px;text-align:center}
 #loadouts{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
 #loadouts button{display:grid;justify-items:center;gap:2px;width:60px;padding:5px 2px 4px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:11px}
 #loadouts button img{width:24px;height:24px;image-rendering:pixelated}
