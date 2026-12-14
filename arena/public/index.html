@@ -141,15 +141,19 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 body.building #hBottom #pack{display:none}
 body.building #prompt{display:none}
 
-/* coming back: a countdown and the weapon you'll come back with */
+/* coming back: who got you, what you dropped, a countdown */
 #respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
   background:rgba(16,11,8,.78);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 16px 14px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
-#respawnText{font-family:var(--display);font-size:clamp(28px,calc(var(--u)*7),56px);line-height:1;text-shadow:0 2px 0 #000}
+#respawnText{display:grid;gap:5px;justify-items:center;text-align:center;font-size:14px;line-height:1.3}
+#respawnText em{font-style:normal}
+#respawnText .how{font-size:16px;color:var(--bone)}
+#respawnText .how .ic{width:16px;height:16px;vertical-align:-3px;image-rendering:pixelated}
+#respawnText .them{color:var(--bone-dim);font-size:13px}
+#respawnText .lost{color:#ff9a84;font-size:13px}
+#respawnText .back{font-family:var(--display);font-size:clamp(26px,calc(var(--u)*6),48px);line-height:1;margin-top:6px;text-shadow:0 2px 0 #000}
+#game{transition:filter .5s}
+#game.down{filter:grayscale(.8) brightness(.8)}
 #respawnText small{display:block;font-family:var(--ui);font-size:14px;color:var(--bone);margin-top:6px;text-align:center}
-#loadouts{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
-#loadouts button{display:grid;justify-items:center;gap:2px;width:60px;padding:5px 2px 4px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:11px}
-#loadouts button img{width:24px;height:24px;image-rendering:pixelated}
-#loadouts button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
 
 /* ---------------- touch controls ---------------- */
 #touch{position:fixed;inset:0;pointer-events:none}
@@ -256,6 +260,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
   .bp{width:56px}.bp img{height:24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#target.safe{color:var(--gold,#ebc152)}
 
 </style>
 </head>
@@ -301,7 +306,6 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
   </div>
   <div id="respawn" hidden>
     <div id="respawnText"></div>
-    <div id="loadouts"></div>
   </div>
   <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
 </div>
@@ -432,6 +436,7 @@ const BASE_CONFIG = {
     fallbackRespawn: 12,           // ...or at the camp behind their fort while the Hearth is out
     spawnShield: 2,                // can't be hurt for this long after coming back (attacking ends it)
     hearthRelight: 90,             // a destroyed Hearth lights itself again after this long
+    safeTime: 120,                 // nobody can hurt a Hearth for this long at the start: time to build your fort
   },
 
   map: {
@@ -487,7 +492,7 @@ const BASE_CONFIG = {
 
   gather: {
     wood: 8, stone: 6,             // per hit on a tree or rock
-    axe: 2, fists: 0.6,            // an axe gathers twice as fast; bare hands a bit slower
+    axe: 2, fists: 1,              // an axe gathers twice as fast (everyone starts with fists, so they gather like a weapon)
     max: 300,                      // most of each you can carry
     tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles (about 4 axe hits, 8 sword hits)
     regrow: 150, reform: 180,      // seconds until a stump is a tree again, and pebbles a rock
@@ -618,7 +623,6 @@ const WEAPONS = {
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
 };
 const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
-const LOADOUT = ['sword', 'spear', 'axe', 'bow', 'dagger'];   // what you can choose to come back with
 // How much a bot values each weapon (before rarity). Fists are almost nothing.
 const WEAPON_VALUE = { fists: 0.35, dagger: 0.85, sword: 1, spear: 1, axe: 1.05, bow: 1 };
 
@@ -683,7 +687,7 @@ const LOOKS = {
   you: ['#cf6a2f', '#86391a'],
 };
 
-return { WEAPONS, WEAPON_IDS, LOADOUT, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, LOOKS };
+return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, LOOKS };
 })();
 
 // ---- shared/map.js ----
@@ -837,7 +841,8 @@ function generateMap(seed, cfg) {
     }
   }
 
-  // 8. The forts: an open meadow all round (room to build), grass inside, walls placed as pieces at the start.
+  // 8. The forts: an open meadow all round (room to build), grass inside. f.pieces is the fort's plan: only its corner
+  //    posts stand at the start; the team builds the rest (bots follow the plan, people see it as an outline).
   for (const f of forts) {
     for (let y = f.ty - CLEAR - 1; y <= f.ty + CLEAR + 1; y++) for (let x = f.tx - CLEAR - 1; x <= f.tx + CLEAR + 1; x++) {
       const d = Math.hypot(x - f.tx, y - f.ty);
@@ -857,7 +862,17 @@ function generateMap(seed, cfg) {
       if ((ox === gate[0] && oy === gate[1]) || (ox === back[0] && oy === back[1])) kind = 'door';
       else if (gate[0] && ox === gate[0] && Math.abs(oy) === 2) kind = 'slit';
       else if (gate[1] && oy === gate[1] && Math.abs(ox) === 2) kind = 'slit';
-      f.pieces.push({ tx: f.tx + ox, ty: f.ty + oy, kind });
+      f.pieces.push({ tx: f.tx + ox, ty: f.ty + oy, kind, post: Math.abs(ox) === 4 && Math.abs(oy) === 4 });   // posts: the corners, there at the start
+    }
+    // A few trees and rocks just outside the walls, so the first wood and stone isn't a long walk away.
+    for (let k = 0, placed = 0; k < 60 && placed < 10; k++) {
+      const a = R() * Math.PI * 2, d = 7 + R() * 4, x = Math.round(f.tx + Math.cos(a) * d), y = Math.round(f.ty + Math.sin(a) * d);
+      if (get(x, y) !== T.GRASS && get(x, y) !== T.MEADOW) continue;
+      if (Math.abs(x - f.tx) <= 5 && Math.abs(y - f.ty) <= 5) continue;
+      let crowded = false;
+      for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (get(xx, yy) === T.TREE || get(xx, yy) === T.ROCK || get(xx, yy) === T.DIRT) crowded = true;
+      if (crowded) continue;
+      set(x, y, placed < 7 ? T.TREE : T.ROCK); placed++;
     }
     f.gate = { tx: f.tx + gate[0], ty: f.ty + gate[1] };
     f.spawns = [];
@@ -1124,8 +1139,12 @@ function pieceDamage(m, b, cause, w, amount) {
   if (cause === 'fire') return amount * (mat === 'wood' ? B.fire.wood : mat === 'stone' ? B.fire.stone : B.fire.hearth);
   return amount;
 }
+// The first minutes of a match: nobody can hurt a Hearth yet (cfg.match.safeTime), so teams can build.
+const hearthSafe = m => m.phase !== 'live' || m.time - m.liveT < m.cfg.match.safeTime;
+
 function damagePiece(m, b, amount, src, cause) {
   if (!b || m.phase === 'over' || amount <= 0) return;
+  if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: (b.tx + 0.5) * m.map.tile, y: (b.ty + 0.5) * m.map.tile, team: b.team, by: src ? src.id : 0 }); return; }
   b.hp -= amount; b.hitT = m.time;
   const TS = m.map.tile, x = (b.tx + 0.5) * TS, y = (b.ty + 0.5) * TS;
   emit(m, 'pieceHit', { x, y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });
@@ -1198,7 +1217,7 @@ function startFire(m, x, y, team, owner) {
   emit(m, 'fire', { x, y, team });
 }
 
-return { tileOf, pieceAt, teamPieces, addPiece, removePiece, pieceDamage, damagePiece, buildCheck, tryBuild, startFire };
+return { tileOf, pieceAt, teamPieces, addPiece, removePiece, pieceDamage, hearthSafe, damagePiece, buildCheck, tryBuild, startFire };
 })();
 
 // ---- shared/nature.js ----
@@ -1400,8 +1419,10 @@ function meleeHits(m, f, a, D) {
   for (const g of m.fighters) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
+    const ang = angTo(f.x, f.y, g.x, g.y), inArc = Math.abs(angDiff(a.aim, ang)) <= D.arc / 2 + 0.3;
+    // Rolled clear of a swing that would have caught you: that's a dodge too (once per swing).
+    if (g.rollT > 0 && inArc && d > D.reach + g.r && d < D.reach + g.r + 22 && !(a.dodged || (a.dodged = [])).includes(g.id)) { a.dodged.push(g.id); emit(m, 'dodge', { id: g.id, clear: true }); }
     if (d > D.reach + g.r) continue;
-    const ang = angTo(f.x, f.y, g.x, g.y);
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
@@ -1547,9 +1568,9 @@ function kill(m, g, src, cause, w) {
   let killer = src && src.team !== g.team ? src : null;
   if (!killer && g.lastHitBy && m.time - g.lastHitT < 6) { const k = m.fighters.find(o => o.id === g.lastHitBy); if (k && k.team !== g.team) killer = k; }
   g.killedBy = killer ? killer.id : 0; g.killedWith = w || cause;
-  // What they carried falls to the ground: weapons they found, heals, fire, half their coins.
+  // What they carried falls to the ground: every weapon (you come back with nothing), heals, fire, some coins.
   const items = [];
-  for (const wp of g.weapons) if (wp && (wp.r > 0 || wp.w !== g.loadout)) items.push({ k: 'weapon', w: wp.w, r: wp.r });
+  for (const wp of g.weapons) if (wp) items.push({ k: 'weapon', w: wp.w, r: wp.r });
   if (g.items.herb) items.push({ k: 'herb', n: g.items.herb });
   if (g.items.elixir) items.push({ k: 'elixir', n: g.items.elixir });
   if (g.items.fire) items.push({ k: 'fire', n: g.items.fire });
@@ -1566,7 +1587,7 @@ function kill(m, g, src, cause, w) {
   }
   const tm = m.teams[g.team];
   g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
-  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1 });
+  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost: items.map(i => ({ ...i })) });
 }
 
 return { weaponOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, updateProjectiles, updateFires, hurt, emit };
@@ -1626,11 +1647,11 @@ const { rnd, pick, hash } = __shared_rng_js;
 const { generateMap } = __shared_map_js;
 const { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } = __shared_physics_js;
 const { F } = __shared_map_js;
-const { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, LOADOUT } = __shared_data_js;
+const { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } = __shared_combat_js;
-const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild } = __shared_build_js;
+const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
 // ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
@@ -1665,7 +1686,7 @@ function createMatch({ seed, cfg, people = [] }) {
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
     m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths
-    for (const p of fort.pieces) addPiece(m, p.tx, p.ty, p.kind, fort.team);
+    for (const p of fort.pieces) if (p.post) addPiece(m, p.tx, p.ty, p.kind, fort.team);   // just the corner posts: build the rest
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
       const sp = fort.spawns[s % fort.spawns.length];
@@ -1675,7 +1696,7 @@ function createMatch({ seed, cfg, people = [] }) {
       m.fighters.push(f);
     }
   }
-  for (const p of people) { const f = joinSeat(m, p.name); if (f && p.loadout) f.loadout = p.loadout; }
+  for (const p of people) joinSeat(m, p.name);
   for (const f of m.fighters) arm(m, f);
   for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false, refillT: 0 });
   return m;
@@ -1689,15 +1710,14 @@ function makeFighter(m, o) {
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
-    loadout: pick(m, LOADOUT),
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
-// What you come back with: a common weapon of your choice and a bundle of herbs.
+// What you come back with: nothing. Fists; weapons and heals are found (and dropped when you fall).
 function arm(m, f) {
-  f.weapons = [{ w: f.loadout, r: 0 }, null]; f.slot = 0;
-  f.items = { herb: 1, elixir: 0, fire: 0 };
+  f.weapons = [null, null]; f.slot = 0;
+  f.items = { herb: 0, elixir: 0, fire: 0 };
 }
 
 const timeLeft = m => (m.phase === 'countdown' ? m.cfg.match.timeLimit : Math.max(0, m.cfg.match.timeLimit - (m.time - m.liveT)));
@@ -1717,7 +1737,6 @@ function stepMatch(m, inputs) {
 
   for (const f of m.fighters) {
     const I = inputs[f.id] || NO_INPUT;
-    if (typeof I.loadout === 'string' && WEAPONS[I.loadout] && I.loadout !== 'fists') f.loadout = I.loadout;
     if (!f.alive) {
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
       continue;
@@ -1956,6 +1975,7 @@ function openDrop(m, f, d) {
 
 function updateWorld(m) {
   updateNature(m);
+  if (m.phase === 'live' && !m.safeOver && !hearthSafe(m)) { m.safeOver = true; emit(m, 'safeOver', {}); }
   for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
   if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);
   for (const tm of m.teams) {
@@ -2074,7 +2094,7 @@ const { T } = __shared_map_js;
 const { findPath } = __shared_path_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { shipCost, ownDrop, useTarget } = __shared_match_js;
-const { pieceAt, buildCheck } = __shared_build_js;
+const { pieceAt, buildCheck, hearthSafe } = __shared_build_js;
 // BOT BRAINS. A bot looks at the match the way a player looks at the screen, decides what it wants, then presses the
 // same buttons a player presses. No special powers: it can't see into bushes, reacts late, aims imperfectly (how late
 // and how badly depends on the skill setting), and gets sharper the more real players it faces.
@@ -2113,9 +2133,8 @@ function brain(m, f) {
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
-  const loadout = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1 });
   return {
-    sk, role, loadout, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
+    sk, role, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
     roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', errT: 0, ignore: {}, job: null, breach: null,
@@ -2125,7 +2144,7 @@ function brain(m, f) {
 function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
-  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, loadout: b.loadout };
+  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
   if (!f.alive) { b.path = null; b.goal = null; b.tgt = 0; return I; }
   if (m.phase !== 'live') { b.aimA = f.aim; I.aim = b.aimA; return I; }
   b.thinkT -= dt;
@@ -2157,7 +2176,8 @@ function decide(m, f, b) {
   b.callNow = !best && m.cfg.shipment.on && f.coins >= shipCost(m) && !ownDrop(m, f) && b.role !== 'builder' && rnd(m) < 0.4;
   b.breach = null;
 
-  let mode = null;
+  let mode = null, early = null;
+  const safe = hearthSafe(m);
   if (best) {
     const d = Math.hypot(best.x - f.x, best.y - f.y);
     const odds = (eff * (0.4 + gearValue(f))) / ((best.hp + best.armor) * (0.4 + gearValue(best)) + 1);
@@ -2168,16 +2188,17 @@ function decide(m, f, b) {
     const eh = enemyHearthNear(m, f, 70), j = b.job;
     const committed = b.mode === 'raid' && j && j.kind === 'raid' && eff > 35 && Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y) < 70;
     if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);          // at the wall or the Hearth: keep hacking
-    else if (eh && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
+    else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
     else if (eff < 35 && heals && d > 90) mode = 'retreat';
     else if (odds < 0.6 - b.aggro * 0.3 && d > 55 && !attacked && !inFort && !mode) mode = 'retreat';
     else if (!mode && (d < 40 || attacked || (inFort && b.role !== 'fighter') || (odds > need && d < range))) mode = 'fight';
   }
   if (!mode) {
     if (heals && (f.hp < 55 || (f.hp < f.maxHp - 22 && f.items.herb && b.near > 200))) mode = 'heal';
+    else if (b.role !== 'builder' && hearthSafe(m) && (early = buildJob(m, f, b, true))) mode = early;   // the safe start: everyone builds
     else if (b.role === 'builder') mode = buildJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || patrol(m, f, b);
-    else if (f.items.fire || nearEnemyFort(m, f, b) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
+    else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
     else mode = errand(m, f, b, 200) || hunt(m, f, b);   // well kitted out: only loot what's close, then go looking for a fight
   }
@@ -2251,7 +2272,7 @@ function teamPlan(m, team) {
   let p = m._plans[team];
   if (!p || m.time > p.until) {
     const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
-    const raid = m.time > 40 && rnd(m) < 0.55;
+    const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.55;   // muster near the end of the safe start
     const target = rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id;
     p = m._plans[team] = { raid, target, until: m.time + (raid ? 85 : 35 + rnd(m) * 45) };
     if (raid) {                                        // meet outside their fort, on our side, then go in together
@@ -2308,7 +2329,7 @@ function raid(m, f, b) {
       p.team = f.team;
       if (!p.go) {
         const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
-        if (here >= 3 || m.time - p.stageT > 30) p.go = true;
+        if ((here >= 3 || m.time - p.stageT > 30) && !hearthSafe(m)) p.go = true;
         else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
       }
       raidWay(m, p);
@@ -2361,10 +2382,11 @@ function raid(m, f, b) {
 // Building: rebuild the fort's missing walls, then turn wooden walls to stone; gather when short.
 function buildJob(m, f, b, repairOnly = false) {
   const fort = m.map.forts[f.team];
-  let want = null;
-  for (const p of fort.pieces) {
+  let want = null, wd = Infinity;
+  for (const p of fort.pieces) {                     // the missing piece of the plan nearest to me (so the team spreads out)
     if (pieceAt(m, p.tx, p.ty) || b.ignore['t' + p.tx + ',' + p.ty] > m.time) continue;
-    want = { kind: p.kind, tx: p.tx, ty: p.ty }; break;
+    const d = Math.hypot((p.tx + 0.5) * TSZ(m) - f.x, (p.ty + 0.5) * TSZ(m) - f.y) + (p.kind === 'slit' ? 2000 : 0);   // wood first, slits last
+    if (d < wd) { wd = d; want = { kind: p.kind, tx: p.tx, ty: p.ty }; }
   }
   if (!want && !repairOnly) for (const p of fort.pieces) {
     const pc = pieceAt(m, p.tx, p.ty);
@@ -2394,25 +2416,32 @@ function standBy(m, f, tx, ty) {
   return best || nearestOpen(m.map, (tx + 0.5) * TS, (ty + 0.5) * TS, f.team);
 }
 function gatherJob(m, f, b, res) {
-  const spot = nearestResource(m, f, res === 'wood' ? T.TREE : T.ROCK);
+  const spot = nearestResource(m, f, b, res === 'wood' ? T.TREE : T.ROCK);
   if (!spot) return null;
   b.job = { kind: 'gather', res, tx: spot.tx, ty: spot.ty }; b.goal = { x: spot.x, y: spot.y }; b.gkind = 'gather';
   return 'gather';
 }
-// The closest tree (or rock) to the fort with open ground beside it.
-function nearestResource(m, f, kind) {
-  const fort = m.map.forts[f.team], TS = TSZ(m), key = 'res' + f.team + '_' + kind;
-  m._res = m._res || {};
-  const c = m._res[key];
-  if (c && m.time - c.t < 20 && (!c.spot || tileAt(m.map, c.spot.tx, c.spot.ty) === kind)) return c.spot;   // (unless it was felled)
+// The closest tree (or rock) to me with open ground beside it, that fewer than two teammates are already working on
+// (a whole team on one tree just crowds round it). Kept for a while unless it falls.
+function nearestResource(m, f, b, kind) {
+  const TS = TSZ(m), c = b.res && b.res[kind];
+  if (c && m.time < c.until && tileAt(m.map, c.tx, c.ty) === kind) return c;
+  const busy = new Map();
+  for (const g of m.fighters) if (g !== f && g.team === f.team && g.bot && g.bot.job && g.bot.job.kind === 'gather') { const k = g.bot.job.tx + ',' + g.bot.job.ty; busy.set(k, (busy.get(k) || 0) + 1); }
+  const fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
   let spot = null;
-  for (let r = 4; r < 40 && !spot; r++) for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
+  for (let r = 1; r < 36 && !spot; r++) for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
     if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
-    const tx = fort.tx + ox, ty = fort.ty + oy;
-    if (tileAt(m.map, tx, ty) !== kind || tx < 3 || ty < 3 || tx > m.map.n - 4 || ty > m.map.n - 4) continue;
-    for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) if (walkableTile(m.map, nx, ny, f.team)) { spot = { tx, ty, x: (nx + 0.5) * TS, y: (ny + 0.5) * TS }; break; }
+    const tx = fx + ox, ty = fy + oy;
+    if (tileAt(m.map, tx, ty) !== kind || tx < 3 || ty < 3 || tx > m.map.n - 4 || ty > m.map.n - 4 || (busy.get(tx + ',' + ty) || 0) >= 2) continue;
+    let bd = Infinity;
+    for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) {
+      if (!walkableTile(m.map, nx, ny, f.team)) continue;
+      const d = Math.hypot((nx + 0.5) * TS - f.x, (ny + 0.5) * TS - f.y);
+      if (d < bd) { bd = d; spot = { tx, ty, x: (nx + 0.5) * TS, y: (ny + 0.5) * TS, until: m.time + 15 }; }
+    }
   }
-  m._res[key] = { t: m.time, spot };
+  b.res = b.res || {}; b.res[kind] = spot;
   return spot;
 }
 
@@ -2477,7 +2506,7 @@ function doJob(m, f, b, I, arrived) {
   }
   if (j.kind === 'gather') {
     if (tileAt(m.map, j.tx, j.ty) !== (j.res === 'wood' ? T.TREE : T.ROCK)) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // it fell: find another
-    if (d > 26 && !arrived) return null;
+    if (d > 28 && !arrived) return null;
     if (f[j.res] >= m.cfg.gather.max - 5) { b.goal = null; b.thinkT = 0; return null; }
     if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
     I.mx = (cx - f.x) / (d || 1) * 0.3; I.my = (cy - f.y) / (d || 1) * 0.3;
@@ -3210,6 +3239,7 @@ const __client_render_js = (() => {
 const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
+const { hearthSafe } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
@@ -3217,6 +3247,7 @@ const { drawText } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -3500,6 +3531,22 @@ function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
+  // ---- your fort's plan: an outline on the ground wherever a wall, door or arrow slit still needs building ----
+  const vt = o.viewer ? o.viewer.team : -1;
+  if (vt >= 0 && map.forts[vt] && inView(map.forts[vt].x, map.forts[vt].y, 120)) {
+    const tm = TEAMS[vt], march = Math.floor(t * 6);
+    for (const p of map.forts[vt].pieces) {
+      if (map.sKind[p.ty * map.n + p.tx]) continue;
+      const x0 = p.tx * TS, y0 = p.ty * TS, col = p.kind === 'door' ? '#ebc152' : p.kind === 'slit' ? '#e8e4da' : tm.light;
+      ctx.globalAlpha = 0.16; ctx.fillStyle = col; ctx.fillRect(x0 + 1, y0 + 1, TS - 2, TS - 2);
+      ctx.globalAlpha = 0.75; ctx.fillStyle = col;
+      for (let i = 0; i < TS - 2; i++) if (((i + march) >> 1) % 2 === 0) { ctx.fillRect(x0 + 1 + i, y0 + 1, 1, 1); ctx.fillRect(x0 + TS - 2 - i, y0 + TS - 2, 1, 1); ctx.fillRect(x0 + 1, y0 + TS - 2 - i, 1, 1); ctx.fillRect(x0 + TS - 2, y0 + 1 + i, 1, 1); }
+      if (p.kind === 'door') { ctx.fillRect(x0 + 6, y0 + 5, 4, 7); }
+      else if (p.kind === 'slit') { ctx.fillRect(x0 + 7, y0 + 4, 2, 8); }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // ---- everything that stands up, sorted top to bottom ----
   const list = o.list || (o.list = []);
   list.length = 0;
@@ -3664,6 +3711,11 @@ function drawPiece(ctx, m, b, t, o, tags) {
       const h = h2(i, Math.floor(t * 10) + b.id), fx2 = cx - 5 + (i % 5) * 2 + (h & 1), ht = Math.round((3 + (h % 7)) * k);
       ctx.fillStyle = fl[0]; ctx.fillRect(fx2, fy - ht, 2, ht);
       ctx.fillStyle = h & 2 ? fl[2] : fl[1]; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
+    }
+    if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
+      const n = 22, r = 15;
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 1.5; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + i); ctx.fillStyle = i % 2 ? '#ffffff' : tm.light; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(by - 7 + Math.sin(a) * r * 0.55), 1, 1); }
+      ctx.globalAlpha = 1;
     }
     if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }
@@ -3990,7 +4042,7 @@ const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { buildCheck } = __shared_build_js;
 const { angTo } = __shared_util_js;
 // CONTROLS, turned into the same buttons a bot presses:
-//   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build, loadout }
+//   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
 // Phone (the main way to play): left thumb anywhere on the left side = move; push the stick all the way out to sprint.
 //   Right thumb on the big attack button: hold it still = attack whoever's nearest (auto-aim); drag it = aim yourself.
@@ -4025,7 +4077,6 @@ const Input = {
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
   build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null },   // build mode: the piece, and the line being laid while held
-  loadout: null,
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -4151,7 +4202,7 @@ function buildTile(m, me, toWorld) {
 
 // This tick's buttons for the person playing. toWorld(clientX, clientY) turns a screen point into a map point.
 function sample(m, me, toWorld) {
-  const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, loadout: I.loadout };
+  const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
   if (!I.enabled) { I.latch = {}; return b; }
   const k = a => KEYS[a].some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
@@ -4217,13 +4268,13 @@ return { Input, setBuild, bindInput, autoAim, buildTile, sample, BUILD_MENU };
 
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
-const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, LOADOUT } = __shared_data_js;
+const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU } = __shared_data_js;
 const { weaponOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck } = __shared_build_js;
 const { iconURL, palisadeSprite, wallSprite, doorSprite } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
-// the comeback countdown with its weapon picker, the minimap, the kill feed, banners and the "use" prompt.
+// the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
 
@@ -4253,7 +4304,7 @@ function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-function initHud(m, me, onPiece, onLoadout) {
+function initHud(m, me, onPiece) {
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
@@ -4264,8 +4315,6 @@ function initHud(m, me, onPiece, onLoadout) {
     return `<button type="button" class="bp" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
-  $('loadouts').innerHTML = LOADOUT.map(w => `<button type="button" data-w="${w}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('');
-  $('loadouts').onclick = e => { const b = e.target.closest('button'); if (b) onLoadout(b.dataset.w); };
 }
 
 function updateHud(m, me, o) {
@@ -4277,6 +4326,9 @@ function updateHud(m, me, o) {
     if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
   }
   set('clock', 'text', fmtTime(timeLeft(m)));
+  const safeLeft = m.phase === 'live' ? m.cfg.match.safeTime - (m.time - m.liveT) : m.cfg.match.safeTime;
+  set('target', 'text', safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
+  cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
 
   // health, armor, stamina
@@ -4326,9 +4378,14 @@ function updateHud(m, me, o) {
   const dead = !me.alive && m.phase === 'live';
   set('respawn', 'hidden', !dead);
   if (dead) {
-    const tm = m.teams[me.team];
-    set('respawnText', 'html', `Back in ${Math.max(1, Math.ceil(me.respawnT))}<small>${tm.hearth ? 'at your Hearth. Pick what you come back with:' : 'Your Hearth is out: you’ll come back at the camp. Pick what you come back with:'}</small>`);
-    for (const el of $('loadouts').children) { const on = el.dataset.w === me.loadout; const k = 'lo' + el.dataset.w; if (cache[k] !== on) { cache[k] = on; el.classList.toggle('on', on); } }
+    // The card: who got you and with what, how they're doing, what you dropped, and when you're back.
+    const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
+    const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt=""> ${WEAPONS[d.w].name.toLowerCase()}` : d.w === 'fire' ? ' with fire' : ''}`;
+    const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
+    const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
+    set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${tm.hearth ? 'at your Hearth, with your fists' : 'Your Hearth is out: you come back at the camp'}</small>`);
   }
 
   // what "use" would do
@@ -4506,7 +4563,7 @@ function howtoHTML(touch) {
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Hit trees and rocks to gather wood and stone, then build walls, doors and arrow slits near your Hearth. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build on the outline. You start with your fists; weapons come from chests and from whoever you take down, and you drop yours when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
 }
 
 const STAT = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
@@ -4639,7 +4696,7 @@ const { T } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
-const { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc } = __client_hud_js;
+const { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } = __client_menus_js;
 const { play, unlockAudio, setMuted, isMuted } = __client_audio_js;
 const { iconURL } = __client_art_js;
@@ -4692,14 +4749,13 @@ function startTitle() {
 function startMatch() {
   unlockAudio(); play('click');
   const cfg = makeConfig(Settings.pt);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You', loadout: Settings.loadout }] }));
+  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You' }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
-  Input.loadout = G.me.loadout;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
-  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, w => { Input.loadout = w; Settings.loadout = w; saveSettings(); play('click', 0.6); });
+  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -4726,7 +4782,7 @@ function frame(ts) {
         n++;
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
-        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { loadout: Input.loadout };   // (tests can hand you to a bot)
+        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : {};   // (tests can hand you to a bot)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
@@ -4750,7 +4806,8 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death });
+      $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
       if (m.phase === 'countdown') {
@@ -4866,7 +4923,13 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
-    case 'start': if (!quiet()) { play('start'); banner('Fight!', 'Defend your Hearth', 'gold', 1.8); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Chop trees, then build on the outline`, 'gold', 3.2); } break;
+    case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
+    case 'hearthSafe': {
+      if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
+      if (isMe(e.by) && G.time > (G.safeToastT || 0)) { G.safeToastT = G.time + 4; toast('Hearths can’t be hurt until the safe start ends', 'bad'); }
+      break;
+    }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
       fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: RARITY[w].color });
@@ -4895,10 +4958,21 @@ function onEvent(e) {
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
       else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
       if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
-      if (isMe(e.id)) { play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer; G.deathCamT = G.time + 1.8; }
+      if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
+        play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
+        G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
+        G.death = { by: e.by, w: e.w, lost: e.lost || [], camp: !G.m.teams[me.team].hearth };
+      }
       break;
     }
-    case 'respawn': if (isMe(e.id)) { play('respawn'); G.viewer = me; snapCam(); if (e.camp) toast('Your Hearth is out: back at the camp', 'bad'); } break;
+    case 'respawn': {
+      const f = F(e.id), tm = TEAMS[f.team];
+      if (where(e.x, e.y)[0] > 0.05) {                     // back out of the flames, in the team's colour
+        burst(e.x, e.y - 4, 16, tm.flame, 70, 6); fx.rings.push({ x: e.x, y: e.y, r0: 2, r1: 18, life: 0.4, max: 0.4, col: tm.flame[2] });
+      }
+      if (isMe(e.id)) { play('respawn'); G.viewer = me; G.death = null; if (e.camp) toast('Your Hearth is out: back at the camp', 'bad'); }
+      break;
+    }
     case 'win': {
       if (quiet()) break;
       const won = G.m.winner === me.team;
@@ -4911,7 +4985,7 @@ function onEvent(e) {
     }
     case 'roll': { const f = F(e.id); sfx('roll', f.x, f.y, 0.6); break; }
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
-    case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', '#9fc8ef'); sfx('dodge', f.x, f.y); break; }
+    case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = F(e.id); sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
