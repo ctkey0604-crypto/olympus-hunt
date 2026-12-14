@@ -290,7 +290,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
     <div id="pack">
       <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
       <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
-      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Greek fire"><b>0</b><kbd>G</kbd></button>
+      <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd>G</kbd></button>
       <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd>B</kbd> Build</span></button>
       <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd>T</kbd> Shipment</span><b id="shipCost">120</b></button>
     </div>
@@ -324,7 +324,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
     <section class="menu-main">
       <canvas id="brand" aria-label="Inspirapixel"></canvas>
       <h1>Arena<small>working title</small></h1>
-      <p class="tag">Three teams. Build up your fort, guard your Hearth, and get the kills. First team to the target wins.</p>
+      <p class="tag">Colors v colors. Build up your fort, guard your Hearth, take theirs down. First team to the target wins.</p>
       <button type="button" id="playBtn" class="big">Play</button>
       <p id="records"></p>
     </section>
@@ -629,11 +629,11 @@ const RARITY = [
   { name: 'Legendary', mult: 1.4,  color: '#ebc152' },
 ];
 
-// Things you carry. Heals take time to use; armor is put on at once; Greek fire is thrown.
+// Things you carry. Heals take time to use; armor is put on at once; firebombs are thrown.
 const ITEMS = {
   herb:   { name: 'Herbs',  heal: 25, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 70, useTime: 3.2, max: 3 },
-  fire:   { name: 'Greek fire', max: 3 },
+  fire:   { name: 'Firebomb', max: 3 },
   scraps: { name: 'Leather scraps', armor: 25 },
   plate:  { name: 'Bronze plate',   armor: 50 },
 };
@@ -651,12 +651,13 @@ const BUILD_MENU = ['wall', 'stone', 'door', 'slit'];
 const PIECE_BY_KIND = {};
 for (const [id, p] of Object.entries(PIECES)) PIECE_BY_KIND[p.kind] = id;
 
-// Teams wear their colour, picked to stand out on grass. Names come from the palette, not from any god.
+// Colors v colors: a team is its colour, and that's its name. Picked to stand out on grass (so no green team).
+// flame: the team's Hearth burns in its own colour (outer, middle, core).
 const TEAMS = [
-  { name: 'Terracotta', color: '#cf6a2f', shade: '#86391a', light: '#f0a070' },
-  { name: 'Aegean',     color: '#4f8fc7', shade: '#2c5684', light: '#9fc8ef' },
-  { name: 'Saffron',    color: '#e9c04f', shade: '#a8842a', light: '#fbe3a0' },
-  { name: 'Violet',     color: '#9a6bc0', shade: '#5a3b78', light: '#c8a8e6' },
+  { name: 'Red',    color: '#d8443a', shade: '#8c2420', light: '#ff978c', flame: ['#b8261c', '#ff5a3c', '#ffd2a8'] },
+  { name: 'Blue',   color: '#3f82d8', shade: '#20468c', light: '#96c4ff', flame: ['#1f4fb0', '#4f9cff', '#d8f0ff'] },
+  { name: 'Yellow', color: '#e8c23a', shade: '#9c7c12', light: '#fff0a0', flame: ['#c08a10', '#ffd23f', '#fff6c8'] },
+  { name: 'Purple', color: '#9b5fd0', shade: '#55307c', light: '#d2b0f2', flame: ['#6a2a9a', '#b46cf0', '#f0d8ff'] },
 ];
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
@@ -668,12 +669,11 @@ const LOOT = {
 };
 const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };
 
-// Greek names for bots (people, not gods).
-const NAMES = ['Kallias', 'Thalia', 'Doros', 'Ione', 'Nikias', 'Phaedra', 'Leandros', 'Myrto', 'Theron', 'Xanthe',
-  'Damon', 'Eirene', 'Lykos', 'Melina', 'Orestes', 'Stavros', 'Zoe', 'Ariston', 'Chloe', 'Demos', 'Galene', 'Hektor',
-  'Iason', 'Kleon', 'Lysandra', 'Milo', 'Nysa', 'Pelias', 'Sophia', 'Timon', 'Xenia', 'Yannis', 'Zeno', 'Agatha',
-  'Basil', 'Kyra', 'Dion', 'Elpis', 'Phoebe', 'Gaios', 'Helena', 'Ilias', 'Kassia', 'Mikos', 'Nikandros', 'Petra',
-  'Sappho', 'Thekla', 'Vasos', 'Alexis', 'Daphne', 'Evander', 'Irene', 'Korinna', 'Lukas', 'Maia', 'Philon', 'Rhodope'];
+// Short, plain names for bots.
+const NAMES = ['Ash', 'Bea', 'Cole', 'Dex', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jax', 'Kit', 'Lou', 'Max', 'Nell',
+  'Oz', 'Pip', 'Quinn', 'Rex', 'Sky', 'Tess', 'Uma', 'Vic', 'Wren', 'Yuri', 'Zed', 'Ada', 'Bo', 'Cy', 'Dot', 'Ezra',
+  'Flo', 'Gil', 'Hux', 'Ike', 'Jo', 'Kai', 'Lux', 'Mo', 'Nico', 'Otto', 'Pia', 'Ray', 'Sol', 'Tam', 'Vi', 'Wes', 'Ari',
+  'Bex', 'Cal', 'Dee', 'Finn', 'Gem', 'Hank', 'Iris', 'June', 'Kip', 'Lars', 'Mae', 'Ned', 'Ora', 'Pax', 'Rue'];
 
 // Looks: a skin tone and hair each; the tunic is the team's colour.
 const LOOKS = {
@@ -3579,7 +3579,7 @@ function drawWorld(V, m, cam, fx, o) {
     ctx.fillStyle = '#f3e9d4'; ctx.fillRect(Math.round(x - Math.cos(a) * 7), Math.round(yy - Math.sin(a) * 7), 1, 1);
     ellipse(ctx, x, y, 2, 0, 'rgba(0,0,0,.25)');
   }
-  // ---- Greek fire ----
+  // ---- firebombs burning ----
   for (const fi of m.fires) {
     if (!inView(fi.x, fi.y)) continue;
     const k = clamp(fi.t / 0.8, 0, 1), n = Math.round(fi.r * 1.6);
@@ -3657,20 +3657,21 @@ function drawPiece(ctx, m, b, t, o, tags) {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
     const s = doorTile(mask, open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay);
   } else if (b.kind === 'hearth') {
-    const s = hearthSprite(tm.color); ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
+    const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
-    for (let i = 0; i < 10; i++) {                         // the fire: flickering columns of flame
+    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); ellipse(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
+    for (let i = 0; i < 10; i++) {                         // the fire, in the team's colour: flickering columns of flame
       const h = h2(i, Math.floor(t * 10) + b.id), fx2 = cx - 5 + (i % 5) * 2 + (h & 1), ht = Math.round((3 + (h % 7)) * k);
-      ctx.fillStyle = '#d9493b'; ctx.fillRect(fx2, fy - ht, 2, ht);
-      ctx.fillStyle = h & 2 ? '#ffd463' : '#ff7a2b'; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
+      ctx.fillStyle = fl[0]; ctx.fillRect(fx2, fy - ht, 2, ht);
+      ctx.fillStyle = h & 2 ? fl[2] : fl[1]; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
     }
-    if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = '#ffd463'; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
+    if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }
   // cracks when badly damaged, a bar when recently hit
   if (b.hp < b.maxHp * 0.5 && b.kind !== 'hearth') { pline(ctx, x0 + 4, by - 14, x0 + 8, by - 8, INK); pline(ctx, x0 + 8, by - 8, x0 + 6, by - 4, INK); }
   if (t - b.hitT < 3 || (b.kind === 'hearth' && b.hp < b.maxHp)) {
     const top = b.kind === 'hearth' ? by - 46 : by - 32;
-    tags.push(() => bar(ctx, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? '#ff7a2b' : tm.light));
+    tags.push(() => bar(ctx, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
   }
 }
 
@@ -3862,7 +3863,7 @@ const GROUNDS = {
   sand:   ['#d8c08a', '#c9ae74', '#e6d2a0', '#cdb47c'],
   water:  ['#2c6a8a', '#2a6383', '#3b82a3', '#2f7092'],
   rubble: ['#8f8677', '#7d7466', '#a39a8a', '#6f675a'],
-  marble: ['#d3c7ad', '#c3b69b', '#c9bca1', '#b8ab90'],
+  marble: ['#b4b0a6', '#a39f95', '#aca89e', '#97938a'],   // the stone plaza in the middle (grey flagstones)
   planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
 };
 const G_IDX = Object.keys(GROUNDS), GC = G_IDX.map(k => GROUNDS[k].map(rgb));
@@ -3873,11 +3874,11 @@ GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.T
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
 GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('forest'); GROUND_OF[T.PEBBLES] = gi('grass');   // the ground stays as it was
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
-const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#b77a55'), C_RING_D = rgb('#8a5a40'), C_RING_IN = rgb('#b9ab90'), C_INK = rgb('#1a1210');
+const C_GROUT = rgb('#87837b'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#d2cec3'), C_RING_D = rgb('#7c7870'), C_RING_IN = rgb('#c0bcb2'), C_INK = rgb('#1a1210');
 
 const MINI_COLORS = [];
 Object.assign(MINI_COLORS, {
-  [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#d3c7ad', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
+  [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#b4b0a6', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
   [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
   [T.RUBBLE]: '#8f8677', [T.STUMP]: '#3f5f2a', [T.PEBBLES]: '#6b7550',
 });
@@ -3945,7 +3946,7 @@ function makeTerrain(map) {
       } else if (t === T.WATER) {
         if (R() < 0.5) dot('#3b82a3', 2 + R() * 9, 3 + R() * 10, 3 + ((R() * 3) | 0), 1);
       } else if (t === T.MARBLE && R() < 0.1) {
-        let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#9c9078', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
+        let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#8c887f', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
       }
     }
     return c;
@@ -3996,7 +3997,7 @@ const { angTo } = __shared_util_js;
 //   Roll, Use, Heal, Swap, Fire, Ship and Build are buttons around it. In build mode the attack button places the piece
 //   shown in front of you; hold it and walk to lay a line of walls.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
-//   Q or the wheel swaps, H heals, G throws Greek fire, T calls a shipment, B builds (1-4 pick a piece, click places).
+//   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
 
 
@@ -4302,7 +4303,7 @@ function updateHud(m, me, o) {
   set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
   set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
-  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Greek fire"><b>${me.items.fire}</b><kbd>G</kbd>`);
+  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
@@ -4491,7 +4492,7 @@ function howtoHTML(touch) {
     ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
     ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
     ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
-    ['Heal · Swap · Fire', 'Their buttons. Fire throws Greek fire, which burns walls down'],
+    ['Heal · Swap · Fire', 'Their buttons. Fire throws a firebomb, which burns walls down'],
     ['Shipment', 'Ship button, when you have the coins'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
@@ -4500,7 +4501,7 @@ function howtoHTML(touch) {
     ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
     ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
     ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
-    ['Greek fire', '<kbd>G</kbd> throws it. It burns walls down'],
+    ['Firebomb', '<kbd>G</kbd> throws one. It burns walls down'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
@@ -4755,7 +4756,7 @@ function frame(ts) {
       if (m.phase === 'countdown') {
         c.hidden = false;
         const n = String(Math.ceil(m.countdown));
-        if (c.dataset.n !== n) { c.dataset.n = n; const tm = TEAMS[G.me.team]; c.innerHTML = `${n}<small>You fight for <b style="color:${tm.color}">${esc(tm.name)}</b>. First team to ${m.cfg.match.killsToWin} points wins. A kill is 1, an enemy Hearth ${m.cfg.match.hearthPoints === 'win' ? 'wins the match' : 'is ' + m.cfg.match.hearthPoints}</small>`; }
+        if (c.dataset.n !== n) { c.dataset.n = n; const tm = TEAMS[G.me.team]; c.innerHTML = `${n}<small>You're on <b style="color:${tm.color}">${esc(tm.name)}</b>. First team to ${m.cfg.match.killsToWin} points wins. A kill is 1, an enemy Hearth ${m.cfg.match.hearthPoints === 'win' ? 'wins the match' : 'is ' + m.cfg.match.hearthPoints}</small>`; }
       } else c.hidden = true;
       $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over');
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me); }
@@ -4903,7 +4904,7 @@ function onEvent(e) {
       const won = G.m.winner === me.team;
       if (G.m.winner === -2) banner('Time!', 'A draw', '', 3);
       else if (G.m.hearthWin) banner(won ? 'Victory!' : 'Defeat', `${G.m.teams[G.m.winner].name} put out ${G.m.teams[G.m.hearthWin.team].name}’s Hearth`, won ? 'gold' : 'red', 3);
-      else banner(won ? 'Victory!' : 'Defeat', `${G.m.teams[G.m.winner].name} reached ${G.m.teams[G.m.winner].score}`, won ? 'gold' : 'red', 3);
+      else banner(won ? 'Victory!' : 'Defeat', `${G.m.teams[G.m.winner].name} reached ${G.m.teams[G.m.winner].score} points`, won ? 'gold' : 'red', 3);
       play(won ? 'win' : 'lose');
       finish(won);
       break;
@@ -4915,7 +4916,7 @@ function onEvent(e) {
     case 'shoot': { const f = F(e.id); sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
-    case 'noFire': if (isMe(e.id)) { play('deny'); toast('No Greek fire', 'bad'); } break;
+    case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': burst(e.x, e.y, 4, ['#8a6b42', '#c09a63'], 30, 2); sfx('thunk', e.x, e.y, 0.6); break;
     case 'arrowDrop': burst(e.x, e.y, 2, ['#8a6b42'], 15, 1); break;
     case 'gather': {
@@ -4964,7 +4965,7 @@ function onEvent(e) {
       const by = e.byTeam >= 0 ? G.m.teams[e.byTeam] : null, pts = e.points ? ` +${e.points}` : '';
       if (e.win) break;                                    // the match is over: the win banner says it
       if (me && e.team === me.team) banner('Your Hearth is out!', `${by ? esc(by.name) + pts + '. ' : ''}You come back at the camp until it relights in ${G.m.cfg.match.hearthRelight} s`, 'red', 3.5);
-      else if (me && e.byTeam === me.team) { banner(`Hearth destroyed!${pts}`, `${esc(tm.name)} come back at their camp for a while`, 'gold', 3); bump('teams'); }
+      else if (me && e.byTeam === me.team) { banner(`Hearth destroyed!${pts}`, `${esc(tm.name)} respawn at their camp for a while`, 'gold', 3); bump('teams'); }
       else feed(`${by ? dot(e.byTeam) + esc(by.name) + ' put out ' : ''}${dot(e.team)}${esc(tm.name)}’s Hearth${pts}`);
       break;
     }
