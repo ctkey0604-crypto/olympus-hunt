@@ -312,3 +312,11 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 .party.many .pslot.invite{width:clamp(56px,calc(var(--u)*10),96px);height:clamp(90px,calc(var(--u)*16),150px)}
 @media (max-height:500px){#modePick button{min-width:58px;padding:4px 6px}#modePick button b{font-size:14px}.party.many .pslot.invite{width:52px;height:84px}}
 @media (max-height:500px){.lobby-stage{justify-items:start;padding-left:6vw}.party.many .pslot.invite{width:40px;height:64px;margin-bottom:26px}.party.many .pslot.invite span{display:none}.party{gap:6px}}
+#armoryPick{position:absolute;left:50%;bottom:calc(var(--bot) + 108px);transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
+#armoryPick[hidden]{display:none}
+#armoryPick button{display:grid;justify-items:center;gap:2px;width:58px;padding:5px 2px 4px;background:#000c;border:0;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
+#armoryPick button img{width:24px;height:24px;image-rendering:pixelated}
+#armoryPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--r,var(--gold))}
+#armoryPick button.has{opacity:.55}
+body.touch #armoryPick{bottom:calc(var(--bot) + 120px)}
+body.building #armoryPick{display:none}

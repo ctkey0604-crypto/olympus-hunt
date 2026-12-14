@@ -31,7 +31,8 @@ export function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-export function initHud(m, me, onPiece, onSpawn, onPick, onAct) {
+export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
+  $('armoryPick').onclick = e => { const b = e.target.closest('button'); if (b) onTake(b.dataset.w); };
   $('pmActs').onclick = e => { const b = e.target.closest('button'); if (b && !b.classList.contains('no')) onAct(b.dataset.k, +b.dataset.tx, +b.dataset.ty); };
   $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
   $('weaponPick').onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.w); };
@@ -145,7 +146,7 @@ export function updateHud(m, me, o) {
   }
 
   // what "use" would do
-  let p = '', useLabel = '', upLabel = '';
+  let p = '', useLabel = '', upLabel = '', armory = null;
   if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
     if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
@@ -157,7 +158,8 @@ export function updateHud(m, me, o) {
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
       const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
-      p = `${key}Take a ${weaponName(t.item).toLowerCase()}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      p = `${o.touch ? 'Tap a weapon to take it' : `Pick a weapon, or ${key.trim() ? key : ''}take a ${weaponName(t.item).toLowerCase()}`}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      armory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
@@ -165,6 +167,18 @@ export function updateHud(m, me, o) {
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
   set('tUp', 'hidden', !upLabel);
+  // at your armory: every weapon it makes, to take (or swap to) right there
+  set('armoryPick', 'hidden', !armory);
+  if (armory) {
+    const r = armory.item.r, held = me.weapons.map(w => (w ? w.w + w.r : '')).join(','), key = r + ':' + o.pick + ':' + held;
+    if (cache.armoryPick !== key) {
+      cache.armoryPick = key;
+      $('armoryPick').innerHTML = BUILDINGS.armory.weapons.map(w => {
+        const has = me.weapons.some(x => x && x.w === w && x.r >= r);
+        return `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}${has ? ' has' : ''}" style="--r:${RARITY[r].color}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`;
+      }).join('');
+    }
+  }
 }
 export { buildCheck };
 

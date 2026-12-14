@@ -56,7 +56,8 @@ function startMatch() {
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
   initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); },
     w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); },
-    (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); });
+    (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); },
+    w => { Input.pick = w; Settings.pick = w; saveSettings(); Input.press('use'); });   // take a weapon at the armory
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
