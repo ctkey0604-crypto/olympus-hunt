@@ -166,7 +166,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tShip small{color:var(--gold);font-size:11px}
 #tShip.off{opacity:.4}
 body.building #tBuild{background:#9bbb55cc}
-body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse{display:none}
+body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
 body.touch .slot{width:48px;height:42px}
@@ -257,3 +257,17 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
 #weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
 #weaponPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
+#pieceMenu{position:absolute;transform:translate(-50%,-100%);display:grid;gap:4px;justify-items:center;min-width:150px;max-width:230px;padding:7px 8px;background:rgba(16,11,8,.9);border-radius:6px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);pointer-events:auto;text-align:center;z-index:5}
+#pieceMenu b{font-size:13px;color:var(--bone)}
+#pieceMenu span{font-size:11px;color:var(--bone-dim);line-height:1.25}
+#pmActs{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#pmActs button{display:grid;gap:1px;padding:5px 8px;background:#2a1e19;border:0;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold);color:var(--bone);font-size:12px}
+#pmActs button small{font-size:10px;color:var(--gold,#ebc152)}
+#pmActs button.rm{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #8a3a2a}
+#pmActs button.rm small{color:#ff9a84}
+#pmActs button.no{opacity:.5}
+#pmActs button.no small{color:#ff8a6c}
+#tUp{right:max(58px,calc(env(safe-area-inset-right) + 44px));bottom:max(214px,calc(env(safe-area-inset-bottom) + 206px));width:64px;height:40px;background:#ebc152aa!important;font-size:13px}
+@keyframes buildHint{0%,100%{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}50%{box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa}}
+#itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
+#pieceMenu.below{transform:translate(-50%,0)}

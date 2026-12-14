@@ -249,6 +249,7 @@ function raid(m, f, b) {
   const lead = f.items.fire ? leader(m, f) : m.teams[b.raidTeam ?? leader(m, f).id], TS = TSZ(m);
   let target = null, bd = Infinity;
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
+    if (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1]) return null;   // a bow alone can't hack walls: fight instead
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];
@@ -650,7 +651,12 @@ function doJob(m, f, b, I, arrived) {
   if (j.kind === 'raid') {
     if (!pieceAt(m, j.tx, j.ty)) { b.goal = null; b.thinkT = 0; const p = m._plans && m._plans[f.team]; if (p) p.pathT = 0; return null; }
     if (j.melee) {                                     // hack at it, swapping a bow for something with an edge
-      if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
+      if (WEAPONS[weaponOf(f).w].kind === 'bow') {
+        if (!f.weapons[f.slot ^ 1]) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // only a bow: no use against walls
+        if (f.act) { I.atk = false; return { x: cx, y: cy }; }                                     // let the draw go first
+        if (b.swapT <= 0) { I.swap = !f.prev.swap; b.swapT = 0.5; }
+        return { x: cx, y: cy };
+      }
       if (d < 30) { I.mx = I.my = 0; if (Math.abs(angDiff(b.aimA, angTo(f.x, f.y - 4, cx, cy))) < 0.5) I.atk = true; }
       return { x: cx, y: cy + 4 };
     }

@@ -55,7 +55,7 @@ export const PIECES = {
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true,
              blurb: 'Your team can come back here. Build it anywhere' },
 };
-export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'remove'];
+export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost'];   // (tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 export const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
@@ -83,12 +83,12 @@ export const TEAMS = [
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
 export const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
-// Weapons come from your armory, not chests. The only Legendary weapons: the golden chests in the middle (sometimes)
-// and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
+// Weapons come mostly from your armory; a chest holds one only now and then (Common or Fine, rarely Rare). The only
+// Legendary weapons: the golden chests in the middle (sometimes) and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
 export const LOOT = {
 // Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
   // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
-  chest:  { rarity: [100, 0, 0, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 40, fire: 25, plate: 10, herb: 25 }] },
+  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7 }] },   // a weapon now and then (about 1 in 15)
   big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 60, herb: 40 }] },
   ship:   { rarity: [0, 0, 0, 100] },
 };

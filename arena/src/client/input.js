@@ -11,17 +11,17 @@
 
 import { WEAPONS, BUILD_MENU } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
-import { buildCheck, sizeOf } from '../shared/build.js';
+import { buildCheck, sizeOf, pieceAt } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'],
+  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'],
 };
 const CODE_ACTION = {};
 for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
-const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire']);
+const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade']);
 
 export const Input = {
   mode: 'mouse',                     // 'mouse' | 'keys' | 'touch'
@@ -33,7 +33,7 @@ export const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null },   // build mode: the piece, and the line being laid while held
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -41,7 +41,7 @@ export const Input = {
 };
 export function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -122,6 +122,7 @@ export function bindInput(canvas, ui) {
 
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
+  if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
   tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
@@ -176,6 +177,7 @@ export function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
+  b.upgrade = !!latch.upgrade || I.held.upgrade;
   b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
@@ -184,9 +186,15 @@ export function sample(m, me, toWorld) {
   if (I.build.on) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
+    if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
+    const [px, py] = buildTile(m, me, toWorld, 1), mine = pieceAt(m, px, py);
+    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand upgrades it directly.
+    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !(B.piece === 'stone' && mine.kind === 'wall') && !(B.piece === 'armory' && mine.kind === 'armory');
     if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
-    else if (!B.anchor) { B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
-    else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings and the remove tool: one per press
+    else if (!B.anchor && tapsPiece) { B.anchor = 'sel'; B.sel = { tx: mine.tx, ty: mine.ty }; }
+    else if (B.anchor === 'sel') { /* holding after opening a panel: nothing more */ }
+    else if (!B.anchor) { B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings: one per press
     else {
       const [ax, ay] = B.anchor;
       if (!B.axis && (tx !== ax || ty !== ay)) B.axis = Math.abs(tx - ax) >= Math.abs(ty - ay) ? 'x' : 'y';
@@ -195,7 +203,7 @@ export function sample(m, me, toWorld) {
       while ((lx !== tx || ly !== ty) && B.queue.length < 24) { lx += Math.sign(tx - lx); ly += Math.sign(ty - ly); B.queue.push([lx, ly, false]); }
       B.last = [tx, ty];
     }
-    B.cur = B.anchor ? [tx, ty] : null;
+    B.cur = B.anchor && B.anchor !== 'sel' ? [tx, ty] : null;
     while (B.queue.length) {
       const [qx, qy, first] = B.queue.shift();
       if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }

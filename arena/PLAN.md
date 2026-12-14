@@ -96,5 +96,8 @@ arena/
   match the tunic shows your team's colour (colors v colors has to read at a glance); your own colour goes on a trim,
   cape or hat, and shows fully in the lobby.
 - Friends and invites, all tied to your InspiraPixel account.
-- The name: "Pixel Wars" is a placeholder; something more original is wanted.
+- The name: Hearthfall (chosen Dec 2026). Checked 14 Dec 2026: hearthfall.com and hearthfall.net are registered
+  (by others); hearthfallgame.com, playhearthfall.com and gethearthfall.com were free. Other small games use the
+  name (an upcoming Steam game "HearthFall", several itch.io projects), so a trademark check is worth doing before
+  launch.
 

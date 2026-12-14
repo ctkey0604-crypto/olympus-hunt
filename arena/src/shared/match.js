@@ -98,8 +98,12 @@ export function stepMatch(m, inputs) {
     interact(m, f, I, dt);
     if (I.call && !f.prev.call) callShipment(m, f);
     if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
+    if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
+      const t = useTarget(m, f);
+      if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
+    }
     actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire };
+    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade };
   }
   moveFighters(m, dt);
   updateProjectiles(m, dt);
@@ -348,7 +352,7 @@ function updateBuildings(m, dt) {
     if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
       const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res];
       for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
-      emit(m, 'income', { team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+      emit(m, 'income', { id: b.id, team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
     if (b.kind === 'tower') {
       b.cd = (b.cd || 0) - dt;

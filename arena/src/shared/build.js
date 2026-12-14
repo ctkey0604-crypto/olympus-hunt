@@ -107,7 +107,7 @@ export function damagePiece(m, b, amount, src, cause) {
 // kind 'remove': can they take down their own piece here?
 export function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
-  if (!BUILD_MENU.includes(kind)) return { ok: false, why: 'Pick a piece to build' };
+  if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
@@ -127,7 +127,7 @@ export function buildCheck(m, f, kind, tx, ty) {
       if (lv >= L.length) return { ok: false, why: 'Your armory is as good as it gets', piece: a };
       if (Math.hypot(at.x - f.x, at.y - f.y) > m.cfg.fighter.buildReach + 10) return { ok: false, why: 'Too far away', piece: a };
       const cost = L[lv].cost;
-      for (const [res, n2] of Object.entries(cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Upgrade: needs ${n2} ${res}`, short: res, piece: a };
+      for (const [res, n2] of Object.entries(cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Upgrade needs ${n2} ${res} (you have ${Math.floor(f[res] || 0)})`, short: res, piece: a };
       return { ok: true, why: '', upgrade: true, piece: a, cost, level: lv + 1 };
     }
   }
@@ -164,7 +164,7 @@ export function buildCheck(m, f, kind, tx, ty) {
       if (!found) return { ok: false, why: P.near === 'tree' ? 'Build it next to trees' : 'Build it next to rocks' };
     }
   }
-  for (const [res, n2] of Object.entries(P.cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Needs ${n2} ${res}`, short: res };
+  for (const [res, n2] of Object.entries(P.cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Needs ${n2} ${res} (you have ${Math.floor(f[res] || 0)})`, short: res };
   return { ok: true, why: '', upgrade };
 }
 

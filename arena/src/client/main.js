@@ -6,13 +6,13 @@ import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS } from '../shared/data.js';
-import { buildCheck, sizeOf } from '../shared/build.js';
+import { buildCheck, sizeOf, pieceAt } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
-import { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
+import { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } from './menus.js';
 import { play, unlockAudio, setMuted, isMuted } from './audio.js';
 import { iconURL } from './art.js';
@@ -20,7 +20,7 @@ import { bodyFrames } from './body.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -54,7 +54,8 @@ function startMatch() {
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
   initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); },
-    w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); });
+    w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); },
+    (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -97,8 +98,11 @@ function frame(ts) {
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
-      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(Input.build.piece)), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
-      G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
+      const [px, py] = buildTile(m, G.me, toWorld, 1), mine = pieceAt(m, px, py), piece = Input.build.piece;
+      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(piece)), c = buildCheck(m, G.me, piece, tx, ty);
+      if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !(piece === 'stone' && mine.kind === 'wall') && !(piece === 'armory' && mine.kind === 'armory'))
+        G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
+      else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
@@ -106,8 +110,15 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
+      const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
+      if (sel) {
+        const b = m.builds[sel.ty * m.map.n + sel.tx], sz = b ? sizeOf(b.kind) : 1, k = V.scale / V.dpr, x = ((sel.tx + sz / 2) * TS - G.cam.x) * k;
+        const above = (sel.ty * TS - (sz > 1 ? 34 : 18) - G.cam.y) * k, below = ((sel.ty + sz) * TS + 4 - G.cam.y) * k;
+        updatePieceMenu(m, G.me, sel, above > 120 ? { x, y: above } : { x, y: below, below: true });   // flips under the piece near the top
+      }
+      else updatePieceMenu(m, G.me, null);
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
       if (m.phase === 'countdown') {
@@ -194,6 +205,7 @@ function updateFx(dt) {
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
+  for (const [k, a] of fx.pulse) if (a + dt >= 0.4) fx.pulse.delete(k); else fx.pulse.set(k, a + dt);
   for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
@@ -223,7 +235,7 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Chop trees, then build on the outline`, 'gold', 3.2); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Punch trees for wood, then ${Input.mode === 'touch' ? 'tap Build' : 'press B'} and wall in your Hearth`, 'gold', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -287,7 +299,7 @@ function onEvent(e) {
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
-    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
+    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
@@ -337,7 +349,13 @@ function onEvent(e) {
     }
     case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
     case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
-      if (where(e.x, e.y)[0] > 0.05) burst(e.x, e.y - 6, 8, e.res === 'wood' ? ['#d8b98a', '#c09a63', '#8a5a34'] : ['#cfc9bc', '#a39d91'], 40, 8);
+      if (where(e.x, e.y)[0] > 0.05) {                    // the building at work: a bounce, a ring, sawdust or chips, and what it made
+        const col = e.res === 'wood' ? '#c09a63' : '#cfc9bc';
+        fx.pulse.set(e.id, 0);
+        burst(e.x, e.y - 6, 14, e.res === 'wood' ? ['#d8b98a', '#c09a63', '#8a5a34'] : ['#cfc9bc', '#a39d91', '#77716a'], 55, 10);
+        fx.rings.push({ x: e.x, y: e.y + 6, r0: 6, r1: 26, life: 0.45, max: 0.45, col: TEAMS[e.team].light });
+        num(e.x, e.y - 30, `+${e.n} ${e.res}`, col);
+      }
       if (me && e.team === me.team && me.alive && !quiet()) { num(me.x + (e.res === 'wood' ? -6 : 6), me.y - 2, `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
@@ -421,7 +439,7 @@ const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase ===
 function boot() {
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
   });
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {

@@ -224,6 +224,7 @@ function drawCrumble(ctx, map, cr) {
 
 export function drawWorld(V, m, cam, fx, o) {
   const ctx = V.ctx, W = V.w, H = V.h, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile;
+  o.fx = fx;
   const camX = Math.round(cam.x), camY = Math.round(cam.y);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
@@ -446,8 +447,17 @@ function drawPiece(ctx, m, b, t, o, tags) {
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS;
-    ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    if (pa !== undefined) {                            // a payout: a little squash and stretch
+      const k = Math.sin((pa / 0.4) * Math.PI);
+      ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
+    } else ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    if (b.kind === 'armory') for (let k = 0; k < 3; k++) {   // smoke from the forge
+      const ph = (t * 0.45 + k / 3 + (b.id % 7) * 0.13) % 1;
+      ctx.globalAlpha = (1 - ph) * 0.45; ctx.fillStyle = '#c8c0b8';
+      const r = 1 + Math.round(ph * 2); ctx.fillRect(Math.round(x0 + 24 + Math.sin(ph * 6 + k) * 2) - r, Math.round(bot - 40 - ph * 18) - r, r * 2, r * 2);
+      ctx.globalAlpha = 1;
+    }
     if (b.kind === 'mill') {                           // the saw wheel turns
       const wx = x0 - s.ax + 10 + shake, wy = bot - 10, a = t * 7;
       for (let k = 0; k < 2; k++) { const aa = a + k * Math.PI / 2; pline(ctx, Math.round(wx - Math.cos(aa) * 4), Math.round(wy - Math.sin(aa) * 4), Math.round(wx + Math.cos(aa) * 4), Math.round(wy + Math.sin(aa) * 4), '#6b6f75'); }
@@ -614,10 +624,10 @@ function drawFlyingCrate(ctx, m, d) {
 // remove tool outlines the piece it would take down.
 function drawGhost(ctx, m, g, t) {
   const TS = m.map.tile, tm = TEAMS[g.team];
-  if (g.kind === 'remove') {
-    const b = pieceAt(m, g.tx, g.ty), x0 = (b ? b.tx : g.tx) * TS, y0 = (b ? b.ty : g.ty) * TS, w = (b ? sizeOf(b.kind) : 1) * TS;
-    ctx.globalAlpha = 0.3; ctx.fillStyle = g.ok ? '#d9493b' : '#777'; ctx.fillRect(x0, y0, w, w);
-    ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#ff8a6c' : '#aaa';
+  if (g.kind === 'remove' || g.kind === 'select') {         // one of yours under the pointer: outlined, ready to tap
+    const sel = g.kind === 'select', b = pieceAt(m, g.tx, g.ty), x0 = (b ? b.tx : g.tx) * TS, y0 = (b ? b.ty : g.ty) * TS, w = (b ? sizeOf(b.kind) : 1) * TS;
+    ctx.globalAlpha = sel ? 0.18 + 0.08 * Math.sin(t * 6) : 0.3; ctx.fillStyle = sel ? '#ebc152' : g.ok ? '#d9493b' : '#777'; ctx.fillRect(x0, y0, w, w);
+    ctx.globalAlpha = 1; ctx.fillStyle = sel ? '#ffe28a' : g.ok ? '#ff8a6c' : '#aaa';
     for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
     return;
   }

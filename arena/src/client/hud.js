@@ -31,7 +31,8 @@ export function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-export function initHud(m, me, onPiece, onSpawn, onPick) {
+export function initHud(m, me, onPiece, onSpawn, onPick, onAct) {
+  $('pmActs').onclick = e => { const b = e.target.closest('button'); if (b && !b.classList.contains('no')) onAct(b.dataset.k, +b.dataset.tx, +b.dataset.ty); };
   $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
   $('weaponPick').onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.w); };
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
@@ -106,9 +107,12 @@ export function updateHud(m, me, o) {
     const P = PIECES[o.piece], g = o.ghost;
     const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
-    set('buildWhy', 'text', why); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok));
+    const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
+    set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
   }
   set('tAtkLabel', 'text', o.building ? 'Place' : '');
+  const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
+  cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
 
   // coming back after a fall
   const dead = !me.alive && m.phase === 'live';
@@ -141,7 +145,7 @@ export function updateHud(m, me, o) {
   }
 
   // what "use" would do
-  let p = '', useLabel = '';
+  let p = '', useLabel = '', upLabel = '';
   if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
     if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
@@ -150,13 +154,43 @@ export function updateHud(m, me, o) {
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
     } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
-    else if (t && t.kind === 'armory') { p = t.item ? `${key}Take a ${weaponName(t.item).toLowerCase()} from the armory` : ''; useLabel = 'Take'; }
+    else if (t && t.kind === 'armory') {
+      const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
+      const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
+      p = `${key}Take a ${weaponName(t.item).toLowerCase()}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
+    }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
+  set('tUp', 'hidden', !upLabel);
 }
 export { buildCheck };
+
+// ---- the panel over one of your pieces, tapped in build mode: what it is, and Upgrade / Remove ----
+export function updatePieceMenu(m, me, sel, pos) {
+  const b = sel && me.alive ? m.builds[sel.ty * m.map.n + sel.tx] : null;
+  set('pieceMenu', 'hidden', !b);
+  if (!b) return;
+  const el = $('pieceMenu');
+  el.style.left = Math.round(pos.x) + 'px'; el.style.top = Math.round(pos.y) + 'px'; el.classList.toggle('below', !!pos.below);
+  const P = PIECES[b.kind], lv = b.level || 1, A = BUILDINGS.armory;
+  const fmt = c => Object.entries(c).map(([r, n]) => `${n} ${r}`).join(' + ');
+  const afford = c => Object.entries(c).every(([r, n]) => (me[r] || 0) >= n);
+  const acts = [];
+  if (b.kind === 'wall') acts.push({ k: 'stone', label: 'Make it stone', cost: PIECES.stone.cost });
+  if (b.kind === 'armory' && A.levels[lv]) acts.push({ k: 'armory', label: `Upgrade to level ${lv + 1}`, cost: A.levels[lv].cost });
+  const back = Object.entries(P.cost || {}).map(([r, n]) => `+${Math.floor(n * 0.5 * (b.hp / b.maxHp))} ${r}`).join(' ');
+  acts.push({ k: 'remove', label: 'Remove', note: back });
+  const info = b.kind === 'armory' ? `Level ${lv}: ${RARITY[A.levels[lv - 1].r].name.toLowerCase()} weapons for your team` : P.blurb || `${Math.ceil(b.hp)} / ${b.maxHp} health`;
+  const key = b.id + ':' + lv + ':' + Math.ceil(b.hp) + ':' + acts.map(a => a.cost ? afford(a.cost) : 1).join('');
+  if (cache.pieceMenu === key) return;
+  cache.pieceMenu = key;
+  set('pmTitle', 'text', b.kind === 'armory' ? `Armory · level ${lv}` : P.name);
+  set('pmInfo', 'text', info);
+  $('pmActs').innerHTML = acts.map(a => `<button type="button" data-k="${a.k}" data-tx="${b.tx}" data-ty="${b.ty}" class="${a.k === 'remove' ? 'rm' : ''}${a.cost && !afford(a.cost) ? ' no' : ''}">${a.label}<small>${a.cost ? fmt(a.cost) : a.note || ''}</small></button>`).join('');
+}
 
 // ---- the minimap ----
 let miniImg = null;

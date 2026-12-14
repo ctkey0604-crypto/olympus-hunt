@@ -5,7 +5,7 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (379 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (388 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -23,11 +23,18 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Hearthfall (latest):** the game has its name. Weapons: your team's Armory makes them. You come back holding the
+- **Easier building (latest):** in build mode, tap or click one of your pieces: a panel over it says what it is
+  and offers its actions with their costs: Make it stone (walls), Upgrade to level N (armory), Remove (shows what
+  you get back). The Remove tool left the build bar. At your armory, outside build mode, the prompt offers Take and
+  Upgrade (U, or the Upgrade button on touch). Costs say what you have ("Needs 20 wood (you have 8)"). The Build
+  button pulses during the safe start until you've built something. Chests give a weapon now and then (about 1 in
+  15, Common or Fine, rarely Rare). Production shows: a mill or quarry paying out bounces, rings, throws sawdust or
+  chips and floats "+6 wood" over itself; the armory's forge smokes; a watchtower flashes when it shoots.
+- **Hearthfall:** the game has its name. Weapons: your team's Armory makes them. You come back holding the
   weapon you picked on the death card (sword, spear, axe, bow, dagger), or walk up to the Armory and press Use to
   take one. Its level sets their quality: build an Armory onto your Armory to upgrade (level 2: 80 stone + 60
   coins, Fine; level 3: 140 stone + 120 coins, Rare); destroy theirs and they're back to fists. Weapons, heals and
-  fire break when you fall (only some coins spill). Chests hold no weapons: each gives coins, a heal and one extra
+  fire break when you fall (only some coins spill). Chests rarely hold weapons: each gives coins, a heal and one extra
   (scraps, firebomb, plate or herbs), and chests are shared out evenly between the teams' sides of the map. The only
   Legendary weapons: golden chests in the middle (30%) and supply crates. Fighters have 125 health (was 100) so
   fights last a bit longer; herbs heal 30, elixirs 85. Mills and quarries show their payout (+6 wood / +4 stone to
