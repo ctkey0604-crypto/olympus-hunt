@@ -54,6 +54,15 @@ await session('laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFac
   await page.keyboard.press('Escape');
   await sleep(300);
   await shot('5-pause');
+  await page.keyboard.press('Escape');
+  await sleep(300);
+  // fall on purpose: the death card must show and the match must keep running
+  await page.evaluate(() => { const G = window.ARENA; G.me.hp = G.me.maxHp = 125; G.me.shieldT = 0; G.me.rollT = 0; G.hurtMe(9999); });
+  const t0 = await page.evaluate(() => window.ARENA.m.time);
+  await sleep(1500);
+  const after = await page.evaluate(() => ({ alive: window.ARENA.me.alive, t: window.ARENA.m.time, card: !document.getElementById('respawn').hidden }));
+  await shot('6-fallen');
+  if (after.alive !== false || !after.card || after.t - t0 < 1) { problems++; console.log('laptop: after falling, the match stopped or you did not fall', JSON.stringify(after)); }
 });
 
 // Phone held sideways, with touch.

@@ -5,6 +5,7 @@
 import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
+import { hurt } from '../shared/combat.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS } from '../shared/data.js';
 import { buildCheck, sizeOf, pieceAt } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
@@ -492,6 +493,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
   startTitle();
   requestAnimationFrame(frame);
+  G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   window.ARENA = G;   // for tests and tinkering in the browser console
 }
 boot();

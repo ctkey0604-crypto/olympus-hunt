@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Joins Hearthfall's source files into one playable page. Needs only Node (no npm packages).
+// Joins Hearthenfell's source files into one playable page. Needs only Node (no npm packages).
 //
 //   node build.mjs
 //
@@ -65,7 +65,7 @@ css = read('page/fonts/digits.css') + '\n' + css;
 const body = read('page/body.html');
 const js = bundle(ENTRY);
 
-const TITLE = 'Hearthfall · Inspirapixel';
+const TITLE = 'Hearthenfell · Inspirapixel';
 const SEARCH = 'A top-down pixel-art battle royale prototype: you against bots in a Greek-flavoured arena. Grab weapons at the Cornucopia or run for the trees, dash out of the way of swings, call in shipments with Favor, and outlast the closing fog. Works with touch, mouse or keyboard.';
 const page = `<!doctype html>
 <html lang="en">

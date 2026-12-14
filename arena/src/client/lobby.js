@@ -140,7 +140,7 @@ function drawSettings() {
     <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
-    <p class="hint">Hearthfall v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
+    <p class="hint">Hearthenfell v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 export const playerName = () => (L.settings.name || '').trim() || 'You';

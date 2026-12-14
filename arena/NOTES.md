@@ -1,4 +1,4 @@
-# Hearthfall · notes
+# Hearthenfell · notes
 
 Updated 13 Dec 2026, version **0.2**: the team mode. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
@@ -56,7 +56,7 @@ and the project layout. This file is how to work on it and where things stand.
   button pulses during the safe start until you've built something. Chests give a weapon now and then (about 1 in
   15, Common or Fine, rarely Rare). Production shows: a mill or quarry paying out bounces, rings, throws sawdust or
   chips and floats "+6 wood" over itself; the armory's forge smokes; a watchtower flashes when it shoots.
-- **Hearthfall:** the game has its name. Weapons: your team's Armory makes them. You come back holding the
+- **The name:** Hearthenfell (it was Hearthfall until 14 Dec 2026; hearthfall.com was taken). Weapons: your team's Armory makes them. You come back holding the
   weapon you picked on the death card (sword, spear, axe, bow, dagger), or walk up to the Armory and press Use to
   take one. Its level sets their quality: build an Armory onto your Armory to upgrade (level 2: 80 stone + 60
   coins, Fine; level 3: 140 stone + 120 coins, Rare); destroy theirs and they're back to fists. Weapons, heals and

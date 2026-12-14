@@ -1,9 +1,9 @@
-# Hearthfall · the plan
+# Hearthenfell · the plan
 
 An Inspirapixel game, **mobile first**: built in the browser, shipped as an Android app (Capacitor), then online
 (Cloudflare Durable Objects). Same font and pixel-art style as Olympus Hunt, but its
 own thing: **colors v colors**. Teams are Red, Blue, Yellow (and Purple with four); no Greek theme, no gods. Each
-team's Hearth burns in its colour. The game is called **Hearthfall** (Dec 2026); "arena" stays as the folder
+team's Hearth burns in its colour. The game is called **Hearthenfell** (renamed 14 Dec 2026 from Hearthfall, whose .com was taken); "arena" stays as the folder
 and code name.
 
 
@@ -101,7 +101,7 @@ bots with varied looks, and a Friends panel that explains what's coming. The loo
 
 How the online part will work, step by step:
 1. **Sign in, profile.** Olympus Hunt's server (Cloudflare Worker + D1 database, root `src/index.js`) already has
-   InspiraPixel accounts: register, login, sessions, password reset. Hearthfall uses the same accounts; your name
+   InspiraPixel accounts: register, login, sessions, password reset. Hearthenfell uses the same accounts; your name
    and look are saved to the account (a small JSON profile), so they follow you to any device.
 2. **Parties and invites.** A Party (a Durable Object, like Olympus Hunt's rooms) per group, up to a team's size,
    joined by a 5-letter code or an invite link (`?join=CODE`, as Olympus Hunt does). The leader presses Play; the
@@ -115,9 +115,9 @@ How the online part will work, step by step:
 5. **Matchmaking.** Fill open matches first (people together, bots for the rest), start new ones as needed.
 6. **The Android app** (Capacitor) gets all of this for free: it's the same page.
 
-To decide before step 1: where Hearthfall lives (alongside Olympus Hunt on the same site and server, sharing
+To decide before step 1: where Hearthenfell lives (alongside Olympus Hunt on the same site and server, sharing
 sign-in directly, or its own site that checks the same accounts).
-- The name: Hearthfall (chosen Dec 2026). Checked 14 Dec 2026: hearthfall.com and hearthfall.net are registered
+- The name: Hearthenfell (chosen 14 Dec 2026; buy hearthenfell.com, and hearthenfall.com to be safe). Before that, Hearthfall. Checked 14 Dec 2026: hearthfall.com and hearthfall.net are registered
   (by others); hearthfallgame.com, playhearthfall.com and gethearthfall.com were free. Other small games use the
   name (an upcoming Steam game "HearthFall", several itch.io projects), so a trademark check is worth doing before
   launch.
