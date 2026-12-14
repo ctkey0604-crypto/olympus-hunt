@@ -362,6 +362,42 @@ body.building #armoryPick{display:none}
 #playBtn{font-size:36px;padding:12px 30px;animation:playGlow 2.4s ease-in-out infinite}
 @media (max-height:500px){.lobby-info{display:none}.lobby-play{min-width:0;padding:6px 8px;gap:4px}#playBtn{font-size:28px;padding:8px 20px}.logo .sub{display:none}#emblem{width:40px}.squad{display:none}}
 @media (max-height:500px){.lobby-nav button{padding:6px 8px;font-size:12px}.lobby-top h1{font-size:34px}.pslot.me canvas{width:124px}.pslot.me b{font-size:15px}.lobby-top{flex-wrap:nowrap}}
+/* ---- the lobby, more finished: a quiet backdrop, a stage, silhouettes, a bigger logo, icons ---- */
+#game{transition:filter .4s,transform .4s}
+#game.lobbybg{filter:blur(2.5px) brightness(.6) saturate(.85);transform:scale(1.03)}
+.lobby-brand{gap:6px}
+.lobby-brand #brand{opacity:.7;margin-left:4px}
+.logo h1{font-size:clamp(44px,calc(var(--u)*10),84px);text-shadow:0 4px 0 #000,0 0 18px #0008}
+.lobby-top{flex-wrap:nowrap;align-items:flex-start}
+.lobby-nav{flex-wrap:nowrap}
+.lobby-foot{position:relative;z-index:2}
+.lobby-stage{z-index:1;overflow:visible}
+.logo .sub{color:var(--bone-dim);font-size:14px}
+#emblem{width:clamp(48px,calc(var(--u)*9),84px)}
+.lobby-stage{position:relative}
+#stage{position:absolute;left:50%;bottom:26px;width:calc(100% + 80px);max-width:92vw;height:auto;transform:translate(-50%,42%);image-rendering:pixelated;pointer-events:none;z-index:-1}
+.party{position:relative;z-index:1}
+.pslot.invite{background:none;border:0;width:auto;height:auto;margin-bottom:0;place-content:end;gap:2px}
+.pslot.invite canvas{width:clamp(96px,calc(var(--u)*18),170px);height:auto;aspect-ratio:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}
+.pslot.invite:hover canvas{opacity:1;transform:translateY(-3px)}
+.pslot.invite span{font-size:13px;color:var(--bone-dim);background:#130d0bcc;padding:3px 10px;border-radius:10px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
+.pslot.invite span i{font-style:normal;color:var(--gold,#ebc152);font-weight:700}
+.party.many .pslot.invite canvas{width:clamp(84px,calc(var(--u)*15),150px)}
+.squad{position:relative;z-index:1;color:var(--bone-dim);font-size:13px}
+.lobby-nav button{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:9px 13px;background:#130d0be6;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line),inset 0 -3px 0 #0006}
+.lobby-nav button img{height:14px;width:auto;image-rendering:pixelated}
+.lobby-nav button:hover{color:var(--bone);background:#2a1e19}
+.card{box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 6px 18px #0007}
+@media (max-height:500px){.logo h1{font-size:38px}#emblem{width:40px}.lobby-brand #brand{display:none}.lobby-nav button img{display:none}.pslot.invite canvas{width:110px}.party.many .pslot.invite canvas{width:64px}.party.many .pslot.invite span{font-size:10px;padding:2px 5px}#stage{bottom:calc(12% + 6px)}}
+.logo>div{display:grid;gap:4px}
+.logo h1{line-height:.8;margin:0}
+.logo .sub{margin:0}
+#stage{width:calc(100% + 24px);transform:translate(-50%,40%);bottom:30px}
+.party.many .pslot.invite canvas{width:clamp(72px,calc(var(--u)*12),124px)}
+.party.many{gap:clamp(4px,1.2vw,16px)}
+.pslot.invite span{font-size:12px;padding:2px 8px}
+.lobby-brand #brand{margin:4px 0 0 2px;opacity:.65;height:clamp(10px,calc(var(--u)*2),16px)}
+.lobby-nav button{white-space:nowrap}
 
 </style>
 </head>
@@ -432,18 +468,19 @@ body.building #armoryPick{display:none}
 <div id="menu">
   <div class="lobby">
     <header class="lobby-top">
-      <div class="lobby-brand"><canvas id="brand" aria-label="Inspirapixel"></canvas><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthfall</h1><p class="sub">colors v colors</p></div></div></div>
+      <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthfall</h1><p class="sub">colors v colors</p><canvas id="brand" aria-label="Inspirapixel"></canvas></div></div></div>
       <nav class="lobby-nav">
-        <button type="button" data-panel="locker">Customize</button>
-        <button type="button" data-panel="friends">Friends</button>
-        <button type="button" data-panel="playtest">Playtest</button>
-        <button type="button" data-panel="howto">How to play</button>
-        <button type="button" data-panel="settings">Settings</button>
+        <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
+        <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
+        <button type="button" data-panel="playtest"><img data-ui="flask" alt="">Playtest</button>
+        <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
+        <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
       </nav>
     </header>
     <section class="lobby-stage">
       <p class="squad" id="squadName">Your six</p>
       <div class="party" id="party">
+        <canvas id="stage" width="200" height="40" aria-hidden="true"></canvas>
         <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b></div>
       </div>
     </section>
@@ -4342,7 +4379,7 @@ function drawWorld(V, m, cam, fx, o) {
     }
     ctx.globalAlpha = 1;
   }
-  for (const tg of tags) tg();
+  if (!o.lobby) for (const tg of tags) tg();          // (behind the lobby: no names or bars, just the world)
 
   // ---- arrows and thrown jars ----
   for (const p of m.projectiles) {
@@ -4393,7 +4430,7 @@ function drawWorld(V, m, cam, fx, o) {
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  edgeMarkers(ctx, V, m, camX, camY, me, t);
+  if (!o.lobby) edgeMarkers(ctx, V, m, camX, camY, me, t);
   if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
   if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
   if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
@@ -5564,7 +5601,7 @@ const __client_lobby_js = (() => {
 const { CUSTOM, DEFAULT_LOOK, lookFrom } = __shared_data_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
-const { ellipse, INK } = __client_art_js;
+const { ellipse, INK, makeSprite, PAL } = __client_art_js;
 const { setMuted, isMuted } = __client_audio_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
@@ -5586,7 +5623,7 @@ const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {})
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
@@ -5628,11 +5665,53 @@ function drawModes() {
 function drawParty() {
   const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
   for (const el of [...P.querySelectorAll('.invite')]) el.remove();
-  const slot = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends'; b.innerHTML = '<i>+</i><span>Invite</span>'; return b; };
+  const slot = () => {                               // an empty spot: a dark silhouette waiting for a friend
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends';
+    b.innerHTML = '<canvas width="96" height="96"></canvas><span><i>+</i> Invite</span>';
+    drawGhost(b.querySelector('canvas'));
+    return b;
+  };
   for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
   for (let i = 0; i < right; i++) P.appendChild(slot());
   P.classList.toggle('many', others > 3);
   $('squadName').textContent = { 2: 'Your duo', 4: 'Your squad', 6: 'Your six' }[teamSize()] || 'Your team';
+}
+// A fighter's shape in shadow, for an empty party spot.
+function drawGhost(cv) {
+  const fr = bodyFrames(lookFrom(DEFAULT_LOOK)).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
+  x.imageSmoothingEnabled = false;
+  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
+  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#1b1410'; x.fillRect(0, 0, 96, 96); x.globalCompositeOperation = 'source-over';
+}
+// The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour.
+let stageKey = '';
+function drawStage(col) {
+  const c = $('stage'); if (!c || stageKey === col) return;
+  stageKey = col;
+  const x = c.getContext('2d'), W = c.width, H = c.height;
+  x.clearRect(0, 0, W, H);
+  x.globalAlpha = 0.35; ellipse(x, W / 2, H / 2 + 6, 96, 14, '#000'); x.globalAlpha = 1;
+  ellipse(x, W / 2, H / 2 + 3, 94, 14, INK); ellipse(x, W / 2, H / 2 + 3, 93, 13, '#4f4a44');   // the side
+  ellipse(x, W / 2, H / 2, 94, 13, INK); ellipse(x, W / 2, H / 2, 93, 12, '#8d8780'); ellipse(x, W / 2, H / 2 - 1, 86, 10, '#a39d91');
+  let s = 7;
+  for (let i = 0; i < 70; i++) { s = (s * 9301 + 49297) % 233280; const a = (s / 233280) * Math.PI * 2, r = ((s * 7) % 100) / 100; x.fillStyle = i % 3 ? '#8d8780' : '#b8b2a6'; x.fillRect(Math.round(W / 2 + Math.cos(a) * 84 * r), Math.round(H / 2 - 1 + Math.sin(a) * 9 * r), 2, 1); }
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; x.fillStyle = col; x.globalAlpha = 0.55 + 0.45 * ((i % 2) ? 1 : 0); x.fillRect(Math.round(W / 2 + Math.cos(a) * 92), Math.round(H / 2 + Math.sin(a) * 12.5), 2, 1); }
+  x.globalAlpha = 1;
+}
+// Little pixel pictures for the menu buttons.
+const UI_ICONS = {
+  shirt:   ['.ww...ww.', 'wwww.wwww', 'wwwwwwwww', '.wwwwwww.', '..wwwww..', '..wwwww..', '..wwwww..'],
+  friends: ['..ww...ww.', '.wwww.wwww', '.wwww.wwww', '..ww...ww.', '.wwww.wwww', 'wwwwwwwwww', 'wwwwwwwwww'],
+  flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],
+  book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
+  gear:    ['...ww...', '.w.ww.w.', '..wwww..', 'wwwWWwww', 'wwwWWwww', '..wwww..', '.w.ww.w.', '...ww...'],
+};
+function drawUiIcons() {
+  for (const img of document.querySelectorAll('img[data-ui]')) {
+    const rows = UI_ICONS[img.dataset.ui]; if (!rows) continue;
+    img.src = makeSprite(rows, Object.assign({}, PAL, { w: '#e8dcc4', W: '#8f8470', y: '#ebc152' })).toDataURL();
+  }
 }
 // The Hearth, as the game's emblem: a stone ring with flames in the three team colours.
 function drawEmblem() {
@@ -5704,12 +5783,13 @@ function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
+  drawStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
   // the stage: a soft glow in your outfit colour
-  x.globalAlpha = 0.35; ellipse(x, W / 2, H - 14, 22, 6, look.outfit[0]); x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
+  x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
   const k = 3, img = fr.n, gw = img.width, gh = img.height;
   const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
   x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
@@ -5849,7 +5929,8 @@ function frame(ts) {
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
-    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
+    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
+    $('game').classList.toggle('lobbybg', !$('menu').hidden);   // softened behind the lobby
     if (playing) {
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
