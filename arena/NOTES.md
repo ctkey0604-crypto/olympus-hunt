@@ -33,8 +33,9 @@ and the project layout. This file is how to work on it and where things stand.
   a shadow and a dashed ring mark the spot for 6 s, it tumbles in and lands a few steps from you, and it still
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
-  - In bot-only matches Hearths almost never fall: raids happen and walls break, but builders and guards keep up.
-    Fine for now (people raid better); worth watching once people play.
+  - Bot raids: a team plans a raid every minute or two; its fighters meet outside the target fort, hack at the same
+    door or wall until there's a way in, then at the Hearth (1300 health). About one or two Hearths fall per 30
+    minutes of bot-only play (`hr/measure` style runs: `node` a script that steps matches and counts `hearthDown`).
   - Fists are only what's in your empty hand: everyone comes back with a weapon. The punch animation also
     shows when gathering.
   - Online play, the Android app, accounts and cosmetics aren't started.
