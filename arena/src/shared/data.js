@@ -26,11 +26,11 @@ export const RARITY = [
   { name: 'Legendary', mult: 1.4,  color: '#ebc152' },
 ];
 
-// Things you carry. Heals take time to use; armor is put on at once; Greek fire is thrown.
+// Things you carry. Heals take time to use; armor is put on at once; firebombs are thrown.
 export const ITEMS = {
   herb:   { name: 'Herbs',  heal: 25, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 70, useTime: 3.2, max: 3 },
-  fire:   { name: 'Greek fire', max: 3 },
+  fire:   { name: 'Firebomb', max: 3 },
   scraps: { name: 'Leather scraps', armor: 25 },
   plate:  { name: 'Bronze plate',   armor: 50 },
 };
@@ -48,12 +48,13 @@ export const BUILD_MENU = ['wall', 'stone', 'door', 'slit'];
 export const PIECE_BY_KIND = {};
 for (const [id, p] of Object.entries(PIECES)) PIECE_BY_KIND[p.kind] = id;
 
-// Teams wear their colour, picked to stand out on grass. Names come from the palette, not from any god.
+// Colors v colors: a team is its colour, and that's its name. Picked to stand out on grass (so no green team).
+// flame: the team's Hearth burns in its own colour (outer, middle, core).
 export const TEAMS = [
-  { name: 'Terracotta', color: '#cf6a2f', shade: '#86391a', light: '#f0a070' },
-  { name: 'Aegean',     color: '#4f8fc7', shade: '#2c5684', light: '#9fc8ef' },
-  { name: 'Saffron',    color: '#e9c04f', shade: '#a8842a', light: '#fbe3a0' },
-  { name: 'Violet',     color: '#9a6bc0', shade: '#5a3b78', light: '#c8a8e6' },
+  { name: 'Red',    color: '#d8443a', shade: '#8c2420', light: '#ff978c', flame: ['#b8261c', '#ff5a3c', '#ffd2a8'] },
+  { name: 'Blue',   color: '#3f82d8', shade: '#20468c', light: '#96c4ff', flame: ['#1f4fb0', '#4f9cff', '#d8f0ff'] },
+  { name: 'Yellow', color: '#e8c23a', shade: '#9c7c12', light: '#fff0a0', flame: ['#c08a10', '#ffd23f', '#fff6c8'] },
+  { name: 'Purple', color: '#9b5fd0', shade: '#55307c', light: '#d2b0f2', flame: ['#6a2a9a', '#b46cf0', '#f0d8ff'] },
 ];
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
@@ -65,12 +66,11 @@ export const LOOT = {
 };
 export const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };
 
-// Greek names for bots (people, not gods).
-export const NAMES = ['Kallias', 'Thalia', 'Doros', 'Ione', 'Nikias', 'Phaedra', 'Leandros', 'Myrto', 'Theron', 'Xanthe',
-  'Damon', 'Eirene', 'Lykos', 'Melina', 'Orestes', 'Stavros', 'Zoe', 'Ariston', 'Chloe', 'Demos', 'Galene', 'Hektor',
-  'Iason', 'Kleon', 'Lysandra', 'Milo', 'Nysa', 'Pelias', 'Sophia', 'Timon', 'Xenia', 'Yannis', 'Zeno', 'Agatha',
-  'Basil', 'Kyra', 'Dion', 'Elpis', 'Phoebe', 'Gaios', 'Helena', 'Ilias', 'Kassia', 'Mikos', 'Nikandros', 'Petra',
-  'Sappho', 'Thekla', 'Vasos', 'Alexis', 'Daphne', 'Evander', 'Irene', 'Korinna', 'Lukas', 'Maia', 'Philon', 'Rhodope'];
+// Short, plain names for bots.
+export const NAMES = ['Ash', 'Bea', 'Cole', 'Dex', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', 'Jax', 'Kit', 'Lou', 'Max', 'Nell',
+  'Oz', 'Pip', 'Quinn', 'Rex', 'Sky', 'Tess', 'Uma', 'Vic', 'Wren', 'Yuri', 'Zed', 'Ada', 'Bo', 'Cy', 'Dot', 'Ezra',
+  'Flo', 'Gil', 'Hux', 'Ike', 'Jo', 'Kai', 'Lux', 'Mo', 'Nico', 'Otto', 'Pia', 'Ray', 'Sol', 'Tam', 'Vi', 'Wes', 'Ari',
+  'Bex', 'Cal', 'Dee', 'Finn', 'Gem', 'Hank', 'Iris', 'June', 'Kip', 'Lars', 'Mae', 'Ned', 'Ora', 'Pax', 'Rue'];
 
 // Looks: a skin tone and hair each; the tunic is the team's colour.
 export const LOOKS = {

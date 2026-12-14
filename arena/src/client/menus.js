@@ -77,7 +77,7 @@ export function howtoHTML(touch) {
     ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
     ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
     ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
-    ['Heal · Swap · Fire', 'Their buttons. Fire throws Greek fire, which burns walls down'],
+    ['Heal · Swap · Fire', 'Their buttons. Fire throws a firebomb, which burns walls down'],
     ['Shipment', 'Ship button, when you have the coins'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
@@ -86,7 +86,7 @@ export function howtoHTML(touch) {
     ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
     ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
     ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
-    ['Greek fire', '<kbd>G</kbd> throws it. It burns walls down'],
+    ['Firebomb', '<kbd>G</kbd> throws one. It burns walls down'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];

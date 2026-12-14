@@ -79,7 +79,7 @@ export function updateHud(m, me, o) {
   set('itHerb', 'html', `<img class="ic" src="${iconURL('herb')}" alt="Herbs"><b>${me.items.herb}</b>`);
   set('itElixir', 'html', `<img class="ic" src="${iconURL('elixir')}" alt="Elixir"><b>${me.items.elixir}</b>`);
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
-  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Greek fire"><b>${me.items.fire}</b><kbd>G</kbd>`);
+  set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));

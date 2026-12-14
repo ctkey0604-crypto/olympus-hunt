@@ -6,7 +6,7 @@
 //   Roll, Use, Heal, Swap, Fire, Ship and Build are buttons around it. In build mode the attack button places the piece
 //   shown in front of you; hold it and walk to lay a line of walls.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
-//   Q or the wheel swaps, H heals, G throws Greek fire, T calls a shipment, B builds (1-4 pick a piece, click places).
+//   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
 
 import { WEAPONS, BUILD_MENU } from '../shared/data.js';

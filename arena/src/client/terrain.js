@@ -14,7 +14,7 @@ const GROUNDS = {
   sand:   ['#d8c08a', '#c9ae74', '#e6d2a0', '#cdb47c'],
   water:  ['#2c6a8a', '#2a6383', '#3b82a3', '#2f7092'],
   rubble: ['#8f8677', '#7d7466', '#a39a8a', '#6f675a'],
-  marble: ['#d3c7ad', '#c3b69b', '#c9bca1', '#b8ab90'],
+  marble: ['#b4b0a6', '#a39f95', '#aca89e', '#97938a'],   // the stone plaza in the middle (grey flagstones)
   planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
 };
 const G_IDX = Object.keys(GROUNDS), GC = G_IDX.map(k => GROUNDS[k].map(rgb));
@@ -25,11 +25,11 @@ GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.T
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
 GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('forest'); GROUND_OF[T.PEBBLES] = gi('grass');   // the ground stays as it was
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
-const C_GROUT = rgb('#a2967d'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#b77a55'), C_RING_D = rgb('#8a5a40'), C_RING_IN = rgb('#b9ab90'), C_INK = rgb('#1a1210');
+const C_GROUT = rgb('#87837b'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#d2cec3'), C_RING_D = rgb('#7c7870'), C_RING_IN = rgb('#c0bcb2'), C_INK = rgb('#1a1210');
 
 export const MINI_COLORS = [];
 Object.assign(MINI_COLORS, {
-  [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#d3c7ad', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
+  [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#b4b0a6', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
   [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
   [T.RUBBLE]: '#8f8677', [T.STUMP]: '#3f5f2a', [T.PEBBLES]: '#6b7550',
 });
@@ -97,7 +97,7 @@ export function makeTerrain(map) {
       } else if (t === T.WATER) {
         if (R() < 0.5) dot('#3b82a3', 2 + R() * 9, 3 + R() * 10, 3 + ((R() * 3) | 0), 1);
       } else if (t === T.MARBLE && R() < 0.1) {
-        let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#9c9078', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
+        let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#8c887f', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
       }
     }
     return c;

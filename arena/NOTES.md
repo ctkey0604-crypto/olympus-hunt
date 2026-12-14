@@ -10,24 +10,27 @@ and the project layout. This file is how to work on it and where things stand.
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
   sprint, roll and stamina; coins; building (wooden wall, stone wall, door, arrow slit) with wood and stone gathered
-  from trees and rocks; Greek fire; shipments; chests that refill; the respawn weapon picker; whole-body animations in
+  from trees and rocks; firebombs; shipments; chests that refill; the respawn weapon picker; whole-body animations in
   three directions; bots with jobs (builder, guard, fighters) that raid together; seats that real players can take
   over or leave mid-match, keeping real players on one team.
 - **Look and feel (latest pass):** wooden walls join up by themselves, Clash of Clans style: each wall looks at its
   neighbours and draws one joined run, so an up-and-down wall reads as one fence instead of a stack of logs. Dragging
-  to build locks to a straight line and fills any gaps. No floors anywhere (forts are grass inside; the Agora keeps
-  its marble). Weapons swing on a spring: they lag a little behind your aim and settle, each at its own speed (the
+  to build locks to a straight line and fills any gaps. No floors anywhere (forts are grass inside; the stone plaza
+  in the middle stays). Weapons swing on a spring: they lag a little behind your aim and settle, each at its own speed (the
   dagger snaps, the axe is heavy) and each with its own resting carry. The bow is smaller (about chest high).
 - **Trees and rocks (latest):** every hit wears them down (a notch in the trunk, cracks in the rock; no health bars).
   A tree that has given 64 wood falls over and leaves a stump you can walk over; a rock crumbles into pebbles after
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Hearths are worth points (latest):** putting out an enemy Hearth gives your team 25 points. The Playtest tab can
+- **Colors v colors (latest):** teams are Red, Blue, Yellow, Purple (no green: it would vanish into the grass). Bots have
+  short plain names, Greek fire is now the firebomb, the middle is a grey stone plaza, and each Hearth burns in its
+  team's colour with a glow on the ground.
+- **Hearths are worth points:** putting out an enemy Hearth gives your team 25 points. The Playtest tab can
   make it 50, or make it win the match outright. Team scores are points now; kills are still counted on their own.
 - **Polish pass (latest):** a felled tree lands as a log with its crown flat on the ground; a broken rock bursts into
   chunks; standing behind a tree fades only its leaves; enemy names only over the one you're targeting; damage
-  numbers sit above the bars; the comeback panel has a backing; the Agora's ring is a muted inlay; the supply crate is
+  numbers sit above the bars; the comeback panel has a backing; the middle plaza's ring is a muted inlay; the supply crate is
   bigger, iron-framed and X-braced, so it never looks like a chest.
 - **Shipments:** no more light beam. The crate is flung in by catapult from your fort's side of the map:
   a shadow and a dashed ring mark the spot for 6 s, it tumbles in and lands a few steps from you, and it still
@@ -46,7 +49,7 @@ and the project layout. This file is how to work on it and where things stand.
 - Open `public/index.html` (double-click works). The **Playtest** tab sets teams (2/3/4), per team (4/6/8), kills to
   win (50/100/150), what a Hearth is worth (25/50/the win), time limit, bot skill, run speed, damage and stamina. Saved in that browser.
 - Laptop: WASD move, Shift sprint, Space/right click roll, mouse aim and click to attack, E use, Q swap, H heal,
-  G Greek fire, T shipment, B build (1-4 pick a piece; click, or drag for a straight line; right click or B to stop),
+  G firebombs, T shipment, B build (1-4 pick a piece; click, or drag for a straight line; right click or B to stop),
   Esc pause.
 - Phone: left thumb moves (push to the edge to sprint), the red button attacks (hold = auto-aim, drag = aim), Roll,
   Use, Heal, Swap, Fire, Ship and Build round it. In build mode the red button becomes Place.
@@ -80,7 +83,7 @@ All in `src/shared/config.js` and `src/shared/data.js`.
   `STIFF` (how springy: higher snaps faster, lower swings heavier).
   An unarmored fighter at 100 health falls to about 6 sword hits (2.5 s of steady hitting).
 - **Building:** `PIECES` in data.js (cost, health); `build.pieceCap`, `vsMelee` / `vsAxe` / `vsArrow` / `vsHearth`
-  (how hard each hit hurts a piece), `build.fire` (Greek fire), `map.buildRadius` (how far from the Hearth you may build),
+  (how hard each hit hurts a piece), `build.fire` (firebombs), `map.buildRadius` (how far from the Hearth you may build),
   `map.fortClear` (the open meadow round each fort), `gather` (wood and stone per hit; `tree`/`rock`: how much one gives before it goes;
   `regrow`/`reform`: seconds to come back).
 - **Money:** `coins.kill`, `coins.chest`, `shipment.cost`, `shipment.flightTime` (how long the landing spot shows), `chests.refill`, `loot.despawn`.

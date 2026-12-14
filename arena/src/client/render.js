@@ -363,7 +363,7 @@ export function drawWorld(V, m, cam, fx, o) {
     ctx.fillStyle = '#f3e9d4'; ctx.fillRect(Math.round(x - Math.cos(a) * 7), Math.round(yy - Math.sin(a) * 7), 1, 1);
     ellipse(ctx, x, y, 2, 0, 'rgba(0,0,0,.25)');
   }
-  // ---- Greek fire ----
+  // ---- firebombs burning ----
   for (const fi of m.fires) {
     if (!inView(fi.x, fi.y)) continue;
     const k = clamp(fi.t / 0.8, 0, 1), n = Math.round(fi.r * 1.6);
@@ -441,20 +441,21 @@ function drawPiece(ctx, m, b, t, o, tags) {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
     const s = doorTile(mask, open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay);
   } else if (b.kind === 'hearth') {
-    const s = hearthSprite(tm.color); ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
+    const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
-    for (let i = 0; i < 10; i++) {                         // the fire: flickering columns of flame
+    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); ellipse(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
+    for (let i = 0; i < 10; i++) {                         // the fire, in the team's colour: flickering columns of flame
       const h = h2(i, Math.floor(t * 10) + b.id), fx2 = cx - 5 + (i % 5) * 2 + (h & 1), ht = Math.round((3 + (h % 7)) * k);
-      ctx.fillStyle = '#d9493b'; ctx.fillRect(fx2, fy - ht, 2, ht);
-      ctx.fillStyle = h & 2 ? '#ffd463' : '#ff7a2b'; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
+      ctx.fillStyle = fl[0]; ctx.fillRect(fx2, fy - ht, 2, ht);
+      ctx.fillStyle = h & 2 ? fl[2] : fl[1]; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
     }
-    if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = '#ffd463'; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
+    if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }
   // cracks when badly damaged, a bar when recently hit
   if (b.hp < b.maxHp * 0.5 && b.kind !== 'hearth') { pline(ctx, x0 + 4, by - 14, x0 + 8, by - 8, INK); pline(ctx, x0 + 8, by - 8, x0 + 6, by - 4, INK); }
   if (t - b.hitT < 3 || (b.kind === 'hearth' && b.hp < b.maxHp)) {
     const top = b.kind === 'hearth' ? by - 46 : by - 32;
-    tags.push(() => bar(ctx, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? '#ff7a2b' : tm.light));
+    tags.push(() => bar(ctx, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
   }
 }
 

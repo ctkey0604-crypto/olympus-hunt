@@ -1,9 +1,14 @@
 # Arena (working title) · the plan
 
 An Inspirapixel game, **mobile first**: built in the browser, shipped as an Android app (Capacitor), then online
-(Cloudflare Durable Objects). Pixel art in Olympus Hunt's style; Greek in flavour (names, places, Greek fire, a
-Hearth) but not about gods, so it doesn't feel like another Olympus Hunt. "arena" is the name in code until the game
+(Cloudflare Durable Objects). Same font and pixel-art style as Olympus Hunt, but its
+own thing: **colors v colors**. Teams are Red, Blue, Yellow (and Purple with four); no Greek theme, no gods. Each
+team's Hearth burns in its colour. "arena" is the name in code until the game
 has a real one (ideas so far: Hearthfall, Emberhold, Obolrun).
+
+
+Decisions log: the Greek theme was dropped (Dec 2026) because it felt like an Olympus Hunt sequel; teams became
+plain colours, bots got short plain names, Greek fire became firebombs, the marble Agora became a grey stone plaza.
 
 ## The game, in one breath
 
@@ -12,7 +17,7 @@ own side of the map. **Points win**: 1 for a kill, 25 for putting out an enemy H
 30 minutes.
 Fallen fighters come back at their team's **Hearth** a few seconds later; destroy a team's Hearth and they come back
 at a far camp, slower, until it relights. Chop trees and break rocks for wood and stone, **build** walls, doors and
-arrow slits round your fort; burn the enemy's down with **Greek fire**. Coins from kills and chests buy **shipments**:
+arrow slits round your fort; burn the enemy's down with **firebombs**. Coins from kills and chests buy **shipments**:
 a supply crate flung in by catapult (a shadow and a ring show where it lands; don't stand under it). Trees fall and
 rocks crumble when you've taken everything from them, and grow back a few minutes later. Rolling (a moment nothing can hurt you), sprinting and a stamina bar
 in the style of Monster Hunter.
@@ -53,9 +58,9 @@ arena/
     shared/          THE RULES. No drawing, no keyboard, no sound. Runs in the browser now, on the server later.
       config.js        every number worth tuning, in one place, and the Playtest settings
       data.js          weapons, items, building pieces, teams, loot tables, bot names
-      map.js           builds the map from a seed: forts, the Agora, ruins, groves, ponds, roads
+      map.js           builds the map from a seed: forts, the stone plaza in the middle, ruins, groves, ponds, roads
       match.js         one match: setup, one tick, respawns, chests, shipments, the score and the end
-      combat.js        swings, arrows, rolls, sprint and stamina, healing, Greek fire, damage, kills
+      combat.js        swings, arrows, rolls, sprint and stamina, healing, firebombs, damage, kills
       build.js         building pieces, damaging them, the Hearth going out
       seats.js         who plays which seat: real players together, bots for the rest
       bots.js          bot brains: builders, guards, fighters, raids, rolls
