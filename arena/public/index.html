@@ -133,6 +133,10 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 .bp em.no{color:#ff8a6c}
 .bp kbd{position:absolute;left:3px;top:2px;font-size:9px;padding:0 3px}
 .bp.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
+#buildPieces{flex-wrap:wrap;justify-content:center;max-width:min(96vw,640px)}
+.bp.bld img{height:30px;width:auto;object-fit:contain}
+.bp.full{opacity:.45}
+.bp.rm b{color:#ff9a84}
 .bp.on b{color:var(--bone)}
 #buildInfo{display:flex;gap:8px;align-items:center;background:#000c;padding:3px 4px 3px 10px;border-radius:2px;font-size:12px}
 #buildWhy{color:var(--bone-dim)}
@@ -261,6 +265,10 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 #target.safe{color:var(--gold,#ebc152)}
+#spawnPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#spawnPick:empty{display:none}
+#spawnPick button{padding:6px 10px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);color:var(--bone);font-size:12px}
+#spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
 
 </style>
 </head>
@@ -306,6 +314,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
   </div>
   <div id="respawn" hidden>
     <div id="respawnText"></div>
+    <div id="spawnPick"></div>
   </div>
   <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
 </div>
@@ -642,16 +651,35 @@ const ITEMS = {
   plate:  { name: 'Bronze plate',   armor: 50 },
 };
 
-// Building. Pieces sit on the tile grid inside your fort's area. kind numbers are what the map stores.
-// door: your team walks through it. slit: your team's arrows and spears go through it, nobody walks through.
+// Building. Pieces sit on the tile grid inside your territory (near your Hearth or one of your buildings).
+// kind numbers are what the map stores. door: your team walks through it, nobody else does.
+// Buildings are 2x2: each claims ground round it (claim, in tiles) where your team may build, is worth points to
+// whoever destroys it, and does a job: see BUILDINGS below. max: how many a team may have. anywhere: it may go
+// anywhere outside enemy territory (and brings its own claim with it), which is how a team spreads out.
 const PIECES = {
-  wall:   { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
-  stone:  { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 700, mat: 'stone' },
-  door:   { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
-  slit:   { kind: 4, name: 'Arrow slit',  cost: { stone: 15, wood: 10 }, hp: 480, mat: 'stone' },
-  hearth: { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
+  wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
+  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 700, mat: 'stone' },
+  door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
+  hearth:  { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
+  armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
+             blurb: 'Your team comes back with a sword' },
+  mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
+             blurb: 'Wood for your team every 10 s. Build it by trees, anywhere' },
+  quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
+             blurb: 'Stone for your team every 10 s. Build it by rocks, anywhere' },
+  tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
+             blurb: 'Shoots enemies that come close' },
+  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true,
+             blurb: 'Your team can come back here. Build it anywhere' },
 };
-const BUILD_MENU = ['wall', 'stone', 'door', 'slit'];
+const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'remove'];
+// What the buildings do, tuned here.
+const BUILDINGS = {
+  income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
+  tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
+  armory: { weapon: 'sword' },                               // what your team comes back with while it stands
+  refund: 0.5,                                               // taking your own piece down gives back this much
+};
 const PIECE_BY_KIND = {};
 for (const [id, p] of Object.entries(PIECES)) PIECE_BY_KIND[p.kind] = id;
 
@@ -687,7 +715,7 @@ const LOOKS = {
   you: ['#cf6a2f', '#86391a'],
 };
 
-return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, LOOKS };
+return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, LOOKS };
 })();
 
 // ---- shared/map.js ----
@@ -841,8 +869,8 @@ function generateMap(seed, cfg) {
     }
   }
 
-  // 8. The forts: an open meadow all round (room to build), grass inside. f.pieces is the fort's plan: only its corner
-  //    posts stand at the start; the team builds the rest (bots follow the plan, people see it as an outline).
+  // 8. The forts: an open meadow all round (room to build), grass inside. Only four corner posts stand at the start;
+  //    the team builds the rest, any shape it likes.
   for (const f of forts) {
     for (let y = f.ty - CLEAR - 1; y <= f.ty + CLEAR + 1; y++) for (let x = f.tx - CLEAR - 1; x <= f.tx + CLEAR + 1; x++) {
       const d = Math.hypot(x - f.tx, y - f.ty);
@@ -852,28 +880,9 @@ function generateMap(seed, cfg) {
     }
     // No floor: inside the walls is plain grass (the road stops at the gate).
     for (let y = f.ty - 4; y <= f.ty + 4; y++) for (let x = f.tx - 4; x <= f.tx + 4; x++) set(x, y, fbm(seed + 3, x, y, 12) > 0.6 ? T.MEADOW : T.GRASS);
-    const dx = ct - f.tx, dy = ct - f.ty;                         // the main gate faces the middle
+    const dx = ct - f.tx, dy = ct - f.ty;                         // the front faces the middle
     const gate = Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx) * 4, 0] : [0, Math.sign(dy) * 4];
-    const back = [-gate[0], -gate[1]];
-    f.pieces = [];
-    for (let oy = -4; oy <= 4; oy++) for (let ox = -4; ox <= 4; ox++) {
-      if (Math.max(Math.abs(ox), Math.abs(oy)) !== 4) continue;
-      let kind = 'wall';
-      if ((ox === gate[0] && oy === gate[1]) || (ox === back[0] && oy === back[1])) kind = 'door';
-      else if (gate[0] && ox === gate[0] && Math.abs(oy) === 2) kind = 'slit';
-      else if (gate[1] && oy === gate[1] && Math.abs(ox) === 2) kind = 'slit';
-      f.pieces.push({ tx: f.tx + ox, ty: f.ty + oy, kind, post: Math.abs(ox) === 4 && Math.abs(oy) === 4 });   // posts: the corners, there at the start
-    }
-    // A few trees and rocks just outside the walls, so the first wood and stone isn't a long walk away.
-    for (let k = 0, placed = 0; k < 60 && placed < 10; k++) {
-      const a = R() * Math.PI * 2, d = 7 + R() * 4, x = Math.round(f.tx + Math.cos(a) * d), y = Math.round(f.ty + Math.sin(a) * d);
-      if (get(x, y) !== T.GRASS && get(x, y) !== T.MEADOW) continue;
-      if (Math.abs(x - f.tx) <= 5 && Math.abs(y - f.ty) <= 5) continue;
-      let crowded = false;
-      for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (get(xx, yy) === T.TREE || get(xx, yy) === T.ROCK || get(xx, yy) === T.DIRT) crowded = true;
-      if (crowded) continue;
-      set(x, y, placed < 7 ? T.TREE : T.ROCK); placed++;
-    }
+    f.posts = [[-4, -4], [4, -4], [-4, 4], [4, 4]].map(([ox, oy]) => ({ tx: f.tx + ox, ty: f.ty + oy }));   // all that stands at the start
     f.gate = { tx: f.tx + gate[0], ty: f.ty + gate[1] };
     f.spawns = [];
     for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) if (Math.max(Math.abs(ox), Math.abs(oy)) === 2) f.spawns.push({ x: (f.tx + ox + 0.5) * TS, y: (f.ty + oy + 0.5) * TS });
@@ -938,11 +947,11 @@ const __shared_physics_js = (() => {
 const { TILE_FLAGS, F, T } = __shared_map_js;
 // MOVING AND BUMPING. Fighters are circles; the map is a grid of square tiles, and built pieces sit on tiles too.
 // A fighter moves, and if it ends up overlapping something solid it is pushed back out the shortest way.
-// "team" matters for built pieces: your own doors let you through, your own arrow slits let your arrows through.
+// "team" matters for built pieces: your own doors let you through.
 
 
 
-const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, SLIT: 4, HEARTH: 5 };
+const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, HEARTH: 5 };   // 6-10: the 2x2 buildings
 
 const tileAt = (map, tx, ty) => (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n ? T.TREE : map.tiles[ty * map.n + tx]);
 const flagsAtTile = (map, tx, ty) => TILE_FLAGS[tileAt(map, tx, ty)];
@@ -962,7 +971,7 @@ function blocksShot(map, tx, ty, team = -1) {
   const i = ty * map.n + tx;
   if (TILE_FLAGS[map.tiles[i]] & F.SHOT) return true;
   const k = map.sKind[i];
-  return k !== 0 && !(k === S.SLIT && map.sTeam[i] === team);
+  return k !== 0;
 }
 const solidAt = (map, x, y, team) => blocksMove(map, Math.floor(x / map.tile), Math.floor(y / map.tile), team);
 const walkableTile = (map, tx, ty, team) => !blocksMove(map, tx, ty, team);
@@ -1105,30 +1114,78 @@ return { emit };
 
 // ---- shared/build.js ----
 const __shared_build_js = (() => {
-const { PIECES, BUILD_MENU } = __shared_data_js;
+const { PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
 const { emit } = __shared_events_js;
-// BUILDING. Pieces (walls, doors, arrow slits, the Hearth) sit on map tiles. The match keeps them in m.builds, keyed
-// by tile number; the map keeps a quick lookup (sKind, sTeam) for moving and shooting.
-// You can build within your fort's area, close enough to reach, on open ground nobody's standing on.
+// BUILDING. Pieces (walls, doors, the Hearth) sit on one map tile; buildings (armory, mill, quarry, watchtower,
+// outpost) cover 2x2. The match keeps each piece once in m.builds, keyed by its top-left tile; m.cover points a
+// building's other tiles back to it. The map keeps a quick lookup of every covered tile (sKind, sTeam) for moving
+// and shooting. You may build inside your territory: near your Hearth, or near one of your buildings.
 
 
 
 
 
 const tileOf = (m, x, y) => [Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)];
-const pieceAt = (m, tx, ty) => (tx < 0 || ty < 0 || tx >= m.map.n || ty >= m.map.n ? null : m.builds[ty * m.map.n + tx] || null);
+function pieceAt(m, tx, ty) {
+  if (tx < 0 || ty < 0 || tx >= m.map.n || ty >= m.map.n) return null;
+  const i = ty * m.map.n + tx;
+  return m.builds[i] || (m.cover[i] !== undefined ? m.builds[m.cover[i]] || null : null);
+}
+const sizeOf = kind => (PIECES[kind] && PIECES[kind].size) || 1;
+const isBuilding = kind => sizeOf(kind) > 1;
+// The tiles a piece of this kind covers when placed at (tx, ty).
+function footprint(kind, tx, ty) {
+  const s = sizeOf(kind), out = [];
+  for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) out.push([tx + x, ty + y]);
+  return out;
+}
+// Middle of a piece, in pixels.
+const pieceCenter = (m, b) => { const s = sizeOf(b.kind), TS = m.map.tile; return { x: (b.tx + s / 2) * TS, y: (b.ty + s / 2) * TS }; };
 const teamPieces = (m, team) => Object.values(m.builds).filter(b => b.team === team && b.kind !== 'hearth').length;
+const countOf = (m, team, kind) => Object.values(m.builds).filter(b => b.team === team && b.kind === kind).length;
+const buildingsOf = (m, team) => Object.values(m.builds).filter(b => b.team === team && isBuilding(b.kind));
 
-function addPiece(m, tx, ty, id, team, hpFrac = 1) {
-  const P = PIECES[id], i = ty * m.map.n + tx;
-  const b = { id: m.nextId++, tx, ty, i, kind: id, team, hp: Math.round(P.hp * hpFrac), maxHp: P.hp, hitT: -9 };
-  m.builds[i] = b; m.map.sKind[i] = P.kind; m.map.sTeam[i] = team;
+function addPiece(m, tx, ty, id, team, hpFrac = 1, by = 0) {
+  const P = PIECES[id], n = m.map.n, i = ty * n + tx;
+  const b = { id: m.nextId++, tx, ty, i, kind: id, team, hp: Math.round(P.hp * hpFrac), maxHp: P.hp, hitT: -9, by };
+  m.builds[i] = b;
+  if (isBuilding(id)) m.claimV = (m.claimV || 0) + 1;       // territory changes
+  for (const [x, y] of footprint(id, tx, ty)) {
+    const j = y * n + x;
+    m.map.sKind[j] = P.kind; m.map.sTeam[j] = team;
+    if (j !== i) m.cover[j] = i;
+  }
   return b;
 }
 function removePiece(m, b) {
-  delete m.builds[b.i]; m.map.sKind[b.i] = 0; m.map.sTeam[b.i] = -1;
+  const n = m.map.n;
+  delete m.builds[b.i];
+  if (isBuilding(b.kind)) m.claimV = (m.claimV || 0) + 1;
+  for (const [x, y] of footprint(b.kind, b.tx, b.ty)) {
+    const j = y * n + x;
+    m.map.sKind[j] = 0; m.map.sTeam[j] = -1;
+    delete m.cover[j];
+  }
 }
+
+// Territory: within buildRadius tiles of your Hearth's spot, or within a building's claim of it. Kept as a map of
+// tiles per team, worked out again only when a building goes up or comes down.
+function claimGrid(m, team) {
+  const C = m._claim || (m._claim = { v: -1, grids: [] });
+  if (C.v !== m.claimV) { C.v = m.claimV; C.grids = []; }
+  if (C.grids[team]) return C.grids[team];
+  const n = m.map.n, g = new Uint8Array(n * n), fo = m.map.forts[team];
+  const stamp = (cx, cy, r) => {
+    for (let y = Math.max(0, Math.floor(cy - r)); y <= Math.min(n - 1, Math.ceil(cy + r)); y++)
+      for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(n - 1, Math.ceil(cx + r)); x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) g[y * n + x] = 1;
+  };
+  stamp(fo.tx + 0.5, fo.ty + 0.5, m.cfg.map.buildRadius);
+  for (const b of Object.values(m.builds)) if (b.team === team && isBuilding(b.kind)) stamp(b.tx + 1, b.ty + 1, PIECES[b.kind].claim);
+  return (C.grids[team] = g);
+}
+const claimOf = (m, team, tx, ty) => tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && claimGrid(m, team)[ty * m.map.n + tx] === 1;
+const enemyClaim = (m, team, tx, ty) => m.teams.some(t => t.id !== team && claimOf(m, t.id, tx, ty));
 
 // How much of a hit a piece takes, by what hit it.
 function pieceDamage(m, b, cause, w, amount) {
@@ -1144,51 +1201,76 @@ const hearthSafe = m => m.phase !== 'live' || m.time - m.liveT < m.cfg.match.saf
 
 function damagePiece(m, b, amount, src, cause) {
   if (!b || m.phase === 'over' || amount <= 0) return;
-  if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: (b.tx + 0.5) * m.map.tile, y: (b.ty + 0.5) * m.map.tile, team: b.team, by: src ? src.id : 0 }); return; }
+  const c = pieceCenter(m, b);
+  if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: c.x, y: c.y, team: b.team, by: src ? src.id : 0 }); return; }
   b.hp -= amount; b.hitT = m.time;
-  const TS = m.map.tile, x = (b.tx + 0.5) * TS, y = (b.ty + 0.5) * TS;
-  emit(m, 'pieceHit', { x, y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });
+  emit(m, 'pieceHit', { x: c.x, y: c.y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });
   if (b.hp > 0) return;
   removePiece(m, b);
-  emit(m, 'pieceBreak', { x, y, kind: b.kind, team: b.team, by: src ? src.id : 0 });
+  const by = src && src.team !== b.team ? m.teams[src.team] : null, P = PIECES[b.kind];
+  let points = 0;
+  if (by && P.points) { points = P.points; by.score += points; by.bpoints += points; }   // a building is worth a few points
+  emit(m, 'pieceBreak', { x: c.x, y: c.y, kind: b.kind, team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points });
   if (b.kind === 'hearth') {
     const tm = m.teams[b.team];
     tm.hearth = false; tm.hearthBackT = m.time + m.cfg.match.hearthRelight;
     // Putting out an enemy Hearth is worth a lot of points, or the match itself (a Playtest setting).
-    const by = src && src.team !== b.team ? m.teams[src.team] : null, P = m.cfg.match.hearthPoints;
-    let points = 0;
-    if (by) { by.hearths++; if (P === 'win') m.hearthWin = { by: by.id, team: b.team }; else { points = P; by.score += P; } }
-    emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points, win: P === 'win' && !!by, x, y });
+    const HP = m.cfg.match.hearthPoints;
+    let hp = 0;
+    if (by) { by.hearths++; if (HP === 'win') m.hearthWin = { by: by.id, team: b.team }; else { hp = HP; by.score += HP; } }
+    emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points: hp, win: HP === 'win' && !!by, x: c.x, y: c.y });
   }
 }
 
-// Can this fighter build this piece on this tile right now? { ok, why, upgrade }
+// Can this fighter build this piece with its top-left on this tile right now? { ok, why, upgrade, short }
+// kind 'remove': can they take down their own piece here?
 function buildCheck(m, f, kind, tx, ty) {
-  const P = PIECES[kind], map = m.map, TS = map.tile, n = map.n;
-  if (!P || !BUILD_MENU.includes(kind)) return { ok: false, why: 'Pick a piece to build' };
+  const map = m.map, TS = map.tile, n = map.n;
+  if (!BUILD_MENU.includes(kind)) return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
-  if (tx < 1 || ty < 1 || tx >= n - 1 || ty >= n - 1) return { ok: false, why: 'Out of bounds' };
-  const fort = map.forts[f.team], cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
-  if (Math.hypot(tx - fort.tx, ty - fort.ty) > m.cfg.map.buildRadius) return { ok: false, why: 'Only near your Hearth' };
-  if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach) return { ok: false, why: 'Too far away' };
-  if (Math.max(Math.abs(tx - fort.tx), Math.abs(ty - fort.ty)) <= 1) return { ok: false, why: 'Keep the Hearth clear' };
-  const have = pieceAt(m, tx, ty);
-  let upgrade = false;
-  if (have) {
-    if (have.team === f.team && have.kind === 'wall' && kind === 'stone') upgrade = true;
-    else return { ok: false, why: have.team === f.team ? 'Already built' : 'Taken' };
+  if (kind === 'remove') {
+    const b = pieceAt(m, tx, ty);
+    if (!b) return { ok: false, why: 'Point at one of your pieces' };
+    if (b.team !== f.team) return { ok: false, why: 'Not yours' };
+    if (b.kind === 'hearth') return { ok: false, why: 'The Hearth stays' };
+    const c = pieceCenter(m, b);
+    if (Math.hypot(c.x - f.x, c.y - f.y) > m.cfg.fighter.buildReach + (isBuilding(b.kind) ? 10 : 0)) return { ok: false, why: 'Too far away' };
+    return { ok: true, why: '', piece: b };
   }
-  const tile = map.tiles[ty * n + tx];
-  if (TILE_FLAGS[tile] & F.SOLID || tile === T.WATER) return { ok: false, why: 'Blocked' };
+  const P = PIECES[kind], s = sizeOf(kind), tiles = footprint(kind, tx, ty);
+  if (tiles.some(([x, y]) => x < 1 || y < 1 || x >= n - 1 || y >= n - 1)) return { ok: false, why: 'Out of bounds' };
+  const fort = map.forts[f.team], cx = (tx + s / 2) * TS, cy = (ty + s / 2) * TS;
+  if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach + (s > 1 ? 10 : 0)) return { ok: false, why: 'Too far away' };
+  // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
+  if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
+  else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
+  if (tiles.some(([x, y]) => map.tiles[y * n + x] === T.MARBLE)) return { ok: false, why: 'Nobody builds in the middle' };
+  for (const c of m.chests) { const ctx = Math.floor(c.x / TS), cty = Math.floor(c.y / TS); if (tiles.some(([x, y]) => Math.abs(x - ctx) <= 1 && Math.abs(y - cty) <= 1)) return { ok: false, why: 'Too close to a chest' }; }
+  if (tiles.some(([x, y]) => Math.max(Math.abs(x - fort.tx), Math.abs(y - fort.ty)) <= 1)) return { ok: false, why: 'Keep the Hearth clear' };
+  let upgrade = false;
+  for (const [x, y] of tiles) {
+    const have = pieceAt(m, x, y);
+    if (!have) continue;
+    if (s === 1 && have.team === f.team && have.kind === 'wall' && kind === 'stone') { upgrade = true; continue; }
+    return { ok: false, why: have.team === f.team ? 'Already built' : 'Taken' };
+  }
+  for (const [x, y] of tiles) { const t = map.tiles[y * n + x]; if (TILE_FLAGS[t] & F.SOLID || t === T.WATER) return { ok: false, why: 'Blocked' }; }
   if (!upgrade) {
+    const x0 = tx * TS, y0 = ty * TS, x1 = (tx + s) * TS, y1 = (ty + s) * TS;
     for (const g of m.fighters) {
       if (!g.alive) continue;
-      const nx = Math.max(tx * TS, Math.min(g.x, tx * TS + TS)), ny = Math.max(ty * TS, Math.min(g.y, ty * TS + TS));
+      const nx = Math.max(x0, Math.min(g.x, x1)), ny = Math.max(y0, Math.min(g.y, y1));
       if (Math.hypot(g.x - nx, g.y - ny) < g.r) return { ok: false, why: g === f ? 'You’re standing there' : 'Someone’s in the way' };
     }
-    for (const c of m.chests) if (Math.floor(c.x / TS) === tx && Math.floor(c.y / TS) === ty) return { ok: false, why: 'Blocked' };
-    for (const d of m.drops) if (d.state !== 'open' && Math.floor(d.x / TS) === tx && Math.floor(d.y / TS) === ty) return { ok: false, why: 'Blocked' };
+    for (const d of m.drops) if (d.state !== 'open' && d.x >= x0 && d.x < x1 && d.y >= y0 && d.y < y1) return { ok: false, why: 'Blocked' };
     if (teamPieces(m, f.team) >= m.cfg.build.pieceCap) return { ok: false, why: 'Your team can’t build any more' };
+    if (P.max && countOf(m, f.team, kind) >= P.max) return { ok: false, why: P.max === 1 ? `Your team has its ${P.name.toLowerCase()}` : `Your team has ${P.max} already` };
+    if (P.near) {                                     // mills by trees, quarries by rocks
+      const want = P.near === 'tree' ? T.TREE : T.ROCK;
+      let found = false;
+      for (let y = ty - 2; y < ty + s + 2 && !found; y++) for (let x = tx - 2; x < tx + s + 2 && !found; x++) if (x >= 0 && y >= 0 && x < n && y < n && map.tiles[y * n + x] === want) found = true;
+      if (!found) return { ok: false, why: P.near === 'tree' ? 'Build it next to trees' : 'Build it next to rocks' };
+    }
   }
   for (const [res, n2] of Object.entries(P.cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Needs ${n2} ${res}`, short: res };
   return { ok: true, why: '', upgrade };
@@ -1197,27 +1279,62 @@ function buildCheck(m, f, kind, tx, ty) {
 function tryBuild(m, f, req) {
   const c = buildCheck(m, f, req.kind, req.tx, req.ty);
   if (!c.ok) { emit(m, 'buildNo', { id: f.id, why: c.why }); return false; }
+  if (req.kind === 'remove') {                      // taking your own piece down: half its cost back
+    const b = c.piece, P = PIECES[b.kind], at = pieceCenter(m, b), share = BUILDINGS.refund * (b.hp / b.maxHp);
+    for (const [res, n2] of Object.entries(P.cost || {})) f[res] = Math.min(m.cfg.gather.max, (f[res] || 0) + Math.floor(n2 * share));
+    removePiece(m, b);
+    emit(m, 'unbuild', { id: f.id, kind: b.kind, team: b.team, x: at.x, y: at.y });
+    return true;
+  }
   const P = PIECES[req.kind];
   for (const [res, n2] of Object.entries(P.cost)) f[res] -= n2;
   let b;
   if (c.upgrade) {
     const old = pieceAt(m, req.tx, req.ty), frac = old.hp / old.maxHp;
     removePiece(m, old);
-    b = addPiece(m, req.tx, req.ty, req.kind, f.team, Math.max(0.5, frac));
-  } else b = addPiece(m, req.tx, req.ty, req.kind, f.team);
+    b = addPiece(m, req.tx, req.ty, req.kind, f.team, Math.max(0.5, frac), f.id);
+  } else b = addPiece(m, req.tx, req.ty, req.kind, f.team, 1, f.id);
+  if (isBuilding(req.kind)) b.cd = 0;
   f.built++;
-  emit(m, 'build', { id: f.id, kind: req.kind, upgrade: c.upgrade, x: (req.tx + 0.5) * m.map.tile, y: (req.ty + 0.5) * m.map.tile });
+  const at = pieceCenter(m, b);
+  emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y });
+  if (!c.upgrade && !isBuilding(req.kind)) linkCorners(m, f, b);
   return b;
 }
+// Walls complete themselves: a piece that only touches another of yours at a corner gets the corner filled in (free),
+// so the run joins up instead of leaving a diagonal step that looks like a gap.
+const WALLISH = k => k === 'wall' || k === 'stone' || k === 'door';
+function linkCorners(m, f, b) {
+  const map = m.map, n = map.n, TS = map.tile, fo = map.forts[f.team];
+  const mine = (x, y) => { const p = pieceAt(m, x, y); return p && p.team === f.team && WALLISH(p.kind); };
+  const free = (x, y) => {
+    if (x < 1 || y < 1 || x >= n - 1 || y >= n - 1 || pieceAt(m, x, y) || !claimOf(m, f.team, x, y)) return false;
+    const t = map.tiles[y * n + x];
+    if (TILE_FLAGS[t] & F.SOLID || t === T.WATER || t === T.MARBLE || Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 1) return false;
+    for (const g of m.fighters) { if (!g.alive) continue; const nx = Math.max(x * TS, Math.min(g.x, x * TS + TS)), ny = Math.max(y * TS, Math.min(g.y, y * TS + TS)); if (Math.hypot(g.x - nx, g.y - ny) < g.r) return false; }
+    for (const c of m.chests) if (Math.abs(Math.floor(c.x / TS) - x) <= 1 && Math.abs(Math.floor(c.y / TS) - y) <= 1) return false;
+    return true;
+  };
+  for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+    const x = b.tx, y = b.ty;
+    if (!mine(x + dx, y + dy) || mine(x + dx, y) || mine(x, y + dy)) continue;
+    const opts = [[x + dx, y], [x, y + dy]].filter(([cx, cy]) => free(cx, cy));
+    if (!opts.length) continue;
+    opts.sort((p, q) => Math.hypot(q[0] - fo.tx, q[1] - fo.ty) - Math.hypot(p[0] - fo.tx, p[1] - fo.ty));   // the outer corner
+    const [cx, cy] = opts[0], kind = b.kind === 'stone' ? 'stone' : 'wall';
+    addPiece(m, cx, cy, kind, f.team, 1, f.id);
+    emit(m, 'build', { id: f.id, kind, team: f.team, auto: true, x: (cx + 0.5) * TS, y: (cy + 0.5) * TS });
+  }
+}
 
-// Greek fire: a jar bursts into flames that burn wooden walls fast, stone slowly, and enemies standing in it.
+// Firebombs: a jar bursts into flames that burn wooden walls fast, stone slowly, and enemies standing in it.
 function startFire(m, x, y, team, owner) {
   const B = m.cfg.build.fire;
   m.fires.push({ id: m.nextId++, x, y, r: B.radius, t: B.time, max: B.time, team, owner, acc: 0 });
   emit(m, 'fire', { x, y, team });
 }
 
-return { tileOf, pieceAt, teamPieces, addPiece, removePiece, pieceDamage, hearthSafe, damagePiece, buildCheck, tryBuild, startFire };
+return { tileOf, pieceAt, sizeOf, isBuilding, footprint, pieceCenter, teamPieces, countOf, buildingsOf, addPiece, removePiece, claimOf, enemyClaim, pieceDamage, hearthSafe, damagePiece, buildCheck, tryBuild, startFire };
 })();
 
 // ---- shared/nature.js ----
@@ -1292,7 +1409,7 @@ return { natureLeft, hitNature, updateNature };
 
 // ---- shared/combat.js ----
 const __shared_combat_js = (() => {
-const { WEAPONS, RARITY, ITEMS, PIECES } = __shared_data_js;
+const { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS } = __shared_data_js;
 const { clamp, lerp, angTo, angDiff, segDist2 } = __shared_util_js;
 const { firstBlock, lineClear, tileAt } = __shared_physics_js;
 const { T } = __shared_map_js;
@@ -1470,12 +1587,21 @@ function throwFire(m, f) {
   emit(m, 'throw', { id: f.id });
 }
 
+// A watchtower's arrow: shot from up high, so it flies over walls; the kill counts for whoever built the tower.
+function towerShot(m, b, x, y, g) {
+  const T = BUILDINGS.tower, lead = Math.hypot(g.x - x, g.y - y) / T.speed;
+  const tx = g.x + g.vx * lead * 0.6, ty = g.y + g.vy * lead * 0.6, a = Math.atan2(ty - y, tx - x);
+  m.projectiles.push({ id: m.nextId++, kind: 'arrow', x, y, px: x, py: y, vx: Math.cos(a) * T.speed, vy: Math.sin(a) * T.speed, high: true,
+    owner: b.by, team: b.team, dmg: T.dmg * (m.cfg.damageMul || 1), life: (T.range + 30) / T.speed, knock: 60, r: 0, full: false, dodged: [] });
+  emit(m, 'shoot', { tower: b.id, x, y, frac: 0.5 });
+}
+
 function updateProjectiles(m, dt) {
   const keep = [];
   for (const p of m.projectiles) {
     p.px = p.x; p.py = p.y;
     const nx = p.x + p.vx * dt, ny = p.y + p.vy * dt;
-    const blk = firstBlock(m.map, p.x, p.y, nx, ny, p.team);
+    const blk = p.high ? null : firstBlock(m.map, p.x, p.y, nx, ny, p.team);   // tower arrows fly over walls
     if (blk) {
       if (p.kind === 'jar') { startFire(m, p.x, p.y, p.team, p.owner); continue; }
       const b = pieceAt(m, blk.tx, blk.ty);
@@ -1590,7 +1716,7 @@ function kill(m, g, src, cause, w) {
   emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost: items.map(i => ({ ...i })) });
 }
 
-return { weaponOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, updateProjectiles, updateFires, hurt, emit };
+return { weaponOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, towerShot, updateProjectiles, updateFires, hurt, emit };
 })();
 
 // ---- shared/seats.js ----
@@ -1647,11 +1773,11 @@ const { rnd, pick, hash } = __shared_rng_js;
 const { generateMap } = __shared_map_js;
 const { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } = __shared_physics_js;
 const { F } = __shared_map_js;
-const { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS } = __shared_data_js;
+const { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
-const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } = __shared_combat_js;
-const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe } = __shared_build_js;
+const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } = __shared_combat_js;
+const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
 // ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
@@ -1677,7 +1803,7 @@ function createMatch({ seed, cfg, people = [] }) {
   const m = {
     seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown, liveT: 0,
     rng: hash(seed, 1234), nextId: 1,
-    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, regrow: [],
+    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, cover: {}, claimV: 0, regrow: [],
     teams: [], events: [], winner: -1, stats: { kills: {} },
   };
   const names = NAMES.slice();
@@ -1685,8 +1811,8 @@ function createMatch({ seed, cfg, people = [] }) {
   let ni = 0;
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
-    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths
-    for (const p of fort.pieces) if (p.post) addPiece(m, p.tx, p.ty, p.kind, fort.team);   // just the corner posts: build the rest
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths plus buildings
+    for (const p of fort.posts) addPiece(m, p.tx, p.ty, 'wall', fort.team);   // just four corner posts: the team builds the rest, any way it likes
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
       const sp = fort.spawns[s % fort.spawns.length];
@@ -1714,9 +1840,11 @@ function makeFighter(m, o) {
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
-// What you come back with: nothing. Fists; weapons and heals are found (and dropped when you fall).
+// What you come back with: nothing but fists (weapons and heals are found, and dropped when you fall), unless your
+// team has an armory standing: then a plain sword.
 function arm(m, f) {
-  f.weapons = [null, null]; f.slot = 0;
+  const armory = Object.values(m.builds).some(b => b.team === f.team && b.kind === 'armory');
+  f.weapons = [armory ? { w: BUILDINGS.armory.weapon, r: 0 } : null, null]; f.slot = 0;
   f.items = { herb: 0, elixir: 0, fire: 0 };
 }
 
@@ -1738,6 +1866,7 @@ function stepMatch(m, inputs) {
   for (const f of m.fighters) {
     const I = inputs[f.id] || NO_INPUT;
     if (!f.alive) {
+      if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
       continue;
     }
@@ -1764,7 +1893,9 @@ function stepMatch(m, inputs) {
 function respawn(m, f) {
   const fort = m.map.forts[f.team], tm = m.teams[f.team];
   let x, y;
-  if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
+  const out = f.spawnAt ? Object.values(m.builds).find(b => b.id === f.spawnAt && b.team === f.team && b.kind === 'outpost') : null;
+  if (out) { const a = rnd(m) * Math.PI * 2; x = (out.tx + 1) * m.map.tile + Math.cos(a) * 26; y = (out.ty + 1) * m.map.tile + Math.sin(a) * 26; }
+  else if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
@@ -1772,7 +1903,7 @@ function respawn(m, f) {
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
-  emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth });
+  emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth && !out, outpost: !!out });
 }
 
 function moveFighters(m, dt) {
@@ -1973,8 +2104,31 @@ function openDrop(m, f, d) {
 
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
+// The buildings at work: mills and quarries hand out wood and stone, watchtowers shoot.
+function updateBuildings(m, dt) {
+  const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
+  for (const tm of m.teams) for (const b of buildingsOf(m, tm.id)) {
+    if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
+      const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res];
+      for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
+      emit(m, 'income', { team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+    }
+    if (b.kind === 'tower') {
+      b.cd = (b.cd || 0) - dt;
+      if (b.cd > 0) continue;
+      const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top
+      let tgt = null, bd = B.tower.range;
+      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d < bd) { bd = d; tgt = g; } }
+      if (!tgt) { b.cd = 0.3; continue; }
+      towerShot(m, b, x, y, tgt);
+      b.cd = B.tower.every;
+    }
+  }
+}
+
 function updateWorld(m) {
   updateNature(m);
+  updateBuildings(m, 1 / m.cfg.tickRate);
   if (m.phase === 'live' && !m.safeOver && !hearthSafe(m)) { m.safeOver = true; emit(m, 'safeOver', {}); }
   for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
   if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);
@@ -2089,12 +2243,12 @@ const __shared_bots_js = (() => {
 const { rnd, rndRange, pickWeighted } = __shared_rng_js;
 const { clamp, lerp, angTo, angDiff } = __shared_util_js;
 const { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES } = __shared_data_js;
-const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile } = __shared_physics_js;
-const { T } = __shared_map_js;
+const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove } = __shared_physics_js;
+const { T, TILE_FLAGS, F } = __shared_map_js;
 const { findPath } = __shared_path_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { shipCost, ownDrop, useTarget } = __shared_match_js;
-const { pieceAt, buildCheck, hearthSafe } = __shared_build_js;
+const { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } = __shared_build_js;
 // BOT BRAINS. A bot looks at the match the way a player looks at the screen, decides what it wants, then presses the
 // same buttons a player presses. No special powers: it can't see into bushes, reacts late, aims imperfectly (how late
 // and how badly depends on the skill setting), and gets sharper the more real players it faces.
@@ -2145,7 +2299,17 @@ function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
   const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
-  if (!f.alive) { b.path = null; b.goal = null; b.tgt = 0; return I; }
+  if (!f.alive) {
+    b.path = null; b.goal = null; b.tgt = 0;
+    if (b.spawnFor !== f.deathT) {                     // where to come back: often the outpost nearest the middle, if there is one
+      b.spawnFor = f.deathT;
+      const outs = Object.values(m.builds).filter(p => p.team === f.team && p.kind === 'outpost');
+      outs.sort((p, q) => Math.hypot(p.tx - m.map.cx / m.map.tile, p.ty - m.map.cy / m.map.tile) - Math.hypot(q.tx - m.map.cx / m.map.tile, q.ty - m.map.cy / m.map.tile));
+      b.spawnPick = outs.length && b.role === 'fighter' && rnd(m) < 0.6 ? outs[0].id : 0;
+    }
+    I.spawn = b.spawnPick;
+    return I;
+  }
   if (m.phase !== 'live') { b.aimA = f.aim; I.aim = b.aimA; return I; }
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); }
@@ -2379,36 +2543,209 @@ function raid(m, f, b) {
   return 'raid';
 }
 
-// Building: rebuild the fort's missing walls, then turn wooden walls to stone; gather when short.
-function buildJob(m, f, b, repairOnly = false) {
-  const fort = m.map.forts[f.team];
-  let want = null, wd = Infinity;
-  for (const p of fort.pieces) {                     // the missing piece of the plan nearest to me (so the team spreads out)
-    if (pieceAt(m, p.tx, p.ty) || b.ignore['t' + p.tx + ',' + p.ty] > m.time) continue;
-    const d = Math.hypot((p.tx + 0.5) * TSZ(m) - f.x, (p.ty + 0.5) * TSZ(m) - f.y) + (p.kind === 'slit' ? 2000 : 0);   // wood first, slits last
-    if (d < wd) { wd = d; want = { kind: p.kind, tx: p.tx, ty: p.ty }; }
+// ---------------- building, as a team ----------------
+// Bots don't follow a fixed blueprint: every couple of seconds each team looks at what actually stands (whoever built
+// it, in whatever shape) and lists what its base needs, in order:
+//  1. Close the gaps. A walk outward from the Hearth (and armory) that gets out is a gap; wall the spot on that walk
+//     that best joins walls already there (so bots finish what people started, in their shape), or else at the
+//     distance the team's walls already keep (4 tiles if there are none). The team's first piece out there is a door,
+//     on the side facing the middle.
+//  2. The buildings the team doesn't have yet: armory, lumber mill by trees, a watchtower facing the nearest enemy,
+//     a quarry by rocks, a second tower; and, once the match is under way, an outpost toward the middle.
+//  3. Turn the wooden walls round the Hearth to stone.
+// Each bot takes the first job nobody else has taken (seals, then buildings, then stone), nearest first.
+const SEAL_R = 7;
+function teamBuildPlan(m, team) {
+  m._bplan = m._bplan || {};
+  let p = m._bplan[team];
+  if (p && m.time < p.until) return p;
+  p = m._bplan[team] = { until: m.time + 2, jobs: [] };
+  const seals = sealJobs(m, team, 4);
+  p.sealed = seals.sealed; p.pref = seals.pref;
+  for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
+  if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
+    const have = k => countOf(m, team, k), wish = [];
+    if (!have('armory')) wish.push('armory');
+    if (!have('mill')) wish.push('mill');
+    if (!have('tower')) wish.push('tower');
+    if (!have('quarry')) wish.push('quarry');
+    if (have('tower') < 2 && have('armory')) wish.push('tower');
+    if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
+    const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
+    let k = 0;
+    for (const kind of wish) {                       // the first two on the list that have somewhere to go
+      if (k >= 2) break;
+      const at = findSpot(m, team, kind, p.pref, taken);
+      if (!at) continue;
+      p.jobs.push({ kind, tx: at.tx, ty: at.ty, order: 1 + k++ });
+      for (const [x, y] of footprint(kind, at.tx, at.ty)) taken.add(x + ',' + y);
+    }
   }
-  if (!want && !repairOnly) for (const p of fort.pieces) {
-    const pc = pieceAt(m, p.tx, p.ty);
-    if (pc && pc.team === f.team && pc.kind === 'wall' && !(b.ignore['t' + p.tx + ',' + p.ty] > m.time)) { want = { kind: 'stone', tx: p.tx, ty: p.ty }; break; }
+  if (p.sealed) {                                    // the ring is closed: stone it up, nearest the Hearth first
+    const fo = m.map.forts[team];
+    const walls = Object.values(m.builds).filter(b => b.team === team && b.kind === 'wall' && Math.max(Math.abs(b.tx - fo.tx), Math.abs(b.ty - fo.ty)) <= SEAL_R);
+    walls.sort((a, b) => Math.hypot(a.tx - fo.tx, a.ty - fo.ty) - Math.hypot(b.tx - fo.tx, b.ty - fo.ty));
+    for (const w of walls.slice(0, 3)) p.jobs.push({ kind: 'stone', tx: w.tx, ty: w.ty, order: 4 });
+  }
+  return p;
+}
+// Up to `max` gap-closing pieces, found one at a time (each one found counts as built while looking for the next).
+function sealJobs(m, team, max) {
+  const map = m.map, n = map.n, fo = map.forts[team], ct = { x: map.cx / map.tile, y: map.cy / map.tile };
+  const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
+  const mine = (x, y) => { const b = pieceAt(m, x, y); return b && b.team === team; };
+  const ds = [];
+  let door = false;
+  for (const b of Object.values(m.builds)) {
+    if (b.team !== team || isBuilding(b.kind) || b.kind === 'hearth') continue;
+    const d = cheb(b.tx, b.ty);
+    if (d > SEAL_R) continue;
+    ds.push(d); if (b.kind === 'door') door = true;
+  }
+  ds.sort((a, b) => a - b);
+  const pref = ds.length >= 6 ? Math.max(3, Math.min(SEAL_R - 1, ds[ds.length >> 1])) : 5;   // 5 leaves room inside for buildings
+  const planned = new Set(), jobs = [];
+  const core = [[fo.tx, fo.ty]];
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind === 'armory' && cheb(b.tx, b.ty) <= SEAL_R - 2) core.push([b.tx, b.ty]);
+  for (let k = 0; k < max; k++) {
+    // walk out from the core as an enemy would (doors shut, nothing built passable)
+    const prev = new Map(), q = [];
+    for (const [cx0, cy0] of core) for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+      const x = cx0 + ox, y = cy0 + oy, i = y * n + x;
+      if (!prev.has(i) && !blocksMove(map, x, y, -1) && !planned.has(i)) { prev.set(i, -1); q.push(i); }
+    }
+    let out = -1;
+    for (let h = 0; h < q.length && out < 0; h++) {
+      const i = q[h], x = i % n, y = (i - x) / n;
+      if (cheb(x, y) > SEAL_R) { out = i; break; }
+      for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = x + ox, ny = y + oy, j = ny * n + nx;
+        if (prev.has(j) || blocksMove(map, nx, ny, -1) || planned.has(j)) continue;
+        prev.set(j, i); q.push(j);
+      }
+    }
+    if (out < 0) {                                    // no way out for an enemy: walled in
+      if (k === 0 && !teamCanLeave(m, team, core)) {   // ...but none for us either (no door): take down the wall facing the middle
+        let best = null, bs = -Infinity;
+        const toMid = Math.atan2(ct.y - fo.ty, ct.x - fo.tx);
+        for (const b of Object.values(m.builds)) {
+          if (b.team !== team || isBuilding(b.kind) || b.kind === 'hearth' || b.kind === 'door') continue;
+          const d = cheb(b.tx, b.ty);
+          if (d < 2 || d > SEAL_R || !prev.has((b.ty - 1) * n + b.tx) && !prev.has((b.ty + 1) * n + b.tx) && !prev.has(b.ty * n + b.tx - 1) && !prev.has(b.ty * n + b.tx + 1)) continue;
+          const sc = Math.cos(angDiff(Math.atan2(b.ty - fo.ty, b.tx - fo.tx), toMid));
+          if (sc > bs) { bs = sc; best = b; }
+        }
+        if (best) jobs.push({ kind: 'remove', tx: best.tx, ty: best.ty });
+      }
+      return { jobs, sealed: k === 0, pref };
+    }
+    // the best spot on that walk to close
+    let best = -1, bs = -Infinity;
+    const toMid = Math.atan2(ct.y - fo.ty, ct.x - fo.tx);
+    for (let i = prev.get(out); i >= 0; i = prev.get(i)) {
+      const x = i % n, y = (i - x) / n, d = cheb(x, y);
+      if (d < 2 || !claimOf(m, team, x, y) || map.tiles[i] === T.MARBLE) continue;
+      if (m.chests.some(c => Math.abs(Math.floor(c.x / map.tile) - x) <= 1 && Math.abs(Math.floor(c.y / map.tile) - y) <= 1)) continue;
+      let nb = 0, rough = 0;
+      for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+        if (!ox && !oy) continue;
+        const j = (y + oy) * n + x + ox, side = !ox || !oy;   // pieces beside it count more than ones at a corner: straight runs
+        if (mine(x + ox, y + oy) || planned.has(j)) nb += side ? 2.5 : 1;
+        else if (TILE_FLAGS[map.tiles[j]] & F.SOLID) rough++;
+      }
+      let sc = nb * 4 + rough * 5 - Math.abs(d - pref) * 6;
+      if (!door) sc += 6 * Math.cos(angDiff(Math.atan2(y - fo.ty, x - fo.tx), toMid));
+      if (sc > bs) { bs = sc; best = i; }
+    }
+    if (best < 0) return { jobs, sealed: false, pref };
+    planned.add(best);
+    const x = best % n, y = (best - x) / n;
+    jobs.push({ kind: door ? 'wall' : 'door', tx: x, ty: y });
+    door = true;
+  }
+  return { jobs, sealed: false, pref };
+}
+// Can the team itself get from its Hearth out past the walls (its own doors open for it)?
+function teamCanLeave(m, team, core) {
+  const map = m.map, n = map.n, fo = map.forts[team], seen = new Set(), q = [];
+  for (const [cx0, cy0] of core) for (let oy = -2; oy <= 2; oy++) for (let ox = -2; ox <= 2; ox++) {
+    const x = cx0 + ox, y = cy0 + oy, i = y * n + x;
+    if (!seen.has(i) && !blocksMove(map, x, y, team)) { seen.add(i); q.push(i); }
+  }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h], x = i % n, y = (i - x) / n;
+    if (Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) > SEAL_R) return true;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const j = (y + oy) * n + x + ox; if (!seen.has(j) && !blocksMove(map, x + ox, y + oy, team)) { seen.add(j); q.push(j); } }
+  }
+  return false;
+}
+// Somewhere a 2x2 building of this kind fits and does its job.
+function findSpot(m, team, kind, pref, taken) {
+  const map = m.map, n = map.n, fo = map.forts[team], P = PIECES[kind];
+  const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
+  let near = null;
+  for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
+  const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
+  const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
+  let best = null, bs = Infinity;
+  for (let ty = Math.round(cy - R); ty <= cy + R; ty++) for (let tx = Math.round(cx - R); tx <= cx + R; tx++) {
+    const tiles = footprint(kind, tx, ty);
+    let ok = true, dmax = 0;
+    for (const [x, y] of tiles) {
+      if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || taken.has(x + ',' + y) || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
+      const d = cheb(x, y); dmax = Math.max(dmax, d);
+      if (d <= 1) { ok = false; break; }
+      if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
+    }
+    if (!ok || m.chests.some(c => tiles.some(([x, y]) => Math.abs(Math.floor(c.x / map.tile) - x) <= 1 && Math.abs(Math.floor(c.y / map.tile) - y) <= 1))) continue;
+    if (P.near) {
+      const want = P.near === 'tree' ? T.TREE : T.ROCK;
+      let found = false;
+      for (let y = ty - 2; y < ty + 4 && !found; y++) for (let x = tx - 2; x < tx + 4 && !found; x++) if (map.tiles[y * n + x] === want) found = true;
+      if (!found) continue;
+    }
+    const mid = { x: tx + 1, y: ty + 1 };
+    let sc;
+    if (kind === 'armory' || kind === 'tower') {        // inside the walls, with a tile of room all round (never blocking a door)
+      let tight = false;
+      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || taken.has(x + ',' + y)) tight = true;
+      if (tight) continue;
+    }
+    if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
+    else if (kind === 'tower') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
+    else if (kind === 'outpost') sc = Math.hypot(mid.x - cx, mid.y - cy);
+    else { if (dmax === pref) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }   // mills and quarries: off the ring
+    if (sc < bs) { bs = sc; best = { tx, ty }; }
+  }
+  return best;
+}
+function buildJob(m, f, b, wallsOnly = false) {
+  const p = teamBuildPlan(m, f.team), TS = TSZ(m);
+  const claimed = new Set();
+  for (const g of m.fighters) if (g !== f && g.team === f.team && g.bot && g.bot.job && g.bot.job.kind === 'build') claimed.add(g.bot.job.tx + ',' + g.bot.job.ty);
+  let want = null, wd = Infinity;
+  for (const j of p.jobs) {
+    if (wallsOnly && j.order > 0) continue;
+    if (claimed.has(j.tx + ',' + j.ty) || b.ignore['t' + j.tx + ',' + j.ty] > m.time) continue;
+    const d = j.order * 600 + Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y);
+    if (d < wd) { wd = d; want = j; }
   }
   if (want) {
-    const cost = PIECES[want.kind].cost;
-    const short = Object.entries(cost).find(([res, n]) => f[res] < n);
-    if (!short) { b.job = { kind: 'build', piece: want.kind, tx: want.tx, ty: want.ty }; b.goal = standBy(m, f, want.tx, want.ty); b.gkind = 'build'; return 'build'; }
+    const short = Object.entries(PIECES[want.kind] ? PIECES[want.kind].cost : {}).find(([res, n]) => f[res] < n);
+    if (!short) { b.job = { kind: 'build', piece: want.kind, tx: want.tx, ty: want.ty }; b.goal = standBy(m, f, want.tx, want.ty, sizeOf(want.kind)); b.gkind = 'build'; return 'build'; }
     return gatherJob(m, f, b, short[0]);
   }
-  if (repairOnly) return null;
+  if (wallsOnly) return null;
   if (f.wood < 120) return gatherJob(m, f, b, 'wood');
   if (f.stone < 100) return gatherJob(m, f, b, 'stone');
   return null;
 }
-// A spot to stand while building on (tx, ty): next to it, on the fort side.
-function standBy(m, f, tx, ty) {
+// A spot to stand while building at (tx, ty): beside it, on the Hearth's side.
+function standBy(m, f, tx, ty, s = 1) {
   const fort = m.map.forts[f.team], TS = TSZ(m);
   let best = null, bd = Infinity;
-  for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-    const nx = tx + ox, ny = ty + oy;
+  for (let ny = ty - 1; ny <= ty + s; ny++) for (let nx = tx - 1; nx <= tx + s; nx++) {
+    if (nx >= tx && nx < tx + s && ny >= ty && ny < ty + s) continue;
     if (!walkableTile(m.map, nx, ny, f.team) || pieceAt(m, nx, ny)) continue;
     const d = Math.hypot(nx - fort.tx, ny - fort.ty) + Math.hypot((nx + 0.5) * TS - f.x, (ny + 0.5) * TS - f.y) / TS * 0.3;
     if (d < bd) { bd = d; best = { x: (nx + 0.5) * TS, y: (ny + 0.5) * TS }; }
@@ -2471,6 +2808,14 @@ function act(m, f, b, I, dt) {
       const far = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
       const arrived = steer(m, f, b, I, b.goal.x, b.goal.y, dt, b.gkind === 'drop' ? 26 : b.gkind === 'raid' ? 10 : 3);
       if (b.noPath && b.mode === 'raid' && !arrived) { b.raidCache = null; b.goal = null; b.thinkT = 0; }
+      b.boxedT = b.noPath && !arrived ? (b.boxedT || 0) + dt : 0;
+      if (b.boxedT > 5 && !f.act) {                     // boxed in by our own walls: take the nearest one down, as a person would
+        const TS = TSZ(m), tx = Math.floor(f.x / TS), ty = Math.floor(f.y / TS);
+        for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+          const pc = pieceAt(m, tx + ox, ty + oy);
+          if (pc && pc.team === f.team && (pc.kind === 'wall' || pc.kind === 'stone')) { I.build = { kind: 'remove', tx: pc.tx, ty: pc.ty }; b.boxedT = 0; break; }
+        }
+      }
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
       if (far > 140 && b.near > 220 && f.stamina > 45) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);
@@ -3024,6 +3369,88 @@ function hearthSprite(band) {
     for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 2; x.fillStyle = R() < 0.5 ? '#a39d91' : '#8d8780'; x.fillRect(Math.round(sx + Math.cos(a) * 8), Math.round(sy - 3 + Math.sin(a) * 4.5), 2, 1); }
   });
 }
+// THE 2x2 BUILDINGS, seen a little from above like everything else. The canvas puts the footprint's left edge at
+// x = 4 and its bottom edge at y = 61 (ax, ay), so it draws at the building's top-left tile like any piece.
+// col / shade / light: the team's colours, on roofs, banners and trim.
+function box(x, l, t, r, b, fill, ink = true) { if (ink) { x.fillStyle = INK; x.fillRect(l - 1, t - 1, r - l + 2, b - t + 2); } x.fillStyle = fill; x.fillRect(l, t, r - l, b - t); }
+function roof(x, l, r, top, bot, col, shade, light) {   // a hipped roof: narrower at the ridge, tiled rows
+  const h = bot - top;
+  for (let k = 0; k <= h; k++) {
+    const inset = Math.round(((h - k) / h) * 5), y = top + k;
+    x.fillStyle = INK; x.fillRect(l + inset - 1, y, r - l - inset * 2 + 2, 1);
+    x.fillStyle = k === 0 ? light : k % 3 === 2 ? shade : col; x.fillRect(l + inset, y, r - l - inset * 2, 1);
+  }
+  x.fillStyle = INK; x.fillRect(l - 1, bot + 1, r - l + 2, 1);
+}
+function planks(x, l, t, r, b, base, dark) {
+  box(x, l, t, r, b, base);
+  x.fillStyle = dark; for (let y = t + 3; y < b; y += 4) x.fillRect(l, y, r - l, 1);
+  for (let y = t; y < b; y += 4) x.fillRect(l + ((y * 7) % (r - l - 2)) + 1, y, 1, 3);
+}
+function stones(x, l, t, r, b) {
+  box(x, l, t, r, b, '#a99d86');
+  x.fillStyle = '#8f8470'; for (let y = t + 4; y < b; y += 5) x.fillRect(l, y, r - l, 1);
+  for (let y = t, row = 0; y < b; y += 5, row++) for (let xx = l + (row % 2 ? 3 : 6); xx < r; xx += 7) x.fillRect(xx, y, 1, Math.min(4, b - y));
+  x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
+}
+function buildingSprite(kind, col, shade, light) {
+  return cached('bld' + kind + col, 40, 64, 4, 61, (x, sx, sy) => {
+    const L = sx, R = sx + 32, B = sy, mid = sx + 16;
+    ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
+    if (kind === 'armory') {                           // a stone hall, team roof, crossed swords over the door
+      stones(x, L + 2, B - 19, R - 2, B);
+      roof(x, L, R, B - 38, B - 20, col, shade, light);
+      box(x, mid - 4, B - 10, mid + 4, B, '#6b4528'); x.fillStyle = '#4e321d'; x.fillRect(mid, B - 10, 1, 10);
+      pline(x, mid - 5, B - 17, mid + 3, B - 12, '#d5dbe5'); pline(x, mid + 5, B - 17, mid - 3, B - 12, '#d5dbe5');
+      x.fillStyle = '#8a5a34'; x.fillRect(mid - 5, B - 17, 2, 2); x.fillRect(mid + 4, B - 17, 2, 2);
+      box(x, L + 5, B - 14, L + 9, B - 10, '#2a1e19'); box(x, R - 9, B - 14, R - 5, B - 10, '#2a1e19');
+    } else if (kind === 'mill') {                      // a plank shed with a saw wheel and a log pile
+      planks(x, L + 6, B - 17, R - 2, B, '#8a5a34', '#6b4528');
+      roof(x, L + 4, R, B - 32, B - 18, '#6b4528', '#4e321d', '#8a5a34');
+      x.fillStyle = col; x.fillRect(L + 9, B - 19, R - L - 13, 2);
+      box(x, mid + 2, B - 11, mid + 8, B, '#3a2618');
+      ellipse(x, L + 6, B - 10, 7, 7, INK); ellipse(x, L + 6, B - 10, 6, 6, '#b8bec8'); ellipse(x, L + 6, B - 10, 2, 2, '#6b6f75');
+      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; x.fillStyle = '#e6eaf0'; x.fillRect(Math.round(L + 6 + Math.cos(a) * 6), Math.round(B - 10 + Math.sin(a) * 6), 1, 1); }
+      for (const [ox, oy] of [[R - 12, B - 3], [R - 6, B - 3], [R - 9, B - 7]]) { ellipse(x, ox, oy, 3, 3, INK); ellipse(x, ox, oy, 2, 2, '#8a5a34'); x.fillStyle = '#d8b98a'; x.fillRect(ox, oy, 1, 1); }
+    } else if (kind === 'quarry') {                    // a crane over a pile of cut stone
+      for (const [ox, oy, w] of [[L + 3, B - 8, 9], [L + 13, B - 8, 9], [L + 23, B - 8, 7], [L + 7, B - 15, 9], [L + 17, B - 15, 8], [L + 11, B - 21, 8]]) stones(x, ox, oy, ox + w, oy + 7);
+      box(x, R - 6, B - 40, R - 4, B, '#6b4528');
+      box(x, L + 8, B - 40, R - 4, B - 38, '#6b4528');
+      x.fillStyle = '#c8b48a'; x.fillRect(L + 11, B - 37, 1, 12);
+      box(x, L + 9, B - 26, L + 14, B - 22, '#a99d86');
+      x.fillStyle = col; x.fillRect(R - 4, B - 39, 7, 4); x.fillStyle = shade; x.fillRect(R - 4, B - 36, 7, 1);
+      pline(x, L + 26, B - 3, L + 31, B - 9, '#6b4528'); pline(x, L + 29, B - 10, L + 33, B - 7, '#b8bec8');
+    } else if (kind === 'tower') {                     // four posts up to a lookout under a peaked roof, banner hung
+      for (const lx of [L + 4, L + 26]) box(x, lx, B - 34, lx + 3, B, '#6b4528');
+      for (const lx of [L + 10, L + 20]) box(x, lx, B - 34, lx + 3, B - 3, '#5a3a22');
+      pline(x, L + 6, B - 4, L + 27, B - 26, '#4e321d'); pline(x, L + 27, B - 4, L + 6, B - 26, '#4e321d');
+      planks(x, L + 1, B - 44, R - 1, B - 33, '#8a5a34', '#6b4528');
+      x.fillStyle = INK; x.fillRect(L + 3, B - 54, 1, 10); x.fillRect(R - 4, B - 54, 1, 10);
+      roof(x, L - 1, R + 1, B - 62, B - 54, col, shade, light);
+      box(x, mid - 3, B - 33, mid + 3, B - 22, col); x.fillStyle = shade; x.fillRect(mid - 3, B - 24, 6, 2); x.fillStyle = light; x.fillRect(mid - 1, B - 31, 2, 3);
+      x.fillStyle = INK; x.fillRect(mid - 1, B - 50, 3, 6); x.fillStyle = '#d9a27a'; x.fillRect(mid, B - 51, 1, 2);   // the archer
+    } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
+      for (let k = 0; k <= 14; k++) {
+        const w = Math.round(k * 0.95), y = B - 18 + k;
+        x.fillStyle = INK; x.fillRect(L + 12 - w - 1, y, w * 2 + 3, 1);
+        x.fillStyle = col; x.fillRect(L + 12 - w, y, w + 1, 1); x.fillStyle = shade; x.fillRect(L + 13, y, w, 1);
+      }
+      x.fillStyle = '#2a1e19'; for (let k = 6; k <= 14; k++) x.fillRect(L + 12 - Math.round((k - 6) * 0.4), B - 18 + k, Math.round((k - 6) * 0.8) + 1, 1);
+      box(x, R - 6, B - 38, R - 4, B, '#6b4528');
+      box(x, R - 4, B - 37, R + 4, B - 29, col); x.fillStyle = light; x.fillRect(R - 3, B - 36, 3, 2); x.fillStyle = shade; x.fillRect(R - 4, B - 31, 8, 2);
+      box(x, R - 13, B - 6, R - 7, B - 2, '#5a554f');
+    }
+  });
+}
+// A little picture of a building or tool for the build bar.
+function removeIcon() {
+  return cached('removeIcon', 18, 18, 0, 0, x => {
+    pline(x, 4, 14, 12, 6, INK); pline(x, 5, 14, 13, 6, INK); pline(x, 4, 13, 12, 5, '#8a5a34');
+    box(x, 10, 2, 16, 7, '#b8bec8');
+    x.fillStyle = '#d9493b'; for (let k = 0; k < 6; k++) { x.fillRect(1 + k, 1 + k, 2, 1); x.fillRect(6 - k, 1 + k, 2, 1); }
+  });
+}
+
 // The camp behind each fort, where the team comes back while its Hearth is out.
 function tentSprite(band, shade) {
   return cached('tent' + band, 34, 28, 17, 24, (x, sx, sy) => {
@@ -3038,7 +3465,7 @@ function tentSprite(band, shade) {
   });
 }
 
-return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, palisadeSprite, doorSprite, hearthSprite, tentSprite };
+return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite };
 })();
 
 // ---- client/body.js ----
@@ -3239,9 +3666,9 @@ const __client_render_js = (() => {
 const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
-const { hearthSafe } = __shared_build_js;
+const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
+const { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
 const { drawText } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
@@ -3484,11 +3911,23 @@ function drawWorld(V, m, cam, fx, o) {
     const h = h2(tx, ty);
     if (((t * 2 + (h & 15)) | 0) % 5 === 0) { ctx.fillStyle = '#e6f2ff'; ctx.fillRect(tx * TS + (h % 12) + 2, ty * TS + ((h >> 4) % 12) + 2, 2, 1); }
   }
-  // where you may build, while you're building: the edge of your fort's area, dotted
+  // where you may build, while you're building: the edge of your territory (near your Hearth or your buildings), dotted
   if (o.ghost && o.me) {
-    const fort = map.forts[o.me.team], R = m.cfg.map.buildRadius * TS + TS / 2, n = Math.floor((R * 2 * Math.PI) / 6);
-    ctx.fillStyle = 'rgba(255,255,255,.5)';
-    for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2, x = fort.x + Math.cos(a) * R, y = fort.y + Math.sin(a) * R; if (inView(x, y, 4)) ctx.fillRect(Math.round(x), Math.round(y), 2, 2); }
+    const team = o.me.team, in_ = new Map(), claim = (x, y) => { const k = y * map.n + x; if (!in_.has(k)) in_.set(k, claimOf(m, team, x, y)); return in_.get(k); };
+    const march = Math.floor(t * 6);
+    ctx.fillStyle = TEAMS[team].light; ctx.globalAlpha = 0.75;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      if (!claim(tx, ty)) continue;
+      const x0 = tx * TS, y0 = ty * TS;
+      for (let i = 0; i < TS; i += 2) {
+        if (((i + march) >> 1) % 2) continue;
+        if (!claim(tx, ty - 1)) ctx.fillRect(x0 + i, y0, 1, 1);
+        if (!claim(tx, ty + 1)) ctx.fillRect(x0 + TS - 1 - i, y0 + TS - 1, 1, 1);
+        if (!claim(tx - 1, ty)) ctx.fillRect(x0, y0 + TS - 1 - i, 1, 1);
+        if (!claim(tx + 1, ty)) ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1);
+      }
+    }
+    ctx.globalAlpha = 1;
   }
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
@@ -3531,22 +3970,6 @@ function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
-  // ---- your fort's plan: an outline on the ground wherever a wall, door or arrow slit still needs building ----
-  const vt = o.viewer ? o.viewer.team : -1;
-  if (vt >= 0 && map.forts[vt] && inView(map.forts[vt].x, map.forts[vt].y, 120)) {
-    const tm = TEAMS[vt], march = Math.floor(t * 6);
-    for (const p of map.forts[vt].pieces) {
-      if (map.sKind[p.ty * map.n + p.tx]) continue;
-      const x0 = p.tx * TS, y0 = p.ty * TS, col = p.kind === 'door' ? '#ebc152' : p.kind === 'slit' ? '#e8e4da' : tm.light;
-      ctx.globalAlpha = 0.16; ctx.fillStyle = col; ctx.fillRect(x0 + 1, y0 + 1, TS - 2, TS - 2);
-      ctx.globalAlpha = 0.75; ctx.fillStyle = col;
-      for (let i = 0; i < TS - 2; i++) if (((i + march) >> 1) % 2 === 0) { ctx.fillRect(x0 + 1 + i, y0 + 1, 1, 1); ctx.fillRect(x0 + TS - 2 - i, y0 + TS - 2, 1, 1); ctx.fillRect(x0 + 1, y0 + TS - 2 - i, 1, 1); ctx.fillRect(x0 + TS - 2, y0 + 1 + i, 1, 1); }
-      if (p.kind === 'door') { ctx.fillRect(x0 + 6, y0 + 5, 4, 7); }
-      else if (p.kind === 'slit') { ctx.fillRect(x0 + 7, y0 + 4, 2, 8); }
-      ctx.globalAlpha = 1;
-    }
-  }
-
   // ---- everything that stands up, sorted top to bottom ----
   const list = o.list || (o.list = []);
   list.length = 0;
@@ -3554,7 +3977,7 @@ function drawWorld(V, m, cam, fx, o) {
     const i = ty * map.n + tx, v = map.tiles[i];
     if (v === T.TREE || v === T.ROCK || v === T.WALL || v === T.BUSH || v === T.STUMP) list.push({ y: (ty + 1) * TS - (v === T.BUSH ? 3 : 0), k: v, tx, ty });
     else if (v === T.PEBBLES) list.push({ y: (ty + 1) * TS - 8, k: v, tx, ty });
-    if (map.sKind[i]) list.push({ y: (ty + 1) * TS, k: 'piece', o: m.builds[i], tx, ty });
+    if (map.sKind[i] && m.builds[i]) { const b = m.builds[i]; list.push({ y: (ty + sizeOf(b.kind)) * TS, k: 'piece', o: b, tx, ty }); }   // a building once, by its bottom row
   }
   for (const f2 of map.forts) if (inView(f2.camp.x, f2.camp.y, 40)) list.push({ y: f2.camp.y + 6, k: 'tent', o: f2 });
   for (const fl of fx.falls) if (inView((fl.tx + 0.5) * TS, (fl.ty + 1) * TS, 60)) list.push({ y: (fl.ty + 1) * TS + (fl.a < FALL ? 0.5 : -6), k: 'fall', o: fl });   // once down, people stand over it
@@ -3679,26 +4102,34 @@ function bar(ctx, x, y, w, k, col) {
 }
 function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return f && f.act && f.act.type === 'open' ? f.act.t / f.act.dur : 0; }
 
-// Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall, door or arrow slit next to it.
+// Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall or door next to it.
 // (Up and down, a wooden run only joins more wood: against stone it ends in a post of its own instead of drawing
 // its log tops over the stone's face or leaving a gap above it.)
 function joinMask(map, tx, ty) {
   const k = (x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
-  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 4; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
+  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
-// A built piece: palisade, stone wall, door, arrow slit or Hearth, in its team's colour, shaking when hit.
+// A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
 function drawPiece(ctx, m, b, t, o, tags) {
   if (!b) return;
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
-  const stoneish = (x, y) => { const k = map.sKind[y * map.n + x]; return k === 2 || k === 4; };
+  const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
+  if (isBuilding(b.kind)) {
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS;
+    ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
+    if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
+    if (t - b.hitT < 3) tags.push(() => bar(ctx, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
+    return;
+  }
   if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
-  else if (b.kind === 'stone' || b.kind === 'slit') {
+  else if (b.kind === 'stone') {
     const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
-    const s = wallSprite(mask, v % 8, tm.color, b.kind === 'slit');
+    const s = wallSprite(mask, v % 8, tm.color);
     ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
   } else if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
@@ -3847,17 +4278,28 @@ function drawFlyingCrate(ctx, m, d) {
   ctx.globalAlpha = 1;
   ctx.save(); ctx.translate(Math.round(x), Math.round(y - s.height / 2)); ctx.rotate(spin); ctx.drawImage(s, -Math.round(s.width / 2), -Math.round(s.height / 2)); ctx.restore();
 }
-// The building preview: the piece itself, see-through, on a green tile where it fits or a red one where it doesn't.
+// The building preview: the piece itself, see-through, on green ground where it fits or red where it doesn't. The
+// remove tool outlines the piece it would take down.
 function drawGhost(ctx, m, g, t) {
-  const TS = m.map.tile, x0 = g.tx * TS, y0 = g.ty * TS, by = y0 + TS, tm = TEAMS[g.team];
-  ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, TS, TS);
+  const TS = m.map.tile, tm = TEAMS[g.team];
+  if (g.kind === 'remove') {
+    const b = pieceAt(m, g.tx, g.ty), x0 = (b ? b.tx : g.tx) * TS, y0 = (b ? b.ty : g.ty) * TS, w = (b ? sizeOf(b.kind) : 1) * TS;
+    ctx.globalAlpha = 0.3; ctx.fillStyle = g.ok ? '#d9493b' : '#777'; ctx.fillRect(x0, y0, w, w);
+    ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#ff8a6c' : '#aaa';
+    for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
+    return;
+  }
+  const sz = sizeOf(g.kind), x0 = g.tx * TS, y0 = g.ty * TS, W = sz * TS, by = y0 + W;
+  ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
   ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c';
-  for (let i = 0; i < TS; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + TS - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1); }
+  for (let i = 0; i < W; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + W - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + W - 1, y0 + i, 1, 1); }
   ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
   let s;
-  const mask = joinMask(m.map, g.tx, g.ty);                       // shows how it will join the walls next to it
-  if (g.kind === 'wall' || g.kind === 'door') { s = g.kind === 'wall' ? palisadeTile(mask, tm.color) : doorTile(mask, false, tm.color); ctx.drawImage(s.c, x0 - s.ax, y0 - s.ay); }
-  else { s = wallSprite(0, 1, tm.color, g.kind === 'slit'); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
+  if (sz > 1) { s = buildingSprite(g.kind, tm.color, tm.shade, tm.light); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
+  else if (g.kind === 'wall' || g.kind === 'door') {
+    const mask = joinMask(m.map, g.tx, g.ty);                       // shows how it will join the walls next to it
+    s = g.kind === 'wall' ? palisadeTile(mask, tm.color) : doorTile(mask, false, tm.color); ctx.drawImage(s.c, x0 - s.ax, y0 - s.ay);
+  } else { s = wallSprite(0, 1, tm.color); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   ctx.globalAlpha = 1;
 }
 function drawAim(ctx, m, me, info, alpha) {
@@ -3886,7 +4328,8 @@ function edgeMarkers(ctx, V, m, camX, camY, me, t) {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), 1, 1);
     if (label) drawText(ctx, label, ex, ey + (ey > H / 2 ? -11 : 5), col);
   };
-  for (const d of m.drops) if (d.state !== 'open' && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
+  for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152',   // your team's crates only: the rest is clutter
+ Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
   const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
   if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
 }
@@ -3924,7 +4367,7 @@ const GROUND_OF = [];
 GROUND_OF[T.GRASS] = gi('grass'); GROUND_OF[T.MEADOW] = gi('meadow'); GROUND_OF[T.DIRT] = gi('dirt'); GROUND_OF[T.MARBLE] = gi('marble');
 GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.TREE] = gi('forest'); GROUND_OF[T.ROCK] = gi('grass');
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
-GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('forest'); GROUND_OF[T.PEBBLES] = gi('grass');   // the ground stays as it was
+GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('grass'); GROUND_OF[T.PEBBLES] = gi('grass');   // a felled tree leaves no dark forest floor behind
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
 const C_GROUT = rgb('#87837b'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#d2cec3'), C_RING_D = rgb('#7c7870'), C_RING_IN = rgb('#c0bcb2'), C_INK = rgb('#1a1210');
 
@@ -3982,11 +4425,11 @@ function makeTerrain(map) {
     for (let ty = t0y; ty < t0y + CH / TS; ty++) for (let tx = t0x; tx < t0x + CH / TS; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
-      if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES) {
+      if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES || t === T.STUMP) {
         if (R() < 0.22) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
         const fl = t === T.MEADOW ? 2 : R() < 0.06 ? 1 : 0;
         for (let k = 0; k < fl; k++) if (R() < 0.7) { const cc = ['#f0e4cc', '#ebc152', '#d9493b', '#b58fd6'][(R() * 4) | 0], px = R() * 15, py = R() * 15; dot(cc, px, py); if (R() < 0.3) dot(cc, px + 1, py + 1); }
-      } else if (t === T.FOREST || t === T.TREE || t === T.STUMP) {
+      } else if (t === T.FOREST || t === T.TREE) {
         if (R() < 0.5) dot(R() < 0.5 ? '#5a4630' : '#2b4724', R() * 15, R() * 15, 2, 1);
         if (R() < 0.3) { const px = R() * 13, py = 2 + R() * 12; dot('#30491f', px, py, 1, 2); dot('#30491f', px + 2, py, 1, 2); }
       } else if (t === T.DIRT) {
@@ -4025,6 +4468,10 @@ function makeTerrain(map) {
       for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) { x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); }
       return c;
     },
+    // The ground round a tile changed (a tree fell or grew back): paint those squares again next time they're seen.
+    refresh(tx, ty) {
+      for (const [px, py] of [[tx - 1, ty - 1], [tx + 1, ty - 1], [tx - 1, ty + 1], [tx + 1, ty + 1]]) chunks.delete(Math.floor((px * TS) / CH) + ',' + Math.floor((py * TS) / CH));
+    },
     // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
   };
@@ -4039,7 +4486,7 @@ return { MINI_COLORS, makeTerrain, pline };
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
-const { buildCheck } = __shared_build_js;
+const { buildCheck, sizeOf } = __shared_build_js;
 const { angTo } = __shared_util_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
@@ -4193,10 +4640,11 @@ function autoAim(m, me, facing) {
 }
 
 // The tile build mode points at: under the mouse, or just in front of you on a phone or keyboard.
-function buildTile(m, me, toWorld) {
-  const TS = m.map.tile;
-  if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor(w.x / TS), Math.floor(w.y / TS)]; }
-  const a = Input.face, x = me.x + Math.cos(a) * 18, y = me.y + Math.sin(a) * 18;
+// The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
+function buildTile(m, me, toWorld, size = 1) {
+  const TS = m.map.tile, half = ((size - 1) * TS) / 2;
+  if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)]; }
+  const a = Input.face, r = 18 + (size - 1) * 14, x = me.x + Math.cos(a) * r - half, y = me.y + Math.sin(a) * r - half;
   return [Math.floor(x / TS), Math.floor(y / TS)];
 }
 
@@ -4224,10 +4672,11 @@ function sample(m, me, toWorld) {
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
   // skipped quietly. Pieces join up with their neighbours by themselves.
   if (I.build.on) {
-    const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk'));
-    let [tx, ty] = buildTile(m, me, toWorld);
+    const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
+    let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
     else if (!B.anchor) { B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings and the remove tool: one per press
     else {
       const [ax, ay] = B.anchor;
       if (!B.axis && (tx !== ax || ty !== ay)) B.axis = Math.abs(tx - ax) >= Math.abs(ty - ay) ? 'x' : 'y';
@@ -4271,8 +4720,8 @@ const __client_hud_js = (() => {
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU } = __shared_data_js;
 const { weaponOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
-const { buildCheck } = __shared_build_js;
-const { iconURL, palisadeSprite, wallSprite, doorSprite } = __client_art_js;
+const { buildCheck, countOf } = __shared_build_js;
+const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
@@ -4281,6 +4730,7 @@ const { iconURL, palisadeSprite, wallSprite, doorSprite } = __client_art_js;
 
 
 
+const armed = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
 
 
 const $ = id => document.getElementById(id);
@@ -4297,22 +4747,24 @@ const PIECE_URL = {};
 function pieceURL(kind, team) {
   const key = kind + team;
   if (PIECE_URL[key]) return PIECE_URL[key];
-  const col = TEAMS[team].color;
-  const s = kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col) : wallSprite(0, 1, col, kind === 'slit');
+  const tm = TEAMS[team], col = tm.color;
+  const s = kind === 'remove' ? removeIcon() : kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col)
+    : PIECES[kind].size ? buildingSprite(kind, col, tm.shade, tm.light) : wallSprite(0, 1, col);
   const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
   c.getContext('2d').drawImage(s.c, 0, 0);
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-function initHud(m, me, onPiece) {
+function initHud(m, me, onPiece, onSpawn) {
+  $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
   $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
-    const P = PIECES[k], cost = Object.entries(P.cost).map(([r, n]) => `${n} ${r}`).join(' + ');
-    return `<button type="button" class="bp" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
+    const P = PIECES[k] || { name: 'Remove', cost: {} }, cost = k === 'remove' ? 'half back' : Object.entries(P.cost).map(([r, n]) => `${n} ${r}`).join(' + ');
+    return `<button type="button" class="bp${P.size ? ' bld' : ''}${k === 'remove' ? ' rm' : ''}" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
@@ -4365,11 +4817,13 @@ function updateHud(m, me, o) {
   set('buildBar', 'hidden', !o.building || !me.alive);
   if (o.building) {
     for (const el of $('buildPieces').children) {
-      const k = el.dataset.k, P = PIECES[k], short = Object.entries(P.cost).some(([r, n]) => me[r] < n);
-      const key = k + (o.piece === k) + short;
-      if (cache['bp' + k] !== key) { cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.querySelector('em').classList.toggle('no', short); }
+      const k = el.dataset.k, P = PIECES[k], short = !!P && Object.entries(P.cost).some(([r, n]) => me[r] < n), full = !!(P && P.max) && countOf(m, me.team, k) >= P.max;
+      const key = k + (o.piece === k) + short + full;
+      if (cache['bp' + k] !== key) { cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.querySelector('em').classList.toggle('no', short); }
     }
-    const why = o.ghost ? (o.ghost.ok ? (o.ghost.upgrade ? 'Upgrade this wall to stone' : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : o.ghost.why) : '';
+    const P = PIECES[o.piece], g = o.ghost;
+    const why = g ? (g.ok ? (g.upgrade ? 'Upgrade this wall to stone' : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
+      : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     set('buildWhy', 'text', why); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok));
   }
   set('tAtkLabel', 'text', o.building ? 'Place' : '');
@@ -4385,7 +4839,16 @@ function updateHud(m, me, o) {
     const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
     const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
     set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
-      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${tm.hearth ? 'at your Hearth, with your fists' : 'Your Hearth is out: you come back at the camp'}</small>`);
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'at your Hearth' : 'Your Hearth is out: at the camp'}${armed(m, me.team) ? ', with a sword from the armory' : ', with your fists'}</small>`);
+    // where to come back: the Hearth or one of your outposts
+    const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
+    const dir = b => { const a = Math.atan2(b.ty - fo.ty, b.tx - fo.tx), k = Math.round(a / (Math.PI / 4) + 8) % 8; return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][k]; };
+    const key = outs.map(b => b.id).join(',') + ':' + (o.spawn || 0);
+    if (cache.spawnPick !== key) {
+      cache.spawnPick = key;
+      $('spawnPick').innerHTML = outs.length ? [`<button type="button" data-id="0" class="${o.spawn ? '' : 'on'}">${tm.hearth ? 'Hearth' : 'Camp'}</button>`]
+        .concat(outs.map(b => `<button type="button" data-id="${b.id}" class="${o.spawn === b.id ? 'on' : ''}">Outpost, ${dir(b)}</button>`)).join('') : '';
+    }
   }
 
   // what "use" would do
@@ -4413,7 +4876,7 @@ function drawMini(m, me, t) {
   x.imageSmoothingEnabled = false;
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
-  for (const b of Object.values(m.builds)) { x.fillStyle = b.kind === 'hearth' ? '#ffd463' : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(map.tile * k)), Math.max(1, Math.ceil(map.tile * k))); }
+  for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;
@@ -4690,7 +5153,7 @@ const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU } = __shared_data_js;
-const { buildCheck } = __shared_build_js;
+const { buildCheck, sizeOf } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } = __client_render_js;
@@ -4755,7 +5218,8 @@ function startMatch() {
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
-  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); });
+  Input.spawn = 0;
+  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -4776,18 +5240,19 @@ function frame(ts) {
     const step = 1 / m.cfg.tickRate, running = !G.paused;
     const playing = G.state === 'play';
     if (running) {
-      G.acc += dt;
+      const fast = G.speed || 1;                             // (tests can run the match faster)
+      G.acc += dt * fast;
       let n = 0;
-      while (G.acc >= step && n < 6) {
+      while (G.acc >= step && n < 6 * fast) {
         n++;
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
-        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : {};   // (tests can hand you to a bot)
+        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0 };   // (tests can hand you to a bot)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
       }
-      if (n >= 6) G.acc = 0;
+      if (n >= 6 * fast) G.acc = 0;
     }
     G.alpha = running ? clamp(G.acc / step, 0, 1) : 1;
     if (G.state === 'title') titleDirector();
@@ -4797,7 +5262,7 @@ function frame(ts) {
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
-      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
+      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(Input.build.piece)), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
       G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, team: G.me.team };
     }
     moveCam(dt);
@@ -4806,7 +5271,7 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
@@ -4987,7 +5452,7 @@ function onEvent(e) {
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
-    case 'shoot': { const f = F(e.id); sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
+    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
@@ -5003,6 +5468,7 @@ function onEvent(e) {
     }
     case 'treeFall': {
       fx.falls.push({ tx: e.tx, ty: e.ty, dir: e.dir, a: 0, landed: false });
+      G.terrain.refresh(e.tx, e.ty);
       sfx('creak', e.x, e.y, 0.9);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
@@ -5018,18 +5484,33 @@ function onEvent(e) {
     }
     case 'regrow': {
       fx.grows.set(e.ty * G.m.map.n + e.tx, 0);
+      if (e.tile === T.TREE) G.terrain.refresh(e.tx, e.ty);
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 4, 6, e.tile === T.TREE ? ['#5a8634', '#6d9a3e', '#8a9a6c'] : ['#a39d91', '#77716a'], 25, 4);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
     }
-    case 'build': { burst(e.x, e.y + 4, 8, ['#c8b48a', '#8a6b42'], 40, 2); sfx('place', e.x, e.y); break; }
+    case 'build': {
+      const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
+      burst(e.x, e.y + (big ? 10 : 4), big ? 20 : 8, ['#c8b48a', '#8a6b42'], big ? 70 : 40, 2); sfx('place', e.x, e.y, big ? 1 : 0.8);
+      if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
+      break;
+    }
+    case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
+    case 'income': if (me && e.team === me.team && me.alive) bump(e.res === 'wood' ? 'hWood' : 'hStone'); break;
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': { if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 6, 3, e.kind === 'wall' || e.kind === 'door' ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 40, 6); if (e.cause === 'melee') sfx(e.kind === 'wall' || e.kind === 'door' ? 'chop' : 'pick', e.x, e.y, 0.5); break; }
     case 'pieceBreak': {
       const wood = e.kind === 'wall' || e.kind === 'door';
       burst(e.x, e.y - 6, 22, wood ? ['#8a5a34', '#c09a63', '#5a3a22'] : ['#a39d91', '#77716a', '#cfc9bc'], 90, 8, 2);
       sfx(wood ? 'splinter' : 'crumble', e.x, e.y);
-      if (!quiet() && me && e.team === me.team && e.kind !== 'hearth' && where(e.x, e.y)[0] < 0.1) toast(`A ${PIECES[e.kind].name.toLowerCase()} of yours was destroyed`, 'bad');
+      if (PIECES[e.kind].size) { burst(e.x, e.y - 10, 26, wood ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 110, 12, 2); const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 4); }
+      if (quiet() || !me) break;
+      if (PIECES[e.kind].size && e.byTeam >= 0) {                // a building down: points for whoever did it
+        const by = G.m.teams[e.byTeam], name = PIECES[e.kind].name.toLowerCase();
+        if (e.team === me.team) toast(`${by.name} destroyed your ${name} (+${e.points})`, 'bad');
+        else if (e.byTeam === me.team) toast(`You destroyed their ${name} +${e.points}`, 'gold');
+        else feed(`${dot(e.byTeam)}${esc(by.name)} destroyed ${dot(e.team)}${esc(G.m.teams[e.team].name)}’s ${name}`);
+      } else if (e.team === me.team && e.kind !== 'hearth' && where(e.x, e.y)[0] < 0.1) toast(`A ${PIECES[e.kind].name.toLowerCase()} of yours was destroyed`, 'bad');
       break;
     }
     case 'hearthDown': {
@@ -5112,10 +5593,10 @@ function boot() {
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
-    const digit = /^Digit([1-4])$/.exec(e.code);
+    const digit = /^Digit([1-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] - 1;
-      if (Input.build.on) { setBuild(true, BUILD_MENU[i]); return true; }
+      if (Input.build.on) { if (BUILD_MENU[i]) setBuild(true, BUILD_MENU[i]); return true; }
       if (i < 2) { if (G.me.slot !== i) Input.press('swap'); return true; }
     }
     return false;
