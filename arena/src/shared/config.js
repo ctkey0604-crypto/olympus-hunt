@@ -18,6 +18,7 @@ export const BASE_CONFIG = {
     fallbackRespawn: 12,           // ...or at the camp behind their fort while the Hearth is out
     spawnShield: 2,                // can't be hurt for this long after coming back (attacking ends it)
     hearthRelight: 90,             // a destroyed Hearth lights itself again after this long
+    safeTime: 120,                 // nobody can hurt a Hearth for this long at the start: time to build your fort
   },
 
   map: {
@@ -73,7 +74,7 @@ export const BASE_CONFIG = {
 
   gather: {
     wood: 8, stone: 6,             // per hit on a tree or rock
-    axe: 2, fists: 0.6,            // an axe gathers twice as fast; bare hands a bit slower
+    axe: 2, fists: 1,              // an axe gathers twice as fast (everyone starts with fists, so they gather like a weapon)
     max: 300,                      // most of each you can carry
     tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles (about 4 axe hits, 8 sword hits)
     regrow: 150, reform: 180,      // seconds until a stump is a tree again, and pebbles a rock

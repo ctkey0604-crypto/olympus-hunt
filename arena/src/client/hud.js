@@ -1,8 +1,8 @@
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
-// the comeback countdown with its weapon picker, the minimap, the kill feed, banners and the "use" prompt.
+// the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
-import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, LOADOUT } from '../shared/data.js';
+import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU } from '../shared/data.js';
 import { weaponOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck } from '../shared/build.js';
@@ -29,7 +29,7 @@ export function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-export function initHud(m, me, onPiece, onLoadout) {
+export function initHud(m, me, onPiece) {
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
@@ -40,8 +40,6 @@ export function initHud(m, me, onPiece, onLoadout) {
     return `<button type="button" class="bp" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
-  $('loadouts').innerHTML = LOADOUT.map(w => `<button type="button" data-w="${w}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('');
-  $('loadouts').onclick = e => { const b = e.target.closest('button'); if (b) onLoadout(b.dataset.w); };
 }
 
 export function updateHud(m, me, o) {
@@ -53,6 +51,9 @@ export function updateHud(m, me, o) {
     if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
   }
   set('clock', 'text', fmtTime(timeLeft(m)));
+  const safeLeft = m.phase === 'live' ? m.cfg.match.safeTime - (m.time - m.liveT) : m.cfg.match.safeTime;
+  set('target', 'text', safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
+  cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
 
   // health, armor, stamina
@@ -102,9 +103,14 @@ export function updateHud(m, me, o) {
   const dead = !me.alive && m.phase === 'live';
   set('respawn', 'hidden', !dead);
   if (dead) {
-    const tm = m.teams[me.team];
-    set('respawnText', 'html', `Back in ${Math.max(1, Math.ceil(me.respawnT))}<small>${tm.hearth ? 'at your Hearth. Pick what you come back with:' : 'Your Hearth is out: you’ll come back at the camp. Pick what you come back with:'}</small>`);
-    for (const el of $('loadouts').children) { const on = el.dataset.w === me.loadout; const k = 'lo' + el.dataset.w; if (cache[k] !== on) { cache[k] = on; el.classList.toggle('on', on); } }
+    // The card: who got you and with what, how they're doing, what you dropped, and when you're back.
+    const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
+    const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt=""> ${WEAPONS[d.w].name.toLowerCase()}` : d.w === 'fire' ? ' with fire' : ''}`;
+    const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
+    const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
+    set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${tm.hearth ? 'at your Hearth, with your fists' : 'Your Hearth is out: you come back at the camp'}</small>`);
   }
 
   // what "use" would do

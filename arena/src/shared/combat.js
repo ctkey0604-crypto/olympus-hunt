@@ -117,8 +117,10 @@ function meleeHits(m, f, a, D) {
   for (const g of m.fighters) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
+    const ang = angTo(f.x, f.y, g.x, g.y), inArc = Math.abs(angDiff(a.aim, ang)) <= D.arc / 2 + 0.3;
+    // Rolled clear of a swing that would have caught you: that's a dodge too (once per swing).
+    if (g.rollT > 0 && inArc && d > D.reach + g.r && d < D.reach + g.r + 22 && !(a.dodged || (a.dodged = [])).includes(g.id)) { a.dodged.push(g.id); emit(m, 'dodge', { id: g.id, clear: true }); }
     if (d > D.reach + g.r) continue;
-    const ang = angTo(f.x, f.y, g.x, g.y);
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
@@ -264,9 +266,9 @@ function kill(m, g, src, cause, w) {
   let killer = src && src.team !== g.team ? src : null;
   if (!killer && g.lastHitBy && m.time - g.lastHitT < 6) { const k = m.fighters.find(o => o.id === g.lastHitBy); if (k && k.team !== g.team) killer = k; }
   g.killedBy = killer ? killer.id : 0; g.killedWith = w || cause;
-  // What they carried falls to the ground: weapons they found, heals, fire, half their coins.
+  // What they carried falls to the ground: every weapon (you come back with nothing), heals, fire, some coins.
   const items = [];
-  for (const wp of g.weapons) if (wp && (wp.r > 0 || wp.w !== g.loadout)) items.push({ k: 'weapon', w: wp.w, r: wp.r });
+  for (const wp of g.weapons) if (wp) items.push({ k: 'weapon', w: wp.w, r: wp.r });
   if (g.items.herb) items.push({ k: 'herb', n: g.items.herb });
   if (g.items.elixir) items.push({ k: 'elixir', n: g.items.elixir });
   if (g.items.fire) items.push({ k: 'fire', n: g.items.fire });
@@ -283,5 +285,5 @@ function kill(m, g, src, cause, w) {
   }
   const tm = m.teams[g.team];
   g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
-  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1 });
+  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost: items.map(i => ({ ...i })) });
 }

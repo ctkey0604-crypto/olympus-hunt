@@ -15,7 +15,6 @@ export const WEAPONS = {
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
 };
 export const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
-export const LOADOUT = ['sword', 'spear', 'axe', 'bow', 'dagger'];   // what you can choose to come back with
 // How much a bot values each weapon (before rarity). Fists are almost nothing.
 export const WEAPON_VALUE = { fists: 0.35, dagger: 0.85, sword: 1, spear: 1, axe: 1.05, bow: 1 };
 

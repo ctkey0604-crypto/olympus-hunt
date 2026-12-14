@@ -5,6 +5,7 @@
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
+import { hearthSafe } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
@@ -284,6 +285,22 @@ export function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
+  // ---- your fort's plan: an outline on the ground wherever a wall, door or arrow slit still needs building ----
+  const vt = o.viewer ? o.viewer.team : -1;
+  if (vt >= 0 && map.forts[vt] && inView(map.forts[vt].x, map.forts[vt].y, 120)) {
+    const tm = TEAMS[vt], march = Math.floor(t * 6);
+    for (const p of map.forts[vt].pieces) {
+      if (map.sKind[p.ty * map.n + p.tx]) continue;
+      const x0 = p.tx * TS, y0 = p.ty * TS, col = p.kind === 'door' ? '#ebc152' : p.kind === 'slit' ? '#e8e4da' : tm.light;
+      ctx.globalAlpha = 0.16; ctx.fillStyle = col; ctx.fillRect(x0 + 1, y0 + 1, TS - 2, TS - 2);
+      ctx.globalAlpha = 0.75; ctx.fillStyle = col;
+      for (let i = 0; i < TS - 2; i++) if (((i + march) >> 1) % 2 === 0) { ctx.fillRect(x0 + 1 + i, y0 + 1, 1, 1); ctx.fillRect(x0 + TS - 2 - i, y0 + TS - 2, 1, 1); ctx.fillRect(x0 + 1, y0 + TS - 2 - i, 1, 1); ctx.fillRect(x0 + TS - 2, y0 + 1 + i, 1, 1); }
+      if (p.kind === 'door') { ctx.fillRect(x0 + 6, y0 + 5, 4, 7); }
+      else if (p.kind === 'slit') { ctx.fillRect(x0 + 7, y0 + 4, 2, 8); }
+      ctx.globalAlpha = 1;
+    }
+  }
+
   // ---- everything that stands up, sorted top to bottom ----
   const list = o.list || (o.list = []);
   list.length = 0;
@@ -448,6 +465,11 @@ function drawPiece(ctx, m, b, t, o, tags) {
       const h = h2(i, Math.floor(t * 10) + b.id), fx2 = cx - 5 + (i % 5) * 2 + (h & 1), ht = Math.round((3 + (h % 7)) * k);
       ctx.fillStyle = fl[0]; ctx.fillRect(fx2, fy - ht, 2, ht);
       ctx.fillStyle = h & 2 ? fl[2] : fl[1]; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
+    }
+    if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
+      const n = 22, r = 15;
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 1.5; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + i); ctx.fillStyle = i % 2 ? '#ffffff' : tm.light; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(by - 7 + Math.sin(a) * r * 0.55), 1, 1); }
+      ctx.globalAlpha = 1;
     }
     if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }

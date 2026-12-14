@@ -12,7 +12,7 @@ import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
-import { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc } from './hud.js';
+import { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } from './menus.js';
 import { play, unlockAudio, setMuted, isMuted } from './audio.js';
 import { iconURL } from './art.js';
@@ -46,14 +46,13 @@ function startTitle() {
 function startMatch() {
   unlockAudio(); play('click');
   const cfg = makeConfig(Settings.pt);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You', loadout: Settings.loadout }] }));
+  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: 'You' }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
-  Input.loadout = G.me.loadout;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
-  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, w => { Input.loadout = w; Settings.loadout = w; saveSettings(); play('click', 0.6); });
+  initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -80,7 +79,7 @@ function frame(ts) {
         n++;
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
-        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { loadout: Input.loadout };   // (tests can hand you to a bot)
+        if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : {};   // (tests can hand you to a bot)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
@@ -104,7 +103,8 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death });
+      $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
       if (m.phase === 'countdown') {
@@ -220,7 +220,13 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
-    case 'start': if (!quiet()) { play('start'); banner('Fight!', 'Defend your Hearth', 'gold', 1.8); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Chop trees, then build on the outline`, 'gold', 3.2); } break;
+    case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
+    case 'hearthSafe': {
+      if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
+      if (isMe(e.by) && G.time > (G.safeToastT || 0)) { G.safeToastT = G.time + 4; toast('Hearths can’t be hurt until the safe start ends', 'bad'); }
+      break;
+    }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
       fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: RARITY[w].color });
@@ -249,10 +255,21 @@ function onEvent(e) {
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
       else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
       if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
-      if (isMe(e.id)) { play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer; G.deathCamT = G.time + 1.8; }
+      if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
+        play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
+        G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
+        G.death = { by: e.by, w: e.w, lost: e.lost || [], camp: !G.m.teams[me.team].hearth };
+      }
       break;
     }
-    case 'respawn': if (isMe(e.id)) { play('respawn'); G.viewer = me; snapCam(); if (e.camp) toast('Your Hearth is out: back at the camp', 'bad'); } break;
+    case 'respawn': {
+      const f = F(e.id), tm = TEAMS[f.team];
+      if (where(e.x, e.y)[0] > 0.05) {                     // back out of the flames, in the team's colour
+        burst(e.x, e.y - 4, 16, tm.flame, 70, 6); fx.rings.push({ x: e.x, y: e.y, r0: 2, r1: 18, life: 0.4, max: 0.4, col: tm.flame[2] });
+      }
+      if (isMe(e.id)) { play('respawn'); G.viewer = me; G.death = null; if (e.camp) toast('Your Hearth is out: back at the camp', 'bad'); }
+      break;
+    }
     case 'win': {
       if (quiet()) break;
       const won = G.m.winner === me.team;
@@ -265,7 +282,7 @@ function onEvent(e) {
     }
     case 'roll': { const f = F(e.id); sfx('roll', f.x, f.y, 0.6); break; }
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
-    case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', '#9fc8ef'); sfx('dodge', f.x, f.y); break; }
+    case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = F(e.id); sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }

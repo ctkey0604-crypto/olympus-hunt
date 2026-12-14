@@ -7,11 +7,11 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, LOADOUT } from './data.js';
+import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT } from './combat.js';
-import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild } from './build.js';
+import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 
@@ -30,7 +30,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
     m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths
-    for (const p of fort.pieces) addPiece(m, p.tx, p.ty, p.kind, fort.team);
+    for (const p of fort.pieces) if (p.post) addPiece(m, p.tx, p.ty, p.kind, fort.team);   // just the corner posts: build the rest
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
       const sp = fort.spawns[s % fort.spawns.length];
@@ -40,7 +40,7 @@ export function createMatch({ seed, cfg, people = [] }) {
       m.fighters.push(f);
     }
   }
-  for (const p of people) { const f = joinSeat(m, p.name); if (f && p.loadout) f.loadout = p.loadout; }
+  for (const p of people) joinSeat(m, p.name);
   for (const f of m.fighters) arm(m, f);
   for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false, refillT: 0 });
   return m;
@@ -54,15 +54,14 @@ function makeFighter(m, o) {
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
-    loadout: pick(m, LOADOUT),
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
-// What you come back with: a common weapon of your choice and a bundle of herbs.
+// What you come back with: nothing. Fists; weapons and heals are found (and dropped when you fall).
 function arm(m, f) {
-  f.weapons = [{ w: f.loadout, r: 0 }, null]; f.slot = 0;
-  f.items = { herb: 1, elixir: 0, fire: 0 };
+  f.weapons = [null, null]; f.slot = 0;
+  f.items = { herb: 0, elixir: 0, fire: 0 };
 }
 
 export const timeLeft = m => (m.phase === 'countdown' ? m.cfg.match.timeLimit : Math.max(0, m.cfg.match.timeLimit - (m.time - m.liveT)));
@@ -82,7 +81,6 @@ export function stepMatch(m, inputs) {
 
   for (const f of m.fighters) {
     const I = inputs[f.id] || NO_INPUT;
-    if (typeof I.loadout === 'string' && WEAPONS[I.loadout] && I.loadout !== 'fists') f.loadout = I.loadout;
     if (!f.alive) {
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
       continue;
@@ -321,6 +319,7 @@ function openDrop(m, f, d) {
 
 function updateWorld(m) {
   updateNature(m);
+  if (m.phase === 'live' && !m.safeOver && !hearthSafe(m)) { m.safeOver = true; emit(m, 'safeOver', {}); }
   for (const c of m.chests) if (c.opened && m.time >= c.refillT) { c.opened = false; emit(m, 'chestRefill', { chest: c.id, x: c.x, y: c.y }); }
   if (m.tick % 30 === 0) m.loot = m.loot.filter(l => l.t < 0 || m.time - l.t < m.cfg.loot.despawn);
   for (const tm of m.teams) {

@@ -29,8 +29,12 @@ export function pieceDamage(m, b, cause, w, amount) {
   if (cause === 'fire') return amount * (mat === 'wood' ? B.fire.wood : mat === 'stone' ? B.fire.stone : B.fire.hearth);
   return amount;
 }
+// The first minutes of a match: nobody can hurt a Hearth yet (cfg.match.safeTime), so teams can build.
+export const hearthSafe = m => m.phase !== 'live' || m.time - m.liveT < m.cfg.match.safeTime;
+
 export function damagePiece(m, b, amount, src, cause) {
   if (!b || m.phase === 'over' || amount <= 0) return;
+  if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: (b.tx + 0.5) * m.map.tile, y: (b.ty + 0.5) * m.map.tile, team: b.team, by: src ? src.id : 0 }); return; }
   b.hp -= amount; b.hitT = m.time;
   const TS = m.map.tile, x = (b.tx + 0.5) * TS, y = (b.ty + 0.5) * TS;
   emit(m, 'pieceHit', { x, y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });

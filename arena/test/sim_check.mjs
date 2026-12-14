@@ -95,7 +95,7 @@ function run(pt, seed, inspect = true) {
 // Hearths: putting out an enemy Hearth scores its points (or wins the match, if set to), and only for the other team.
 for (const worth of [25, 'win']) {
   const m = createMatch({ seed: 9, cfg: makeConfig({ hearth: worth }) });
-  m.phase = 'live';
+  m.phase = 'live'; m.liveT = -(m.cfg.match.safeTime + 5);   // just past the safe start
   const attacker = m.fighters.find(f => f.team === 1), hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 0);
   damagePiece(m, hearth, 1e6, attacker, 'melee');
   stepMatch(m, {});
@@ -106,12 +106,21 @@ for (const worth of [25, 'win']) {
 }
 {
   const m = createMatch({ seed: 9, cfg: makeConfig({}) });
-  m.phase = 'live';
+  m.phase = 'live'; m.liveT = -(m.cfg.match.safeTime + 5);
   const own = m.fighters.find(f => f.team === 0), hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 0);
   damagePiece(m, hearth, 1e6, own, 'fire');
   if (m.teams.some(t => t.score)) fail('Hearth: burning your own Hearth gave someone points');
 }
-if (!failures) console.log('Hearths: putting one out scores 25 for the other team, or wins the match when set to');
+{
+  const m = createMatch({ seed: 9, cfg: makeConfig({}) });
+  m.phase = 'live'; m.liveT = 0; m.time = 30;
+  const attacker = m.fighters.find(f => f.team === 1), hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 0);
+  damagePiece(m, hearth, 1e6, attacker, 'melee');
+  if (!m.teams[0].hearth || hearth.hp < hearth.maxHp) fail('Hearth: it took damage during the safe start');
+  const posts = Object.values(m.builds).filter(b => b.team === 0 && b.kind !== 'hearth').length;
+  if (posts !== 4) fail(`Forts: a fort should start with its 4 corner posts, not ${posts} pieces`);
+}
+if (!failures) console.log('Hearths: safe for the first 2 minutes; then putting one out scores 25 for the other team, or wins the match when set to. Forts start as 4 posts');
 
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
 for (const set of SETS) {

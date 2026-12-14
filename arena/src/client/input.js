@@ -1,5 +1,5 @@
 // CONTROLS, turned into the same buttons a bot presses:
-//   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build, loadout }
+//   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
 // Phone (the main way to play): left thumb anywhere on the left side = move; push the stick all the way out to sprint.
 //   Right thumb on the big attack button: hold it still = attack whoever's nearest (auto-aim); drag it = aim yourself.
@@ -34,7 +34,6 @@ export const Input = {
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
   build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null },   // build mode: the piece, and the line being laid while held
-  loadout: null,
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -160,7 +159,7 @@ export function buildTile(m, me, toWorld) {
 
 // This tick's buttons for the person playing. toWorld(clientX, clientY) turns a screen point into a map point.
 export function sample(m, me, toWorld) {
-  const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, loadout: I.loadout };
+  const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
   if (!I.enabled) { I.latch = {}; return b; }
   const k = a => KEYS[a].some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);

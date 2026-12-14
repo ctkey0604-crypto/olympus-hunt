@@ -10,7 +10,7 @@ and the project layout. This file is how to work on it and where things stand.
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
   sprint, roll and stamina; coins; building (wooden wall, stone wall, door, arrow slit) with wood and stone gathered
-  from trees and rocks; firebombs; shipments; chests that refill; the respawn weapon picker; whole-body animations in
+  from trees and rocks; firebombs; shipments; chests that refill; whole-body animations in
   three directions; bots with jobs (builder, guard, fighters) that raid together; seats that real players can take
   over or leave mid-match, keeping real players on one team.
 - **Look and feel (latest pass):** wooden walls join up by themselves, Clash of Clans style: each wall looks at its
@@ -23,7 +23,16 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Colors v colors (latest):** teams are Red, Blue, Yellow, Purple (no green: it would vanish into the grass). Bots have
+- **Open forts, fists start (latest):** a fort starts as its Hearth and four corner posts, with its plan drawn as an
+  outline on the ground (walls, gold doors, white arrow slits). For the first 2 minutes no Hearth can be hurt
+  (`match.safeTime`; a timer under the clock, banners at both ends, a shimmer round each Hearth). Everyone starts
+  and comes back with nothing but fists (fists gather like a weapon); weapons, heals and armor are found, and all of
+  it drops when you fall. While you're down the world greys and a card says who got you, with what, how much
+  health they have left, what you dropped, and when you're back; you come back out of your Hearth's flames.
+  Bots: everyone builds during the safe start (each takes the nearest missing piece, wood first, slits last, and
+  they spread over different trees), and raids only start once Hearths can be hurt. Rolling clear of a swing that
+  would have hit counts as a dodge (so you see DODGE on yourself, in white).
+- **Colors v colors:** teams are Red, Blue, Yellow, Purple (no green: it would vanish into the grass). Bots have
   short plain names, Greek fire is now the firebomb, the middle is a grey stone plaza, and each Hearth burns in its
   team's colour with a glow on the ground.
 - **Hearths are worth points:** putting out an enemy Hearth gives your team 25 points. The Playtest tab can

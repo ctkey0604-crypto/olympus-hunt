@@ -14,7 +14,7 @@ import { T } from './map.js';
 import { findPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
-import { pieceAt, buildCheck } from './build.js';
+import { pieceAt, buildCheck, hearthSafe } from './build.js';
 
 export function botInputs(m, out) {
   m._paths = m.cfg.bots.pathsPerTick;
@@ -36,9 +36,8 @@ function brain(m, f) {
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
-  const loadout = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1 });
   return {
-    sk, role, loadout, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
+    sk, role, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
     roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', errT: 0, ignore: {}, job: null, breach: null,
@@ -48,7 +47,7 @@ function brain(m, f) {
 function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
-  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, loadout: b.loadout };
+  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
   if (!f.alive) { b.path = null; b.goal = null; b.tgt = 0; return I; }
   if (m.phase !== 'live') { b.aimA = f.aim; I.aim = b.aimA; return I; }
   b.thinkT -= dt;
@@ -80,7 +79,8 @@ function decide(m, f, b) {
   b.callNow = !best && m.cfg.shipment.on && f.coins >= shipCost(m) && !ownDrop(m, f) && b.role !== 'builder' && rnd(m) < 0.4;
   b.breach = null;
 
-  let mode = null;
+  let mode = null, early = null;
+  const safe = hearthSafe(m);
   if (best) {
     const d = Math.hypot(best.x - f.x, best.y - f.y);
     const odds = (eff * (0.4 + gearValue(f))) / ((best.hp + best.armor) * (0.4 + gearValue(best)) + 1);
@@ -91,16 +91,17 @@ function decide(m, f, b) {
     const eh = enemyHearthNear(m, f, 70), j = b.job;
     const committed = b.mode === 'raid' && j && j.kind === 'raid' && eff > 35 && Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y) < 70;
     if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);          // at the wall or the Hearth: keep hacking
-    else if (eh && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
+    else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
     else if (eff < 35 && heals && d > 90) mode = 'retreat';
     else if (odds < 0.6 - b.aggro * 0.3 && d > 55 && !attacked && !inFort && !mode) mode = 'retreat';
     else if (!mode && (d < 40 || attacked || (inFort && b.role !== 'fighter') || (odds > need && d < range))) mode = 'fight';
   }
   if (!mode) {
     if (heals && (f.hp < 55 || (f.hp < f.maxHp - 22 && f.items.herb && b.near > 200))) mode = 'heal';
+    else if (b.role !== 'builder' && hearthSafe(m) && (early = buildJob(m, f, b, true))) mode = early;   // the safe start: everyone builds
     else if (b.role === 'builder') mode = buildJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || patrol(m, f, b);
-    else if (f.items.fire || nearEnemyFort(m, f, b) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
+    else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
     else mode = errand(m, f, b, 200) || hunt(m, f, b);   // well kitted out: only loot what's close, then go looking for a fight
   }
@@ -174,7 +175,7 @@ function teamPlan(m, team) {
   let p = m._plans[team];
   if (!p || m.time > p.until) {
     const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
-    const raid = m.time > 40 && rnd(m) < 0.55;
+    const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.55;   // muster near the end of the safe start
     const target = rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id;
     p = m._plans[team] = { raid, target, until: m.time + (raid ? 85 : 35 + rnd(m) * 45) };
     if (raid) {                                        // meet outside their fort, on our side, then go in together
@@ -231,7 +232,7 @@ function raid(m, f, b) {
       p.team = f.team;
       if (!p.go) {
         const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
-        if (here >= 3 || m.time - p.stageT > 30) p.go = true;
+        if ((here >= 3 || m.time - p.stageT > 30) && !hearthSafe(m)) p.go = true;
         else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
       }
       raidWay(m, p);
@@ -284,10 +285,11 @@ function raid(m, f, b) {
 // Building: rebuild the fort's missing walls, then turn wooden walls to stone; gather when short.
 function buildJob(m, f, b, repairOnly = false) {
   const fort = m.map.forts[f.team];
-  let want = null;
-  for (const p of fort.pieces) {
+  let want = null, wd = Infinity;
+  for (const p of fort.pieces) {                     // the missing piece of the plan nearest to me (so the team spreads out)
     if (pieceAt(m, p.tx, p.ty) || b.ignore['t' + p.tx + ',' + p.ty] > m.time) continue;
-    want = { kind: p.kind, tx: p.tx, ty: p.ty }; break;
+    const d = Math.hypot((p.tx + 0.5) * TSZ(m) - f.x, (p.ty + 0.5) * TSZ(m) - f.y) + (p.kind === 'slit' ? 2000 : 0);   // wood first, slits last
+    if (d < wd) { wd = d; want = { kind: p.kind, tx: p.tx, ty: p.ty }; }
   }
   if (!want && !repairOnly) for (const p of fort.pieces) {
     const pc = pieceAt(m, p.tx, p.ty);
@@ -317,25 +319,32 @@ function standBy(m, f, tx, ty) {
   return best || nearestOpen(m.map, (tx + 0.5) * TS, (ty + 0.5) * TS, f.team);
 }
 function gatherJob(m, f, b, res) {
-  const spot = nearestResource(m, f, res === 'wood' ? T.TREE : T.ROCK);
+  const spot = nearestResource(m, f, b, res === 'wood' ? T.TREE : T.ROCK);
   if (!spot) return null;
   b.job = { kind: 'gather', res, tx: spot.tx, ty: spot.ty }; b.goal = { x: spot.x, y: spot.y }; b.gkind = 'gather';
   return 'gather';
 }
-// The closest tree (or rock) to the fort with open ground beside it.
-function nearestResource(m, f, kind) {
-  const fort = m.map.forts[f.team], TS = TSZ(m), key = 'res' + f.team + '_' + kind;
-  m._res = m._res || {};
-  const c = m._res[key];
-  if (c && m.time - c.t < 20 && (!c.spot || tileAt(m.map, c.spot.tx, c.spot.ty) === kind)) return c.spot;   // (unless it was felled)
+// The closest tree (or rock) to me with open ground beside it, that fewer than two teammates are already working on
+// (a whole team on one tree just crowds round it). Kept for a while unless it falls.
+function nearestResource(m, f, b, kind) {
+  const TS = TSZ(m), c = b.res && b.res[kind];
+  if (c && m.time < c.until && tileAt(m.map, c.tx, c.ty) === kind) return c;
+  const busy = new Map();
+  for (const g of m.fighters) if (g !== f && g.team === f.team && g.bot && g.bot.job && g.bot.job.kind === 'gather') { const k = g.bot.job.tx + ',' + g.bot.job.ty; busy.set(k, (busy.get(k) || 0) + 1); }
+  const fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
   let spot = null;
-  for (let r = 4; r < 40 && !spot; r++) for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
+  for (let r = 1; r < 36 && !spot; r++) for (let oy = -r; oy <= r && !spot; oy++) for (let ox = -r; ox <= r && !spot; ox++) {
     if (Math.max(Math.abs(ox), Math.abs(oy)) !== r) continue;
-    const tx = fort.tx + ox, ty = fort.ty + oy;
-    if (tileAt(m.map, tx, ty) !== kind || tx < 3 || ty < 3 || tx > m.map.n - 4 || ty > m.map.n - 4) continue;
-    for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) if (walkableTile(m.map, nx, ny, f.team)) { spot = { tx, ty, x: (nx + 0.5) * TS, y: (ny + 0.5) * TS }; break; }
+    const tx = fx + ox, ty = fy + oy;
+    if (tileAt(m.map, tx, ty) !== kind || tx < 3 || ty < 3 || tx > m.map.n - 4 || ty > m.map.n - 4 || (busy.get(tx + ',' + ty) || 0) >= 2) continue;
+    let bd = Infinity;
+    for (const [nx, ny] of [[tx + 1, ty], [tx - 1, ty], [tx, ty + 1], [tx, ty - 1]]) {
+      if (!walkableTile(m.map, nx, ny, f.team)) continue;
+      const d = Math.hypot((nx + 0.5) * TS - f.x, (ny + 0.5) * TS - f.y);
+      if (d < bd) { bd = d; spot = { tx, ty, x: (nx + 0.5) * TS, y: (ny + 0.5) * TS, until: m.time + 15 }; }
+    }
   }
-  m._res[key] = { t: m.time, spot };
+  b.res = b.res || {}; b.res[kind] = spot;
   return spot;
 }
 
@@ -400,7 +409,7 @@ function doJob(m, f, b, I, arrived) {
   }
   if (j.kind === 'gather') {
     if (tileAt(m.map, j.tx, j.ty) !== (j.res === 'wood' ? T.TREE : T.ROCK)) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // it fell: find another
-    if (d > 26 && !arrived) return null;
+    if (d > 28 && !arrived) return null;
     if (f[j.res] >= m.cfg.gather.max - 5) { b.goal = null; b.thinkT = 0; return null; }
     if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
     I.mx = (cx - f.x) / (d || 1) * 0.3; I.my = (cy - f.y) / (d || 1) * 0.3;

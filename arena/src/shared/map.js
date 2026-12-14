@@ -143,7 +143,8 @@ export function generateMap(seed, cfg) {
     }
   }
 
-  // 8. The forts: an open meadow all round (room to build), grass inside, walls placed as pieces at the start.
+  // 8. The forts: an open meadow all round (room to build), grass inside. f.pieces is the fort's plan: only its corner
+  //    posts stand at the start; the team builds the rest (bots follow the plan, people see it as an outline).
   for (const f of forts) {
     for (let y = f.ty - CLEAR - 1; y <= f.ty + CLEAR + 1; y++) for (let x = f.tx - CLEAR - 1; x <= f.tx + CLEAR + 1; x++) {
       const d = Math.hypot(x - f.tx, y - f.ty);
@@ -163,7 +164,17 @@ export function generateMap(seed, cfg) {
       if ((ox === gate[0] && oy === gate[1]) || (ox === back[0] && oy === back[1])) kind = 'door';
       else if (gate[0] && ox === gate[0] && Math.abs(oy) === 2) kind = 'slit';
       else if (gate[1] && oy === gate[1] && Math.abs(ox) === 2) kind = 'slit';
-      f.pieces.push({ tx: f.tx + ox, ty: f.ty + oy, kind });
+      f.pieces.push({ tx: f.tx + ox, ty: f.ty + oy, kind, post: Math.abs(ox) === 4 && Math.abs(oy) === 4 });   // posts: the corners, there at the start
+    }
+    // A few trees and rocks just outside the walls, so the first wood and stone isn't a long walk away.
+    for (let k = 0, placed = 0; k < 60 && placed < 10; k++) {
+      const a = R() * Math.PI * 2, d = 7 + R() * 4, x = Math.round(f.tx + Math.cos(a) * d), y = Math.round(f.ty + Math.sin(a) * d);
+      if (get(x, y) !== T.GRASS && get(x, y) !== T.MEADOW) continue;
+      if (Math.abs(x - f.tx) <= 5 && Math.abs(y - f.ty) <= 5) continue;
+      let crowded = false;
+      for (let yy = y - 1; yy <= y + 1; yy++) for (let xx = x - 1; xx <= x + 1; xx++) if (get(xx, yy) === T.TREE || get(xx, yy) === T.ROCK || get(xx, yy) === T.DIRT) crowded = true;
+      if (crowded) continue;
+      set(x, y, placed < 7 ? T.TREE : T.ROCK); placed++;
     }
     f.gate = { tx: f.tx + gate[0], ty: f.ty + gate[1] };
     f.spawns = [];
