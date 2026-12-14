@@ -321,6 +321,15 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
 #pieceMenu.below{transform:translate(-50%,0)}
 #menu.panel-open .party{transform:translateX(calc(-1 * min(190px,24vw)));transition:transform .25s}.party{transition:transform .25s}
+#modePick{display:flex;gap:4px}
+#modePick button{display:grid;gap:1px;min-width:74px;padding:6px 10px;background:#130d0bcc;border:0;border-radius:3px;color:var(--bone);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
+#modePick button b{font-family:var(--display);font-weight:400;font-size:17px;line-height:1}
+#modePick button small{font-size:10px;color:var(--bone-mute)}
+#modePick button.on{background:var(--glaze-3);box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold)}
+#modeNote{margin:0;font-size:12px;color:var(--bone-mute)}
+.party.many .pslot.invite{width:clamp(56px,calc(var(--u)*10),96px);height:clamp(90px,calc(var(--u)*16),150px)}
+@media (max-height:500px){#modePick button{min-width:58px;padding:4px 6px}#modePick button b{font-size:14px}.party.many .pslot.invite{width:52px;height:84px}}
+@media (max-height:500px){.lobby-stage{justify-items:start;padding-left:6vw}.party.many .pslot.invite{width:40px;height:64px;margin-bottom:26px}.party.many .pslot.invite span{display:none}.party{gap:6px}}
 
 </style>
 </head>
@@ -399,14 +408,14 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
       </nav>
     </header>
     <section class="lobby-stage">
-      <div class="party">
-        <button type="button" class="pslot invite" data-panel="friends"><i>+</i><span>Invite</span></button>
+      <div class="party" id="party">
         <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b></div>
-        <button type="button" class="pslot invite" data-panel="friends"><i>+</i><span>Invite</span></button>
       </div>
     </section>
     <footer class="lobby-play">
       <p class="tag">Colors v colors. Build up your fort, guard your Hearth, take theirs down.</p>
+      <div id="modePick" role="radiogroup" aria-label="Team size"></div>
+      <p id="modeNote"></p>
       <button type="button" id="playBtn" class="big">Play</button>
       <p id="records"></p>
     </footer>
@@ -609,7 +618,7 @@ const BASE_CONFIG = {
 // The Playtest panel: each setting, its choices, and what it changes.
 const PLAYTEST = {
   teams:    { label: 'Teams',        choices: [2, 3, 4], def: 3 },
-  teamSize: { label: 'Per team',     choices: [4, 6, 8], def: 6 },
+  teamSize: { label: 'Per team',     choices: [2, 4, 6], names: ['Duos (2)', 'Squads (4)', 'Sixes (6)'], def: 6 },   // also picked in the lobby
   kills:    { label: 'Points to win', choices: [50, 100, 150], def: 100 },
   hearth:   { label: 'Hearth worth', choices: [25, 50, 'win'], names: ['25 points', '50 points', 'The win'], def: 25 },
   minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },
@@ -5328,7 +5337,7 @@ function buildMenu(onPlay) {
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
     $('menu').classList.toggle('panel-open', !same);
   };
-  for (const b of document.querySelectorAll('#menu [data-panel]')) b.addEventListener('click', () => open(b.dataset.panel));
+  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
   $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
   const rows = $('ptRows');
   const drawPt = () => {
@@ -5340,10 +5349,11 @@ function buildMenu(onPlay) {
   };
   rows.addEventListener('click', e => {
     const b = e.target.closest('.seg button'); if (!b) return;
-    const k = b.parentElement.dataset.k; Settings.pt[k] = PLAYTEST[k].choices[+b.dataset.i]; saveSettings(); drawPt();
+    const k = b.parentElement.dataset.k; Settings.pt[k] = PLAYTEST[k].choices[+b.dataset.i]; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest();
   });
-  $('ptReset').addEventListener('click', () => { Settings.pt = {}; saveSettings(); drawPt(); });
+  $('ptReset').addEventListener('click', () => { Settings.pt = {}; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest(); });
   drawPt();
+  Settings.redrawPlaytest = drawPt;                 // (the lobby's mode picker changes the same setting)
   $('playBtn').addEventListener('click', onPlay);
   showRecords();
 }
@@ -5394,11 +5404,13 @@ return { Settings, Records, saveSettings, recordMatch, drawBrand, buildMenu, sho
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
 const { CUSTOM, DEFAULT_LOOK, lookFrom } = __shared_data_js;
+const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse } = __client_art_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
 
 
 
@@ -5414,7 +5426,14 @@ const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {})
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  drawLocker(); drawFriends(); showName();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty();
+  settings.onPlaytest = () => { drawModes(); drawParty(); };
+  // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
+  $('modePick').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    settings.pt.teamSize = +b.dataset.n; save(); drawModes(); drawParty();
+    if (settings.redrawPlaytest) settings.redrawPlaytest();
+  });
   $('locker').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); save(); drawLocker(); }
@@ -5429,6 +5448,23 @@ function initLobby(settings, save) {
     if (e.target.id !== 'lkName') return;
     settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
   });
+}
+const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
+const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
+const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
+function drawModes() {
+  const n = teamSize();
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+}
+// Room beside you for your party: one Invite slot for each other seat on your team.
+function drawParty() {
+  const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
+  for (const el of [...P.querySelectorAll('.invite')]) el.remove();
+  const slot = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends'; b.innerHTML = '<i>+</i><span>Invite</span>'; return b; };
+  for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
+  for (let i = 0; i < right; i++) P.appendChild(slot());
+  P.classList.toggle('many', others > 3);
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 const playerName = () => (L.settings.name || '').trim() || 'You';
