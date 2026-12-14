@@ -266,18 +266,6 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #howto p,#pHowto p{margin:6px 0 0;color:var(--bone-mute);font-size:12px}
 
 .card{background:#130d0bf2;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 20px 60px #000c;padding:18px 22px;text-align:center;max-width:min(560px,100%)}
-#results{background:#130d0b66}
-#rTitle{font-family:var(--display);font-size:clamp(44px,calc(var(--u)*12),90px);line-height:.95}
-#rTitle.win{color:var(--gold)}
-#rTeams{display:flex;gap:6px;justify-content:center;margin:10px 0}
-#rTeams div{display:grid;gap:2px;justify-items:center;min-width:84px;padding:6px 8px;background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line),inset 0 3px 0 var(--c)}
-#rTeams b{font-family:var(--display);font-size:28px;font-weight:400;line-height:1}
-#rTeams span{font-size:11px;color:var(--bone-dim)}
-#rTeams div.you{box-shadow:inset 0 0 0 2px var(--c)}
-#rStats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:10px 0 14px}
-#rStats div{background:var(--glaze-2);padding:6px 4px;box-shadow:inset 0 0 0 1px var(--line)}
-#rStats b{display:block;font-family:var(--display);font-size:24px;font-weight:400;line-height:1.1}
-#rStats span{font-size:11px;color:var(--bone-mute)}
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
 .row button:not(.big),.col button:not(.big){background:var(--glaze-3);border:0;border-radius:2px;padding:10px 18px;box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
 #pause{background:#130d0bb0}
@@ -291,7 +279,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 @media (max-height:430px){
   .tm{height:26px;min-width:48px}.tm b{font-size:19px}#clock{font-size:19px}.cnt b{font-size:17px}
   .menu-side{padding:8px 10px 10px}.tabs button{padding:6px}
-  #rStats{margin:8px 0}.card{padding:12px 16px}#rTeams b{font-size:22px}
+  .card{padding:12px 16px}
   .bp{width:56px}.bp img{height:24px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -403,6 +391,137 @@ body.building #armoryPick{display:none}
 .logo h1{white-space:nowrap;font-size:clamp(30px,min(5.2vw,calc(var(--u)*9)),80px)}
 @media (max-height:500px){.logo h1{font-size:clamp(22px,3.4vw,34px)}#emblem{width:32px}}
 @media (max-width:640px) and (max-height:500px){.lobby-nav button{font-size:10px;padding:5px 6px;letter-spacing:0}.lobby-nav{gap:2px}.lobby-play.card{transform:scale(.9);transform-origin:bottom right}}
+/* progress: your level, XP and today's challenges, down the left of the lobby */
+.lobby-side{position:absolute;left:0;top:clamp(120px,calc(var(--u)*24),190px);width:min(260px,26vw);display:grid;gap:10px;z-index:2}
+.lobby-side .card{padding:10px 12px;text-align:left}
+.lvrow{display:flex;gap:10px;align-items:center}
+.lvbadge{flex:none;display:grid;place-items:center;width:42px;height:42px;background:var(--glaze-3);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold),inset 0 -4px 0 #0006;font-family:var(--display);font-size:26px;color:var(--gold);text-shadow:0 2px 0 #000}
+.lvinfo{flex:1;display:grid;gap:3px;min-width:0}
+.lvinfo b,.lobby-side .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);font-weight:500}
+.xpbar{height:8px;background:#0b0806;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);overflow:hidden}
+.xpbar i{display:block;height:100%;width:0;background:linear-gradient(#f5d77a,var(--gold) 50%,#a8842a);transition:width .5s}
+.lvinfo small{font-size:12px;color:var(--bone-dim)}
+#lvNext{margin:6px 0 0;font-size:12px;color:var(--bone-mute)}
+#lvNext b{color:var(--bone);font-weight:500}
+.lobby-side #records{margin:6px 0 0;gap:10px}
+.lobby-side #records b{font-size:17px}
+#daily{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:7px}
+#daily li{display:grid;gap:3px;font-size:13px;color:var(--bone)}
+#daily li i{display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}
+#daily li i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--clay)}
+#daily li small{font-size:11px;color:var(--bone-mute)}
+#daily li.done span{color:var(--bone-mute);text-decoration:line-through}
+#daily li.done i::after{background:var(--olive)}
+#daily li.done small{color:var(--olive)}
+#meLv{font-size:12px;color:var(--gold);letter-spacing:.08em;text-shadow:0 1px 0 #000;margin-top:-2px}
+@media (max-height:620px){#dailyCard{display:none}}
+@media (max-height:500px){.lobby-side{display:none}}
+@media (max-width:900px) and (min-height:501px){.lobby-side{display:none}}
+/* locked choices in Customize: dimmed, with the level they open at */
+.sw.locked{position:relative;filter:saturate(.35) brightness(.5);cursor:not-allowed;opacity:1}
+.sw.locked small{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--bone);text-shadow:0 1px 0 #000;filter:none}
+.word.locked{opacity:1;color:var(--bone-mute);background:#0f0b09;cursor:not-allowed}
+.word.locked small{margin-left:5px;font-size:10px;color:var(--gold);opacity:.8}
+/* the party: you in the middle, friends either side (two equal columns), all on a dais sized to fit (lobby.js) */
+.party{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;column-gap:clamp(4px,1.4vw,18px)}
+.pside{display:flex;align-items:flex-end;gap:clamp(2px,1vw,14px)}
+.pside.l{justify-content:flex-end}
+.pside.r{justify-content:flex-start}
+.pslot.me{position:relative;z-index:2}
+.pslot.invite{position:relative;z-index:1}
+#stage{left:0;top:0;bottom:auto;transform:none;max-width:none;width:auto}
+.lobby-side{width:min(240px,22vw)}
+/* ---- the end of a match: who won, who did what, and what you earned ---- */
+#results{background:#0b080699;backdrop-filter:blur(2px)}
+.res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
+@keyframes resIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
+.res-head{text-align:center;display:grid;gap:2px}
+#rTitle{font-family:var(--display);font-size:clamp(44px,calc(var(--u)*11),84px);line-height:.9;color:var(--bone);text-shadow:0 4px 0 #000}
+#rTitle.win{color:var(--gold)}
+#rTitle.lose{color:#d8c7b0}
+#rSub{margin:0;color:var(--bone-dim);font-size:14px}
+.res-body{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;align-items:start}
+.res-left,.res-right{display:grid;gap:10px;min-width:0}
+#rTeams{display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px}
+.rteam{background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line),inset 0 3px 0 var(--c);padding:8px 8px 6px;display:grid;gap:4px;align-content:start;min-width:0}
+.rteam.you{box-shadow:inset 0 0 0 2px var(--c),inset 0 3px 0 var(--c)}
+.rteam header{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.rteam header b{font-family:var(--display);font-weight:400;font-size:30px;line-height:1;color:var(--bone)}
+.rteam header span{font-size:12px;color:var(--c-light,var(--bone-dim));text-transform:uppercase;letter-spacing:.1em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rteam header em{font-style:normal;font-size:11px;color:var(--bone-mute)}
+.rteam ol{list-style:none;margin:0;padding:0;display:grid;gap:1px}
+.rteam li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;font-size:12px;color:var(--bone-dim);padding:2px 4px}
+.rteam li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rteam li small{color:var(--bone-mute);font-size:11px;white-space:nowrap}
+.rteam li.me{background:#ffffff12;color:var(--bone)}
+.rteam li.party span{color:var(--gold)}
+.rteam li .ic{width:10px;height:10px;vertical-align:-1px;image-rendering:pixelated}
+#rMvp{display:flex;gap:12px;align-items:center;background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 12px 6px 6px}
+#rMvp canvas{width:72px;height:72px;image-rendering:pixelated;flex:none;background:radial-gradient(ellipse at 50% 80%,#ebc15233,transparent 65%)}
+#rMvp b{display:block;font-size:11px;letter-spacing:.16em;color:var(--gold);font-weight:500}
+#rMvp strong{display:block;font-family:var(--display);font-weight:400;font-size:26px;line-height:1.1}
+#rMvp small{color:var(--bone-dim);font-size:12px}
+.res-xp{background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line);padding:10px 12px;display:grid;gap:8px}
+.res-xp .lvbadge{transition:transform .2s}
+.res-xp .lvbadge.up{animation:lvUp .6s ease-out}
+@keyframes lvUp{30%{transform:scale(1.35);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold),0 0 24px var(--gold)}}
+#rLvLabel.up{color:var(--gold)}
+#rLines{list-style:none;margin:0;padding:0;display:grid;gap:3px;font-size:13px}
+#rLines li{display:flex;justify-content:space-between;gap:8px;color:var(--bone-dim);opacity:0;animation:lineIn .3s ease-out forwards;animation-delay:var(--d)}
+#rLines li b{color:var(--bone);font-weight:500;white-space:nowrap}
+#rLines li.gold,#rLines li.gold b{color:var(--gold)}
+#rLines li.total{border-top:1px solid var(--line);padding-top:4px;margin-top:2px;color:var(--bone)}
+#rLines li.total b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--gold)}
+@keyframes lineIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
+#rUnlocks{display:flex;gap:8px;flex-wrap:wrap}
+#rUnlocks:empty{display:none}
+.unlock{display:flex;align-items:center;gap:8px;background:#ebc15214;box-shadow:inset 0 0 0 1px #ebc15266;padding:4px 10px 4px 4px;opacity:0;animation:lineIn .4s ease-out forwards;animation-delay:var(--d)}
+.unlock canvas{width:48px;height:48px;image-rendering:pixelated}
+.unlock b{display:block;font-size:10px;letter-spacing:.14em;color:var(--gold);font-weight:500}
+.unlock span{font-size:14px;color:var(--bone)}
+#rStats{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--bone-mute);padding:0 2px}
+#rStats b{font-family:var(--display);font-weight:400;font-size:18px;color:var(--bone);margin-right:3px}
+.res .row{justify-content:center}
+@media (max-height:500px),(max-width:700px){
+  .res.card{padding:8px 10px 10px;gap:6px}
+  #rTitle{font-size:36px}#rSub{font-size:12px}
+  .res-body{gap:8px}
+  .rteam{padding:5px 5px 4px}.rteam header b{font-size:22px}
+  .rteam li{font-size:11px;padding:1px 2px}.rteam li:nth-child(n+4):not(.me){display:none}
+  #rMvp canvas{width:48px;height:48px}#rMvp strong{font-size:18px}
+  .res-xp{padding:6px 8px;gap:5px}#rLines{font-size:11px;gap:1px}#rLines li.total b{font-size:18px}
+  #rStats{display:none}
+  .unlock canvas{width:36px;height:36px}
+  .res .row .big{font-size:22px;padding:6px 18px}
+}
+#rMvp[hidden],.res-xp[hidden]{display:none}
+@media (max-height:500px){
+  #rLines li:not(.gold):not(.total){display:none}
+  .res.card{max-height:calc(100vh - 8px)}
+  .res-head{gap:0}#rTitle{font-size:32px}
+  .rteam header b{font-size:20px}
+  .unlock{padding:2px 8px 2px 2px}.unlock span{font-size:12px}
+  .res .row button:not(.big){min-height:36px;padding:6px 14px}
+}
+/* the team reveal before a match: a band in your team's colour across the screen */
+#count{top:16%;color:var(--bone);font-size:16px;pointer-events:none}
+#count .intro{display:grid;justify-items:center;gap:2px;padding:14px 16px 16px;background:linear-gradient(90deg,transparent,var(--band) 22%,var(--band) 78%,transparent);box-shadow:0 2px 0 #0006;animation:bandIn .45s cubic-bezier(.2,.9,.3,1.2) both}
+@keyframes bandIn{from{opacity:0;transform:scaleX(.3)}}
+#count .intro small{font-family:var(--ui);font-size:13px;letter-spacing:.2em;text-transform:uppercase;color:var(--light)}
+#count .tname{font-family:var(--display);font-weight:400;font-size:clamp(56px,calc(var(--u)*13),120px);line-height:.85;color:#fff;text-shadow:0 4px 0 #000,0 0 30px var(--c);text-transform:uppercase;letter-spacing:.04em}
+#count .mates{margin:4px 0 0;font-family:var(--ui);font-size:14px;color:var(--bone)}
+#count .mates .party{color:var(--gold)}
+#count .goal{margin:2px 0 0;font-family:var(--ui);font-size:13px;color:var(--bone-dim)}
+#count .num{margin-top:6px;font-family:var(--display);font-size:clamp(40px,calc(var(--u)*8),72px);line-height:1;color:var(--gold);text-shadow:0 3px 0 #000}
+#count .num.pop{animation:numPop .4s ease-out}
+@keyframes numPop{from{transform:scale(1.6);opacity:.4}}
+@media (max-height:500px){#count{top:8%}#count .intro{padding:8px 10px 10px}#count .tname{font-size:48px}#count .mates,#count .goal{font-size:11px}#count .num{font-size:34px;margin-top:2px}}
+#count{top:7%}
+#count .intro{padding:8px 16px 10px}
+#count .tname{font-size:clamp(48px,calc(var(--u)*10),96px)}
+#count .num{margin-top:2px;font-size:clamp(34px,calc(var(--u)*6),56px)}
+@media (max-height:500px){#count{top:2%}#count .intro{padding:4px 10px 6px;gap:0}#count .intro small{font-size:10px}#count .tname{font-size:38px}#count .goal{display:none}#count .num{font-size:28px}}
+#menu.panel-open .lobby-side{display:none}
 
 </style>
 </head>
@@ -482,16 +601,23 @@ body.building #armoryPick{display:none}
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
       </nav>
     </header>
+    <aside class="lobby-side">
+      <div class="card" id="levelCard">
+        <div class="lvrow"><span class="lvbadge" id="lvBadge">1</span><div class="lvinfo"><b>Level</b><div class="xpbar"><i id="lvFill"></i></div><small id="lvText"></small></div></div>
+        <p id="lvNext"></p>
+        <p id="records"></p>
+      </div>
+      <div class="card" id="dailyCard"><b class="cap">Today's challenges</b><ul id="daily"></ul></div>
+    </aside>
     <section class="lobby-stage">
       <p class="squad" id="squadName">Your six</p>
       <div class="party" id="party">
         <canvas id="stage" width="200" height="40" aria-hidden="true"></canvas>
-        <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b></div>
+        <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b><small id="meLv">Level 1</small></div>
       </div>
     </section>
     <footer class="lobby-foot">
       <div class="lobby-info">
-        <div class="card" id="recordCard"><b>Your record</b><p id="records"></p></div>
         <p id="tip"></p>
         <p class="ver">v0.2</p>
       </div>
@@ -513,13 +639,25 @@ body.building #armoryPick{display:none}
 </div>
 
 <div id="results" hidden>
-  <div class="card">
-    <div id="rTitle"></div>
-    <div id="rTeams"></div>
-    <div id="rStats"></div>
+  <div class="res card">
+    <header class="res-head"><div id="rTitle"></div><p id="rSub"></p></header>
+    <div class="res-body">
+      <section class="res-left">
+        <div id="rTeams"></div>
+        <div id="rMvp"></div>
+      </section>
+      <section class="res-right">
+        <div class="res-xp">
+          <div class="lvrow"><span class="lvbadge" id="rLv">1</span><div class="lvinfo"><b id="rLvLabel">Level</b><div class="xpbar"><i id="rFill"></i></div><small id="rXpText"></small></div></div>
+          <ul id="rLines"></ul>
+          <div id="rUnlocks"></div>
+        </div>
+        <div id="rStats"></div>
+      </section>
+    </div>
     <div class="row">
       <button type="button" id="rAgain" class="big">Play again</button>
-      <button type="button" id="rMenu">Menu</button>
+      <button type="button" id="rMenu">Lobby</button>
     </div>
   </div>
 </div>
@@ -600,7 +738,7 @@ const BASE_CONFIG = {
     killsToWin: 100,               // the first team to this many points wins: 1 a kill (about 10-15 minutes)
     hearthPoints: 25,              // putting out an enemy Hearth is worth this many points ('win': it ends the match)
     timeLimit: 1800,               // ...or the team with the most kills when time runs out (30 minutes)
-    countdown: 3,                  // a moment in the fort before the start
+    countdown: 4,                  // a moment in the fort before the start (the team reveal)
     respawn: 5,                    // seconds before a fallen fighter comes back at their Hearth
     fallbackRespawn: 12,           // ...or at the camp behind their fort while the Hearth is out
     spawnShield: 2,                // can't be hurt for this long after coming back (attacking ends it)
@@ -886,18 +1024,28 @@ const NAMES = ['Ash', 'Bea', 'Cole', 'Dex', 'Eli', 'Fay', 'Gus', 'Hal', 'Ivy', '
 const CUSTOM = {
   body:   { name: 'Body', options: ['a', 'b'], names: ['Body 1', 'Body 2'] },
   skin:   { name: 'Skin', options: [['#f0c8a8', '#c99a7a'], ['#e8b796', '#b97f5f'], ['#d9a27a', '#a8714e'], ['#c8946a', '#946a48'], ['#b98257', '#8a5a34'], ['#8a5a3a', '#5e3a22'], ['#6b4630', '#4a2e1e']] },
-  style:  { name: 'Hair', options: ['short', 'long', 'ponytail', 'bun', 'spiky', 'bald'], names: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald'] },
+  style:  { name: 'Hair', options: ['short', 'long', 'ponytail', 'bun', 'spiky', 'bald', 'mohawk'], names: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald', 'Mohawk'] },
   hair:   { name: 'Hair colour', options: [['#5a3a22', '#3a2416'], ['#2a2420', '#14100e'], ['#a8742a', '#7a5218'], ['#d8b860', '#a8884a'], ['#8a3a1e', '#5a2410'], ['#c8c0b0', '#8f877a'], ['#e07aa8', '#a8507a'], ['#5b8fd6', '#34588f'], ['#5aa05a', '#356b35']] },
   eyes:   { name: 'Eyes', options: ['#1a1210', '#3f6fb0', '#3f7a3a', '#6b4528', '#6f7378', '#7a45a8'] },
   outfit: { name: 'Outfit colour', options: [['#c0392b', '#7b241c'], ['#d9782e', '#8a4518'], ['#e8c23a', '#9c7c12'], ['#3f8a4a', '#245230'], ['#2f9d9d', '#1d6262'],
-            ['#3f82d8', '#20468c'], ['#9b5fd0', '#55307c'], ['#e07aa8', '#9a4a70'], ['#e8e2d4', '#a89e88'], ['#3a3436', '#1e1a1c']] },
+            ['#3f82d8', '#20468c'], ['#9b5fd0', '#55307c'], ['#e07aa8', '#9a4a70'], ['#e8e2d4', '#a89e88'], ['#3a3436', '#1e1a1c'],
+            ['#2f5d34', '#18351c'], ['#8fd0ff', '#4f86b8'], ['#e8a38a', '#9a5c48'], ['#3b3fa8', '#1f2160']],
+            names: ['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink', 'Bone', 'Charcoal', 'Forest', 'Sky', 'Rose', 'Royal'] },
+  hat:    { name: 'Headwear', options: ['none', 'band', 'hood', 'cap', 'helm', 'horns', 'crown'], names: ['None', 'Headband', 'Hood', 'Feather cap', 'Iron helm', 'Horned helm', 'Crown'] },
 };
-const DEFAULT_LOOK = { body: 0, skin: 1, style: 0, hair: 0, eyes: 0, outfit: 5 };
+const DEFAULT_LOOK = { body: 0, skin: 1, style: 0, hair: 0, eyes: 0, outfit: 5, hat: 0 };
+// The level a choice unlocks at (anything not listed is open from the start). Levels come from playing: see progress.js.
+const UNLOCKS = {
+  hat: [1, 2, 4, 6, 9, 13, 18],
+  style: [1, 1, 1, 1, 1, 1, 3],
+  outfit: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 8, 11, 15],
+};
+const unlockLevel = (k, i) => (UNLOCKS[k] && UNLOCKS[k][i]) || 1;
 // The look to draw from saved choices. team (one of TEAMS): wear its colour on the tunic, your outfit colour as trim.
 function lookFrom(c = {}, team = null) {
   const pick = k => { const o = CUSTOM[k].options, i = Number.isInteger(c[k]) && c[k] >= 0 && c[k] < o.length ? c[k] : DEFAULT_LOOK[k]; return o[i]; };
   const outfit = pick('outfit');
-  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'),
+  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'), hat: pick('hat'),
     tunic: team ? [team.color, team.shade] : outfit, trim: team ? outfit[0] : '#5a3a22', outfit };
 }
 
@@ -909,7 +1057,7 @@ const LOOKS = {
   you: ['#cf6a2f', '#86391a'],
 };
 
-return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, CUSTOM, DEFAULT_LOOK, lookFrom, LOOKS };
+return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, lookFrom, LOOKS };
 })();
 
 // ---- shared/map.js ----
@@ -1408,7 +1556,7 @@ function damagePiece(m, b, amount, src, cause) {
   removePiece(m, b);
   const by = src && src.team !== b.team ? m.teams[src.team] : null, P = PIECES[b.kind];
   let points = 0;
-  if (by && P.points) { points = P.points; by.score += points; by.bpoints += points; }   // a building is worth a few points
+  if (by && P.points) { points = P.points; by.score += points; by.bpoints += points; src.wrecked++; }   // a building is worth a few points
   emit(m, 'pieceBreak', { x: c.x, y: c.y, kind: b.kind, team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points });
   if (b.kind === 'hearth') {
     const tm = m.teams[b.team];
@@ -1416,7 +1564,7 @@ function damagePiece(m, b, amount, src, cause) {
     // Putting out an enemy Hearth is worth a lot of points, or the match itself (a Playtest setting).
     const HP = m.cfg.match.hearthPoints;
     let hp = 0;
-    if (by) { by.hearths++; if (HP === 'win') m.hearthWin = { by: by.id, team: b.team }; else { hp = HP; by.score += HP; } }
+    if (by) { by.hearths++; src.hearthsOut++; if (HP === 'win') m.hearthWin = { by: by.id, team: b.team }; else { hp = HP; by.score += HP; } }
     emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points: hp, win: HP === 'win' && !!by, x: c.x, y: c.y });
   }
 }
@@ -2056,7 +2204,7 @@ function makeFighter(m, o) {
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
-    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0,
+    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
@@ -2065,6 +2213,8 @@ function botLook(m, T) {
   const c = {};
   for (const k of Object.keys(CUSTOM)) c[k] = Math.floor(rnd(m) * CUSTOM[k].options.length);
   if (c.style === 5 && rnd(m) < 0.6) c.style = 0;     // fewer bald heads
+  c.hat = rnd(m) < 0.55 ? 0 : Math.min(c.hat, 4);      // bots wear the plainer hats (the horned helm and crown are earned)
+  if (c.outfit >= 10) c.outfit -= 10;
   return lookFrom(c, T);
 }
 // The weapon your team's armory gives you (the kind you picked, at the armory's level), or null with no armory.
@@ -3880,36 +4030,85 @@ SIDE.walk2 = SIDE.walk;
 // Tucked into a ball for the roll; turned a quarter each frame.
 const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaaa', 'aaAaasssaa', '.aaaaaaaa.', '..fttttf..', '...ffff...'];
 
-// ---- customizing: hair styles and the second body type, as small edits to each frame's grid ----
-// Hair styles: short (as drawn), long, ponytail, bun, spiky, bald. Body 'b': the tunic flares at the hem.
+// ---- customizing: hair styles, headwear and the second body type, as small edits to each frame's grid ----
+// Hair styles: short (as drawn), long, ponytail, bun, spiky, bald, mohawk. Body 'b': the tunic flares at the hem.
+// Headwear (u/U its colour and shade, v a touch of something else): headband, hood, feather cap, iron helm, horned
+// helm, crown. It goes on after the hair, so a hood or helm hides the hair under it.
 const HAIRY = c => c === 'h' || c === 'H';
-function styled(def, dir, style, body) {
-  if ((!style || style === 'short') && body !== 'b') return def;
+const COVERS = ['hood', 'cap', 'helm', 'horns'];      // these hide the hair on top (no spikes or bun poking through)
+function styled(def, dir, style, body, hat) {
+  if ((!style || style === 'short') && body !== 'b' && (!hat || hat === 'none')) return def;
   let rows = def.rows.map(r => [...r]), hand = [...def.hand];
-  const W = Math.max(...rows.map(r => r.length));
-  for (const r of rows) while (r.length < W) r.push('.');
+  const W = Math.max(...rows.map(r => r.length)) + 2;  // a spare column each side for brims and horns
+  rows = rows.map(r => { const o = ['.', ...r]; while (o.length < W) o.push('.'); return o; });
   const at = (y, x) => (rows[y] && x >= 0 && x < W ? rows[y][x] : null);
   const put = (y, x, c, over = '.') => { if (rows[y] && x >= 0 && x < W && over.includes(rows[y][x])) rows[y][x] = c; };
-  // where the hair is: the widest hair row, and the lowest head row
+  let top = rows.findIndex(r => r.some(HAIRY));         // the top of the head (arms can be above it, swinging overhead)
+  if (top < 0) return def;
   let L = W, R = -1;
-  for (let y = 0; y < 4; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x))) { L = Math.min(L, x); R = Math.max(R, x); }
-  if (R < 0) return def;
-  const mid = Math.round((L + R) / 2), back = dir === 'side' ? L : -1;   // side view faces right: the back of the head is on the left
+  for (let y = top; y < top + 3; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x))) { L = Math.min(L, x); R = Math.max(R, x); }
+  const mid = Math.round((L + R) / 2);
+  const addTop = n => { rows = [...Array.from({ length: n }, () => Array(W).fill('.')), ...rows]; hand[1] += n; top += n; };
+  const covered = COVERS.includes(hat);
+  const y0 = top;                                     // the rows below are counted from the top of the head
   if (style === 'long') {
-    if (dir === 'side') for (let y = 5; y <= 9; y++) { put(y, L, y % 2 ? 'H' : 'h', '.tsaA'); if (y < 8) put(y, L + 1, 'H', '.tsaA'); }
-    else if (dir === 'front') for (let y = 5; y <= 8; y++) { put(y, L, 'h', '.sS'); put(y, R, 'h', '.sS'); }
-    else for (let y = 6; y <= 8; y++) for (let x = L + 1; x < R; x++) put(y, x, (x + y) % 3 ? 'h' : 'H', 'sStaA');
+    if (dir === 'side') for (let y = y0 + 5; y <= y0 + 9; y++) { put(y, L, y % 2 ? 'H' : 'h', '.tsaA'); if (y < y0 + 8) put(y, L + 1, 'H', '.tsaA'); }
+    else if (dir === 'front') for (let y = y0 + 5; y <= y0 + 8; y++) { put(y, L, 'h', '.sS'); put(y, R, 'h', '.sS'); }
+    else for (let y = y0 + 6; y <= y0 + 8; y++) for (let x = L + 1; x < R; x++) put(y, x, (x + y) % 3 ? 'h' : 'H', 'sStaA');
   } else if (style === 'ponytail') {
-    if (dir === 'side') { put(2, L - 1, 'h'); put(3, L - 1, 'h'); put(3, L - 2, 'H'); put(4, L - 2, 'h'); put(5, L - 2, 'H'); put(6, L - 2, 'h'); }
-    else if (dir === 'back') for (let y = 6; y <= 9; y++) put(y, mid, y % 2 ? 'H' : 'h', 'sStaA');
-  } else if (style === 'bald') {
-    for (let y = 0; y < 6; y++) for (let x = 0; x < W; x++) { if (at(y, x) === 'h') rows[y][x] = 's'; else if (at(y, x) === 'H') rows[y][x] = 'S'; }
+    if (dir === 'side') { put(y0 + 2, L - 1, 'h'); put(y0 + 3, L - 1, 'h'); put(y0 + 3, L - 2, 'H'); put(y0 + 4, L - 2, 'h'); put(y0 + 5, L - 2, 'H'); put(y0 + 6, L - 2, 'h'); }
+    else if (dir === 'back') for (let y = y0 + 6; y <= y0 + 9; y++) put(y, mid, y % 2 ? 'H' : 'h', 'sStaA');
   }
-  if (style === 'spiky' || style === 'bun') {         // these stand up above the head: new rows on top
-    const add = style === 'spiky' ? [[...'.'.repeat(W)]] : [[...'.'.repeat(W)], [...'.'.repeat(W)]];
-    if (style === 'spiky') for (let x = L + 1; x < R; x += 2) add[0][x] = 'h';
-    else { const c = dir === 'side' ? mid - 2 : mid; add[0][c - 1] = 'h'; add[0][c] = 'h'; add[1][c - 1] = 'h'; add[1][c] = 'H'; }
-    rows = [...add, ...rows]; hand[1] += add.length;
+  // bald and mohawk: shave the head (a mohawk keeps a ridge down the middle)
+  const shave = (keep) => { for (let y = y0; y < y0 + 7; y++) for (let x = 0; x < W; x++) if (!keep(x, y)) { if (at(y, x) === 'h') rows[y][x] = 's'; else if (at(y, x) === 'H') rows[y][x] = 'S'; } };
+  if (style === 'bald' && !covered) shave(() => false);
+  if (style === 'mohawk' && !covered) {
+    if (dir === 'side') shave((x, y) => y < y0 + 2);
+    else shave((x, y) => y < y0 + 3 && (x === mid - 1 || x === mid));
+  }
+  if (!covered && hat !== 'crown' && (style === 'spiky' || style === 'bun' || style === 'mohawk')) {   // these stand up above the head
+    const n = style === 'spiky' ? 1 : 2;
+    addTop(n);
+    if (style === 'spiky') for (let x = L + 1; x < R; x += 2) rows[0][x] = 'h';
+    else if (style === 'bun') { const c = dir === 'side' ? mid - 2 : mid; rows[0][c - 1] = 'h'; rows[0][c] = 'h'; rows[1][c - 1] = 'h'; rows[1][c] = 'H'; }
+    else if (dir === 'side') { for (let x = L + 2; x <= R - 1; x++) { rows[1][x] = x % 2 ? 'h' : 'H'; if (x % 2) rows[0][x] = 'h'; } }
+    else { rows[0][mid - 1] = 'h'; rows[0][mid] = 'H'; rows[1][mid - 1] = 'h'; rows[1][mid] = 'H'; }
+  }
+  // headwear
+  const t = top;
+  const hairRows = (a, b, c) => { for (let y = t + a; y <= t + b; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x)) || (c && 'sS'.includes(at(y, x)) && y < t + 3)) rows[y][x] = at(y, x) === 'H' ? 'U' : c || 'u'; };
+  if (hat === 'band') {
+    for (let x = L; x <= R; x++) put(t + 2, x, x % 3 ? 'u' : 'U', 'hHsS');
+    if (dir === 'side') { put(t + 3, L - 1, 'u'); put(t + 4, L - 1, 'U'); }
+    if (dir === 'back') { put(t + 3, mid, 'u', 'hH'); put(t + 4, mid, 'U', 'hH.sS'); }
+  } else if (hat === 'hood') {
+    for (let y = t; y < t + 7; y++) for (let x = 0; x < W; x++) { if (at(y, x) === 'h') rows[y][x] = 'u'; else if (at(y, x) === 'H') rows[y][x] = 'U'; }
+    for (let y = t; y < t + 3; y++) for (let x = L; x <= R; x++) if ('sS'.includes(at(y, x)) && dir !== 'front') rows[y][x] = 'u';   // shaved heads too
+    for (let y = t + 1; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir !== 'side') put(y, R + 1, 'U'); }
+    put(t + 6, dir === 'side' ? L : L, 'U', '.tsaA'); if (dir !== 'side') put(t + 6, R, 'U', '.tsaA');
+  } else if (hat === 'cap') {
+    hairRows(0, 1, 'u');
+    for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsS');
+    addTop(2);
+    const fx = dir === 'side' ? L + 1 : dir === 'front' ? R - 1 : L + 1;
+    rows[1][fx] = 'v'; rows[0][fx - 1] = 'v'; rows[2][fx] = 'v'; rows[1][fx + 1] = 'u';
+  } else if (hat === 'helm' || hat === 'horns') {
+    hairRows(0, 2, 'u');
+    for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsSu');
+    if (dir === 'front') { put(t + 3, mid - 1, 'U', 'sSk'); put(t + 3, mid, 'U', 'sSk'); put(t + 4, mid - 1, 'U', 'sS'); put(t + 4, mid, 'U', 'sS'); for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hHsS'); put(y, R, 'U', 'hHsS'); } }
+    else if (dir === 'back') for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
+    else for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); }
+    if (hat === 'horns') {
+      addTop(2);
+      if (dir === 'side') { rows[0][mid + 1] = 'v'; rows[1][mid] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid - 1] = 'v'; }
+      else { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }
+    }
+  } else if (hat === 'crown') {
+    addTop(2);
+    for (let x = L + 1; x <= R - 1; x++) { rows[1][x] = 'u'; if ((x - L) % 2 === 1) rows[0][x] = 'u'; }
+    rows[1][L + 1] = 'U'; rows[1][R - 1] = 'U';
+    if (dir !== 'back') rows[1][mid] = 'v';
+    for (let x = L + 1; x <= R - 1; x++) put(2, x, 'U', 'hH');
   }
   if (body === 'b') {                                 // a flared hem: the last tunic row widens a pixel each side
     for (let y = rows.length - 1; y >= 0; y--) {
@@ -3921,8 +4120,17 @@ function styled(def, dir, style, body) {
       break;
     }
   }
-  return { rows: rows.map(r => r.join('')), ox: def.ox, hand };
+  return { rows: rows.map(r => r.join('')), ox: def.ox + 1, hand: [hand[0] + 1, hand[1]] };
 }
+// The colours of each piece of headwear: u and U the piece, v its touch (a feather, horns, a gem).
+const HAT_PAL = {
+  band: null,                                         // your outfit colour
+  hood: { u: '#3f5a3a', U: '#263a24' },
+  cap: { u: '#6b4a2e', U: '#4a3220', v: null },       // the feather in your outfit colour
+  helm: { u: '#a7adb3', U: '#636a72' },
+  horns: { u: '#a7adb3', U: '#636a72', v: '#e8dcc4' },
+  crown: { u: '#e9c04f', U: '#a8842a', v: '#c0392b' },
+};
 
 function frame(def, pal) {
   const n = makeSprite(def.rows, pal), f = flipCanvas(n), gw = Math.max(...def.rows.map(r => r.length));
@@ -3933,15 +4141,17 @@ const DIRS = ['side', 'front', 'back'];
 // Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front: {...}, back: {...}, roll: [4], dead, ghost }
 // look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
 function bodyFrames(look) {
-  const key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body].join('|');
+  const hat = look.hat || 'none', key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body, hat].join('|');
   if (CACHE[key]) return CACHE[key];
+  const own = look.outfit || [look.trim || '#5a3a22', '#3a2416'], hp = HAT_PAL[hat] || {};
   const pal = Object.assign({}, PAL, {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
+    u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0],
   });
   const out = {};
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body), pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal);
   }
   const r0 = makeSprite(ROLL, pal), r1 = rotCanvas(r0), r2 = rotCanvas(r1), r3 = rotCanvas(r2);
   out.roll = [r0, r1, r2, r3];
@@ -5164,8 +5374,8 @@ function updateHud(m, me, o) {
     if (cache['tm' + t.id] !== k) { cache['tm' + t.id] = k; el.querySelector('b').textContent = t.score; el.classList.toggle('lead', t.score === lead && lead > 0); el.classList.toggle('out', !t.hearth); el.title = t.name + (t.hearth ? '' : ' (Hearth out)'); }
   }
   set('clock', 'text', fmtTime(timeLeft(m)));
-  const safeLeft = m.phase === 'live' ? m.cfg.match.safeTime - (m.time - m.liveT) : m.cfg.match.safeTime;
-  set('target', 'text', safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
+  const safeLeft = m.phase === 'live' ? m.cfg.match.safeTime - (m.time - m.liveT) : m.phase === 'countdown' ? m.cfg.match.safeTime : 0;
+  set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
   cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
 
@@ -5373,129 +5583,67 @@ function bump(id) { const el = $(id).parentElement; el.classList.remove('bump');
 return { fmtTime, esc, weaponName, itemName, pieceURL, initHud, updateHud, updatePieceMenu, setMiniMap, drawMini, feed, toast, banner, bump, buildCheck, weaponOf };
 })();
 
-// ---- client/menus.js ----
-const __client_menus_js = (() => {
-const { PLAYTEST } = __shared_config_js;
-const { TEAMS } = __shared_data_js;
-const { esc } = __client_hud_js;
-// MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
-// Choices and records are kept in this browser only (localStorage), and the game works without them.
+// ---- shared/progress.js ----
+const __shared_progress_js = (() => {
 
+// PROGRESS: what a match is worth in XP, the levels XP adds up to, and today's three challenges.
+// Plain rules with no screen and no storage, so the online server can use the same ones later (see PLAN.md).
 
-
-
-
-const $ = id => document.getElementById(id);
-const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
-const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
-const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
-
-const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
-const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0 });
-const saveSettings = () => save(KEY, Settings);
-function recordMatch(me, won) {
-  Records.matches++; Records.kills += me.kills; Records.built += me.built;
-  if (won) Records.wins++;
-  Records.bestKills = Math.max(Records.bestKills, me.kills);
-  save(REC, Records);
+// XP from one level to the next: 300 for level 1 to 2, then 60 more each level.
+const LEVEL_XP = lv => 300 + 60 * (lv - 1);
+function levelOf(xp) {
+  let lv = 1;
+  while (xp >= LEVEL_XP(lv)) { xp -= LEVEL_XP(lv); lv++; }
+  return { level: lv, into: xp, need: LEVEL_XP(lv) };
 }
 
-// The Inspirapixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
-const GLYPH = {
-  I: [0, ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###']], n: [2, ['#.##.', '##..#', '#...#', '#...#', '#...#']],
-  s: [2, ['.####', '#....', '.###.', '....#', '####.']], p: [2, ['#.##.', '##..#', '#...#', '##..#', '#.##.', '#....', '#....']],
-  i: [2, ['#', '#', '#', '#', '#']], r: [2, ['#.##', '##..', '#...', '#...', '#...']], a: [2, ['.###.', '....#', '.####', '#...#', '.####']],
-  x: [2, ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']], e: [2, ['.###.', '#...#', '#####', '#....', '.###.']], l: [0, ['#', '#', '#', '#', '#', '#', '#']],
-};
-function drawBrand() {
-  const c = $('brand'), word = 'Inspirapixel', s = 2;
-  let w = 0; for (const ch of word) w += GLYPH[ch][1][0].length + 1;
-  c.width = (w - 1) * s; c.height = 9 * s + 4;
-  const x = c.getContext('2d');
-  let ox = 0;
-  for (const ch of word) {
-    const [top, rows] = GLYPH[ch];
-    x.fillStyle = '#b9a78b';
-    rows.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] === '#') x.fillRect((ox + k) * s, (top + j + 1) * s, s, s); });
-    if (ch === 'i') { x.fillStyle = '#ebc152'; x.fillRect(ox * s, 0, s, s); }
-    ox += rows[0].length + 1;
-  }
+// Where your team finished: 1 for first. Teams level on points share a place.
+function placeOf(m, team) {
+  const mine = m.teams[team].score;
+  return 1 + m.teams.filter(t => t.score > mine).length;
 }
 
-function buildMenu(onPlay) {
-  drawBrand();
-  // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings' };
-  const open = name => {
-    const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
-    panel.hidden = same; panel.dataset.open = same ? '' : name;
-    $('panelTitle').textContent = TITLES[name] || '';
-    for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
-    for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
-    $('menu').classList.toggle('panel-open', !same);
-  };
-  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
-  $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
-  const rows = $('ptRows');
-  const drawPt = () => {
-    rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {
-      const cur = Settings.pt[k] !== undefined ? Settings.pt[k] : p.def;
-      return `<div class="pt"><span>${esc(p.label)}</span><div class="seg" data-k="${k}">${p.choices.map((c, i) =>
-        `<button type="button" data-i="${i}" class="${c === cur ? 'on' : ''}">${esc(p.names ? p.names[i] : c)}</button>`).join('')}</div></div>`;
-    }).join('');
-  };
-  rows.addEventListener('click', e => {
-    const b = e.target.closest('.seg button'); if (!b) return;
-    const k = b.parentElement.dataset.k; Settings.pt[k] = PLAYTEST[k].choices[+b.dataset.i]; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest();
-  });
-  $('ptReset').addEventListener('click', () => { Settings.pt = {}; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest(); });
-  drawPt();
-  Settings.redrawPlaytest = drawPt;                 // (the lobby's mode picker changes the same setting)
-  $('playBtn').addEventListener('click', onPlay);
-  showRecords();
-}
-function showRecords() {
-  const r = Records;
-  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span><span><b>${r.built}</b> built</span>` : 'Your first match awaits.';
+// One match's XP, line by line: [{ label, xp }]. Only lines worth something are listed.
+function matchXP(m, me) {
+  const lines = [], add = (label, xp) => { if (xp > 0) lines.push({ label, xp: Math.round(xp) }); };
+  const place = placeOf(m, me.team), won = m.winner === me.team;
+  add('Played the match', 100);
+  if (won) add('Won the match', 150);
+  else if (place === 2) add('Second place', 60);
+  add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
+  add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
+  add(`${me.wrecked} building${me.wrecked === 1 ? '' : 's'} wrecked`, me.wrecked * 20);
+  add(`${me.built} piece${me.built === 1 ? '' : 's'} built`, Math.min(60, me.built * 2));
+  add(`${me.chests} chest${me.chests === 1 ? '' : 's'} opened`, Math.min(30, me.chests * 3));
+  add(`${Math.round(me.dmgDealt)} damage`, Math.min(60, Math.floor(me.dmgDealt / 50)));
+  return { lines, total: lines.reduce((a, l) => a + l.xp, 0), place, won };
 }
 
-function howtoHTML(touch) {
-  const rows = touch ? [
-    ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
-    ['Attack', 'Hold the red button to attack the nearest enemy. Drag it to aim yourself. A bow draws while held and shoots when you let go'],
-    ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
-    ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
-    ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
-    ['Heal · Swap · Fire', 'Their buttons. Fire throws a firebomb, which burns walls down'],
-    ['Shipment', 'Ship button, when you have the coins'],
-  ] : [
-    ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
-    ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Nothing can hurt you for the first part of a roll. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
-    ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
-    ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
-    ['Firebomb', '<kbd>G</kbd> throws one. It burns walls down'],
-    ['Shipment', '<kbd>T</kbd> (costs coins)'],
-    ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
-  ];
-  return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build walls any shape you like. Build an armory for weapons (pick yours when you fall, or take one there); tap one of your pieces in build mode to upgrade or remove it. Weapons break when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+// Daily challenges: three a day, the same for everyone that day, each worth 200 XP. Progress adds up over the day's
+// matches. stat(me, m, won) is how much one match counts toward it.
+const CHALLENGE_XP = 200;
+const CHALLENGES = [
+  { id: 'kills', text: 'Take down 12 enemies', n: 12, stat: me => me.kills },
+  { id: 'build', text: 'Build 30 pieces', n: 30, stat: me => me.built },
+  { id: 'chests', text: 'Open 15 chests', n: 15, stat: me => me.chests },
+  { id: 'hearth', text: 'Help put out an enemy Hearth', n: 1, stat: (me, m) => m.teams[me.team].hearths },
+  { id: 'wreck', text: 'Wreck 3 enemy buildings', n: 3, stat: me => me.wrecked },
+  { id: 'win', text: 'Win 2 matches', n: 2, stat: (me, m, won) => (won ? 1 : 0) },
+  { id: 'damage', text: 'Deal 3000 damage', n: 3000, stat: me => Math.round(me.dmgDealt) },
+  { id: 'ships', text: 'Open 2 supply crates', n: 2, stat: me => me.ships },
+  { id: 'play', text: 'Play 3 matches', n: 3, stat: () => 1 },
+];
+// The day's three, picked from the date (YYYY-MM-DD) so everyone gets the same ones.
+function challengesFor(day) {
+  let h = 2166136261;
+  for (const c of day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const pool = CHALLENGES.slice(), out = [];
+  while (out.length < 3) { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
+  return out;
 }
+const FIRST_WIN_XP = 150;
 
-const STAT = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-function showResults(m, me) {
-  const won = m.winner === me.team, draw = m.winner === -2;
-  $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
-  $('rTitle').className = won ? 'win' : '';
-  const order = m.teams.slice().sort((a, b) => b.score - a.score);
-  $('rTeams').innerHTML = order.map(t => `<div class="${t.id === me.team ? 'you' : ''}" style="--c:${TEAMS[t.id].color}"><b>${t.score}</b><span>${esc(t.name)}${t.id === me.team ? ' (you)' : ''}</span></div>`).join('');
-  $('rStats').innerHTML = STAT(me.kills, 'kills') + STAT(me.deaths, 'falls') + STAT(Math.round(me.dmgDealt), 'damage') + STAT(me.built, 'pieces built') +
-    STAT(me.coinsEarned, 'coins earned') + STAT(me.chests, 'chests') + STAT(me.ships, 'shipments') + STAT(me.shots ? Math.round((me.hits / me.shots) * 100) + '%' : '-', 'bow accuracy');
-  $('results').hidden = false;
-}
-
-return { Settings, Records, saveSettings, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, showResults };
+return { LEVEL_XP, levelOf, placeOf, matchXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP };
 })();
 
 // ---- client/audio.js ----
@@ -5519,7 +5667,7 @@ function ensure() {
   return true;
 }
 // Browsers only allow sound after a tap or key press: call this from one.
-function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume(); }
+function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume().then(startSong, () => {}); else startSong(); }
 function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.value = v ? 0 : 0.55; }
 const isMuted = () => muted;
 
@@ -5589,6 +5737,7 @@ const SFX = {
   hearthUp: (d, t) => { noise(d, t, 0.5, 0.3, 'bandpass', 400, 1800, 0.6); [262, 330, 392, 523].forEach((f, i) => tone(d, t + i * 0.1, 0.4, 0.13, 'triangle', f)); },
   respawn:(d, t) => { tone(d, t, 0.3, 0.12, 'sine', 392, 523); tone(d, t + 0.12, 0.3, 0.1, 'sine', 523, 784); },
   coins:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
+  levelup:(d, t) => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(d, t + i * 0.07, 0.45, 0.16, 'triangle', f)); noise(d, t + 0.3, 0.6, 0.12, 'highpass', 5000, 3000); },
   pant:   (d, t) => { noise(d, t, 0.25, 0.12, 'bandpass', 900, 600, 2); noise(d, t + 0.35, 0.25, 0.1, 'bandpass', 900, 600, 2); },
 };
 
@@ -5598,19 +5747,330 @@ function play(name, vol = 1, pan = 0) {
   SFX[name](out(vol, pan), ac.currentTime + 0.005);
 }
 
-return { unlockAudio, setMuted, isMuted, play };
+// ---- MUSIC: two little loops written as notes and played by the same tone maker. The lobby's tune (A minor, a
+// folk-ish melody over Am F C G), and a quieter, quicker version with drums under a match. No files, about 40 s each.
+let musicOn = true, want = null, playing = null, timer = 0, nextT = 0, stepN = 0, musicGain = null;
+try { musicOn = localStorage.getItem('arena.music') !== '0'; } catch (e) { /* fine */ }
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0); };
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+// A bar of melody: "E5:3 C5:1 -:2" (a note or - for a rest, and how many eighths it lasts).
+const bar = str => { let s = 0; return str.split(' ').map(tok => { const [n, l] = tok.split(':'); const e = { s, n: n === '-' ? null : midi(n), len: +l }; s += +l; return e; }).filter(e => e.n !== null); };
+const CHORDS = { Am: [57, 60, 64], F: [53, 57, 60], C: [55, 60, 64], G: [55, 59, 62], E: [56, 59, 64], Dm: [57, 62, 65] };
+const ROOT = { Am: 45, F: 41, C: 48, G: 43, E: 40, Dm: 50 };
+const TUNE = [
+  'E5:3 C5:1 A4:2 B4:1 C5:1', 'D5:3 C5:1 A4:2 F4:2', 'G4:2 C5:2 E5:2 D5:1 C5:1', 'D5:4 B4:2 G4:2',
+  'E5:2 A5:2 G5:2 E5:1 D5:1', 'C5:3 D5:1 E5:2 C5:2', 'G4:2 C5:1 D5:1 E5:2 G5:2', 'E5:3 D5:1 B4:2 G#4:2',
+].map(bar);
+const SONGS = {
+  lobby: { bpm: 92, vol: 0.2, prog: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'E', 'Am', 'F', 'C', 'G', 'Dm', 'F', 'C', 'E'], tune: [...TUNE, ...TUNE.map(() => [])], drums: false },
+  match: { bpm: 112, vol: 0.09, prog: ['Am', 'Am', 'F', 'F', 'C', 'C', 'G', 'E'], tune: [], drums: true },
+};
+function stepAt(S, i, t, sp) {
+  const b = Math.floor(i / 8) % S.prog.length, s = i % 8, ch = S.prog[b], dest = musicGain;
+  const r = ROOT[ch];                                   // bass: a pulse on the root and fifth
+  if (s === 0) tone(dest, t, sp * 2.8, 0.5, 'triangle', hz(r));
+  if (s === 3) tone(dest, t, sp * 0.9, 0.35, 'triangle', hz(r));
+  if (s === 4) tone(dest, t, sp * 1.8, 0.4, 'triangle', hz(r + 7));
+  if (s === 6) tone(dest, t, sp * 1.8, 0.35, 'triangle', hz(r + 12));
+  const c = CHORDS[ch], tones = [c[0], c[1], c[2], c[0] + 12], pat = [0, 1, 2, 3, 2, 1, 2, 1];   // a plucked arpeggio
+  tone(dest, t, sp * 0.9, S.drums ? 0.07 : 0.09, 'square', hz(tones[pat[s]] + 12));
+  for (const e of S.tune[b] || []) if (e.s === s) {    // the tune, with a softer echo an octave down
+    tone(dest, t, sp * e.len * 0.95, 0.3, 'triangle', hz(e.n), hz(e.n), 0.02);
+    tone(dest, t + sp * 0.5, sp * e.len * 0.8, 0.06, 'triangle', hz(e.n - 12), hz(e.n - 12), 0.02);
+  }
+  if (S.drums) {
+    if (s === 0 || s === 4) tone(dest, t, 0.18, 0.7, 'sine', 120, 45);
+    if (s === 2 || s === 6) noise(dest, t, 0.12, 0.35, 'bandpass', 1800, 900, 0.8);
+    noise(dest, t, 0.04, s % 2 ? 0.08 : 0.14, 'highpass', 7000);
+  }
+}
+function schedule() {
+  if (!playing || !ac) return;
+  const S = SONGS[playing], sp = 60 / S.bpm / 2;
+  if (nextT < ac.currentTime - 0.1) nextT = ac.currentTime + 0.05;   // fell behind (a hidden tab): skip ahead, no burst of notes
+  while (nextT < ac.currentTime + 0.3) { stepAt(S, stepN, nextT, sp); nextT += sp; stepN++; }
+}
+function stopSong() {
+  clearInterval(timer); timer = 0; playing = null;
+  if (musicGain && ac) { const g = musicGain; g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.25); setTimeout(() => g.disconnect(), 1500); }
+  musicGain = null;
+}
+function startSong() {
+  if (playing === want && (timer || !want)) return;
+  stopSong();
+  if (!want || !musicOn || !ac || ac.state !== 'running') return;
+  playing = want;
+  musicGain = ac.createGain(); musicGain.gain.value = 0.0001; musicGain.connect(master);
+  musicGain.gain.setTargetAtTime(SONGS[want].vol, ac.currentTime, 0.6);
+  nextT = ac.currentTime + 0.15; stepN = 0;
+  timer = setInterval(schedule, 60); schedule();
+}
+// Which tune should play now: 'lobby', 'match' or null for none. Starts once the browser allows sound.
+function setSong(name) { want = name; startSong(); }
+function setMusic(on) { musicOn = on; try { localStorage.setItem('arena.music', on ? '1' : '0'); } catch (e) { /* fine */ } stopSong(); startSong(); }
+const isMusicOn = () => musicOn;
+
+return { unlockAudio, setMuted, isMuted, play, setSong, setMusic, isMusicOn };
+})();
+
+// ---- client/menus.js ----
+const __client_menus_js = (() => {
+const { PLAYTEST } = __shared_config_js;
+const { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
+const { matchXP, levelOf, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
+const { esc, fmtTime } = __client_hud_js;
+const { bodyFrames } = __client_body_js;
+const { play } = __client_audio_js;
+// MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
+// Choices and records are kept in this browser only (localStorage), and the game works without them.
+
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
+const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (e) { return d; } };
+const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
+
+const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
+const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '' });
+const saveSettings = () => save(KEY, Settings);
+
+// ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const myLevel = () => levelOf(Records.xp || 0);
+function daily() {
+  const day = today();
+  if (!Records.daily || Records.daily.day !== day) Records.daily = { day, prog: [0, 0, 0], done: [false, false, false] };
+  return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
+}
+const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
+// Everything that unlocks above level a, up to and including level b.
+function unlocksBetween(a, b) {
+  const out = [];
+  for (const [k, lv] of Object.entries(UNLOCKS)) lv.forEach((L, i) => { if (L > a && L <= b) out.push({ k, i, level: L, name: unlockName(k, i) }); });
+  return out.sort((x, y) => x.level - y.level);
+}
+const nextUnlock = level => unlocksBetween(level, 999)[0] || null;
+
+// A match is over (or left early: quit, which counts the match but earns nothing). Returns what it earned.
+function recordMatch(m, me, won, quit = false) {
+  Records.matches++; Records.kills += me.kills; Records.built += me.built;
+  if (won) Records.wins++;
+  Records.bestKills = Math.max(Records.bestKills, me.kills);
+  let res = null;
+  if (!quit) {
+    const xp0 = Records.xp || 0, before = levelOf(xp0), r = matchXP(m, me), lines = r.lines.slice();
+    if (won && Records.winDay !== today()) { Records.winDay = today(); lines.push({ label: 'First win of the day', xp: FIRST_WIN_XP, gold: true }); }
+    const D = daily(), challenges = [];
+    D.list.forEach((c, i) => {
+      const was = D.done[i];
+      if (!was) {
+        D.prog[i] = Math.min(c.n, D.prog[i] + c.stat(me, m, won));
+        if (D.prog[i] >= c.n) { D.done[i] = true; lines.push({ label: c.text, xp: CHALLENGE_XP, gold: true }); }
+      }
+      challenges.push({ text: c.text, n: c.n, prog: D.prog[i], done: D.done[i], now: D.done[i] && !was });
+    });
+    const total = lines.reduce((a, l) => a + l.xp, 0);
+    Records.xp = xp0 + total;
+    const after = levelOf(Records.xp);
+    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(before.level, after.level), challenges, place: r.place, won };
+  }
+  save(REC, Records);
+  return res;
+}
+
+// The Inspirapixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
+const GLYPH = {
+  I: [0, ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###']], n: [2, ['#.##.', '##..#', '#...#', '#...#', '#...#']],
+  s: [2, ['.####', '#....', '.###.', '....#', '####.']], p: [2, ['#.##.', '##..#', '#...#', '##..#', '#.##.', '#....', '#....']],
+  i: [2, ['#', '#', '#', '#', '#']], r: [2, ['#.##', '##..', '#...', '#...', '#...']], a: [2, ['.###.', '....#', '.####', '#...#', '.####']],
+  x: [2, ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']], e: [2, ['.###.', '#...#', '#####', '#....', '.###.']], l: [0, ['#', '#', '#', '#', '#', '#', '#']],
+};
+function drawBrand() {
+  const c = $('brand'), word = 'Inspirapixel', s = 2;
+  let w = 0; for (const ch of word) w += GLYPH[ch][1][0].length + 1;
+  c.width = (w - 1) * s; c.height = 9 * s + 4;
+  const x = c.getContext('2d');
+  let ox = 0;
+  for (const ch of word) {
+    const [top, rows] = GLYPH[ch];
+    x.fillStyle = '#b9a78b';
+    rows.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] === '#') x.fillRect((ox + k) * s, (top + j + 1) * s, s, s); });
+    if (ch === 'i') { x.fillStyle = '#ebc152'; x.fillRect(ox * s, 0, s, s); }
+    ox += rows[0].length + 1;
+  }
+}
+
+function buildMenu(onPlay) {
+  drawBrand();
+  // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings' };
+  const open = name => {
+    const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
+    panel.hidden = same; panel.dataset.open = same ? '' : name;
+    $('panelTitle').textContent = TITLES[name] || '';
+    for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
+    for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
+    $('menu').classList.toggle('panel-open', !same);
+  };
+  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
+  $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
+  const rows = $('ptRows');
+  const drawPt = () => {
+    rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {
+      const cur = Settings.pt[k] !== undefined ? Settings.pt[k] : p.def;
+      return `<div class="pt"><span>${esc(p.label)}</span><div class="seg" data-k="${k}">${p.choices.map((c, i) =>
+        `<button type="button" data-i="${i}" class="${c === cur ? 'on' : ''}">${esc(p.names ? p.names[i] : c)}</button>`).join('')}</div></div>`;
+    }).join('');
+  };
+  rows.addEventListener('click', e => {
+    const b = e.target.closest('.seg button'); if (!b) return;
+    const k = b.parentElement.dataset.k; Settings.pt[k] = PLAYTEST[k].choices[+b.dataset.i]; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest();
+  });
+  $('ptReset').addEventListener('click', () => { Settings.pt = {}; saveSettings(); drawPt(); if (Settings.onPlaytest) Settings.onPlaytest(); });
+  drawPt();
+  Settings.redrawPlaytest = drawPt;                 // (the lobby's mode picker changes the same setting)
+  $('playBtn').addEventListener('click', onPlay);
+  showRecords();
+}
+function showRecords() {
+  const r = Records, L = myLevel(), nx = nextUnlock(L.level);
+  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
+  $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
+  $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
+  $('lvText').textContent = `${L.into} / ${L.need} XP`;
+  $('lvNext').innerHTML = nx ? `Next: <b>${esc(nx.name)}</b> at level ${nx.level}` : 'Everything unlocked';
+  const D = daily();
+  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.round((D.prog[i] / c.n) * 100)}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('');
+}
+
+function howtoHTML(touch) {
+  const rows = touch ? [
+    ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
+    ['Attack', 'Hold the red button to attack the nearest enemy. Drag it to aim yourself. A bow draws while held and shoots when you let go'],
+    ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
+    ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
+    ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
+    ['Heal · Swap · Fire', 'Their buttons. Fire throws a firebomb, which burns walls down'],
+    ['Shipment', 'Ship button, when you have the coins'],
+  ] : [
+    ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
+    ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
+    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Nothing can hurt you for the first part of a roll. Costs stamina'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
+    ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
+    ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
+    ['Firebomb', '<kbd>G</kbd> throws one. It burns walls down'],
+    ['Shipment', '<kbd>T</kbd> (costs coins)'],
+    ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
+  ];
+  return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
+    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build walls any shape you like. Build an armory for weapons (pick yours when you fall, or take one there); tap one of your pieces in build mode to upgrade or remove it. Weapons break when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+}
+
+// ---- the end of a match: who won and how, every team's players, the match's best player, and what you earned ----
+const ord = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+// A player's share of their team's points: takedowns, Hearths put out, buildings wrecked.
+const contrib = (m, f) => f.kills + f.hearthsOut * (typeof m.cfg.match.hearthPoints === 'number' ? m.cfg.match.hearthPoints : 25) + f.wrecked * 4;
+// A fighter, drawn small onto a canvas (front view), for the MVP and unlock pictures.
+function portrait(cv, look) {
+  const fr = bodyFrames(look).front.idle, x = cv.getContext('2d'), W = cv.width, H = cv.height, img = fr.n;
+  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
+  x.drawImage(img, Math.round(W / 2 - fr.ox - 1), H - 2 - img.height);
+}
+let anim = 0;
+function showResults(m, me, prog) {
+  const won = m.winner === me.team, draw = m.winner === -2;
+  $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
+  $('rTitle').className = won ? 'win' : draw ? '' : 'lose';
+  const wt = m.winner >= 0 ? m.teams[m.winner] : null;
+  let how = 'Time ran out';
+  if (m.hearthWin && wt) how = `${wt.name} put out the ${m.teams[m.hearthWin.team].name} Hearth`;
+  else if (wt && wt.score >= m.cfg.match.killsToWin) how = `${wt.name} reached ${m.cfg.match.killsToWin} points`;
+  $('rSub').textContent = `${how} · ${fmtTime(m.time - m.liveT)}`;
+
+  // every team, best first, with its players
+  const order = m.teams.slice().sort((a, b) => b.score - a.score);
+  $('rTeams').style.setProperty('--n', order.length);
+  $('rTeams').innerHTML = order.map(t => {
+    const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
+    const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
+    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header><ol>`
+      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
+  }).join('');
+
+  // the match's best player
+  const best = m.fighters.slice().sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills)[0];
+  const mvp = $('rMvp');
+  mvp.hidden = !best || contrib(m, best) <= 0;
+  if (!mvp.hidden) {
+    const bits = [];
+    if (best.kills) bits.push(`${best.kills} takedown${best.kills === 1 ? '' : 's'}`);
+    if (best.hearthsOut) bits.push(`${best.hearthsOut} Hearth${best.hearthsOut === 1 ? '' : 's'} put out`);
+    if (best.wrecked) bits.push(`${best.wrecked} building${best.wrecked === 1 ? '' : 's'} wrecked`);
+    mvp.innerHTML = `<canvas width="24" height="24"></canvas><div><b>BEST PLAYER</b><strong style="color:${TEAMS[best.team].light}">${esc(best.name)}${best === me ? ' (you!)' : ''}</strong><small>${bits.join(' · ')}</small></div>`;
+    portrait(mvp.querySelector('canvas'), best.look);
+  }
+
+  // your match in numbers
+  const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
+  $('rStats').innerHTML = st(me.kills, 'takedowns') + st(me.deaths, 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, 'chests') + st(me.coinsEarned, 'coins');
+
+  // what you earned: the lines one by one, then the bar fills (and levels up)
+  const box = document.querySelector('.res-xp');
+  box.hidden = !prog;
+  $('results').hidden = false;
+  cancelAnimationFrame(anim);
+  if (!prog) return;
+  const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>+${l.xp}</b></li>`);
+  const tEnd = 0.25 + prog.lines.length * step;
+  lines.push(`<li class="total" style="--d:${tEnd.toFixed(2)}s"><span>XP earned</span><b>+${prog.total}</b></li>`);
+  $('rLines').innerHTML = lines.join('');
+  const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, (prog.after.level - prog.before.level) * 0.5);
+  $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
+  const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
+  const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };
+  fill.style.transition = 'none';
+  let shown = show(prog.xp0);
+  label.textContent = 'Level'; label.className = ''; badge.classList.remove('up');
+  const t0 = performance.now();
+  const tick = now => {
+    const t = (now - t0) / 1000 - fillAt;
+    if (t >= 0) {
+      const k = Math.min(1, t / dur), e = 1 - (1 - k) ** 3, lv = show(Math.round(prog.xp0 + prog.total * e));
+      if (lv > shown) {
+        shown = lv; label.textContent = 'Level up!'; label.className = 'up';
+        badge.classList.remove('up'); void badge.offsetWidth; badge.classList.add('up'); play('levelup');
+      }
+      if (k >= 1) return;
+    }
+    anim = requestAnimationFrame(tick);
+  };
+  anim = requestAnimationFrame(tick);
+}
+
+return { Settings, Records, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, showResults };
 })();
 
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
-const { CUSTOM, DEFAULT_LOOK, lookFrom } = __shared_data_js;
+const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } = __shared_data_js;
+const { myLevel } = __client_menus_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
-const { setMuted, isMuted } = __client_audio_js;
+const { setMuted, isMuted, setMusic, isMusicOn } = __client_audio_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
 
 
 
@@ -5632,6 +6092,7 @@ function initLobby(settings, save) {
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
+    else if (b.dataset.act === 'music') setMusic(!isMusicOn());
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
     drawSettings();
@@ -5647,9 +6108,12 @@ function initLobby(settings, save) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
-    else if (b.id === 'lkRandom') {
-      const c = {};
-      for (const k of Object.keys(CUSTOM)) c[k] = Math.floor(Math.random() * CUSTOM[k].options.length);
+    else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
+      const c = {}, lv = myLevel().level;
+      for (const k of Object.keys(CUSTOM)) {
+        const open = CUSTOM[k].options.map((o, i) => i).filter(i => unlockLevel(k, i) <= lv);
+        c[k] = open[Math.floor(Math.random() * open.length)];
+      }
       settings.look = c; save(); drawLocker();
     }
   });
@@ -5669,16 +6133,21 @@ function drawModes() {
 // Room beside you for your party: one Invite slot for each other seat on your team.
 function drawParty() {
   const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
-  for (const el of [...P.querySelectorAll('.invite')]) el.remove();
+  for (const el of [...P.querySelectorAll('.invite, .pside')]) el.remove();
+  // two sides of equal width either side of you (the party is a grid: 1fr, you, 1fr), so you always stand in the middle
+  const sideL = document.createElement('div'), sideR = document.createElement('div');
+  sideL.className = 'pside l'; sideR.className = 'pside r';
+  P.insertBefore(sideL, me); P.appendChild(sideR);
   const slot = () => {                               // an empty spot: a dark silhouette waiting for a friend
     const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends';
     b.innerHTML = '<canvas width="96" height="96"></canvas><span><i>+</i> Invite</span>';
     drawGhost(b.querySelector('canvas'));
     return b;
   };
-  for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
-  for (let i = 0; i < right; i++) P.appendChild(slot());
+  for (let i = 0; i < left; i++) sideL.appendChild(slot());
+  for (let i = 0; i < right; i++) sideR.appendChild(slot());
   P.classList.toggle('many', others > 3);
+  L.placeKey = '';
   $('squadName').textContent = { 2: 'Your duo', 4: 'Your squad', 6: 'Your six' }[teamSize()] || 'Your team';
 }
 // A fighter's shape in shadow, for an empty party spot.
@@ -5689,20 +6158,49 @@ function drawGhost(cv) {
   x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
   x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#1b1410'; x.fillRect(0, 0, 96, 96); x.globalCompositeOperation = 'source-over';
 }
-// The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour.
+// The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour. It's sized to the
+// party: centred on you, wide enough that the friend at each end stands on it. Your friends stand a little further
+// back than you (higher up the dais), as if in a half circle behind you.
 let stageKey = '';
-function drawStage(col) {
-  const c = $('stage'); if (!c || stageKey === col) return;
-  stageKey = col;
-  const x = c.getContext('2d'), W = c.width, H = c.height;
+function drawStage(col, W, H) {
+  const c = $('stage'), key = col + W + 'x' + H; if (!c || stageKey === key) return;
+  stageKey = key; c.width = W; c.height = H;
+  const x = c.getContext('2d'), side = 3, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
   x.clearRect(0, 0, W, H);
-  x.globalAlpha = 0.35; ellipse(x, W / 2, H / 2 + 6, 96, 14, '#000'); x.globalAlpha = 1;
-  ellipse(x, W / 2, H / 2 + 3, 94, 14, INK); ellipse(x, W / 2, H / 2 + 3, 93, 13, '#4f4a44');   // the side
-  ellipse(x, W / 2, H / 2, 94, 13, INK); ellipse(x, W / 2, H / 2, 93, 12, '#8d8780'); ellipse(x, W / 2, H / 2 - 1, 86, 10, '#a39d91');
-  let s = 7;
-  for (let i = 0; i < 70; i++) { s = (s * 9301 + 49297) % 233280; const a = (s / 233280) * Math.PI * 2, r = ((s * 7) % 100) / 100; x.fillStyle = i % 3 ? '#8d8780' : '#b8b2a6'; x.fillRect(Math.round(W / 2 + Math.cos(a) * 84 * r), Math.round(H / 2 - 1 + Math.sin(a) * 9 * r), 2, 1); }
-  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; x.fillStyle = col; x.globalAlpha = 0.55 + 0.45 * ((i % 2) ? 1 : 0); x.fillRect(Math.round(W / 2 + Math.cos(a) * 92), Math.round(H / 2 + Math.sin(a) * 12.5), 2, 1); }
+  x.globalAlpha = 0.35; ellipse(x, cx, cy + side + 1, rx, ry, '#000'); x.globalAlpha = 1;
+  ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#4f4a44');   // the side
+  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, '#8d8780'); ellipse(x, cx, cy - 1, rx - 7, ry - 2, '#a39d91');
+  let sd = 7;
+  for (let i = 0; i < W * 0.6; i++) { sd = (sd * 9301 + 49297) % 233280; const a = (sd / 233280) * Math.PI * 2, r = ((sd * 7) % 100) / 100; x.fillStyle = i % 3 ? '#8d8780' : '#b8b2a6'; x.fillRect(Math.round(cx + Math.cos(a) * (rx - 9) * r), Math.round(cy - 1 + Math.sin(a) * (ry - 3) * r), 2, 1); }
+  const n = Math.round(W / 4);
+  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; x.fillStyle = col; x.globalAlpha = i % 2 ? 1 : 0.55; x.fillRect(Math.round(cx + Math.cos(a) * (rx - 2)), Math.round(cy + Math.sin(a) * (ry - 1)), 2, 1); }
   x.globalAlpha = 1;
+}
+const FEET = 82 / 96;                                // where the feet are, down a fighter's canvas
+function placeStage(col) {
+  const P = $('party'), c = $('stage'), hero = $('meCanvas');
+  if (!P || !c || !hero || $('menu').hidden) return;
+  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Math.floor(performance.now() / 1000);
+  if (key === L.placeKey) return;
+  L.placeKey = key;
+  const pr = P.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+  if (!hr.width) return;
+  const cx = hr.left + hr.width / 2 - pr.left, feet = hr.top + hr.height * FEET - pr.top;
+  let half = hr.width * 0.36;
+  const slots = [...P.querySelectorAll('.invite')].map(el => {
+    const r = el.querySelector('canvas').getBoundingClientRect(), dy = +(el.dataset.dy || 0);
+    const mid = r.left + r.width / 2 - pr.left;
+    half = Math.max(half, Math.abs(mid - cx) + r.width * 0.24);
+    return { el, feet: r.top - dy + r.height * FEET - pr.top };
+  });
+  half = Math.round(half + Math.max(10, hr.width * 0.04));
+  const ry = Math.max(16, Math.round(Math.min(half * 0.15, hr.width * 0.26)));   // the dais's depth
+  const px = Math.max(2, Math.round(hr.width / 96 * 1.5));                       // one dais pixel, in screen pixels
+  const centre = feet - ry * 0.3;                     // you stand a little in front of the middle
+  for (const s of slots) { const dy = Math.round(centre - ry * 0.12 - s.feet); s.el.dataset.dy = dy; s.el.style.transform = `translateY(${dy}px)`; }
+  const W = Math.round((half * 2) / px), H = Math.round((ry * 2) / px) + 6;
+  drawStage(col, W, H);
+  Object.assign(c.style, { left: Math.round(cx - half) + 'px', top: Math.round(centre - ry) + 'px', width: W * px + 'px', height: H * px + 'px' });
 }
 // Little pixel pictures for the menu buttons.
 const UI_ICONS = {
@@ -5748,6 +6246,7 @@ function nextTip() {
 function drawSettings() {
   $('settingsPanel').innerHTML = `
     <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
+    <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
     <p class="hint">Hearthenfell v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
@@ -5755,20 +6254,23 @@ function drawSettings() {
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 const playerName = () => (L.settings.name || '').trim() || 'You';
 
+// A choice you haven't reached the level for shows a lock and the level it opens at.
+const locked = (k, i) => { const L = unlockLevel(k, i); return L > myLevel().level ? L : 0; };
 function swatch(k, i, opt, on) {
-  const col = Array.isArray(opt) ? opt[0] : opt, dark = Array.isArray(opt) ? opt[1] : opt;
-  return `<button type="button" class="sw${on ? ' on' : ''}" data-k="${k}" data-i="${i}" style="--c:${col};--d:${dark}" aria-label="${esc(CUSTOM[k].name)} ${i + 1}"></button>`;
+  const col = Array.isArray(opt) ? opt[0] : opt, dark = Array.isArray(opt) ? opt[1] : opt, L = locked(k, i);
+  const name = CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`;
+  return `<button type="button" class="sw${on ? ' on' : ''}${L ? ' locked' : ''}" ${L ? `disabled title="Unlocks at level ${L}"` : ''} data-k="${k}" data-i="${i}" style="--c:${col};--d:${dark}" aria-label="${esc(name)}${L ? `, unlocks at level ${L}` : ''}">${L ? `<small>${L}</small>` : ''}</button>`;
 }
 function drawLocker() {
   const c = lookChoices(), row = (label, html) => `<div class="lk"><span>${esc(label)}</span><div class="lkopts">${html}</div></div>`;
-  const words = k => CUSTOM[k].options.map((o, i) => `<button type="button" class="word${c[k] === i ? ' on' : ''}" data-k="${k}" data-i="${i}">${esc(CUSTOM[k].names[i])}</button>`).join('');
+  const words = k => CUSTOM[k].options.map((o, i) => { const L = locked(k, i); return `<button type="button" class="word${c[k] === i ? ' on' : ''}${L ? ' locked' : ''}" ${L ? 'disabled' : ''} data-k="${k}" data-i="${i}">${esc(CUSTOM[k].names[i])}${L ? `<small>Lv ${L}</small>` : ''}</button>`; }).join('');
   const sws = k => CUSTOM[k].options.map((o, i) => swatch(k, i, o, c[k] === i)).join('');
   $('locker').innerHTML =
     row('Name', `<input id="lkName" type="text" maxlength="12" placeholder="You" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false">`) +
     row('Body', words('body')) + row('Skin', sws('skin')) + row('Hair', words('style')) + row('Hair colour', sws('hair')) +
-    row('Eyes', sws('eyes')) + row('Outfit', sws('outfit')) +
+    row('Eyes', sws('eyes')) + row('Outfit', sws('outfit')) + row('Headwear', words('hat')) +
     row('Turn', VIEWS.map(v => `<button type="button" class="word${L.dir === v ? ' on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')) +
-    `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
+    `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">Play matches to level up: new headwear, hair and outfit colours unlock as you go. In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
 }
 function drawFriends() {
   $('friends').innerHTML = `
@@ -5788,7 +6290,7 @@ function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
-  drawStage(look.outfit[0]);
+  placeStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
   const W = cv.width, H = cv.height;
@@ -5800,7 +6302,7 @@ function drawLobby(dt) {
   x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
 }
 
-return { lookChoices, initLobby, playerName, drawLobby };
+return { lookChoices, initLobby, playerName, drawLocker, drawLobby };
 })();
 
 // ---- client/main.js ----
@@ -5809,7 +6311,7 @@ const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
 const { hurt } = __shared_combat_js;
-const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
+const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } = __shared_data_js;
 const { buildCheck, sizeOf, pieceAt } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
@@ -5818,8 +6320,8 @@ const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
 const { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } = __client_menus_js;
-const { initLobby, drawLobby, lookChoices, playerName } = __client_lobby_js;
-const { play, unlockAudio, setMuted, isMuted } = __client_audio_js;
+const { initLobby, drawLobby, lookChoices, playerName, drawLocker } = __client_lobby_js;
+const { play, unlockAudio, setMuted, isMuted, setSong } = __client_audio_js;
 const { iconURL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
@@ -5867,10 +6369,11 @@ function startTitle() {
   G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0;
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false;
-  showRecords();
+  showRecords(); drawLocker();   // (a level up may have unlocked something)
+  setSong('lobby');
 }
 function startMatch() {
-  unlockAudio(); play('click');
+  setSong('match'); unlockAudio(); play('click');
   const cfg = makeConfig(Settings.pt);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
@@ -5890,7 +6393,8 @@ function startMatch() {
 function finish(won) {
   if (G.recorded) return;
   G.recorded = true;
-  recordMatch(G.me, won);
+  G.progress = recordMatch(G.m, G.me, won);
+  setSong(null);                                     // quiet for the win or loss tune
   G.resultsAt = G.time + 3;
 }
 
@@ -5937,7 +6441,7 @@ function frame(ts) {
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
-    $('game').classList.toggle('lobbybg', !$('menu').hidden);   // softened behind the lobby
+    $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
@@ -5951,12 +6455,23 @@ function frame(ts) {
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
       if (m.phase === 'countdown') {
+        // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
         c.hidden = false;
         const n = String(Math.ceil(m.countdown));
-        if (c.dataset.n !== n) { c.dataset.n = n; const tm = TEAMS[G.me.team]; c.innerHTML = `${n}<small>You're on <b style="color:${tm.color}">${esc(tm.name)}</b>. First team to ${m.cfg.match.killsToWin} points wins. A kill is 1, an enemy Hearth ${m.cfg.match.hearthPoints === 'win' ? 'wins the match' : 'is ' + m.cfg.match.hearthPoints}</small>`; }
-      } else c.hidden = true;
+        if (!c.firstChild || c.dataset.match !== String(m.seed)) {
+          c.dataset.match = String(m.seed);
+          const tm = TEAMS[G.me.team], mates = m.fighters.filter(f => f.team === G.me.team && f !== G.me);
+          const names = mates.map(f => `<span class="${f.party ? 'party' : ''}">${esc(f.name)}</span>`).join(' · ');
+          const hp = m.cfg.match.hearthPoints;
+          c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
+            + (names ? `<p class="mates">with ${names}</p>` : '')
+            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+        }
+        const num = c.querySelector('.num');
+        if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
+      } else { c.hidden = true; c.dataset.match = ''; }
       $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over');
-      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me); }
+      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
     }
   }
   requestAnimationFrame(frame);
@@ -6298,8 +6813,8 @@ function boot() {
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
   $('pSound').addEventListener('click', () => { setMuted(!isMuted()); $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on'; });
-  $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me) recordMatch(G.me, false); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.me, false); startTitle(); });
+  $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
+  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', startTitle);
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
@@ -6317,6 +6832,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
   startTitle();
   requestAnimationFrame(frame);
+  G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   window.ARENA = G;   // for tests and tinkering in the browser console
 }
