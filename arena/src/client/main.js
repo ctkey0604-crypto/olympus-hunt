@@ -6,7 +6,7 @@ import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
 import { hurt } from '../shared/combat.js';
-import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS } from '../shared/data.js';
+import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } from '../shared/data.js';
 import { buildCheck, sizeOf, pieceAt } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
@@ -15,8 +15,8 @@ import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } from './menus.js';
-import { initLobby, drawLobby, lookChoices, playerName } from './lobby.js';
-import { play, unlockAudio, setMuted, isMuted } from './audio.js';
+import { initLobby, drawLobby, lookChoices, playerName, drawLocker } from './lobby.js';
+import { play, unlockAudio, setMuted, isMuted, setSong } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
 
@@ -43,10 +43,11 @@ function startTitle() {
   G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0;
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false;
-  showRecords();
+  showRecords(); drawLocker();   // (a level up may have unlocked something)
+  setSong('lobby');
 }
 function startMatch() {
-  unlockAudio(); play('click');
+  setSong('match'); unlockAudio(); play('click');
   const cfg = makeConfig(Settings.pt);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
@@ -66,7 +67,8 @@ function startMatch() {
 function finish(won) {
   if (G.recorded) return;
   G.recorded = true;
-  recordMatch(G.me, won);
+  G.progress = recordMatch(G.m, G.me, won);
+  setSong(null);                                     // quiet for the win or loss tune
   G.resultsAt = G.time + 3;
 }
 
@@ -113,7 +115,7 @@ function frame(ts) {
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
-    $('game').classList.toggle('lobbybg', !$('menu').hidden);   // softened behind the lobby
+    $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
@@ -127,12 +129,23 @@ function frame(ts) {
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
       if (m.phase === 'countdown') {
+        // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
         c.hidden = false;
         const n = String(Math.ceil(m.countdown));
-        if (c.dataset.n !== n) { c.dataset.n = n; const tm = TEAMS[G.me.team]; c.innerHTML = `${n}<small>You're on <b style="color:${tm.color}">${esc(tm.name)}</b>. First team to ${m.cfg.match.killsToWin} points wins. A kill is 1, an enemy Hearth ${m.cfg.match.hearthPoints === 'win' ? 'wins the match' : 'is ' + m.cfg.match.hearthPoints}</small>`; }
-      } else c.hidden = true;
+        if (!c.firstChild || c.dataset.match !== String(m.seed)) {
+          c.dataset.match = String(m.seed);
+          const tm = TEAMS[G.me.team], mates = m.fighters.filter(f => f.team === G.me.team && f !== G.me);
+          const names = mates.map(f => `<span class="${f.party ? 'party' : ''}">${esc(f.name)}</span>`).join(' · ');
+          const hp = m.cfg.match.hearthPoints;
+          c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
+            + (names ? `<p class="mates">with ${names}</p>` : '')
+            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+        }
+        const num = c.querySelector('.num');
+        if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
+      } else { c.hidden = true; c.dataset.match = ''; }
       $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over');
-      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me); }
+      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
     }
   }
   requestAnimationFrame(frame);
@@ -474,8 +487,8 @@ function boot() {
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
   $('pSound').addEventListener('click', () => { setMuted(!isMuted()); $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on'; });
-  $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me) recordMatch(G.me, false); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.me, false); startTitle(); });
+  $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
+  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', startTitle);
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
@@ -493,6 +506,7 @@ function boot() {
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
   startTitle();
   requestAnimationFrame(frame);
+  G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   window.ARENA = G;   // for tests and tinkering in the browser console
 }

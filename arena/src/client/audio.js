@@ -16,7 +16,7 @@ function ensure() {
   return true;
 }
 // Browsers only allow sound after a tap or key press: call this from one.
-export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume(); }
+export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume().then(startSong, () => {}); else startSong(); }
 export function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.value = v ? 0 : 0.55; }
 export const isMuted = () => muted;
 
@@ -86,6 +86,7 @@ const SFX = {
   hearthUp: (d, t) => { noise(d, t, 0.5, 0.3, 'bandpass', 400, 1800, 0.6); [262, 330, 392, 523].forEach((f, i) => tone(d, t + i * 0.1, 0.4, 0.13, 'triangle', f)); },
   respawn:(d, t) => { tone(d, t, 0.3, 0.12, 'sine', 392, 523); tone(d, t + 0.12, 0.3, 0.1, 'sine', 523, 784); },
   coins:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
+  levelup:(d, t) => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(d, t + i * 0.07, 0.45, 0.16, 'triangle', f)); noise(d, t + 0.3, 0.6, 0.12, 'highpass', 5000, 3000); },
   pant:   (d, t) => { noise(d, t, 0.25, 0.12, 'bandpass', 900, 600, 2); noise(d, t + 0.35, 0.25, 0.1, 'bandpass', 900, 600, 2); },
 };
 
@@ -94,3 +95,67 @@ export function play(name, vol = 1, pan = 0) {
   if (muted || !ac || ac.state !== 'running' || !SFX[name] || vol <= 0.01) return;
   SFX[name](out(vol, pan), ac.currentTime + 0.005);
 }
+
+// ---- MUSIC: two little loops written as notes and played by the same tone maker. The lobby's tune (A minor, a
+// folk-ish melody over Am F C G), and a quieter, quicker version with drums under a match. No files, about 40 s each.
+let musicOn = true, want = null, playing = null, timer = 0, nextT = 0, stepN = 0, musicGain = null;
+try { musicOn = localStorage.getItem('arena.music') !== '0'; } catch (e) { /* fine */ }
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0); };
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+// A bar of melody: "E5:3 C5:1 -:2" (a note or - for a rest, and how many eighths it lasts).
+const bar = str => { let s = 0; return str.split(' ').map(tok => { const [n, l] = tok.split(':'); const e = { s, n: n === '-' ? null : midi(n), len: +l }; s += +l; return e; }).filter(e => e.n !== null); };
+const CHORDS = { Am: [57, 60, 64], F: [53, 57, 60], C: [55, 60, 64], G: [55, 59, 62], E: [56, 59, 64], Dm: [57, 62, 65] };
+const ROOT = { Am: 45, F: 41, C: 48, G: 43, E: 40, Dm: 50 };
+const TUNE = [
+  'E5:3 C5:1 A4:2 B4:1 C5:1', 'D5:3 C5:1 A4:2 F4:2', 'G4:2 C5:2 E5:2 D5:1 C5:1', 'D5:4 B4:2 G4:2',
+  'E5:2 A5:2 G5:2 E5:1 D5:1', 'C5:3 D5:1 E5:2 C5:2', 'G4:2 C5:1 D5:1 E5:2 G5:2', 'E5:3 D5:1 B4:2 G#4:2',
+].map(bar);
+const SONGS = {
+  lobby: { bpm: 92, vol: 0.2, prog: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'E', 'Am', 'F', 'C', 'G', 'Dm', 'F', 'C', 'E'], tune: [...TUNE, ...TUNE.map(() => [])], drums: false },
+  match: { bpm: 112, vol: 0.09, prog: ['Am', 'Am', 'F', 'F', 'C', 'C', 'G', 'E'], tune: [], drums: true },
+};
+function stepAt(S, i, t, sp) {
+  const b = Math.floor(i / 8) % S.prog.length, s = i % 8, ch = S.prog[b], dest = musicGain;
+  const r = ROOT[ch];                                   // bass: a pulse on the root and fifth
+  if (s === 0) tone(dest, t, sp * 2.8, 0.5, 'triangle', hz(r));
+  if (s === 3) tone(dest, t, sp * 0.9, 0.35, 'triangle', hz(r));
+  if (s === 4) tone(dest, t, sp * 1.8, 0.4, 'triangle', hz(r + 7));
+  if (s === 6) tone(dest, t, sp * 1.8, 0.35, 'triangle', hz(r + 12));
+  const c = CHORDS[ch], tones = [c[0], c[1], c[2], c[0] + 12], pat = [0, 1, 2, 3, 2, 1, 2, 1];   // a plucked arpeggio
+  tone(dest, t, sp * 0.9, S.drums ? 0.07 : 0.09, 'square', hz(tones[pat[s]] + 12));
+  for (const e of S.tune[b] || []) if (e.s === s) {    // the tune, with a softer echo an octave down
+    tone(dest, t, sp * e.len * 0.95, 0.3, 'triangle', hz(e.n), hz(e.n), 0.02);
+    tone(dest, t + sp * 0.5, sp * e.len * 0.8, 0.06, 'triangle', hz(e.n - 12), hz(e.n - 12), 0.02);
+  }
+  if (S.drums) {
+    if (s === 0 || s === 4) tone(dest, t, 0.18, 0.7, 'sine', 120, 45);
+    if (s === 2 || s === 6) noise(dest, t, 0.12, 0.35, 'bandpass', 1800, 900, 0.8);
+    noise(dest, t, 0.04, s % 2 ? 0.08 : 0.14, 'highpass', 7000);
+  }
+}
+function schedule() {
+  if (!playing || !ac) return;
+  const S = SONGS[playing], sp = 60 / S.bpm / 2;
+  if (nextT < ac.currentTime - 0.1) nextT = ac.currentTime + 0.05;   // fell behind (a hidden tab): skip ahead, no burst of notes
+  while (nextT < ac.currentTime + 0.3) { stepAt(S, stepN, nextT, sp); nextT += sp; stepN++; }
+}
+function stopSong() {
+  clearInterval(timer); timer = 0; playing = null;
+  if (musicGain && ac) { const g = musicGain; g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.25); setTimeout(() => g.disconnect(), 1500); }
+  musicGain = null;
+}
+function startSong() {
+  if (playing === want && (timer || !want)) return;
+  stopSong();
+  if (!want || !musicOn || !ac || ac.state !== 'running') return;
+  playing = want;
+  musicGain = ac.createGain(); musicGain.gain.value = 0.0001; musicGain.connect(master);
+  musicGain.gain.setTargetAtTime(SONGS[want].vol, ac.currentTime, 0.6);
+  nextT = ac.currentTime + 0.15; stepN = 0;
+  timer = setInterval(schedule, 60); schedule();
+}
+// Which tune should play now: 'lobby', 'match' or null for none. Starts once the browser allows sound.
+export function setSong(name) { want = name; startSong(); }
+export function setMusic(on) { musicOn = on; try { localStorage.setItem('arena.music', on ? '1' : '0'); } catch (e) { /* fine */ } stopSong(); startSong(); }
+export const isMusicOn = () => musicOn;

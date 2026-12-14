@@ -13,7 +13,7 @@ export const BASE_CONFIG = {
     killsToWin: 100,               // the first team to this many points wins: 1 a kill (about 10-15 minutes)
     hearthPoints: 25,              // putting out an enemy Hearth is worth this many points ('win': it ends the match)
     timeLimit: 1800,               // ...or the team with the most kills when time runs out (30 minutes)
-    countdown: 3,                  // a moment in the fort before the start
+    countdown: 4,                  // a moment in the fort before the start (the team reveal)
     respawn: 5,                    // seconds before a fallen fighter comes back at their Hearth
     fallbackRespawn: 12,           // ...or at the camp behind their fort while the Hearth is out
     spawnShield: 2,                // can't be hurt for this long after coming back (attacking ends it)

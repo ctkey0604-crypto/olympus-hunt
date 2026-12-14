@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 13 Dec 2026, version **0.2**: the team mode. `PLAN.md` (same folder) has the game, the decisions behind it
+Updated 14 Dec 2026, version **0.2**: the team mode, now called Hearthenfell, with levels and music. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
@@ -23,6 +23,26 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
+- **Finishing pass (latest, 14 Dec):**
+  - **Fixed:** the match froze when you fell (the death card read a name before it was set). The browser check now
+    falls on purpose and makes sure the match keeps going.
+  - **Something to work toward:** XP after every match (played 100, win 150 or second place 60, 10 a takedown, 75 a
+    Hearth you put out, 20 a building you wreck, a little for building, chests and damage; first win of the day +150).
+    Levels need 300 XP, then 60 more each level. Three daily challenges (200 XP each, the same for everyone that
+    day, progress adds up over the day). Levels unlock looks: headwear (headband 2, hood 4, feather cap 6, iron helm 9,
+    horned helm 13, crown 18), mohawk hair (3) and four outfit colours (5, 8, 11, 15). Locked choices show their level
+    in Customize. Rules in `shared/progress.js` and `UNLOCKS` in `shared/data.js`; saved with your records.
+  - **Lobby:** your level, XP bar, next unlock and record in a card on the left, today's challenges under it, "Level N"
+    under your name. The stone dais is centred on you and sized to the whole party (you stand in front, friends a step
+    behind); it's placed from the real positions on screen (`placeStage` in `client/lobby.js`).
+  - **End of a match:** the winner and how (points, a Hearth, or time), every team's players with takedowns and falls,
+    the best player with their picture, your numbers, and your XP line by line with the bar filling, "Level up!" and
+    pictures of what you unlocked. The game behind is blurred. Fits a phone held sideways.
+  - **Start of a match:** a band in your team's colour: "You're on RED", who's with you (party in gold), the goal and
+    the count (4 seconds now).
+  - **Music:** a lobby tune and a quicker, quieter loop with drums in matches, made in code like the sounds
+    (`client/audio.js`, `SONGS`). Settings has Music on/off; M still mutes everything.
+  - **Name:** the title sizes itself so "Hearthenfell" fits beside the menu on every screen.
 - **Lobby, more finished (latest):** the match behind the menu is blurred and darkened, and its name tags and
   edge arrows are hidden, so the menu reads first. A bigger logo with "colors v colors" and the Inspirapixel name
   right under it; small pixel icons on the menu buttons (shirt, friends, flask, book, gear). Your party stands on a
@@ -155,6 +175,8 @@ All in `src/shared/config.js` and `src/shared/data.js`.
   `regrow`/`reform`: seconds to come back).
 - **Money:** `coins.kill`, `coins.chest`, `shipment.cost`, `shipment.flightTime` (how long the landing spot shows), `chests.refill`, `loot.despawn`.
 - **Bots:** `bots.skills`, `bots.humanBoost` (sharper per real player on another team). Brains in `shared/bots.js`.
+- **Progress:** `shared/progress.js`: `LEVEL_XP` (the level curve), `matchXP` (what a match is worth), `CHALLENGES`
+  (the daily pool), `CHALLENGE_XP`, `FIRST_WIN_XP`. What unlocks when: `UNLOCKS` in data.js.
 
 ## Balance report (`node test/sim_check.mjs`, bots only, matches to 50 kills)
 
@@ -167,6 +189,8 @@ All in `src/shared/config.js` and `src/shared/data.js`.
 ## Next
 
 - Watch real play: is time-to-kill right with rolls, is building worth it, do forts get raided?
+- Progress lives on this device for now; with online play, XP, level and unlocks move to the InspiraPixel account and
+  the server works out the XP (the rules are already in `shared/`).
 - Milestone 2, Android: `npm init`, add Capacitor, point it at `public/`, lock landscape, test on a device.
 - Milestone 3, online: one Durable Object per match runs `src/shared/` at 20-30 ticks; seats join/leave through
   `shared/seats.js`; send each phone only what it may see (nobody in a bush); lock the view size; move the hit-pause

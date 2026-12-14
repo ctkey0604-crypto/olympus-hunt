@@ -106,18 +106,28 @@ export const NAMES = ['Ash', 'Bea', 'Cole', 'Dex', 'Eli', 'Fay', 'Gus', 'Hal', '
 export const CUSTOM = {
   body:   { name: 'Body', options: ['a', 'b'], names: ['Body 1', 'Body 2'] },
   skin:   { name: 'Skin', options: [['#f0c8a8', '#c99a7a'], ['#e8b796', '#b97f5f'], ['#d9a27a', '#a8714e'], ['#c8946a', '#946a48'], ['#b98257', '#8a5a34'], ['#8a5a3a', '#5e3a22'], ['#6b4630', '#4a2e1e']] },
-  style:  { name: 'Hair', options: ['short', 'long', 'ponytail', 'bun', 'spiky', 'bald'], names: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald'] },
+  style:  { name: 'Hair', options: ['short', 'long', 'ponytail', 'bun', 'spiky', 'bald', 'mohawk'], names: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald', 'Mohawk'] },
   hair:   { name: 'Hair colour', options: [['#5a3a22', '#3a2416'], ['#2a2420', '#14100e'], ['#a8742a', '#7a5218'], ['#d8b860', '#a8884a'], ['#8a3a1e', '#5a2410'], ['#c8c0b0', '#8f877a'], ['#e07aa8', '#a8507a'], ['#5b8fd6', '#34588f'], ['#5aa05a', '#356b35']] },
   eyes:   { name: 'Eyes', options: ['#1a1210', '#3f6fb0', '#3f7a3a', '#6b4528', '#6f7378', '#7a45a8'] },
   outfit: { name: 'Outfit colour', options: [['#c0392b', '#7b241c'], ['#d9782e', '#8a4518'], ['#e8c23a', '#9c7c12'], ['#3f8a4a', '#245230'], ['#2f9d9d', '#1d6262'],
-            ['#3f82d8', '#20468c'], ['#9b5fd0', '#55307c'], ['#e07aa8', '#9a4a70'], ['#e8e2d4', '#a89e88'], ['#3a3436', '#1e1a1c']] },
+            ['#3f82d8', '#20468c'], ['#9b5fd0', '#55307c'], ['#e07aa8', '#9a4a70'], ['#e8e2d4', '#a89e88'], ['#3a3436', '#1e1a1c'],
+            ['#2f5d34', '#18351c'], ['#8fd0ff', '#4f86b8'], ['#e8a38a', '#9a5c48'], ['#3b3fa8', '#1f2160']],
+            names: ['Red', 'Orange', 'Yellow', 'Green', 'Teal', 'Blue', 'Purple', 'Pink', 'Bone', 'Charcoal', 'Forest', 'Sky', 'Rose', 'Royal'] },
+  hat:    { name: 'Headwear', options: ['none', 'band', 'hood', 'cap', 'helm', 'horns', 'crown'], names: ['None', 'Headband', 'Hood', 'Feather cap', 'Iron helm', 'Horned helm', 'Crown'] },
 };
-export const DEFAULT_LOOK = { body: 0, skin: 1, style: 0, hair: 0, eyes: 0, outfit: 5 };
+export const DEFAULT_LOOK = { body: 0, skin: 1, style: 0, hair: 0, eyes: 0, outfit: 5, hat: 0 };
+// The level a choice unlocks at (anything not listed is open from the start). Levels come from playing: see progress.js.
+export const UNLOCKS = {
+  hat: [1, 2, 4, 6, 9, 13, 18],
+  style: [1, 1, 1, 1, 1, 1, 3],
+  outfit: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 8, 11, 15],
+};
+export const unlockLevel = (k, i) => (UNLOCKS[k] && UNLOCKS[k][i]) || 1;
 // The look to draw from saved choices. team (one of TEAMS): wear its colour on the tunic, your outfit colour as trim.
 export function lookFrom(c = {}, team = null) {
   const pick = k => { const o = CUSTOM[k].options, i = Number.isInteger(c[k]) && c[k] >= 0 && c[k] < o.length ? c[k] : DEFAULT_LOOK[k]; return o[i]; };
   const outfit = pick('outfit');
-  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'),
+  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'), hat: pick('hat'),
     tunic: team ? [team.color, team.shade] : outfit, trim: team ? outfit[0] : '#5a3a22', outfit };
 }
 

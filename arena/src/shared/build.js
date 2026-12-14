@@ -90,7 +90,7 @@ export function damagePiece(m, b, amount, src, cause) {
   removePiece(m, b);
   const by = src && src.team !== b.team ? m.teams[src.team] : null, P = PIECES[b.kind];
   let points = 0;
-  if (by && P.points) { points = P.points; by.score += points; by.bpoints += points; }   // a building is worth a few points
+  if (by && P.points) { points = P.points; by.score += points; by.bpoints += points; src.wrecked++; }   // a building is worth a few points
   emit(m, 'pieceBreak', { x: c.x, y: c.y, kind: b.kind, team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points });
   if (b.kind === 'hearth') {
     const tm = m.teams[b.team];
@@ -98,7 +98,7 @@ export function damagePiece(m, b, amount, src, cause) {
     // Putting out an enemy Hearth is worth a lot of points, or the match itself (a Playtest setting).
     const HP = m.cfg.match.hearthPoints;
     let hp = 0;
-    if (by) { by.hearths++; if (HP === 'win') m.hearthWin = { by: by.id, team: b.team }; else { hp = HP; by.score += HP; } }
+    if (by) { by.hearths++; src.hearthsOut++; if (HP === 'win') m.hearthWin = { by: by.id, team: b.team }; else { hp = HP; by.score += HP; } }
     emit(m, 'hearthDown', { team: b.team, by: src ? src.id : 0, byTeam: by ? by.id : -1, points: hp, win: HP === 'win' && !!by, x: c.x, y: c.y });
   }
 }

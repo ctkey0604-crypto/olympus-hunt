@@ -2,8 +2,11 @@
 // Choices and records are kept in this browser only (localStorage), and the game works without them.
 
 import { PLAYTEST } from '../shared/config.js';
-import { TEAMS } from '../shared/data.js';
-import { esc } from './hud.js';
+import { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
+import { matchXP, levelOf, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
+import { esc, fmtTime } from './hud.js';
+import { bodyFrames } from './body.js';
+import { play } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const KEY = 'arena.settings.v2', REC = 'arena.records.v2';
@@ -11,13 +14,51 @@ const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.g
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
 export const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0 });
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '' });
 export const saveSettings = () => save(KEY, Settings);
-export function recordMatch(me, won) {
+
+// ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
+export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+export const myLevel = () => levelOf(Records.xp || 0);
+export function daily() {
+  const day = today();
+  if (!Records.daily || Records.daily.day !== day) Records.daily = { day, prog: [0, 0, 0], done: [false, false, false] };
+  return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
+}
+const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
+// Everything that unlocks above level a, up to and including level b.
+export function unlocksBetween(a, b) {
+  const out = [];
+  for (const [k, lv] of Object.entries(UNLOCKS)) lv.forEach((L, i) => { if (L > a && L <= b) out.push({ k, i, level: L, name: unlockName(k, i) }); });
+  return out.sort((x, y) => x.level - y.level);
+}
+export const nextUnlock = level => unlocksBetween(level, 999)[0] || null;
+
+// A match is over (or left early: quit, which counts the match but earns nothing). Returns what it earned.
+export function recordMatch(m, me, won, quit = false) {
   Records.matches++; Records.kills += me.kills; Records.built += me.built;
   if (won) Records.wins++;
   Records.bestKills = Math.max(Records.bestKills, me.kills);
+  let res = null;
+  if (!quit) {
+    const xp0 = Records.xp || 0, before = levelOf(xp0), r = matchXP(m, me), lines = r.lines.slice();
+    if (won && Records.winDay !== today()) { Records.winDay = today(); lines.push({ label: 'First win of the day', xp: FIRST_WIN_XP, gold: true }); }
+    const D = daily(), challenges = [];
+    D.list.forEach((c, i) => {
+      const was = D.done[i];
+      if (!was) {
+        D.prog[i] = Math.min(c.n, D.prog[i] + c.stat(me, m, won));
+        if (D.prog[i] >= c.n) { D.done[i] = true; lines.push({ label: c.text, xp: CHALLENGE_XP, gold: true }); }
+      }
+      challenges.push({ text: c.text, n: c.n, prog: D.prog[i], done: D.done[i], now: D.done[i] && !was });
+    });
+    const total = lines.reduce((a, l) => a + l.xp, 0);
+    Records.xp = xp0 + total;
+    const after = levelOf(Records.xp);
+    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(before.level, after.level), challenges, place: r.place, won };
+  }
   save(REC, Records);
+  return res;
 }
 
 // The Inspirapixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
@@ -75,8 +116,14 @@ export function buildMenu(onPlay) {
   showRecords();
 }
 export function showRecords() {
-  const r = Records;
-  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span><span><b>${r.built}</b> built</span>` : 'Your first match awaits.';
+  const r = Records, L = myLevel(), nx = nextUnlock(L.level);
+  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
+  $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
+  $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
+  $('lvText').textContent = `${L.into} / ${L.need} XP`;
+  $('lvNext').innerHTML = nx ? `Next: <b>${esc(nx.name)}</b> at level ${nx.level}` : 'Everything unlocked';
+  const D = daily();
+  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.round((D.prog[i] / c.n) * 100)}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('');
 }
 
 export function howtoHTML(touch) {
@@ -103,14 +150,84 @@ export function howtoHTML(touch) {
     `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build walls any shape you like. Build an armory for weapons (pick yours when you fall, or take one there); tap one of your pieces in build mode to upgrade or remove it. Weapons break when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
 }
 
-const STAT = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-export function showResults(m, me) {
+// ---- the end of a match: who won and how, every team's players, the match's best player, and what you earned ----
+const ord = n => n + (n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th');
+// A player's share of their team's points: takedowns, Hearths put out, buildings wrecked.
+const contrib = (m, f) => f.kills + f.hearthsOut * (typeof m.cfg.match.hearthPoints === 'number' ? m.cfg.match.hearthPoints : 25) + f.wrecked * 4;
+// A fighter, drawn small onto a canvas (front view), for the MVP and unlock pictures.
+function portrait(cv, look) {
+  const fr = bodyFrames(look).front.idle, x = cv.getContext('2d'), W = cv.width, H = cv.height, img = fr.n;
+  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
+  x.drawImage(img, Math.round(W / 2 - fr.ox - 1), H - 2 - img.height);
+}
+let anim = 0;
+export function showResults(m, me, prog) {
   const won = m.winner === me.team, draw = m.winner === -2;
   $('rTitle').textContent = draw ? 'A draw' : won ? 'Victory!' : 'Defeat';
-  $('rTitle').className = won ? 'win' : '';
+  $('rTitle').className = won ? 'win' : draw ? '' : 'lose';
+  const wt = m.winner >= 0 ? m.teams[m.winner] : null;
+  let how = 'Time ran out';
+  if (m.hearthWin && wt) how = `${wt.name} put out the ${m.teams[m.hearthWin.team].name} Hearth`;
+  else if (wt && wt.score >= m.cfg.match.killsToWin) how = `${wt.name} reached ${m.cfg.match.killsToWin} points`;
+  $('rSub').textContent = `${how} · ${fmtTime(m.time - m.liveT)}`;
+
+  // every team, best first, with its players
   const order = m.teams.slice().sort((a, b) => b.score - a.score);
-  $('rTeams').innerHTML = order.map(t => `<div class="${t.id === me.team ? 'you' : ''}" style="--c:${TEAMS[t.id].color}"><b>${t.score}</b><span>${esc(t.name)}${t.id === me.team ? ' (you)' : ''}</span></div>`).join('');
-  $('rStats').innerHTML = STAT(me.kills, 'kills') + STAT(me.deaths, 'falls') + STAT(Math.round(me.dmgDealt), 'damage') + STAT(me.built, 'pieces built') +
-    STAT(me.coinsEarned, 'coins earned') + STAT(me.chests, 'chests') + STAT(me.ships, 'shipments') + STAT(me.shots ? Math.round((me.hits / me.shots) * 100) + '%' : '-', 'bow accuracy');
+  $('rTeams').style.setProperty('--n', order.length);
+  $('rTeams').innerHTML = order.map(t => {
+    const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
+    const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
+    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header><ol>`
+      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
+  }).join('');
+
+  // the match's best player
+  const best = m.fighters.slice().sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills)[0];
+  const mvp = $('rMvp');
+  mvp.hidden = !best || contrib(m, best) <= 0;
+  if (!mvp.hidden) {
+    const bits = [];
+    if (best.kills) bits.push(`${best.kills} takedown${best.kills === 1 ? '' : 's'}`);
+    if (best.hearthsOut) bits.push(`${best.hearthsOut} Hearth${best.hearthsOut === 1 ? '' : 's'} put out`);
+    if (best.wrecked) bits.push(`${best.wrecked} building${best.wrecked === 1 ? '' : 's'} wrecked`);
+    mvp.innerHTML = `<canvas width="24" height="24"></canvas><div><b>BEST PLAYER</b><strong style="color:${TEAMS[best.team].light}">${esc(best.name)}${best === me ? ' (you!)' : ''}</strong><small>${bits.join(' · ')}</small></div>`;
+    portrait(mvp.querySelector('canvas'), best.look);
+  }
+
+  // your match in numbers
+  const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
+  $('rStats').innerHTML = st(me.kills, 'takedowns') + st(me.deaths, 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, 'chests') + st(me.coinsEarned, 'coins');
+
+  // what you earned: the lines one by one, then the bar fills (and levels up)
+  const box = document.querySelector('.res-xp');
+  box.hidden = !prog;
   $('results').hidden = false;
+  cancelAnimationFrame(anim);
+  if (!prog) return;
+  const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>+${l.xp}</b></li>`);
+  const tEnd = 0.25 + prog.lines.length * step;
+  lines.push(`<li class="total" style="--d:${tEnd.toFixed(2)}s"><span>XP earned</span><b>+${prog.total}</b></li>`);
+  $('rLines').innerHTML = lines.join('');
+  const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, (prog.after.level - prog.before.level) * 0.5);
+  $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
+  const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
+  const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };
+  fill.style.transition = 'none';
+  let shown = show(prog.xp0);
+  label.textContent = 'Level'; label.className = ''; badge.classList.remove('up');
+  const t0 = performance.now();
+  const tick = now => {
+    const t = (now - t0) / 1000 - fillAt;
+    if (t >= 0) {
+      const k = Math.min(1, t / dur), e = 1 - (1 - k) ** 3, lv = show(Math.round(prog.xp0 + prog.total * e));
+      if (lv > shown) {
+        shown = lv; label.textContent = 'Level up!'; label.className = 'up';
+        badge.classList.remove('up'); void badge.offsetWidth; badge.classList.add('up'); play('levelup');
+      }
+      if (k >= 1) return;
+    }
+    anim = requestAnimationFrame(tick);
+  };
+  anim = requestAnimationFrame(tick);
 }

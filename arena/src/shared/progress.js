@@ -1,0 +1,56 @@
+// PROGRESS: what a match is worth in XP, the levels XP adds up to, and today's three challenges.
+// Plain rules with no screen and no storage, so the online server can use the same ones later (see PLAN.md).
+
+// XP from one level to the next: 300 for level 1 to 2, then 60 more each level.
+export const LEVEL_XP = lv => 300 + 60 * (lv - 1);
+export function levelOf(xp) {
+  let lv = 1;
+  while (xp >= LEVEL_XP(lv)) { xp -= LEVEL_XP(lv); lv++; }
+  return { level: lv, into: xp, need: LEVEL_XP(lv) };
+}
+
+// Where your team finished: 1 for first. Teams level on points share a place.
+export function placeOf(m, team) {
+  const mine = m.teams[team].score;
+  return 1 + m.teams.filter(t => t.score > mine).length;
+}
+
+// One match's XP, line by line: [{ label, xp }]. Only lines worth something are listed.
+export function matchXP(m, me) {
+  const lines = [], add = (label, xp) => { if (xp > 0) lines.push({ label, xp: Math.round(xp) }); };
+  const place = placeOf(m, me.team), won = m.winner === me.team;
+  add('Played the match', 100);
+  if (won) add('Won the match', 150);
+  else if (place === 2) add('Second place', 60);
+  add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
+  add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
+  add(`${me.wrecked} building${me.wrecked === 1 ? '' : 's'} wrecked`, me.wrecked * 20);
+  add(`${me.built} piece${me.built === 1 ? '' : 's'} built`, Math.min(60, me.built * 2));
+  add(`${me.chests} chest${me.chests === 1 ? '' : 's'} opened`, Math.min(30, me.chests * 3));
+  add(`${Math.round(me.dmgDealt)} damage`, Math.min(60, Math.floor(me.dmgDealt / 50)));
+  return { lines, total: lines.reduce((a, l) => a + l.xp, 0), place, won };
+}
+
+// Daily challenges: three a day, the same for everyone that day, each worth 200 XP. Progress adds up over the day's
+// matches. stat(me, m, won) is how much one match counts toward it.
+export const CHALLENGE_XP = 200;
+export const CHALLENGES = [
+  { id: 'kills', text: 'Take down 12 enemies', n: 12, stat: me => me.kills },
+  { id: 'build', text: 'Build 30 pieces', n: 30, stat: me => me.built },
+  { id: 'chests', text: 'Open 15 chests', n: 15, stat: me => me.chests },
+  { id: 'hearth', text: 'Help put out an enemy Hearth', n: 1, stat: (me, m) => m.teams[me.team].hearths },
+  { id: 'wreck', text: 'Wreck 3 enemy buildings', n: 3, stat: me => me.wrecked },
+  { id: 'win', text: 'Win 2 matches', n: 2, stat: (me, m, won) => (won ? 1 : 0) },
+  { id: 'damage', text: 'Deal 3000 damage', n: 3000, stat: me => Math.round(me.dmgDealt) },
+  { id: 'ships', text: 'Open 2 supply crates', n: 2, stat: me => me.ships },
+  { id: 'play', text: 'Play 3 matches', n: 3, stat: () => 1 },
+];
+// The day's three, picked from the date (YYYY-MM-DD) so everyone gets the same ones.
+export function challengesFor(day) {
+  let h = 2166136261;
+  for (const c of day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const pool = CHALLENGES.slice(), out = [];
+  while (out.length < 3) { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
+  return out;
+}
+export const FIRST_WIN_XP = 150;

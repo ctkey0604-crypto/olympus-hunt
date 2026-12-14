@@ -58,7 +58,7 @@ function makeFighter(m, o) {
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
-    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0,
+    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
 }
@@ -67,6 +67,8 @@ function botLook(m, T) {
   const c = {};
   for (const k of Object.keys(CUSTOM)) c[k] = Math.floor(rnd(m) * CUSTOM[k].options.length);
   if (c.style === 5 && rnd(m) < 0.6) c.style = 0;     // fewer bald heads
+  c.hat = rnd(m) < 0.55 ? 0 : Math.min(c.hat, 4);      // bots wear the plainer hats (the horned helm and crown are earned)
+  if (c.outfit >= 10) c.outfit -= 10;
   return lookFrom(c, T);
 }
 // The weapon your team's armory gives you (the kind you picked, at the armory's level), or null with no armory.
