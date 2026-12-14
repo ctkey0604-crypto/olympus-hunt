@@ -4,6 +4,7 @@
 
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } from '../shared/data.js';
 import { myLevel } from './menus.js';
+import { guideOn, resetGuide } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
@@ -24,6 +25,7 @@ export function initLobby(settings, save) {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
     else if (b.dataset.act === 'music') setMusic(!isMusicOn());
+    else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
     drawSettings();
@@ -178,9 +180,10 @@ function drawSettings() {
   $('settingsPanel').innerHTML = `
     <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
     <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
+    <div class="lk"><span>First-match guide</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
-    <p class="hint">Hearthenfell v0.2, an Inspirapixel game. Everything here is saved on this device.</p>`;
+    <p class="hint">Everything here is saved on this device.</p>`;
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 export const playerName = () => (L.settings.name || '').trim() || 'You';

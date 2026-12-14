@@ -11,6 +11,9 @@
     <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
     <div id="feed" aria-live="polite"></div>
   </div>
+  <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
+  <div id="guide" hidden></div>
+  <div id="callout" hidden></div>
   <div id="toasts"></div>
   <div id="banner" hidden><div id="bannerMain"></div><div id="bannerSub"></div></div>
   <div id="count" hidden></div>
@@ -135,15 +138,19 @@
 </div>
 
 <div id="pause" hidden>
-  <div class="card">
+  <div class="card pause-card">
     <h2>Paused</h2>
-    <div class="col">
-      <button type="button" id="pResume" class="big">Resume</button>
-      <button type="button" id="pSound"></button>
-      <button type="button" id="pRestart">Restart match</button>
-      <button type="button" id="pMenu">Quit to menu</button>
+    <div class="pause-grid">
+      <div class="col">
+        <button type="button" id="pResume" class="big">Resume</button>
+        <div class="pair"><button type="button" id="pSound"></button><button type="button" id="pMusic"></button></div>
+        <button type="button" id="pControls">Controls</button>
+        <button type="button" id="pRestart">Restart match</button>
+        <button type="button" id="pMenu">Leave match</button>
+        <p class="hint">Leaving or restarting before the end earns no XP.</p>
+      </div>
+      <div id="pHowto" hidden></div>
     </div>
-    <div id="pHowto"></div>
   </div>
 </div>
 

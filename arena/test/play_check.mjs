@@ -63,6 +63,15 @@ await session('laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFac
   const after = await page.evaluate(() => ({ alive: window.ARENA.me.alive, t: window.ARENA.m.time, card: !document.getElementById('respawn').hidden }));
   await shot('6-fallen');
   if (after.alive !== false || !after.card || after.t - t0 < 1) { problems++; console.log('laptop: after falling, the match stopped or you did not fall', JSON.stringify(after)); }
+  // run the match fast for a while, so takedowns, callouts, the scoreboard and the guide all get exercised
+  await page.evaluate(() => { const G = window.ARENA; G.speed = 6; G.me.ctrl = 'bot'; G.m.liveT -= 150; });   // (past the safe time)
+  await page.keyboard.down('Tab');
+  await sleep(14000);
+  await page.keyboard.up('Tab');
+  const falls = await page.evaluate(() => window.ARENA.m.fighters.reduce((a, f) => a + f.deaths, 0));
+  console.log('laptop: falls so far', falls);
+  if (falls < 3) console.log('laptop: (few takedowns happened, so callouts were barely tested)');
+  await shot('7-fast');
 });
 
 // Phone held sideways, with touch.

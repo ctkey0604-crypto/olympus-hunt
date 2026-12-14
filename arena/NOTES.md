@@ -23,7 +23,22 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Finishing pass (latest, 14 Dec):**
+- **Finishing pass 2 (latest, 14 Dec):**
+  - **Scoreboard:** hold Tab (or tap the scores at the top on a phone): every team's players with takedowns and falls,
+    who's down, and whose Hearth is out and when it relights.
+  - **Pause menu:** Resume, Sound, Music, Controls (opens the list beside it), Restart, Leave match, and a note that
+    leaving early earns no XP. The controls list is up to date (pieces 1-8, armory, U to upgrade, Tab) and shows touch
+    controls on phones.
+  - **First-match guide:** for a new player, one step at a time under your wood and stone (above the buttons on a
+    phone): punch trees for wood, wall in your Hearth, build an Armory, take a weapon, take down an enemy. Each ticks
+    off with a sound; once all are done it's gone for good. Settings can show it again. `client/guide.js`.
+  - **Callouts:** big short words for your moments: Double / Triple takedown, Unstoppable, On a roll (3 without
+    falling), Rampage (5), Legendary (8+), Shutdown (ending someone's run of 3+), Revenge, First takedown of the match.
+    `callouts()` in `client/main.js`.
+  - The start message is shorter and says "tap Build" on phones. The Settings line "an Inspirapixel game" is gone.
+  - The browser check now also runs the match fast past the safe time with the scoreboard open (dozens of falls),
+    so a mistake in what happens on a takedown shows up as an error.
+- **Finishing pass (14 Dec):**
   - **Fixed:** the match froze when you fell (the death card read a name before it was set). The browser check now
     falls on purpose and makes sure the match keeps going.
   - **Something to work toward:** XP after every match (played 100, win 150 or second place 60, 10 a takedown, 75 a

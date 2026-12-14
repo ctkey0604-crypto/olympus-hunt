@@ -14,9 +14,10 @@ import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, s
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
-import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } from './menus.js';
+import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker } from './lobby.js';
-import { play, unlockAudio, setMuted, isMuted, setSong } from './audio.js';
+import { updateGuide } from './guide.js';
+import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
 
@@ -52,7 +53,7 @@ function startMatch() {
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
   G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
-  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null;
+  G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
@@ -63,6 +64,37 @@ function startMatch() {
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
+}
+// Big short words for your own moments: two or three takedowns in a row, a streak, ending someone else's streak,
+// getting back at whoever got you, and the first takedown of the match. One at a time, the biggest wins.
+function callouts(g, k) {
+  const isMe = id => G.me && id === G.me.id;
+  const C = G.calls || (G.calls = { streak: {}, multi: 0, lastT: -9, first: false, nemesis: 0 });
+  const was = C.streak[g.id] || 0;
+  C.streak[g.id] = 0;
+  if (k) C.streak[k.id] = (C.streak[k.id] || 0) + 1;
+  const first = !C.first && !!k; if (k) C.first = true;
+  if (isMe(g.id)) { C.multi = 0; C.nemesis = k ? k.id : 0; return; }
+  if (!k || !isMe(k.id)) return;
+  C.multi = G.time - C.lastT < 4.5 ? C.multi + 1 : 1; C.lastT = G.time;
+  const run = C.streak[k.id];
+  let word = '', sub = '';
+  if (C.multi >= 4) word = 'Unstoppable';
+  else if (C.multi === 3) word = 'Triple takedown';
+  else if (C.multi === 2) word = 'Double takedown';
+  else if (was >= 3) { word = 'Shutdown'; sub = `You ended ${g.name}'s run of ${was}`; }
+  else if (C.nemesis && g.id === C.nemesis) { word = 'Revenge'; sub = `${g.name} got you last time`; }
+  else if (run === 3) { word = 'On a roll'; sub = '3 without falling'; }
+  else if (run === 5) { word = 'Rampage'; sub = '5 without falling'; }
+  else if (run === 8 || (run > 8 && run % 4 === 0)) { word = 'Legendary'; sub = `${run} without falling`; }
+  else if (first) { word = 'First takedown'; sub = 'of the match'; }
+  if (g.id === C.nemesis) C.nemesis = 0;
+  if (!word) return;
+  const el = $('callout');
+  el.innerHTML = `<b>${esc(word)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}`;
+  el.hidden = false; el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop');
+  clearTimeout(G.calloutT); G.calloutT = setTimeout(() => { el.hidden = true; }, 1700);
+  play('streak', 0.8);
 }
 function finish(won) {
   if (G.recorded) return;
@@ -127,6 +159,11 @@ function frame(ts) {
       }
       else updatePieceMenu(m, G.me, null);
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
+      updateGuide(m, G.me, Input.mode === 'touch', G.time);
+      // the scoreboard: while Tab is held, or tapped open on a phone (tap the scores at the top)
+      const showBoard = (G.boardKey || G.boardTap) && m.phase !== 'countdown' && $('results').hidden && !G.paused;
+      $('board').hidden = !showBoard;
+      if (showBoard && G.time - (G.boardT || 0) > 0.4) { G.boardT = G.time; $('boardTeams').style.setProperty('--n', m.teams.length); $('boardTeams').innerHTML = teamTables(m, G.me, true); }
       const c = $('count');
       if (m.phase === 'countdown') {
         // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
@@ -144,7 +181,7 @@ function frame(ts) {
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
       } else { c.hidden = true; c.dataset.match = ''; }
-      $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over');
+      $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard);
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
     }
   }
@@ -253,7 +290,7 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Punch trees for wood, then ${Input.mode === 'touch' ? 'tap Build' : 'press B'} and wall in your Hearth`, 'gold', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -288,6 +325,7 @@ function onEvent(e) {
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
       else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
       if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
+      callouts(g, k);
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
         play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
         G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
@@ -446,8 +484,12 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
+  pauseLabels();
+  if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
+}
+function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
-  if (on) $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
+  $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
 }
 function checkRotate() {
   $('rotate').hidden = !(G.state === 'play' && Input.mode === 'touch' && innerHeight > innerWidth && !G.rotateOk);
@@ -481,12 +523,19 @@ function boot() {
     }
     return false;
   };
+  addEventListener('keydown', e => { if (e.code === 'Tab' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
+  addEventListener('keyup', e => { if (e.code === 'Tab') G.boardKey = false; });
+  addEventListener('blur', () => { G.boardKey = false; });
+  $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
+  $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
-  $('pSound').addEventListener('click', () => { setMuted(!isMuted()); $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on'; });
+  $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
+  $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
+  $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
   $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
   $('rAgain').addEventListener('click', startMatch);

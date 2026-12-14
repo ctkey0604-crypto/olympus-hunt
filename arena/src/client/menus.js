@@ -14,7 +14,8 @@ const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.g
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
 export const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '' });
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
+export const saveRecords = () => save(REC, Records);
 export const saveSettings = () => save(KEY, Settings);
 
 // ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
@@ -129,25 +130,27 @@ export function showRecords() {
 export function howtoHTML(touch) {
   const rows = touch ? [
     ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
-    ['Attack', 'Hold the red button to attack the nearest enemy. Drag it to aim yourself. A bow draws while held and shoots when you let go'],
-    ['Roll', 'Roll button. Nothing can hurt you for the first part of a roll. Costs stamina'],
-    ['Build', 'Build button, then pick a piece. The preview in front of you turns green where it fits; the red button places it. Hold it and walk to build a line'],
-    ['Open / take', 'The blue button that appears near chests and weapons. Hold it on a shipment crate'],
-    ['Heal · Swap · Fire', 'Their buttons. Fire throws a firebomb, which burns walls down'],
+    ['Attack', 'Hold the red button to attack the nearest enemy; drag it to aim. A bow draws while held and shoots when you let go'],
+    ['Roll', 'Roll button. A roll dodges anything for a moment. Costs stamina'],
+    ['Build', 'Build, then pick a piece: the preview turns green where it fits, Place puts it down (hold and walk for a line). Tap one of your pieces to upgrade or remove it'],
+    ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
+    ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
     ['Shipment', 'Ship button, when you have the coins'],
+    ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Nothing can hurt you for the first part of a roll. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>4</kbd> for a piece. Click to place, hold and drag for a line. Right click or <kbd>B</kbd> to stop'],
-    ['Open / take', '<kbd>E</kbd>. Hold it on a shipment crate'],
-    ['Heal · Swap', '<kbd>H</kbd> · <kbd>Q</kbd> or the mouse wheel'],
-    ['Firebomb', '<kbd>G</kbd> throws one. It burns walls down'],
+    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Click to place, drag for a line. Click one of your pieces to upgrade or remove it. Right click or <kbd>B</kbd> to stop'],
+    ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
+    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
+    ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
+    ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build walls any shape you like. Build an armory for weapons (pick yours when you fall, or take one there); tap one of your pieces in build mode to upgrade or remove it. Weapons break when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+    `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back beside it; if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;
 }
 
 // ---- the end of a match: who won and how, every team's players, the match's best player, and what you earned ----
@@ -159,6 +162,18 @@ function portrait(cv, look) {
   const fr = bodyFrames(look).front.idle, x = cv.getContext('2d'), W = cv.width, H = cv.height, img = fr.n;
   x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
   x.drawImage(img, Math.round(W / 2 - fr.ox - 1), H - 2 - img.height);
+}
+// Every team, best first, each with its players (best first): takedowns and falls. live: during the match (the
+// scoreboard), which also says whose Hearth is out.
+export function teamTables(m, me, live = false) {
+  const order = m.teams.slice().sort((a, b) => b.score - a.score);
+  return order.map(t => {
+    const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
+    const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
+    const out = live && !t.hearth ? `<p class="hout">Hearth out${t.hearthBackT ? ', back in ' + fmtTime(t.hearthBackT - m.time) : ''}</p>` : '';
+    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header>${out}<ol>`
+      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}${live && !f.alive ? ' down' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
+  }).join('');
 }
 let anim = 0;
 export function showResults(m, me, prog) {
@@ -172,14 +187,8 @@ export function showResults(m, me, prog) {
   $('rSub').textContent = `${how} · ${fmtTime(m.time - m.liveT)}`;
 
   // every team, best first, with its players
-  const order = m.teams.slice().sort((a, b) => b.score - a.score);
-  $('rTeams').style.setProperty('--n', order.length);
-  $('rTeams').innerHTML = order.map(t => {
-    const T = TEAMS[t.id], place = 1 + order.filter(o => o.score > t.score).length;
-    const ppl = m.fighters.filter(f => f.team === t.id).sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills);
-    return `<div class="rteam${t.id === me.team ? ' you' : ''}" style="--c:${T.color};--c-light:${T.light}"><header><span>${esc(t.name)} <em>${ord(place)}</em></span><b>${t.score}</b></header><ol>`
-      + ppl.map(f => `<li class="${f === me ? 'me' : ''}${f.party && f !== me ? ' party' : ''}"><span>${esc(f.name)}</span><small title="takedowns · falls">${f.kills} · ${f.deaths}</small></li>`).join('') + '</ol></div>';
-  }).join('');
+  $('rTeams').style.setProperty('--n', m.teams.length);
+  $('rTeams').innerHTML = teamTables(m, me);
 
   // the match's best player
   const best = m.fighters.slice().sort((a, b) => contrib(m, b) - contrib(m, a) || b.kills - a.kills)[0];
