@@ -344,3 +344,39 @@ body.building #armoryPick{display:none}
 #playBtn{font-size:36px;padding:12px 30px;animation:playGlow 2.4s ease-in-out infinite}
 @media (max-height:500px){.lobby-info{display:none}.lobby-play{min-width:0;padding:6px 8px;gap:4px}#playBtn{font-size:28px;padding:8px 20px}.logo .sub{display:none}#emblem{width:40px}.squad{display:none}}
 @media (max-height:500px){.lobby-nav button{padding:6px 8px;font-size:12px}.lobby-top h1{font-size:34px}.pslot.me canvas{width:124px}.pslot.me b{font-size:15px}.lobby-top{flex-wrap:nowrap}}
+/* ---- the lobby, more finished: a quiet backdrop, a stage, silhouettes, a bigger logo, icons ---- */
+#game{transition:filter .4s,transform .4s}
+#game.lobbybg{filter:blur(2.5px) brightness(.6) saturate(.85);transform:scale(1.03)}
+.lobby-brand{gap:6px}
+.lobby-brand #brand{opacity:.7;margin-left:4px}
+.logo h1{font-size:clamp(44px,calc(var(--u)*10),84px);text-shadow:0 4px 0 #000,0 0 18px #0008}
+.lobby-top{flex-wrap:nowrap;align-items:flex-start}
+.lobby-nav{flex-wrap:nowrap}
+.lobby-foot{position:relative;z-index:2}
+.lobby-stage{z-index:1;overflow:visible}
+.logo .sub{color:var(--bone-dim);font-size:14px}
+#emblem{width:clamp(48px,calc(var(--u)*9),84px)}
+.lobby-stage{position:relative}
+#stage{position:absolute;left:50%;bottom:26px;width:calc(100% + 80px);max-width:92vw;height:auto;transform:translate(-50%,42%);image-rendering:pixelated;pointer-events:none;z-index:-1}
+.party{position:relative;z-index:1}
+.pslot.invite{background:none;border:0;width:auto;height:auto;margin-bottom:0;place-content:end;gap:2px}
+.pslot.invite canvas{width:clamp(96px,calc(var(--u)*18),170px);height:auto;aspect-ratio:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}
+.pslot.invite:hover canvas{opacity:1;transform:translateY(-3px)}
+.pslot.invite span{font-size:13px;color:var(--bone-dim);background:#130d0bcc;padding:3px 10px;border-radius:10px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
+.pslot.invite span i{font-style:normal;color:var(--gold,#ebc152);font-weight:700}
+.party.many .pslot.invite canvas{width:clamp(84px,calc(var(--u)*15),150px)}
+.squad{position:relative;z-index:1;color:var(--bone-dim);font-size:13px}
+.lobby-nav button{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:9px 13px;background:#130d0be6;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line),inset 0 -3px 0 #0006}
+.lobby-nav button img{height:14px;width:auto;image-rendering:pixelated}
+.lobby-nav button:hover{color:var(--bone);background:#2a1e19}
+.card{box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 6px 18px #0007}
+@media (max-height:500px){.logo h1{font-size:38px}#emblem{width:40px}.lobby-brand #brand{display:none}.lobby-nav button img{display:none}.pslot.invite canvas{width:110px}.party.many .pslot.invite canvas{width:64px}.party.many .pslot.invite span{font-size:10px;padding:2px 5px}#stage{bottom:calc(12% + 6px)}}
+.logo>div{display:grid;gap:4px}
+.logo h1{line-height:.8;margin:0}
+.logo .sub{margin:0}
+#stage{width:calc(100% + 24px);transform:translate(-50%,40%);bottom:30px}
+.party.many .pslot.invite canvas{width:clamp(72px,calc(var(--u)*12),124px)}
+.party.many{gap:clamp(4px,1.2vw,16px)}
+.pslot.invite span{font-size:12px;padding:2px 8px}
+.lobby-brand #brand{margin:4px 0 0 2px;opacity:.65;height:clamp(10px,calc(var(--u)*2),16px)}
+.lobby-nav button{white-space:nowrap}

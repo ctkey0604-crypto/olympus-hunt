@@ -23,6 +23,11 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
+- **Lobby, more finished (latest):** the match behind the menu is blurred and darkened, and its name tags and
+  edge arrows are hidden, so the menu reads first. A bigger logo with "colors v colors" and the Inspirapixel name
+  right under it; small pixel icons on the menu buttons (shirt, friends, flask, book, gear). Your party stands on a
+  stone dais with a rim in your outfit colour; every empty seat shows a dark silhouette with a "+ Invite" tag (one
+  for Duos, three for Squads, five for Sixes). The corner shows only "v0.2".
 - **Finished lobby (latest):** a logo (the Hearth with red, blue and yellow flames) and "colors v colors"; menu along the
   top (Customize, Friends, Playtest, How to play, Settings: sound, start your look over, Playtest back to normal);
   "Your squad" over the party; your record in a card, a rotating tip and the version bottom left; the team size

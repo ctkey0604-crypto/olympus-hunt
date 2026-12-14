@@ -5,7 +5,7 @@
 import { CUSTOM, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
-import { ellipse, INK } from './art.js';
+import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted } from './audio.js';
 
 const $ = id => document.getElementById(id);
@@ -18,7 +18,7 @@ export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
-  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
@@ -60,11 +60,53 @@ function drawModes() {
 function drawParty() {
   const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
   for (const el of [...P.querySelectorAll('.invite')]) el.remove();
-  const slot = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends'; b.innerHTML = '<i>+</i><span>Invite</span>'; return b; };
+  const slot = () => {                               // an empty spot: a dark silhouette waiting for a friend
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends';
+    b.innerHTML = '<canvas width="96" height="96"></canvas><span><i>+</i> Invite</span>';
+    drawGhost(b.querySelector('canvas'));
+    return b;
+  };
   for (let i = 0; i < left; i++) P.insertBefore(slot(), me);
   for (let i = 0; i < right; i++) P.appendChild(slot());
   P.classList.toggle('many', others > 3);
   $('squadName').textContent = { 2: 'Your duo', 4: 'Your squad', 6: 'Your six' }[teamSize()] || 'Your team';
+}
+// A fighter's shape in shadow, for an empty party spot.
+function drawGhost(cv) {
+  const fr = bodyFrames(lookFrom(DEFAULT_LOOK)).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
+  x.imageSmoothingEnabled = false;
+  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
+  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
+  x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#1b1410'; x.fillRect(0, 0, 96, 96); x.globalCompositeOperation = 'source-over';
+}
+// The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour.
+let stageKey = '';
+function drawStage(col) {
+  const c = $('stage'); if (!c || stageKey === col) return;
+  stageKey = col;
+  const x = c.getContext('2d'), W = c.width, H = c.height;
+  x.clearRect(0, 0, W, H);
+  x.globalAlpha = 0.35; ellipse(x, W / 2, H / 2 + 6, 96, 14, '#000'); x.globalAlpha = 1;
+  ellipse(x, W / 2, H / 2 + 3, 94, 14, INK); ellipse(x, W / 2, H / 2 + 3, 93, 13, '#4f4a44');   // the side
+  ellipse(x, W / 2, H / 2, 94, 13, INK); ellipse(x, W / 2, H / 2, 93, 12, '#8d8780'); ellipse(x, W / 2, H / 2 - 1, 86, 10, '#a39d91');
+  let s = 7;
+  for (let i = 0; i < 70; i++) { s = (s * 9301 + 49297) % 233280; const a = (s / 233280) * Math.PI * 2, r = ((s * 7) % 100) / 100; x.fillStyle = i % 3 ? '#8d8780' : '#b8b2a6'; x.fillRect(Math.round(W / 2 + Math.cos(a) * 84 * r), Math.round(H / 2 - 1 + Math.sin(a) * 9 * r), 2, 1); }
+  for (let i = 0; i < 40; i++) { const a = (i / 40) * Math.PI * 2; x.fillStyle = col; x.globalAlpha = 0.55 + 0.45 * ((i % 2) ? 1 : 0); x.fillRect(Math.round(W / 2 + Math.cos(a) * 92), Math.round(H / 2 + Math.sin(a) * 12.5), 2, 1); }
+  x.globalAlpha = 1;
+}
+// Little pixel pictures for the menu buttons.
+const UI_ICONS = {
+  shirt:   ['.ww...ww.', 'wwww.wwww', 'wwwwwwwww', '.wwwwwww.', '..wwwww..', '..wwwww..', '..wwwww..'],
+  friends: ['..ww...ww.', '.wwww.wwww', '.wwww.wwww', '..ww...ww.', '.wwww.wwww', 'wwwwwwwwww', 'wwwwwwwwww'],
+  flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],
+  book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
+  gear:    ['...ww...', '.w.ww.w.', '..wwww..', 'wwwWWwww', 'wwwWWwww', '..wwww..', '.w.ww.w.', '...ww...'],
+};
+function drawUiIcons() {
+  for (const img of document.querySelectorAll('img[data-ui]')) {
+    const rows = UI_ICONS[img.dataset.ui]; if (!rows) continue;
+    img.src = makeSprite(rows, Object.assign({}, PAL, { w: '#e8dcc4', W: '#8f8470', y: '#ebc152' })).toDataURL();
+  }
 }
 // The Hearth, as the game's emblem: a stone ring with flames in the three team colours.
 function drawEmblem() {
@@ -136,12 +178,13 @@ export function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
+  drawStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
   // the stage: a soft glow in your outfit colour
-  x.globalAlpha = 0.35; ellipse(x, W / 2, H - 14, 22, 6, look.outfit[0]); x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
+  x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
   const k = 3, img = fr.n, gw = img.width, gh = img.height;
   const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
   x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);

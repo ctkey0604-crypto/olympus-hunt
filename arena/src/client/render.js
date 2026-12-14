@@ -359,7 +359,7 @@ export function drawWorld(V, m, cam, fx, o) {
     }
     ctx.globalAlpha = 1;
   }
-  for (const tg of tags) tg();
+  if (!o.lobby) for (const tg of tags) tg();          // (behind the lobby: no names or bars, just the world)
 
   // ---- arrows and thrown jars ----
   for (const p of m.projectiles) {
@@ -410,7 +410,7 @@ export function drawWorld(V, m, cam, fx, o) {
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  edgeMarkers(ctx, V, m, camX, camY, me, t);
+  if (!o.lobby) edgeMarkers(ctx, V, m, camX, camY, me, t);
   if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
   if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
   if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
