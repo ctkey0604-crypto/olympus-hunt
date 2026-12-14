@@ -184,7 +184,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tShip small{color:var(--gold);font-size:11px}
 #tShip.off{opacity:.4}
 body.building #tBuild{background:#9bbb55cc}
-body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse{display:none}
+body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
 body.touch .slot{width:48px;height:42px}
@@ -275,6 +275,20 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
 #weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
 #weaponPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
+#pieceMenu{position:absolute;transform:translate(-50%,-100%);display:grid;gap:4px;justify-items:center;min-width:150px;max-width:230px;padding:7px 8px;background:rgba(16,11,8,.9);border-radius:6px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);pointer-events:auto;text-align:center;z-index:5}
+#pieceMenu b{font-size:13px;color:var(--bone)}
+#pieceMenu span{font-size:11px;color:var(--bone-dim);line-height:1.25}
+#pmActs{display:flex;gap:4px;flex-wrap:wrap;justify-content:center}
+#pmActs button{display:grid;gap:1px;padding:5px 8px;background:#2a1e19;border:0;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold);color:var(--bone);font-size:12px}
+#pmActs button small{font-size:10px;color:var(--gold,#ebc152)}
+#pmActs button.rm{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #8a3a2a}
+#pmActs button.rm small{color:#ff9a84}
+#pmActs button.no{opacity:.5}
+#pmActs button.no small{color:#ff8a6c}
+#tUp{right:max(58px,calc(env(safe-area-inset-right) + 44px));bottom:max(214px,calc(env(safe-area-inset-bottom) + 206px));width:64px;height:40px;background:#ebc152aa!important;font-size:13px}
+@keyframes buildHint{0%,100%{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}50%{box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa}}
+#itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
+#pieceMenu.below{transform:translate(-50%,0)}
 
 </style>
 </head>
@@ -318,6 +332,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
     <div id="buildPieces"></div>
     <div id="buildInfo"><span id="buildWhy"></span><button type="button" id="buildDone">Done</button></div>
   </div>
+  <div id="pieceMenu" hidden><b id="pmTitle"></b><span id="pmInfo"></span><div id="pmActs"></div></div>
   <div id="respawn" hidden>
     <div id="respawnText"></div>
     <div id="weaponPick"></div>
@@ -332,6 +347,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
   <button type="button" id="tAtk" aria-label="Attack. Hold to auto-aim, drag to aim"><span id="tAtkKnob"></span><em id="tAtkLabel"></em></button>
   <button type="button" id="tRoll" class="tb">Roll</button>
   <button type="button" id="tUse" class="tb" hidden>Open</button>
+  <button type="button" id="tUp" class="tb" hidden>Upgrade</button>
   <button type="button" id="tSwap" class="tb">Swap</button>
   <button type="button" id="tHeal" class="tb">Heal</button>
   <button type="button" id="tFire" class="tb" hidden>Fire</button>
@@ -679,7 +695,7 @@ const PIECES = {
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true,
              blurb: 'Your team can come back here. Build it anywhere' },
 };
-const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'remove'];
+const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost'];   // (tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
@@ -707,12 +723,12 @@ const TEAMS = [
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
 const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
-// Weapons come from your armory, not chests. The only Legendary weapons: the golden chests in the middle (sometimes)
-// and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
+// Weapons come mostly from your armory; a chest holds one only now and then (Common or Fine, rarely Rare). The only
+// Legendary weapons: the golden chests in the middle (sometimes) and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
 const LOOT = {
 // Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
   // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
-  chest:  { rarity: [100, 0, 0, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 40, fire: 25, plate: 10, herb: 25 }] },
+  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7 }] },   // a weapon now and then (about 1 in 15)
   big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 60, herb: 40 }] },
   ship:   { rarity: [0, 0, 0, 100] },
 };
@@ -1248,7 +1264,7 @@ function damagePiece(m, b, amount, src, cause) {
 // kind 'remove': can they take down their own piece here?
 function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
-  if (!BUILD_MENU.includes(kind)) return { ok: false, why: 'Pick a piece to build' };
+  if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
@@ -1268,7 +1284,7 @@ function buildCheck(m, f, kind, tx, ty) {
       if (lv >= L.length) return { ok: false, why: 'Your armory is as good as it gets', piece: a };
       if (Math.hypot(at.x - f.x, at.y - f.y) > m.cfg.fighter.buildReach + 10) return { ok: false, why: 'Too far away', piece: a };
       const cost = L[lv].cost;
-      for (const [res, n2] of Object.entries(cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Upgrade: needs ${n2} ${res}`, short: res, piece: a };
+      for (const [res, n2] of Object.entries(cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Upgrade needs ${n2} ${res} (you have ${Math.floor(f[res] || 0)})`, short: res, piece: a };
       return { ok: true, why: '', upgrade: true, piece: a, cost, level: lv + 1 };
     }
   }
@@ -1305,7 +1321,7 @@ function buildCheck(m, f, kind, tx, ty) {
       if (!found) return { ok: false, why: P.near === 'tree' ? 'Build it next to trees' : 'Build it next to rocks' };
     }
   }
-  for (const [res, n2] of Object.entries(P.cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Needs ${n2} ${res}`, short: res };
+  for (const [res, n2] of Object.entries(P.cost)) if ((f[res] || 0) < n2) return { ok: false, why: `Needs ${n2} ${res} (you have ${Math.floor(f[res] || 0)})`, short: res };
   return { ok: true, why: '', upgrade };
 }
 
@@ -1919,8 +1935,12 @@ function stepMatch(m, inputs) {
     interact(m, f, I, dt);
     if (I.call && !f.prev.call) callShipment(m, f);
     if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
+    if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
+      const t = useTarget(m, f);
+      if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
+    }
     actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire };
+    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade };
   }
   moveFighters(m, dt);
   updateProjectiles(m, dt);
@@ -2169,7 +2189,7 @@ function updateBuildings(m, dt) {
     if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
       const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res];
       for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
-      emit(m, 'income', { team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+      emit(m, 'income', { id: b.id, team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
     if (b.kind === 'tower') {
       b.cd = (b.cd || 0) - dt;
@@ -2558,6 +2578,7 @@ function raid(m, f, b) {
   const lead = f.items.fire ? leader(m, f) : m.teams[b.raidTeam ?? leader(m, f).id], TS = TSZ(m);
   let target = null, bd = Infinity;
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
+    if (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1]) return null;   // a bow alone can't hack walls: fight instead
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];
@@ -2959,7 +2980,12 @@ function doJob(m, f, b, I, arrived) {
   if (j.kind === 'raid') {
     if (!pieceAt(m, j.tx, j.ty)) { b.goal = null; b.thinkT = 0; const p = m._plans && m._plans[f.team]; if (p) p.pathT = 0; return null; }
     if (j.melee) {                                     // hack at it, swapping a bow for something with an edge
-      if (WEAPONS[weaponOf(f).w].kind === 'bow' && b.swapT <= 0 && !f.act) { I.swap = !f.prev.swap; b.swapT = 0.5; }
+      if (WEAPONS[weaponOf(f).w].kind === 'bow') {
+        if (!f.weapons[f.slot ^ 1]) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // only a bow: no use against walls
+        if (f.act) { I.atk = false; return { x: cx, y: cy }; }                                     // let the draw go first
+        if (b.swapT <= 0) { I.swap = !f.prev.swap; b.swapT = 0.5; }
+        return { x: cx, y: cy };
+      }
       if (d < 30) { I.mx = I.my = 0; if (Math.abs(angDiff(b.aimA, angTo(f.x, f.y - 4, cx, cy))) < 0.5) I.atk = true; }
       return { x: cx, y: cy + 4 };
     }
@@ -4002,6 +4028,7 @@ function drawCrumble(ctx, map, cr) {
 
 function drawWorld(V, m, cam, fx, o) {
   const ctx = V.ctx, W = V.w, H = V.h, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile;
+  o.fx = fx;
   const camX = Math.round(cam.x), camY = Math.round(cam.y);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
@@ -4224,8 +4251,17 @@ function drawPiece(ctx, m, b, t, o, tags) {
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS;
-    ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    if (pa !== undefined) {                            // a payout: a little squash and stretch
+      const k = Math.sin((pa / 0.4) * Math.PI);
+      ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
+    } else ctx.drawImage(s.c, x0 - s.ax + shake, bot - s.ay);
+    if (b.kind === 'armory') for (let k = 0; k < 3; k++) {   // smoke from the forge
+      const ph = (t * 0.45 + k / 3 + (b.id % 7) * 0.13) % 1;
+      ctx.globalAlpha = (1 - ph) * 0.45; ctx.fillStyle = '#c8c0b8';
+      const r = 1 + Math.round(ph * 2); ctx.fillRect(Math.round(x0 + 24 + Math.sin(ph * 6 + k) * 2) - r, Math.round(bot - 40 - ph * 18) - r, r * 2, r * 2);
+      ctx.globalAlpha = 1;
+    }
     if (b.kind === 'mill') {                           // the saw wheel turns
       const wx = x0 - s.ax + 10 + shake, wy = bot - 10, a = t * 7;
       for (let k = 0; k < 2; k++) { const aa = a + k * Math.PI / 2; pline(ctx, Math.round(wx - Math.cos(aa) * 4), Math.round(wy - Math.sin(aa) * 4), Math.round(wx + Math.cos(aa) * 4), Math.round(wy + Math.sin(aa) * 4), '#6b6f75'); }
@@ -4392,10 +4428,10 @@ function drawFlyingCrate(ctx, m, d) {
 // remove tool outlines the piece it would take down.
 function drawGhost(ctx, m, g, t) {
   const TS = m.map.tile, tm = TEAMS[g.team];
-  if (g.kind === 'remove') {
-    const b = pieceAt(m, g.tx, g.ty), x0 = (b ? b.tx : g.tx) * TS, y0 = (b ? b.ty : g.ty) * TS, w = (b ? sizeOf(b.kind) : 1) * TS;
-    ctx.globalAlpha = 0.3; ctx.fillStyle = g.ok ? '#d9493b' : '#777'; ctx.fillRect(x0, y0, w, w);
-    ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#ff8a6c' : '#aaa';
+  if (g.kind === 'remove' || g.kind === 'select') {         // one of yours under the pointer: outlined, ready to tap
+    const sel = g.kind === 'select', b = pieceAt(m, g.tx, g.ty), x0 = (b ? b.tx : g.tx) * TS, y0 = (b ? b.ty : g.ty) * TS, w = (b ? sizeOf(b.kind) : 1) * TS;
+    ctx.globalAlpha = sel ? 0.18 + 0.08 * Math.sin(t * 6) : 0.3; ctx.fillStyle = sel ? '#ebc152' : g.ok ? '#d9493b' : '#777'; ctx.fillRect(x0, y0, w, w);
+    ctx.globalAlpha = 1; ctx.fillStyle = sel ? '#ffe28a' : g.ok ? '#ff8a6c' : '#aaa';
     for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
     return;
   }
@@ -4597,7 +4633,7 @@ return { MINI_COLORS, makeTerrain, pline };
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
-const { buildCheck, sizeOf } = __shared_build_js;
+const { buildCheck, sizeOf, pieceAt } = __shared_build_js;
 const { angTo } = __shared_util_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
@@ -4618,11 +4654,11 @@ const { angTo } = __shared_util_js;
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'],
+  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'],
 };
 const CODE_ACTION = {};
 for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
-const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire']);
+const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade']);
 
 const Input = {
   mode: 'mouse',                     // 'mouse' | 'keys' | 'touch'
@@ -4634,7 +4670,7 @@ const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null },   // build mode: the piece, and the line being laid while held
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -4642,7 +4678,7 @@ const Input = {
 };
 function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -4723,6 +4759,7 @@ function bindInput(canvas, ui) {
 
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
+  if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
   tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
@@ -4777,6 +4814,7 @@ function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
+  b.upgrade = !!latch.upgrade || I.held.upgrade;
   b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
@@ -4785,9 +4823,15 @@ function sample(m, me, toWorld) {
   if (I.build.on) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
+    if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
+    const [px, py] = buildTile(m, me, toWorld, 1), mine = pieceAt(m, px, py);
+    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand upgrades it directly.
+    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !(B.piece === 'stone' && mine.kind === 'wall') && !(B.piece === 'armory' && mine.kind === 'armory');
     if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
-    else if (!B.anchor) { B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
-    else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings and the remove tool: one per press
+    else if (!B.anchor && tapsPiece) { B.anchor = 'sel'; B.sel = { tx: mine.tx, ty: mine.ty }; }
+    else if (B.anchor === 'sel') { /* holding after opening a panel: nothing more */ }
+    else if (!B.anchor) { B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings: one per press
     else {
       const [ax, ay] = B.anchor;
       if (!B.axis && (tx !== ax || ty !== ay)) B.axis = Math.abs(tx - ax) >= Math.abs(ty - ay) ? 'x' : 'y';
@@ -4796,7 +4840,7 @@ function sample(m, me, toWorld) {
       while ((lx !== tx || ly !== ty) && B.queue.length < 24) { lx += Math.sign(tx - lx); ly += Math.sign(ty - ly); B.queue.push([lx, ly, false]); }
       B.last = [tx, ty];
     }
-    B.cur = B.anchor ? [tx, ty] : null;
+    B.cur = B.anchor && B.anchor !== 'sel' ? [tx, ty] : null;
     while (B.queue.length) {
       const [qx, qy, first] = B.queue.shift();
       if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
@@ -4866,7 +4910,8 @@ function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
-function initHud(m, me, onPiece, onSpawn, onPick) {
+function initHud(m, me, onPiece, onSpawn, onPick, onAct) {
+  $('pmActs').onclick = e => { const b = e.target.closest('button'); if (b && !b.classList.contains('no')) onAct(b.dataset.k, +b.dataset.tx, +b.dataset.ty); };
   $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
   $('weaponPick').onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.w); };
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
@@ -4941,9 +4986,12 @@ function updateHud(m, me, o) {
     const P = PIECES[o.piece], g = o.ghost;
     const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
-    set('buildWhy', 'text', why); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok));
+    const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
+    set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
   }
   set('tAtkLabel', 'text', o.building ? 'Place' : '');
+  const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
+  cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
 
   // coming back after a fall
   const dead = !me.alive && m.phase === 'live';
@@ -4976,7 +5024,7 @@ function updateHud(m, me, o) {
   }
 
   // what "use" would do
-  let p = '', useLabel = '';
+  let p = '', useLabel = '', upLabel = '';
   if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
     if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
@@ -4985,13 +5033,43 @@ function updateHud(m, me, o) {
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
     } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
-    else if (t && t.kind === 'armory') { p = t.item ? `${key}Take a ${weaponName(t.item).toLowerCase()} from the armory` : ''; useLabel = 'Take'; }
+    else if (t && t.kind === 'armory') {
+      const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
+      const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
+      p = `${key}Take a ${weaponName(t.item).toLowerCase()}` + (L ? ` <span class="${can ? '' : 'dim'}">· ${o.touch ? '' : '<kbd>U</kbd> '}Upgrade to level ${lv + 1}: ${cost}</span>` : ' · <span class="dim">armory at its best</span>');
+      useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
+    }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
   set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
+  set('tUp', 'hidden', !upLabel);
 }
 
+
+// ---- the panel over one of your pieces, tapped in build mode: what it is, and Upgrade / Remove ----
+function updatePieceMenu(m, me, sel, pos) {
+  const b = sel && me.alive ? m.builds[sel.ty * m.map.n + sel.tx] : null;
+  set('pieceMenu', 'hidden', !b);
+  if (!b) return;
+  const el = $('pieceMenu');
+  el.style.left = Math.round(pos.x) + 'px'; el.style.top = Math.round(pos.y) + 'px'; el.classList.toggle('below', !!pos.below);
+  const P = PIECES[b.kind], lv = b.level || 1, A = BUILDINGS.armory;
+  const fmt = c => Object.entries(c).map(([r, n]) => `${n} ${r}`).join(' + ');
+  const afford = c => Object.entries(c).every(([r, n]) => (me[r] || 0) >= n);
+  const acts = [];
+  if (b.kind === 'wall') acts.push({ k: 'stone', label: 'Make it stone', cost: PIECES.stone.cost });
+  if (b.kind === 'armory' && A.levels[lv]) acts.push({ k: 'armory', label: `Upgrade to level ${lv + 1}`, cost: A.levels[lv].cost });
+  const back = Object.entries(P.cost || {}).map(([r, n]) => `+${Math.floor(n * 0.5 * (b.hp / b.maxHp))} ${r}`).join(' ');
+  acts.push({ k: 'remove', label: 'Remove', note: back });
+  const info = b.kind === 'armory' ? `Level ${lv}: ${RARITY[A.levels[lv - 1].r].name.toLowerCase()} weapons for your team` : P.blurb || `${Math.ceil(b.hp)} / ${b.maxHp} health`;
+  const key = b.id + ':' + lv + ':' + Math.ceil(b.hp) + ':' + acts.map(a => a.cost ? afford(a.cost) : 1).join('');
+  if (cache.pieceMenu === key) return;
+  cache.pieceMenu = key;
+  set('pmTitle', 'text', b.kind === 'armory' ? `Armory · level ${lv}` : P.name);
+  set('pmInfo', 'text', info);
+  $('pmActs').innerHTML = acts.map(a => `<button type="button" data-k="${a.k}" data-tx="${b.tx}" data-ty="${b.ty}" class="${a.k === 'remove' ? 'rm' : ''}${a.cost && !afford(a.cost) ? ' no' : ''}">${a.label}<small>${a.cost ? fmt(a.cost) : a.note || ''}</small></button>`).join('');
+}
 
 // ---- the minimap ----
 let miniImg = null;
@@ -5050,7 +5128,7 @@ function banner(main, sub = '', kind = '', secs = 2.6) {
 function bump(id) { const el = $(id).parentElement; el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
 
 
-return { fmtTime, esc, weaponName, itemName, pieceURL, initHud, updateHud, setMiniMap, drawMini, feed, toast, banner, bump, buildCheck, weaponOf };
+return { fmtTime, esc, weaponName, itemName, pieceURL, initHud, updateHud, updatePieceMenu, setMiniMap, drawMini, feed, toast, banner, bump, buildCheck, weaponOf };
 })();
 
 // ---- client/menus.js ----
@@ -5151,7 +5229,7 @@ function howtoHTML(touch) {
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build on the outline. You start with your fists; weapons come from chests and from whoever you take down, and you drop yours when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
+    `<p>Points win the match: 1 for a kill, a lot more for putting out an enemy Hearth. Your fort starts as four posts: for the first two minutes no Hearth can be hurt, so chop trees and build walls any shape you like. Build an armory for weapons (pick yours when you fall, or take one there); tap one of your pieces in build mode to upgrade or remove it. Weapons break when you fall. While your Hearth burns you come back next to it; if it's destroyed you come back at the camp behind the fort until it lights again.</p>`;
 }
 
 const STAT = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
@@ -5278,13 +5356,13 @@ const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
-const { buildCheck, sizeOf } = __shared_build_js;
+const { buildCheck, sizeOf, pieceAt } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
-const { initHud, updateHud, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
+const { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords } = __client_menus_js;
 const { play, unlockAudio, setMuted, isMuted } = __client_audio_js;
 const { iconURL } = __client_art_js;
@@ -5311,7 +5389,7 @@ const { bodyFrames } = __client_body_js;
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -5345,7 +5423,8 @@ function startMatch() {
   $('menu').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('hud').hidden = false;
   Input.spawn = 0; Input.pick = Settings.pick || 'sword';
   initHud(G.m, G.me, piece => { setBuild(true, piece); play('click', 0.6); }, id => { Input.spawn = id; play('click', 0.6); },
-    w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); });
+    w => { Input.pick = w; Settings.pick = w; saveSettings(); play('click', 0.6); },
+    (k, tx, ty) => { Input.build.pending = { kind: k, tx, ty }; play('click', 0.6); });
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
@@ -5388,8 +5467,11 @@ function frame(ts) {
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
-      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(Input.build.piece)), c = buildCheck(m, G.me, Input.build.piece, tx, ty);
-      G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
+      const [px, py] = buildTile(m, G.me, toWorld, 1), mine = pieceAt(m, px, py), piece = Input.build.piece;
+      const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(piece)), c = buildCheck(m, G.me, piece, tx, ty);
+      if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !(piece === 'stone' && mine.kind === 'wall') && !(piece === 'armory' && mine.kind === 'armory'))
+        G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
+      else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
@@ -5397,8 +5479,15 @@ function frame(ts) {
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target });
     if (playing) {
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
+      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
+      const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
+      if (sel) {
+        const b = m.builds[sel.ty * m.map.n + sel.tx], sz = b ? sizeOf(b.kind) : 1, k = V.scale / V.dpr, x = ((sel.tx + sz / 2) * TS - G.cam.x) * k;
+        const above = (sel.ty * TS - (sz > 1 ? 34 : 18) - G.cam.y) * k, below = ((sel.ty + sz) * TS + 4 - G.cam.y) * k;
+        updatePieceMenu(m, G.me, sel, above > 120 ? { x, y: above } : { x, y: below, below: true });   // flips under the piece near the top
+      }
+      else updatePieceMenu(m, G.me, null);
       if (G.time - G.miniT > 0.1) { G.miniT = G.time; drawMini(m, G.me, G.time); }
       const c = $('count');
       if (m.phase === 'countdown') {
@@ -5485,6 +5574,7 @@ function updateFx(dt) {
   }
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
+  for (const [k, a] of fx.pulse) if (a + dt >= 0.4) fx.pulse.delete(k); else fx.pulse.set(k, a + dt);
   for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
@@ -5514,7 +5604,7 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Chop trees, then build on the outline`, 'gold', 3.2); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)}. Punch trees for wood, then ${Input.mode === 'touch' ? 'tap Build' : 'press B'} and wall in your Hearth`, 'gold', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -5578,7 +5668,7 @@ function onEvent(e) {
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
-    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); break; }
+    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
@@ -5628,7 +5718,13 @@ function onEvent(e) {
     }
     case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
     case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
-      if (where(e.x, e.y)[0] > 0.05) burst(e.x, e.y - 6, 8, e.res === 'wood' ? ['#d8b98a', '#c09a63', '#8a5a34'] : ['#cfc9bc', '#a39d91'], 40, 8);
+      if (where(e.x, e.y)[0] > 0.05) {                    // the building at work: a bounce, a ring, sawdust or chips, and what it made
+        const col = e.res === 'wood' ? '#c09a63' : '#cfc9bc';
+        fx.pulse.set(e.id, 0);
+        burst(e.x, e.y - 6, 14, e.res === 'wood' ? ['#d8b98a', '#c09a63', '#8a5a34'] : ['#cfc9bc', '#a39d91', '#77716a'], 55, 10);
+        fx.rings.push({ x: e.x, y: e.y + 6, r0: 6, r1: 26, life: 0.45, max: 0.45, col: TEAMS[e.team].light });
+        num(e.x, e.y - 30, `+${e.n} ${e.res}`, col);
+      }
       if (me && e.team === me.team && me.alive && !quiet()) { num(me.x + (e.res === 'wood' ? -6 : 6), me.y - 2, `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
@@ -5712,7 +5808,7 @@ const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase ===
 function boot() {
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
   });
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
