@@ -43,6 +43,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   for (const p of people) {                          // people wear the look they made (their team's colour on the tunic)
     const f = joinSeat(m, p.name);
     if (f && p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
+    if (f) f.party = p.party || 0;                    // friends who came as a party (online): shown with a gold marker
   }
   for (const f of m.fighters) arm(m, f);
   for (const c of map.chests) m.chests.push({ id: m.nextId++, x: c.x, y: c.y, kind: c.kind, opened: false, refillT: 0 });

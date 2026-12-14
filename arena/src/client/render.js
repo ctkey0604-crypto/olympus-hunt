@@ -9,7 +9,7 @@ import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/buil
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
-import { drawText } from './font.js';
+import { drawText, textSprite } from './font.js';
 
 const h2 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return (h ^ (h >>> 15)) >>> 0; };
 
@@ -557,9 +557,16 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     if (a && (a.type === 'use' || a.type === 'open')) bar(ctx, x, top - 5, a.kind === 'drop' ? 18 : 12, a.t / a.dur, a.type === 'use' ? '#9bbb55' : a.kind === 'drop' ? '#5b9bd5' : '#ebc152');
     if (isMe) return;
     const tc = TEAMS[f.team];
-    if (ally) {                                           // teammates: a little marker in the team colour, a bar if hurt
-      ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 2, top - 4, 5, 3); ctx.fillStyle = tc.light; ctx.fillRect(Math.round(x) - 1, top - 4, 3, 1); ctx.fillRect(Math.round(x), top - 3, 1, 1);
-      if (f.hp < f.maxHp) bar(ctx, x, top - 8, 12, f.hp / f.maxHp, tc.light);
+    if (ally) {                                           // teammates: their name above them, a bar if hurt; your party in gold
+      const party = !!(o.viewer && f.party && f.party === o.viewer.party);
+      if (f.hp < f.maxHp) bar(ctx, x, top - 4, 12, f.hp / f.maxHp, tc.light);
+      const ny = top - (f.hp < f.maxHp ? 11 : 8), w = textSprite(f.name, party ? '#ebc152' : tc.light).width;
+      drawText(ctx, f.name, x + (party ? 3 : 0), ny, party ? '#ebc152' : tc.light);
+      if (party) {                                       // a little gold diamond: in your party
+        const px = Math.round(x + 3 - w / 2 - 5), py = Math.round(ny + 2);
+        ctx.fillStyle = INK; ctx.fillRect(px - 2, py - 1, 5, 3); ctx.fillRect(px - 1, py - 2, 3, 5);
+        ctx.fillStyle = '#ebc152'; ctx.fillRect(px - 1, py, 3, 1); ctx.fillRect(px, py - 1, 1, 3);
+      }
       return;
     }
     const near = o.viewer && Math.hypot(f.x - o.viewer.x, f.y - o.viewer.y) < 90;

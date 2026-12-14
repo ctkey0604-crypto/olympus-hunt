@@ -23,7 +23,12 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Lobby and Customize (latest):** the title screen is a lobby: your fighter on show between two Invite slots, Play at
+- **Bots more human, teammate names (latest):** bots no longer get sharper against real players (`bots.humanBoost`
+  is 0). They need a moment to notice a swing before they can roll out of it (so quick attacks often land), take
+  a short, varied breather after each swing (`pause` in each bot skill), react, turn and aim slower on Normal,
+  and sprint and panic-roll less. Normal bots roll about 60 times a match (was about 200). Teammates show their
+  name above them; people who came in your party (online, later: `f.party`) show in gold with a diamond.
+- **Lobby and Customize:** the title screen is a lobby: your fighter on show between two Invite slots, Play at
   the bottom right, and panels along the top: Customize (name, body 1 or 2, skin, hair style (short, long,
   ponytail, bun, spiky, bald), hair colour, eyes, outfit colour, turn the preview, Surprise me), Friends (what's
   coming with online play), Playtest, How to play. Saved on this device (`Settings.look`, `Settings.name`). In a

@@ -606,11 +606,11 @@ function act(m, f, b, I, dt) {
         }
       }
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
-      if (far > 140 && b.near > 220 && f.stamina > 45) I.sprint = true;
+      if (far > 220 && b.near > 220 && f.stamina > 55) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);
       else if (b.mode === 'build' || b.mode === 'gather' || b.mode === 'raid') aimAt = doJob(m, f, b, I, arrived);
     }
-    if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.06) I.roll = true;
+    if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.025) I.roll = true;
     if (b.mode === 'retreat' && f.stamina > 30) I.sprint = true;
     if (b.callNow && !f.prev.call) { I.call = true; b.callNow = false; }
     if (!aimAt && tgt && tgt.alive && b.mode !== 'retreat') aimAt = { x: tgt.x, y: tgt.y };
@@ -781,13 +781,16 @@ function fight(m, f, b, I, tgt, dt) {
   else if (d > want) {
     const weave = d > want + 30 ? b.sk.strafe * 0.55 : 0;
     I.mx = Math.cos(toT) + Math.cos(perp) * weave; I.my = Math.sin(toT) + Math.sin(perp) * weave;
-    if (d > want + 60 && f.stamina > 40) I.sprint = true;                  // close the gap, keep stamina for a roll
+    if (d > want + 90 && f.stamina > 50) I.sprint = true;                  // close the gap, keep stamina for a roll
   } else {
     const back = f.act && f.act.type === 'swing' && f.act.struck && b.sk.strafe > 0.8;
     const a = back ? toT + Math.PI : perp;
     I.mx = Math.cos(a) * 0.5; I.my = Math.sin(a) * 0.5;
   }
-  if (b.react <= 0 && d < want + 6 && clear && Math.abs(angDiff(b.aimA, toT)) < 0.6) I.atk = true;
+  if (f.act && f.act.type === 'swing') b.swung = true;
+  else if (b.swung) { b.swung = false; b.holdT = rnd(m) * b.sk.pause; }   // a breather after each swing, longer for weaker bots
+  b.holdT = (b.holdT || 0) - dt;
+  if (b.react <= 0 && b.holdT <= 0 && d < want + 6 && clear && Math.abs(angDiff(b.aimA, toT)) < 0.6) I.atk = true;
   return { x: tgt.x + tvx * 0.06, y: tgt.y + tvy * 0.06 };
 }
 
@@ -796,6 +799,7 @@ function dodgeSwings(m, f, b, I, tgt, d) {
   const a = tgt.act;
   if (!a || a.type !== 'swing' || a.struck || a === b.lastSwing) return;
   if (d > WEAPONS[a.w].reach + 16) return;
+  if (a.t < b.sk.react * 0.45) return;                 // it takes a moment to see a swing coming: quick ones often land
   b.lastSwing = a;
   if (f.rollT > 0 || f.exhausted || f.stamina < m.cfg.fighter.rollCost || b.dodgeT > 0 || rnd(m) > b.sk.dodge) return;
   const away = angTo(tgt.x, tgt.y, f.x, f.y) + b.strafe * 0.9;

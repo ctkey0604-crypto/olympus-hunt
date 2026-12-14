@@ -99,11 +99,14 @@ export const BASE_CONFIG = {
   bots: {
     skill: 'normal',
     skills: {
-      easy:   { think: 0.3,  react: 0.6,  aimErr: 0.3,  turn: 5,  dodge: 0.1,  draw: 0.5,  strafe: 0.3, lead: 0.35, aggro: [0.3, 0.7] },
-      normal: { think: 0.18, react: 0.34, aimErr: 0.15, turn: 9,  dodge: 0.32, draw: 0.75, strafe: 0.6, lead: 0.75, aggro: [0.45, 0.85] },
-      hard:   { think: 0.1,  react: 0.18, aimErr: 0.06, turn: 16, dodge: 0.6,  draw: 0.9,  strafe: 0.9, lead: 1,    aggro: [0.6, 0.95] },
+      // think: seconds between decisions; react: before acting on a new target (and noticing a swing coming);
+      // aimErr: radians off; turn: radians a second; dodge: chance to roll away from an attack they noticed;
+      // pause: longest breather after a swing (people don't swing again the instant they can).
+      easy:   { think: 0.36, react: 0.8,  aimErr: 0.36, turn: 4,  dodge: 0.06, draw: 0.5,  strafe: 0.25, lead: 0.3,  pause: 0.7,  aggro: [0.3, 0.7] },
+      normal: { think: 0.26, react: 0.5,  aimErr: 0.24, turn: 6,  dodge: 0.2,  draw: 0.7,  strafe: 0.45, lead: 0.6,  pause: 0.45, aggro: [0.45, 0.85] },
+      hard:   { think: 0.14, react: 0.26, aimErr: 0.1,  turn: 11, dodge: 0.45, draw: 0.85, strafe: 0.8,  lead: 0.9,  pause: 0.2,  aggro: [0.6, 0.95] },
     },
-    humanBoost: 0.12,              // bots get this much sharper for each real player on another team
+    humanBoost: 0,                 // (bots used to get sharper against real players; playtests found them too perfect)
     pathsPerTick: 3,
   },
 };
