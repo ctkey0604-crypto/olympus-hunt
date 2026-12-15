@@ -142,6 +142,8 @@ const UI_ICONS = {
   flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],
   book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
   gear:    ['...ww...', '.w.ww.w.', '..wwww..', 'wwwWWwww', 'wwwWWwww', '..wwww..', '.w.ww.w.', '...ww...'],
+  full:    ['www..www', 'w......w', 'w......w', '........', '........', 'w......w', 'w......w', 'www..www'],
+  exit:    ['..w..w..', '..w..w..', 'www..www', '........', '........', 'www..www', '..w..w..', '..w..w..'],
 };
 function drawUiIcons() {
   for (const img of document.querySelectorAll('img[data-ui]')) {

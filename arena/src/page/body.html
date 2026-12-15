@@ -48,6 +48,7 @@
     <div id="spawnPick"></div>
   </div>
   <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
+  <button type="button" id="fsBtn" class="fsonly" aria-label="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
 </div>
 
 <div id="touch" hidden>
@@ -74,6 +75,7 @@
         <button type="button" data-panel="playtest"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
+        <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
       </nav>
     </header>
     <aside class="lobby-side">
@@ -145,6 +147,7 @@
         <button type="button" id="pResume" class="big">Resume</button>
         <div class="pair"><button type="button" id="pSound"></button><button type="button" id="pMusic"></button></div>
         <button type="button" id="pControls">Controls</button>
+        <button type="button" id="pFull" class="fsonly">Full screen</button>
         <button type="button" id="pRestart">Restart match</button>
         <button type="button" id="pMenu">Leave match</button>
         <p class="hint">Leaving or restarting before the end earns no XP.</p>

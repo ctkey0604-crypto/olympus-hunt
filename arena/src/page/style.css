@@ -552,3 +552,10 @@ body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px)
 @keyframes callPop{from{transform:scale(2.2);opacity:0}}
 @keyframes callOut{0%,75%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
 @media (max-height:500px){#callout{top:20%}#callout b{font-size:30px}#callout small{font-size:11px}}
+/* full screen: a button beside pause in a match, one at the end of the lobby menu, and one in the pause menu */
+body:not(.fs-ok) .fsonly{display:none!important}
+body.fs-on .ic-full,body:not(.fs-on) .ic-exit{display:none}
+#fsBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px}
+#fsBtn img,#lobbyFs img{width:16px;height:16px;image-rendering:pixelated}
+body.fs-ok #hLeft{left:calc(var(--lft) + 88px)}
+#lobbyFs{padding:9px 11px}

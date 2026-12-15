@@ -495,6 +495,23 @@ function setPause(on) {
   pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
+// Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
+const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFs() {
+  try {
+    if (isFs()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(() => { try { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); } catch (e) { /* fine */ } }).catch(() => {});
+  } catch (e) { /* not allowed here: nothing happens */ }
+  play('click', 0.5);
+}
+function fsLabels() {
+  document.body.classList.toggle('fs-on', isFs());
+  $('pFull').textContent = isFs() ? 'Exit full screen' : 'Full screen';
+  for (const id of ['fsBtn', 'lobbyFs']) $(id).setAttribute('aria-label', isFs() ? 'Exit full screen' : 'Full screen');
+}
 function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
   $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -543,6 +560,10 @@ function boot() {
   $('pResume').addEventListener('click', () => setPause(false));
   $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
   $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
+  document.body.classList.toggle('fs-ok', fsOk);
+  for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
+  document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
+  fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
   $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });

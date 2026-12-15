@@ -23,6 +23,8 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
+- **Full screen (15 Dec):** a button beside pause in a match, one at the end of the lobby menu, and one in the pause
+  menu. Hidden where the browser can't do it (iPhone). On a phone it also tries to hold the screen sideways.
 - **Building pass (latest, 15 Dec):** you can build about 6 tiles away (was 3½; bots still walk up close). A door
   goes straight into one of your walls. With a mouse or touchpad (a Chromebook), place a wall, then point further
   along the same row or column: the line shows with its cost ("7 walls · 140 wood") and one click builds it; dragging
