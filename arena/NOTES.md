@@ -192,6 +192,51 @@ phone). `[x]` = done.
 - [ ] Decide what a player sees from Playtest (a tool for us) and Friends (a "coming later" page) in a first release:
       hide them, or keep them.
 
+- [ ] **Auto-lock building (Connor, 15 Dec):** aim assist for building, so the number keys alone can build a fort.
+      The preview locks onto the best spot in reach that follows your walls (gaps that would close the fort first,
+      using the bots' leak finder `sealJobs` in shared/bots.js; then the next tile along the wall you're next to or
+      facing). Press 1 and a wall goes there; press 1 again for the next one. 2 locks onto your nearest wooden wall to
+      turn it to stone, 3 puts a door into the nearest gap or wall, 4-8 find a good free spot (the bots' `findSpot`).
+      The mouse wins when it has moved recently; on phones Place builds on the locked spot. Always show the locked
+      spot first; with no spot, say why. Picking lives in shared/ so bots and people agree; placing still goes
+      through buildCheck. (Connor turned down a separate "Close the gaps" button.)
+- [ ] **Attack ping your bots answer (Connor, 15 Dec):** a key (R or V) and a phone Ping button, or tap the
+      minimap; on your own base it means "Defend here". A marker in the world, on the minimap and at the screen
+      edge, a feed line and a sound; one per player, fades after 30-45 s. Part of the input (`I.ping`), handled in
+      shared/: your bots (except a builder or two) muster near the target, push in together through the door or
+      weakest wall, then go for the Hearth; one says "On it!". A sim_check case proves they arrive together.
+
+## Sieges and game flow (Connor, 15 Dec: "brainstorm ways coordinated attacks can more realistically defeat the
+## enemy hearth and defences")
+
+Today, bot-only matches put out about 0 Hearths per match (about 0.8 in long runs), so points come almost all from
+takedowns and the Hearth rarely decides anything. Ideas to weigh, each judged on fun, fairness, readability on a
+phone and how hard it is to build (to present to Connor with a pick of 3-4, then tune with sim_check to an agreed
+target such as 1-2 Hearths per match):
+- More damage to a wall or Hearth for each extra attacker hitting it at once (rewards a group, not a lone player).
+- Siege gear that needs teamwork: a battering ram two carry, a powder keg to plant at a wall, ladders.
+- The attack ping above, so a real player can lead the bots.
+- An attackers' camp or outpost near the enemy so a push keeps its momentum.
+- Timed moments that open forts up (a siege horn, a Hearth flare-up).
+- Towers you can silence; defenders repairing under pressure.
+- Look at the match minute by minute (build phase, first fights, mid game, the end, comebacks) for where it drags or
+  ends too quietly.
+
+## Early access and online (Connor, 15 Dec)
+
+- **Step 1, early access on olympushunt.com (solo with bots):** Connor wants it on Olympus Hunt's domain for now. A
+  copy of the built game at the repo's `public/hearthenfell/index.html` would be served at
+  olympushunt.com/hearthenfell/ with no change to Olympus Hunt's server code, settings, database or Durable Objects
+  (checked read-only 15 Dec: the Worker serves every path outside `/api/` as a file; there's no service worker; saved
+  data doesn't clash: Olympus Hunt uses `olympus-hunt/...`, Hearthenfell `arena....`, and Delete saved data only
+  removes `arena.` keys). Plus a small, dismissible "Hearthenfell, early access" banner on Olympus Hunt's page, an
+  "Early access" label in the game and a feedback link (Connor picks where). This is the one permitted exception to
+  "don't touch Olympus Hunt", and going live means pushing to main: **only with Connor's go-ahead at each step.**
+- **Step 2, real online play:** private rooms first (a room code or invite link, bots fill empty seats; one Durable
+  Object per match runs src/shared), then accounts, friends and parties. On the same domain that means adding to
+  Olympus Hunt's live Worker, or giving Hearthenfell its own Worker on a subdomain (e.g. play.olympushunt.com).
+  Connor's decision.
+
 **Should fix (makes it feel finished)**
 - [ ] The match HUD is small on a laptop and Chromebook: wood/stone/coins, the clock, the "Hearths safe" timer and the
       kill feed use 10-12 px text, and the health bar is thin. Scale the HUD up a step on big screens.
