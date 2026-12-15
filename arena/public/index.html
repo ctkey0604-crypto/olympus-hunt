@@ -629,6 +629,16 @@ body.touch .bp.on .txt{display:grid;gap:1px;justify-items:start}
 body.touch #buildWhy{display:none}
 body.touch #buildInfo{padding:0;background:none}
 body.touch #buildDone{padding:0 10px;font-size:11px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);background:#0d0907e6}
+/* Play with friends: the room code, the join box, who's in */
+.joinrow{display:flex;gap:6px;margin:8px 0}
+.joinrow input{width:110px;text-transform:uppercase;letter-spacing:.2em;font:inherit;font-size:16px;padding:6px 8px;background:#0d0907;color:var(--bone);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px}
+#friends .code{font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:.12em;color:var(--gold)}
+.roomlist{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
+.roomlist li{display:flex;gap:6px;align-items:center;padding:4px 8px;background:#0d0907aa;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px}
+.roomlist i{font-style:normal;color:var(--gold);width:10px}
+.roomlist small{color:var(--bone-mute)}
+.pslot.friend span{color:var(--bone)}
+#playBtn:disabled{filter:grayscale(.7) brightness(.8);cursor:default;font-size:clamp(16px,2.4vw,22px)}
 
 </style>
 </head>
@@ -6549,6 +6559,70 @@ function updateGuide(m, me, touch, now) {
 return { guideOn, resetGuide, updateGuide };
 })();
 
+// ---- client/online.js ----
+const __client_online_js = (() => {
+
+// ONLINE ROOMS, the player's side: talking to Hearthenfell's server (server/worker.js) over a websocket.
+// A room is found by a 5-letter code (or an invite link: ...?join=CODE). Everyone in it shows on the lobby stage; the
+// first one in leads and presses Play; the server runs the match and sends what changed (shared/net.js).
+// Online play needs the website: opened as a file or inside a Claude artifact there's no server, and the Play online
+// panel says so.
+
+const Net = {
+  ok: null,              // null: not checked yet; true: the server answered; false: no server here
+  ws: null, code: '', room: null, you: 0,
+  on: { room: null, key: null, delta: null, note: null, closed: null },
+};
+const here = p => new URL(p, location.href);
+
+// Is there a server behind this page? (Asked once, quietly.)
+async function checkOnline() {
+  if (Net.ok !== null) return Net.ok;
+  if (!/^https?:$/.test(location.protocol)) return (Net.ok = false);
+  try {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 3000);
+    const r = await fetch(here('api/ping'), { signal: ctl.signal, cache: 'no-store' });
+    clearTimeout(t);
+    Net.ok = r.ok && !!(await r.json()).online;
+  } catch (e) { Net.ok = false; }
+  return Net.ok;
+}
+async function newRoomCode() {
+  const r = await fetch(here('api/room'), { method: 'POST' });
+  if (!r.ok) throw new Error('The server said no');
+  return (await r.json()).code;
+}
+const inviteLink = code => { const u = here('./'); u.search = '?join=' + code; return u.href; };
+
+// Join (or start) a room. hello: { name, look }.
+function joinRoom(code, hello) {
+  leaveRoom();
+  code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
+  const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
+  const ws = new WebSocket(u.href);
+  Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0;
+  ws.onopen = () => send({ t: 'hello', ...hello });
+  ws.onmessage = e => {
+    let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+    if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
+    else if (msg.t === 'key' && Net.on.key) Net.on.key(msg);
+    else if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg);
+    else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
+  };
+  ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
+  return ws;
+}
+function leaveRoom() {
+  const ws = Net.ws; Net.ws = null; Net.room = null; Net.code = ''; Net.you = 0;
+  if (ws) try { ws.close(); } catch (e) { /* fine */ }
+}
+function send(o) { const ws = Net.ws; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
+const inRoom = () => !!(Net.ws && Net.room);
+const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you && p.leader));
+
+return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, leaveRoom, send, inRoom, iLead };
+})();
+
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } = __shared_data_js;
@@ -6558,9 +6632,11 @@ const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
 const { setMuted, isMuted, setMusic, isMusicOn } = __client_audio_js;
+const { Net, checkOnline, newRoomCode, inviteLink, joinRoom, leaveRoom, send, iLead } = __client_online_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
 
 
 
@@ -6581,6 +6657,8 @@ const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {})
 function initLobby(settings, save) {
   L.settings = settings; L.save = save;
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
+  $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net); });
+  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); });
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
@@ -6599,6 +6677,7 @@ function initLobby(settings, save) {
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (Net.room) { if (iLead()) send({ t: 'size', n: +b.dataset.n }); return; }   // in a room the leader picks for everyone
     settings.pt.teamSize = +b.dataset.n; save(); drawModes(); drawParty();
     if (settings.redrawPlaytest) settings.redrawPlaytest();
   });
@@ -6624,10 +6703,20 @@ const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
 const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
 function drawModes() {
-  const n = teamSize();
-  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
-  $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+  const R = Net.room, lead = !R || iLead(), n = R ? R.size : teamSize();
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  if (R) {
+    const host = R.people.find(p => p.leader);
+    $('modeNote').textContent = `Room ${R.code} · ${R.people.length} ${R.people.length === 1 ? 'person' : 'people'} · bots fill the rest`;
+    $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
+    $('playBtn').disabled = !lead && R.phase !== 'match';
+  } else {
+    $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+    $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
+  }
 }
+// The room changed (someone came or went, the leader picked a team size): redraw the stage, the panel and Play.
+function showRoom() { drawModes(); drawParty(); drawFriends(); }
 // Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
 // size picker already says how many play on a team). With online play, friends who join stand either side of you
 // as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
@@ -6637,9 +6726,23 @@ function drawParty() {
   const sideL = document.createElement('div'), sideR = document.createElement('div');   // two equal sides keep you centred
   sideL.className = 'pside l'; sideR.className = 'pside r';
   P.insertBefore(sideL, me); P.appendChild(sideR);
-  P.classList.remove('many');
+  const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you) : [];
+  others.forEach((p, i) => {                         // friends in your room, in their own looks, either side of you
+    const el = document.createElement('div'); el.className = 'pslot invite friend';
+    el.innerHTML = `<canvas width="96" height="96"></canvas><span>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</span>`;
+    drawFriend(el.querySelector('canvas'), p.look);
+    (i % 2 ? sideL : sideR).appendChild(el);
+  });
+  P.classList.toggle('many', others.length > 3);
   L.placeKey = '';
-  $('squadName').textContent = '';
+  $('squadName').textContent = others.length ? (Net.room ? 'Room ' + Net.room.code : '') : '';
+}
+// A friend on the stage, in their look.
+function drawFriend(cv, look) {
+  const fr = bodyFrames(lookFrom(Object.assign({}, DEFAULT_LOOK, look || {}))).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
+  x.clearRect(0, 0, 96, 96); x.imageSmoothingEnabled = false;
+  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
+  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
 }
 // The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour. It's sized to the
 // party: centred on you, wide enough that the friend at each end stands on it. Your friends stand a little further
@@ -6761,14 +6864,52 @@ function drawLocker() {
     row('Turn', VIEWS.map(v => `<button type="button" class="word${L.dir === v ? ' on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')) +
     `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">Play matches to level up: new headwear, hair and outfit colours unlock as you go. In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
 }
+// The Friends panel: play online with friends in a room (a code or a link), and what's coming (friends lists).
 function drawFriends() {
-  $('friends').innerHTML = `
-    <h3>Your party</h3>
-    <p>Just you for now. Friends who join your party play on your team, and bots fill every other seat.</p>
-    <h3>Friends</h3>
-    <p>Online play is on its way. You'll sign in with your <b>InspiraPixel account</b> (the same one as Olympus Hunt), add friends by name, and invite them into your party with a link or from this list.</p>
-    <div class="frbtns"><button type="button" class="word" disabled>Sign in</button><button type="button" class="word" disabled>Copy invite link</button></div>
-    <p class="hint">Coming with online play.</p>`;
+  const el = $('friends'), R = Net.room;
+  const later = `<h3>Friends list</h3><p>Coming soon: sign in with your <b>InspiraPixel account</b> (the same one as Olympus Hunt), add friends by name and see who's online.</p>`;
+  if (Net.ok === false) {
+    el.innerHTML = `<h3>Play with friends</h3><p>Online play works on the website. This copy of the game runs on its own, with bots.</p>${later}`;
+    return;
+  }
+  if (!R) {
+    el.innerHTML = `<h3>Play with friends</h3>
+      <p>Make a room and send your friends its code or link. You all play on one team; bots fill the other seats.</p>
+      <div class="frbtns"><button type="button" class="word on" data-net="make">Make a room</button></div>
+      <div class="joinrow"><input id="joinCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button type="button" class="word" data-net="join">Join</button></div>
+      <p class="hint" id="netMsg">${Net.ok === null ? 'Checking for the server…' : ''}</p>${later}`;
+    return;
+  }
+  const lead = iLead(), host = R.people.find(p => p.leader);
+  el.innerHTML = `<h3>Room <b class="code">${esc(R.code)}</b></h3>
+    <div class="frbtns"><button type="button" class="word on" data-net="copy">Copy invite link</button><button type="button" class="word" data-net="leave">Leave room</button></div>
+    <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
+    <p class="hint" id="netMsg">${R.phase === 'match' ? 'A match is on: press Join the match.' : lead ? 'You lead: pick the team size and press Play.' : `Waiting for ${esc(host ? host.name : 'the leader')} to press Play.`}</p>${later}`;
+}
+async function netAction(act) {
+  const msg = t => { const m = $('netMsg'); if (m) m.textContent = t; };
+  const hello = () => ({ name: playerName(), look: lookChoices() });
+  try {
+    if (act === 'make') { msg('Making a room…'); joinRoom(await newRoomCode(), hello()); }
+    else if (act === 'join') {
+      const code = ($('joinCode').value || '').toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 5) { msg('A room code has 5 letters'); return; }
+      msg('Joining…'); joinRoom(code, hello());
+    }
+    else if (act === 'leave') { leaveRoom(); showRoom(); }
+    else if (act === 'copy') {
+      const link = inviteLink(Net.code);
+      try { await navigator.clipboard.writeText(link); msg('Link copied: send it to your friends'); } catch (e) { msg(link); }
+    }
+  } catch (e) { msg('Couldn’t reach the server. Try again in a moment.'); }
+}
+// Opened from an invite link (...?join=CODE): straight into that room.
+async function autoJoin() {
+  const code = new URLSearchParams(location.search).get('join');
+  if (!(await checkOnline())) { drawFriends(); return false; }
+  drawFriends();
+  if (code && /^[A-Za-z]{5}$/.test(code)) { joinRoom(code, { name: playerName(), look: lookChoices() }); return true; }
+  return false;
 }
 
 // Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
@@ -6791,7 +6932,164 @@ function drawLobby(dt) {
   x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
 }
 
-return { lookChoices, initLobby, playerName, drawLocker, drawLobby };
+return { lookChoices, initLobby, showRoom, playerName, drawLocker, autoJoin, drawLobby };
+})();
+
+// ---- shared/net.js ----
+const __shared_net_js = (() => {
+
+// ONLINE: keeping every player's copy of a match the same as the server's.
+// The server runs the match (these same rules). About 20 times a second it sends what changed since last time, as a
+// list of small edits; a player joining gets the whole match once (a keyframe), then the edits. Both ends use the
+// functions here, so they agree on what is sent and how it's applied.
+//
+// What isn't sent: bot brains (fighter.bot), last tick's buttons (fighter.prev), caches (any key starting with "_"),
+// the rules' event list (sent separately, as the "ev" of each update), and where things were last tick (px, py: each
+// phone works those out itself, to smooth movement between updates). Numbers are rounded to 1/100: plenty for drawing.
+// The map's tile grids are typed arrays; only the tiles that changed are sent.
+
+const SKIP_TOP = new Set(['cfg', 'map', 'events']);
+const SKIP_IN = new Set(['bot', 'prev', 'px', 'py']);
+const GRIDS = ['tiles', 'sKind', 'sTeam', 'worn'];
+const round = v => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
+// cooldowns count down past zero forever; below zero they all mean "ready", so they're sent as 0 (and stop changing)
+const COOL = new Set(['cd', 'rollCd', 'swapCd', 'shieldT', 'respawnT']);
+
+// A plain copy of what's sent, rounded. Deep, so the server can keep it as "what everyone has now".
+function copy(v, top) {
+  if (v === null || typeof v !== 'object') return round(v);
+  if (ArrayBuffer.isView(v)) return undefined;                        // (grids go separately)
+  if (Array.isArray(v)) return v.map(x => copy(x));
+  const o = {};
+  for (const k of Object.keys(v)) {
+    if (k[0] === '_' || (top ? SKIP_TOP.has(k) : SKIP_IN.has(k))) continue;
+    const c = COOL.has(k) && typeof v[k] === 'number' ? Math.max(0, round(v[k])) : copy(v[k]);
+    if (c !== undefined) o[k] = c;
+  }
+  return o;
+}
+const syncCopy = m => copy(m, true);
+
+// Arrays whose items have ids (fighters, drops, loot, ...) are matched up by id, so a drop picked up from the middle of
+// the list sends one small edit instead of the whole list again.
+const keyed = a => a.length > 0 && a.every(x => x && typeof x === 'object' && !Array.isArray(x) && x.id !== undefined);
+
+// The edits that turn a into b: [path, value] sets a value, [path] deletes it, [path, {k: v, ...}, 1] sets several
+// plain values in one object at once (a fighter's x, y and aim: one short edit). A path step "#12" means "the item with
+// id 12" in a keyed array.
+function diff(a, b, path = [], out = []) {
+  if (a === b) return out;
+  const ao = a !== null && typeof a === 'object', bo = b !== null && typeof b === 'object';
+  if (ao && bo && Array.isArray(a) === Array.isArray(b)) {
+    if (!Array.isArray(b)) {
+      let flat = null;
+      for (const k of Object.keys(b)) {
+        const x = a[k], y = b[k];
+        if (x === y) continue;
+        if (!(k in a) || y === null || typeof y !== 'object' || x === null || typeof x !== 'object') (flat || (flat = {}))[k] = y;
+        else diff(x, y, [...path, k], out);
+      }
+      if (flat) out.push([path, flat, 1]);
+      for (const k of Object.keys(a)) if (!(k in b)) out.push([[...path, k]]);
+      return out;
+    }
+    if ((keyed(a) || !a.length) && keyed(b)) {
+      const byId = new Map(a.map(x => [x.id, x]));
+      const ids = new Set();
+      for (const x of b) { ids.add(x.id); const p = [...path, '#' + x.id]; if (byId.has(x.id)) diff(byId.get(x.id), x, p, out); else out.push([p, x]); }
+      for (const x of a) if (!ids.has(x.id)) out.push([[...path, '#' + x.id]]);
+      return out;
+    }
+    if (JSON.stringify(a) === JSON.stringify(b)) return out;
+  }
+  out.push([path, b]);
+  return out;
+}
+
+// Apply edits from diff() to an object (the player's copy of the match, or the server's record of it).
+function apply(root, ops) {
+  for (const op of ops) {
+    const path = op[0], del = op.length === 1, merge = op[2] === 1;
+    if (!path.length && !merge) continue;
+    let o = root;
+    for (let i = 0; i < path.length - (merge ? 0 : 1); i++) {
+      const s = path[i];
+      let next = s[0] === '#' && Array.isArray(o) ? o.find(x => x.id === +s.slice(1)) : o[s];
+      if (next === undefined || next === null) { next = /^#/.test(path[i + 1] || '') ? [] : {}; if (s[0] === '#') { next = { id: +s.slice(1) }; o.push(next); } else o[s] = next; }
+      o = next;
+    }
+    if (merge) { Object.assign(o, op[1]); continue; }
+    const last = path[path.length - 1];
+    if (last[0] === '#' && Array.isArray(o)) {
+      const id = +last.slice(1), i = o.findIndex(x => x.id === id);
+      if (del) { if (i >= 0) o.splice(i, 1); }
+      else if (i >= 0) o[i] = op[1]; else o.push(op[1]);
+    } else if (del) delete o[last];
+    else o[last] = op[1];
+  }
+  return root;
+}
+
+// ---- the map's grids ----
+const b64 = arr => { const u = new Uint8Array(arr.buffer, arr.byteOffset, arr.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s); };
+const unb64 = (str, Type) => { const s = atob(str), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return new Type(u.buffer); };
+const TYPES = { Uint8Array, Int8Array, Uint16Array, Int16Array, Uint32Array, Int32Array, Float32Array };
+
+// The whole match for someone joining: everything, the map's grids packed as text.
+function keyframe(m) {
+  const map = {};
+  for (const [k, v] of Object.entries(m.map)) map[k] = ArrayBuffer.isView(v) ? { $t: v.constructor.name, d: b64(v) } : v;
+  return { state: syncCopy(m), cfg: m.cfg, map };
+}
+// ...and back into a match object to draw.
+function fromKeyframe(k) {
+  const map = {};
+  for (const [key, v] of Object.entries(k.map)) map[key] = v && v.$t ? unb64(v.d, TYPES[v.$t]) : v;
+  const m = Object.assign(k.state, { cfg: k.cfg, map, events: [] });
+  for (const f of m.fighters) { f.px = f.x; f.py = f.y; f.prev = {}; }
+  return m;
+}
+// Which grid tiles changed since the copies in `seen` (kept by the server): { tiles: [i, v, i, v, ...], ... }.
+function gridEdits(m, seen) {
+  const out = {};
+  for (const g of GRIDS) {
+    const cur = m.map[g]; if (!cur) continue;
+    const old = seen[g];
+    if (!old) { seen[g] = cur.slice(); continue; }
+    let list = null;
+    for (let i = 0; i < cur.length; i++) if (cur[i] !== old[i]) { (list || (list = [])).push(i, cur[i]); old[i] = cur[i]; }
+    if (list) out[g] = list;
+  }
+  return out;
+}
+function applyGrids(m, edits) {
+  for (const [g, list] of Object.entries(edits || {})) { const a = m.map[g]; if (a) for (let i = 0; i < list.length; i += 2) a[list[i]] = list[i + 1]; }
+}
+
+// ---- buttons, from a player to the server ----
+// Moving and aiming are "what's held now"; a tap (roll, swap, heal, ...) must never get lost between two sends, so taps
+// are kept until sent; build requests queue up.
+const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade'];
+function mergeInput(acc, b) {
+  const o = acc || { builds: [] };
+  for (const [k, v] of Object.entries(b)) {
+    if (k === 'build') { if (v) o.builds.push(v); continue; }
+    if (k === 'builds') { if (Array.isArray(v)) o.builds.push(...v.slice(0, 8)); continue; }   // (what a player sends: a few at most)
+    if (TAPS.includes(k)) o[k] = o[k] || !!v; else o[k] = v;
+  }
+  return o;
+}
+// The server takes one tick's buttons out of what a player sent: taps once, one build request at a time.
+function takeInput(held) {
+  if (!held) return null;
+  const b = Object.assign({}, held);
+  b.build = held.builds && held.builds.length ? held.builds.shift() : null;
+  delete b.builds;
+  for (const k of TAPS) held[k] = false;
+  return b;
+}
+
+return { syncCopy, diff, apply, keyframe, fromKeyframe, gridEdits, applyGrids, mergeInput, takeInput };
 })();
 
 // ---- client/main.js ----
@@ -6809,14 +7107,18 @@ const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
-const { initLobby, drawLobby, lookChoices, playerName, drawLocker } = __client_lobby_js;
+const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
 const { iconURL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
+const { Net, send, inRoom, iLead } = __client_online_js;
+const { fromKeyframe, apply, applyGrids, mergeInput } = __shared_net_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
+
 
 
 
@@ -6854,6 +7156,7 @@ function useMatch(m) {
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
 }
 function startTitle() {
+  G.online = false;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
   G.m.phase = 'live'; G.m.countdown = 0;
@@ -6864,10 +7167,23 @@ function startTitle() {
   setSong('lobby');
 }
 function startMatch() {
-  setSong('match'); unlockAudio(); play('click');
+  if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
+  G.online = false;
   const cfg = makeConfig(Settings.pt);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
-  G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
+  beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }), null);
+}
+// Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
+function onlinePlay() {
+  unlockAudio(); play('click');
+  if (Net.room.phase === 'match') send({ t: 'join' });
+  else if (iLead()) send({ t: 'start' });
+}
+// A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
+function beginMatch(m, meId) {
+  setSong('match'); unlockAudio(); play('click');
+  useMatch(m);
+  G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
+  G.netIn = null; G.netN = 0; G.snapT = G.time;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
@@ -6934,6 +7250,13 @@ function frame(ts) {
       let n = 0;
       while (G.acc >= step && n < 6 * fast) {
         n++;
+        if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
+          if (playing && !G.paused) {
+            G.netIn = mergeInput(G.netIn, G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick });
+            if (++G.netN % 2 === 0) { send({ t: 'in', i: G.netIn }); G.netIn = null; }
+          }
+          G.acc -= step; continue;
+        }
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
         if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };   // (tests can hand you to a bot)
@@ -6943,7 +7266,7 @@ function frame(ts) {
       }
       if (n >= 6 * fast) G.acc = 0;
     }
-    G.alpha = running ? clamp(G.acc / step, 0, 1) : 1;
+    G.alpha = G.online ? clamp((G.time - G.snapT) / 0.05, 0, 1) : running ? clamp(G.acc / step, 0, 1) : 1;   // (online: between two updates)
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
@@ -7308,6 +7631,8 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
+  $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
+  if (on && G.online) send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false } });
   pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
@@ -7377,6 +7702,28 @@ function boot() {
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
+  // ---- online rooms ----
+  Net.on.room = room => {
+    showRoom();
+    if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
+  };
+  Net.on.key = msg => { G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
+  Net.on.delta = d => {
+    const m = G.m; if (!G.online || !m || G.state !== 'play') return;
+    for (const f of m.fighters) { f.px = f.x; f.py = f.y; }
+    for (const p of m.projectiles) { p.px = p.x; p.py = p.y; }
+    apply(m, d.ops); applyGrids(m, d.g);
+    for (const f of m.fighters) { if (f.px === undefined) { f.px = f.x; f.py = f.y; } if (!f.prev) f.prev = {}; }
+    for (const p of m.projectiles) if (p.px === undefined) { p.px = p.x; p.py = p.y; }
+    if (m.fighters.length !== G.byId.size || m.fighters.some(f => G.byId.get(f.id) !== f)) G.byId = new Map(m.fighters.map(f => [f.id, f]));
+    if (G.me) G.me = G.byId.get(G.me.id) || G.me;
+    m.events = d.ev || [];
+    for (const e of m.events) onEvent(e);
+    G.snapT = G.time;
+  };
+  Net.on.note = text => toast(text, 'bad');
+  Net.on.closed = had => { showRoom(); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
+  autoJoin();
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
@@ -7388,10 +7735,10 @@ function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
-  $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
+  $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
+  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { send({ t: 'out' }); G.online = false; } startTitle(); });
   $('rAgain').addEventListener('click', startMatch);
-  $('rMenu').addEventListener('click', startTitle);
+  $('rMenu').addEventListener('click', () => { G.online = false; startTitle(); });
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
   $('slot1').addEventListener('click', () => { if (G.me && G.me.slot !== 1) Input.press('swap'); });
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));
