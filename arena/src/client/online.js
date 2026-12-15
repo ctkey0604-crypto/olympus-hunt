@@ -63,7 +63,7 @@ export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Ne
 // ---- your InspiraPixel account: friends, who's online, invites ----
 // Signed in on Olympus Hunt means signed in here: both games are on the same site and share the sign-in it saved in
 // the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
-export const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, invite: null, note: null } };
+export const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, friends: null, invite: null, note: null } };
 export function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
 async function api(path, body) {
   const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -93,7 +93,7 @@ function connectHub() {
 }
 const hubSend = o => { const ws = Acct.hub; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 export const hubRoom = code => hubSend({ t: 'room', code: code || '' });   // friends see which room you're in
-export async function refreshFriends() { if (!Acct.name) return; Acct.data = await api('api/friends'); if (Acct.on.change) Acct.on.change(); }
+export async function refreshFriends() { if (!Acct.name) return; Acct.data = await api('api/friends'); if (Acct.on.change) Acct.on.change(); if (Acct.on.friends) Acct.on.friends(); }
 export async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
 export async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
 export async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }

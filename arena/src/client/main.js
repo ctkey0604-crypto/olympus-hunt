@@ -21,7 +21,7 @@ import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
-import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom } from './online.js';
+import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, answerFriend } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
 
 const $ = id => document.getElementById(id);
@@ -49,6 +49,7 @@ function startTitle() {
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false;
   showRecords(); drawLocker();   // (a level up may have unlocked something)
+  if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
 }
 function startMatch() {
@@ -647,16 +648,41 @@ function boot() {
     G.snapT = G.time;
   };
   Net.on.note = text => toast(text, 'bad');
-  // a friend's invite: a card at the top (in a match, a message: finish first)
-  Acct.on.invite = (from, code) => {
-    play('streak', 0.6);
-    if (G.state === 'play' && G.m && G.m.phase !== 'over') { toast(`${from} invites you to play: their room is ${code}`, 'gold'); G.pendingInvite = { from, code }; return; }
-    G.pendingInvite = { from, code };
-    $('inviteText').innerHTML = `<b>${esc(from)}</b> invites you to play`; $('inviteBox').hidden = false;
+  // Notices from friends: an invite to play, or a friend request. A banner at the top of the lobby with its buttons;
+  // during a match only a short message, and the banner waits until you're back in the lobby. One at a time.
+  G.notes = [];
+  const seenReq = new Set();
+  const showNote = () => {
+    const box = $('inviteBox'), n = G.notes[0];
+    if (!n || G.state === 'play') { box.hidden = true; return; }
+    $('inviteText').innerHTML = n.html; $('inviteJoin').textContent = n.yesLabel; $('inviteNo').textContent = n.noLabel;
+    box.hidden = false;
   };
+  G.showNote = showNote;
+  const note = n => {
+    if (G.notes.some(o => o.key === n.key)) return;
+    G.notes.push(n); play('streak', 0.6);
+    if (G.state === 'play') toast(n.inMatch, 'gold');
+    showNote();
+  };
+  Acct.on.invite = (from, code) => note({ key: 'inv' + from, html: `<b>${esc(from)}</b> invites you to play`, inMatch: `${from} invites you to play: answer in the lobby`, yesLabel: 'Join', noLabel: 'Not now',
+    yes: () => joinRoom(code, { name: playerName(), look: lookChoices() }) });
+  const friendsChanged = () => {
+    const inc = (Acct.data && Acct.data.incoming) || [];
+    for (const name of inc) if (!seenReq.has(name)) {
+      seenReq.add(name);
+      note({ key: 'req' + name, html: `<b>${esc(name)}</b> wants to be your friend`, inMatch: `${name} wants to be your friend`, yesLabel: 'Accept', noLabel: 'No',
+        yes: () => answerFriend(name, true), no: () => answerFriend(name, false) });
+    }
+    G.notes = G.notes.filter(n => !n.key.startsWith('req') || inc.includes(n.key.slice(3)));   // answered elsewhere: gone
+    showNote();
+    const b = document.querySelector('[data-panel="friends"]');
+    if (b) { b.dataset.count = inc.length || ''; b.classList.toggle('has-count', inc.length > 0); }
+  };
+  Acct.on.friends = friendsChanged;
   Acct.on.note = text => toast(text);
-  $('inviteJoin').addEventListener('click', () => { const p = G.pendingInvite; $('inviteBox').hidden = true; if (p) { G.pendingInvite = null; joinRoom(p.code, { name: playerName(), look: lookChoices() }); } });
-  $('inviteNo').addEventListener('click', () => { $('inviteBox').hidden = true; G.pendingInvite = null; });
+  $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
+  $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
   Net.on.closed = had => { showRoom(); hubRoom(''); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
   autoJoin();
   initLobby(Settings, saveSettings);

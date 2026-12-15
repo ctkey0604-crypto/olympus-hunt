@@ -630,3 +630,7 @@ a.word{text-decoration:none;display:inline-block}
 #inviteBox{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;background:#130d0bf0;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 6px 20px #000a;border-radius:3px;animation:guideIn .3s ease-out}
 #inviteBox b{color:var(--gold)}
 #frName{flex:1;width:auto;text-transform:none;letter-spacing:0;font-size:13px}
+.lobby-nav button.has-count{position:relative}
+.lobby-nav button.has-count::after{content:attr(data-count);position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--gold);color:#130d0b;font-size:11px;line-height:16px;font-weight:700;box-shadow:0 0 0 2px #000}
+#inviteBox{top:calc(max(14px,env(safe-area-inset-top)) + 72px)}   /* under the lobby menu, so its buttons stay free */
+@media (max-height:500px){#inviteBox{top:calc(max(8px,env(safe-area-inset-top)) + 48px)}}
