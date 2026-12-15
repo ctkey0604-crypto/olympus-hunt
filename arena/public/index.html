@@ -651,6 +651,10 @@ a.word{text-decoration:none;display:inline-block}
 #inviteBox{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;background:#130d0bf0;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 6px 20px #000a;border-radius:3px;animation:guideIn .3s ease-out}
 #inviteBox b{color:var(--gold)}
 #frName{flex:1;width:auto;text-transform:none;letter-spacing:0;font-size:13px}
+.lobby-nav button.has-count{position:relative}
+.lobby-nav button.has-count::after{content:attr(data-count);position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--gold);color:#130d0b;font-size:11px;line-height:16px;font-weight:700;box-shadow:0 0 0 2px #000}
+#inviteBox{top:calc(max(14px,env(safe-area-inset-top)) + 72px)}   /* under the lobby menu, so its buttons stay free */
+@media (max-height:500px){#inviteBox{top:calc(max(8px,env(safe-area-inset-top)) + 48px)}}
 
 </style>
 </head>
@@ -6641,7 +6645,7 @@ const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you &
 // ---- your InspiraPixel account: friends, who's online, invites ----
 // Signed in on Olympus Hunt means signed in here: both games are on the same site and share the sign-in it saved in
 // the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
-const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, invite: null, note: null } };
+const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, friends: null, invite: null, note: null } };
 function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
 async function api(path, body) {
   const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
@@ -6671,7 +6675,7 @@ function connectHub() {
 }
 const hubSend = o => { const ws = Acct.hub; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 const hubRoom = code => hubSend({ t: 'room', code: code || '' });   // friends see which room you're in
-async function refreshFriends() { if (!Acct.name) return; Acct.data = await api('api/friends'); if (Acct.on.change) Acct.on.change(); }
+async function refreshFriends() { if (!Acct.name) return; Acct.data = await api('api/friends'); if (Acct.on.change) Acct.on.change(); if (Acct.on.friends) Acct.on.friends(); }
 async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
 async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
 async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }
@@ -7176,7 +7180,7 @@ const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
 const { iconURL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
-const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom } = __client_online_js;
+const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, answerFriend } = __client_online_js;
 const { fromKeyframe, apply, applyGrids, mergeInput } = __shared_net_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
@@ -7229,6 +7233,7 @@ function startTitle() {
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false;
   showRecords(); drawLocker();   // (a level up may have unlocked something)
+  if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
 }
 function startMatch() {
@@ -7827,16 +7832,41 @@ function boot() {
     G.snapT = G.time;
   };
   Net.on.note = text => toast(text, 'bad');
-  // a friend's invite: a card at the top (in a match, a message: finish first)
-  Acct.on.invite = (from, code) => {
-    play('streak', 0.6);
-    if (G.state === 'play' && G.m && G.m.phase !== 'over') { toast(`${from} invites you to play: their room is ${code}`, 'gold'); G.pendingInvite = { from, code }; return; }
-    G.pendingInvite = { from, code };
-    $('inviteText').innerHTML = `<b>${esc(from)}</b> invites you to play`; $('inviteBox').hidden = false;
+  // Notices from friends: an invite to play, or a friend request. A banner at the top of the lobby with its buttons;
+  // during a match only a short message, and the banner waits until you're back in the lobby. One at a time.
+  G.notes = [];
+  const seenReq = new Set();
+  const showNote = () => {
+    const box = $('inviteBox'), n = G.notes[0];
+    if (!n || G.state === 'play') { box.hidden = true; return; }
+    $('inviteText').innerHTML = n.html; $('inviteJoin').textContent = n.yesLabel; $('inviteNo').textContent = n.noLabel;
+    box.hidden = false;
   };
+  G.showNote = showNote;
+  const note = n => {
+    if (G.notes.some(o => o.key === n.key)) return;
+    G.notes.push(n); play('streak', 0.6);
+    if (G.state === 'play') toast(n.inMatch, 'gold');
+    showNote();
+  };
+  Acct.on.invite = (from, code) => note({ key: 'inv' + from, html: `<b>${esc(from)}</b> invites you to play`, inMatch: `${from} invites you to play: answer in the lobby`, yesLabel: 'Join', noLabel: 'Not now',
+    yes: () => joinRoom(code, { name: playerName(), look: lookChoices() }) });
+  const friendsChanged = () => {
+    const inc = (Acct.data && Acct.data.incoming) || [];
+    for (const name of inc) if (!seenReq.has(name)) {
+      seenReq.add(name);
+      note({ key: 'req' + name, html: `<b>${esc(name)}</b> wants to be your friend`, inMatch: `${name} wants to be your friend`, yesLabel: 'Accept', noLabel: 'No',
+        yes: () => answerFriend(name, true), no: () => answerFriend(name, false) });
+    }
+    G.notes = G.notes.filter(n => !n.key.startsWith('req') || inc.includes(n.key.slice(3)));   // answered elsewhere: gone
+    showNote();
+    const b = document.querySelector('[data-panel="friends"]');
+    if (b) { b.dataset.count = inc.length || ''; b.classList.toggle('has-count', inc.length > 0); }
+  };
+  Acct.on.friends = friendsChanged;
   Acct.on.note = text => toast(text);
-  $('inviteJoin').addEventListener('click', () => { const p = G.pendingInvite; $('inviteBox').hidden = true; if (p) { G.pendingInvite = null; joinRoom(p.code, { name: playerName(), look: lookChoices() }); } });
-  $('inviteNo').addEventListener('click', () => { $('inviteBox').hidden = true; G.pendingInvite = null; });
+  $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
+  $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
   Net.on.closed = had => { showRoom(); hubRoom(''); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
   autoJoin();
   initLobby(Settings, saveSettings);
