@@ -14,6 +14,14 @@ const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.g
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
 export const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
+// Developer mode: the Playtest panel (match rules to experiment with) shows only here. Players never see it, and saved
+// Playtest rules are ignored outside it, so nobody gets stuck on odd rules. Turn it on with ?dev=1 in the address or
+// five quick taps on the version number; ?dev=0 turns it off.
+const devFlag = (() => { try { const q = new URLSearchParams(location.search).get('dev'); if (q === '1') localStorage.setItem('arena.dev', '1'); if (q === '0') localStorage.removeItem('arena.dev'); return localStorage.getItem('arena.dev') === '1'; } catch (e) { return false; } })();
+export const Dev = { on: devFlag };
+export function setDev(on) { Dev.on = on; try { if (on) localStorage.setItem('arena.dev', '1'); else localStorage.removeItem('arena.dev'); } catch (e) { /* fine */ } document.body.classList.toggle('dev', on); }
+// The match rules in use: all the Playtest ones in developer mode; for players, only the team size they picked.
+export const matchRules = () => (Dev.on ? Settings.pt : Settings.pt.teamSize !== undefined ? { teamSize: Settings.pt.teamSize } : {});
 export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
 export const saveRecords = () => save(REC, Records);
 export const saveSettings = () => save(KEY, Settings);
@@ -118,6 +126,7 @@ export function buildMenu(onPlay) {
 }
 export function showRecords() {
   const r = Records, L = myLevel(), nx = nextUnlock(L.level);
+  const fresh = !r.matches; $('welcome').hidden = !fresh; $('dailyCard').classList.toggle('later', fresh);   // a first visit: a welcome instead of challenges
   $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
   $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
   $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';

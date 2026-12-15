@@ -3,7 +3,7 @@
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
 
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } from '../shared/data.js';
-import { myLevel } from './menus.js';
+import { myLevel, Dev } from './menus.js';
 import { guideOn, resetGuide } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
@@ -67,7 +67,7 @@ export function initLobby(settings, save) {
 }
 const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
-const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
+const teams = () => (Dev.on && L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
 function drawModes() {
   const R = Net.room, lead = !R || iLead(), n = R ? R.size : teamSize();
   $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
@@ -205,7 +205,7 @@ function drawSettings() {
     <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
     <div class="lk"><span>First-match guide</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
-    <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
+    ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
     <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
     <p class="hint">Everything here is saved on this device.</p>
     <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;

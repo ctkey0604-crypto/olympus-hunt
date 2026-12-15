@@ -639,3 +639,31 @@ a.word{text-decoration:none;display:inline-block}
 body.building #tPing{display:none}
 #mini{pointer-events:auto;cursor:pointer}
 body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /* (left of the guide strip) */
+/* developer-only things (the Playtest panel): hidden unless developer mode is on */
+body:not(.dev) .devonly{display:none!important}
+/* a first visit: a short welcome in the lobby (in place of today's challenges, which wait for the first match) */
+#welcome p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--bone-dim)}
+#welcome b{color:var(--bone)}
+#welcome .cap{color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+#dailyCard.later{display:none}
+#ver{cursor:default}
+
+/* ---- LOBBY OPTION B (shown to Connor to pick; on with body.lookB): a calmer backdrop with firelight behind your
+   party, a bigger fighter, one menu bar, progress in one card, the tip in a quiet strip ---- */
+body.lookB #game.lobbybg{filter:blur(4px) brightness(.4) saturate(.7);transform:scale(1.05)}
+body.lookB .lobby-stage::before{content:'';position:absolute;left:50%;top:54%;width:min(80vh,640px);aspect-ratio:1.5;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#e8874a3a,#e8874a12 55%,transparent);pointer-events:none;z-index:-1}
+body.lookB .pslot.me canvas{width:clamp(190px,calc(var(--u)*40),320px)}
+body.lookB .pslot.me b{font-size:clamp(22px,calc(var(--u)*4),32px)}
+body.lookB .lobby-nav{background:#130d0bee;padding:4px;gap:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;align-self:start}
+body.lookB .lobby-nav button{background:transparent;box-shadow:none;border-radius:2px}
+body.lookB .lobby-nav button:hover{background:#2a1e19}
+body.lookB .lobby-nav button.on{background:#2a1e19;box-shadow:inset 0 -3px 0 var(--clay)}
+body.lookB .lobby-side{gap:0}
+body.lookB #levelCard{border-bottom-left-radius:0;border-bottom-right-radius:0}
+body.lookB #dailyCard{border-top-left-radius:0;border-top-right-radius:0;box-shadow:0 0 0 2px #000,inset 0 1px 0 var(--line)}
+body.lookB #welcome{margin-bottom:10px;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold)}
+body.lookB #tip{background:#130d0bcc;padding:6px 12px;box-shadow:0 0 0 1px #000,inset 3px 0 0 var(--gold);border-radius:2px;max-width:420px}
+body.lookB .lobby-play.card{box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line),0 8px 24px #000a}
+body.lookB #ver{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:2px;background:#ebc15222;color:var(--gold);box-shadow:inset 0 0 0 1px #ebc15266;letter-spacing:.06em}
+@media (max-height:500px){body.lookB .pslot.me canvas{width:150px}body.lookB .pslot.me b{font-size:17px}body.lookB .lobby-nav{padding:3px}}
+@media (max-height:500px){body.lookB .lobby-stage::before{left:24%;width:70vh}}

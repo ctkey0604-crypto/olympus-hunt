@@ -73,13 +73,19 @@
       <nav class="lobby-nav">
         <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
         <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
-        <button type="button" data-panel="playtest"><img data-ui="flask" alt="">Playtest</button>
+        <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
         <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
       </nav>
     </header>
     <aside class="lobby-side">
+      <div class="card" id="welcome" hidden>
+        <b class="cap">Welcome to Hearthenfell</b>
+        <p>Three colours, three forts. Each team guards its <b>Hearth</b>.</p>
+        <p>Chop trees, wall in your Hearth, then raid the others and put their fire out. First to 100 points wins.</p>
+        <p class="hint">Press Play: your first match shows you how, one step at a time.</p>
+      </div>
       <div class="card" id="levelCard">
         <div class="lvrow"><span class="lvbadge" id="lvBadge">1</span><div class="lvinfo"><b>Level</b><div class="xpbar"><i id="lvFill"></i></div><small id="lvText"></small></div></div>
         <p id="lvNext"></p>
@@ -97,7 +103,7 @@
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <p class="ver">v{{VERSION}}</p>
+        <p class="ver" id="ver">Early access · v{{VERSION}}</p>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>

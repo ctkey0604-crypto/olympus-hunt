@@ -15,7 +15,7 @@ import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, s
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
-import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
+import { buildMenu, Settings, saveSettings, matchRules, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
@@ -55,14 +55,14 @@ function startTitle() {
 function startMatch() {
   if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
   G.online = false;
-  const cfg = makeConfig(Settings.pt);
+  const cfg = makeConfig(matchRules());
   beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }), null);
 }
 // Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
 function onlinePlay() {
   unlockAudio(); play('click');
   if (Net.room.phase === 'match') send({ t: 'join' });
-  else if (iLead()) send({ t: 'start', pt: Settings.pt });
+  else if (iLead()) send({ t: 'start', pt: matchRules() });
 }
 // A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
 function beginMatch(m, meId) {
@@ -640,6 +640,13 @@ function boot() {
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
+  // developer mode (the Playtest panel): ?dev=1, or five quick taps on the version number
+  setDev(Dev.on);
+  let verTaps = [];
+  $('ver').addEventListener('click', () => {
+    const now = performance.now(); verTaps = verTaps.filter(t => now - t < 2500); verTaps.push(now);
+    if (verTaps.length >= 5) { verTaps = []; setDev(!Dev.on); toast(Dev.on ? 'Developer mode on: Playtest is in the menu' : 'Developer mode off'); showRoom(); }
+  });
   // ---- online rooms ----
   Net.on.room = room => {
     showRoom(); hubRoom(room.code);
