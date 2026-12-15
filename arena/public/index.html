@@ -660,6 +660,34 @@ a.word{text-decoration:none;display:inline-block}
 body.building #tPing{display:none}
 #mini{pointer-events:auto;cursor:pointer}
 body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /* (left of the guide strip) */
+/* developer-only things (the Playtest panel): hidden unless developer mode is on */
+body:not(.dev) .devonly{display:none!important}
+/* a first visit: a short welcome in the lobby (in place of today's challenges, which wait for the first match) */
+#welcome p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--bone-dim)}
+#welcome b{color:var(--bone)}
+#welcome .cap{color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-size:11px}
+#dailyCard.later{display:none}
+#ver{cursor:default}
+
+/* ---- LOBBY OPTION B (shown to Connor to pick; on with body.lookB): a calmer backdrop with firelight behind your
+   party, a bigger fighter, one menu bar, progress in one card, the tip in a quiet strip ---- */
+body.lookB #game.lobbybg{filter:blur(4px) brightness(.4) saturate(.7);transform:scale(1.05)}
+body.lookB .lobby-stage::before{content:'';position:absolute;left:50%;top:54%;width:min(80vh,640px);aspect-ratio:1.5;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#e8874a3a,#e8874a12 55%,transparent);pointer-events:none;z-index:-1}
+body.lookB .pslot.me canvas{width:clamp(190px,calc(var(--u)*40),320px)}
+body.lookB .pslot.me b{font-size:clamp(22px,calc(var(--u)*4),32px)}
+body.lookB .lobby-nav{background:#130d0bee;padding:4px;gap:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;align-self:start}
+body.lookB .lobby-nav button{background:transparent;box-shadow:none;border-radius:2px}
+body.lookB .lobby-nav button:hover{background:#2a1e19}
+body.lookB .lobby-nav button.on{background:#2a1e19;box-shadow:inset 0 -3px 0 var(--clay)}
+body.lookB .lobby-side{gap:0}
+body.lookB #levelCard{border-bottom-left-radius:0;border-bottom-right-radius:0}
+body.lookB #dailyCard{border-top-left-radius:0;border-top-right-radius:0;box-shadow:0 0 0 2px #000,inset 0 1px 0 var(--line)}
+body.lookB #welcome{margin-bottom:10px;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold)}
+body.lookB #tip{background:#130d0bcc;padding:6px 12px;box-shadow:0 0 0 1px #000,inset 3px 0 0 var(--gold);border-radius:2px;max-width:420px}
+body.lookB .lobby-play.card{box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line),0 8px 24px #000a}
+body.lookB #ver{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:2px;background:#ebc15222;color:var(--gold);box-shadow:inset 0 0 0 1px #ebc15266;letter-spacing:.06em}
+@media (max-height:500px){body.lookB .pslot.me canvas{width:150px}body.lookB .pslot.me b{font-size:17px}body.lookB .lobby-nav{padding:3px}}
+@media (max-height:500px){body.lookB .lobby-stage::before{left:24%;width:70vh}}
 
 </style>
 </head>
@@ -739,13 +767,19 @@ body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /*
       <nav class="lobby-nav">
         <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
         <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
-        <button type="button" data-panel="playtest"><img data-ui="flask" alt="">Playtest</button>
+        <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
         <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
       </nav>
     </header>
     <aside class="lobby-side">
+      <div class="card" id="welcome" hidden>
+        <b class="cap">Welcome to Hearthenfell</b>
+        <p>Three colours, three forts. Each team guards its <b>Hearth</b>.</p>
+        <p>Chop trees, wall in your Hearth, then raid the others and put their fire out. First to 100 points wins.</p>
+        <p class="hint">Press Play: your first match shows you how, one step at a time.</p>
+      </div>
       <div class="card" id="levelCard">
         <div class="lvrow"><span class="lvbadge" id="lvBadge">1</span><div class="lvinfo"><b>Level</b><div class="xpbar"><i id="lvFill"></i></div><small id="lvText"></small></div></div>
         <p id="lvNext"></p>
@@ -763,7 +797,7 @@ body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /*
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <p class="ver">v0.3.0</p>
+        <p class="ver" id="ver">Early access · v0.3.0</p>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -6494,6 +6528,14 @@ const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.g
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* storage off: fine */ } };
 
 const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
+// Developer mode: the Playtest panel (match rules to experiment with) shows only here. Players never see it, and saved
+// Playtest rules are ignored outside it, so nobody gets stuck on odd rules. Turn it on with ?dev=1 in the address or
+// five quick taps on the version number; ?dev=0 turns it off.
+const devFlag = (() => { try { const q = new URLSearchParams(location.search).get('dev'); if (q === '1') localStorage.setItem('arena.dev', '1'); if (q === '0') localStorage.removeItem('arena.dev'); return localStorage.getItem('arena.dev') === '1'; } catch (e) { return false; } })();
+const Dev = { on: devFlag };
+function setDev(on) { Dev.on = on; try { if (on) localStorage.setItem('arena.dev', '1'); else localStorage.removeItem('arena.dev'); } catch (e) { /* fine */ } document.body.classList.toggle('dev', on); }
+// The match rules in use: all the Playtest ones in developer mode; for players, only the team size they picked.
+const matchRules = () => (Dev.on ? Settings.pt : Settings.pt.teamSize !== undefined ? { teamSize: Settings.pt.teamSize } : {});
 const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
 const saveRecords = () => save(REC, Records);
 const saveSettings = () => save(KEY, Settings);
@@ -6598,6 +6640,7 @@ function buildMenu(onPlay) {
 }
 function showRecords() {
   const r = Records, L = myLevel(), nx = nextUnlock(L.level);
+  const fresh = !r.matches; $('welcome').hidden = !fresh; $('dailyCard').classList.toggle('later', fresh);   // a first visit: a welcome instead of challenges
   $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
   $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
   $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
@@ -6723,7 +6766,7 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Records, saveRecords, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+return { Settings, Dev, setDev, matchRules, Records, saveRecords, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
 })();
 
 // ---- client/guide.js ----
@@ -6888,7 +6931,7 @@ return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, leaveRoom, send, i
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } = __shared_data_js;
-const { myLevel } = __client_menus_js;
+const { myLevel, Dev } = __client_menus_js;
 const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
@@ -6964,7 +7007,7 @@ function initLobby(settings, save) {
 }
 const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
-const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
+const teams = () => (Dev.on && L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
 function drawModes() {
   const R = Net.room, lead = !R || iLead(), n = R ? R.size : teamSize();
   $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
@@ -7102,7 +7145,7 @@ function drawSettings() {
     <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
     <div class="lk"><span>First-match guide</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
-    <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
+    ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
     <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
     <p class="hint">Everything here is saved on this device.</p>
     <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
@@ -7378,7 +7421,7 @@ const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, st
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
-const { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
+const { buildMenu, Settings, saveSettings, matchRules, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
@@ -7443,14 +7486,14 @@ function startTitle() {
 function startMatch() {
   if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
   G.online = false;
-  const cfg = makeConfig(Settings.pt);
+  const cfg = makeConfig(matchRules());
   beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }), null);
 }
 // Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
 function onlinePlay() {
   unlockAudio(); play('click');
   if (Net.room.phase === 'match') send({ t: 'join' });
-  else if (iLead()) send({ t: 'start', pt: Settings.pt });
+  else if (iLead()) send({ t: 'start', pt: matchRules() });
 }
 // A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
 function beginMatch(m, meId) {
@@ -8028,6 +8071,13 @@ function boot() {
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
+  // developer mode (the Playtest panel): ?dev=1, or five quick taps on the version number
+  setDev(Dev.on);
+  let verTaps = [];
+  $('ver').addEventListener('click', () => {
+    const now = performance.now(); verTaps = verTaps.filter(t => now - t < 2500); verTaps.push(now);
+    if (verTaps.length >= 5) { verTaps = []; setDev(!Dev.on); toast(Dev.on ? 'Developer mode on: Playtest is in the menu' : 'Developer mode off'); showRoom(); }
+  });
   // ---- online rooms ----
   Net.on.room = room => {
     showRoom(); hubRoom(room.code);
