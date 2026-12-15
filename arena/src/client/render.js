@@ -7,7 +7,7 @@ import { WEAPONS, RARITY, TEAMS, PIECES } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
+import { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawText, textSprite } from './font.js';
 
@@ -445,7 +445,9 @@ function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return
 // its log tops over the stone's face or leaving a gap above it.)
 function joinMask(map, tx, ty) {
   const k = (x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
-  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
+  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; };
+  const blockDoor = (x, y) => k(x, y) === 3 && (k(x, y - 1) === 2 || k(x, y + 1) === 2);   // a door between stones is drawn as a block, like them
+  const wood = (x, y) => { const v = k(x, y); return v === 1 || (v === 3 && !blockDoor(x, y)); };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
 // A piece just built rises out of the ground: short and wide, then up past its height and settling (a quarter second).
@@ -497,7 +499,11 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
   } else if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
-    const s = doorTile(mask, open, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay);
+    const wallish = (x, y) => { const v = map.sKind[y * map.n + x]; return v >= 1 && v <= 3; };   // a door turns along its wall, stone included
+    const turn = (wallish(b.tx, b.ty - 1) ? 1 : 0) | (wallish(b.tx + 1, b.ty) ? 2 : 0) | (wallish(b.tx, b.ty + 1) ? 4 : 0) | (wallish(b.tx - 1, b.ty) ? 8 : 0);
+    if ((turn & 5) && !(turn & 10) && (stoneish(b.tx, b.ty - 1) || stoneish(b.tx, b.ty + 1))) {   // in an up-down stone run: a block like the stones
+      const s = doorBlock(open, tm.color, stoneish(b.tx, b.ty + 1)); ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
+    } else { const s = doorTile(mask, open, tm.color, turn); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
   } else if (b.kind === 'hearth') {
     const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;

@@ -301,13 +301,16 @@ export function palisadeTile(mask, band) {
 }
 // A door in the palisade, turned to sit along its wall: a framed door facing you in a left-right wall, a hatch of
 // planks seen from above in an up-down one. Open (a dark gap) while a teammate passes.
-export function doorTile(mask, open, band) {
-  const H = PAL_H, oy = H + 16, upDown = (mask & 5) && !(mask & 10);
-  return cached('dt' + mask + open + band + upDown, 18, oy + 18, 1, oy, (x, ax, ay) => {
+// turn: which way the wall runs, counting stone too (mask, for joining, only counts wood above and below).
+export function doorTile(mask, open, band, turn = mask) {
+  const H = PAL_H, oy = H + 16, upDown = !!((turn & 5) && !(turn & 10));
+  return cached('dt' + mask + open + band + upDown + turn, 18, oy + 18, 1, oy, (x, ax, ay) => {
     const bl = ay + 12, cx = ax + 8;
     if (upDown) {
+      // between stone blocks (drawn a little lower than logs), the hatch fills the gap down on the ground instead
+      const stoneN = (turn & 1) && !(mask & 1), stoneS = (turn & 4) && !(mask & 4);
       if (mask & 1) palStrip(x, cx - 4, cx + 4, bl - 16 - H + 1, bl - 16 - H + 6, band);
-      const ya = bl - 16 - H + 6, yb = bl - H + 1;
+      const ya = stoneN ? bl - 12 : bl - 16 - H + 6, yb = stoneS ? bl : bl - H + 1;
       if (open) { x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(cx - 4, ya, 8, yb - ya); }
       else {
         x.fillStyle = INK; x.fillRect(cx - 5, ya, 10, yb - ya);
@@ -315,7 +318,7 @@ export function doorTile(mask, open, band) {
         x.fillStyle = LOG.seam; x.fillRect(cx - 1, ya, 1, yb - ya);
         x.fillStyle = '#636a72'; x.fillRect(cx - 4, ya + 2, 8, 1); x.fillRect(cx - 4, yb - 3, 8, 1);
       }
-      if (!(mask & 4)) palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);     // the post at the near end (none when the wall carries on)
+      if (!(turn & 4)) palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);     // the post at the near end (none when the wall carries on)
       return;
     }
     const top = bl - H - 2;
@@ -329,6 +332,29 @@ export function doorTile(mask, open, band) {
       x.fillStyle = '#6b4528'; x.fillRect(ax + 7, top + 3, 1, bl - top - 3); x.fillRect(ax + 10, top + 3, 1, bl - top - 3);
       x.fillStyle = '#636a72'; x.fillRect(ax + 4, top + 6, 9, 1); x.fillRect(ax + 4, bl - 4, 9, 1);
       x.fillStyle = '#c9a032'; x.fillRect(ax + 11, top + 9, 1, 2);
+    }
+  });
+}
+// A door in an up-down wall of stone: a block the size of a stone block (same top and front as wallSprite), a hatch of
+// planks with iron bands seen from above, so it sits in the run like the stones either side. S: wall carries on south
+// (no front face then). Drawn at the tile's bottom-left, like a stone wall.
+export function doorBlock(open, band, S) {
+  return cached('db' + open + band + S, 18, 30, 1, 27, (x, sx, sy) => {
+    const top = sy - 16 - WALL_H, front = sy - WALL_H;
+    x.fillStyle = INK; x.fillRect(sx - 1, top - 1, 18, (S ? 16 : 16 + WALL_H) + 2);
+    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(sx + 2, top, 12, 16); x.fillStyle = '#6b4528'; x.fillRect(sx, top, 2, 16); x.fillRect(sx + 14, top, 2, 16); }
+    else {
+      x.fillStyle = LOG.mid; x.fillRect(sx, top, 16, 16);
+      x.fillStyle = LOG.seam; for (let i = 4; i < 16; i += 4) x.fillRect(sx + i, top, 1, 16);
+      x.fillStyle = LOG.hi; for (let i = 1; i < 16; i += 4) x.fillRect(sx + i, top, 1, 16);
+      x.fillStyle = '#636a72'; x.fillRect(sx, top + 3, 16, 2); x.fillRect(sx, top + 11, 16, 2);
+      x.fillStyle = '#8a9098'; x.fillRect(sx + 2, top + 3, 1, 1); x.fillRect(sx + 13, top + 3, 1, 1); x.fillRect(sx + 2, top + 11, 1, 1); x.fillRect(sx + 13, top + 11, 1, 1);
+    }
+    if (!S) {                                          // the face toward you: the door's edge, with the team's band
+      x.fillStyle = LOG.side; x.fillRect(sx, front, 16, WALL_H);
+      x.fillStyle = LOG.seam; for (let i = 4; i < 16; i += 4) x.fillRect(sx + i, front, 1, WALL_H);
+      x.fillStyle = INK; x.fillRect(sx, front - 1, 16, 1); x.fillStyle = band; x.fillRect(sx, front, 16, 2);
+      x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx, sy + 1, 16, 2);
     }
   });
 }
