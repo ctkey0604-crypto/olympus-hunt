@@ -227,7 +227,8 @@ target such as 1-2 Hearths per match):
 
 ## Online play (built 15 Dec, tested on this computer; not live yet)
 
-- **What works:** rooms with a 5-letter code or an invite link (`?join=CODE`); friends stand on the lobby stage; the
+- **What works:** play with friends by inviting them from your friends list (no codes or links: Connor, 15 Dec; a
+  room's code is only used inside the game); friends stand on the lobby stage; the
   leader picks the team size (and their Playtest settings) and presses Play; the server runs the match with bots in
   every empty seat; people can join a match that's on (they take a bot's seat) and leave (a bot carries on). Your own
   moves show at once (prediction) and are corrected from the server. Signed in with the InspiraPixel account (the one
