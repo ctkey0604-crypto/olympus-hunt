@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 14 Dec 2026, version **0.2**: the team mode, now called Hearthenfell, with levels and music. `PLAN.md` (same folder) has the game, the decisions behind it
+Updated 15 Dec 2026, version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
 ## Where things stand
@@ -157,7 +157,72 @@ and the project layout. This file is how to work on it and where things stand.
   - Fists are only what's in your empty hand: everyone comes back with a weapon. The punch animation also
     shows when gathering.
   - Online play, the Android app, accounts and cosmetics aren't started.
-  - The game has no real name yet.
+
+## Launch checklist (audit of 15 Dec 2026)
+
+A full play-through of every screen (lobby, each panel, countdown, building, fighting, falling, scoreboard, pause,
+results) on a laptop (1280x720), a Chromebook (1366x768), a Pixel 7 and an iPhone 13 held sideways, judged against a
+finished, published indie game. Speed was measured with the processor slowed 4x (cheap Chromebook) and 6x (cheap
+phone). `[x]` = done.
+
+**Must fix (before anyone outside sees it)**
+- [ ] **Online play before it goes online (Connor, 15 Dec):** real matches with other people, a party you can invite
+      friends into, and friends: send a request, accept or decline, add by name. Plan in PLAN.md ("Online play").
+      Needs a decision first: where it lives and how it shares InspiraPixel accounts with Olympus Hunt.
+- [x] The page's description (what search results and shared links show) still describes the old Greek battle royale
+      (Cornucopia, Favor, closing fog). Same in `package.json`.
+- [x] Phones: the first-match guide strip sits right on top of the "Build your fort!" banner at the start.
+- [x] Phones: messages ("A wooden wall of yours was destroyed") cover the Fire button; the Ship button half covers the
+      corner of the map. (Messages now sit left of the thumb buttons; Ship sits beside Use.)
+- [x] Name tags over teammates pile into each other when they stand together ("UMAYURI").
+- [x] Build bar restyle: bigger icons, the name of each piece on phones too (phones show only the cost now, so a new
+      player can't tell a door from a wall), costs in red when you can't afford them. (Done: pictures cropped and
+      zoomed in whole steps, a wood or stone icon on each part of the cost, each part red when short, one row on phones.)
+- [ ] The music has never been heard by a person. **Connor: please listen.** Recordings: `test/listen/music-lobby.mp3` and
+      `music-match.mp3` (made with `tools/record_music.mjs`; not committed).
+- [x] No app icon, no browser tab icon, no install info (a web manifest). Needed for the Play Store and for "Add to
+      home screen". (Done: icons made from the Hearth emblem by `tools/make_icons.mjs`, a tab icon built into the page,
+      `public/manifest.webmanifest`. A designed store icon can replace it later.)
+- [x] Privacy policy and credits pages. Google Play requires a privacy policy link for every app, even one that
+      collects nothing. Credits: Inspirapixel, the fonts' licences, "made with Capacitor". (Done: in Settings under "Privacy and credits", and
+      `public/privacy.html` for the store link; plus a Delete saved data button. Its web address waits on hosting.)
+- [ ] Android app through Capacitor: project, landscape lock, splash screen, the phone's Back button pauses (instead of
+      closing the game), keep the screen awake in a match, version number shared between the game and the app.
+- [x] Lobby: the grey "+ Invite" silhouettes are gone (Connor, 15 Dec); just you on the stage.
+- [ ] Decide what a player sees from Playtest (a tool for us) and Friends (a "coming later" page) in a first release:
+      hide them, or keep them.
+
+**Should fix (makes it feel finished)**
+- [ ] The match HUD is small on a laptop and Chromebook: wood/stone/coins, the clock, the "Hearths safe" timer and the
+      kill feed use 10-12 px text, and the health bar is thin. Scale the HUD up a step on big screens.
+- [ ] Phones never show your level progress or daily challenges (the lobby hides that card for room). Add a small
+      level badge you can tap to open them.
+- [ ] Settings are thin: only Sound and Music on/off. Add volume sliders (effects, music), screen shake on/off, and
+      "reduce flashing". Bigger text would help phones.
+- [x] The fist icon in the weapon slots reads as a face.
+- [x] The start banner's small line ("Hearths are safe for 2:00 ...") is grey on grass and hard to read.
+- [ ] The lobby runs at about 38 frames a second even on a fast machine, because the blur behind the menu is redone
+      every frame. Fine on a good GPU, but a cheap Chromebook will feel it. Blur a still picture instead, or draw the
+      backdrop at half size.
+- [ ] `style.css` has piled up: many later rules override earlier ones (the phone rules for the lobby are spread over
+      eight separate blocks). Merge them so each part of the screen is styled in one place.
+- [x] Results: the best player line says "You (you!)" when it's you.
+- [ ] A first-time player lands straight in the lobby. A short "tap to start" title moment (logo, Inspirapixel)
+      would also unlock sound properly on phones.
+- [ ] Hosting on inspirapixel.com is undecided (alongside Olympus Hunt, or its own site); needed before online play
+      and for the privacy policy's address.
+
+**Nice to have**
+- [ ] Rebind keys; a left-handed layout for touch.
+- [ ] Colour-blind help: teams are told apart by colour alone (red/yellow/blue/purple). A small shape per team on
+      flags, name tags and the scoreboard would help.
+- [ ] Controller support (Chromebooks and Android both take game pads).
+- [ ] A match recap card to share.
+- [ ] Trademark check on the name before launch (see PLAN.md).
+
+**What's already good:** no errors anywhere in the walk-through; matches stay at a smooth 60 frames a second with the
+processor slowed 4x and 6x; the pixel art is consistent and readable in a fight; the results screen, pause menu and
+scoreboard fit every screen; the team reveal and callouts feel like a real game.
 
 ## Playing it
 
@@ -180,6 +245,10 @@ and the project layout. This file is how to work on it and where things stand.
 4. `node test/play_check.mjs` opens the page on a laptop-sized screen and a phone held sideways, checks for errors,
    and saves screenshots to `test/shots/` (not committed).
 5. `node tools/sprite_sheet.mjs` draws every fighter frame big into `test/shots/sprites.png`, for checking art.
+6. `node tools/audit.mjs` walks every screen on a laptop, a Chromebook, a Pixel 7 and an iPhone 13 (or name one) and
+   saves screenshots to `test/shots/audit/`.
+7. `node tools/record_music.mjs` records the music to `test/listen/` to listen to; `node tools/make_icons.mjs` remakes
+   the icons from the emblem (then build again).
 
 Rules for the source (the build explains itself if broken): imports on one line; export only with
 `export function / const / class` or `export { a, b }`; never `export let`; one name per `export const` (the

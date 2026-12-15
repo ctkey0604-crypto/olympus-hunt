@@ -3,7 +3,7 @@
 // and how badly depends on the skill setting), and gets sharper the more real players it faces.
 //
 // Every bot has a job on its team: a BUILDER gathers wood and stone and keeps the fort's walls up (and turns them to
-// stone), a GUARD stays home and defends, FIGHTERS go out to loot and fight. Anyone carrying Greek fire raids the
+// stone), a GUARD stays home and defends, FIGHTERS go out to loot and fight. Anyone carrying a firebomb raids the
 // team that's winning. Two speeds: a few times a second it DECIDES; every tick it ACTS on that decision.
 
 import { rnd, rndRange, pickWeighted } from './rng.js';

@@ -90,7 +90,7 @@ const ICONS = {
   spear:  ['.......hw', '......hWh', '.......n.', '......n..', '.....n...', '....n....', '...n.....', '..n......', '.n.......'],
   axe:    ['...hhh...', '..hhhhh..', '..hWWn...', '...hn....', '...n.....', '..n......', '.n.......', 'n........'],
   bow:    ['..nnw...', '.n..w...', 'n...w...', 'n...w...', 'n...w...', 'n...w...', '.n..w...', '..nnw...'],
-  fists:  ['.sss..', 'sSsSs.', 'sssssS', 'sSSSsS', '.ssss.'],
+  fists:  ['.s.s.s..', 'sssssss.', 'sSsSsSs.', 'sssssssS', 'SSSSsssS', '.ssSSssS', '..sssSS.', '..NnnN..', '..NnnN..'],   // a clenched fist and a leather cuff
   herb:   ['..g.g..', '.gGgGg.', 'gGgggGg', '.ggGgg.', '..yny..', '...n...', '..n.n..'],
   elixir: ['..NN..', '..ww..', '..ww..', '.rrrr.', 'rrwrrr', 'rrrrRr', '.rrRR.'],
   scraps: ['.nnnn..', 'nnNnnn.', 'nNnnNnn', '.nnnnNn', '..nnnn.'],

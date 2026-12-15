@@ -582,7 +582,11 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     if (ally) {                                           // teammates: their name above them, a bar if hurt; your party in gold
       const party = !!(o.viewer && f.party && f.party === o.viewer.party);
       if (f.hp < f.maxHp) bar(ctx, x, top - 4, 12, f.hp / f.maxHp, tc.light);
-      const ny = top - (f.hp < f.maxHp ? 11 : 8), w = textSprite(f.name, party ? '#ebc152' : tc.light).width;
+      const w = textSprite(f.name, party ? '#ebc152' : tc.light).width, boxes = tags.boxes || (tags.boxes = []);
+      let ny = top - (f.hp < f.maxHp ? 11 : 8);
+      const lx = x + (party ? 3 : 0) - w / 2 - (party ? 7 : 1), rx = x + (party ? 3 : 0) + w / 2 + 1;
+      for (let i = 0; i < 4 && boxes.some(b => lx < b[1] && rx > b[0] && Math.abs(ny - b[2]) < 7); i++) ny -= 7;   // teammates side by side: names stack instead of running together
+      boxes.push([lx, rx, ny]);
       drawText(ctx, f.name, x + (party ? 3 : 0), ny, party ? '#ebc152' : tc.light);
       if (party) {                                       // a little gold diamond: in your party
         const px = Math.round(x + 3 - w / 2 - 5), py = Math.round(ny + 2);

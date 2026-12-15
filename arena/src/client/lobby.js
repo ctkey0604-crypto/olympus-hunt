@@ -27,6 +27,11 @@ export function initLobby(settings, save) {
     else if (b.dataset.act === 'music') setMusic(!isMusicOn());
     else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
+    else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tap again: delete your look, level and records'; return; }
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.')) localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
+      location.reload(); return;
+    }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
     drawSettings();
   });
@@ -63,33 +68,18 @@ function drawModes() {
   $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
   $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
 }
-// Room beside you for your party: one Invite slot for each other seat on your team.
+// Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
+// size picker already says how many play on a team). With online play, friends who join stand either side of you
+// as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
 function drawParty() {
-  const others = Math.max(0, teamSize() - 1), left = Math.floor(others / 2), right = others - left, P = $('party'), me = P.querySelector('.me');
+  const P = $('party'), me = P.querySelector('.me');
   for (const el of [...P.querySelectorAll('.invite, .pside')]) el.remove();
-  // two sides of equal width either side of you (the party is a grid: 1fr, you, 1fr), so you always stand in the middle
-  const sideL = document.createElement('div'), sideR = document.createElement('div');
+  const sideL = document.createElement('div'), sideR = document.createElement('div');   // two equal sides keep you centred
   sideL.className = 'pside l'; sideR.className = 'pside r';
   P.insertBefore(sideL, me); P.appendChild(sideR);
-  const slot = () => {                               // an empty spot: a dark silhouette waiting for a friend
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'pslot invite'; b.dataset.panel = 'friends';
-    b.innerHTML = '<canvas width="96" height="96"></canvas><span><i>+</i> Invite</span>';
-    drawGhost(b.querySelector('canvas'));
-    return b;
-  };
-  for (let i = 0; i < left; i++) sideL.appendChild(slot());
-  for (let i = 0; i < right; i++) sideR.appendChild(slot());
-  P.classList.toggle('many', others > 3);
+  P.classList.remove('many');
   L.placeKey = '';
-  $('squadName').textContent = { 2: 'Your duo', 4: 'Your squad', 6: 'Your six' }[teamSize()] || 'Your team';
-}
-// A fighter's shape in shadow, for an empty party spot.
-function drawGhost(cv) {
-  const fr = bodyFrames(lookFrom(DEFAULT_LOOK)).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
-  x.imageSmoothingEnabled = false;
-  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
-  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
-  x.globalCompositeOperation = 'source-atop'; x.fillStyle = '#1b1410'; x.fillRect(0, 0, 96, 96); x.globalCompositeOperation = 'source-over';
+  $('squadName').textContent = '';
 }
 // The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour. It's sized to the
 // party: centred on you, wide enough that the friend at each end stands on it. Your friends stand a little further
@@ -185,7 +175,9 @@ function drawSettings() {
     <div class="lk"><span>First-match guide</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     <div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>
-    <p class="hint">Everything here is saved on this device.</p>`;
+    <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
+    <p class="hint">Everything here is saved on this device.</p>
+    <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
 }
 const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || 'You'; };
 export const playerName = () => (L.settings.name || '').trim() || 'You';

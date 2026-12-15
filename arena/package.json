@@ -1,8 +1,9 @@
 {
-  "name": "arena",
+  "name": "hearthenfell",
   "private": true,
+  "version": "0.3.0",
   "type": "module",
-  "description": "Inspirapixel's battle royale prototype (working title: arena). No packages needed: node build.mjs makes public/index.html.",
+  "description": "Hearthenfell (folder and code name: arena), an Inspirapixel game: colors v colors. No packages needed: node build.mjs makes public/index.html.",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim_check.mjs",

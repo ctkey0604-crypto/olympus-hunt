@@ -20,14 +20,29 @@ export const itemName = it => it.k === 'weapon' ? weaponName(it) : it.k === 'coi
 
 // Little pictures of each piece for the build bar, in your team's colour.
 const PIECE_URL = {};
+const PIECE_DIM = {};
+// A build card's picture at a whole-number zoom (sharp pixels) that fits a box of w x h.
+function pieceImg(kind, team, w, h, strict) {
+  const url = pieceURL(kind, team), [pw, ph] = PIECE_DIM[kind + team], fit = Math.min(w / pw, h / ph);
+  const k = fit < 1 ? fit : Math.floor(fit + (strict ? 0 : 0.25));   // (a little over the box is fine on a big screen; a phone card has no room)
+  return `<img src="${url}" width="${pw * k}" height="${ph * k}" alt="">`;
+}
+// What a piece costs, a resource icon per part; red where you don't have enough.
+const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 export function pieceURL(kind, team) {
   const key = kind + team;
   if (PIECE_URL[key]) return PIECE_URL[key];
   const tm = TEAMS[team], col = tm.color;
   const s = kind === 'remove' ? removeIcon() : kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col)
     : PIECES[kind].size ? buildingSprite(kind, col, tm.shade, tm.light) : wallSprite(0, 1, col);
-  const c = document.createElement('canvas'); c.width = s.c.width; c.height = s.c.height;
-  c.getContext('2d').drawImage(s.c, 0, 0);
+  // crop the empty space round the picture, so small pieces (a wall, a door) fill their card like big ones
+  const W = s.c.width, H = s.c.height, px = s.c.getContext('2d').getImageData(0, 0, W, H).data;
+  let x0 = W, y0 = H, x1 = -1, y1 = -1;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  if (x1 < 0) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
+  const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
+  c.getContext('2d').drawImage(s.c, -x0, -y0);
+  PIECE_DIM[key] = [c.width, c.height];
   return (PIECE_URL[key] = c.toDataURL());
 }
 
@@ -42,8 +57,8 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
-    const P = PIECES[k] || { name: 'Remove', cost: {} }, cost = k === 'remove' ? 'half back' : Object.entries(P.cost).map(([r, n]) => `${n} ${r}`).join(' + ');
-    return `<button type="button" class="bp${P.size ? ' bld' : ''}${k === 'remove' ? ' rm' : ''}" data-k="${k}"><kbd>${i + 1}</kbd><img src="${pieceURL(k, me.team)}" alt=""><b>${esc(P.name)}</b><em>${cost}</em></button>`;
+    const P = PIECES[k];   // (two sizes of picture: the page shows the big one with a mouse, the small one on a phone)
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><b>${esc(P.name)}</b><em>${costHTML(P.cost, me)}</em></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
@@ -99,10 +114,12 @@ export function updateHud(m, me, o) {
       const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
       const cost = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
       const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
-      const key = k + (o.piece === k) + short + full + (a ? a.level : 0);
+      const lacks = Object.entries(cost).map(([r, n]) => (me[r] || 0) < n ? 1 : 0).join('');
+      const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
-        cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.querySelector('em').classList.toggle('no', short);
-        if (k === 'armory') { el.querySelector('b').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory'; el.querySelector('em').textContent = Object.entries(cost).map(([r, n]) => `${n} ${r}`).join(' + ') || 'done'; }
+        cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
+        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : costHTML(cost, me);
+        if (k === 'armory') el.querySelector('b').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
     const P = PIECES[o.piece], g = o.ghost;

@@ -1,4 +1,4 @@
-// COMBAT: swings, arrows, rolls, sprinting and stamina, healing, Greek fire, damage, deaths, coins.
+// COMBAT: swings, arrows, rolls, sprinting and stamina, healing, firebombs, damage, deaths, coins.
 // Everything a fighter does with their buttons, except opening things and building (match.js, build.js).
 
 import { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
@@ -34,7 +34,7 @@ export function gainCoins(m, f, n, why) {
   emit(m, 'coins', { id: f.id, amount: n, why });
 }
 
-// The buttons one fighter pressed this tick: aim, roll, sprint, swap, heal, Greek fire, attack.
+// The buttons one fighter pressed this tick: aim, roll, sprint, swap, heal, firebombs, attack.
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;

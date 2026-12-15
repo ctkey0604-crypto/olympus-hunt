@@ -199,7 +199,7 @@ export function showResults(m, me, prog) {
     if (best.kills) bits.push(`${best.kills} takedown${best.kills === 1 ? '' : 's'}`);
     if (best.hearthsOut) bits.push(`${best.hearthsOut} Hearth${best.hearthsOut === 1 ? '' : 's'} put out`);
     if (best.wrecked) bits.push(`${best.wrecked} building${best.wrecked === 1 ? '' : 's'} wrecked`);
-    mvp.innerHTML = `<canvas width="24" height="24"></canvas><div><b>BEST PLAYER</b><strong style="color:${TEAMS[best.team].light}">${esc(best.name)}${best === me ? ' (you!)' : ''}</strong><small>${bits.join(' · ')}</small></div>`;
+    mvp.innerHTML = `<canvas width="24" height="24"></canvas><div><b>BEST PLAYER</b><strong style="color:${TEAMS[best.team].light}">${best === me ? 'You!' : esc(best.name)}</strong><small>${bits.join(' · ')}</small></div>`;
     portrait(mvp.querySelector('canvas'), best.look);
   }
 
