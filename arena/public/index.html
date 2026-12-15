@@ -6689,7 +6689,7 @@ const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
 const { setMuted, isMuted, setMusic, isMusicOn } = __client_audio_js;
-const { Net, Acct, checkOnline, newRoomCode, inviteLink, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, addFriend, answerFriend, removeFriend, inviteFriend } = __client_online_js;
+const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, addFriend, answerFriend, removeFriend, inviteFriend } = __client_online_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
@@ -6715,7 +6715,7 @@ function initLobby(settings, save) {
   L.settings = settings; L.save = save;
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
-  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); if (e.key === 'Enter' && e.target.id === 'frName') netAction('add'); });
+  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') netAction('add'); });
   Acct.on.change = () => { showName(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -6765,7 +6765,7 @@ function drawModes() {
   $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
   if (R) {
     const host = R.people.find(p => p.leader);
-    $('modeNote').textContent = `Room ${R.code} · ${R.people.length} ${R.people.length === 1 ? 'person' : 'people'} · bots fill the rest`;
+    $('modeNote').textContent = `Your party of ${R.people.length} · bots fill the rest`;
     $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
     $('playBtn').disabled = !lead && R.phase !== 'match';
   } else {
@@ -6793,7 +6793,7 @@ function drawParty() {
   });
   P.classList.toggle('many', others.length > 3);
   L.placeKey = '';
-  $('squadName').textContent = others.length ? (Net.room ? 'Room ' + Net.room.code : '') : '';
+  $('squadName').textContent = others.length ? 'Your party' : '';
 }
 // A friend on the stage, in their look.
 function drawFriend(cv, look) {
@@ -6926,23 +6926,12 @@ function drawLocker() {
 function drawFriends() {
   const el = $('friends'), R = Net.room;
   const later = friendsHTML();
-  if (Net.ok === false) {
-    el.innerHTML = `<h3>Play with friends</h3><p>Online play works on the website. This copy of the game runs on its own, with bots.</p>${later}`;
-    return;
-  }
-  if (!R) {
-    el.innerHTML = `<h3>Play with friends</h3>
-      <p>Make a room and send your friends its code or link. You all play on one team; bots fill the other seats.</p>
-      <div class="frbtns"><button type="button" class="word on" data-net="make">Make a room</button></div>
-      <div class="joinrow"><input id="joinCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button type="button" class="word" data-net="join">Join</button></div>
-      <p class="hint" id="netMsg">${Net.ok === null ? 'Checking for the server…' : ''}</p>${later}`;
-    return;
-  }
-  const lead = iLead(), host = R.people.find(p => p.leader);
-  el.innerHTML = `<h3>Room <b class="code">${esc(R.code)}</b></h3>
-    <div class="frbtns"><button type="button" class="word on" data-net="copy">Copy invite link</button><button type="button" class="word" data-net="leave">Leave room</button></div>
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends works on the website. This copy of the game runs on its own, with bots.</p>`; return; }
+  const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
-    <p class="hint" id="netMsg">${R.phase === 'match' ? 'A match is on: press Join the match.' : lead ? 'You lead: pick the team size and press Play.' : `Waiting for ${esc(host ? host.name : 'the leader')} to press Play.`}</p>${later}`;
+    <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
+    <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>` : '';
+  el.innerHTML = party + later + `<p class="hint" id="netMsg"></p>`;
 }
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
@@ -6951,11 +6940,11 @@ function friendsHTML() {
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
-  const inv = Net.room ? 'Invite' : 'Play together';
+  const inv = 'Invite';
   return `<h3>Friends <small class="who">signed in as ${esc(Acct.name)}</small></h3>
     <div class="joinrow"><input id="frName" type="text" maxlength="24" placeholder="Add a friend by name" autocomplete="off" spellcheck="false" aria-label="Friend's name"><button type="button" class="word" data-net="add">Add</button></div>
     ${D.incoming && D.incoming.length ? `<p class="cap">Want to be your friend</p><ul class="roomlist">${D.incoming.map(n => `<li>${esc(n)}<span class="sp"></span><button type="button" class="word on" data-net="yes" data-name="${esc(n)}">Accept</button><button type="button" class="word" data-net="no" data-name="${esc(n)}">No</button></li>`).join('')}</ul>` : ''}
-    ${D.friends && D.friends.length ? `<ul class="roomlist">${D.friends.map(f => `<li><i class="dot${f.online ? ' on' : ''}"></i>${esc(f.name)}${Net.code && f.room === Net.code ? ' <small>in your room</small>' : f.online ? ' <small>online</small>' : ''}<span class="sp"></span>${f.online && !(Net.code && f.room === Net.code) ? `<button type="button" class="word on" data-net="invite" data-name="${esc(f.name)}">${inv}</button>` : ''}<button type="button" class="word x" data-net="remove" data-name="${esc(f.name)}" aria-label="Remove ${esc(f.name)}">×</button></li>`).join('')}</ul>` : '<p class="hint">No friends yet: add someone by the name they use on Olympus Hunt.</p>'}
+    ${D.friends && D.friends.length ? `<ul class="roomlist">${D.friends.map(f => `<li><i class="dot${f.online ? ' on' : ''}"></i>${esc(f.name)}${Net.code && f.room === Net.code ? ' <small>in your room</small>' : f.online ? ' <small>online</small>' : ''}<span class="sp"></span>${f.online && !(Net.code && f.room === Net.code) ? `<button type="button" class="word on" data-net="invite" data-name="${esc(f.name)}">${inv}</button>` : ''}<button type="button" class="word x" data-net="remove" data-name="${esc(f.name)}" aria-label="Remove ${esc(f.name)}">×</button></li>`).join('')}</ul>` : '<p class="hint">No friends yet: add someone by the name they use on Olympus Hunt, then invite them to play with you.</p>'}
     ${D.outgoing && D.outgoing.length ? `<p class="hint">Waiting for: ${D.outgoing.map(esc).join(', ')}</p>` : ''}
     <p class="hint" id="frMsg"></p>`;
 }
@@ -6963,12 +6952,7 @@ async function netAction(act, name) {
   const msg = t => { const m = $('netMsg'); if (m) m.textContent = t; };
   const hello = () => ({ name: playerName(), look: lookChoices() });
   try {
-    if (act === 'make') { msg('Making a room…'); joinRoom(await newRoomCode(), hello()); }
-    else if (act === 'join') {
-      const code = ($('joinCode').value || '').toUpperCase().replace(/[^A-Z]/g, '');
-      if (code.length !== 5) { msg('A room code has 5 letters'); return; }
-      msg('Joining…'); joinRoom(code, hello());
-    }
+    if (act === 'none') return;
     else if (act === 'leave') { leaveRoom(); showRoom(); }
     else if (act === 'add') {
       const n = ($('frName').value || '').trim(); if (!n) return;
@@ -6978,22 +6962,16 @@ async function netAction(act, name) {
     else if (act === 'yes' || act === 'no') { await answerFriend(name, act === 'yes'); drawFriends(); }
     else if (act === 'remove') { await removeFriend(name); drawFriends(); }
     else if (act === 'invite') {                      // into your room (made now if you're not in one)
-      if (!Net.room) { msg('Making a room…'); joinRoom(await newRoomCode(), hello()); for (let i = 0; i < 40 && !Net.room; i++) await new Promise(r => setTimeout(r, 100)); }
+      if (!Net.room) { msg('Sending the invite…'); joinRoom(await newRoomCode(), hello()); for (let i = 0; i < 40 && !Net.room; i++) await new Promise(r => setTimeout(r, 100)); }
       if (Net.room) inviteFriend(name, Net.code);
-    }
-    else if (act === 'copy') {
-      const link = inviteLink(Net.code);
-      try { await navigator.clipboard.writeText(link); msg('Link copied: send it to your friends'); } catch (e) { msg(link); }
     }
   } catch (e) { msg('Couldn’t reach the server. Try again in a moment.'); }
 }
-// Opened from an invite link (...?join=CODE): straight into that room.
+// Is there a server? Then the Friends panel works, and if you're signed in: friends, who's online, invites.
 async function autoJoin() {
-  const code = new URLSearchParams(location.search).get('join');
   if (!(await checkOnline())) { drawFriends(); return false; }
   drawFriends();
   startAccount(lookChoices());                       // signed in? then friends, who's online, invites
-  if (code && /^[A-Za-z]{5}$/.test(code)) { joinRoom(code, { name: playerName(), look: lookChoices() }); return true; }
   return false;
 }
 
