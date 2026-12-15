@@ -335,24 +335,39 @@ export function doorTile(mask, open, band, turn = mask) {
     }
   });
 }
-// A door in an up-down wall of stone: a block the size of a stone block (same top and front as wallSprite), a hatch of
-// planks with iron bands seen from above, so it sits in the run like the stones either side. S: wall carries on south
-// (no front face then). Drawn at the tile's bottom-left, like a stone wall.
+// A door in an up-down wall of stone: a stone block like its neighbours (same top and front as wallSprite), with a
+// passage straight through it from side to side, stone posts north and south of it, and the wooden door standing in
+// the passage (seen from above: its top edge, a thick plank with iron studs). Open (a teammate passing): the door
+// swings back against the post and the passage shows. S: more stone south (no front face then). Drawn at the tile's
+// bottom-left, like a stone wall.
 export function doorBlock(open, band, S) {
-  return cached('db' + open + band + S, 18, 30, 1, 27, (x, sx, sy) => {
+  return cached('db2' + open + band + S, 18, 30, 1, 27, (x, sx, sy) => {
     const top = sy - 16 - WALL_H, front = sy - WALL_H;
+    const L = '#bdb29b', M = '#a99d86', D = '#8f8470', E = '#77705f';
     x.fillStyle = INK; x.fillRect(sx - 1, top - 1, 18, (S ? 16 : 16 + WALL_H) + 2);
-    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(sx + 2, top, 12, 16); x.fillStyle = '#6b4528'; x.fillRect(sx, top, 2, 16); x.fillRect(sx + 14, top, 2, 16); }
-    else {
-      x.fillStyle = LOG.mid; x.fillRect(sx, top, 16, 16);
-      x.fillStyle = LOG.seam; for (let i = 4; i < 16; i += 4) x.fillRect(sx + i, top, 1, 16);
-      x.fillStyle = LOG.hi; for (let i = 1; i < 16; i += 4) x.fillRect(sx + i, top, 1, 16);
-      x.fillStyle = '#636a72'; x.fillRect(sx, top + 3, 16, 2); x.fillRect(sx, top + 11, 16, 2);
-      x.fillStyle = '#8a9098'; x.fillRect(sx + 2, top + 3, 1, 1); x.fillRect(sx + 13, top + 3, 1, 1); x.fillRect(sx + 2, top + 11, 1, 1); x.fillRect(sx + 13, top + 11, 1, 1);
+    // the stone around the passage: posts north and south
+    x.fillStyle = M; x.fillRect(sx, top, 16, 16);
+    x.fillStyle = L; x.fillRect(sx + 1, top + 1, 6, 3); x.fillRect(sx + 9, top + 1, 6, 3); x.fillRect(sx + 3, top + 12, 6, 3); x.fillRect(sx + 11, top + 12, 4, 3);
+    x.fillStyle = '#c9bea6'; x.fillRect(sx, top, 16, 1);
+    // the passage through the wall, side to side, in shadow
+    const p0 = top + 5, p1 = top + 11;
+    x.fillStyle = INK; x.fillRect(sx, p0 - 1, 16, 1); x.fillRect(sx, p1, 16, 1);
+    x.fillStyle = '#3a2a22'; x.fillRect(sx, p0, 16, p1 - p0);
+    x.fillStyle = '#2a1e19'; x.fillRect(sx, p0, 16, 2);                         // the lintel's shadow
+    // the team's colour on the posts, so you can tell whose door it is
+    x.fillStyle = band; x.fillRect(sx + 1, p0 - 3, 14, 1); x.fillRect(sx + 1, p1 + 1, 14, 1);
+    if (open) {                                       // swung back against the north post
+      x.fillStyle = INK; x.fillRect(sx + 2, p0, 2, p1 - p0);
+      x.fillStyle = '#6b4528'; x.fillRect(sx + 2, p0, 1, p1 - p0);
+    } else {                                          // standing across the passage
+      x.fillStyle = INK; x.fillRect(sx + 6, p0, 5, p1 - p0);
+      x.fillStyle = LOG.mid; x.fillRect(sx + 7, p0, 3, p1 - p0);
+      x.fillStyle = LOG.hi; x.fillRect(sx + 7, p0, 1, p1 - p0);
+      x.fillStyle = '#8a9098'; x.fillRect(sx + 8, p0 + 1, 1, 1); x.fillRect(sx + 8, p1 - 2, 1, 1);   // iron studs
     }
-    if (!S) {                                          // the face toward you: the door's edge, with the team's band
-      x.fillStyle = LOG.side; x.fillRect(sx, front, 16, WALL_H);
-      x.fillStyle = LOG.seam; for (let i = 4; i < 16; i += 4) x.fillRect(sx + i, front, 1, WALL_H);
+    if (!S) {                                         // the face toward you: stone, like the stone walls, with the band
+      x.fillStyle = D; x.fillRect(sx, front, 16, WALL_H);
+      x.fillStyle = E; x.fillRect(sx, front + 4, 16, 1); x.fillRect(sx + 5, front, 1, 4); x.fillRect(sx + 11, front + 5, 1, 5);
       x.fillStyle = INK; x.fillRect(sx, front - 1, 16, 1); x.fillStyle = band; x.fillRect(sx, front, 16, 2);
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx, sy + 1, 16, 2);
     }
