@@ -612,6 +612,8 @@ details.about h3{font-size:14px;color:var(--gold);margin:10px 0 2px}
 details.about p{font-size:12px;line-height:1.45;margin:4px 0;color:var(--bone-dim)}
 details.about b{color:var(--bone);font-weight:600}
 .squad:empty{display:none}
+body.building #toasts{bottom:calc(var(--bot) + 190px)}   /* above the build bar */
+body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}
 
 </style>
 </head>
@@ -3129,7 +3131,7 @@ function teamBuildPlan(m, team) {
   return p;
 }
 // Up to `max` gap-closing pieces, found one at a time (each one found counts as built while looking for the next).
-function sealJobs(m, team, max) {
+function sealJobs(m, team, max) {   // (also used by auto-lock building: shared/autobuild.js)
   const map = m.map, n = map.n, fo = map.forts[team], ct = { x: map.cx / map.tile, y: map.cy / map.tile };
   const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
   const mine = (x, y) => { const b = pieceAt(m, x, y); return b && b.team === team; };
@@ -3585,7 +3587,7 @@ function dodgeArrows(m, f, b, I) {
   }
 }
 
-return { botInputs };
+return { botInputs, sealJobs };
 })();
 
 // ---- client/art.js ----
@@ -3908,7 +3910,7 @@ function doorTile(mask, open, band) {
         x.fillStyle = LOG.seam; x.fillRect(cx - 1, ya, 1, yb - ya);
         x.fillStyle = '#636a72'; x.fillRect(cx - 4, ya + 2, 8, 1); x.fillRect(cx - 4, yb - 3, 8, 1);
       }
-      palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);                      // the post at the near end
+      if (!(mask & 4)) palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);     // the post at the near end (none when the wall carries on)
       return;
     }
     const top = bl - H - 2;
@@ -5028,6 +5030,18 @@ function drawGhost(ctx, m, g, t) {
     return;
   }
   oneGhost(ctx, m, g, t, 1);
+  if (g.locked) {                                             // auto-locked: gold corners that breathe, "the game picked this"
+    const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null, W = sz * TS;
+    const x0 = (on ? on.tx : g.tx) * TS, y0 = (on ? on.ty : g.ty) * TS, p = 2 + Math.round((Math.sin(t * 5) + 1) * 1), L = 4;
+    ctx.fillStyle = '#140d0b';
+    for (const [cx, cy, sx, sy] of [[x0 - p, y0 - p, 1, 1], [x0 + W + p - 1, y0 - p, -1, 1], [x0 - p, y0 + W + p - 1, 1, -1], [x0 + W + p - 1, y0 + W + p - 1, -1, -1]]) {
+      ctx.fillRect(Math.min(cx, cx + sx * (L - 1)) - 1, cy - 1, L + 2, 3); ctx.fillRect(cx - 1, Math.min(cy, cy + sy * (L - 1)) - 1, 3, L + 2);
+    }
+    ctx.fillStyle = '#ebc152';
+    for (const [cx, cy, sx, sy] of [[x0 - p, y0 - p, 1, 1], [x0 + W + p - 1, y0 - p, -1, 1], [x0 - p, y0 + W + p - 1, 1, -1], [x0 + W + p - 1, y0 + W + p - 1, -1, -1]]) {
+      ctx.fillRect(Math.min(cx, cx + sx * (L - 1)), cy, L, 1); ctx.fillRect(cx, Math.min(cy, cy + sy * (L - 1)), 1, L);
+    }
+  }
   if (!g.ok && g.why) {                                       // why not, right where you're looking
     const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;
     const x = ((on ? on.tx : g.tx) + sz / 2) * TS, y = (on ? on.ty : g.ty) * TS - (sz > 1 ? 34 : 18);
@@ -5238,12 +5252,122 @@ function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r 
 return { MINI_COLORS, makeTerrain, pline };
 })();
 
+// ---- shared/autobuild.js ----
+const __shared_autobuild_js = (() => {
+const { PIECES } = __shared_data_js;
+const { pieceAt, buildCheck, sizeOf, footprint } = __shared_build_js;
+const { sealJobs } = __shared_bots_js;
+const { angDiff } = __shared_util_js;
+const { T } = __shared_map_js;
+// AUTO-LOCK BUILDING: aim assist for building, so the number keys alone can build a fort.
+// For the piece in hand, pick the best spot within reach that follows the team's walls:
+//   wall (1)   a gap that would close the fort first (the bots' leak finder, sealJobs), then a tile between two of
+//              your walls, then the next tile along a run of walls you're next to, the side you face winning ties.
+//   stone (2)  your nearest wooden wall (it turns to stone), else the next tile along a stone run.
+//   door (3)   the gap the leak finder keeps for a door, else the wall of yours you're nearest and facing.
+//   4-8        a free spot near you with room round it (an armory or tower keeps a tile clear all round); an armory
+//              key at your armory upgrades it.
+// Returns { tx, ty } (top-left tile) or null when nothing sensible is in reach. The spot is only a suggestion:
+// building there still goes through buildCheck/tryBuild like any build. Deterministic (no randomness, no clock), so
+// the server and bots can use it too.
+
+
+
+
+
+
+
+const WALLISH = k => k === 'wall' || k === 'stone' || k === 'door';
+// Usable: it can be built, or it only lacks wood or stone (the preview still shows it, and pressing says what's short).
+const usable = c => c.ok || !!c.short;
+
+// The leak finder walks the whole fort: keep its answer until something is built or broken.
+function seals(m, team) {
+  const C = m._autoSeal || (m._autoSeal = {}), key = m.nextId + ':' + Object.keys(m.builds).length;
+  if (!C[team] || C[team].key !== key) C[team] = { key, jobs: sealJobs(m, team, 6).jobs.filter(j => j.kind !== 'remove') };
+  return C[team].jobs;
+}
+
+function autoSpot(m, f, kind, face) {
+  if (!f || !f.alive || !PIECES[kind]) return null;
+  const TS = m.map.tile, reach = m.cfg.fighter.buildReach, s = sizeOf(kind);
+  const fx = f.x / TS, fy = f.y / TS;
+  const near = (tx, ty, sz = 1) => Math.hypot(tx + sz / 2 - fx, ty + sz / 2 - fy) * TS <= reach + (sz > 1 ? 10 : 0);
+  // a small pull toward the side you face, and toward what's close
+  const lean = (tx, ty, sz = 1) => {
+    const cx = tx + sz / 2, cy = ty + sz / 2, d = Math.hypot(cx - fx, cy - fy);
+    return -d * 1.5 + (d > 0.3 ? Math.cos(angDiff(Math.atan2(cy - fy, cx - fx), face)) * 6 : 0);
+  };
+  let best = null, bs = -Infinity;
+  const consider = (tx, ty, score) => {
+    if (score <= bs || !near(tx, ty, s)) return;
+    if (!usable(buildCheck(m, f, kind, tx, ty))) return;
+    bs = score; best = { tx, ty };
+  };
+  const mine = (x, y, test) => { const b = pieceAt(m, x, y); return !!(b && b.team === f.team && test(b.kind)); };
+  const r = Math.ceil(reach / TS) + 1, x0 = Math.floor(fx) - r, y0 = Math.floor(fy) - r, x1 = Math.floor(fx) + r, y1 = Math.floor(fy) + r;
+  const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  if (kind === 'wall' || kind === 'stone') {
+    const along = kind === 'wall' ? WALLISH : k => k === 'stone';
+    if (kind === 'wall') for (const j of seals(m, f.team)) if (j.kind === 'wall') consider(j.tx, j.ty, 100 + lean(j.tx, j.ty));
+    if (kind === 'stone') {                         // your wooden walls, nearest and in front first
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (mine(x, y, k => k === 'wall')) consider(x, y, 80 + lean(x, y));
+    }
+    const fo = m.map.forts[f.team], ring = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
+    const lone = (x, y) => !DIRS.some(([dx, dy]) => mine(x + dx, y + dy, along));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (pieceAt(m, x, y)) continue;
+      let sc = -Infinity;
+      for (const [dx, dy] of DIRS) {
+        if (!mine(x - dx, y - dy, along)) continue;
+        if (mine(x + dx, y + dy, along)) sc = Math.max(sc, 60);                    // fills a gap between two walls
+        else if (mine(x - 2 * dx, y - 2 * dy, along)) sc = Math.max(sc, 30);      // carries on a straight run, along its own line
+        else if (lone(x - dx, y - dy) || ring(x, y) === ring(x - dx, y - dy)) sc = Math.max(sc, 12);   // grows a lone piece, or turns a corner round the fort
+      }
+      if (sc > -Infinity) consider(x, y, sc + lean(x, y) - (ring(x, y) <= 2 ? 40 : 0));   // never toward the Hearth's doorstep
+    }
+    return best;
+  }
+  if (kind === 'door') {
+    for (const j of seals(m, f.team)) if (j.kind === 'door') consider(j.tx, j.ty, 100 + lean(j.tx, j.ty));
+    for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+      if (!mine(x, y, k => k === 'wall' || k === 'stone')) continue;
+      // a wall with walls on both sides along one line (a door there leads somewhere)
+      const run = (mine(x - 1, y, WALLISH) && mine(x + 1, y, WALLISH)) || (mine(x, y - 1, WALLISH) && mine(x, y + 1, WALLISH));
+      consider(x, y, (run ? 40 : 10) + lean(x, y));
+    }
+    return best;
+  }
+  // 2x2 buildings
+  if (kind === 'armory') {                          // at your armory: upgrade it
+    const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
+    if (a && near(a.tx, a.ty, 2)) { const c = buildCheck(m, f, 'armory', a.tx, a.ty); if (c.upgrade || c.piece === a) return usable(c) ? { tx: a.tx, ty: a.ty } : null; }
+  }
+  const roomy = kind === 'armory' || kind === 'tower';
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    if (roomy) {
+      let tight = false;
+      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y)) tight = true;
+      if (tight) continue;
+    }
+    let touch = 0;                                  // mills and quarries: as close to their trees or rocks as can be
+    if (PIECES[kind].near) for (const [x, y] of footprint(kind, tx, ty)) for (const [dx, dy] of DIRS) { const t = m.map.tiles[(y + dy) * m.map.n + x + dx]; if (t === (PIECES[kind].near === 'tree' ? T.TREE : T.ROCK)) touch++; }
+    consider(tx, ty, 50 + touch + lean(tx, ty, 2));
+  }
+  return best;
+}
+
+return { autoSpot };
+})();
+
 // ---- client/input.js ----
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { angTo } = __shared_util_js;
+const { autoSpot } = __shared_autobuild_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
@@ -5254,6 +5378,7 @@ const { angTo } = __shared_util_js;
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
+
 
 
 
@@ -5403,13 +5528,24 @@ function autoAim(m, me, facing) {
   return best;
 }
 
-// The tile build mode points at: under the mouse, or just in front of you on a phone or keyboard.
+// Auto-lock building: on keys only (no mouse moving), or on a phone when you haven't tapped a spot, the preview locks
+// onto the best spot in reach that follows your walls (shared/autobuild.js), and a number key or Place builds it.
+const buildLocking = () => Input.build.on && !(Input.mode === 'mouse' && Input.mouse.t > 0) && !(Input.mode === 'touch' && Input.build.target);
+function buildLock(m, me) {
+  const B = Input.build;
+  if (!buildLocking()) return (B.lock = null);
+  const key = m.time + B.piece + Math.round(Input.face * 8);
+  if (B.lockKey !== key) { B.lockKey = key; B.lock = autoSpot(m, me, B.piece, Input.face); }
+  return B.lock;
+}
+// The tile build mode points at: under the mouse, the spot you tapped, the auto-locked spot, or just in front of you.
 // The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
 function buildTile(m, me, toWorld, size = 1) {
   const TS = m.map.tile, half = ((size - 1) * TS) / 2;
   if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)]; }
   const T0 = Input.build.target;
   if (Input.mode === 'touch' && T0) return [Math.floor((T0.x - half) / TS), Math.floor((T0.y - half) / TS)];
+  if (size === sizeOf(Input.build.piece)) { const L = buildLock(m, me); if (L) return [L.tx, L.ty]; }   // auto-lock: the spot that follows your walls
   const a = Input.face, r = 18 + (size - 1) * 14, x = me.x + Math.cos(a) * r - half, y = me.y + Math.sin(a) * r - half;
   return [Math.floor(x / TS), Math.floor(y / TS)];
 }
@@ -5446,7 +5582,20 @@ function sample(m, me, toWorld) {
     B.target = { x: w.x, y: w.y }; B.tap = null;
     if (same) latch.atk = true;                            // tapped the spot it's already on: build it
   }
-  if (I.build.on) {
+  // Auto-lock: a number key (or Place, or J) builds on the locked spot at once; held, it builds the next spot along
+  // every 0.3 s, so walking beside your walls with the key down grows them.
+  if (I.build.on && buildLocking() && !I.build.pending && !I.build.sel && (I.build.key || latch.atk || I.held.atk || k('atk'))) {
+    const B = I.build, fresh = B.key === 'press' || latch.atk;
+    if (fresh || m.time - (B.autoT || -9) >= 0.3) {
+      const [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
+      B.autoT = m.time;
+      // nothing locked: the spot in front of you, if it takes the piece; else a short reason (once per press)
+      if (B.lock || buildCheck(m, me, B.piece, tx, ty).ok) b.build = { kind: B.piece, tx, ty };
+      else if (fresh && I.onNoSpot) I.onNoSpot(B.piece);
+    }
+    B.key = null; B.plan = null; B.cur = null; B.anchor = null;
+  } else if (I.build.on) {
+    I.build.key = null;
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
@@ -5510,7 +5659,7 @@ function sample(m, me, toWorld) {
 }
 
 
-return { Input, setBuild, bindInput, autoAim, buildTile, sample, BUILD_MENU };
+return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, buildTile, sample, BUILD_MENU };
 })();
 
 // ---- client/hud.js ----
@@ -5518,7 +5667,7 @@ const __client_hud_js = (() => {
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
 const { weaponOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
-const { buildCheck, countOf } = __shared_build_js;
+const { buildCheck, countOf, sizeOf } = __shared_build_js;
 const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
@@ -5645,7 +5794,8 @@ function updateHud(m, me, o) {
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
-    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
+    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${BUILD_MENU.indexOf(o.piece) + 1} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
+      : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
@@ -6179,7 +6329,7 @@ function howtoHTML(touch) {
     ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
     ['Attack', 'Hold the red button to attack the nearest enemy; drag it to aim. A bow draws while held and shoots when you let go'],
     ['Roll', 'Roll button. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', 'Build, then pick a piece: the preview turns green where it fits, Place puts it down (hold and walk for a line). Tap one of your pieces to upgrade or remove it'],
+    ['Build', 'Build, then pick a piece. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Tap the ground to aim by hand. Tap one of your pieces to upgrade or remove it'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
     ['Shipment', 'Ship button, when you have the coins'],
@@ -6188,7 +6338,7 @@ function howtoHTML(touch) {
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
     ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Click to place, drag for a line. Click one of your pieces to upgrade or remove it. Right click or <kbd>B</kbd> to stop'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Click one of your pieces to upgrade or remove it. Right click or <kbd>B</kbd> to stop'],
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
@@ -6307,7 +6457,7 @@ const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team
 // Each step: what to do, how far along you are (val), and the goal.
 const STEPS = [
   { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
-  { text: t => `${t ? 'Tap Build' : 'Press B'} and wall in your Hearth`, goal: 3, val: (m, me) => me.built },
+  { text: t => t ? 'Tap Build, then tap Place to wall in your Hearth' : 'Press B, then 1 again and again to wall in your Hearth', goal: 3, val: (m, me) => me.built },
   { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
   { text: t => `Take a weapon at your Armory${t ? '' : ' (E)'}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
   { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
@@ -6507,6 +6657,7 @@ function drawEmblem() {
 // Tips along the bottom, one at a time.
 const TIPS = [
   'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
+  'In build mode, walk along your walls pressing 1 (or tapping Place): the walls carry on and close up by themselves.',
   'Build an Armory: your team comes back with weapons, and you can swap weapons there.',
   'A Lumber mill or Quarry gives your whole team wood or stone every 10 seconds.',
   'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
@@ -6753,9 +6904,9 @@ function frame(ts) {
         let n = 0, blocked = 0;
         const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
         G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
-      } else if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
+      } else if (!Input.build.cur && !Input.build.lock && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
-      else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
+      else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
@@ -7135,6 +7286,7 @@ function boot() {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
   });
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -7152,7 +7304,13 @@ function boot() {
     const digit = /^Digit([1-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] - 1;
-      if (Input.build.on) { if (BUILD_MENU[i]) setBuild(true, BUILD_MENU[i]); return true; }
+      if (Input.build.on) {
+        // the piece you already hold: build it (on the locked spot, or where the mouse points); another piece: pick it
+        // (its locked spot shows first, so what a key does is always on screen before you press it)
+        if (BUILD_MENU[i] === Input.build.piece) Input.build.key = e.repeat ? 'hold' : 'press';
+        else if (BUILD_MENU[i]) setBuild(true, BUILD_MENU[i]);
+        return true;
+      }
       if (i < 2) { if (G.me.slot !== i) Input.press('swap'); return true; }
     }
     return false;
@@ -7196,7 +7354,7 @@ function boot() {
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
-  window.ARENA = G;   // for tests and tinkering in the browser console
+  window.ARENA = G; G.input = Input;   // for tests and tinkering in the browser console
 }
 boot();
 
