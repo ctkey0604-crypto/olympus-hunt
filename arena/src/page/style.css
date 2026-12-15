@@ -117,6 +117,7 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 .bp .pic img{display:block}
 .bp .pic img.sm,body.touch .bp .pic img.lg{display:none}
 body.touch .bp .pic img.sm{display:block}
+.bp .txt{display:grid;gap:2px;justify-items:center}
 .bp b{font-weight:500;font-size:11px;color:var(--bone-dim);white-space:nowrap}
 .bp em{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 6px;font-style:normal;font-size:11px}
 .bp em i{display:inline-flex;align-items:center;gap:2px;font-style:normal;color:var(--bone)}
@@ -593,3 +594,17 @@ details.about b{color:var(--bone);font-weight:600}
 .squad:empty{display:none}
 body.building #toasts{bottom:calc(var(--bot) + 190px)}   /* above the build bar */
 body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}
+/* phones, building: one slim row of picture buttons; only the piece in hand shows its name and cost. The hint line is
+   gone (why a spot won't take a piece shows on the preview itself); Done sits at the end of the row. */
+body.touch #buildBar{display:flex;align-items:stretch;gap:4px;bottom:calc(var(--bot) + 40px)}
+body.touch #buildPieces{flex-wrap:nowrap;gap:3px}
+body.touch .bp{width:36px;padding:3px 2px;display:grid;place-items:center}
+body.touch .bp .pic{height:28px}
+body.touch .bp b,body.touch .bp em{display:none}
+body.touch .bp.on{width:auto;display:flex;align-items:center;gap:5px;padding:3px 7px 3px 3px}
+body.touch .bp.on b{display:block;font-size:10px;color:var(--bone)}
+body.touch .bp.on em{display:flex;font-size:10px}
+body.touch .bp.on .txt{display:grid;gap:1px;justify-items:start}
+body.touch #buildWhy{display:none}
+body.touch #buildInfo{padding:0;background:none}
+body.touch #buildDone{padding:0 10px;font-size:11px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);background:#0d0907e6}

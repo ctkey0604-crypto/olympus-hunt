@@ -58,7 +58,7 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];   // (two sizes of picture: the page shows the big one with a mouse, the small one on a phone)
-    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><b>${esc(P.name)}</b><em>${costHTML(P.cost, me)}</em></button>`;
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><span class="txt"><b>${esc(P.name)}</b><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
