@@ -655,6 +655,11 @@ a.word{text-decoration:none;display:inline-block}
 .lobby-nav button.has-count::after{content:attr(data-count);position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--gold);color:#130d0b;font-size:11px;line-height:16px;font-weight:700;box-shadow:0 0 0 2px #000}
 #inviteBox{top:calc(max(14px,env(safe-area-inset-top)) + 72px)}   /* under the lobby menu, so its buttons stay free */
 @media (max-height:500px){#inviteBox{top:calc(max(8px,env(safe-area-inset-top)) + 48px)}}
+/* the Ping button (phones), and the minimap takes a tap to ping a spot */
+#tPing{right:max(14px,calc(env(safe-area-inset-right) + 4px));bottom:max(204px,calc(env(safe-area-inset-bottom) + 192px));width:40px;height:40px;font-size:11px;box-shadow:inset 0 0 0 3px #ebc15299!important}
+body.building #tPing{display:none}
+#mini{pointer-events:auto;cursor:pointer}
+body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /* (left of the guide strip) */
 
 </style>
 </head>
@@ -723,6 +728,7 @@ a.word{text-decoration:none;display:inline-block}
   <button type="button" id="tHeal" class="tb">Heal</button>
   <button type="button" id="tFire" class="tb" hidden>Fire</button>
   <button type="button" id="tBuild" class="tb">Build</button>
+  <button type="button" id="tPing" class="tb" aria-label="Ping: mark a target for your team">Ping</button>
   <button type="button" id="tShip" class="tb ship">Ship<small id="tShipCost">120</small></button>
 </div>
 
@@ -2290,6 +2296,96 @@ function leaveSeat(m, f) {
 return { humansOn, botSeats, teamForPeople, joinSeat, leaveSeat };
 })();
 
+// ---- shared/ping.js ----
+const __shared_ping_js = (() => {
+const { pieceAt, claimOf, isBuilding, pieceCenter } = __shared_build_js;
+const { nearestOpen } = __shared_physics_js;
+const { emit } = __shared_events_js;
+// PINGS: a player marks a spot for their team, and the bots on that team answer.
+//   on an enemy wall, building or near their Hearth: ATTACK. The team's bots (all but one builder) meet between you and
+//     the target, set off together once three are there or you are close, and go in: what you marked, else the door
+//     or the weakest wall, then the Hearth.
+//   on your own ground: DEFEND. The bots come home to that spot and fight whoever is there.
+//   anywhere else: GO. The bots gather there.
+// One ping per player; it lasts PING_LIFE seconds, or until its target falls (a wall that falls moves it on to the Hearth). Part of the buttons a player sends
+// (input.ping = { x, y }), so it works the same offline and online. The bots' side is in bots.js (teamPlan/raid).
+
+
+
+
+
+const PING_LIFE = 75;                        // long enough to walk across the map, gather and get in
+
+function setPing(m, f, at) {
+  if (!at || !Number.isFinite(at.x) || !Number.isFinite(at.y) || m.phase !== 'live') return;
+  const map = m.map, TS = map.tile, x = Math.max(0, Math.min(map.w, at.x)), y = Math.max(0, Math.min(map.h, at.y));
+  const tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+  // what's there: an enemy piece under or near it, an enemy Hearth close by, or your own ground
+  let target = null, bd = 3.2 * TS;
+  for (let oy = -3; oy <= 3; oy++) for (let ox = -3; ox <= 3; ox++) {
+    const b = pieceAt(m, tx + ox, ty + oy);
+    if (!b || b.team === f.team) continue;
+    const c = pieceCenter(m, b), d = Math.hypot(c.x - x, c.y - y) - (b.kind === 'hearth' ? TS : 0);
+    if (d < bd) { bd = d; target = b; }
+  }
+  if (!target) for (const fo of map.forts) {
+    if (fo.team === f.team || Math.hypot(fo.x - x, fo.y - y) > 7 * TS) continue;
+    target = pieceAt(m, fo.tx, fo.ty);
+  }
+  const kind = target ? 'attack' : claimOf(m, f.team, tx, ty) ? 'defend' : 'go';
+  m.pings = (m.pings || []).filter(p => p.by !== f.id);
+  const p = { id: m.nextId++, by: f.id, team: f.team, kind, x: Math.round(x), y: Math.round(y), until: m.time + PING_LIFE,
+    on: target ? { id: target.id, tx: target.tx, ty: target.ty, kind: target.kind, team: target.team } : null };
+  m.pings.push(p);
+  // the team's bots take it up: a raid on that team (the plan the bots already follow, aimed where you pointed)
+  m._plans = m._plans || {};
+  if (kind === 'attack') {
+    const home = map.forts[f.team], fo = map.forts[target.team], c = pieceCenter(m, target);
+    const out = target.kind !== 'hearth' && (isBuilding(target.kind) && Math.hypot(fo.x - c.x, fo.y - c.y) > (m.cfg.map.buildRadius + 1) * TS);
+    // meet a little way short of the target, on the side the pinger is on
+    const from = Math.hypot(f.x - c.x, f.y - c.y) > 60 ? f : home, a = Math.atan2(from.y - c.y, from.x - c.x), d = out ? 4 * TS : (m.cfg.map.buildRadius + 2) * TS;
+    const sx = out ? c.x : fo.x, sy = out ? c.y : fo.y;
+    m._plans[f.team] = { raid: true, target: target.team, until: p.until, ping: p.id, by: f.id,
+      stage: nearestOpen(map, sx + Math.cos(a) * d, sy + Math.sin(a) * d, f.team), go: false, stageT: m.time, breach: null, open: false, pathT: 0,
+      bld: out ? { tx: target.tx, ty: target.ty, id: target.id } : null,
+      fixed: !out && target.kind !== 'hearth' ? { tx: target.tx, ty: target.ty, id: target.id } : null };
+  } else m._plans[f.team] = { raid: false, until: p.until, ping: p.id, by: f.id, rally: nearestOpen(map, x, y, f.team), defend: kind === 'defend' };
+  emit(m, 'ping', { id: p.id, by: f.id, team: f.team, kind, x: p.x, y: p.y, on: p.on ? p.on.kind : null, onTeam: p.on ? p.on.team : -1 });
+  // one of the bots says it's on it (the nearest that isn't the builder)
+  let ack = null, ad = Infinity;
+  for (const g of m.fighters) {
+    if (g.team !== f.team || g.ctrl !== 'bot' || !g.alive || (g.bot && g.bot.role === 'builder')) continue;
+    const dd = Math.hypot(g.x - x, g.y - y);
+    if (dd < ad) { ad = dd; ack = g; }
+  }
+  if (ack) emit(m, 'pingAck', { id: ack.id, team: f.team, kind });
+}
+// Pings end when their time is up or what they marked is gone (and the bots' plan with them).
+function updatePings(m) {
+  if (!m.pings || !m.pings.length) return;
+  const keep = [];
+  for (const p of m.pings) {
+    let gone = p.on && (() => { const b = pieceAt(m, p.on.tx, p.on.ty); return !b || b.id !== p.on.id; })();
+    const plan = m._plans && m._plans[p.team];
+    if (gone && (p.on.kind === 'wall' || p.on.kind === 'stone' || p.on.kind === 'door')) {   // the way in is open: on to their Hearth
+      const fo = m.map.forts[p.on.team], h = pieceAt(m, fo.tx, fo.ty);
+      if (h && h.kind === 'hearth') {
+        p.on = { id: h.id, tx: h.tx, ty: h.ty, kind: 'hearth', team: h.team }; gone = false;
+        if (plan && plan.ping === p.id) { plan.fixed = null; plan.go = true; plan.pathT = 0; }
+        emit(m, 'pingOn', { id: p.id, team: p.team, on: 'hearth' });
+      }
+    }
+    const pinger = m.fighters.find(g => g.id === p.by);
+    if (m.time < p.until && !gone && pinger && pinger.ctrl === 'human') { keep.push(p); continue; }
+    if (plan && plan.ping === p.id) plan.until = m.time;
+    emit(m, 'pingEnd', { id: p.id, team: p.team, done: !!gone });
+  }
+  m.pings = keep;
+}
+
+return { PING_LIFE, setPing, updatePings };
+})();
+
 // ---- shared/match.js ----
 const __shared_match_js = (() => {
 const { rnd, pick, hash } = __shared_rng_js;
@@ -2303,10 +2399,12 @@ const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, 
 const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
+const { setPing, updatePings } = __shared_ping_js;
 // ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
 // Teams start in their forts; a fallen fighter comes back at the team's Hearth (or the camp behind the fort while the
 // Hearth is out); the first team to the kill target wins, or the team ahead when time runs out.
 // The match is plain data, so later a Cloudflare server can run it and send it to phones as it is.
+
 
 
 
@@ -2415,6 +2513,7 @@ function stepMatch(m, inputs) {
     }
     interact(m, f, I, dt);
     if (I.call && !f.prev.call) callShipment(m, f);
+    if (I.ping && typeof I.ping === 'object') setPing(m, f, I.ping);   // a ping for the team (shared/ping.js)
     if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
     if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
       const t = useTarget(m, f);
@@ -2430,6 +2529,7 @@ function stepMatch(m, inputs) {
   if (m.phase === 'live') {
     updateDrops(m, dt);
     updateWorld(m);
+    updatePings(m);
     checkWin(m);
   } else if (m.phase === 'over') {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
@@ -2912,12 +3012,25 @@ function decide(m, f, b) {
     const eh = enemyHearthNear(m, f, 70), j = b.job;
     const committed = b.mode === 'raid' && j && j.kind === 'raid' && eff > 35 && Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y) < 70;
     const plan = m._plans && m._plans[f.team], onRaid = b.mode === 'raid' && plan && plan.raid && m.time < plan.until && eff > 45;
-    if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);          // at the wall or the Hearth: keep hacking
+    const pinged = plan && plan.ping && plan.raid && m.time < plan.until && b.role !== 'builder' && eff > 35;   // a player's attack ping
+    if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
+    else if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);     // at the wall or the Hearth: keep hacking
     else if (onRaid && !attacked && d > 40) mode = raid(m, f, b);                // on the way with the team: don't stop for every fight
     else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
     else if (eff < 35 && heals && d > 90) mode = 'retreat';
     else if (odds < 0.6 - b.aggro * 0.3 && d > 55 && !attacked && !inFort && !mode) mode = 'retreat';
     else if (!mode && (d < 40 || attacked || (inFort && b.role !== 'fighter') || (odds > need && d < range))) mode = 'fight';
+  }
+  const pp = m._plans && m._plans[f.team];
+  if (!mode && pp && pp.ping && m.time < pp.until && b.role !== 'builder' && !(heals && f.hp < f.maxHp * 0.45)) {
+    if (pp.raid && eff > 35) { b.raidTeam = pp.target; mode = raid(m, f, b); }    // an attack ping: even with nobody about
+    else if (!pp.raid) {                              // "defend here" / "go here": gather round the spot
+      if (!b.goal || b.gkind !== 'rally' || Math.hypot(b.goal.x - pp.rally.x, b.goal.y - pp.rally.y) > 40) {
+        const a = rnd(m) * Math.PI * 2, r = 10 + rnd(m) * 26;
+        b.goal = nearestOpen(m.map, pp.rally.x + Math.cos(a) * r, pp.rally.y + Math.sin(a) * r, f.team); b.gkind = 'rally';
+      }
+      mode = 'go';
+    }
   }
   if (!mode) {
     if (heals && (f.hp < f.maxHp * 0.45 || (f.hp < f.maxHp - 28 && f.items.herb && b.near > 200))) mode = 'heal';
@@ -3075,11 +3188,17 @@ function raid(m, f, b) {
       p.team = f.team;
       if (!p.go) {
         const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
-        if ((here >= 3 || m.time - p.stageT > 30) && !hearthSafe(m)) p.go = true;
+        const pinger = p.ping ? m.fighters.find(g => g.id === p.by) : null;
+        const leading = pinger && pinger.alive && (Math.hypot(pinger.x - p.stage.x, pinger.y - p.stage.y) < 90 || Math.hypot(pinger.x - fo.x, pinger.y - fo.y) < 150);
+        const canHit = !hearthSafe(m) || (p.fixed && p.ping);   // (in the safe start only walls and buildings can be hit)
+        // a ping waits for the bots who are coming (up to three), not a fixed number
+        const coming = p.ping ? m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && g.bot.role !== 'builder' && g.hp + g.armor > 35).length : 3;
+        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) p.go = true;
         else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
       }
-      raidWay(m, p);
-      const tgt = p.open ? hearth : p.breach ? pieceAt(m, p.breach.tx, p.breach.ty) : null;
+      const fixed = p.fixed ? pieceAt(m, p.fixed.tx, p.fixed.ty) : null;     // the wall a player pinged: that one
+      if (!fixed || fixed.id !== p.fixed.id) raidWay(m, p);
+      const tgt = fixed && fixed.id === p.fixed.id ? fixed : p.open ? hearth : p.breach ? pieceAt(m, p.breach.tx, p.breach.ty) : null;
       if (!tgt) { p.pathT = 0; return null; }
       b.job = { kind: 'raid', tx: tgt.tx, ty: tgt.ty, melee: true };
       const x = (tgt.tx + 0.5) * TS, y = (tgt.ty + 0.5) * TS, a = Math.atan2(f.y - y, f.x - x);
@@ -4837,6 +4956,7 @@ function drawWorld(V, m, cam, fx, o) {
 
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
+  if (o.me && !o.lobby) drawPings(ctx, m, o.me, t);
   const me = o.me;
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
 
@@ -5157,6 +5277,24 @@ function drawAim(ctx, m, me, info, alpha) {
   for (let r = 10; r < len; r += bow ? 5 : 4) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1);
   ctx.globalAlpha = 1;
 }
+// Your team's pings: a ring that breathes on the spot, a bouncing arrow and a word (ATTACK, DEFEND, HERE).
+const PING_WORD = { attack: 'ATTACK', defend: 'DEFEND', go: 'HERE' };
+function drawPings(ctx, m, me, t) {
+  for (const p of m.pings || []) {
+    if (p.team !== me.team) continue;
+    const tm = TEAMS[p.team], col = p.kind === 'attack' ? '#ff8a6c' : tm.light, k = (t * 1.4 + p.id * 0.37) % 1;
+    const left = p.until - m.time, fade = left < 3 && Math.floor(t * 6) % 2 ? 0.35 : 1;
+    ctx.globalAlpha = (1 - k) * 0.8 * fade; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 6 + k * 18, 3 + k * 9, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = fade;
+    ellipse(ctx, p.x, p.y, 5, 2.5, INK); ellipse(ctx, p.x, p.y, 4, 2, col);
+    const ay = Math.round(p.y - 22 - Math.abs(Math.sin(t * 4)) * 4);   // the arrow, pointing down at the spot
+    ctx.fillStyle = INK; ctx.fillRect(p.x - 4, ay - 1, 9, 4); ctx.fillRect(p.x - 3, ay + 3, 7, 2); ctx.fillRect(p.x - 2, ay + 5, 5, 2); ctx.fillRect(p.x - 1, ay + 7, 3, 1);
+    ctx.fillStyle = col; ctx.fillRect(p.x - 3, ay, 7, 3); ctx.fillRect(p.x - 2, ay + 3, 5, 2); ctx.fillRect(p.x - 1, ay + 5, 3, 2);
+    tagText(ctx, PING_WORD[p.kind], p.x, ay - 12, col);
+    ctx.globalAlpha = 1;
+  }
+}
 // Markers at the edge of the screen for what matters off-screen: shipments (blue), teammates, and your Hearth when
 // it's under attack (red).
 function edgeMarkers(ctx, V, m, camX, camY, me, t) {
@@ -5175,6 +5313,7 @@ function edgeMarkers(ctx, V, m, camX, camY, me, t) {
   };
   for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152',   // your team's crates only: the rest is clutter
  Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
+  for (const p of m.pings || []) if (p.team === me.team) mark(p.x, p.y, TEAMS[p.team].light, PING_WORD[p.kind]);   // your team's pings
   const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
   if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
 }
@@ -5463,11 +5602,11 @@ const { autoSpot } = __shared_autobuild_js;
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'],
+  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'], ping: ['KeyV', 'KeyR'],
 };
 const CODE_ACTION = {};
 for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
-const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade']);
+const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade', 'ping']);
 
 const Input = {
   mode: 'mouse',                     // 'mouse' | 'keys' | 'touch'
@@ -5576,7 +5715,7 @@ function bindInput(canvas, ui) {
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
-  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  tap(ui.shipBtn, () => I.press('call')); if (ui.pingBtn) tap(ui.pingBtn, () => I.press('ping')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
@@ -5613,6 +5752,25 @@ function buildLock(m, me) {
   if (B.lockKey !== key) { B.lockKey = key; B.lock = autoSpot(m, me, B.piece, Input.face); }
   return B.lock;
 }
+// Where a ping goes: the spot tapped on the minimap; under the mouse; else (keys or a phone) the enemy fort or building
+// you're facing, nearest first (its Hearth counts a little nearer than it is).
+function pingPoint(m, me, toWorld) {
+  const I = Input;
+  if (I.pingAt) { const p = I.pingAt; I.pingAt = null; return p; }
+  if (I.mode === 'mouse' && I.mouse.t > 0) return toWorld(I.mouse.x, I.mouse.y);
+  const face = Math.hypot(me.mx, me.my) > 0.1 ? Math.atan2(me.my, me.mx) : me.aim, TS = m.map.tile;
+  let best = null, bs = Infinity;
+  for (const b of Object.values(m.builds)) {
+    if (b.team === me.team) continue;
+    const s = PIECE_SIZE(b.kind), x = (b.tx + s / 2) * TS, y = (b.ty + s / 2) * TS, d = Math.hypot(x - me.x, y - me.y);
+    if (d > 1400) continue;
+    const da = Math.abs(((Math.atan2(y - me.y, x - me.x) - face + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const sc = (d - (b.kind === 'hearth' ? 120 : 0)) * (1 + da * 1.2);
+    if (sc < bs) { bs = sc; best = { x, y }; }
+  }
+  return best || { x: me.x + Math.cos(face) * 120, y: me.y + Math.sin(face) * 120 };
+}
+const PIECE_SIZE = kind => sizeOf(kind);
 // The tile build mode points at: under the mouse, the spot you tapped, the auto-locked spot, or just in front of you.
 // The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
 function buildTile(m, me, toWorld, size = 1) {
@@ -5644,6 +5802,7 @@ function sample(m, me, toWorld) {
 
   const latch = I.latch;
   b.upgrade = !!latch.upgrade || I.held.upgrade;
+  if (latch.ping) b.ping = pingPoint(m, me, toWorld);   // a ping for your team (shared/ping.js)
   b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
@@ -5734,7 +5893,7 @@ function sample(m, me, toWorld) {
 }
 
 
-return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, buildTile, sample, BUILD_MENU };
+return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, pingPoint, buildTile, sample, BUILD_MENU };
 })();
 
 // ---- client/hud.js ----
@@ -5994,6 +6153,12 @@ function drawMini(m, me, t) {
     x.beginPath(); x.arc(f.x * k, f.y * k, m.cfg.map.buildRadius * map.tile * k, 0, Math.PI * 2); x.stroke();
     if (!m.teams[f.team].hearth && Math.floor(t * 3) % 2) { x.fillStyle = '#d9493b'; x.fillRect(Math.round(f.x * k) - 2, Math.round(f.y * k) - 2, 5, 5); }
   }
+  for (const p of m.pings || []) if (p.team === me.team) {   // your team's pings: a blinking ring in your colour
+    const px = Math.round(p.x * k), py = Math.round(p.y * k), on = Math.floor(t * 3) % 2;
+    x.strokeStyle = on ? '#ffffff' : TEAMS[p.team].light; x.lineWidth = 1;
+    x.beginPath(); x.arc(px + 0.5, py + 0.5, on ? 5 : 4, 0, Math.PI * 2); x.stroke();
+    x.fillStyle = p.kind === 'attack' ? '#ff8a6c' : TEAMS[p.team].light; x.fillRect(px - 1, py - 1, 3, 3);
+  }
   for (const d of m.drops) if (d.state !== 'open') { x.fillStyle = Math.floor(t * 4) % 2 ? '#e6f2ff' : '#5b9bd5'; x.fillRect(Math.round(d.x * k) - 2, Math.round(d.y * k) - 2, 5, 5); }
   for (const f of m.fighters) {
     if (!f.alive || f.team !== me.team) continue;
@@ -6195,6 +6360,7 @@ const SFX = {
   coins:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
   streak: (d, t) => { [659, 880, 1175].forEach((f, i) => tone(d, t + i * 0.06, 0.18, 0.16, 'square', f)); tone(d, t + 0.18, 0.4, 0.12, 'triangle', 1568); },
   levelup:(d, t) => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(d, t + i * 0.07, 0.45, 0.16, 'triangle', f)); noise(d, t + 0.3, 0.6, 0.12, 'highpass', 5000, 3000); },
+  ping:   (d, t) => { tone(d, t, 0.09, 0.16, 'square', 988); tone(d, t + 0.09, 0.16, 0.16, 'square', 1319); tone(d, t + 0.09, 0.3, 0.06, 'sine', 659); },
   pant:   (d, t) => { noise(d, t, 0.25, 0.12, 'bandpass', 900, 600, 2); noise(d, t + 0.35, 0.25, 0.1, 'bandpass', 900, 600, 2); },
 };
 
@@ -6417,6 +6583,7 @@ function howtoHTML(touch) {
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
     ['Shipment', 'Ship button, when you have the coins'],
+    ['Ping', 'The Ping button marks the enemy fort you face (or tap a spot on the map): your bots gather and attack it with you. On your own ground it means defend here'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
@@ -6427,6 +6594,7 @@ function howtoHTML(touch) {
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
+    ['Ping', '<kbd>V</kbd> marks where the mouse points (or the enemy fort you face; or click the map): your bots gather and attack it with you. On your own ground: defend here'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
@@ -6885,6 +7053,7 @@ const TIPS = [
   'Roll through an attack: for a moment nothing can hurt you.',
   'Tap one of your pieces in build mode to upgrade it or take it down.',
   'An Outpost lets your team come back closer to the fight.',
+  'Ping an enemy Hearth (V, or the Ping button): your bots gather and storm it with you.',
   'Firebombs burn wooden walls down fast. Stone takes longer.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);
@@ -7140,6 +7309,7 @@ const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade'];
 function mergeInput(acc, b) {
   const o = acc || { builds: [] };
   for (const [k, v] of Object.entries(b)) {
+    if (k === 'ping') { if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) o.ping = { x: v.x, y: v.y }; continue; }   // kept until sent
     if (k === 'build') { if (v) o.builds.push(v); continue; }
     if (k === 'builds') { if (Array.isArray(v)) o.builds.push(...v.slice(0, 8)); continue; }   // (what a player sends: a few at most)
     if (TAPS.includes(k)) o[k] = o[k] || !!v; else o[k] = v;
@@ -7153,6 +7323,7 @@ function takeInput(held) {
   b.build = held.builds && held.builds.length ? held.builds.shift() : null;
   delete b.builds;
   for (const k of TAPS) held[k] = false;
+  held.ping = null;
   return b;
 }
 
@@ -7728,6 +7899,16 @@ function onEvent(e) {
     case 'healFull': if (isMe(e.id)) toast('Already at full health'); break;
     case 'noHeal': if (isMe(e.id)) { play('deny'); toast('No heals left: find Herbs or an Elixir', 'bad'); } break;
     case 'swap': if (isMe(e.id)) play('click', 0.6); break;
+    // pings: your team's only (the other teams don't hear them)
+    case 'ping': if (me && e.team === me.team) {
+      const by = F(e.by), tn = e.onTeam >= 0 ? TEAMS[e.onTeam].name : '';
+      const say = e.kind === 'attack' ? (e.on === 'hearth' ? `Attack the ${tn} Hearth!` : e.on === 'wall' || e.on === 'stone' || e.on === 'door' ? 'Break through here!' : `Attack the ${tn} ${PIECES[e.on].name.toLowerCase()}!`)
+        : e.kind === 'defend' ? (Math.hypot(e.x - G.m.map.forts[me.team].x, e.y - G.m.map.forts[me.team].y) < 90 ? 'Defend our Hearth!' : 'Defend here!') : 'Meet here!';
+      feed(`${dot(e.team)}<b>${esc(by ? by.name : '')}:</b> ${esc(say)}`, isMe(e.by) ? 'me' : ''); play('ping', 0.7);
+    } break;
+    case 'pingAck': if (me && e.team === me.team && F(e.id)) feed(`${dot(e.team)}<b>${esc(F(e.id).name)}:</b> On it!`); break;
+    case 'pingOn': if (me && e.team === me.team) feed(`${dot(e.team)}The way in is open: on to their Hearth!`, 'me'); break;
+    case 'pingEnd': if (me && e.team === me.team && e.done) feed(`${dot(e.team)}Target down!`, 'me'); break;
   }
 }
 
@@ -7769,7 +7950,7 @@ const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase ===
 function boot() {
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), pingBtn: $('tPing'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
   });
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
@@ -7803,6 +7984,14 @@ function boot() {
   addEventListener('keydown', e => { if (e.code === 'Tab' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
   addEventListener('keyup', e => { if (e.code === 'Tab') G.boardKey = false; });
   addEventListener('blur', () => { G.boardKey = false; });
+  // a tap or click on the minimap pings that spot for your team
+  $('mini').addEventListener('pointerdown', e => {
+    if (G.state !== 'play' || !G.me || !G.me.alive || !G.m || G.m.phase !== 'live') return;
+    e.preventDefault(); e.stopPropagation();
+    const r = $('mini').getBoundingClientRect(), mp = G.m.map;
+    Input.pingAt = { x: ((e.clientX - r.left) / r.width) * mp.w, y: ((e.clientY - r.top) / r.height) * mp.h };
+    Input.press('ping');
+  });
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
