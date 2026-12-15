@@ -33,7 +33,7 @@ export const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -41,7 +41,7 @@ export const Input = {
 };
 export function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -74,12 +74,15 @@ export function bindInput(canvas, ui) {
   addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) I.held.atk = false; });
 
   // ---- touch ----
+  // In build mode, tapping the ground aims the preview there (tap the same spot again to build it).
+  const buildTap = (x, y) => { I.build.tap = { x, y }; };
+  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && I.build.on) buildTap(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch'); }, true);
   const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = 44;
   zone.addEventListener('pointerdown', e => {
     if (I.stick.id !== null) return;
     zone.setPointerCapture(e.pointerId);
-    Object.assign(I.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0 });
+    Object.assign(I.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, sx: e.clientX, sy: e.clientY, t0: performance.now(), moved: false });
     base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; base.hidden = false; knob.style.transform = 'translate(0,0)';
   });
   zone.addEventListener('pointermove', e => {
@@ -93,11 +96,15 @@ export function bindInput(canvas, ui) {
       base.style.transform = `translate(${I.stick.ox}px, ${I.stick.oy}px)`;
     }
     I.stick.x = dx / R; I.stick.y = dy / R;
+    if (!I.stick.moved && Math.hypot(e.clientX - I.stick.sx, e.clientY - I.stick.sy) > 12) { I.stick.moved = true; I.build.target = null; I.build.tap = null; }   // walking: the preview goes back in front of you
     const k = Math.min(1, R / Math.max(1, Math.hypot(dx, dy)));
     knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
     base.classList.toggle('sprint', Math.hypot(I.stick.x, I.stick.y) > 1.02);
   });
-  const endStick = e => { if (e.pointerId !== I.stick.id) return; I.stick.id = null; I.stick.x = I.stick.y = 0; base.hidden = true; base.classList.remove('sprint'); };
+  const endStick = e => {
+    if (e.pointerId !== I.stick.id) return;
+    if (I.build.on && !I.stick.moved && performance.now() - I.stick.t0 < 300) buildTap(e.clientX, e.clientY);   // a tap, not a walk
+    I.stick.id = null; I.stick.x = I.stick.y = 0; base.hidden = true; base.classList.remove('sprint'); };
   zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
 
   const atk = ui.atkBtn, aimKnob = ui.atkKnob, AR = 46;
@@ -155,6 +162,8 @@ export function autoAim(m, me, facing) {
 export function buildTile(m, me, toWorld, size = 1) {
   const TS = m.map.tile, half = ((size - 1) * TS) / 2;
   if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)]; }
+  const T0 = Input.build.target;
+  if (Input.mode === 'touch' && T0) return [Math.floor((T0.x - half) / TS), Math.floor((T0.y - half) / TS)];
   const a = Input.face, r = 18 + (size - 1) * 14, x = me.x + Math.cos(a) * r - half, y = me.y + Math.sin(a) * r - half;
   return [Math.floor(x / TS), Math.floor(y / TS)];
 }
@@ -185,6 +194,12 @@ export function sample(m, me, toWorld) {
   // skipped quietly. Pieces join up with their neighbours by themselves.
   // With a mouse or touchpad there's a way without holding: place a wall, then point further along the same row or
   // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
+  if (I.build.on && I.build.tap) {
+    const w = toWorld(I.build.tap.x, I.build.tap.y), TS = m.map.tile, B = I.build;
+    const same = B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
+    B.target = { x: w.x, y: w.y }; B.tap = null;
+    if (same) latch.atk = true;                            // tapped the spot it's already on: build it
+  }
   if (I.build.on) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
@@ -194,7 +209,7 @@ export function sample(m, me, toWorld) {
     const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !replaces(B.piece, mine.kind) && !(B.piece === 'armory' && mine.kind === 'armory');
     const lineable = B.piece === 'wall' || B.piece === 'stone';
     B.plan = null;
-    if (I.mode === 'mouse' && lineable && B.chain && B.chain.kind === B.piece && m.time - B.chain.t < 12 && (!B.anchor || B.anchor === 'plan')) {
+    if ((I.mode === 'mouse' || B.target) && lineable && B.chain && B.chain.kind === B.piece && m.time - B.chain.t < 12 && (!B.anchor || B.anchor === 'plan')) {
       const [cx, cy] = B.chain.at, dx = tx - cx, dy = ty - cy;
       if ((dx === 0) !== (dy === 0) && Math.abs(dx + dy) >= 2 && Math.abs(dx + dy) <= 16) {
         B.plan = [];

@@ -23,6 +23,11 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
+- **Phones (latest, 15 Dec):** in build mode, tap the ground to aim the preview anywhere in reach (either side of the
+  screen; a drag is still walking), tap the same spot again to build, and tap further along a row or column to see and
+  build a whole line. The build bar is slimmer and sits at the very bottom while building (weapons and items step
+  aside), so the ground round you stays clear. The first-match guide is a slim strip under the scores and hides while
+  you build. The lobby's full screen icon shows on phones.
 - **Full screen (15 Dec):** a button beside pause in a match, one at the end of the lobby menu, and one in the pause
   menu. Hidden where the browser can't do it (iPhone). On a phone it also tries to hold the screen sideways.
 - **Building pass (latest, 15 Dec):** you can build about 6 tiles away (was 3½; bots still walk up close). A door

@@ -668,7 +668,7 @@ function drawGhost(ctx, m, g, t) {
     }
     const end = g.line[g.line.length - 1], name = g.kind === 'stone' ? 'stone wall' : 'wall';
     const label = g.count ? `${g.count} ${name}${g.count > 1 ? 's' : ''} · ${g.cost}` : g.short ? 'Not enough to build' : 'Nothing fits here';
-    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : 'click to build';
+    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : g.touch ? 'tap to build' : 'click to build';
     tagText(ctx, label, (end.tx + 0.5) * TS, end.ty * TS - 22, g.count ? '#d8f0a8' : '#ff8a6c');
     tagText(ctx, sub, (end.tx + 0.5) * TS, end.ty * TS - 14, '#c8bca4');
     return;

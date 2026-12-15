@@ -143,7 +143,7 @@ function frame(ts) {
         const cost = PIECES[piece].cost, can = k2 => Object.entries(cost).every(([r, v]) => (G.me[r] || 0) >= v * k2);
         let n = 0, blocked = 0;
         const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
-        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at };
+        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
       } else if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };

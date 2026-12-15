@@ -107,7 +107,7 @@ export function updateHud(m, me, o) {
     }
     const P = PIECES[o.piece], g = o.ghost;
     const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
-      : o.touch ? 'Tap Place. Hold it and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
+      : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
   }

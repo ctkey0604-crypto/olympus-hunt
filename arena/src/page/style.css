@@ -559,3 +559,21 @@ body.fs-on .ic-full,body:not(.fs-on) .ic-exit{display:none}
 #fsBtn img,#lobbyFs img{width:16px;height:16px;image-rendering:pixelated}
 body.fs-ok #hLeft{left:calc(var(--lft) + 88px)}
 #lobbyFs{padding:9px 11px}
+/* phones: the full screen icon in the lobby menu shows (other menu icons are hidden there to save room) */
+@media (max-height:500px){body:not(.fs-on) #lobbyFs .ic-full,body.fs-on #lobbyFs .ic-exit{display:block!important}#lobbyFs{padding:6px 8px}}
+/* phones: the first-match guide is a slim strip under the scores, out of the way; hidden while building */
+body.touch #guide{top:calc(var(--top) + 44px);bottom:auto;left:50%;transform:translateX(-50%);width:auto;max-width:min(420px,60vw);display:flex;align-items:center;gap:8px;padding:4px 10px 4px 12px}
+body.touch #guide small{white-space:nowrap}
+body.touch #guide i{width:60px;flex:none}
+body.touch #guide span{white-space:nowrap}
+body.touch.building #guide{display:none}
+body.touch #guide{animation:none}
+@media (max-height:500px){body.touch #callout{top:30%}}
+/* phones, building: a slim bar right at the bottom (weapons and items step aside meanwhile), so the ground round you
+   stays clear to tap */
+body.touch.building #slots,body.touch.building #pack{display:none}
+body.touch #buildBar{bottom:calc(var(--bot) + 20px)}
+body.touch .bp{width:42px;padding:2px 1px 1px;gap:0}
+body.touch .bp img{height:18px}
+body.touch .bp em{font-size:8px;line-height:1.05}
+body.touch #buildPieces{gap:3px}
