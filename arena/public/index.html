@@ -570,6 +570,13 @@ body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px)
 @keyframes callPop{from{transform:scale(2.2);opacity:0}}
 @keyframes callOut{0%,75%{opacity:1}100%{opacity:0;transform:translateY(-12px)}}
 @media (max-height:500px){#callout{top:20%}#callout b{font-size:30px}#callout small{font-size:11px}}
+/* full screen: a button beside pause in a match, one at the end of the lobby menu, and one in the pause menu */
+body:not(.fs-ok) .fsonly{display:none!important}
+body.fs-on .ic-full,body:not(.fs-on) .ic-exit{display:none}
+#fsBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px}
+#fsBtn img,#lobbyFs img{width:16px;height:16px;image-rendering:pixelated}
+body.fs-ok #hLeft{left:calc(var(--lft) + 88px)}
+#lobbyFs{padding:9px 11px}
 
 </style>
 </head>
@@ -624,6 +631,7 @@ body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px)
     <div id="spawnPick"></div>
   </div>
   <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
+  <button type="button" id="fsBtn" class="fsonly" aria-label="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
 </div>
 
 <div id="touch" hidden>
@@ -650,6 +658,7 @@ body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px)
         <button type="button" data-panel="playtest"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
+        <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
       </nav>
     </header>
     <aside class="lobby-side">
@@ -721,6 +730,7 @@ body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px)
         <button type="button" id="pResume" class="big">Resume</button>
         <div class="pair"><button type="button" id="pSound"></button><button type="button" id="pMusic"></button></div>
         <button type="button" id="pControls">Controls</button>
+        <button type="button" id="pFull" class="fsonly">Full screen</button>
         <button type="button" id="pRestart">Restart match</button>
         <button type="button" id="pMenu">Leave match</button>
         <p class="hint">Leaving or restarting before the end earns no XP.</p>
@@ -6404,6 +6414,8 @@ const UI_ICONS = {
   flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],
   book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
   gear:    ['...ww...', '.w.ww.w.', '..wwww..', 'wwwWWwww', 'wwwWWwww', '..wwww..', '.w.ww.w.', '...ww...'],
+  full:    ['www..www', 'w......w', 'w......w', '........', '........', 'w......w', 'w......w', 'www..www'],
+  exit:    ['..w..w..', '..w..w..', 'www..www', '........', '........', 'www..www', '..w..w..', '..w..w..'],
 };
 function drawUiIcons() {
   for (const img of document.querySelectorAll('img[data-ui]')) {
@@ -7018,6 +7030,23 @@ function setPause(on) {
   pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
+// Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
+const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+function toggleFs() {
+  try {
+    if (isFs()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(() => { try { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); } catch (e) { /* fine */ } }).catch(() => {});
+  } catch (e) { /* not allowed here: nothing happens */ }
+  play('click', 0.5);
+}
+function fsLabels() {
+  document.body.classList.toggle('fs-on', isFs());
+  $('pFull').textContent = isFs() ? 'Exit full screen' : 'Full screen';
+  for (const id of ['fsBtn', 'lobbyFs']) $(id).setAttribute('aria-label', isFs() ? 'Exit full screen' : 'Full screen');
+}
 function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
   $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -7066,6 +7095,10 @@ function boot() {
   $('pResume').addEventListener('click', () => setPause(false));
   $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
   $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
+  document.body.classList.toggle('fs-ok', fsOk);
+  for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
+  document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
+  fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
   $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
