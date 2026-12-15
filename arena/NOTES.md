@@ -166,7 +166,7 @@ finished, published indie game. Speed was measured with the processor slowed 4x 
 phone). `[x]` = done.
 
 **Must fix (before anyone outside sees it)**
-- [ ] **Online play before it goes online (Connor, 15 Dec):** real matches with other people, a party you can invite
+- [x] **Online play before it goes online (Connor, 15 Dec):** (built and tested locally; see "Online play" below) real matches with other people, a party you can invite
       friends into, and friends: send a request, accept or decline, add by name. Plan in PLAN.md ("Online play").
       Needs a decision first: where it lives and how it shares InspiraPixel accounts with Olympus Hunt.
 - [x] The page's description (what search results and shared links show) still describes the old Greek battle royale
@@ -224,6 +224,38 @@ target such as 1-2 Hearths per match):
 - Towers you can silence; defenders repairing under pressure.
 - Look at the match minute by minute (build phase, first fights, mid game, the end, comebacks) for where it drags or
   ends too quietly.
+
+## Online play (built 15 Dec, tested on this computer; not live yet)
+
+- **What works:** rooms with a 5-letter code or an invite link (`?join=CODE`); friends stand on the lobby stage; the
+  leader picks the team size (and their Playtest settings) and presses Play; the server runs the match with bots in
+  every empty seat; people can join a match that's on (they take a bot's seat) and leave (a bot carries on). Your own
+  moves show at once (prediction) and are corrected from the server. Signed in with the InspiraPixel account (the one
+  Olympus Hunt saved in the browser): friends by name, requests to accept or decline, who's online and in which
+  room, invites that pop up as a card with Join.
+- **How:** Hearthenfell has its own Cloudflare Worker (`server/worker.js`, settings `wrangler.jsonc`): it serves the
+  game under `/hearthenfell/`, runs one Room (Durable Object) per room and one Hub (who's online, invites), and keeps
+  friends in its own D1 database. Sign-ins are checked by asking Olympus Hunt's public `/api/me`; Hearthenfell never
+  reads or writes Olympus Hunt's database or code. Updates are about 1.5 KB, 20 a second (30 KB/s); joining is 120 KB.
+- **Checks:** `node test/net_check.mjs` (sync), and with `npx wrangler dev --var OH_API:stub` running:
+  `node test/online_check.mjs` (a room, two players) and `node test/friends_check.mjs` (request, accept, online,
+  invite, remove). In the browser, `?lag=150` fakes a slow connection.
+- **Not yet:** progress (XP, levels) still lives on each device; a match browser / quick play with strangers; hiding
+  enemies in bushes from the data sent (today a clever player could read where everyone is); reconnecting to a match
+  after a dropped connection; a cap on rooms per minute (abuse).
+
+### Putting it on olympushunt.com/hearthenfell (needs Connor: Cloudflare access and a go-ahead)
+1. In this folder: `npx wrangler login` (Connor's Cloudflare account), then `npx wrangler d1 create hearthenfell` and
+   paste the id it prints into `wrangler.jsonc`.
+2. `npx wrangler deploy`: creates the separate "hearthenfell" Worker (Olympus Hunt's Worker is untouched).
+3. Attach it to the address: in `wrangler.jsonc` add
+   `"routes": [ { "pattern": "olympushunt.com/hearthenfell*", "zone_name": "olympushunt.com" } ]` and deploy again
+   (or Cloudflare dashboard > Workers > hearthenfell > Settings > Domains & Routes > Add route). Cloudflare's docs:
+   a route "takes precedence" over a Custom Domain on the same hostname, so only /hearthenfell... goes to it.
+4. Check: olympushunt.com still plays Olympus Hunt; olympushunt.com/hearthenfell/ plays Hearthenfell; sign in on
+   Olympus Hunt, then Hearthenfell's Friends panel says "signed in as ...".
+5. The early-access banner on Olympus Hunt's page is the one change to Olympus Hunt: only with Connor's go-ahead, and
+   publishing it means pushing to main.
 
 ## Early access and online (Connor, 15 Dec)
 
