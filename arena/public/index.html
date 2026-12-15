@@ -833,7 +833,7 @@ const BASE_CONFIG = {
     knockFriction: 9,              // how fast a knockback slows down
     swapTime: 0.18,
     useRange: 20,                  // how close you must be to open, pick up or loot
-    buildReach: 58,                // how far away you can place a piece
+    buildReach: 100,               // how far away you can place a piece (about 6 tiles)
     chestOpenTime: 0.45,
     revealTime: 1.2,               // attacking from a bush shows you for this long
     bushSeeRange: 34,
@@ -1626,6 +1626,9 @@ function damagePiece(m, b, amount, src, cause) {
 
 // Can this fighter build this piece with its top-left on this tile right now? { ok, why, upgrade, short }
 // kind 'remove': can they take down their own piece here?
+// A piece that goes straight onto one of yours, taking its place: stone over a wooden wall (stronger), and a door
+// into a wall (a way through).
+const replaces = (kind, have) => (kind === 'stone' && have === 'wall') || (kind === 'door' && (have === 'wall' || have === 'stone'));
 function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
@@ -1664,7 +1667,7 @@ function buildCheck(m, f, kind, tx, ty) {
   for (const [x, y] of tiles) {
     const have = pieceAt(m, x, y);
     if (!have) continue;
-    if (s === 1 && have.team === f.team && have.kind === 'wall' && kind === 'stone') { upgrade = true; continue; }
+    if (s === 1 && have.team === f.team && replaces(kind, have.kind)) { upgrade = true; continue; }
     return { ok: false, why: have.team === f.team ? 'Already built' : 'Taken' };
   }
   for (const [x, y] of tiles) { const t = map.tiles[y * n + x]; if (TILE_FLAGS[t] & F.SOLID || t === T.WATER) return { ok: false, why: 'Blocked' }; }
@@ -1718,7 +1721,7 @@ function tryBuild(m, f, req) {
   if (isBuilding(req.kind)) { b.cd = 0; if (req.kind === 'armory') b.level = 1; }
   f.built++;
   const at = pieceCenter(m, b);
-  emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y });
+  emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y, pid: b.id });
   if (!c.upgrade && !isBuilding(req.kind)) linkCorners(m, f, b);
   return b;
 }
@@ -1743,8 +1746,8 @@ function linkCorners(m, f, b) {
     if (!opts.length) continue;
     opts.sort((p, q) => Math.hypot(q[0] - fo.tx, q[1] - fo.ty) - Math.hypot(p[0] - fo.tx, p[1] - fo.ty));   // the outer corner
     const [cx, cy] = opts[0], kind = b.kind === 'stone' ? 'stone' : 'wall';
-    addPiece(m, cx, cy, kind, f.team, 1, f.id);
-    emit(m, 'build', { id: f.id, kind, team: f.team, auto: true, x: (cx + 0.5) * TS, y: (cy + 0.5) * TS });
+    const nb = addPiece(m, cx, cy, kind, f.team, 1, f.id);
+    emit(m, 'build', { id: f.id, kind, team: f.team, auto: true, x: (cx + 0.5) * TS, y: (cy + 0.5) * TS, pid: nb && nb.id });
   }
 }
 
@@ -1755,7 +1758,7 @@ function startFire(m, x, y, team, owner) {
   emit(m, 'fire', { x, y, team });
 }
 
-return { tileOf, pieceAt, sizeOf, isBuilding, footprint, pieceCenter, teamPieces, countOf, buildingsOf, addPiece, removePiece, claimOf, enemyClaim, pieceDamage, hearthSafe, damagePiece, buildCheck, tryBuild, startFire };
+return { tileOf, pieceAt, sizeOf, isBuilding, footprint, pieceCenter, teamPieces, countOf, buildingsOf, addPiece, removePiece, claimOf, enemyClaim, pieceDamage, hearthSafe, damagePiece, replaces, buildCheck, tryBuild, startFire };
 })();
 
 // ---- shared/nature.js ----
@@ -3337,7 +3340,7 @@ function doJob(m, f, b, I, arrived) {
   const big = j.kind === 'raid' && pieceAt(m, j.tx, j.ty) && sizeOf(pieceAt(m, j.tx, j.ty).kind) > 1;   // a building: aim at its middle
   const cx = (j.tx + (big ? 1 : 0.5)) * TS, cy = (j.ty + (big ? 1 : 0.5)) * TS, d = Math.hypot(cx - f.x, cy - f.y) - (big ? 12 : 0);
   if (j.kind === 'build') {
-    if (d > m.cfg.fighter.buildReach - 8 && !arrived) return null;
+    if (d > Math.min(m.cfg.fighter.buildReach, 60) - 8 && !arrived) return null;   // (bots walk up close, as a person would)
     I.mx = I.my = 0;
     const ok = buildCheck(m, f, j.piece, j.tx, j.ty);
     if (ok.ok) { I.build = { kind: j.piece, tx: j.tx, ty: j.ty }; b.goal = null; b.job = null; b.thinkT = 0.2; }
@@ -4244,6 +4247,7 @@ const G = {
   5: '111100111001111', 6: '111100111101111', 7: '111001001010010', 8: '111101111101111', 9: '111101111001111',
   ' ': '000000000000000', '!': '010010010000010', '.': '000000000000010', ':': '000010000010000', '-': '000000111000000',
   '+': '000010111010000', '#': '101111101111101', '?': '110001010000010', "'": '010010000000000', '/': '001001010100100',
+  '·': '000000010000000', '’': '010010000000000', ',': '000000000010100', '(': '010100100100010', ')': '010001001001010',
 };
 const CACHE = new Map();
 // A picture of `str` in colour `col` with a dark outline. scale 1 = 3x5 letters.
@@ -4531,21 +4535,31 @@ function drawWorld(V, m, cam, fx, o) {
   }
   // where you may build, while you're building: the edge of your territory (near your Hearth or your buildings), dotted
   if (o.ghost && o.me) {
+    // your ground: a light wash of your colour, edged with a solid line (and a dark one just outside it, so it reads on
+    // grass, dirt or snow alike)
     const team = o.me.team, in_ = new Map(), claim = (x, y) => { const k = y * map.n + x; if (!in_.has(k)) in_.set(k, claimOf(m, team, x, y)); return in_.get(k); };
-    const march = Math.floor(t * 6);
-    ctx.fillStyle = TEAMS[team].light; ctx.globalAlpha = 0.75;
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      if (!claim(tx, ty)) continue;
-      const x0 = tx * TS, y0 = ty * TS;
-      for (let i = 0; i < TS; i += 2) {
-        if (((i + march) >> 1) % 2) continue;
-        if (!claim(tx, ty - 1)) ctx.fillRect(x0 + i, y0, 1, 1);
-        if (!claim(tx, ty + 1)) ctx.fillRect(x0 + TS - 1 - i, y0 + TS - 1, 1, 1);
-        if (!claim(tx - 1, ty)) ctx.fillRect(x0, y0 + TS - 1 - i, 1, 1);
-        if (!claim(tx + 1, ty)) ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1);
+    const col = TEAMS[team].light;
+    ctx.globalAlpha = 0.09; ctx.fillStyle = col;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (claim(tx, ty)) ctx.fillRect(tx * TS, ty * TS, TS, TS);
+    for (const [a, c, w] of [[0.35, '#000', 1], [0.85, col, 0]]) {
+      ctx.globalAlpha = a; ctx.fillStyle = c;
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+        if (!claim(tx, ty)) continue;
+        const x0 = tx * TS, y0 = ty * TS;
+        if (!claim(tx, ty - 1)) ctx.fillRect(x0, y0 - w, TS, 1);
+        if (!claim(tx, ty + 1)) ctx.fillRect(x0, y0 + TS - 1 + w, TS, 1);
+        if (!claim(tx - 1, ty)) ctx.fillRect(x0 - w, y0, 1, TS);
+        if (!claim(tx + 1, ty)) ctx.fillRect(x0 + TS - 1 + w, y0, 1, TS);
       }
     }
     ctx.globalAlpha = 1;
+    // how far you can reach: a faint ring of dots round you
+    if (o.me.alive) {
+      const R = m.cfg.fighter.buildReach, n = Math.round(R * 0.5), mx = o.me.x, my = o.me.y;
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 0.2; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 3 + i * 0.7); ctx.fillRect(Math.round(mx + Math.cos(a) * R), Math.round(my + Math.sin(a) * R), 1, 1); }
+      ctx.globalAlpha = 1;
+    }
   }
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
@@ -4728,9 +4742,21 @@ function joinMask(map, tx, ty) {
   const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
-// A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
+// A piece just built rises out of the ground: short and wide, then up past its height and settling (a quarter second).
+const RISE = 0.28;
 function drawPiece(ctx, m, b, t, o, tags) {
   if (!b) return;
+  const born = o.fx && o.fx.born && o.fx.born.get(b.id), age = born === undefined ? 9 : t - born;
+  if (age >= RISE) return drawPieceNow(ctx, m, b, t, o, tags);
+  const TS = m.map.tile, sz = sizeOf(b.kind), k = Math.max(0, age / RISE);
+  const up = 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;     // ease out, with a little overshoot
+  const sy = 0.15 + 0.85 * up, sx = 1 + (1 - sy) * 0.35, cx = (b.tx + sz / 2) * TS, base = (b.ty + sz) * TS;
+  ctx.save(); ctx.translate(cx, base); ctx.scale(sx, sy); ctx.translate(-cx, -base);
+  drawPieceNow(ctx, m, b, t, o, tags);
+  ctx.restore();
+}
+// A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
+function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
@@ -4928,12 +4954,42 @@ function drawGhost(ctx, m, g, t) {
     for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
     return;
   }
+  if (g.line) {                                               // a line to fill in: every spot, then what it comes to
+    if (g.from) { const [fx2, fy2] = g.from; ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; frame(ctx, fx2 * TS, fy2 * TS, TS, TS); ctx.globalAlpha = 1; }
+    for (const l of g.line) {
+      if (l.have) continue;
+      oneGhost(ctx, m, { kind: g.kind, tx: l.tx, ty: l.ty, ok: l.ok, team: g.team }, t, 0.55);
+    }
+    const end = g.line[g.line.length - 1], name = g.kind === 'stone' ? 'stone wall' : 'wall';
+    const label = g.count ? `${g.count} ${name}${g.count > 1 ? 's' : ''} · ${g.cost}` : g.short ? 'Not enough to build' : 'Nothing fits here';
+    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : 'click to build';
+    tagText(ctx, label, (end.tx + 0.5) * TS, end.ty * TS - 22, g.count ? '#d8f0a8' : '#ff8a6c');
+    tagText(ctx, sub, (end.tx + 0.5) * TS, end.ty * TS - 14, '#c8bca4');
+    return;
+  }
+  oneGhost(ctx, m, g, t, 1);
+  if (!g.ok && g.why) {                                       // why not, right where you're looking
+    const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;
+    const x = ((on ? on.tx : g.tx) + sz / 2) * TS, y = (on ? on.ty : g.ty) * TS - (sz > 1 ? 34 : 18);
+    tagText(ctx, g.why.replace(/\s*\(.*\)$/, ''), x, y, '#ff8a6c');
+  }
+}
+// A solid outline, one pixel wide.
+function frame(ctx, x, y, w, h) { ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h); }
+// A little label on a dark backing, above the building preview.
+function tagText(ctx, text, x, y, col) {
+  const w = text.length * 4 + 3;
+  ctx.globalAlpha = 0.7; ctx.fillStyle = '#140d0b'; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y) - 2, w + 2, 11); ctx.globalAlpha = 1;
+  drawText(ctx, text, x, y, col);
+}
+// One piece of the preview: its footprint lit green (fits) or red (doesn't), and the piece itself, see-through.
+function oneGhost(ctx, m, g, t, a) {
+  const TS = m.map.tile, tm = TEAMS[g.team];
   const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;          // an armory upgrade shows on the armory
   const x0 = (on ? on.tx : g.tx) * TS, y0 = (on ? on.ty : g.ty) * TS, W = sz * TS, by = y0 + W;
-  ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
-  ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c';
-  for (let i = 0; i < W; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + W - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + W - 1, y0 + i, 1, 1); }
-  ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
+  ctx.globalAlpha = 0.3 * a; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
+  ctx.globalAlpha = 0.9 * a; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c'; frame(ctx, x0, y0, W, W);
+  ctx.globalAlpha = (g.ok ? 0.62 + 0.12 * Math.sin(t * 6) : 0.35) * a;
   let s;
   if (sz > 1) { s = buildingSprite(g.kind, tm.color, tm.shade, tm.light); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   else if (g.kind === 'wall' || g.kind === 'door') {
@@ -5126,7 +5182,7 @@ return { MINI_COLORS, makeTerrain, pline };
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
-const { buildCheck, sizeOf, pieceAt } = __shared_build_js;
+const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { angTo } = __shared_util_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
@@ -5163,7 +5219,7 @@ const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -5171,7 +5227,7 @@ const Input = {
 };
 function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -5313,17 +5369,35 @@ function sample(m, me, toWorld) {
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
   // skipped quietly. Pieces join up with their neighbours by themselves.
+  // With a mouse or touchpad there's a way without holding: place a wall, then point further along the same row or
+  // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
   if (I.build.on) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
     const [px, py] = buildTile(m, me, toWorld, 1), mine = pieceAt(m, px, py);
-    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand upgrades it directly.
-    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !(B.piece === 'stone' && mine.kind === 'wall') && !(B.piece === 'armory' && mine.kind === 'armory');
-    if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
+    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand goes onto it directly.
+    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !replaces(B.piece, mine.kind) && !(B.piece === 'armory' && mine.kind === 'armory');
+    const lineable = B.piece === 'wall' || B.piece === 'stone';
+    B.plan = null;
+    if (I.mode === 'mouse' && lineable && B.chain && B.chain.kind === B.piece && m.time - B.chain.t < 12 && (!B.anchor || B.anchor === 'plan')) {
+      const [cx, cy] = B.chain.at, dx = tx - cx, dy = ty - cy;
+      if ((dx === 0) !== (dy === 0) && Math.abs(dx + dy) >= 2 && Math.abs(dx + dy) <= 16) {
+        B.plan = [];
+        for (let i = 1, n = Math.abs(dx + dy); i <= n; i++) B.plan.push([cx + Math.sign(dx) * i, cy + Math.sign(dy) * i]);
+        const open = ([x, y]) => { const p = pieceAt(m, x, y); return !p || (p.team === me.team && replaces(B.piece, p.kind)); };
+        if (!B.plan.some(open)) B.plan = null;           // nothing to fill (all built already): a click does the usual thing
+      }
+    }
+    if (!holding) { B.anchor = null; B.axis = null; B.cur = null; }   // (a line already started keeps going, one piece a tick)
+    else if (!B.anchor && B.plan) { B.anchor = 'plan'; B.sel = null; B.queue = B.plan.map(([x, y]) => [x, y, false]); B.chain = { at: [tx, ty], t: m.time, kind: B.piece }; B.plan = null; }
+    else if (B.anchor === 'plan') { B.plan = null; /* holding after a line click: nothing more */ }
     else if (!B.anchor && tapsPiece) { B.anchor = 'sel'; B.sel = { tx: mine.tx, ty: mine.ty }; }
     else if (B.anchor === 'sel') { /* holding after opening a panel: nothing more */ }
-    else if (!B.anchor) { B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else if (!B.anchor) {
+      B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]];
+      B.chain = lineable ? { at: [tx, ty], t: m.time, kind: B.piece } : null;
+    }
     else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings: one per press
     else {
       const [ax, ay] = B.anchor;
@@ -5332,8 +5406,9 @@ function sample(m, me, toWorld) {
       let [lx, ly] = B.last;
       while ((lx !== tx || ly !== ty) && B.queue.length < 24) { lx += Math.sign(tx - lx); ly += Math.sign(ty - ly); B.queue.push([lx, ly, false]); }
       B.last = [tx, ty];
+      if (lineable) B.chain = { at: [tx, ty], t: m.time, kind: B.piece };
     }
-    B.cur = B.anchor && B.anchor !== 'sel' ? [tx, ty] : null;
+    B.cur = B.anchor && B.anchor !== 'sel' && B.anchor !== 'plan' ? [tx, ty] : null;
     while (B.queue.length) {
       const [qx, qy, first] = B.queue.shift();
       if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
@@ -6433,7 +6508,7 @@ const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
 const { hurt } = __shared_combat_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } = __shared_data_js;
-const { buildCheck, sizeOf, pieceAt } = __shared_build_js;
+const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } = __client_render_js;
@@ -6471,7 +6546,7 @@ const { bodyFrames } = __client_body_js;
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -6586,7 +6661,13 @@ function frame(ts) {
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
       const [px, py] = buildTile(m, G.me, toWorld, 1), mine = pieceAt(m, px, py), piece = Input.build.piece;
       const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(piece)), c = buildCheck(m, G.me, piece, tx, ty);
-      if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !(piece === 'stone' && mine.kind === 'wall') && !(piece === 'armory' && mine.kind === 'armory'))
+      const plan = Input.build.plan;
+      if (plan) {                                        // a line to fill in from your last piece: each spot, and what it all costs
+        const cost = PIECES[piece].cost, can = k2 => Object.entries(cost).every(([r, v]) => (G.me[r] || 0) >= v * k2);
+        let n = 0, blocked = 0;
+        const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
+        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at };
+      } else if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
@@ -6709,6 +6790,7 @@ function updateFx(dt) {
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
   for (const [k, a] of fx.pulse) if (a + dt >= 0.4) fx.pulse.delete(k); else fx.pulse.set(k, a + dt);
+  for (const [k, a] of fx.born) if (G.time - a > 1) fx.born.delete(k);
   for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
@@ -6842,6 +6924,7 @@ function onEvent(e) {
     }
     case 'build': {
       const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
+      if (e.pid) fx.born.set(e.pid, G.time);             // it rises out of the ground (render.js)
       burst(e.x, e.y + (big ? 10 : 4), big ? 20 : 8, ['#c8b48a', '#8a6b42'], big ? 70 : 40, 2); sfx('place', e.x, e.y, big ? 1 : 0.8);
       if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
       break;
@@ -7004,6 +7087,7 @@ function boot() {
   startTitle();
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
+  G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   window.ARENA = G;   // for tests and tinkering in the browser console
 }
