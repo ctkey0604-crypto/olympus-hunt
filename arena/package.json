@@ -3,10 +3,16 @@
   "private": true,
   "version": "0.3.0",
   "type": "module",
-  "description": "Hearthenfell (folder and code name: arena), an Inspirapixel game: colors v colors. No packages needed: node build.mjs makes public/index.html.",
+  "description": "Hearthenfell (folder and code name: arena), an Inspirapixel game: colors v colors. node build.mjs makes public/index.html; npx wrangler dev runs the online server locally.",
   "scripts": {
     "build": "node build.mjs",
     "test": "node test/sim_check.mjs",
-    "play": "node test/play_check.mjs"
+    "play": "node test/play_check.mjs",
+    "dev": "wrangler dev",
+    "net": "node test/net_check.mjs",
+    "online": "node test/online_check.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }

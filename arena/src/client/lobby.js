@@ -9,6 +9,7 @@ import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted, setMusic, isMusicOn } from './audio.js';
+import { Net, checkOnline, newRoomCode, inviteLink, joinRoom, leaveRoom, send, iLead } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -21,6 +22,8 @@ export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look
 export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
+  $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net); });
+  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); });
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'sound') setMuted(!isMuted());
@@ -39,6 +42,7 @@ export function initLobby(settings, save) {
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
+    if (Net.room) { if (iLead()) send({ t: 'size', n: +b.dataset.n }); return; }   // in a room the leader picks for everyone
     settings.pt.teamSize = +b.dataset.n; save(); drawModes(); drawParty();
     if (settings.redrawPlaytest) settings.redrawPlaytest();
   });
@@ -64,10 +68,20 @@ const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
 const teams = () => (L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
 function drawModes() {
-  const n = teamSize();
-  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}"><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
-  $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+  const R = Net.room, lead = !R || iLead(), n = R ? R.size : teamSize();
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  if (R) {
+    const host = R.people.find(p => p.leader);
+    $('modeNote').textContent = `Room ${R.code} · ${R.people.length} ${R.people.length === 1 ? 'person' : 'people'} · bots fill the rest`;
+    $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
+    $('playBtn').disabled = !lead && R.phase !== 'match';
+  } else {
+    $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+    $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
+  }
 }
+// The room changed (someone came or went, the leader picked a team size): redraw the stage, the panel and Play.
+export function showRoom() { drawModes(); drawParty(); drawFriends(); }
 // Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
 // size picker already says how many play on a team). With online play, friends who join stand either side of you
 // as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
@@ -77,9 +91,23 @@ function drawParty() {
   const sideL = document.createElement('div'), sideR = document.createElement('div');   // two equal sides keep you centred
   sideL.className = 'pside l'; sideR.className = 'pside r';
   P.insertBefore(sideL, me); P.appendChild(sideR);
-  P.classList.remove('many');
+  const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you) : [];
+  others.forEach((p, i) => {                         // friends in your room, in their own looks, either side of you
+    const el = document.createElement('div'); el.className = 'pslot invite friend';
+    el.innerHTML = `<canvas width="96" height="96"></canvas><span>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</span>`;
+    drawFriend(el.querySelector('canvas'), p.look);
+    (i % 2 ? sideL : sideR).appendChild(el);
+  });
+  P.classList.toggle('many', others.length > 3);
   L.placeKey = '';
-  $('squadName').textContent = '';
+  $('squadName').textContent = others.length ? (Net.room ? 'Room ' + Net.room.code : '') : '';
+}
+// A friend on the stage, in their look.
+function drawFriend(cv, look) {
+  const fr = bodyFrames(lookFrom(Object.assign({}, DEFAULT_LOOK, look || {}))).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
+  x.clearRect(0, 0, 96, 96); x.imageSmoothingEnabled = false;
+  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
+  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
 }
 // The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour. It's sized to the
 // party: centred on you, wide enough that the friend at each end stands on it. Your friends stand a little further
@@ -201,14 +229,52 @@ export function drawLocker() {
     row('Turn', VIEWS.map(v => `<button type="button" class="word${L.dir === v ? ' on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')) +
     `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">Play matches to level up: new headwear, hair and outfit colours unlock as you go. In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
 }
+// The Friends panel: play online with friends in a room (a code or a link), and what's coming (friends lists).
 function drawFriends() {
-  $('friends').innerHTML = `
-    <h3>Your party</h3>
-    <p>Just you for now. Friends who join your party play on your team, and bots fill every other seat.</p>
-    <h3>Friends</h3>
-    <p>Online play is on its way. You'll sign in with your <b>InspiraPixel account</b> (the same one as Olympus Hunt), add friends by name, and invite them into your party with a link or from this list.</p>
-    <div class="frbtns"><button type="button" class="word" disabled>Sign in</button><button type="button" class="word" disabled>Copy invite link</button></div>
-    <p class="hint">Coming with online play.</p>`;
+  const el = $('friends'), R = Net.room;
+  const later = `<h3>Friends list</h3><p>Coming soon: sign in with your <b>InspiraPixel account</b> (the same one as Olympus Hunt), add friends by name and see who's online.</p>`;
+  if (Net.ok === false) {
+    el.innerHTML = `<h3>Play with friends</h3><p>Online play works on the website. This copy of the game runs on its own, with bots.</p>${later}`;
+    return;
+  }
+  if (!R) {
+    el.innerHTML = `<h3>Play with friends</h3>
+      <p>Make a room and send your friends its code or link. You all play on one team; bots fill the other seats.</p>
+      <div class="frbtns"><button type="button" class="word on" data-net="make">Make a room</button></div>
+      <div class="joinrow"><input id="joinCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" spellcheck="false" aria-label="Room code"><button type="button" class="word" data-net="join">Join</button></div>
+      <p class="hint" id="netMsg">${Net.ok === null ? 'Checking for the server…' : ''}</p>${later}`;
+    return;
+  }
+  const lead = iLead(), host = R.people.find(p => p.leader);
+  el.innerHTML = `<h3>Room <b class="code">${esc(R.code)}</b></h3>
+    <div class="frbtns"><button type="button" class="word on" data-net="copy">Copy invite link</button><button type="button" class="word" data-net="leave">Leave room</button></div>
+    <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
+    <p class="hint" id="netMsg">${R.phase === 'match' ? 'A match is on: press Join the match.' : lead ? 'You lead: pick the team size and press Play.' : `Waiting for ${esc(host ? host.name : 'the leader')} to press Play.`}</p>${later}`;
+}
+async function netAction(act) {
+  const msg = t => { const m = $('netMsg'); if (m) m.textContent = t; };
+  const hello = () => ({ name: playerName(), look: lookChoices() });
+  try {
+    if (act === 'make') { msg('Making a room…'); joinRoom(await newRoomCode(), hello()); }
+    else if (act === 'join') {
+      const code = ($('joinCode').value || '').toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 5) { msg('A room code has 5 letters'); return; }
+      msg('Joining…'); joinRoom(code, hello());
+    }
+    else if (act === 'leave') { leaveRoom(); showRoom(); }
+    else if (act === 'copy') {
+      const link = inviteLink(Net.code);
+      try { await navigator.clipboard.writeText(link); msg('Link copied: send it to your friends'); } catch (e) { msg(link); }
+    }
+  } catch (e) { msg('Couldn’t reach the server. Try again in a moment.'); }
+}
+// Opened from an invite link (...?join=CODE): straight into that room.
+export async function autoJoin() {
+  const code = new URLSearchParams(location.search).get('join');
+  if (!(await checkOnline())) { drawFriends(); return false; }
+  drawFriends();
+  if (code && /^[A-Za-z]{5}$/.test(code)) { joinRoom(code, { name: playerName(), look: lookChoices() }); return true; }
+  return false;
 }
 
 // Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.

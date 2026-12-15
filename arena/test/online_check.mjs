@@ -1,0 +1,51 @@
+// Two players in one online room against the local server (npx wrangler dev): both join, the leader starts, both get
+// the match, buttons move a player, and a player who leaves is replaced by a bot.
+//   npx wrangler dev &   then   node test/online_check.mjs [http://127.0.0.1:8787]
+import { fromKeyframe, apply, applyGrids } from '../src/shared/net.js';
+const BASE = (process.argv[2] || 'http://127.0.0.1:8787') + '/hearthenfell';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let problems = 0;
+const fail = s => { problems++; console.log('PROBLEM:', s); };
+const { code } = await (await fetch(BASE + '/api/room', { method: 'POST' })).json();
+console.log('room', code);
+function player(name) {
+  const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws?room=' + code);
+  const P = { ws, name, room: null, m: null, you: 0, updates: 0, bytes: 0 };
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name }));
+  ws.onmessage = e => {
+    const msg = JSON.parse(e.data); P.bytes += e.data.length;
+    if (msg.t === 'room') P.room = msg;
+    else if (msg.t === 'key') { P.m = fromKeyframe(msg.k); P.you = msg.you; }
+    else if (msg.t === 'd' && P.m) { apply(P.m, msg.ops); applyGrids(P.m, msg.g); P.updates++; }
+  };
+  return P;
+}
+const a = player('Ann'), b = player('Bob');
+await sleep(1500);
+if (!a.room || a.room.people.length !== 2) fail('both people should be in the room: ' + JSON.stringify(a.room));
+if (!a.room.people.find(p => p.name === 'Ann').leader) fail('the first in should lead');
+a.ws.send(JSON.stringify({ t: 'size', n: 4 })); await sleep(200);
+a.ws.send(JSON.stringify({ t: 'start' }));
+await sleep(2000);
+if (!a.m || !b.m) fail('both should have the match');
+else {
+  const fa = a.m.fighters.find(f => f.id === a.you), fb = a.m.fighters.find(f => f.id === b.you);
+  if (!fa || !fb || fa.team !== fb.team) fail('the room should play on one team');
+  console.log('teams of', a.m.cfg.match.teamSize, '· Ann is', fa && fa.name, 'on team', fa && fa.team, '· updates so far', a.updates);
+  await sleep(4500);                                         // past the countdown
+  const x0 = a.m.fighters.find(f => f.id === a.you).x;
+  for (let i = 0; i < 30; i++) { a.ws.send(JSON.stringify({ t: 'in', i: { mx: 1, my: 0, aim: 0 } })); await sleep(33); }
+  a.ws.send(JSON.stringify({ t: 'in', i: { mx: 0, my: 0 } })); await sleep(300);
+  const x1 = a.m.fighters.find(f => f.id === a.you).x, xb = b.m.fighters.find(f => f.id === a.you).x;
+  console.log('Ann walked', Math.round(x1 - x0), 'px; Bob sees her at', Math.round(xb), 'Ann sees herself at', Math.round(x1));
+  if (x1 - x0 < 20) fail('buttons should move the player');
+  if (Math.abs(xb - x1) > 2) fail('both copies should agree');
+  b.ws.close(); await sleep(800);
+  const fbNow = a.m.fighters.find(f => f.id === b.you);
+  if (!fbNow || fbNow.ctrl !== 'bot') fail('a bot should take the seat of someone who left');
+  if (!a.room || a.room.people.length !== 1) fail('the room should show one person left');
+  console.log(`${a.updates} updates, ${(a.bytes / 1024).toFixed(0)} KB in total for Ann`);
+}
+a.ws.close();
+console.log(problems ? `${problems} problem(s)` : 'Online room works');
+process.exit(problems ? 1 : 0);

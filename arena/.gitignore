@@ -2,3 +2,4 @@ test/shots/
 dist/
 node_modules/
 test/listen/
+.wrangler/

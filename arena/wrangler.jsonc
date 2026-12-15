@@ -1,10 +1,13 @@
 {
-  // Arena (working title). For now the whole game is one static page, public/index.html, and Cloudflare serves it as it
-  // is: no server code runs, so visits cost nothing on the Workers free plan.
-  // To put it online: Cloudflare dashboard > Workers & Pages > Create > Import a repository > this repository, with the
-  // root directory "arena". No build command is needed: public/index.html is committed already built.
-  // Milestone 3 (online matches) adds "main" (the server) and a Durable Object for each match here.
-  "name": "arena",
+  // Hearthenfell's own Cloudflare Worker (separate from Olympus Hunt's): the game's files from public/ under
+  // /hearthenfell/, and online rooms (server/worker.js). On the live site it is meant to answer only
+  // olympushunt.com/hearthenfell/... (a route set when it's deployed, with Connor's go-ahead), so Olympus Hunt's own
+  // Worker, database and rooms are never touched.
+  //   npx wrangler dev     then open http://localhost:8787/hearthenfell/
+  "name": "hearthenfell",
+  "main": "server/worker.js",
   "compatibility_date": "2025-10-01",
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
+  "durable_objects": { "bindings": [ { "name": "ROOMS", "class_name": "Room" } ] },
+  "migrations": [ { "tag": "v1", "new_classes": ["Room"] } ]
 }

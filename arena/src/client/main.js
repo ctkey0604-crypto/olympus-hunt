@@ -15,11 +15,13 @@ import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
-import { initLobby, drawLobby, lookChoices, playerName, drawLocker } from './lobby.js';
+import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
+import { Net, send, inRoom, iLead } from './online.js';
+import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
@@ -38,6 +40,7 @@ function useMatch(m) {
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
 }
 function startTitle() {
+  G.online = false;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
   G.m.phase = 'live'; G.m.countdown = 0;
@@ -48,10 +51,23 @@ function startTitle() {
   setSong('lobby');
 }
 function startMatch() {
-  setSong('match'); unlockAudio(); play('click');
+  if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
+  G.online = false;
   const cfg = makeConfig(Settings.pt);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }));
-  G.me = G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
+  beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }), null);
+}
+// Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
+function onlinePlay() {
+  unlockAudio(); play('click');
+  if (Net.room.phase === 'match') send({ t: 'join' });
+  else if (iLead()) send({ t: 'start' });
+}
+// A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
+function beginMatch(m, meId) {
+  setSong('match'); unlockAudio(); play('click');
+  useMatch(m);
+  G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
+  G.netIn = null; G.netN = 0; G.snapT = G.time;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
@@ -118,6 +134,13 @@ function frame(ts) {
       let n = 0;
       while (G.acc >= step && n < 6 * fast) {
         n++;
+        if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
+          if (playing && !G.paused) {
+            G.netIn = mergeInput(G.netIn, G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick });
+            if (++G.netN % 2 === 0) { send({ t: 'in', i: G.netIn }); G.netIn = null; }
+          }
+          G.acc -= step; continue;
+        }
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
         if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };   // (tests can hand you to a bot)
@@ -127,7 +150,7 @@ function frame(ts) {
       }
       if (n >= 6 * fast) G.acc = 0;
     }
-    G.alpha = running ? clamp(G.acc / step, 0, 1) : 1;
+    G.alpha = G.online ? clamp((G.time - G.snapT) / 0.05, 0, 1) : running ? clamp(G.acc / step, 0, 1) : 1;   // (online: between two updates)
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
@@ -492,6 +515,8 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
+  $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
+  if (on && G.online) send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false } });
   pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
@@ -561,6 +586,28 @@ function boot() {
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);
+  // ---- online rooms ----
+  Net.on.room = room => {
+    showRoom();
+    if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
+  };
+  Net.on.key = msg => { G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
+  Net.on.delta = d => {
+    const m = G.m; if (!G.online || !m || G.state !== 'play') return;
+    for (const f of m.fighters) { f.px = f.x; f.py = f.y; }
+    for (const p of m.projectiles) { p.px = p.x; p.py = p.y; }
+    apply(m, d.ops); applyGrids(m, d.g);
+    for (const f of m.fighters) { if (f.px === undefined) { f.px = f.x; f.py = f.y; } if (!f.prev) f.prev = {}; }
+    for (const p of m.projectiles) if (p.px === undefined) { p.px = p.x; p.py = p.y; }
+    if (m.fighters.length !== G.byId.size || m.fighters.some(f => G.byId.get(f.id) !== f)) G.byId = new Map(m.fighters.map(f => [f.id, f]));
+    if (G.me) G.me = G.byId.get(G.me.id) || G.me;
+    m.events = d.ev || [];
+    for (const e of m.events) onEvent(e);
+    G.snapT = G.time;
+  };
+  Net.on.note = text => toast(text, 'bad');
+  Net.on.closed = had => { showRoom(); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
+  autoJoin();
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
@@ -572,10 +619,10 @@ function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
-  $('pRestart').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startTitle(); });
+  $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
+  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { send({ t: 'out' }); G.online = false; } startTitle(); });
   $('rAgain').addEventListener('click', startMatch);
-  $('rMenu').addEventListener('click', startTitle);
+  $('rMenu').addEventListener('click', () => { G.online = false; startTitle(); });
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
   $('slot1').addEventListener('click', () => { if (G.me && G.me.slot !== 1) Input.press('swap'); });
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));

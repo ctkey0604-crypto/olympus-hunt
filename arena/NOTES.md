@@ -295,6 +295,10 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 5. `node tools/sprite_sheet.mjs` draws every fighter frame big into `test/shots/sprites.png`, for checking art.
 6. `node tools/audit.mjs` walks every screen on a laptop, a Chromebook, a Pixel 7 and an iPhone 13 (or name one) and
    saves screenshots to `test/shots/audit/`.
+8. Online: `npx wrangler dev` runs Hearthenfell's own server locally (server/worker.js, settings in wrangler.jsonc);
+   open http://localhost:8787/hearthenfell/, Friends > Make a room, and a second window with the invite link.
+   `node test/net_check.mjs` checks the sync (a copy kept up by the server's edits stays identical; sizes), and
+   `node test/online_check.mjs` plays two people through a room against the running local server.
 7. `node tools/record_music.mjs` records the music to `test/listen/` to listen to; `node tools/make_icons.mjs` remakes
    the icons from the emblem (then build again).
 
