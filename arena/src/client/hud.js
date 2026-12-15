@@ -10,6 +10,14 @@ const armory = (m, team) => Object.values(m.builds).find(b => b.team === team &&
 import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } from './art.js';
 
 const $ = id => document.getElementById(id);
+// The HUD's size: as designed on a phone held sideways, a step bigger on a laptop or Chromebook and more on a big
+// monitor (1.2 at 1280x720, 1.28 at 1366x768, at most 1.6), so its text reads the same at arm's length.
+export function sizeHud() {
+  const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(1.6, innerHeight / 600, innerWidth / 1066));
+  for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) el.style.zoom = z; }
+  return z;
+}
+const hudZoom = () => parseFloat($('hud').style.zoom) || 1;
 const cache = {};
 const set = (id, prop, v) => { const k = id + prop; if (cache[k] !== v) { cache[k] = v; const el = $(id); if (prop === 'text') el.textContent = v; else if (prop === 'html') el.innerHTML = v; else if (prop === 'hidden') el.hidden = v; else el.style[prop] = v; } };
 const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cache[k] = on; $(id).classList.toggle(c, on); } };
@@ -206,7 +214,8 @@ export function updatePieceMenu(m, me, sel, pos) {
   set('pieceMenu', 'hidden', !b);
   if (!b) return;
   const el = $('pieceMenu');
-  el.style.left = Math.round(pos.x) + 'px'; el.style.top = Math.round(pos.y) + 'px'; el.classList.toggle('below', !!pos.below);
+  const z = hudZoom();                                // (the HUD is scaled up on big screens: screen pixels to HUD pixels)
+  el.style.left = Math.round(pos.x / z) + 'px'; el.style.top = Math.round(pos.y / z) + 'px'; el.classList.toggle('below', !!pos.below);
   const P = PIECES[b.kind], lv = b.level || 1, A = BUILDINGS.armory;
   const fmt = c => Object.entries(c).map(([r, n]) => `${n} ${r}`).join(' + ');
   const afford = c => Object.entries(c).every(([r, n]) => (me[r] || 0) >= n);

@@ -13,7 +13,7 @@ import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
-import { initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
+import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker } from './lobby.js';
 import { updateGuide } from './guide.js';
@@ -585,7 +585,8 @@ function boot() {
   $('itBuild').addEventListener('click', () => setBuild(!Input.build.on));
   $('buildDone').addEventListener('click', () => setBuild(false));
   $('rotateAnyway').addEventListener('click', () => { G.rotateOk = true; checkRotate(); });
-  addEventListener('resize', () => { V.resize(); checkRotate(); });
+  addEventListener('resize', () => { V.resize(); checkRotate(); sizeHud(); });
+  sizeHud();
   addEventListener('pointerdown', unlockAudio, { once: true });
   addEventListener('keydown', unlockAudio, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
