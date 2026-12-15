@@ -23,7 +23,13 @@ and the project layout. This file is how to work on it and where things stand.
   48 stone. They grow back after 2.5 and 3 minutes when nobody is standing there. The outer two rings of trees (the
   edge of the world) never fall. Swings now hit the first solid thing along their path: before, a swing could reach
   past a lone tree or wall right next to you and miss it.
-- **Finishing pass 2 (latest, 14 Dec):**
+- **Building pass (latest, 15 Dec):** you can build about 6 tiles away (was 3½; bots still walk up close). A door
+  goes straight into one of your walls. With a mouse or touchpad (a Chromebook), place a wall, then point further
+  along the same row or column: the line shows with its cost ("7 walls · 140 wood") and one click builds it; dragging
+  still works. The preview has a solid outline and says why a spot won't take a piece; a faint ring shows your reach;
+  your territory has a light wash and a clear edge; new pieces rise out of the ground. Not done yet: a restyle of the
+  build bar (bigger icons, costs in red when you can't afford them).
+- **Finishing pass 2 (14 Dec):**
   - **Scoreboard:** hold Tab (or tap the scores at the top on a phone): every team's players with takedowns and falls,
     who's down, and whose Hearth is out and when it relights.
   - **Pause menu:** Resume, Sound, Music, Controls (opens the list beside it), Restart, Leave match, and a note that

@@ -53,7 +53,7 @@ export const BASE_CONFIG = {
     knockFriction: 9,              // how fast a knockback slows down
     swapTime: 0.18,
     useRange: 20,                  // how close you must be to open, pick up or loot
-    buildReach: 58,                // how far away you can place a piece
+    buildReach: 100,               // how far away you can place a piece (about 6 tiles)
     chestOpenTime: 0.45,
     revealTime: 1.2,               // attacking from a bush shows you for this long
     bushSeeRange: 34,

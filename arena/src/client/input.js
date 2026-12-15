@@ -11,7 +11,7 @@
 
 import { WEAPONS, BUILD_MENU } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
-import { buildCheck, sizeOf, pieceAt } from '../shared/build.js';
+import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 
 const KEYS = {
@@ -33,7 +33,7 @@ export const Input = {
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -41,7 +41,7 @@ export const Input = {
 };
 export function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -183,17 +183,35 @@ export function sample(m, me, toWorld) {
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
   // skipped quietly. Pieces join up with their neighbours by themselves.
+  // With a mouse or touchpad there's a way without holding: place a wall, then point further along the same row or
+  // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
   if (I.build.on) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
     const [px, py] = buildTile(m, me, toWorld, 1), mine = pieceAt(m, px, py);
-    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand upgrades it directly.
-    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !(B.piece === 'stone' && mine.kind === 'wall') && !(B.piece === 'armory' && mine.kind === 'armory');
-    if (!holding) { B.anchor = null; B.axis = null; B.queue = []; B.cur = null; }
+    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand goes onto it directly.
+    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !replaces(B.piece, mine.kind) && !(B.piece === 'armory' && mine.kind === 'armory');
+    const lineable = B.piece === 'wall' || B.piece === 'stone';
+    B.plan = null;
+    if (I.mode === 'mouse' && lineable && B.chain && B.chain.kind === B.piece && m.time - B.chain.t < 12 && (!B.anchor || B.anchor === 'plan')) {
+      const [cx, cy] = B.chain.at, dx = tx - cx, dy = ty - cy;
+      if ((dx === 0) !== (dy === 0) && Math.abs(dx + dy) >= 2 && Math.abs(dx + dy) <= 16) {
+        B.plan = [];
+        for (let i = 1, n = Math.abs(dx + dy); i <= n; i++) B.plan.push([cx + Math.sign(dx) * i, cy + Math.sign(dy) * i]);
+        const open = ([x, y]) => { const p = pieceAt(m, x, y); return !p || (p.team === me.team && replaces(B.piece, p.kind)); };
+        if (!B.plan.some(open)) B.plan = null;           // nothing to fill (all built already): a click does the usual thing
+      }
+    }
+    if (!holding) { B.anchor = null; B.axis = null; B.cur = null; }   // (a line already started keeps going, one piece a tick)
+    else if (!B.anchor && B.plan) { B.anchor = 'plan'; B.sel = null; B.queue = B.plan.map(([x, y]) => [x, y, false]); B.chain = { at: [tx, ty], t: m.time, kind: B.piece }; B.plan = null; }
+    else if (B.anchor === 'plan') { B.plan = null; /* holding after a line click: nothing more */ }
     else if (!B.anchor && tapsPiece) { B.anchor = 'sel'; B.sel = { tx: mine.tx, ty: mine.ty }; }
     else if (B.anchor === 'sel') { /* holding after opening a panel: nothing more */ }
-    else if (!B.anchor) { B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]]; }
+    else if (!B.anchor) {
+      B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]];
+      B.chain = lineable ? { at: [tx, ty], t: m.time, kind: B.piece } : null;
+    }
     else if (single) { tx = B.anchor[0]; ty = B.anchor[1]; }   // buildings: one per press
     else {
       const [ax, ay] = B.anchor;
@@ -202,8 +220,9 @@ export function sample(m, me, toWorld) {
       let [lx, ly] = B.last;
       while ((lx !== tx || ly !== ty) && B.queue.length < 24) { lx += Math.sign(tx - lx); ly += Math.sign(ty - ly); B.queue.push([lx, ly, false]); }
       B.last = [tx, ty];
+      if (lineable) B.chain = { at: [tx, ty], t: m.time, kind: B.piece };
     }
-    B.cur = B.anchor && B.anchor !== 'sel' ? [tx, ty] : null;
+    B.cur = B.anchor && B.anchor !== 'sel' && B.anchor !== 'plan' ? [tx, ty] : null;
     while (B.queue.length) {
       const [qx, qy, first] = B.queue.shift();
       if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }

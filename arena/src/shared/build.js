@@ -105,6 +105,9 @@ export function damagePiece(m, b, amount, src, cause) {
 
 // Can this fighter build this piece with its top-left on this tile right now? { ok, why, upgrade, short }
 // kind 'remove': can they take down their own piece here?
+// A piece that goes straight onto one of yours, taking its place: stone over a wooden wall (stronger), and a door
+// into a wall (a way through).
+export const replaces = (kind, have) => (kind === 'stone' && have === 'wall') || (kind === 'door' && (have === 'wall' || have === 'stone'));
 export function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
@@ -143,7 +146,7 @@ export function buildCheck(m, f, kind, tx, ty) {
   for (const [x, y] of tiles) {
     const have = pieceAt(m, x, y);
     if (!have) continue;
-    if (s === 1 && have.team === f.team && have.kind === 'wall' && kind === 'stone') { upgrade = true; continue; }
+    if (s === 1 && have.team === f.team && replaces(kind, have.kind)) { upgrade = true; continue; }
     return { ok: false, why: have.team === f.team ? 'Already built' : 'Taken' };
   }
   for (const [x, y] of tiles) { const t = map.tiles[y * n + x]; if (TILE_FLAGS[t] & F.SOLID || t === T.WATER) return { ok: false, why: 'Blocked' }; }
@@ -197,7 +200,7 @@ export function tryBuild(m, f, req) {
   if (isBuilding(req.kind)) { b.cd = 0; if (req.kind === 'armory') b.level = 1; }
   f.built++;
   const at = pieceCenter(m, b);
-  emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y });
+  emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y, pid: b.id });
   if (!c.upgrade && !isBuilding(req.kind)) linkCorners(m, f, b);
   return b;
 }
@@ -222,8 +225,8 @@ function linkCorners(m, f, b) {
     if (!opts.length) continue;
     opts.sort((p, q) => Math.hypot(q[0] - fo.tx, q[1] - fo.ty) - Math.hypot(p[0] - fo.tx, p[1] - fo.ty));   // the outer corner
     const [cx, cy] = opts[0], kind = b.kind === 'stone' ? 'stone' : 'wall';
-    addPiece(m, cx, cy, kind, f.team, 1, f.id);
-    emit(m, 'build', { id: f.id, kind, team: f.team, auto: true, x: (cx + 0.5) * TS, y: (cy + 0.5) * TS });
+    const nb = addPiece(m, cx, cy, kind, f.team, 1, f.id);
+    emit(m, 'build', { id: f.id, kind, team: f.team, auto: true, x: (cx + 0.5) * TS, y: (cy + 0.5) * TS, pid: nb && nb.id });
   }
 }
 

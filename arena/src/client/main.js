@@ -7,7 +7,7 @@ import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
 import { hurt } from '../shared/combat.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } from '../shared/data.js';
-import { buildCheck, sizeOf, pieceAt } from '../shared/build.js';
+import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
@@ -23,7 +23,7 @@ import { bodyFrames } from './body.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -138,7 +138,13 @@ function frame(ts) {
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
       const [px, py] = buildTile(m, G.me, toWorld, 1), mine = pieceAt(m, px, py), piece = Input.build.piece;
       const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(piece)), c = buildCheck(m, G.me, piece, tx, ty);
-      if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !(piece === 'stone' && mine.kind === 'wall') && !(piece === 'armory' && mine.kind === 'armory'))
+      const plan = Input.build.plan;
+      if (plan) {                                        // a line to fill in from your last piece: each spot, and what it all costs
+        const cost = PIECES[piece].cost, can = k2 => Object.entries(cost).every(([r, v]) => (G.me[r] || 0) >= v * k2);
+        let n = 0, blocked = 0;
+        const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
+        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at };
+      } else if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
@@ -261,6 +267,7 @@ function updateFx(dt) {
   fx.flash = Math.max(0, fx.flash - dt * 2.5); fx.hurt = Math.max(0, fx.hurt - dt * 2);
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
   for (const [k, a] of fx.pulse) if (a + dt >= 0.4) fx.pulse.delete(k); else fx.pulse.set(k, a + dt);
+  for (const [k, a] of fx.born) if (G.time - a > 1) fx.born.delete(k);
   for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
@@ -394,6 +401,7 @@ function onEvent(e) {
     }
     case 'build': {
       const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
+      if (e.pid) fx.born.set(e.pid, G.time);             // it rises out of the ground (render.js)
       burst(e.x, e.y + (big ? 10 : 4), big ? 20 : 8, ['#c8b48a', '#8a6b42'], big ? 70 : 40, 2); sfx('place', e.x, e.y, big ? 1 : 0.8);
       if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
       break;
@@ -556,6 +564,7 @@ function boot() {
   startTitle();
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
+  G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   window.ARENA = G;   // for tests and tinkering in the browser console
 }

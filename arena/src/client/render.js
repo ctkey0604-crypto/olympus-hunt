@@ -241,21 +241,31 @@ export function drawWorld(V, m, cam, fx, o) {
   }
   // where you may build, while you're building: the edge of your territory (near your Hearth or your buildings), dotted
   if (o.ghost && o.me) {
+    // your ground: a light wash of your colour, edged with a solid line (and a dark one just outside it, so it reads on
+    // grass, dirt or snow alike)
     const team = o.me.team, in_ = new Map(), claim = (x, y) => { const k = y * map.n + x; if (!in_.has(k)) in_.set(k, claimOf(m, team, x, y)); return in_.get(k); };
-    const march = Math.floor(t * 6);
-    ctx.fillStyle = TEAMS[team].light; ctx.globalAlpha = 0.75;
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      if (!claim(tx, ty)) continue;
-      const x0 = tx * TS, y0 = ty * TS;
-      for (let i = 0; i < TS; i += 2) {
-        if (((i + march) >> 1) % 2) continue;
-        if (!claim(tx, ty - 1)) ctx.fillRect(x0 + i, y0, 1, 1);
-        if (!claim(tx, ty + 1)) ctx.fillRect(x0 + TS - 1 - i, y0 + TS - 1, 1, 1);
-        if (!claim(tx - 1, ty)) ctx.fillRect(x0, y0 + TS - 1 - i, 1, 1);
-        if (!claim(tx + 1, ty)) ctx.fillRect(x0 + TS - 1, y0 + i, 1, 1);
+    const col = TEAMS[team].light;
+    ctx.globalAlpha = 0.09; ctx.fillStyle = col;
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) if (claim(tx, ty)) ctx.fillRect(tx * TS, ty * TS, TS, TS);
+    for (const [a, c, w] of [[0.35, '#000', 1], [0.85, col, 0]]) {
+      ctx.globalAlpha = a; ctx.fillStyle = c;
+      for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+        if (!claim(tx, ty)) continue;
+        const x0 = tx * TS, y0 = ty * TS;
+        if (!claim(tx, ty - 1)) ctx.fillRect(x0, y0 - w, TS, 1);
+        if (!claim(tx, ty + 1)) ctx.fillRect(x0, y0 + TS - 1 + w, TS, 1);
+        if (!claim(tx - 1, ty)) ctx.fillRect(x0 - w, y0, 1, TS);
+        if (!claim(tx + 1, ty)) ctx.fillRect(x0 + TS - 1 + w, y0, 1, TS);
       }
     }
     ctx.globalAlpha = 1;
+    // how far you can reach: a faint ring of dots round you
+    if (o.me.alive) {
+      const R = m.cfg.fighter.buildReach, n = Math.round(R * 0.5), mx = o.me.x, my = o.me.y;
+      ctx.fillStyle = '#ffffff';
+      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 0.2; ctx.globalAlpha = 0.22 + 0.1 * Math.sin(t * 3 + i * 0.7); ctx.fillRect(Math.round(mx + Math.cos(a) * R), Math.round(my + Math.sin(a) * R), 1, 1); }
+      ctx.globalAlpha = 1;
+    }
   }
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
@@ -438,9 +448,21 @@ function joinMask(map, tx, ty) {
   const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; }, wood = (x, y) => { const v = k(x, y); return v === 1 || v === 3; };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
-// A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
+// A piece just built rises out of the ground: short and wide, then up past its height and settling (a quarter second).
+const RISE = 0.28;
 function drawPiece(ctx, m, b, t, o, tags) {
   if (!b) return;
+  const born = o.fx && o.fx.born && o.fx.born.get(b.id), age = born === undefined ? 9 : t - born;
+  if (age >= RISE) return drawPieceNow(ctx, m, b, t, o, tags);
+  const TS = m.map.tile, sz = sizeOf(b.kind), k = Math.max(0, age / RISE);
+  const up = 1 + 2.70158 * (k - 1) ** 3 + 1.70158 * (k - 1) ** 2;     // ease out, with a little overshoot
+  const sy = 0.15 + 0.85 * up, sx = 1 + (1 - sy) * 0.35, cx = (b.tx + sz / 2) * TS, base = (b.ty + sz) * TS;
+  ctx.save(); ctx.translate(cx, base); ctx.scale(sx, sy); ctx.translate(-cx, -base);
+  drawPieceNow(ctx, m, b, t, o, tags);
+  ctx.restore();
+}
+// A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
+function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
@@ -638,12 +660,42 @@ function drawGhost(ctx, m, g, t) {
     for (let i = 0; i < w; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + w - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + w - 1, y0 + i, 1, 1); }
     return;
   }
+  if (g.line) {                                               // a line to fill in: every spot, then what it comes to
+    if (g.from) { const [fx2, fy2] = g.from; ctx.globalAlpha = 0.5; ctx.fillStyle = '#ffffff'; frame(ctx, fx2 * TS, fy2 * TS, TS, TS); ctx.globalAlpha = 1; }
+    for (const l of g.line) {
+      if (l.have) continue;
+      oneGhost(ctx, m, { kind: g.kind, tx: l.tx, ty: l.ty, ok: l.ok, team: g.team }, t, 0.55);
+    }
+    const end = g.line[g.line.length - 1], name = g.kind === 'stone' ? 'stone wall' : 'wall';
+    const label = g.count ? `${g.count} ${name}${g.count > 1 ? 's' : ''} · ${g.cost}` : g.short ? 'Not enough to build' : 'Nothing fits here';
+    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : 'click to build';
+    tagText(ctx, label, (end.tx + 0.5) * TS, end.ty * TS - 22, g.count ? '#d8f0a8' : '#ff8a6c');
+    tagText(ctx, sub, (end.tx + 0.5) * TS, end.ty * TS - 14, '#c8bca4');
+    return;
+  }
+  oneGhost(ctx, m, g, t, 1);
+  if (!g.ok && g.why) {                                       // why not, right where you're looking
+    const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;
+    const x = ((on ? on.tx : g.tx) + sz / 2) * TS, y = (on ? on.ty : g.ty) * TS - (sz > 1 ? 34 : 18);
+    tagText(ctx, g.why.replace(/\s*\(.*\)$/, ''), x, y, '#ff8a6c');
+  }
+}
+// A solid outline, one pixel wide.
+function frame(ctx, x, y, w, h) { ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x, y, 1, h); ctx.fillRect(x + w - 1, y, 1, h); }
+// A little label on a dark backing, above the building preview.
+function tagText(ctx, text, x, y, col) {
+  const w = text.length * 4 + 3;
+  ctx.globalAlpha = 0.7; ctx.fillStyle = '#140d0b'; ctx.fillRect(Math.round(x - w / 2) - 1, Math.round(y) - 2, w + 2, 11); ctx.globalAlpha = 1;
+  drawText(ctx, text, x, y, col);
+}
+// One piece of the preview: its footprint lit green (fits) or red (doesn't), and the piece itself, see-through.
+function oneGhost(ctx, m, g, t, a) {
+  const TS = m.map.tile, tm = TEAMS[g.team];
   const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;          // an armory upgrade shows on the armory
   const x0 = (on ? on.tx : g.tx) * TS, y0 = (on ? on.ty : g.ty) * TS, W = sz * TS, by = y0 + W;
-  ctx.globalAlpha = 0.28; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
-  ctx.globalAlpha = 1; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c';
-  for (let i = 0; i < W; i += 2) { ctx.fillRect(x0 + i, y0, 1, 1); ctx.fillRect(x0 + i, y0 + W - 1, 1, 1); ctx.fillRect(x0, y0 + i, 1, 1); ctx.fillRect(x0 + W - 1, y0 + i, 1, 1); }
-  ctx.globalAlpha = 0.5 + 0.15 * Math.sin(t * 6);
+  ctx.globalAlpha = 0.3 * a; ctx.fillStyle = g.ok ? '#9bbb55' : '#d9493b'; ctx.fillRect(x0, y0, W, W);
+  ctx.globalAlpha = 0.9 * a; ctx.fillStyle = g.ok ? '#d8f0a8' : '#ff8a6c'; frame(ctx, x0, y0, W, W);
+  ctx.globalAlpha = (g.ok ? 0.62 + 0.12 * Math.sin(t * 6) : 0.35) * a;
   let s;
   if (sz > 1) { s = buildingSprite(g.kind, tm.color, tm.shade, tm.light); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   else if (g.kind === 'wall' || g.kind === 'door') {

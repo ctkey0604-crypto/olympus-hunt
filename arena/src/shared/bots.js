@@ -631,7 +631,7 @@ function doJob(m, f, b, I, arrived) {
   const big = j.kind === 'raid' && pieceAt(m, j.tx, j.ty) && sizeOf(pieceAt(m, j.tx, j.ty).kind) > 1;   // a building: aim at its middle
   const cx = (j.tx + (big ? 1 : 0.5)) * TS, cy = (j.ty + (big ? 1 : 0.5)) * TS, d = Math.hypot(cx - f.x, cy - f.y) - (big ? 12 : 0);
   if (j.kind === 'build') {
-    if (d > m.cfg.fighter.buildReach - 8 && !arrived) return null;
+    if (d > Math.min(m.cfg.fighter.buildReach, 60) - 8 && !arrived) return null;   // (bots walk up close, as a person would)
     I.mx = I.my = 0;
     const ok = buildCheck(m, f, j.piece, j.tx, j.ty);
     if (ok.ok) { I.build = { kind: j.piece, tx: j.tx, ty: j.ty }; b.goal = null; b.job = null; b.thinkT = 0.2; }
