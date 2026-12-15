@@ -192,14 +192,16 @@ phone). `[x]` = done.
 - [ ] Decide what a player sees from Playtest (a tool for us) and Friends (a "coming later" page) in a first release:
       hide them, or keep them.
 
-- [ ] **Auto-lock building (Connor, 15 Dec):** aim assist for building, so the number keys alone can build a fort.
+- [x] **Auto-lock building (Connor, 15 Dec):** aim assist for building, so the number keys alone can build a fort.
       The preview locks onto the best spot in reach that follows your walls (gaps that would close the fort first,
       using the bots' leak finder `sealJobs` in shared/bots.js; then the next tile along the wall you're next to or
       facing). Press 1 and a wall goes there; press 1 again for the next one. 2 locks onto your nearest wooden wall to
       turn it to stone, 3 puts a door into the nearest gap or wall, 4-8 find a good free spot (the bots' `findSpot`).
       The mouse wins when it has moved recently; on phones Place builds on the locked spot. Always show the locked
       spot first; with no spot, say why. Picking lives in shared/ so bots and people agree; placing still goes
-      through buildCheck. (Connor turned down a separate "Close the gaps" button.)
+      through buildCheck. (Connor turned down a separate "Close the gaps" button.) Done 15 Dec: `shared/autobuild.js`
+      (`autoSpot`), gold corners mark the locked spot, a held key or Place keeps building every 0.3 s; tested on keys only
+      at Chromebook size and with Place on a phone.
 - [ ] **Attack ping your bots answer (Connor, 15 Dec):** a key (R or V) and a phone Ping button, or tap the
       minimap; on your own base it means "Defend here". A marker in the world, on the minimap and at the screen
       edge, a feed line and a sound; one per player, fades after 30-45 s. Part of the input (`I.ping`), handled in

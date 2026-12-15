@@ -5,7 +5,7 @@
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS } from '../shared/data.js';
 import { weaponOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
-import { buildCheck, countOf } from '../shared/build.js';
+import { buildCheck, countOf, sizeOf } from '../shared/build.js';
 const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
 import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } from './art.js';
 
@@ -123,7 +123,8 @@ export function updateHud(m, me, o) {
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
-    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
+    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${BUILD_MENU.indexOf(o.piece) + 1} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
+      : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));

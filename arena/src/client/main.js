@@ -144,9 +144,9 @@ function frame(ts) {
         let n = 0, blocked = 0;
         const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
         G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
-      } else if (!Input.build.cur && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
+      } else if (!Input.build.cur && !Input.build.lock && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
-      else G.ghost = { tx, ty, kind: Input.build.piece, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
+      else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
@@ -526,6 +526,7 @@ function boot() {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
   });
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -543,7 +544,13 @@ function boot() {
     const digit = /^Digit([1-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
       const i = +digit[1] - 1;
-      if (Input.build.on) { if (BUILD_MENU[i]) setBuild(true, BUILD_MENU[i]); return true; }
+      if (Input.build.on) {
+        // the piece you already hold: build it (on the locked spot, or where the mouse points); another piece: pick it
+        // (its locked spot shows first, so what a key does is always on screen before you press it)
+        if (BUILD_MENU[i] === Input.build.piece) Input.build.key = e.repeat ? 'hold' : 'press';
+        else if (BUILD_MENU[i]) setBuild(true, BUILD_MENU[i]);
+        return true;
+      }
       if (i < 2) { if (G.me.slot !== i) Input.press('swap'); return true; }
     }
     return false;
@@ -587,6 +594,6 @@ function boot() {
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
-  window.ARENA = G;   // for tests and tinkering in the browser console
+  window.ARENA = G; G.input = Input;   // for tests and tinkering in the browser console
 }
 boot();

@@ -153,6 +153,7 @@ function drawEmblem() {
 // Tips along the bottom, one at a time.
 const TIPS = [
   'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
+  'In build mode, walk along your walls pressing 1 (or tapping Place): the walls carry on and close up by themselves.',
   'Build an Armory: your team comes back with weapons, and you can swap weapons there.',
   'A Lumber mill or Quarry gives your whole team wood or stone every 10 seconds.',
   'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',

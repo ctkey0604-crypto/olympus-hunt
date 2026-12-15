@@ -591,3 +591,5 @@ details.about h3{font-size:14px;color:var(--gold);margin:10px 0 2px}
 details.about p{font-size:12px;line-height:1.45;margin:4px 0;color:var(--bone-dim)}
 details.about b{color:var(--bone);font-weight:600}
 .squad:empty{display:none}
+body.building #toasts{bottom:calc(var(--bot) + 190px)}   /* above the build bar */
+body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}

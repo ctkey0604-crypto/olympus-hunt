@@ -678,6 +678,18 @@ function drawGhost(ctx, m, g, t) {
     return;
   }
   oneGhost(ctx, m, g, t, 1);
+  if (g.locked) {                                             // auto-locked: gold corners that breathe, "the game picked this"
+    const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null, W = sz * TS;
+    const x0 = (on ? on.tx : g.tx) * TS, y0 = (on ? on.ty : g.ty) * TS, p = 2 + Math.round((Math.sin(t * 5) + 1) * 1), L = 4;
+    ctx.fillStyle = '#140d0b';
+    for (const [cx, cy, sx, sy] of [[x0 - p, y0 - p, 1, 1], [x0 + W + p - 1, y0 - p, -1, 1], [x0 - p, y0 + W + p - 1, 1, -1], [x0 + W + p - 1, y0 + W + p - 1, -1, -1]]) {
+      ctx.fillRect(Math.min(cx, cx + sx * (L - 1)) - 1, cy - 1, L + 2, 3); ctx.fillRect(cx - 1, Math.min(cy, cy + sy * (L - 1)) - 1, 3, L + 2);
+    }
+    ctx.fillStyle = '#ebc152';
+    for (const [cx, cy, sx, sy] of [[x0 - p, y0 - p, 1, 1], [x0 + W + p - 1, y0 - p, -1, 1], [x0 - p, y0 + W + p - 1, 1, -1], [x0 + W + p - 1, y0 + W + p - 1, -1, -1]]) {
+      ctx.fillRect(Math.min(cx, cx + sx * (L - 1)), cy, L, 1); ctx.fillRect(cx, Math.min(cy, cy + sy * (L - 1)), 1, L);
+    }
+  }
   if (!g.ok && g.why) {                                       // why not, right where you're looking
     const sz = sizeOf(g.kind), on = g.piece && g.kind === 'armory' ? g.piece : null;
     const x = ((on ? on.tx : g.tx) + sz / 2) * TS, y = (on ? on.ty : g.ty) * TS - (sz > 1 ? 34 : 18);

@@ -315,7 +315,7 @@ export function doorTile(mask, open, band) {
         x.fillStyle = LOG.seam; x.fillRect(cx - 1, ya, 1, yb - ya);
         x.fillStyle = '#636a72'; x.fillRect(cx - 4, ya + 2, 8, 1); x.fillRect(cx - 4, yb - 3, 8, 1);
       }
-      palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);                      // the post at the near end
+      if (!(mask & 4)) palFace(x, cx - 4, cx + 4, bl - H - 1, bl, band, true, true);     // the post at the near end (none when the wall carries on)
       return;
     }
     const top = bl - H - 2;

@@ -13,6 +13,7 @@ import { WEAPONS, BUILD_MENU } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
+import { autoSpot } from '../shared/autobuild.js';
 
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
@@ -157,13 +158,24 @@ export function autoAim(m, me, facing) {
   return best;
 }
 
-// The tile build mode points at: under the mouse, or just in front of you on a phone or keyboard.
+// Auto-lock building: on keys only (no mouse moving), or on a phone when you haven't tapped a spot, the preview locks
+// onto the best spot in reach that follows your walls (shared/autobuild.js), and a number key or Place builds it.
+export const buildLocking = () => Input.build.on && !(Input.mode === 'mouse' && Input.mouse.t > 0) && !(Input.mode === 'touch' && Input.build.target);
+export function buildLock(m, me) {
+  const B = Input.build;
+  if (!buildLocking()) return (B.lock = null);
+  const key = m.time + B.piece + Math.round(Input.face * 8);
+  if (B.lockKey !== key) { B.lockKey = key; B.lock = autoSpot(m, me, B.piece, Input.face); }
+  return B.lock;
+}
+// The tile build mode points at: under the mouse, the spot you tapped, the auto-locked spot, or just in front of you.
 // The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
 export function buildTile(m, me, toWorld, size = 1) {
   const TS = m.map.tile, half = ((size - 1) * TS) / 2;
   if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); return [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)]; }
   const T0 = Input.build.target;
   if (Input.mode === 'touch' && T0) return [Math.floor((T0.x - half) / TS), Math.floor((T0.y - half) / TS)];
+  if (size === sizeOf(Input.build.piece)) { const L = buildLock(m, me); if (L) return [L.tx, L.ty]; }   // auto-lock: the spot that follows your walls
   const a = Input.face, r = 18 + (size - 1) * 14, x = me.x + Math.cos(a) * r - half, y = me.y + Math.sin(a) * r - half;
   return [Math.floor(x / TS), Math.floor(y / TS)];
 }
@@ -200,7 +212,20 @@ export function sample(m, me, toWorld) {
     B.target = { x: w.x, y: w.y }; B.tap = null;
     if (same) latch.atk = true;                            // tapped the spot it's already on: build it
   }
-  if (I.build.on) {
+  // Auto-lock: a number key (or Place, or J) builds on the locked spot at once; held, it builds the next spot along
+  // every 0.3 s, so walking beside your walls with the key down grows them.
+  if (I.build.on && buildLocking() && !I.build.pending && !I.build.sel && (I.build.key || latch.atk || I.held.atk || k('atk'))) {
+    const B = I.build, fresh = B.key === 'press' || latch.atk;
+    if (fresh || m.time - (B.autoT || -9) >= 0.3) {
+      const [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
+      B.autoT = m.time;
+      // nothing locked: the spot in front of you, if it takes the piece; else a short reason (once per press)
+      if (B.lock || buildCheck(m, me, B.piece, tx, ty).ok) b.build = { kind: B.piece, tx, ty };
+      else if (fresh && I.onNoSpot) I.onNoSpot(B.piece);
+    }
+    B.key = null; B.plan = null; B.cur = null; B.anchor = null;
+  } else if (I.build.on) {
+    I.build.key = null;
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel

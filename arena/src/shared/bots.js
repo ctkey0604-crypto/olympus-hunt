@@ -364,7 +364,7 @@ function teamBuildPlan(m, team) {
   return p;
 }
 // Up to `max` gap-closing pieces, found one at a time (each one found counts as built while looking for the next).
-function sealJobs(m, team, max) {
+export function sealJobs(m, team, max) {   // (also used by auto-lock building: shared/autobuild.js)
   const map = m.map, n = map.n, fo = map.forts[team], ct = { x: map.cx / map.tile, y: map.cy / map.tile };
   const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
   const mine = (x, y) => { const b = pieceAt(m, x, y); return b && b.team === team; };
