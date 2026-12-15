@@ -7,7 +7,7 @@
 //
 //   npx wrangler dev      then open http://localhost:8787/hearthenfell/
 
-import { makeConfig } from '../src/shared/config.js';
+import { makeConfig, PLAYTEST } from '../src/shared/config.js';
 import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { joinSeat, leaveSeat, teamForPeople } from '../src/shared/seats.js';
@@ -83,6 +83,10 @@ export class Room {
     } else if (msg.t === 'size' && p.leader && this.phase === 'lobby' && [2, 4, 6].includes(msg.n)) {
       this.size = msg.n; this.tellRoom();
     } else if (msg.t === 'start' && p.leader && (this.phase === 'lobby' || (this.m && this.m.phase === 'over'))) {
+      // the leader's Playtest settings (points to win, bot skill, ...), only the choices the game offers
+      const pt = {};
+      if (msg.pt && typeof msg.pt === 'object') for (const [k, P] of Object.entries(PLAYTEST)) if (k !== 'teamSize' && P.choices.includes(msg.pt[k])) pt[k] = msg.pt[k];
+      this.pt = pt;
       this.start();                                         // (from the results screen too: Play again)
     } else if (msg.t === 'join' && this.phase === 'match' && !p.fid && this.m && this.m.phase !== 'over') {
       this.seat(p);                                         // back into a match that's on
@@ -91,6 +95,7 @@ export class Room {
       p.fid = 0; p.held = null; this.tellRoom();
     } else if (msg.t === 'in' && p.fid && msg.i && typeof msg.i === 'object') {
       p.held = mergeInput(p.held, msg.i);
+      if (Number.isFinite(msg.s)) p.seq = msg.s;             // which batch of buttons this was (for the player's own prediction)
     }
   }
   seat(p, team) {
@@ -102,7 +107,7 @@ export class Room {
   }
   start() {
     const people = [...this.people.values()].filter(p => p.hello);
-    this.m = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ teamSize: this.size }) });
+    this.m = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ ...(this.pt || {}), teamSize: this.size }) });
     const team = teamForPeople(this.m, Math.min(people.length, this.size));   // the room plays together, overflow to rivals
     for (const p of people) this.seat(p, team >= 0 && this.m.fighters.some(f => f.team === team && f.ctrl === 'bot') ? team : undefined);
     this.phase = 'match'; this.sent = syncCopy(this.m); this.seen = {}; gridEdits(this.m, this.seen);
@@ -136,7 +141,9 @@ export class Room {
   broadcast() {
     const m = this.m, cur = syncCopy(m), ops = diff(this.sent, cur), g = gridEdits(m, this.seen);
     this.sent = cur;
-    const msg = JSON.stringify({ t: 'd', ops, g, ev: this.ev, tick: m.tick });
+    const acks = {};                                        // the last batch of each player's buttons these steps used
+    for (const p of this.people.values()) if (p.fid && p.seq !== undefined) acks[p.fid] = p.seq;
+    const msg = JSON.stringify({ t: 'd', ops, g, ev: this.ev, tick: m.tick, acks });
     this.ev = [];
     for (const [ws, p] of this.people) {
       if (p.needKey) { p.needKey = false; this.send(ws, { t: 'key', k: keyframe(m), you: p.fid }); }   // joiners: the whole match, as of now

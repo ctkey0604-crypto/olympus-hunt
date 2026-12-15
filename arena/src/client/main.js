@@ -10,6 +10,7 @@ import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } from 
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
+import { moveCircle } from '../shared/physics.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
@@ -60,14 +61,14 @@ function startMatch() {
 function onlinePlay() {
   unlockAudio(); play('click');
   if (Net.room.phase === 'match') send({ t: 'join' });
-  else if (iLead()) send({ t: 'start' });
+  else if (iLead()) send({ t: 'start', pt: Settings.pt });
 }
 // A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
 function beginMatch(m, meId) {
   setSong('match'); unlockAudio(); play('click');
   useMatch(m);
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
-  G.netIn = null; G.netN = 0; G.snapT = G.time;
+  G.netIn = null; G.netN = 0; G.snapT = G.time; G.pred = null; G.srv = null;
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
@@ -120,6 +121,38 @@ function finish(won) {
   G.resultsAt = G.time + 3;
 }
 
+// ---------------- online: your own fighter moves at once ----------------
+// The server runs the match, so on a real connection your moves would show up a tenth of a second late. Instead your
+// screen walks you straight away with the same rules (speed, sprint, walls), remembers where it put you after each
+// batch of buttons it sends, and when an update says which batch the server had reached, it adds the difference
+// between the server's spot and that remembered spot (so a bump or a blocked step is folded in smoothly). Rolls,
+// knockbacks and coming back after a fall come from the server as they are.
+function predictStep(m, me, inp, dt) {
+  const P = G.pred || (G.pred = { x: me.x, y: me.y, hist: new Map(), hold: 0 });
+  if (m.phase !== 'live' || me.rollT > 0 || P.hold > 0) { P.hold = Math.max(0, P.hold - dt); P.x = me.x; P.y = me.y; return; }
+  const C = m.cfg.fighter;
+  let mx = +inp.mx || 0, my = +inp.my || 0;
+  const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
+  let sp = C.speed;
+  const a = me.act;
+  if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+  else if (inp.sprint && ml > 0.3 && !me.exhausted && me.stamina > 0) sp *= C.sprintMul;
+  else if (me.exhausted) sp *= C.exhaustedSpeed;
+  moveCircle(m.map, P, mx * sp * dt, my * sp * dt, me.r, me.team);
+  me.px = me.x = P.x; me.py = me.y = P.y;
+}
+function reconcile(me, ack, srv) {
+  const P = G.pred; if (!P) return;
+  const at = ack !== undefined ? P.hist.get(ack) : null;
+  for (const k of P.hist.keys()) if (ack === undefined || k <= ack) P.hist.delete(k);
+  if (!me.alive || me.rollT > 0 || Math.abs(me.vx) + Math.abs(me.vy) > 1) { P.x = srv.x; P.y = srv.y; P.hist.clear(); P.hold = me.rollT > 0 ? 0.1 : 0; return; }
+  if (!at) return;
+  const dx = srv.x - at.x, dy = srv.y - at.y;
+  if (Math.hypot(dx, dy) > 24) { P.x = srv.x; P.y = srv.y; P.hist.clear(); return; }   // too far apart: trust the server
+  P.x += dx; P.y += dy;
+  for (const h of P.hist.values()) { h.x += dx; h.y += dy; }
+}
+
 // ---------------- the loop ----------------
 function frame(ts) {
   const now = ts / 1000, dt = Math.min(0.1, now - (G.last || now));
@@ -136,8 +169,10 @@ function frame(ts) {
         n++;
         if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
           if (playing && !G.paused) {
-            G.netIn = mergeInput(G.netIn, G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick });
-            if (++G.netN % 2 === 0) { send({ t: 'in', i: G.netIn }); G.netIn = null; }
+            const inp = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };
+            G.netIn = mergeInput(G.netIn, inp);
+            if (G.me.alive) predictStep(m, G.me, inp, step);
+            if (++G.netN % 2 === 0) { send({ t: 'in', i: G.netIn, s: G.netN }); G.netIn = null; if (G.pred) G.pred.hist.set(G.netN, { x: G.pred.x, y: G.pred.y }); }
           }
           G.acc -= step; continue;
         }
@@ -594,13 +629,19 @@ function boot() {
   Net.on.key = msg => { G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
+    if (G.me && G.srv) { G.me.x = G.srv.x; G.me.y = G.srv.y; }   // (my copy shows my predicted spot: the server's goes back first)
     for (const f of m.fighters) { f.px = f.x; f.py = f.y; }
     for (const p of m.projectiles) { p.px = p.x; p.py = p.y; }
     apply(m, d.ops); applyGrids(m, d.g);
     for (const f of m.fighters) { if (f.px === undefined) { f.px = f.x; f.py = f.y; } if (!f.prev) f.prev = {}; }
     for (const p of m.projectiles) if (p.px === undefined) { p.px = p.x; p.py = p.y; }
     if (m.fighters.length !== G.byId.size || m.fighters.some(f => G.byId.get(f.id) !== f)) G.byId = new Map(m.fighters.map(f => [f.id, f]));
-    if (G.me) G.me = G.byId.get(G.me.id) || G.me;
+    if (G.me) {
+      G.me = G.byId.get(G.me.id) || G.me;
+      G.srv = { x: G.me.x, y: G.me.y };
+      reconcile(G.me, d.acks ? d.acks[G.me.id] : undefined, G.srv);
+      if (G.pred && G.me.alive) { G.me.px = G.me.x = G.pred.x; G.me.py = G.me.y = G.pred.y; }
+    }
     m.events = d.ev || [];
     for (const e of m.events) onEvent(e);
     G.snapT = G.time;
