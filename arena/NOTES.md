@@ -206,8 +206,9 @@ phone). `[x]` = done.
       shared/: your bots (except a builder or two) muster near the target, push in together through the door or
       weakest wall, then go for the Hearth; one says "On it!". A sim_check case proves they arrive together.
 
-## Sieges and game flow (Connor, 15 Dec: "brainstorm ways coordinated attacks can more realistically defeat the
-## enemy hearth and defences")
+## Sieges and game flow
+
+Connor, 15 Dec: "brainstorm ways coordinated attacks can more realistically defeat the enemy hearth and defences".
 
 Today, bot-only matches put out about 0 Hearths per match (about 0.8 in long runs), so points come almost all from
 takedowns and the Hearth rarely decides anything. Ideas to weigh, each judged on fun, fairness, readability on a
