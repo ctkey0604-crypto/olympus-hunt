@@ -102,12 +102,25 @@ function decide(m, f, b) {
     const eh = enemyHearthNear(m, f, 70), j = b.job;
     const committed = b.mode === 'raid' && j && j.kind === 'raid' && eff > 35 && Math.hypot((j.tx + 0.5) * TS - f.x, (j.ty + 0.5) * TS - f.y) < 70;
     const plan = m._plans && m._plans[f.team], onRaid = b.mode === 'raid' && plan && plan.raid && m.time < plan.until && eff > 45;
-    if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);          // at the wall or the Hearth: keep hacking
+    const pinged = plan && plan.ping && plan.raid && m.time < plan.until && b.role !== 'builder' && eff > 35;   // a player's attack ping
+    if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
+    else if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);     // at the wall or the Hearth: keep hacking
     else if (onRaid && !attacked && d > 40) mode = raid(m, f, b);                // on the way with the team: don't stop for every fight
     else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
     else if (eff < 35 && heals && d > 90) mode = 'retreat';
     else if (odds < 0.6 - b.aggro * 0.3 && d > 55 && !attacked && !inFort && !mode) mode = 'retreat';
     else if (!mode && (d < 40 || attacked || (inFort && b.role !== 'fighter') || (odds > need && d < range))) mode = 'fight';
+  }
+  const pp = m._plans && m._plans[f.team];
+  if (!mode && pp && pp.ping && m.time < pp.until && b.role !== 'builder' && !(heals && f.hp < f.maxHp * 0.45)) {
+    if (pp.raid && eff > 35) { b.raidTeam = pp.target; mode = raid(m, f, b); }    // an attack ping: even with nobody about
+    else if (!pp.raid) {                              // "defend here" / "go here": gather round the spot
+      if (!b.goal || b.gkind !== 'rally' || Math.hypot(b.goal.x - pp.rally.x, b.goal.y - pp.rally.y) > 40) {
+        const a = rnd(m) * Math.PI * 2, r = 10 + rnd(m) * 26;
+        b.goal = nearestOpen(m.map, pp.rally.x + Math.cos(a) * r, pp.rally.y + Math.sin(a) * r, f.team); b.gkind = 'rally';
+      }
+      mode = 'go';
+    }
   }
   if (!mode) {
     if (heals && (f.hp < f.maxHp * 0.45 || (f.hp < f.maxHp - 28 && f.items.herb && b.near > 200))) mode = 'heal';
@@ -265,11 +278,17 @@ function raid(m, f, b) {
       p.team = f.team;
       if (!p.go) {
         const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
-        if ((here >= 3 || m.time - p.stageT > 30) && !hearthSafe(m)) p.go = true;
+        const pinger = p.ping ? m.fighters.find(g => g.id === p.by) : null;
+        const leading = pinger && pinger.alive && (Math.hypot(pinger.x - p.stage.x, pinger.y - p.stage.y) < 90 || Math.hypot(pinger.x - fo.x, pinger.y - fo.y) < 150);
+        const canHit = !hearthSafe(m) || (p.fixed && p.ping);   // (in the safe start only walls and buildings can be hit)
+        // a ping waits for the bots who are coming (up to three), not a fixed number
+        const coming = p.ping ? m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && g.bot.role !== 'builder' && g.hp + g.armor > 35).length : 3;
+        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) p.go = true;
         else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
       }
-      raidWay(m, p);
-      const tgt = p.open ? hearth : p.breach ? pieceAt(m, p.breach.tx, p.breach.ty) : null;
+      const fixed = p.fixed ? pieceAt(m, p.fixed.tx, p.fixed.ty) : null;     // the wall a player pinged: that one
+      if (!fixed || fixed.id !== p.fixed.id) raidWay(m, p);
+      const tgt = fixed && fixed.id === p.fixed.id ? fixed : p.open ? hearth : p.breach ? pieceAt(m, p.breach.tx, p.breach.ty) : null;
       if (!tgt) { p.pathT = 0; return null; }
       b.job = { kind: 'raid', tx: tgt.tx, ty: tgt.ty, melee: true };
       const x = (tgt.tx + 0.5) * TS, y = (tgt.ty + 0.5) * TS, a = Math.atan2(f.y - y, f.x - x);

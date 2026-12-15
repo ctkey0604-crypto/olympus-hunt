@@ -189,6 +189,7 @@ const TIPS = [
   'Roll through an attack: for a moment nothing can hurt you.',
   'Tap one of your pieces in build mode to upgrade it or take it down.',
   'An Outpost lets your team come back closer to the fight.',
+  'Ping an enemy Hearth (V, or the Ping button): your bots gather and storm it with you.',
   'Firebombs burn wooden walls down fast. Stone takes longer.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);

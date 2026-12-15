@@ -416,6 +416,7 @@ export function drawWorld(V, m, cam, fx, o) {
 
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
+  if (o.me && !o.lobby) drawPings(ctx, m, o.me, t);
   const me = o.me;
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
 
@@ -736,6 +737,24 @@ function drawAim(ctx, m, me, info, alpha) {
   for (let r = 10; r < len; r += bow ? 5 : 4) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1);
   ctx.globalAlpha = 1;
 }
+// Your team's pings: a ring that breathes on the spot, a bouncing arrow and a word (ATTACK, DEFEND, HERE).
+const PING_WORD = { attack: 'ATTACK', defend: 'DEFEND', go: 'HERE' };
+function drawPings(ctx, m, me, t) {
+  for (const p of m.pings || []) {
+    if (p.team !== me.team) continue;
+    const tm = TEAMS[p.team], col = p.kind === 'attack' ? '#ff8a6c' : tm.light, k = (t * 1.4 + p.id * 0.37) % 1;
+    const left = p.until - m.time, fade = left < 3 && Math.floor(t * 6) % 2 ? 0.35 : 1;
+    ctx.globalAlpha = (1 - k) * 0.8 * fade; ctx.strokeStyle = col; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.ellipse(p.x, p.y, 6 + k * 18, 3 + k * 9, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = fade;
+    ellipse(ctx, p.x, p.y, 5, 2.5, INK); ellipse(ctx, p.x, p.y, 4, 2, col);
+    const ay = Math.round(p.y - 22 - Math.abs(Math.sin(t * 4)) * 4);   // the arrow, pointing down at the spot
+    ctx.fillStyle = INK; ctx.fillRect(p.x - 4, ay - 1, 9, 4); ctx.fillRect(p.x - 3, ay + 3, 7, 2); ctx.fillRect(p.x - 2, ay + 5, 5, 2); ctx.fillRect(p.x - 1, ay + 7, 3, 1);
+    ctx.fillStyle = col; ctx.fillRect(p.x - 3, ay, 7, 3); ctx.fillRect(p.x - 2, ay + 3, 5, 2); ctx.fillRect(p.x - 1, ay + 5, 3, 2);
+    tagText(ctx, PING_WORD[p.kind], p.x, ay - 12, col);
+    ctx.globalAlpha = 1;
+  }
+}
 // Markers at the edge of the screen for what matters off-screen: shipments (blue), teammates, and your Hearth when
 // it's under attack (red).
 function edgeMarkers(ctx, V, m, camX, camY, me, t) {
@@ -754,6 +773,7 @@ function edgeMarkers(ctx, V, m, camX, camY, me, t) {
   };
   for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152',   // your team's crates only: the rest is clutter
  Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
+  for (const p of m.pings || []) if (p.team === me.team) mark(p.x, p.y, TEAMS[p.team].light, PING_WORD[p.kind]);   // your team's pings
   const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
   if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
 }

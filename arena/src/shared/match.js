@@ -14,6 +14,7 @@ import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct,
 import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
+import { setPing, updatePings } from './ping.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -110,6 +111,7 @@ export function stepMatch(m, inputs) {
     }
     interact(m, f, I, dt);
     if (I.call && !f.prev.call) callShipment(m, f);
+    if (I.ping && typeof I.ping === 'object') setPing(m, f, I.ping);   // a ping for the team (shared/ping.js)
     if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
     if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
       const t = useTarget(m, f);
@@ -125,6 +127,7 @@ export function stepMatch(m, inputs) {
   if (m.phase === 'live') {
     updateDrops(m, dt);
     updateWorld(m);
+    updatePings(m);
     checkWin(m);
   } else if (m.phase === 'over') {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
