@@ -152,7 +152,7 @@ export function updateHud(m, me, o) {
     const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
     const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
     set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
-      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'at your Hearth' : 'Your Hearth is out: at the camp'}${armory(m, me.team) ? ', with your pick from the armory' : ', with your fists (build an armory for weapons)'}</small>`);
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'somewhere in your territory' : 'Your Hearth is out: at the camp'}${armory(m, me.team) ? ', with your pick from the armory' : ', with your fists (build an armory for weapons)'}</small>`);
     // what the armory gives you when you're back (and when you take one there)
     const a = armory(m, me.team), wkey = a ? (a.level || 1) + o.pick : '';
     if (cache.weaponPick !== wkey) {

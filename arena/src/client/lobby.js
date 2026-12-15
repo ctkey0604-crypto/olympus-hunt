@@ -188,7 +188,7 @@ const TIPS = [
   'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
   'Roll through an attack: for a moment nothing can hurt you.',
   'Tap one of your pieces in build mode to upgrade it or take it down.',
-  'An Outpost lets your team come back closer to the fight.',
+  'Build an Outpost near an enemy fort: your team comes back right there for the raid.',
   'Ping an enemy Hearth (V, or the Ping button): your bots gather and storm it with you.',
   'Firebombs burn wooden walls down fast. Stone takes longer.',
 ];

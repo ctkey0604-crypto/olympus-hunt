@@ -137,7 +137,10 @@ export function buildCheck(m, f, kind, tx, ty) {
   const fort = map.forts[f.team], cx = (tx + s / 2) * TS, cy = (ty + s / 2) * TS;
   if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach + (s > 1 ? 10 : 0)) return { ok: false, why: 'Too far away' };
   // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
-  if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
+  if (P.raid) {                                     // an outpost: anywhere, their ground too (a raiding base), but not on their doorstep
+    for (const fo of map.forts) if (fo.team !== f.team && tiles.some(([x, y]) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 4)) return { ok: false, why: 'Too close to their Hearth' };
+  }
+  else if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
   else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
   if (tiles.some(([x, y]) => map.tiles[y * n + x] === T.MARBLE)) return { ok: false, why: 'Nobody builds in the middle' };
   for (const c of m.chests) { const ctx = Math.floor(c.x / TS), cty = Math.floor(c.y / TS); if (tiles.some(([x, y]) => Math.abs(x - ctx) <= 1 && Math.abs(y - cty) <= 1)) return { ok: false, why: 'Too close to a chest' }; }

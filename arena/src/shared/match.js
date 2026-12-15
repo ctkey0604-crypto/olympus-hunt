@@ -11,7 +11,7 @@ import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom } from
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } from './combat.js';
-import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf } from './build.js';
+import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 import { setPing, updatePings } from './ping.js';
@@ -140,7 +140,9 @@ function respawn(m, f) {
   let x, y;
   const out = f.spawnAt ? Object.values(m.builds).find(b => b.id === f.spawnAt && b.team === f.team && b.kind === 'outpost') : null;
   if (out) { const a = rnd(m) * Math.PI * 2; x = (out.tx + 1) * m.map.tile + Math.cos(a) * 26; y = (out.ty + 1) * m.map.tile + Math.sin(a) * 26; }
-  else if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
+  else if (tm.hearth) {                              // somewhere open in your territory, picked at random (Connor, 15 Dec)
+    const at = randomHome(m, f.team) || fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = at.x; y = at.y;
+  }
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
@@ -151,6 +153,19 @@ function respawn(m, f) {
   emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth && !out, outpost: !!out });
 }
 
+// A random open spot in a team's territory (near its Hearth or one of its buildings), not on top of the Hearth and not
+// where an enemy is standing close by.
+function randomHome(m, team) {
+  const map = m.map, TS = map.tile, fo = map.forts[team], R = m.cfg.map.buildRadius + 6;
+  for (let i = 0; i < 60; i++) {
+    const tx = fo.tx + Math.round((rnd(m) * 2 - 1) * R), ty = fo.ty + Math.round((rnd(m) * 2 - 1) * R);
+    if (Math.max(Math.abs(tx - fo.tx), Math.abs(ty - fo.ty)) < 2 || !claimOf(m, team, tx, ty) || !walkableTile(map, tx, ty) || pieceAt(m, tx, ty)) continue;
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
+    if (m.fighters.some(g => g.alive && g.team !== team && Math.hypot(g.x - x, g.y - y) < 90)) continue;
+    return { x, y };
+  }
+  return null;
+}
 function moveFighters(m, dt) {
   const C = m.cfg.fighter, map = m.map, fr = Math.exp(-C.knockFriction * dt);
   for (const f of m.fighters) {
