@@ -30,6 +30,14 @@ export default {
       for (const b of r) code += CODE_ABC[b % CODE_ABC.length];
       return json({ code });
     }
+    if (path.startsWith('/api/friends') || path === '/api/hello') return friendsApi(req, env, path);
+    if (path === '/hub') {                                  // signed in: who's online, invites (one Hub for everyone)
+      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Expected a websocket' }, 426);
+      const me = await who(env, url.searchParams.get('token'));
+      if (!me) return json({ error: 'Sign in first' }, 401);
+      const u2 = new URL(req.url); u2.searchParams.set('key', me.key); u2.searchParams.set('name', me.name); u2.searchParams.delete('token');
+      return env.HUB.get(env.HUB.idFromName('hub')).fetch(new Request(u2, req));
+    }
     if (path === '/ws') {
       const code = (url.searchParams.get('room') || '').toUpperCase();
       if (!/^[A-Z]{5}$/.test(code)) return json({ error: 'That room code has 5 letters' }, 400);
@@ -163,5 +171,151 @@ export class Room {
     if (p.leader) { const next = [...this.people.values()].find(q => q.hello); if (next) next.leader = true; }
     if (!this.people.size) { clearInterval(this.timer); this.timer = 0; this.m = null; this.phase = 'lobby'; return; }
     this.tellRoom();
+  }
+}
+
+// ---------------- accounts and friends ----------------
+// Who someone is: their InspiraPixel sign-in (the same as Olympus Hunt's). The page sends the token Olympus Hunt saved
+// in the browser; this server asks Olympus Hunt's own public "who is this?" (/api/me) and remembers the answer for a
+// few minutes. Hearthenfell never sees passwords and never reads or writes Olympus Hunt's database.
+// (OH_API "stub", for testing on this computer: a token "test:Name" is Name.)
+const WHO = new Map();
+async function who(env, token) {
+  token = String(token || '');
+  if (!token || token.length > 200) return null;
+  const hit = WHO.get(token);
+  if (hit && hit.until > Date.now()) return hit.me;
+  let name = null;
+  if ((env.OH_API || '') === 'stub') name = token.startsWith('test:') ? cleanName(token.slice(5)) : null;
+  else {
+    try {
+      const r = await fetch((env.OH_API || 'https://olympushunt.com') + '/api/me', { headers: { Authorization: 'Bearer ' + token } });
+      if (r.ok) name = (await r.json()).name || null;
+    } catch (e) { name = null; }
+  }
+  const me = name ? { name, key: name.toLowerCase() } : null;
+  WHO.set(token, { me, until: Date.now() + (me ? 5 : 1) * 60e3 });
+  if (WHO.size > 5000) WHO.clear();
+  return me;
+}
+// Hearthenfell's own database (not Olympus Hunt's): profiles (who has played, their look), friends, requests.
+let tablesReady = false;
+async function tables(env) {
+  if (tablesReady) return;
+  await env.DB.batch([
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS profiles (key TEXT PRIMARY KEY, name TEXT NOT NULL, look TEXT, seen INTEGER NOT NULL)'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (a, b))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS requests (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (src, dst))'),
+  ]);
+  tablesReady = true;
+}
+const hub = env => env.HUB.get(env.HUB.idFromName('hub'));
+async function friendsApi(req, env, path) {
+  const h = req.headers.get('Authorization') || '', me = await who(env, h.startsWith('Bearer ') ? h.slice(7).trim() : '');
+  if (!me) return json({ error: 'Sign in with your InspiraPixel account first' }, 401);
+  await tables(env);
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  const now = Date.now(), DB = env.DB;
+  const profile = async key => DB.prepare('SELECT key, name FROM profiles WHERE key = ?').bind(key).first();
+  const poke = async (keys) => { try { await hub(env).fetch('https://hub/poke', { method: 'POST', body: JSON.stringify({ keys }) }); } catch (e) { /* fine */ } };
+  if (path === '/api/hello') {                              // "I'm here": keeps a profile so friends can find you by name
+    const look = body.look && typeof body.look === 'object' ? JSON.stringify(body.look).slice(0, 400) : null;
+    await DB.prepare('INSERT INTO profiles (key, name, look, seen) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET name = excluded.name, look = COALESCE(excluded.look, profiles.look), seen = excluded.seen')
+      .bind(me.key, me.name, look, now).run();
+    return json({ name: me.name });
+  }
+  if (path === '/api/friends' && req.method === 'GET') {
+    const fr = (await DB.prepare('SELECT p.key, p.name FROM friends f JOIN profiles p ON p.key = f.b WHERE f.a = ? ORDER BY p.name').bind(me.key).all()).results || [];
+    const inc = (await DB.prepare('SELECT p.name FROM requests r JOIN profiles p ON p.key = r.src WHERE r.dst = ? ORDER BY r.at DESC LIMIT 30').bind(me.key).all()).results || [];
+    const out = (await DB.prepare('SELECT p.name FROM requests r JOIN profiles p ON p.key = r.dst WHERE r.src = ? ORDER BY r.at DESC LIMIT 30').bind(me.key).all()).results || [];
+    let online = {};
+    try { online = await (await hub(env).fetch('https://hub/online', { method: 'POST', body: JSON.stringify({ keys: fr.map(f => f.key) }) })).json(); } catch (e) { /* fine */ }
+    return json({ me: me.name, friends: fr.map(f => ({ name: f.name, online: !!online[f.key], room: online[f.key] && online[f.key].room || '' })), incoming: inc.map(r => r.name), outgoing: out.map(r => r.name) });
+  }
+  const other = String(body.name || '').trim().toLowerCase().slice(0, 40);
+  if (!other) return json({ error: 'Type a name' }, 400);
+  if (other === me.key) return json({ error: 'That’s you' }, 400);
+  const them = await profile(other);
+  if (path === '/api/friends/add') {
+    if (!them) return json({ error: `Nobody called ${body.name} has played Hearthenfell yet` }, 404);
+    const already = await DB.prepare('SELECT 1 FROM friends WHERE a = ? AND b = ?').bind(me.key, other).first();
+    if (already) return json({ ok: true, friends: true });
+    const theyAsked = await DB.prepare('SELECT 1 FROM requests WHERE src = ? AND dst = ?').bind(other, me.key).first();
+    if (theyAsked) {                                      // they'd already asked: you're friends now
+      await DB.batch([DB.prepare('INSERT OR IGNORE INTO friends (a, b, since) VALUES (?, ?, ?), (?, ?, ?)').bind(me.key, other, now, other, me.key, now),
+        DB.prepare('DELETE FROM requests WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)').bind(me.key, other, other, me.key)]);
+      await poke([other]); return json({ ok: true, friends: true });
+    }
+    const pending = (await DB.prepare('SELECT COUNT(*) AS n FROM requests WHERE src = ?').bind(me.key).first()).n;
+    if (pending >= 50) return json({ error: 'You have 50 requests waiting already' }, 429);
+    await DB.prepare('INSERT OR IGNORE INTO requests (src, dst, at) VALUES (?, ?, ?)').bind(me.key, other, now).run();
+    await poke([other]); return json({ ok: true, asked: true });
+  }
+  if (path === '/api/friends/answer') {
+    const asked = await DB.prepare('SELECT 1 FROM requests WHERE src = ? AND dst = ?').bind(other, me.key).first();
+    if (!asked) return json({ error: 'No request from them' }, 404);
+    const stmts = [DB.prepare('DELETE FROM requests WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)').bind(other, me.key, me.key, other)];
+    if (body.yes) stmts.push(DB.prepare('INSERT OR IGNORE INTO friends (a, b, since) VALUES (?, ?, ?), (?, ?, ?)').bind(me.key, other, now, other, me.key, now));
+    await DB.batch(stmts); await poke([other]); return json({ ok: true });
+  }
+  if (path === '/api/friends/remove') {
+    await DB.batch([DB.prepare('DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)').bind(me.key, other, other, me.key),
+      DB.prepare('DELETE FROM requests WHERE (src = ? AND dst = ?) OR (src = ? AND dst = ?)').bind(me.key, other, other, me.key)]);
+    await poke([other]); return json({ ok: true });
+  }
+  return json({ error: 'Not found' }, 404);
+}
+
+// The Hub: one object that knows who's signed in and online right now (and which room they're in), and passes invites
+// between friends. Nothing here is stored: it's who has the game open.
+export class Hub {
+  constructor(state, env) { this.env = env; this.socks = new Map(); }      // key -> Set of { ws, name, room }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/online') {
+      const { keys } = await req.json(), out = {};
+      for (const k of keys || []) { const set = this.socks.get(k); if (set && set.size) out[k] = { room: [...set].map(s => s.room).find(Boolean) || '' }; }
+      return json(out);
+    }
+    if (url.pathname === '/poke') {                       // something about these people's friends changed: they refresh
+      const { keys } = await req.json();
+      for (const k of keys || []) for (const s of this.socks.get(k) || []) this.say(s.ws, { t: 'friends' });
+      return json({ ok: true });
+    }
+    const key = url.searchParams.get('key'), name = url.searchParams.get('name');
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    server.accept();
+    const me = { ws: server, name, room: '' };
+    if (!this.socks.has(key)) this.socks.set(key, new Set());
+    this.socks.get(key).add(me);
+    server.addEventListener('message', e => { let msg; try { msg = JSON.parse(e.data); } catch (err) { return; } this.onMessage(key, me, msg); });
+    const bye = () => { const set = this.socks.get(key); if (set) { set.delete(me); if (!set.size) { this.socks.delete(key); this.tellFriends(key); } } };
+    this.tellFriends(key);                                    // came online
+    server.addEventListener('close', bye); server.addEventListener('error', bye);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  say(ws, o) { try { ws.send(JSON.stringify(o)); } catch (e) { /* gone */ } }
+  async tellFriends(key) {                                    // this person's friends who are online refresh their lists
+    try {
+      await tables(this.env);
+      const fr = (await this.env.DB.prepare('SELECT b FROM friends WHERE a = ?').bind(key).all()).results || [];
+      for (const f of fr) for (const s of this.socks.get(f.b) || []) this.say(s.ws, { t: 'friends' });
+    } catch (e) { /* fine */ }
+  }
+  async onMessage(key, me, msg) {
+    if (msg.t === 'room') {                                 // joined or left a room: friends who are online see it
+      me.room = /^[A-Z]{5}$/.test(msg.code || '') ? msg.code : '';
+      await this.tellFriends(key);
+    }
+    else if (msg.t === 'invite' && /^[A-Z]{5}$/.test(msg.code || '')) {
+      const to = String(msg.to || '').toLowerCase().slice(0, 40);
+      await tables(this.env);
+      const ok = await this.env.DB.prepare('SELECT 1 FROM friends WHERE a = ? AND b = ?').bind(key, to).first();
+      if (!ok) { this.say(me.ws, { t: 'note', text: 'You can only invite friends' }); return; }
+      const set = this.socks.get(to);
+      if (!set || !set.size) { this.say(me.ws, { t: 'note', text: 'They’re not online right now' }); return; }
+      for (const s of set) this.say(s.ws, { t: 'invited', from: me.name, code: msg.code });
+      this.say(me.ws, { t: 'note', text: 'Invite sent' });
+    }
   }
 }

@@ -8,6 +8,11 @@
   "main": "server/worker.js",
   "compatibility_date": "2025-10-01",
   "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": true },
-  "durable_objects": { "bindings": [ { "name": "ROOMS", "class_name": "Room" } ] },
-  "migrations": [ { "tag": "v1", "new_classes": ["Room"] } ]
+  "durable_objects": { "bindings": [ { "name": "ROOMS", "class_name": "Room" }, { "name": "HUB", "class_name": "Hub" } ] },
+  "migrations": [ { "tag": "v1", "new_classes": ["Room", "Hub"] } ],
+  // Hearthenfell's own database (friends, requests, profiles). Not Olympus Hunt's: that one is never touched.
+  // Before the first deploy: npx wrangler d1 create hearthenfell, and paste its id here.
+  "d1_databases": [ { "binding": "DB", "database_name": "hearthenfell", "database_id": "00000000-0000-0000-0000-000000000000" } ],
+  // Sign-in: who a token belongs to is asked of Olympus Hunt's public /api/me ("stub" for testing on this computer).
+  "vars": { "OH_API": "https://olympushunt.com" }
 }

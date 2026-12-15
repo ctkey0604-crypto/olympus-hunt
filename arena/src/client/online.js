@@ -53,8 +53,48 @@ export function joinRoom(code, hello) {
 }
 export function leaveRoom() {
   const ws = Net.ws; Net.ws = null; Net.room = null; Net.code = ''; Net.you = 0;
+  if (ws) hubRoom('');                               // (friends see you've left the room)
   if (ws) try { ws.close(); } catch (e) { /* fine */ }
 }
 export function send(o) { const ws = Net.ws, text = JSON.stringify(o); later(() => { if (ws && ws.readyState === 1) ws.send(text); }); }
 export const inRoom = () => !!(Net.ws && Net.room);
 export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you && p.leader));
+
+// ---- your InspiraPixel account: friends, who's online, invites ----
+// Signed in on Olympus Hunt means signed in here: both games are on the same site and share the sign-in it saved in
+// the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
+export const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, invite: null, note: null } };
+export function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
+async function api(path, body) {
+  const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+  const d = await r.json().catch(() => ({ error: 'The server didn’t answer' }));
+  if (r.status === 401) { Acct.name = null; Acct.data = null; }
+  return d;
+}
+export async function startAccount(look) {
+  if (!signedIn() || !(await checkOnline())) return false;
+  const r = await api('api/hello', { look });
+  if (r.error) { Acct.token = null; if (Acct.on.change) Acct.on.change(); return false; }
+  Acct.name = r.name; connectHub(); await refreshFriends();
+  return true;
+}
+function connectHub() {
+  if (Acct.hub || !Acct.token) return;
+  const u = here('hub'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?token=' + encodeURIComponent(Acct.token);
+  const ws = new WebSocket(u.href); Acct.hub = ws;
+  ws.onopen = () => hubRoom(Net.code);
+  ws.onmessage = e => later(() => {
+    let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+    if (msg.t === 'friends') refreshFriends();
+    else if (msg.t === 'invited' && Acct.on.invite) Acct.on.invite(msg.from, msg.code);
+    else if (msg.t === 'note' && Acct.on.note) Acct.on.note(msg.text);
+  });
+  ws.onclose = () => { if (Acct.hub === ws) Acct.hub = null; if (Acct.name) setTimeout(connectHub, 5000); };   // try again in a moment
+}
+const hubSend = o => { const ws = Acct.hub; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
+export const hubRoom = code => hubSend({ t: 'room', code: code || '' });   // friends see which room you're in
+export async function refreshFriends() { if (!Acct.name) return; Acct.data = await api('api/friends'); if (Acct.on.change) Acct.on.change(); }
+export async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
+export async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
+export async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }
+export const inviteFriend = (name, code) => hubSend({ t: 'invite', to: name, code });

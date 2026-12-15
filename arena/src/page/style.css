@@ -618,3 +618,15 @@ body.touch #buildDone{padding:0 10px;font-size:11px;box-shadow:0 0 0 1px #000,in
 .roomlist small{color:var(--bone-mute)}
 .pslot.friend span{color:var(--bone)}
 #playBtn:disabled{filter:grayscale(.7) brightness(.8);cursor:default;font-size:clamp(16px,2.4vw,22px)}
+/* friends: a dot for who's online, buttons at the end of each row; an invite at the top of the lobby */
+#friends .who{font-size:11px;color:var(--bone-mute);font-weight:400;margin-left:6px}
+#friends .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);margin:10px 0 2px}
+.roomlist .sp{flex:1}
+.roomlist .word{padding:2px 8px;font-size:12px}
+.roomlist .word.x{padding:2px 7px;color:var(--bone-mute)}
+.roomlist .dot{width:8px;height:8px;border-radius:50%;background:#4a3a32;box-shadow:0 0 0 1px #000}
+.roomlist .dot.on{background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px #9bbb5588}
+a.word{text-decoration:none;display:inline-block}
+#inviteBox{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;background:#130d0bf0;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 6px 20px #000a;border-radius:3px;animation:guideIn .3s ease-out}
+#inviteBox b{color:var(--gold)}
+#frName{flex:1;width:auto;text-transform:none;letter-spacing:0;font-size:13px}

@@ -21,7 +21,7 @@ import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
-import { Net, send, inRoom, iLead } from './online.js';
+import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
 
 const $ = id => document.getElementById(id);
@@ -623,7 +623,7 @@ function boot() {
   buildMenu(startMatch);
   // ---- online rooms ----
   Net.on.room = room => {
-    showRoom();
+    showRoom(); hubRoom(room.code);
     if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
   };
   Net.on.key = msg => { G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
@@ -647,7 +647,17 @@ function boot() {
     G.snapT = G.time;
   };
   Net.on.note = text => toast(text, 'bad');
-  Net.on.closed = had => { showRoom(); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
+  // a friend's invite: a card at the top (in a match, a message: finish first)
+  Acct.on.invite = (from, code) => {
+    play('streak', 0.6);
+    if (G.state === 'play' && G.m && G.m.phase !== 'over') { toast(`${from} invites you to play: their room is ${code}`, 'gold'); G.pendingInvite = { from, code }; return; }
+    G.pendingInvite = { from, code };
+    $('inviteText').innerHTML = `<b>${esc(from)}</b> invites you to play`; $('inviteBox').hidden = false;
+  };
+  Acct.on.note = text => toast(text);
+  $('inviteJoin').addEventListener('click', () => { const p = G.pendingInvite; $('inviteBox').hidden = true; if (p) { G.pendingInvite = null; joinRoom(p.code, { name: playerName(), look: lookChoices() }); } });
+  $('inviteNo').addEventListener('click', () => { $('inviteBox').hidden = true; G.pendingInvite = null; });
+  Net.on.closed = had => { showRoom(); hubRoom(''); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
   autoJoin();
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
