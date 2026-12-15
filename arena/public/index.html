@@ -1123,7 +1123,7 @@ const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
   stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
-  hearth:  { kind: 5, name: 'Hearth', hp: 1300, mat: 'hearth' },
+  hearth:  { kind: 5, name: 'Hearth', hp: 600, mat: 'hearth' },   // (was 1300: Connor, 15 Dec, it was too hard to put out)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
@@ -1132,8 +1132,8 @@ const PIECES = {
              blurb: 'Stone for your team every 10 s. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
-  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true,
-             blurb: 'Your team can come back here. Build it anywhere' },
+  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
+             blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
 };
 const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost'];   // (tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
@@ -1765,7 +1765,10 @@ function buildCheck(m, f, kind, tx, ty) {
   const fort = map.forts[f.team], cx = (tx + s / 2) * TS, cy = (ty + s / 2) * TS;
   if (Math.hypot(cx - f.x, cy - f.y) > m.cfg.fighter.buildReach + (s > 1 ? 10 : 0)) return { ok: false, why: 'Too far away' };
   // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
-  if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
+  if (P.raid) {                                     // an outpost: anywhere, their ground too (a raiding base), but not on their doorstep
+    for (const fo of map.forts) if (fo.team !== f.team && tiles.some(([x, y]) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 4)) return { ok: false, why: 'Too close to their Hearth' };
+  }
+  else if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
   else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
   if (tiles.some(([x, y]) => map.tiles[y * n + x] === T.MARBLE)) return { ok: false, why: 'Nobody builds in the middle' };
   for (const c of m.chests) { const ctx = Math.floor(c.x / TS), cty = Math.floor(c.y / TS); if (tiles.some(([x, y]) => Math.abs(x - ctx) <= 1 && Math.abs(y - cty) <= 1)) return { ok: false, why: 'Too close to a chest' }; }
@@ -2396,7 +2399,7 @@ const { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom } = __s
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } = __shared_combat_js;
-const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf } = __shared_build_js;
+const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
 const { setPing, updatePings } = __shared_ping_js;
@@ -2542,7 +2545,9 @@ function respawn(m, f) {
   let x, y;
   const out = f.spawnAt ? Object.values(m.builds).find(b => b.id === f.spawnAt && b.team === f.team && b.kind === 'outpost') : null;
   if (out) { const a = rnd(m) * Math.PI * 2; x = (out.tx + 1) * m.map.tile + Math.cos(a) * 26; y = (out.ty + 1) * m.map.tile + Math.sin(a) * 26; }
-  else if (tm.hearth) { const sp = fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = sp.x; y = sp.y; }
+  else if (tm.hearth) {                              // somewhere open in your territory, picked at random (Connor, 15 Dec)
+    const at = randomHome(m, f.team) || fort.spawns[Math.floor(rnd(m) * fort.spawns.length)]; x = at.x; y = at.y;
+  }
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
@@ -2553,6 +2558,19 @@ function respawn(m, f) {
   emit(m, 'respawn', { id: f.id, x: f.x, y: f.y, camp: !tm.hearth && !out, outpost: !!out });
 }
 
+// A random open spot in a team's territory (near its Hearth or one of its buildings), not on top of the Hearth and not
+// where an enemy is standing close by.
+function randomHome(m, team) {
+  const map = m.map, TS = map.tile, fo = map.forts[team], R = m.cfg.map.buildRadius + 6;
+  for (let i = 0; i < 60; i++) {
+    const tx = fo.tx + Math.round((rnd(m) * 2 - 1) * R), ty = fo.ty + Math.round((rnd(m) * 2 - 1) * R);
+    if (Math.max(Math.abs(tx - fo.tx), Math.abs(ty - fo.ty)) < 2 || !claimOf(m, team, tx, ty) || !walkableTile(map, tx, ty) || pieceAt(m, tx, ty)) continue;
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS;
+    if (m.fighters.some(g => g.alive && g.team !== team && Math.hypot(g.x - x, g.y - y) < 90)) continue;
+    return { x, y };
+  }
+  return null;
+}
 function moveFighters(m, dt) {
   const C = m.cfg.fighter, map = m.map, fr = Math.exp(-C.knockFriction * dt);
   for (const f of m.fighters) {
@@ -4092,24 +4110,39 @@ function doorTile(mask, open, band, turn = mask) {
     }
   });
 }
-// A door in an up-down wall of stone: a block the size of a stone block (same top and front as wallSprite), a hatch of
-// planks with iron bands seen from above, so it sits in the run like the stones either side. S: wall carries on south
-// (no front face then). Drawn at the tile's bottom-left, like a stone wall.
+// A door in an up-down wall of stone: a stone block like its neighbours (same top and front as wallSprite), with a
+// passage straight through it from side to side, stone posts north and south of it, and the wooden door standing in
+// the passage (seen from above: its top edge, a thick plank with iron studs). Open (a teammate passing): the door
+// swings back against the post and the passage shows. S: more stone south (no front face then). Drawn at the tile's
+// bottom-left, like a stone wall.
 function doorBlock(open, band, S) {
-  return cached('db' + open + band + S, 18, 30, 1, 27, (x, sx, sy) => {
+  return cached('db2' + open + band + S, 18, 30, 1, 27, (x, sx, sy) => {
     const top = sy - 16 - WALL_H, front = sy - WALL_H;
+    const L = '#bdb29b', M = '#a99d86', D = '#8f8470', E = '#77705f';
     x.fillStyle = INK; x.fillRect(sx - 1, top - 1, 18, (S ? 16 : 16 + WALL_H) + 2);
-    if (open) { x.fillStyle = '#2a1e19'; x.fillRect(sx + 2, top, 12, 16); x.fillStyle = '#6b4528'; x.fillRect(sx, top, 2, 16); x.fillRect(sx + 14, top, 2, 16); }
-    else {
-      x.fillStyle = LOG.mid; x.fillRect(sx, top, 16, 16);
-      x.fillStyle = LOG.seam; for (let i = 4; i < 16; i += 4) x.fillRect(sx + i, top, 1, 16);
-      x.fillStyle = LOG.hi; for (let i = 1; i < 16; i += 4) x.fillRect(sx + i, top, 1, 16);
-      x.fillStyle = '#636a72'; x.fillRect(sx, top + 3, 16, 2); x.fillRect(sx, top + 11, 16, 2);
-      x.fillStyle = '#8a9098'; x.fillRect(sx + 2, top + 3, 1, 1); x.fillRect(sx + 13, top + 3, 1, 1); x.fillRect(sx + 2, top + 11, 1, 1); x.fillRect(sx + 13, top + 11, 1, 1);
+    // the stone around the passage: posts north and south
+    x.fillStyle = M; x.fillRect(sx, top, 16, 16);
+    x.fillStyle = L; x.fillRect(sx + 1, top + 1, 6, 3); x.fillRect(sx + 9, top + 1, 6, 3); x.fillRect(sx + 3, top + 12, 6, 3); x.fillRect(sx + 11, top + 12, 4, 3);
+    x.fillStyle = '#c9bea6'; x.fillRect(sx, top, 16, 1);
+    // the passage through the wall, side to side, in shadow
+    const p0 = top + 5, p1 = top + 11;
+    x.fillStyle = INK; x.fillRect(sx, p0 - 1, 16, 1); x.fillRect(sx, p1, 16, 1);
+    x.fillStyle = '#3a2a22'; x.fillRect(sx, p0, 16, p1 - p0);
+    x.fillStyle = '#2a1e19'; x.fillRect(sx, p0, 16, 2);                         // the lintel's shadow
+    // the team's colour on the posts, so you can tell whose door it is
+    x.fillStyle = band; x.fillRect(sx + 1, p0 - 3, 14, 1); x.fillRect(sx + 1, p1 + 1, 14, 1);
+    if (open) {                                       // swung back against the north post
+      x.fillStyle = INK; x.fillRect(sx + 2, p0, 2, p1 - p0);
+      x.fillStyle = '#6b4528'; x.fillRect(sx + 2, p0, 1, p1 - p0);
+    } else {                                          // standing across the passage
+      x.fillStyle = INK; x.fillRect(sx + 6, p0, 5, p1 - p0);
+      x.fillStyle = LOG.mid; x.fillRect(sx + 7, p0, 3, p1 - p0);
+      x.fillStyle = LOG.hi; x.fillRect(sx + 7, p0, 1, p1 - p0);
+      x.fillStyle = '#8a9098'; x.fillRect(sx + 8, p0 + 1, 1, 1); x.fillRect(sx + 8, p1 - 2, 1, 1);   // iron studs
     }
-    if (!S) {                                          // the face toward you: the door's edge, with the team's band
-      x.fillStyle = LOG.side; x.fillRect(sx, front, 16, WALL_H);
-      x.fillStyle = LOG.seam; for (let i = 4; i < 16; i += 4) x.fillRect(sx + i, front, 1, WALL_H);
+    if (!S) {                                         // the face toward you: stone, like the stone walls, with the band
+      x.fillStyle = D; x.fillRect(sx, front, 16, WALL_H);
+      x.fillStyle = E; x.fillRect(sx, front + 4, 16, 1); x.fillRect(sx + 5, front, 1, 4); x.fillRect(sx + 11, front + 5, 1, 5);
       x.fillStyle = INK; x.fillRect(sx, front - 1, 16, 1); x.fillStyle = band; x.fillRect(sx, front, 16, 2);
       x.fillStyle = 'rgba(0,0,0,.25)'; x.fillRect(sx, sy + 1, 16, 2);
     }
@@ -6057,7 +6090,7 @@ function updateHud(m, me, o) {
     const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
     const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
     set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
-      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'at your Hearth' : 'Your Hearth is out: at the camp'}${armory(m, me.team) ? ', with your pick from the armory' : ', with your fists (build an armory for weapons)'}</small>`);
+      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'somewhere in your territory' : 'Your Hearth is out: at the camp'}${armory(m, me.team) ? ', with your pick from the armory' : ', with your fists (build an armory for weapons)'}</small>`);
     // what the armory gives you when you're back (and when you take one there)
     const a = armory(m, me.team), wkey = a ? (a.level || 1) + o.pick : '';
     if (cache.weaponPick !== wkey) {
@@ -6599,7 +6632,7 @@ function howtoHTML(touch) {
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
-    `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back beside it; if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;
+    `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back somewhere in your territory (or at an outpost you pick: build one anywhere, even near an enemy fort, for a raid); if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;
 }
 
 // ---- the end of a match: who won and how, every team's players, the match's best player, and what you earned ----
@@ -7052,7 +7085,7 @@ const TIPS = [
   'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
   'Roll through an attack: for a moment nothing can hurt you.',
   'Tap one of your pieces in build mode to upgrade it or take it down.',
-  'An Outpost lets your team come back closer to the fight.',
+  'Build an Outpost near an enemy fort: your team comes back right there for the raid.',
   'Ping an enemy Hearth (V, or the Ping button): your bots gather and storm it with you.',
   'Firebombs burn wooden walls down fast. Stone takes longer.',
 ];
