@@ -68,6 +68,8 @@ const SFX = {
   win:    (d, t) => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(d, t + i * 0.13, 0.4, 0.18, 'triangle', f)); },
   lose:   (d, t) => { [440, 392, 330, 262].forEach((f, i) => tone(d, t + i * 0.18, 0.4, 0.16, 'triangle', f)); },
   click:  (d, t) => tone(d, t, 0.04, 0.1, 'square', 1200),
+  chatSend: (d, t) => { tone(d, t, 0.05, 0.07, 'sine', 880); tone(d, t + 0.05, 0.06, 0.05, 'sine', 1175); },
+  chatGet:  (d, t) => { tone(d, t, 0.08, 0.08, 'triangle', 1047); tone(d, t + 0.08, 0.12, 0.07, 'triangle', 784); },
   deny:   (d, t) => tone(d, t, 0.12, 0.15, 'square', 130, 110),
   favor:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
   roll:   (d, t) => { noise(d, t, 0.2, 0.25, 'lowpass', 700, 200); noise(d, t + 0.05, 0.12, 0.15, 'bandpass', 1800, 600, 0.8); },

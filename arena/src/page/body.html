@@ -49,6 +49,14 @@
   </div>
   <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
   <button type="button" id="fsBtn" class="fsonly" aria-label="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
+  <button type="button" id="chatBtn" aria-label="Chat" title="Chat (Enter)"><img data-ui="chat" alt=""></button>
+  <div id="chatLog" aria-live="polite" hidden></div>
+  <div id="chatBox" hidden>
+    <div id="chatHead"><span>To</span><button type="button" id="chatTo">Team</button><small class="keyonly">Tab switches · Enter sends · Esc closes</small><button type="button" id="chatX" aria-label="Close chat">Close</button></div>
+    <div id="chatAll"></div>
+    <div id="chatQuick"></div>
+    <form id="chatForm" autocomplete="off"><input id="chatIn" type="text" enterkeyhint="send" spellcheck="false"><button type="submit">Send</button></form>
+  </div>
 </div>
 
 <div id="touch" hidden>

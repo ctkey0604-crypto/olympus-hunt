@@ -41,7 +41,7 @@ function brain(m, f) {
     sk, role, pick, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
-    roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', errT: 0, ignore: {}, job: null, breach: null,
+    roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', ignore: {}, job: null, breach: null,
   };
 }
 

@@ -7,7 +7,8 @@
 //   2. once that team is full of people, the team with the fewest real players (so it never becomes 6 against 2);
 //   3. a group joining together (a party) always goes to one team with room for all of them.
 
-import { NAMES } from './data.js';
+import { freshBotName } from './data.js';
+import { rnd } from './rng.js';
 
 export const humansOn = (m, team) => m.fighters.filter(f => f.team === team && f.ctrl === 'human').length;
 export const botSeats = (m, team) => m.fighters.filter(f => f.team === team && f.ctrl === 'bot');
@@ -35,7 +36,6 @@ export function joinSeat(m, name, team = teamForPeople(m)) {
 // A person leaves: a bot takes the seat right where it is and carries on.
 export function leaveSeat(m, f) {
   f.ctrl = 'bot'; f.bot = null; f.prev = {};
-  const used = new Set(m.fighters.map(g => g.name));
-  f.name = NAMES.find(n => !used.has(n)) || 'Bot';
+  f.name = freshBotName(m, () => rnd(m));
   return f;
 }

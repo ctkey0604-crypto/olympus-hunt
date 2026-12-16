@@ -13,6 +13,7 @@ import { botInputs } from '../src/shared/bots.js';
 import { joinSeat, leaveSeat, teamForPeople } from '../src/shared/seats.js';
 import { TEAMS, lookFrom } from '../src/shared/data.js';
 import { syncCopy, diff, keyframe, gridEdits, mergeInput, takeInput } from '../src/shared/net.js';
+import { cleanChat } from '../src/shared/chat.js';
 
 const BASE = '/hearthenfell';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';               // no I or O (they look like 1 and 0)
@@ -101,6 +102,13 @@ export class Room {
     } else if (msg.t === 'out' && p.fid && this.m) {        // left the match, stays in the room
       const f = this.m.fighters.find(g => g.id === p.fid); if (f && f.ctrl === 'human') leaveSeat(this.m, f);
       p.fid = 0; p.held = null; this.tellRoom();
+    } else if (msg.t === 'chat' && typeof msg.text === 'string') {
+      if (p.fid && this.m) { p.say = p.say || []; if (p.say.length < 3) p.say.push({ text: msg.text.slice(0, 200), all: !!msg.all }); }   // in a match: the rules say it (chat.js)
+      else if (this.phase === 'lobby') {                   // in the room between matches: straight to everyone in it
+        const now = Date.now(); p.chatT = (p.chatT || []).filter(t => now - t < 8000);
+        const text = cleanChat(msg.text);
+        if (text && p.chatT.length < 5) { p.chatT.push(now); this.everyone({ t: 'chat', pid: p.pid, name: p.name, text }); }
+      }
     } else if (msg.t === 'in' && p.fid && msg.i && typeof msg.i === 'object') {
       p.held = mergeInput(p.held, msg.i);
       if (Number.isFinite(msg.s)) p.seq = msg.s;             // which batch of buttons this was (for the player's own prediction)
@@ -137,6 +145,7 @@ export class Room {
         if (!f || f.ctrl !== 'human') continue;
         const h = p.held;
         inputs[f.id] = f.alive ? (takeInput(h) || {}) : { spawn: (h && h.spawn) || 0, pick: (h && h.pick) || 'sword' };
+        if (p.say && p.say.length) inputs[f.id].say = p.say.shift();   // one chat line a tick
       }
       stepMatch(m, inputs);
       if (m.events.length) this.ev.push(...m.events.map(e => ({ ...e })));
@@ -151,11 +160,17 @@ export class Room {
     this.sent = cur;
     const acks = {};                                        // the last batch of each player's buttons these steps used
     for (const p of this.people.values()) if (p.fid && p.seq !== undefined) acks[p.fid] = p.seq;
-    const msg = JSON.stringify({ t: 'd', ops, g, ev: this.ev, tick: m.tick, acks });
+    const ev = this.ev, base = { t: 'd', ops, g, ev, tick: m.tick, acks };
+    // Team chat goes only to that team: when there's any, each team gets its own copy of the update.
+    const teamLines = ev.some(e => e.type === 'chat' && e.team >= 0), byTeam = {};
+    const msgFor = team => {
+      if (!teamLines) return byTeam.all || (byTeam.all = JSON.stringify(base));
+      return byTeam[team] || (byTeam[team] = JSON.stringify({ ...base, ev: ev.filter(e => e.type !== 'chat' || e.team < 0 || e.team === team) }));
+    };
     this.ev = [];
     for (const [ws, p] of this.people) {
       if (p.needKey) { p.needKey = false; this.send(ws, { t: 'key', k: keyframe(m), you: p.fid }); }   // joiners: the whole match, as of now
-      else if (p.fid) this.send(ws, msg);
+      else if (p.fid) { const f = m.fighters.find(g => g.id === p.fid); this.send(ws, msgFor(f ? f.team : -9)); }
     }
   }
   end() {

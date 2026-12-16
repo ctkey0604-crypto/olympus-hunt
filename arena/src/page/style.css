@@ -673,3 +673,42 @@ body.lookB #ver{display:inline-block;margin-top:8px;padding:2px 8px;border-radiu
 .padd:hover i{transform:translateY(-2px);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold)}
 .padd:hover span{color:var(--bone)}
 @media (max-height:500px){.padd{margin-bottom:34px;font-size:10px}.padd i{width:28px;height:28px}}
+
+/* ---- chat: lines fade in the bottom-left corner; the chat box opens top-left (above where a phone's keyboard comes up) ---- */
+#chatBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px;cursor:pointer}
+#chatBtn img{width:18px;height:14px;image-rendering:pixelated}
+body.fs-ok #chatBtn{left:calc(var(--lft) + 84px)}
+#hLeft{left:calc(var(--lft) + 88px)}
+body.fs-ok #hLeft{left:calc(var(--lft) + 130px)}
+#chatLog{position:absolute;left:var(--lft);bottom:calc(var(--bot) + 64px);width:min(360px,34vw);display:grid;gap:3px;align-content:end;pointer-events:none;font:13px/1.3 var(--ui);z-index:3}
+#chatLog p{margin:0;width:fit-content;max-width:100%;background:#000a;padding:2px 7px;color:var(--bone);overflow-wrap:anywhere;animation:chatFade 1.5s linear forwards}
+#chatLog i,#chatAll i{font-style:normal;color:var(--bone-mute)}
+#chatLog b,#chatAll b{font-weight:400;margin-right:.2em}
+@keyframes chatFade{to{opacity:0}}
+#chatBox{position:absolute;left:var(--lft);top:calc(var(--top) + 40px);width:min(420px,calc(100vw - 2 * var(--lft)));display:grid;gap:6px;padding:8px;background:var(--glaze);box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 10px 30px #0009;pointer-events:auto;z-index:8;font:13px/1.3 var(--ui);color:var(--bone)}
+#chatHead{display:flex;align-items:center;gap:8px}
+#chatHead span{color:var(--bone-dim)}
+#chatHead small{flex:1;color:var(--bone-mute);font-size:11px}
+#chatTo,#chatX,#chatQuick button,#chatForm button{font:inherit;border:0;cursor:pointer;border-radius:2px}
+#chatTo{background:var(--glaze-3);color:var(--gold);padding:3px 10px;box-shadow:0 0 0 1px var(--gold)}
+#chatTo.all{color:#160e0b;background:var(--gold)}
+#chatX{margin-left:auto;background:none;color:var(--bone-dim);padding:3px 6px}
+#chatX:hover{color:var(--bone)}
+#chatAll{max-height:132px;overflow-y:auto;display:grid;gap:2px;align-content:start;background:#0006;padding:6px 8px}
+#chatAll p{margin:0;overflow-wrap:anywhere}
+#chatAll p.none{color:var(--bone-mute)}
+#chatQuick{display:flex;flex-wrap:wrap;gap:5px}
+#chatQuick button{background:var(--glaze-3);color:var(--bone);padding:5px 9px;box-shadow:0 0 0 1px var(--line)}
+#chatQuick button:hover{box-shadow:0 0 0 1px var(--gold);color:var(--gold)}
+#chatForm{display:flex;gap:6px}
+#chatIn{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--bone);background:#0009;border:0;outline:0;padding:6px 8px;box-shadow:0 0 0 1px var(--line)}
+#chatIn:focus{box-shadow:0 0 0 1px var(--gold)}
+#chatIn::placeholder{color:var(--bone-mute)}
+#chatForm button{background:var(--clay);color:#160e0b;padding:0 14px;font-weight:600}
+body.touch .keyonly{display:none}
+body.touch #chatLog{width:min(300px,36vw);bottom:calc(var(--bot) + 58px);font-size:11px}
+body.touch #chatBox{top:calc(var(--top) + 38px);width:min(400px,58vw)}
+body.touch #chatAll{max-height:70px}
+body.touch #chatQuick button{padding:6px 9px}
+body.chatting #moveZone{pointer-events:none}
+body.chatting #guide{visibility:hidden}

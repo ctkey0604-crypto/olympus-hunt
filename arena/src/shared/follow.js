@@ -57,3 +57,43 @@ function help(m, h, target) {
     stage: { x: h.x, y: h.y }, go: true, stageT: m.time, breach: null, open: false, pathT: 0,
     bld: out ? piece : null, fixed: !out && target.kind !== 'hearth' ? piece : null };
 }
+
+// CALLS IN CHAT. A person types "push with me" or "help at our Hearth" (chat.js reads it). Teammates who say they're
+// coming really come; they're returned, in the order they'll show up, so the first of them can answer.
+// Push: what they're hitting or standing in, or else the nearest enemy Hearth that's still lit.
+export function callPush(m, h) {
+  if (m.phase !== 'live' || !h.alive) return [];
+  const TS = m.map.tile;
+  let target = null;
+  const hit = h._hit;
+  if (hit && m.time - hit.t < HIT_MEMORY) { const b = pieceAt(m, hit.tx, hit.ty); if (b && b.id === hit.id) target = b; }
+  if (!target) {
+    let best = Infinity;
+    for (const t of m.teams) {
+      if (t.id === h.team || !t.hearth) continue;
+      const fo = m.map.forts[t.id], b = pieceAt(m, fo.tx, fo.ty), d = Math.hypot(fo.x - h.x, fo.y - h.y);
+      if (b && b.kind === 'hearth' && d < best) { best = d; target = b; }
+    }
+  }
+  if (!target) return [];
+  help(m, h, target);
+  return comers(m, h.team);
+}
+// Home: up to three teammates (not the builder, who's home already) head back and gather round the Hearth.
+export function callHome(m, h) {
+  if (m.phase !== 'live') return [];
+  m._plans = m._plans || {};
+  const fo = m.map.forts[h.team];
+  const mates = m.fighters.filter(g => g.team === h.team && g.ctrl === 'bot' && g.alive && g.bot && g.bot.role !== 'builder')
+    .sort((a, b) => Math.hypot(a.x - fo.x, a.y - fo.y) - Math.hypot(b.x - fo.x, b.y - fo.y)).slice(0, HELPERS);
+  if (!mates.length) return [];
+  const helpers = {};
+  for (const g of mates) helpers[g.id] = m.time + 0.8 + rnd(m) * 4;
+  m._plans[h.team] = { raid: false, rally: { x: fo.x, y: fo.y }, until: m.time + 25, ping: 'call', by: h.id, helpers };
+  return comers(m, h.team);
+}
+function comers(m, team) {
+  const p = m._plans && m._plans[team];
+  if (!p || !p.helpers) return [];
+  return Object.keys(p.helpers).map(Number).sort((a, b) => p.helpers[a] - p.helpers[b]).map(id => m.fighters.find(g => g.id === id)).filter(Boolean);
+}

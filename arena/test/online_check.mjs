@@ -10,13 +10,13 @@ const { code } = await (await fetch(BASE + '/api/room', { method: 'POST' })).jso
 console.log('room', code);
 function player(name) {
   const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws?room=' + code);
-  const P = { ws, name, room: null, m: null, you: 0, updates: 0, bytes: 0 };
+  const P = { ws, name, room: null, m: null, you: 0, updates: 0, bytes: 0, chat: [] };
   ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name }));
   ws.onmessage = e => {
     const msg = JSON.parse(e.data); P.bytes += e.data.length;
     if (msg.t === 'room') P.room = msg;
     else if (msg.t === 'key') { P.m = fromKeyframe(msg.k); P.you = msg.you; }
-    else if (msg.t === 'd' && P.m) { apply(P.m, msg.ops); applyGrids(P.m, msg.g); P.updates++; }
+    else if (msg.t === 'd' && P.m) { apply(P.m, msg.ops); applyGrids(P.m, msg.g); P.updates++; for (const ev of msg.ev || []) if (ev.type === 'chat') P.chat.push(ev); }
   };
   return P;
 }
@@ -40,6 +40,13 @@ else {
   console.log('Ann walked', Math.round(x1 - x0), 'px; Bob sees her at', Math.round(xb), 'Ann sees herself at', Math.round(x1));
   if (x1 - x0 < 20) fail('buttons should move the player');
   if (Math.abs(xb - x1) > 2) fail('both copies should agree');
+  // chat: Ann's team line reaches Bob; nobody gets another team's own lines (bots chat at the start, on every team)
+  a.ws.send(JSON.stringify({ t: 'chat', text: 'hello   team' })); await sleep(600);
+  const got = b.chat.find(e => e.id === a.you);
+  console.log('Bob got Ann\'s line:', got ? got.text : 'nothing', '· lines Ann has seen:', a.chat.length);
+  if (!got || got.text !== 'hello team') fail('a team line should reach a teammate, cleaned');
+  const myTeam = a.m.fighters.find(f => f.id === a.you).team;
+  if (a.chat.some(e => e.team >= 0 && e.team !== myTeam)) fail('another team\'s own lines should not be sent to us');
   b.ws.close(); await sleep(800);
   const fbNow = a.m.fighters.find(f => f.id === b.you);
   if (!fbNow || fbNow.ctrl !== 'bot') fail('a bot should take the seat of someone who left');

@@ -7,7 +7,7 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, NAMES, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom } from './data.js';
+import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } from './combat.js';
@@ -15,6 +15,7 @@ import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buil
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 import { updateFollow } from './follow.js';
+import { say, updateChat } from './chat.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -25,9 +26,6 @@ export function createMatch({ seed, cfg, people = [] }) {
     fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, cover: {}, claimV: 0, regrow: [],
     teams: [], events: [], winner: -1, stats: { kills: {} },
   };
-  const names = NAMES.slice();
-  for (let i = names.length - 1; i > 0; i--) { const j = Math.floor(rnd(m) * (i + 1)); [names[i], names[j]] = [names[j], names[i]]; }
-  let ni = 0;
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
     m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths plus buildings
@@ -35,7 +33,7 @@ export function createMatch({ seed, cfg, people = [] }) {
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
       const sp = fort.spawns[s % fort.spawns.length];
-      const f = makeFighter(m, { name: names[ni++ % names.length], team: fort.team, x: sp.x, y: sp.y,
+      const f = makeFighter(m, { name: freshBotName(m, () => rnd(m)), team: fort.team, x: sp.x, y: sp.y,
         look: botLook(m, T) });
       f.aim = Math.atan2(map.cy - f.y, map.cx - f.x);
       m.fighters.push(f);
@@ -103,6 +101,7 @@ export function stepMatch(m, inputs) {
 
   for (const f of m.fighters) {
     const I = inputs[f.id] || NO_INPUT;
+    if (I.say && f.ctrl === 'human' && typeof I.say.text === 'string') say(m, f, I.say.text, !!I.say.all);   // chat (fallen people can talk too)
     if (typeof I.pick === 'string' && BUILDINGS.armory.weapons.includes(I.pick)) f.pick = I.pick;   // the armory weapon you want
     if (!f.alive) {
       if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
@@ -131,6 +130,7 @@ export function stepMatch(m, inputs) {
   } else if (m.phase === 'over') {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
   }
+  updateChat(m);
   m.tick++; m.time += dt;
 }
 

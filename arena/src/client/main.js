@@ -23,6 +23,7 @@ import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, answerFriend } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
+import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'));
@@ -47,7 +48,7 @@ function startTitle() {
   G.m.phase = 'live'; G.m.countdown = 0;
   G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0;
   snapCam();
-  $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false;
+  $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
   showRecords(); drawLocker();   // (a level up may have unlocked something)
   if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
@@ -69,7 +70,8 @@ function beginMatch(m, meId) {
   setSong('match'); unlockAudio(); play('click');
   useMatch(m);
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
-  G.netIn = null; G.netN = 0; G.snapT = G.time; G.pred = null; G.srv = null;
+  G.netIn = null; G.netN = 0; G.snapT = G.time; G.pred = null; G.srv = null; G.say = [];
+  resetChat();
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
   Input.enabled = true; Input.latch = {}; Input.down.clear(); setBuild(false);
@@ -180,6 +182,7 @@ function frame(ts) {
         if (G.hitstop > 0) { G.hitstop -= step; G.acc -= step; continue; }
         const inputs = botInputs(m, {});
         if (playing && G.me.ctrl !== 'bot') inputs[G.me.id] = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };   // (tests can hand you to a bot)
+        if (G.say && G.say.length && G.me && G.me.ctrl === 'human') inputs[G.me.id] = Object.assign({}, inputs[G.me.id], { say: G.say.shift() });   // a chat line (one a tick)
         stepMatch(m, inputs);
         for (const e of m.events) onEvent(e);
         G.acc -= step;
@@ -356,6 +359,7 @@ function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
+    case 'chat': chatEvent(e, F, me); break;
     case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
@@ -551,6 +555,7 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
+  if (on) closeChat();
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online) send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false } });
   pauseLabels();
@@ -583,6 +588,8 @@ function checkRotate() {
 const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase === 'live' && $('results').hidden && !G.paused;
 
 function boot() {
+  // chat: offline the line goes into the match with your buttons; online, to the server
+  initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
@@ -599,6 +606,7 @@ function boot() {
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (G.state === 'title' && !$('menu').hidden && document.activeElement === document.body) { startMatch(); return true; }
       if (G.state === 'play' && !$('results').hidden) { startMatch(); return true; }
+      if (G.state === 'play' && !G.paused) { openChat(e.shiftKey); return true; }   // chat: your team (Shift: everyone)
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }

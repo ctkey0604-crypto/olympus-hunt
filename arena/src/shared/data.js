@@ -100,6 +100,40 @@ export const NAMES = ['Ash', 'Bea', 'Cole', 'Dex', 'Eli', 'Fay', 'Gus', 'Hal', '
   'Flo', 'Gil', 'Hux', 'Ike', 'Jo', 'Kai', 'Lux', 'Mo', 'Nico', 'Otto', 'Pia', 'Ray', 'Sol', 'Tam', 'Vi', 'Wes', 'Ari',
   'Bex', 'Cal', 'Dee', 'Finn', 'Gem', 'Hank', 'Iris', 'June', 'Kip', 'Lars', 'Mae', 'Ned', 'Ora', 'Pax', 'Rue'];
 
+// Bots go by names like the ones people pick for themselves (a word, a word and a number, two words run together), so
+// a name on its own doesn't say "bot". r is a function giving numbers 0..1 (the match's seeded dice).
+const NM_A = ['moss', 'fern', 'pip', 'wren', 'juniper', 'pebble', 'sunny', 'cobalt', 'mango', 'pixel', 'ember', 'frost',
+  'otter', 'badger', 'maple', 'biscuit', 'nova', 'echo', 'rook', 'quill', 'sprout', 'tofu', 'waffle', 'kiwi', 'comet',
+  'acorn', 'basil', 'clover', 'dusk', 'hazel', 'jinx', 'nimbus', 'pico', 'ruby', 'sage', 'tango', 'zest', 'bramble',
+  'cricket', 'dune', 'gizmo', 'honey', 'koi', 'lark', 'mochi', 'noodle', 'olive', 'poppy', 'rune', 'thistle', 'willow',
+  'ziggy', 'bean', 'cinder', 'drift', 'flint', 'gravy', 'muffin', 'peach', 'radish', 'storm', 'turnip', 'velvet'];
+const NM_B = ['fox', 'wolf', 'bear', 'cat', 'owl', 'bee', 'toad', 'crab', 'duck', 'moth', 'frog', 'hawk', 'yak', 'newt',
+  'bat', 'elk', 'lynx', 'orca', 'pug', 'ram', 'seal', 'goat', 'mole', 'slug'];
+const NM_ADJ = ['sly', 'tiny', 'big', 'lazy', 'quick', 'sleepy', 'grumpy', 'lucky', 'brave', 'silent', 'swift', 'fuzzy',
+  'salty', 'spicy', 'sneaky', 'cozy', 'odd', 'mighty', 'dizzy', 'humble'];
+const cap = s => s[0].toUpperCase() + s.slice(1);
+export function botName(r) {
+  const of = L => L[Math.floor(r() * L.length)], n = () => String(Math.floor(r() * (r() < 0.5 ? 100 : 1000)));
+  const k = r();
+  let s;
+  if (k < 0.16) s = cap(of(NM_A));
+  else if (k < 0.32) s = of(NM_A) + n();
+  else if (k < 0.48) s = cap(of(NM_ADJ)) + cap(of(NM_B));
+  else if (k < 0.6) s = of(NM_ADJ) + '_' + of(NM_B);
+  else if (k < 0.72) s = cap(of(NM_A)) + cap(of(NM_B));
+  else if (k < 0.82) s = of(NAMES) + '_' + n();
+  else if (k < 0.9) s = of(NM_A) + of(NM_A);
+  else if (k < 0.96) s = cap(of(NM_A)) + n();
+  else s = of(NAMES).toLowerCase();
+  return s.length > 12 ? s.slice(0, 12) : s;
+}
+// A bot name nobody in the match has yet.
+export function freshBotName(m, r) {
+  const used = new Set(m.fighters.map(g => g.name.toLowerCase()));
+  for (let i = 0; i < 20; i++) { const s = botName(r); if (!used.has(s.toLowerCase())) return s; }
+  return 'player' + Math.floor(r() * 10000);
+}
+
 // CUSTOMIZING your fighter. Choices are stored as numbers (indexes into these lists), so a saved look is tiny and a
 // server can check it. In a match the tunic shows your team's colour (colors v colors has to read at a glance) and
 // your outfit colour goes on the trim; in the lobby you wear your outfit colour all over.
