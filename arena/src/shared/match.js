@@ -15,7 +15,7 @@ import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buil
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 import { updateFollow } from './follow.js';
-import { say, updateChat } from './chat.js';
+import { say } from './chat.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -130,7 +130,6 @@ export function stepMatch(m, inputs) {
   } else if (m.phase === 'over') {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
   }
-  updateChat(m);
   m.tick++; m.time += dt;
 }
 
