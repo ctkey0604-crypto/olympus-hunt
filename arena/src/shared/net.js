@@ -133,7 +133,6 @@ const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade'];
 export function mergeInput(acc, b) {
   const o = acc || { builds: [] };
   for (const [k, v] of Object.entries(b)) {
-    if (k === 'ping') { if (v && Number.isFinite(v.x) && Number.isFinite(v.y)) o.ping = { x: v.x, y: v.y }; continue; }   // kept until sent
     if (k === 'build') { if (v) o.builds.push(v); continue; }
     if (k === 'builds') { if (Array.isArray(v)) o.builds.push(...v.slice(0, 8)); continue; }   // (what a player sends: a few at most)
     if (TAPS.includes(k)) o[k] = o[k] || !!v; else o[k] = v;
@@ -147,6 +146,5 @@ export function takeInput(held) {
   b.build = held.builds && held.builds.length ? held.builds.shift() : null;
   delete b.builds;
   for (const k of TAPS) held[k] = false;
-  held.ping = null;
   return b;
 }

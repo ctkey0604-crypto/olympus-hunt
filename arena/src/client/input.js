@@ -18,11 +18,11 @@ import { autoSpot } from '../shared/autobuild.js';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'], ping: ['KeyV', 'KeyR'],
+  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'],
 };
 const CODE_ACTION = {};
 for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
-const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade', 'ping']);
+const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade']);
 
 export const Input = {
   mode: 'mouse',                     // 'mouse' | 'keys' | 'touch'
@@ -131,7 +131,7 @@ export function bindInput(canvas, ui) {
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
-  tap(ui.shipBtn, () => I.press('call')); if (ui.pingBtn) tap(ui.pingBtn, () => I.press('ping')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
@@ -168,25 +168,6 @@ export function buildLock(m, me) {
   if (B.lockKey !== key) { B.lockKey = key; B.lock = autoSpot(m, me, B.piece, Input.face); }
   return B.lock;
 }
-// Where a ping goes: the spot tapped on the minimap; under the mouse; else (keys or a phone) the enemy fort or building
-// you're facing, nearest first (its Hearth counts a little nearer than it is).
-export function pingPoint(m, me, toWorld) {
-  const I = Input;
-  if (I.pingAt) { const p = I.pingAt; I.pingAt = null; return p; }
-  if (I.mode === 'mouse' && I.mouse.t > 0) return toWorld(I.mouse.x, I.mouse.y);
-  const face = Math.hypot(me.mx, me.my) > 0.1 ? Math.atan2(me.my, me.mx) : me.aim, TS = m.map.tile;
-  let best = null, bs = Infinity;
-  for (const b of Object.values(m.builds)) {
-    if (b.team === me.team) continue;
-    const s = PIECE_SIZE(b.kind), x = (b.tx + s / 2) * TS, y = (b.ty + s / 2) * TS, d = Math.hypot(x - me.x, y - me.y);
-    if (d > 1400) continue;
-    const da = Math.abs(((Math.atan2(y - me.y, x - me.x) - face + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    const sc = (d - (b.kind === 'hearth' ? 120 : 0)) * (1 + da * 1.2);
-    if (sc < bs) { bs = sc; best = { x, y }; }
-  }
-  return best || { x: me.x + Math.cos(face) * 120, y: me.y + Math.sin(face) * 120 };
-}
-const PIECE_SIZE = kind => sizeOf(kind);
 // The tile build mode points at: under the mouse, the spot you tapped, the auto-locked spot, or just in front of you.
 // The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
 export function buildTile(m, me, toWorld, size = 1) {
@@ -218,7 +199,6 @@ export function sample(m, me, toWorld) {
 
   const latch = I.latch;
   b.upgrade = !!latch.upgrade || I.held.upgrade;
-  if (latch.ping) b.ping = pingPoint(m, me, toWorld);   // a ping for your team (shared/ping.js)
   b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a

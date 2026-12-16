@@ -248,12 +248,6 @@ export function drawMini(m, me, t) {
     x.beginPath(); x.arc(f.x * k, f.y * k, m.cfg.map.buildRadius * map.tile * k, 0, Math.PI * 2); x.stroke();
     if (!m.teams[f.team].hearth && Math.floor(t * 3) % 2) { x.fillStyle = '#d9493b'; x.fillRect(Math.round(f.x * k) - 2, Math.round(f.y * k) - 2, 5, 5); }
   }
-  for (const p of m.pings || []) if (p.team === me.team) {   // your team's pings: a blinking ring in your colour
-    const px = Math.round(p.x * k), py = Math.round(p.y * k), on = Math.floor(t * 3) % 2;
-    x.strokeStyle = on ? '#ffffff' : TEAMS[p.team].light; x.lineWidth = 1;
-    x.beginPath(); x.arc(px + 0.5, py + 0.5, on ? 5 : 4, 0, Math.PI * 2); x.stroke();
-    x.fillStyle = p.kind === 'attack' ? '#ff8a6c' : TEAMS[p.team].light; x.fillRect(px - 1, py - 1, 3, 3);
-  }
   for (const d of m.drops) if (d.state !== 'open') { x.fillStyle = Math.floor(t * 4) % 2 ? '#e6f2ff' : '#5b9bd5'; x.fillRect(Math.round(d.x * k) - 2, Math.round(d.y * k) - 2, 5, 5); }
   for (const f of m.fighters) {
     if (!f.alive || f.team !== me.team) continue;

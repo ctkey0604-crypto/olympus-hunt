@@ -145,7 +145,6 @@ export function howtoHTML(touch) {
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
     ['Shipment', 'Ship button, when you have the coins'],
-    ['Ping', 'The Ping button marks the enemy fort you face (or tap a spot on the map): your bots gather and attack it with you. On your own ground it means defend here'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
@@ -156,7 +155,6 @@ export function howtoHTML(touch) {
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
-    ['Ping', '<kbd>V</kbd> marks where the mouse points (or the enemy fort you face; or click the map): your bots gather and attack it with you. On your own ground: defend here'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
   ];

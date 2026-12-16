@@ -544,16 +544,6 @@ function onEvent(e) {
     case 'healFull': if (isMe(e.id)) toast('Already at full health'); break;
     case 'noHeal': if (isMe(e.id)) { play('deny'); toast('No heals left: find Herbs or an Elixir', 'bad'); } break;
     case 'swap': if (isMe(e.id)) play('click', 0.6); break;
-    // pings: your team's only (the other teams don't hear them)
-    case 'ping': if (me && e.team === me.team) {
-      const by = F(e.by), tn = e.onTeam >= 0 ? TEAMS[e.onTeam].name : '';
-      const say = e.kind === 'attack' ? (e.on === 'hearth' ? `Attack the ${tn} Hearth!` : e.on === 'wall' || e.on === 'stone' || e.on === 'door' ? 'Break through here!' : `Attack the ${tn} ${PIECES[e.on].name.toLowerCase()}!`)
-        : e.kind === 'defend' ? (Math.hypot(e.x - G.m.map.forts[me.team].x, e.y - G.m.map.forts[me.team].y) < 90 ? 'Defend our Hearth!' : 'Defend here!') : 'Meet here!';
-      feed(`${dot(e.team)}<b>${esc(by ? by.name : '')}:</b> ${esc(say)}`, isMe(e.by) ? 'me' : ''); play('ping', 0.7);
-    } break;
-    case 'pingAck': if (me && e.team === me.team && F(e.id)) feed(`${dot(e.team)}<b>${esc(F(e.id).name)}:</b> On it!`); break;
-    case 'pingOn': if (me && e.team === me.team) feed(`${dot(e.team)}The way in is open: on to their Hearth!`, 'me'); break;
-    case 'pingEnd': if (me && e.team === me.team && e.done) feed(`${dot(e.team)}Target down!`, 'me'); break;
   }
 }
 
@@ -595,7 +585,7 @@ const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase ===
 function boot() {
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), pingBtn: $('tPing'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
   });
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
@@ -629,14 +619,6 @@ function boot() {
   addEventListener('keydown', e => { if (e.code === 'Tab' && G.state === 'play') { e.preventDefault(); if (!G.boardKey) G.boardT = 0; G.boardKey = true; } });
   addEventListener('keyup', e => { if (e.code === 'Tab') G.boardKey = false; });
   addEventListener('blur', () => { G.boardKey = false; });
-  // a tap or click on the minimap pings that spot for your team
-  $('mini').addEventListener('pointerdown', e => {
-    if (G.state !== 'play' || !G.me || !G.me.alive || !G.m || G.m.phase !== 'live') return;
-    e.preventDefault(); e.stopPropagation();
-    const r = $('mini').getBoundingClientRect(), mp = G.m.map;
-    Input.pingAt = { x: ((e.clientX - r.left) / r.width) * mp.w, y: ((e.clientY - r.top) / r.height) * mp.h };
-    Input.press('ping');
-  });
   $('score').addEventListener('click', () => { G.boardTap = !G.boardTap; G.boardT = 0; play('click', 0.5); });
   $('board').addEventListener('click', () => { G.boardTap = false; });
   buildMenu(startMatch);

@@ -85,6 +85,7 @@ export function damagePiece(m, b, amount, src, cause) {
   const c = pieceCenter(m, b);
   if (b.kind === 'hearth' && hearthSafe(m)) { b.hitT = m.time; emit(m, 'hearthSafe', { x: c.x, y: c.y, team: b.team, by: src ? src.id : 0 }); return; }
   b.hp -= amount; b.hitT = m.time;
+  if (src && src.ctrl === 'human' && src.team !== b.team) src._hit = { id: b.id, tx: b.tx, ty: b.ty, team: b.team, t: m.time };   // (teammates notice: follow.js)
   emit(m, 'pieceHit', { x: c.x, y: c.y, kind: b.kind, team: b.team, amount: Math.round(amount), by: src ? src.id : 0, cause });
   if (b.hp > 0) return;
   removePiece(m, b);

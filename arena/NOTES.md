@@ -202,11 +202,11 @@ phone). `[x]` = done.
       through buildCheck. (Connor turned down a separate "Close the gaps" button.) Done 15 Dec: `shared/autobuild.js`
       (`autoSpot`), gold corners mark the locked spot, a held key or Place keeps building every 0.3 s; tested on keys only
       at Chromebook size and with Place on a phone.
-- [ ] **Attack ping your bots answer (Connor, 15 Dec):** a key (R or V) and a phone Ping button, or tap the
-      minimap; on your own base it means "Defend here". A marker in the world, on the minimap and at the screen
-      edge, a feed line and a sound; one per player, fades after 30-45 s. Part of the input (`I.ping`), handled in
-      shared/: your bots (except a builder or two) muster near the target, push in together through the door or
-      weakest wall, then go for the Hearth; one says "On it!". A sim_check case proves they arrive together.
+- [x] **Teammates follow your push (replaces the attack ping, Connor, 16 Dec: "ping is dumb when I'm trying to get
+      players to think they're playing with players"):** no command to give bots. When a real player stays in an enemy's
+      territory a few seconds or hits an enemy wall or building, two or three of the team's fighters nearby come to help,
+      each after their own short delay, and go for what that player is hitting (else the enemy Hearth). The builder and
+      guard stay home; nothing on screen announces it. `shared/follow.js`; checked by `node test/follow_check.mjs`.
 
 ## Sieges and game flow
 
