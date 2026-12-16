@@ -294,6 +294,7 @@ target such as 1-2 Hearths per match):
       and for the privacy policy's address.
 
 **Nice to have**
+- [ ] Diagonal walking frames (Connor, 16 Dec: "in later versions"): fighters face 8 ways instead of 4.
 - [ ] Rebind keys; a left-handed layout for touch.
 - [ ] Colour-blind help: teams are told apart by colour alone (red/yellow/blue/purple). A small shape per team on
       flags, name tags and the scoreboard would help.

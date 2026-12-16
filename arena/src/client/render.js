@@ -73,9 +73,9 @@ function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
       stroke(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
       break;
     case 'spear':
-      seg(ctx, hx, hy, a, -8 + ext, 12 + ext, '#8a5a34', 1);
-      seg(ctx, hx, hy, a, 12 + ext, 17 + ext, bl, 2);
-      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * (11 + ext)), Math.round(hy + s * (11 + ext)), 1, 1);
+      seg(ctx, hx, hy, a, -5 + ext, 9 + ext, '#8a5a34', 1);     // (a bit taller than the fighter, not twice their height)
+      seg(ctx, hx, hy, a, 9 + ext, 13 + ext, bl, 2);
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * (8 + ext)), Math.round(hy + s * (8 + ext)), 1, 1);
       break;
     case 'axe': {
       seg(ctx, hx, hy, a, -3, 13, '#6b4528', 1);
@@ -146,7 +146,7 @@ function poseOf(m, f, t, st) {
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
       out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
-      if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 9 : 6) * e * (1 - rec); }
+      if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
       else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
     return out;

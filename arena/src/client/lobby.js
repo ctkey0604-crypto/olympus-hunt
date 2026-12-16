@@ -242,7 +242,7 @@ export function drawLocker() {
 function drawFriends() {
   const el = $('friends'), R = Net.room;
   const later = friendsHTML();
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends works on the website. This copy of the game runs on its own, with bots.</p>`; return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends is coming soon: invite them from your friends list and play on one team. For now, every match is you and bots.</p>`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
@@ -252,7 +252,7 @@ function drawFriends() {
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
 function friendsHTML() {
-  if (Net.ok === false) return `<h3>Friends</h3><p>Friends and invites work on the website.</p>`;
+  if (Net.ok === false) return `<h3>Friends</h3><p>Coming soon.</p>`;
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
