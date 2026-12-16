@@ -258,6 +258,35 @@ target such as 1-2 Hearths per match):
 5. The early-access banner on Olympus Hunt's page is the one change to Olympus Hunt: only with Connor's go-ahead, and
    publishing it means pushing to main.
 
+## Chat, and bots that play like people (Connor, 16 Dec)
+
+Connor: hold the Olympus Hunt release until online play fully works; bots should behave like players (people will
+complain about obvious bots); a chat like Olympus Hunt's, in the match.
+
+- **Chat** (`shared/chat.js` rules, `client/chatbox.js` screen). Enter talks to your team, Shift+Enter to everyone;
+  the chat button (top left, next to Pause) opens the box: every line so far, six ready-made lines to tap (Push with
+  me!, Help at our Hearth!, On my way, Need wood, Nice!, gg), a line to type in and Team/Everyone. New lines fade from
+  the bottom-left corner after 9 s. Settings: hear everyone, my team only, or chat off. Five lines per 8 s at most; a
+  short list of slurs and swear words is starred out by the rules (so the server does it online). Lines are 'chat'
+  events like any other; the server sends a team's lines only to that team (`broadcast` in `server/worker.js`), and
+  passes lines in the room between matches straight on. Same look and sounds as Olympus Hunt's room chat.
+- **Bots chat** like people do: short, lowercase, now and then (about 2 lines a minute reach you, then a burst of
+  "gg" at the end). Each bot has its own voice: some never talk, some talk a lot, some use capitals. Each line waits
+  as long as it would take to type. They answer calls and **do what they say**: "help at our Hearth" / "defend" /
+  "home" brings up to three teammates back (`callHome` in follow.js), "push with me" / "attack" / "go" brings them
+  along to what you're hitting or the nearest enemy Hearth (`callPush`). They say "omw" when coming, "here" when
+  already home. They react to Hearths going out, their walls being hit, your takedowns, and say gg at the end. **They
+  never answer a question about who's a bot** (no lying, just no answer, as plenty of people ignore chat).
+- **Names:** bots are named like people name themselves (mossy_toad, Fern27, SlyFox, Kit_04...), never "Bot".
+- **Habits** (`brain` in bots.js): 6 in 10 bots steer like keyboard players (eight directions, a small zigzag on long
+  walks); every bot looks around during the countdown; now and then one stops for a second to look about (never in a
+  fight or a raid); some swing at the air after a takedown. Tested: no stuck bots, follow_check still passes.
+- `node test/chat_check.mjs`: lines cleaned, spam slowed, help/push answered and acted on, the bot question ignored,
+  gg answered, and how much bots talk.
+
+Ideas for later (Connor may want competitive play against only people): a **Ranked** queue with people only (no bots,
+so no question about them), matchmaking by level, and a season leaderboard on the InspiraPixel account.
+
 ## Early access and online (Connor, 15 Dec)
 
 - **Step 1, early access on olympushunt.com (solo with bots):** Connor wants it on Olympus Hunt's domain for now. A
