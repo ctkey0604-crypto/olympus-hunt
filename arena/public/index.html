@@ -4663,9 +4663,9 @@ function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
       stroke(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
       break;
     case 'spear':
-      seg(ctx, hx, hy, a, -8 + ext, 12 + ext, '#8a5a34', 1);
-      seg(ctx, hx, hy, a, 12 + ext, 17 + ext, bl, 2);
-      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * (11 + ext)), Math.round(hy + s * (11 + ext)), 1, 1);
+      seg(ctx, hx, hy, a, -5 + ext, 9 + ext, '#8a5a34', 1);     // (a bit taller than the fighter, not twice their height)
+      seg(ctx, hx, hy, a, 9 + ext, 13 + ext, bl, 2);
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * (8 + ext)), Math.round(hy + s * (8 + ext)), 1, 1);
       break;
     case 'axe': {
       seg(ctx, hx, hy, a, -3, 13, '#6b4528', 1);
@@ -4736,7 +4736,7 @@ function poseOf(m, f, t, st) {
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
       out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
-      if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 9 : 6) * e * (1 - rec); }
+      if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
       else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
     return out;
@@ -7135,7 +7135,7 @@ function drawLocker() {
 function drawFriends() {
   const el = $('friends'), R = Net.room;
   const later = friendsHTML();
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends works on the website. This copy of the game runs on its own, with bots.</p>`; return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends is coming soon: invite them from your friends list and play on one team. For now, every match is you and bots.</p>`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
@@ -7145,7 +7145,7 @@ function drawFriends() {
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
 function friendsHTML() {
-  if (Net.ok === false) return `<h3>Friends</h3><p>Friends and invites work on the website.</p>`;
+  if (Net.ok === false) return `<h3>Friends</h3><p>Coming soon.</p>`;
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
