@@ -102,10 +102,13 @@ export const BASE_CONFIG = {
       // think: seconds between decisions; react: before acting on a new target (and noticing a swing coming);
       // aimErr: radians off; turn: radians a second; dodge: chance to roll away from an attack they noticed;
       // pause: longest breather after a swing (people don't swing again the instant they can).
+      gentle: { think: 0.45, react: 1.1,  aimErr: 0.5,  turn: 3,  dodge: 0.02, draw: 0.4,  strafe: 0.15, lead: 0.15, pause: 1.0,  aggro: [0.15, 0.5] },
       easy:   { think: 0.36, react: 0.8,  aimErr: 0.36, turn: 4,  dodge: 0.06, draw: 0.5,  strafe: 0.25, lead: 0.3,  pause: 0.7,  aggro: [0.3, 0.7] },
+      steady: { think: 0.31, react: 0.65, aimErr: 0.3,  turn: 5,  dodge: 0.13, draw: 0.6,  strafe: 0.35, lead: 0.45, pause: 0.57, aggro: [0.38, 0.78] },
       normal: { think: 0.26, react: 0.5,  aimErr: 0.24, turn: 6,  dodge: 0.2,  draw: 0.7,  strafe: 0.45, lead: 0.6,  pause: 0.45, aggro: [0.45, 0.85] },
       hard:   { think: 0.14, react: 0.26, aimErr: 0.1,  turn: 11, dodge: 0.45, draw: 0.85, strafe: 0.8,  lead: 0.9,  pause: 0.2,  aggro: [0.6, 0.95] },
     },
+    foes: null,                    // the skill of bots on teams with no real player on them (null: the same as skill); see NEWCOMER
     humanBoost: 0,                 // (bots used to get sharper against real players; playtests found them too perfect)
     pathsPerTick: 3,
   },
@@ -119,6 +122,7 @@ export const PLAYTEST = {
   hearth:   { label: 'Hearth worth', choices: [25, 50, 'win'], names: ['25 points', '50 points', 'The win'], def: 25 },
   minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },
   skill:    { label: 'Bot skill',    choices: ['easy', 'normal', 'hard'], names: ['Easy', 'Normal', 'Hard'], def: 'normal' },
+  foes:     { label: 'Enemy bots',   choices: ['level', 'gentle', 'easy', 'steady', 'normal', 'hard'], names: ['By level', 'Gentle', 'Easy', 'Steady', 'Normal', 'Hard'], def: 'level' },
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
@@ -126,12 +130,19 @@ export const PLAYTEST = {
 
 export const players = cfg => cfg.match.teams * cfg.match.teamSize;
 
+// New players (Connor, 16 Dec: "the bots are too hard for new players"): while you learn, the bots on the other teams
+// go easier on you, a step at a time as you level up; the bots on your own team play at full strength to help you.
+// Up to each level, the other teams' bots play at that skill; past the last line, at the normal skill. In a room with
+// friends, the leader's level decides (it's the leader who starts the match).
+export const NEWCOMER = [[1, 'gentle'], [3, 'easy'], [5, 'steady']];
+export const foesFor = level => (NEWCOMER.find(([lv]) => level <= lv) || [0, null])[1];
+
 // Builds the config for one match from the Playtest choices.
 export function makeConfig(pt = {}) {
   const v = k => (pt[k] !== undefined ? pt[k] : PLAYTEST[k].def);
   const cfg = deepMerge(BASE_CONFIG, {
     match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), hearthPoints: v('hearth'), timeLimit: v('minutes') * 60 },
-    bots: { skill: v('skill') },
+    bots: { skill: v('skill'), foes: v('foes') === 'level' ? null : v('foes') },
   });
   cfg.fighter.speed *= v('speed');
   cfg.fighter.rollSpeed *= v('speed');

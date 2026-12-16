@@ -258,6 +258,21 @@ target such as 1-2 Hearths per match):
 5. The early-access banner on Olympus Hunt's page is the one change to Olympus Hunt: only with Connor's go-ahead, and
    publishing it means pushing to main.
 
+## Gentler bots for new players (Connor, 16 Dec: "the bots are too hard for new players")
+
+- Every player used to meet normal bots (Bot skill was only in Playtest). Now the bots on the **other teams** go easier
+  while you're new, by your level (`NEWCOMER` / `foesFor` in config.js): level 1 **gentle** (new), levels 2-3 **easy**,
+  levels 4-5 **steady** (new, between easy and normal), from level 6 normal. Bots on **your** team stay normal so they
+  still help. `cfg.bots.foes` is that skill; a bot on a team with no real player on it uses it (`brain` in bots.js).
+  Bot-only matches (title screen, sim tests) are unchanged.
+- The client adds `foes` to the match rules (`matchRules` in menus.js); online, the leader's level decides for the room
+  (the server takes it like the other Playtest choices). Playtest has an "Enemy bots" row (By level / each skill).
+- `node test/newcomer_check.mjs`: the rules, then a gentle bot plays a person's seat on the same 8 maps against each
+  step. 16 Dec: the seat's team won 1/8 against normal bots (avg place 2.75 of 3), 2/8 against easy, 7/8 against
+  gentle (avg 1.13); takedowns 3.1 → 5.9 a match. With gentle bots a first match is usually won (~300 XP, so level 2
+  after about one match); normal bots from roughly the 10th match.
+- build.mjs writes its section labels with / on Windows too (they came out with \ there).
+
 ## Chat, and bots that play like people (Connor, 16 Dec)
 
 Connor: hold the Olympus Hunt release until online play fully works; bots should behave like players (people will

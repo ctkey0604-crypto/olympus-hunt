@@ -54,7 +54,7 @@ function load(path, stack = []) {
   return mod;
 }
 load(entry);
-return `(() => {\n'use strict';\nconst ARENA_VERSION = ${JSON.stringify(VERSION)};\n${order.map(m => `// ---- ${relative(SRC, m.path)} ----\n${m.code}`).join('\n')}})();\n`;
+return `(() => {\n'use strict';\nconst ARENA_VERSION = ${JSON.stringify(VERSION)};\n${order.map(m => `// ---- ${relative(SRC, m.path).replace(/\\/g, '/')} ----\n${m.code}`).join('\n')}})();\n`;
 }
 
 export function buildGame() {

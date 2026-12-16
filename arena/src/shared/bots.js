@@ -29,7 +29,11 @@ const TSZ = m => m.map.tile;
 const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.score - a.score)[0];
 
 function brain(m, f) {
-  const base = m.cfg.bots.skills[m.cfg.bots.skill] || m.cfg.bots.skills.normal;
+  // Bots on a team with no real player on it may play at their own skill (cfg.bots.foes: gentler while you're new, see
+  // NEWCOMER in config.js); bots on a real player's team keep the usual one, so your own team still pulls its weight.
+  const people = m.fighters.filter(g => g.ctrl === 'human');
+  const foe = m.cfg.bots.foes && people.length && !people.some(g => g.team === f.team);
+  const base = m.cfg.bots.skills[foe ? m.cfg.bots.foes : m.cfg.bots.skill] || m.cfg.bots.skills.normal;
   const humans = m.fighters.filter(g => g.ctrl === 'human' && g.team !== f.team).length;
   const k = 1 + m.cfg.bots.humanBoost * humans;              // sharper against real players
   const sk = { ...base, react: base.react / k, aimErr: base.aimErr / k, dodge: Math.min(0.9, base.dodge * k), think: base.think / Math.min(k, 1.6) };
