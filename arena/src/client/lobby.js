@@ -24,6 +24,7 @@ export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
   document.body.classList.toggle('noperf', settings.perf === false);
   document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
+  $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
   $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') netAction('add'); });
@@ -121,23 +122,33 @@ function drawFriend(cv, look) {
   x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
   x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
 }
-// The stage the party stands on: a low round dais of stone, its rim lit in your outfit colour. It's sized to the
-// party: centred on you, wide enough that the friend at each end stands on it. Your friends stand a little further
-// back than you (higher up the dais), as if in a half circle behind you.
+// The ground the party stands on: a patch of meadow with a worn, earthy middle where you stand, a few tufts and
+// flowers, and a dark rim, sized to the party (centred on you, wide enough that the friend at each end stands on it).
+// Your friends stand a little further back than you, in a half circle behind you.
 let stageKey = '';
 function drawStage(col, W, H) {
-  const c = $('stage'), key = col + W + 'x' + H; if (!c || stageKey === key) return;
+  const c = $('stage'), key = W + 'x' + H; if (!c || stageKey === key) return;
   stageKey = key; c.width = W; c.height = H;
-  const x = c.getContext('2d'), side = 3, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
+  const x = c.getContext('2d'), side = 2, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
   x.clearRect(0, 0, W, H);
   x.globalAlpha = 0.35; ellipse(x, cx, cy + side + 1, rx, ry, '#000'); x.globalAlpha = 1;
-  ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#4f4a44');   // the side
-  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, '#8d8780'); ellipse(x, cx, cy - 1, rx - 7, ry - 2, '#a39d91');
-  let sd = 7;
-  for (let i = 0; i < W * 0.6; i++) { sd = (sd * 9301 + 49297) % 233280; const a = (sd / 233280) * Math.PI * 2, r = ((sd * 7) % 100) / 100; x.fillStyle = i % 3 ? '#8d8780' : '#b8b2a6'; x.fillRect(Math.round(cx + Math.cos(a) * (rx - 9) * r), Math.round(cy - 1 + Math.sin(a) * (ry - 3) * r), 2, 1); }
-  const n = Math.round(W / 4);
-  for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; x.fillStyle = col; x.globalAlpha = i % 2 ? 1 : 0.55; x.fillRect(Math.round(cx + Math.cos(a) * (rx - 2)), Math.round(cy + Math.sin(a) * (ry - 1)), 2, 1); }
-  x.globalAlpha = 1;
+  ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#5a3d27');   // the earth under the turf
+  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, '#4f8f3f');
+  ellipse(x, cx, cy + 1, Math.round(rx * 0.42), Math.round(ry * 0.5), '#6f5236'); ellipse(x, cx, cy, Math.round(rx * 0.42) - 2, Math.round(ry * 0.5) - 1, '#86653f');   // worn earth
+  let sd = 11;
+  const rand = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
+  const inside = (px, py, k = 1) => ((px - cx) / (rx - 3)) ** 2 + ((py - cy) / (ry - 2)) ** 2 < k;
+  for (let i = 0; i < W * 0.9; i++) {                 // grass blades and lighter spots
+    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()), px = Math.round(cx + Math.cos(a) * (rx - 4) * r), py = Math.round(cy + Math.sin(a) * (ry - 2) * r);
+    if (inside(px, py, 0.18)) continue;
+    x.fillStyle = i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
+    x.fillRect(px, py, 1, i % 4 === 0 ? 2 : 1);
+  }
+  const FL = ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
+  for (let i = 0; i < Math.round(W / 18); i++) {      // a few flowers
+    const a = rand() * Math.PI * 2, r = 0.45 + rand() * 0.5, px = Math.round(cx + Math.cos(a) * (rx - 5) * r), py = Math.round(cy + Math.sin(a) * (ry - 3) * r);
+    x.fillStyle = FL[i % FL.length]; x.fillRect(px, py, 1, 1);
+  }
 }
 const FEET = 82 / 96;                                // where the feet are, down a fighter's canvas
 function placeStage(col) {
@@ -156,14 +167,17 @@ function placeStage(col) {
     half = Math.max(half, Math.abs(mid - cx) + r.width * 0.24);
     return { el, feet: r.top - dy + r.height * FEET - pr.top };
   });
-  half = Math.round(half + Math.max(10, hr.width * 0.04));
-  const ry = Math.max(16, Math.round(Math.min(half * 0.15, hr.width * 0.26)));   // the dais's depth
+  half = Math.round(Math.max(half + Math.max(10, hr.width * 0.04), hr.width * 0.6));   // a little room around you at least
+  const ry = Math.max(18, Math.round(Math.min(half * 0.2, hr.width * 0.24)));   // the ground's depth
   const px = Math.max(2, Math.round(hr.width / 96 * 1.5));                       // one dais pixel, in screen pixels
   const centre = feet - ry * 0.3;                     // you stand a little in front of the middle
   for (const s of slots) { const dy = Math.round(centre - ry * 0.12 - s.feet); s.el.dataset.dy = dy; s.el.style.transform = `translateY(${dy}px)`; }
   const W = Math.round((half * 2) / px), H = Math.round((ry * 2) / px) + 6;
   drawStage(col, W, H);
   Object.assign(c.style, { left: Math.round(cx - half) + 'px', top: Math.round(centre - ry) + 'px', width: W * px + 'px', height: H * px + 'px' });
+  // the Invite friend button: just past the ground's right edge (an empty spot, off the grass)
+  const pa = P.querySelector('.padd');
+  if (pa) { const m0 = parseFloat(pa.style.marginLeft) || 0, base = pa.getBoundingClientRect().left - m0; pa.style.marginLeft = Math.max(0, Math.round(pr.left + cx + half + 8 - base)) + 'px'; }
 }
 // Little pixel pictures for the menu buttons.
 const UI_ICONS = {
@@ -224,7 +238,12 @@ function drawSettings() {
     <p class="hint">Everything here is saved on this device.</p>
     <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
 }
-const showName = () => { $('meName').textContent = (L.settings.name || '').trim() || Acct.name || 'You'; };
+// Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
+const showName = () => {
+  const n = (L.settings.name || '').trim() || Acct.name, el = $('meName');
+  el.textContent = n || 'Pick a name'; el.classList.toggle('pick', !n);
+  if (n) delete el.dataset.panel; else el.dataset.panel = 'locker';
+};
 export const playerName = () => (L.settings.name || '').trim() || Acct.name || 'You';   // signed in: your account name, unless you picked one
 
 // A choice you haven't reached the level for shows a lock and the level it opens at.

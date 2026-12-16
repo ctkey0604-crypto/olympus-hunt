@@ -723,3 +723,18 @@ body.chatting #guide{visibility:hidden}
 #perf .bad{color:#ff7a5c}
 body.noperf #perf{display:none}
 #settingsPanel .lk{grid-template-columns:100px minmax(0,1fr)}
+
+/* ---- the lobby, finished (16 Dec): a meadow with your Hearth in front of you, your name or an invitation to pick one,
+   your level as a button (on a phone it's where your progress is), the tip as a plain line, "made by Inspirapixel" ---- */
+#meName.pick{color:var(--gold);cursor:pointer;pointer-events:auto;text-decoration:underline dashed #ebc15288;text-decoration-thickness:2px;text-underline-offset:4px}
+#meName.pick:hover{text-decoration-color:var(--gold)}
+#meLv{font:inherit;font-size:12px;border:0;background:none;cursor:pointer;pointer-events:auto;padding:2px 8px;border-radius:2px;color:var(--gold)}
+#meLv:hover{background:#ebc15222}
+@media (max-height:500px),(max-width:900px){#meLv{background:#130d0bcc;box-shadow:inset 0 0 0 1px #ebc15266;margin-top:3px}#meLv::after{content:' · progress'; color:var(--bone-dim)}}
+#tab-progress .card{margin-bottom:10px;text-align:left}
+#tab-progress #dailyCard.later{display:block}
+body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-shadow:0 1px 0 #000}
+.madeby{display:flex;align-items:center;gap:10px;margin-top:6px}
+.madeby .ver{margin:0!important}
+.madeby span{font-size:11px;color:var(--bone-mute);letter-spacing:.04em}
+.madeby #brand{height:14px;width:auto;image-rendering:pixelated;opacity:.9;margin-left:-4px}

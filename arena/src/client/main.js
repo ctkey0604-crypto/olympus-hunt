@@ -290,7 +290,12 @@ function soften(V) {
   tx.imageSmoothingEnabled = true; tx.drawImage(c, 0, 0, w, h);
   x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(t, 0, 0, c.width, c.height);
-  x.fillStyle = 'rgba(14,10,8,0.58)'; x.fillRect(0, 0, c.width, c.height);
+  x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, c.width, c.height);
+  // darker towards the edges, so the middle (you, your Hearth) is lit and the menus at the sides read well
+  const g = G.vig && G.vig.w === c.width && G.vig.h === c.height ? G.vig.g : null;
+  const vg = g || x.createRadialGradient(c.width / 2, c.height * 0.55, Math.min(c.width, c.height) * 0.2, c.width / 2, c.height * 0.55, Math.max(c.width, c.height) * 0.72);
+  if (!g) { vg.addColorStop(0, 'rgba(10,7,5,0)'); vg.addColorStop(1, 'rgba(10,7,5,0.78)'); G.vig = { w: c.width, h: c.height, g: vg }; }
+  x.fillStyle = vg; x.fillRect(0, 0, c.width, c.height);
   x.restore();
 }
 function titleDirector() {

@@ -77,7 +77,7 @@
 <div id="menu">
   <div class="lobby">
     <header class="lobby-top">
-      <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthenfell</h1><p class="sub">colors v colors</p><canvas id="brand" aria-label="Inspirapixel"></canvas></div></div></div>
+      <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthenfell</h1><p class="sub">colors v colors</p></div></div></div>
       <nav class="lobby-nav">
         <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
         <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
@@ -105,13 +105,13 @@
       <p class="squad" id="squadName">Your six</p>
       <div class="party" id="party">
         <canvas id="stage" width="200" height="40" aria-hidden="true"></canvas>
-        <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b><small id="meLv">Level 1</small></div>
+        <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b><button type="button" id="meLv" data-panel="progress">Level 1</button></div>
       </div>
     </section>
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <p class="ver" id="ver">Early access · v{{VERSION}}</p>
+        <div class="madeby"><p class="ver" id="ver">Early access · v{{VERSION}}</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -126,6 +126,7 @@
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
       <div class="tab" id="tab-settings" hidden><div id="settingsPanel"></div></div>
+      <div class="tab" id="tab-progress" hidden></div>
     </aside>
   </div>
 </div>

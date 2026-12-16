@@ -100,7 +100,7 @@ export function drawBrand() {
 export function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings' };
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress' };
   const open = name => {
     const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
     panel.hidden = same; panel.dataset.open = same ? '' : name;
@@ -108,6 +108,10 @@ export function buildMenu(onPlay) {
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
     $('menu').classList.toggle('panel-open', !same);
+    // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
+    // panel while it's open (on a phone the left side has no room, so this is where they're seen)
+    const inPanel = !same && name === 'progress', side = document.querySelector('.lobby-side'), tab = $('tab-progress');
+    for (const id of ['levelCard', 'dailyCard']) (inPanel ? tab : side).appendChild($(id));
   };
   $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
   $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
