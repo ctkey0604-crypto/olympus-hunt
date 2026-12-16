@@ -734,6 +734,9 @@ body.touch #chatQuick button{padding:6px 9px}
 body.chatting #moveZone{pointer-events:none}
 body.chatting #guide{visibility:hidden}
 
+/* a short message in the lobby (invite sent, they're not online...): the match's toasts are hidden there */
+#lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
+
 </style>
 </head>
 <body>
@@ -910,6 +913,7 @@ body.chatting #guide{visibility:hidden}
   </div>
 </div>
 
+<div id="lobbyMsg" role="status" hidden></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
@@ -7261,6 +7265,7 @@ function joinRoom(code, hello) {
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0;
   ws.onopen = () => send({ t: 'hello', ...hello });
+  const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);   // quiet connections can be dropped: say we're still here
   ws.onmessage = e => later(() => {
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
@@ -7303,6 +7308,7 @@ function connectHub() {
   const u = here('hub'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?token=' + encodeURIComponent(Acct.token);
   const ws = new WebSocket(u.href); Acct.hub = ws;
   ws.onopen = () => hubRoom(Net.code);
+  const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);
   ws.onmessage = e => later(() => {
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'friends') refreshFriends();
@@ -7317,7 +7323,10 @@ async function refreshFriends() { if (!Acct.name) return; Acct.data = await api(
 async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
 async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
 async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }
-const inviteFriend = (name, code) => hubSend({ t: 'invite', to: name, code });
+// Returns false when the friends connection is down (it's reconnecting: try again in a moment).
+function inviteFriend(name, code) { const ws = Acct.hub; if (!ws || ws.readyState !== 1) { connectHub(); return false; } hubSend({ t: 'invite', to: name, code }); return true; }
+// Back to the game after the screen slept or another tab: reconnect to the friends list straight away.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Acct.name && !Acct.hub) connectHub(); });
 
 return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, leaveRoom, send, inRoom, iLead, Acct, signedIn, startAccount, hubRoom, refreshFriends, addFriend, answerFriend, removeFriend, inviteFriend };
 })();
@@ -7618,7 +7627,8 @@ async function netAction(act, name) {
     else if (act === 'remove') { await removeFriend(name); drawFriends(); }
     else if (act === 'invite') {                      // into your room (made now if you're not in one)
       if (!Net.room) { msg('Sending the invite…'); joinRoom(await newRoomCode(), hello()); for (let i = 0; i < 40 && !Net.room; i++) await new Promise(r => setTimeout(r, 100)); }
-      if (Net.room) inviteFriend(name, Net.code);
+      if (!Net.room) { msg('Couldn’t start a room. Try again in a moment.'); return; }
+      msg(inviteFriend(name, Net.code) ? `Inviting ${name}…` : 'Reconnecting to your friends list. Try again in a few seconds.');
     }
   } catch (e) { msg('Couldn’t reach the server. Try again in a moment.'); }
 }
@@ -8498,7 +8508,14 @@ function boot() {
     for (const e of m.events) onEvent(e);
     G.snapT = G.time;
   };
-  Net.on.note = text => toast(text, 'bad');
+  // A short message: in a match, a toast; in the lobby (where the match's toasts are hidden), a line at the bottom.
+  const tell = (text, kind) => {
+    if (G.state === 'play') { toast(text, kind); return; }
+    const el = $('lobbyMsg'); el.textContent = text; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(tell.t); tell.t = setTimeout(() => { el.hidden = true; }, 4000);
+    const fm = $('netMsg'); if (fm) fm.textContent = text;
+  };
+  Net.on.note = text => tell(text, 'bad');
   // Notices from friends: an invite to play, or a friend request. A banner at the top of the lobby with its buttons;
   // during a match only a short message, and the banner waits until you're back in the lobby. One at a time.
   G.notes = [];
@@ -8531,7 +8548,7 @@ function boot() {
     if (b) { b.dataset.count = inc.length || ''; b.classList.toggle('has-count', inc.length > 0); }
   };
   Acct.on.friends = friendsChanged;
-  Acct.on.note = text => toast(text);
+  Acct.on.note = text => tell(text);
   $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
   $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
   Net.on.closed = had => { showRoom(); hubRoom(''); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
