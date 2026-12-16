@@ -53,6 +53,7 @@ async function updateTitleSub() {
   $('inviteNote').hidden = !G.invite;
   if (G.invite) $('inviteNote').textContent = Store.api && !Store.user ? `You’ve been invited to a hunt! Press Play to sign in and join room ${G.invite}.` : `You’ve been invited to a hunt! Press Play to join room ${G.invite}.`;
   cardsTitle();                                                    // Trading Cards: the button, its dot and the banner (94_cards.js)
+  hearthBanner();                                                  // Hearthenfell's early-access banner (94_hearth.js)
 }
 // An invite link: olympushunt.com/?join=ABCDE. It stays in the address until you're in the room, so a reload doesn't lose it.
 function inviteFrom(search) { const c = String(new URLSearchParams(search).get('join') || '').trim().toUpperCase(); return /^[A-Z]{5}$/.test(c) ? c : null; }

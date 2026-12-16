@@ -432,6 +432,22 @@ textarea:focus{outline:2px solid var(--gold)}
 #cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
 #cardsLayer[hidden]{display:none}
 #cardsLayer iframe{display:block;width:100%;height:100%;border:0}
+/* Hearthenfell (94_hearth.js): a small banner under the big one for the new game at /hearthenfell/ (its own Worker, so
+   nothing of it runs here). Only on this site; the × hides it for good in this browser */
+.hf-ad{position:relative;display:flex;align-items:stretch;width:100%;max-width:500px;box-sizing:border-box;background:#1d1513;box-shadow:0 0 0 2px #000,0 0 0 3px #5a4632,0 0 0 5px #000}
+.hf-ad[hidden]{display:none}
+.hf-ad::before{content:"";position:absolute;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,#d9493b 0 33.34%,#ebc152 33.34% 66.67%,#4f8fd9 66.67%);pointer-events:none}
+.hf-link{flex:1;display:flex;align-items:center;gap:10px;min-width:0;padding:10px 6px 7px 12px;color:var(--bone);text-decoration:none;text-align:left}
+.hf-link:hover,.hf-close:hover{background:#2a1e1a}
+.hf-link:focus-visible,.hf-close:focus-visible{background:#2a1e1a;outline:0;box-shadow:inset 0 0 0 2px var(--gold)}
+.hf-icon{flex:none;width:30px;height:28px}
+.hf-text{display:flex;flex-direction:column;gap:4px;min-width:0}
+.hf-name{display:flex;align-items:center;gap:8px;font-family:var(--font-display);font-size:1.3rem;line-height:1;letter-spacing:.04em;color:var(--bone)}
+.hf-tag{font-family:var(--font-ui);font-style:normal;font-size:.62rem;line-height:1.1;letter-spacing:.08em;text-transform:uppercase;color:#140d0b;background:var(--gold);padding:2px 5px 1px}
+.hf-text small{font-family:var(--font-ui);font-size:.74rem;line-height:1.15;letter-spacing:.02em;color:var(--bone-dim)}
+.hf-close{flex:none;width:40px;margin:0;padding:0;border:0;background:transparent;color:var(--bone-mute);font-family:var(--font-ui);font-size:1.3rem;line-height:1;cursor:pointer}
+.hf-close:hover,.hf-close:focus-visible{color:var(--bone)}
+@media (hover:hover) and (prefers-reduced-motion:no-preference){.hf-link:hover .hf-icon{animation:adCoin .4s steps(2) infinite alternate}}
 /* Trading Cards are always upright on a phone: held sideways, the page is drawn turned a quarter, so it reads right side up
    with the phone held upright, whatever the phone's rotation settings (12 Dec 2026, Connor). Inside, the page sees an upright screen. */
 @media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
@@ -586,6 +602,8 @@ textarea:focus{outline:2px solid var(--gold)}
   #titleArt{width:min(380px,80%)}
   .title-wrap{gap:8px}
   .vote-banner{font-size:1.4rem;padding:9px 12px;max-width:420px}
+  .hf-ad{max-width:420px}.hf-link{gap:8px;padding:8px 4px 5px 10px}.hf-icon{width:23px;height:21px}
+  .hf-name{font-size:1.05rem}.hf-text{gap:3px}.hf-text small{font-size:.68rem}.hf-close{width:34px;font-size:1.1rem}
   .btn.big{padding:11px 30px}
 }
 /* first-steps tutorial: the goal line, prompts that wait for you, and a glow on the button to press */
@@ -864,6 +882,7 @@ input[type=range]{accent-color:var(--clay)}
     <p class="title-sub muted" id="titleSub"></p>
     <a class="vote-banner ad-cards" id="adCards" href="/cards" hidden><svg class="ad-pack" viewBox="0 0 12 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#140d0b" d="M0 0h12v18H0z"/><path fill="#cf6a2f" d="M1 1h10v16H1z"/><path fill="#e8874a" d="M1 1h10v2H1zM1 15h10v2H1z"/><path fill="#86391a" d="M2 4h2v1H2zM5 4h2v1H5zM8 4h2v1H8z"/><path fill="#ebc152" d="M4 6h4v1H4zM3 7h6v5H3zM4 12h4v1H4z"/><path fill="#1a1210" d="M4 7h4v5H4z"/><path fill="#fff6d8" d="M6 8h1v1H6zM5 9h2v1H5zM5 10h1v1H5z"/></svg><div class="ad-text"><span>Trading Cards</span><small>Collect all 60 cards of Olympus</small></div></a>
     <a class="vote-banner ad-brick" id="adBrick" href="https://brickncoin.com" target="_blank" rel="noopener"><svg class="ad-coin" viewBox="0 0 18 18" shape-rendering="crispEdges" aria-hidden="true"><path fill="#140d0b" d="M7 1h4v1h-4zM5 2h2v1h-2zM11 2h2v1h-2zM4 3h1v1h-1zM13 3h1v1h-1zM3 4h1v1h-1zM14 4h1v1h-1zM2 5h1v1h-1zM15 5h1v1h-1zM2 6h1v1h-1zM15 6h1v1h-1zM1 7h1v1h-1zM16 7h1v1h-1zM1 8h1v1h-1zM16 8h1v1h-1zM1 9h1v1h-1zM16 9h1v1h-1zM1 10h1v1h-1zM16 10h1v1h-1zM2 11h1v1h-1zM15 11h1v1h-1zM2 12h1v1h-1zM15 12h1v1h-1zM3 13h1v1h-1zM14 13h1v1h-1zM4 14h1v1h-1zM13 14h1v1h-1zM5 15h2v1h-2zM11 15h2v1h-2zM7 16h4v1h-4z"/><path fill="#ffd463" d="M7 2h4v1h-4zM5 3h8v1h-8zM4 4h2v1h-2zM12 4h1v1h-1zM3 5h2v1h-2zM8 5h1v1h-1zM3 6h1v1h-1zM8 6h1v1h-1zM2 7h2v1h-2zM8 7h1v1h-1zM2 8h2v1h-2zM8 8h1v1h-1zM2 9h2v1h-2zM8 9h1v1h-1zM2 10h2v1h-2zM8 10h1v1h-1zM3 11h1v1h-1zM8 11h1v1h-1zM3 12h2v1h-2zM8 12h1v1h-1z"/><path fill="#ebc152" d="M6 4h6v1h-6zM5 5h3v1h-3zM10 5h3v1h-3zM4 6h4v1h-4zM10 6h4v1h-4zM4 7h4v1h-4zM10 7h4v1h-4zM4 8h4v1h-4zM10 8h4v1h-4zM4 9h4v1h-4zM10 9h4v1h-4zM4 10h4v1h-4zM10 10h4v1h-4zM4 11h4v1h-4zM10 11h4v1h-4zM5 12h3v1h-3zM10 12h3v1h-3zM6 13h6v1h-6z"/><path fill="#b8913a" d="M13 4h1v1h-1zM9 5h1v1h-1zM13 5h2v1h-2zM9 6h1v1h-1zM14 6h1v1h-1zM9 7h1v1h-1zM14 7h2v1h-2zM9 8h1v1h-1zM14 8h2v1h-2zM9 9h1v1h-1zM14 9h2v1h-2zM9 10h1v1h-1zM14 10h2v1h-2zM9 11h1v1h-1zM14 11h1v1h-1zM9 12h1v1h-1zM13 12h2v1h-2zM4 13h2v1h-2zM12 13h2v1h-2zM5 14h8v1h-8zM7 15h4v1h-4z"/></svg><div class="ad-text"><span>New game: Brick &amp; Coin</span><small>A pixel business tycoon · free at brickncoin.com</small></div></a>
+    <div class="hf-ad" id="adHearth" hidden><a class="hf-link" href="/hearthenfell/"><svg class="hf-icon" viewBox="0 0 15 14" shape-rendering="crispEdges" aria-hidden="true"><path fill="#d9493b" d="M3 4h1v1H3zM2 5h3v4H2z"/><path fill="#ebc152" d="M7 1h1v1H7zM6 2h3v7H6z"/><path fill="#4f8fd9" d="M11 3h1v1h-1zM10 4h3v5h-3z"/><path fill="#ff9a5c" d="M3 6h1v3H3z"/><path fill="#fff6d8" d="M7 4h1v5H7z"/><path fill="#bfe3ff" d="M11 5h1v4h-1z"/><path fill="#a3a8ae" d="M1 9h13v1H1z"/><path fill="#7b8087" d="M1 10h13v1H1zM2 11h11v1H2z"/><path fill="#565a60" d="M5 12h5v2H5z"/><path fill="#140d0b" d="M0 9h1v2H0zM14 9h1v2h-1zM1 11h1v1H1zM13 11h1v1h-1zM2 12h3v1H2zM10 12h3v1h-3zM4 13h1v1H4zM10 13h1v1h-1z"/></svg><span class="hf-text"><span class="hf-name">Hearthenfell<em class="hf-tag">Early access</em></span><small>A new team game from Inspirapixel · free to play</small></span></a><button class="hf-close" id="adHearthClose" type="button" aria-label="Hide the Hearthenfell banner">×</button></div>
     <div class="app-row" id="appRow" hidden><button class="btn ghost small" id="btnInstall" type="button">Install the app</button></div>
     <p class="app-hint" id="iosHint" hidden>Play it like an app, full screen: tap <b>Share</b>, then <b>Add to Home Screen</b>.</p>
     <p class="lede">Clear hordes of monsters, carry home the parts they drop, and forge armor and weapons from the gods of Olympus, from swift Hermes to Zeus himself.</p>
@@ -13189,6 +13208,22 @@ $('forumBody').addEventListener('submit', ev => {
     fmCall(async () => { fmThread = await Store.call('POST', 'forum/reply', { id: fmThread.thread.id, text: fmDraft.reply }); fmDraft.reply = ''; });
   }
 });
+/* ============================== HEARTHENFELL BANNER ============================== */
+// A small "Hearthenfell, early access" banner on the title screen, under the Trading Cards one. Hearthenfell is a separate
+// game with its own Worker at olympushunt.com/hearthenfell/ (the arena/ folder), so this banner is all of it in this game.
+// Only on this site (Store.api), where that address exists: itch.io, CrazyGames and the artifact copy never show it.
+// The × hides it for good in this browser.
+const HF_KEY = 'olympus-hunt/hearthenfell-banner';
+async function hearthBanner() {
+  await Store.ready;
+  let closed = false;
+  try { closed = localStorage.getItem(HF_KEY) === 'closed'; } catch (e) {}
+  $('adHearth').hidden = !Store.api || closed;
+}
+$('adHearthClose').onclick = () => {
+  try { localStorage.setItem(HF_KEY, 'closed'); } catch (e) {}
+  $('adHearth').hidden = true;
+};
 /* ============================== ITCH.IO ============================== */
 // The itch.io copy has no accounts of its own: every game on itch.io shares one storage area, so a login kept there could be
 // read by any other game. Play online opens olympushunt.com in the same frame instead, where logins are safe, and brings the
@@ -13859,6 +13894,7 @@ async function updateTitleSub() {
   $('inviteNote').hidden = !G.invite;
   if (G.invite) $('inviteNote').textContent = Store.api && !Store.user ? `You’ve been invited to a hunt! Press Play to sign in and join room ${G.invite}.` : `You’ve been invited to a hunt! Press Play to join room ${G.invite}.`;
   cardsTitle();                                                    // Trading Cards: the button, its dot and the banner (94_cards.js)
+  hearthBanner();                                                  // Hearthenfell's early-access banner (94_hearth.js)
 }
 // An invite link: olympushunt.com/?join=ABCDE. It stays in the address until you're in the room, so a reload doesn't lose it.
 function inviteFrom(search) { const c = String(new URLSearchParams(search).get('join') || '').trim().toUpperCase(); return /^[A-Z]{5}$/.test(c) ? c : null; }
