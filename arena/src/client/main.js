@@ -220,6 +220,7 @@ function frame(ts) {
     G.bgSkip = behind ? ((G.bgSkip || 0) + 1) % 4 : 0;
     if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
     if (behind && !G.bgSkip) soften(V);
+    else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
       // frames a second (counted over half a second) and, online, the ping
@@ -279,24 +280,27 @@ function watchWhileDown() {
   }
 }
 // Behind the title: follow whoever's interesting, start a new match when this one ends.
-// The match behind the lobby, softened: shrunk to a small picture and stretched back up smoothly (that blurs it), then
-// darkened. Done in the picture itself, only when it's redrawn: a CSS blur on the whole canvas cost a cheap machine
-// about half its frames, every frame.
+// The match behind the lobby, softened: shrunk to a small picture, then stretched smoothly over a separate canvas the
+// size of the screen (that blurs it; done on the game's own low-resolution canvas the blur came out in blocks), then
+// darkened towards the edges. Only when the match behind is redrawn (15 times a second): a CSS blur on the canvas cost
+// a cheap machine about half its frames, every frame.
 function soften(V) {
-  const c = V.canvas, x = V.ctx, w = Math.max(1, Math.round(c.width / 8)), h = Math.max(1, Math.round(c.height / 8));
+  const c = V.canvas, w = Math.max(1, Math.round(c.width / 6)), h = Math.max(1, Math.round(c.height / 6));
   const t = G.softC || (G.softC = document.createElement('canvas'));
   if (t.width !== w || t.height !== h) { t.width = w; t.height = h; }
-  const tx = t.getContext('2d');
-  tx.imageSmoothingEnabled = true; tx.drawImage(c, 0, 0, w, h);
-  x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
-  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(t, 0, 0, c.width, c.height);
-  x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, c.width, c.height);
-  // darker towards the edges, so the middle (you, your Hearth) is lit and the menus at the sides read well
-  const g = G.vig && G.vig.w === c.width && G.vig.h === c.height ? G.vig.g : null;
-  const vg = g || x.createRadialGradient(c.width / 2, c.height * 0.55, Math.min(c.width, c.height) * 0.2, c.width / 2, c.height * 0.55, Math.max(c.width, c.height) * 0.72);
-  if (!g) { vg.addColorStop(0, 'rgba(10,7,5,0)'); vg.addColorStop(1, 'rgba(10,7,5,0.78)'); G.vig = { w: c.width, h: c.height, g: vg }; }
-  x.fillStyle = vg; x.fillRect(0, 0, c.width, c.height);
-  x.restore();
+  const tx = t.getContext('2d'); tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = 'high'; tx.drawImage(c, 0, 0, w, h);
+  const bg = $('lobbyBg'), W = Math.round(innerWidth), H = Math.round(innerHeight);
+  if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; G.vig = null; }
+  const x = bg.getContext('2d');
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
+  x.drawImage(t, -W * 0.02, -H * 0.02, W * 1.04, H * 1.04);   // (a touch larger, so the soft edges stay off screen)
+  x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, W, H);
+  if (!G.vig) {                                        // darker towards the edges, so you and the menus at the sides read well
+    const g = x.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.2, W / 2, H * 0.55, Math.max(W, H) * 0.72);
+    g.addColorStop(0, 'rgba(10,7,5,0)'); g.addColorStop(1, 'rgba(10,7,5,0.78)'); G.vig = g;
+  }
+  x.fillStyle = G.vig; x.fillRect(0, 0, W, H);
+  bg.hidden = false;
 }
 function titleDirector() {
   const m = G.m;

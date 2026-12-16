@@ -767,3 +767,4 @@ body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-s
 #frSug button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:inherit;font-size:13px;color:var(--bone);background:none;border:0;padding:6px 8px;border-radius:2px;cursor:pointer}
 #frSug button:hover,#frSug button:focus{background:#2a1e19;color:var(--gold);outline:0}
 #frSug small{font-size:10px;color:var(--bone-mute);letter-spacing:.06em;text-transform:uppercase}
+#lobbyBg{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}   /* the match behind the lobby, softened (soften in main.js) */
