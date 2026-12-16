@@ -344,7 +344,7 @@ body.building #armoryPick{display:none}
 @media (max-height:500px){.lobby-nav button{padding:6px 8px;font-size:12px}.lobby-top h1{font-size:34px}.pslot.me canvas{width:124px}.pslot.me b{font-size:15px}.lobby-top{flex-wrap:nowrap}}
 /* ---- the lobby, more finished: a quiet backdrop, a stage, silhouettes, a bigger logo, icons ---- */
 #game{transition:filter .4s,transform .4s}
-#game.lobbybg{filter:blur(2.5px) brightness(.6) saturate(.85);transform:scale(1.03)}
+#game.lobbybg{filter:none}
 .lobby-brand{gap:6px}
 .lobby-brand #brand{opacity:.7;margin-left:4px}
 .logo h1{font-size:clamp(44px,calc(var(--u)*10),84px);text-shadow:0 4px 0 #000,0 0 18px #0008}
@@ -646,7 +646,7 @@ body:not(.dev) .devonly{display:none!important}
 
 /* ---- LOBBY OPTION B (shown to Connor to pick; on with body.lookB): a calmer backdrop with firelight behind your
    party, a bigger fighter, one menu bar, progress in one card, the tip in a quiet strip ---- */
-body.lookB #game.lobbybg{filter:blur(4px) brightness(.4) saturate(.7);transform:scale(1.05)}
+body.lookB #game.lobbybg{filter:none;transform:none}   /* softened in the picture itself (soften in main.js): cheaper */
 body.lookB .lobby-stage::before{content:'';position:absolute;left:50%;top:54%;width:min(80vh,640px);aspect-ratio:1.5;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#e8874a3a,#e8874a12 55%,transparent);pointer-events:none;z-index:-1}
 body.lookB .pslot.me canvas{width:clamp(190px,calc(var(--u)*40),320px)}
 body.lookB .pslot.me b{font-size:clamp(22px,calc(var(--u)*4),32px)}

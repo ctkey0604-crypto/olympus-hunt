@@ -214,7 +214,12 @@ function frame(ts) {
     const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
-    drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
+    // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
+    // of the work, which a cheap Chromebook feels).
+    const behind = !playing || !$('results').hidden;
+    G.bgSkip = behind ? ((G.bgSkip || 0) + 1) % 4 : 0;
+    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
+    if (behind && !G.bgSkip) soften(V);
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
@@ -267,6 +272,20 @@ function watchWhileDown() {
   }
 }
 // Behind the title: follow whoever's interesting, start a new match when this one ends.
+// The match behind the lobby, softened: shrunk to a small picture and stretched back up smoothly (that blurs it), then
+// darkened. Done in the picture itself, only when it's redrawn: a CSS blur on the whole canvas cost a cheap machine
+// about half its frames, every frame.
+function soften(V) {
+  const c = V.canvas, x = V.ctx, w = Math.max(1, Math.round(c.width / 8)), h = Math.max(1, Math.round(c.height / 8));
+  const t = G.softC || (G.softC = document.createElement('canvas'));
+  if (t.width !== w || t.height !== h) { t.width = w; t.height = h; }
+  const tx = t.getContext('2d');
+  tx.imageSmoothingEnabled = true; tx.drawImage(c, 0, 0, w, h);
+  x.save(); x.setTransform(1, 0, 0, 1, 0, 0);
+  x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(t, 0, 0, c.width, c.height);
+  x.fillStyle = 'rgba(14,10,8,0.58)'; x.fillRect(0, 0, c.width, c.height);
+  x.restore();
+}
 function titleDirector() {
   const m = G.m;
   if (m.phase === 'over') { if (!G.titleOverAt) G.titleOverAt = G.time + 4; else if (G.time > G.titleOverAt) { const keep = !$('menu').hidden; startTitle(); $('menu').hidden = !keep; } return; }

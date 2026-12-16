@@ -31,7 +31,7 @@ for (const [name, opts] of Object.entries(SIZES)) {
   const shot = n => page.screenshot({ path: `${OUT}/${name}-${n}.png` });
   const tap = async sel => { if (touch) await page.tap(sel); else await page.click(sel); };
   await shot('01-lobby');
-  for (const p of ['locker', 'friends', 'playtest', 'howto', 'settings']) {
+  for (const p of ['locker', 'friends', 'howto', 'settings']) {
     await tap(`[data-panel="${p}"]`); await sleep(400); await shot(`02-panel-${p}`);
   }
   await tap('#panelClose'); await sleep(300);
