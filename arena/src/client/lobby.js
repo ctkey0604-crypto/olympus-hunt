@@ -283,7 +283,8 @@ async function netAction(act, name) {
     else if (act === 'remove') { await removeFriend(name); drawFriends(); }
     else if (act === 'invite') {                      // into your room (made now if you're not in one)
       if (!Net.room) { msg('Sending the invite…'); joinRoom(await newRoomCode(), hello()); for (let i = 0; i < 40 && !Net.room; i++) await new Promise(r => setTimeout(r, 100)); }
-      if (Net.room) inviteFriend(name, Net.code);
+      if (!Net.room) { msg('Couldn’t start a room. Try again in a moment.'); return; }
+      msg(inviteFriend(name, Net.code) ? `Inviting ${name}…` : 'Reconnecting to your friends list. Try again in a few seconds.');
     }
   } catch (e) { msg('Couldn’t reach the server. Try again in a moment.'); }
 }

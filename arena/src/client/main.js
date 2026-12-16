@@ -662,7 +662,14 @@ function boot() {
     for (const e of m.events) onEvent(e);
     G.snapT = G.time;
   };
-  Net.on.note = text => toast(text, 'bad');
+  // A short message: in a match, a toast; in the lobby (where the match's toasts are hidden), a line at the bottom.
+  const tell = (text, kind) => {
+    if (G.state === 'play') { toast(text, kind); return; }
+    const el = $('lobbyMsg'); el.textContent = text; el.hidden = false; el.style.animation = 'none'; void el.offsetWidth; el.style.animation = '';
+    clearTimeout(tell.t); tell.t = setTimeout(() => { el.hidden = true; }, 4000);
+    const fm = $('netMsg'); if (fm) fm.textContent = text;
+  };
+  Net.on.note = text => tell(text, 'bad');
   // Notices from friends: an invite to play, or a friend request. A banner at the top of the lobby with its buttons;
   // during a match only a short message, and the banner waits until you're back in the lobby. One at a time.
   G.notes = [];
@@ -695,7 +702,7 @@ function boot() {
     if (b) { b.dataset.count = inc.length || ''; b.classList.toggle('has-count', inc.length > 0); }
   };
   Acct.on.friends = friendsChanged;
-  Acct.on.note = text => toast(text);
+  Acct.on.note = text => tell(text);
   $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
   $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
   Net.on.closed = had => { showRoom(); hubRoom(''); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };

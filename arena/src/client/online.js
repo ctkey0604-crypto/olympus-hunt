@@ -41,6 +41,7 @@ export function joinRoom(code, hello) {
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0;
   ws.onopen = () => send({ t: 'hello', ...hello });
+  const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);   // quiet connections can be dropped: say we're still here
   ws.onmessage = e => later(() => {
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
@@ -83,6 +84,7 @@ function connectHub() {
   const u = here('hub'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?token=' + encodeURIComponent(Acct.token);
   const ws = new WebSocket(u.href); Acct.hub = ws;
   ws.onopen = () => hubRoom(Net.code);
+  const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);
   ws.onmessage = e => later(() => {
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'friends') refreshFriends();
@@ -97,4 +99,7 @@ export async function refreshFriends() { if (!Acct.name) return; Acct.data = awa
 export async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
 export async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
 export async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }
-export const inviteFriend = (name, code) => hubSend({ t: 'invite', to: name, code });
+// Returns false when the friends connection is down (it's reconnecting: try again in a moment).
+export function inviteFriend(name, code) { const ws = Acct.hub; if (!ws || ws.readyState !== 1) { connectHub(); return false; } hubSend({ t: 'invite', to: name, code }); return true; }
+// Back to the game after the screen slept or another tab: reconnect to the friends list straight away.
+if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Acct.name && !Acct.hub) connectHub(); });

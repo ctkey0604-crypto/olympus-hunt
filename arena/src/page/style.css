@@ -712,3 +712,6 @@ body.touch #chatAll{max-height:70px}
 body.touch #chatQuick button{padding:6px 9px}
 body.chatting #moveZone{pointer-events:none}
 body.chatting #guide{visibility:hidden}
+
+/* a short message in the lobby (invite sent, they're not online...): the match's toasts are hidden there */
+#lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
