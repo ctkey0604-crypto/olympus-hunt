@@ -3286,7 +3286,11 @@ function brain(m, f) {
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
   const pick = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1 });
+  // Habits, so no two bots play quite alike (and none plays like a machine): some steer like keyboard players (eight
+  // directions, a little zigzag on a long walk), some stop now and then to look around, some celebrate a takedown.
+  const habits = { keys: rnd(m) < 0.6, look: rnd(m), pause: rnd(m), cheer: rnd(m) };
   return {
+    habits, idleT: 0, idleA: 0, lookT: 0, cheerT: 0, kills0: 0,
     sk, role, pick, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
@@ -3309,11 +3313,38 @@ function think(m, f) {
     I.spawn = b.spawnPick;
     return I;
   }
-  if (m.phase !== 'live') { b.aimA = f.aim; I.aim = b.aimA; return I; }
+  if (m.phase !== 'live') {                          // waiting for the start: nobody can move yet, so people look around
+    b.lookT -= dt;
+    if (b.lookT <= 0) { b.idleA = b.aimA + (rnd(m) - 0.5) * (b.habits.look > 0.7 ? 6 : 2.5); b.lookT = 0.4 + rnd(m) * (b.habits.look > 0.7 ? 0.8 : 2.2); }
+    b.aimA += clamp(angDiff(b.aimA, b.idleA), -b.sk.turn * dt, b.sk.turn * dt);
+    I.aim = b.aimA; return I;
+  }
   b.thinkT -= dt;
-  if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); }
+  if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); habit(m, f, b); }
+  const calm = b.near > 170 && m.time - f.hurtT > 2 && b.mode !== 'fight' && b.mode !== 'retreat' && b.mode !== 'raid';
+  if (b.cheerT > 0 || b.idleT > 0) {
+    if (!calm) { b.cheerT = b.idleT = 0; }
+    else if (b.cheerT > 0) {                          // a takedown: a swing or two at the air
+      b.cheerT -= dt;
+      I.atk = Math.floor(b.cheerT * 3.5) % 2 === 0; I.aim = b.aimA; return I;
+    } else {                                          // a moment to look around (at the map, at what's left to build...)
+      b.idleT -= dt;
+      b.aimA += clamp(angDiff(b.aimA, b.idleA), -b.sk.turn * 0.6 * dt, b.sk.turn * 0.6 * dt);
+      I.aim = b.aimA; return I;
+    }
+  }
   act(m, f, b, I, dt);
   return I;
+}
+
+// Now and then, between decisions: a pause to look around, or (after taking someone down) a little celebration.
+function habit(m, f, b) {
+  if (f.kills > b.kills0) {
+    b.kills0 = f.kills;
+    if (rnd(m) < b.habits.cheer * 0.45) { b.cheerT = 0.6 + rnd(m) * 0.6; return; }
+  }
+  if (b.mode === 'fight' || b.mode === 'retreat' || b.mode === 'heal' || b.mode === 'raid' || b.near < 220 || f.act) return;
+  if (rnd(m) < b.habits.pause * 0.018) { b.idleT = 0.35 + rnd(m) * 1.1; b.idleA = b.aimA + (rnd(m) - 0.5) * 3; }
 }
 
 // ---------------- deciding ----------------
@@ -4000,7 +4031,12 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
       if (b.pi < b.path.length) { tx = b.path[b.pi].x; ty = b.path[b.pi].y; }
     }
   } else { b.path = null; b.noPath = false; }
-  const a = angTo(f.x, f.y, tx, ty);
+  let a = angTo(f.x, f.y, tx, ty);
+  if (b.habits && b.habits.keys && d > 28 && Math.hypot(tx - f.x, ty - f.y) > (b.path ? 40 : 28)) {   // keyboard steering: eight directions, switching only once it's well off
+    const step = Math.PI / 4;
+    if (b.keyA === undefined || Math.abs(angDiff(b.keyA, a)) > 0.5) b.keyA = Math.round(a / step) * step;
+    a = b.keyA;
+  } else b.keyA = undefined;
   I.mx = Math.cos(a); I.my = Math.sin(a);
   return false;
 }
