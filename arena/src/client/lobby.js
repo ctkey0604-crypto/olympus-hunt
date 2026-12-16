@@ -21,6 +21,7 @@ export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
+  document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
   $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') netAction('add'); });
@@ -99,6 +100,12 @@ function drawParty() {
     drawFriend(el.querySelector('canvas'), p.look);
     (i % 2 ? sideL : sideR).appendChild(el);
   });
+  // room for more: a small "+ Invite friend" beside your party (opens Friends)
+  if (others.length < teamSize() - 1) {
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'padd'; add.dataset.panel = 'friends';
+    add.innerHTML = '<i aria-hidden="true"></i><span>Invite friend</span>';
+    sideR.appendChild(add);
+  }
   P.classList.toggle('many', others.length > 3);
   L.placeKey = '';
   $('squadName').textContent = others.length ? 'Your party' : '';
