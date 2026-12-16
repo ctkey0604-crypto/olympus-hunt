@@ -134,7 +134,8 @@ export const players = cfg => cfg.match.teams * cfg.match.teamSize;
 // go easier on you, a step at a time as you level up; the bots on your own team play at full strength to help you.
 // Up to each level, the other teams' bots play at that skill; past the last line, at the normal skill. In a room with
 // friends, the leader's level decides (it's the leader who starts the match).
-export const NEWCOMER = [[1, 'gentle'], [3, 'easy'], [5, 'steady']];
+// (Connor, 16 Dec, after trying the long ramp: "now the bots are too easy": so only your first level is softer.)
+export const NEWCOMER = [[1, 'steady']];
 export const foesFor = level => (NEWCOMER.find(([lv]) => level <= lv) || [0, null])[1];
 
 // Builds the config for one match from the Playtest choices.

@@ -265,7 +265,8 @@ phone and approves), then `node build.mjs && npx wrangler deploy` in arena/, the
 ## Gentler bots for new players (Connor, 16 Dec: "the bots are too hard for new players")
 
 - Every player used to meet normal bots (Bot skill was only in Playtest). Now the bots on the **other teams** go easier
-  while you're new, by your level (`NEWCOMER` / `foesFor` in config.js): level 1 **gentle** (new), levels 2-3 **easy**,
+  while you're new, by your level (`NEWCOMER` / `foesFor` in config.js). **Changed 16 Dec** (Connor: "now the bots are
+  too easy"): only level 1 meets **steady** bots; from level 2 they're normal. Before that it was: level 1 **gentle** (new), levels 2-3 **easy**,
   levels 4-5 **steady** (new, between easy and normal), from level 6 normal. Bots on **your** team stay normal so they
   still help. `cfg.bots.foes` is that skill; a bot on a team with no real player on it uses it (`brain` in bots.js).
   Bot-only matches (title screen, sim tests) are unchanged.

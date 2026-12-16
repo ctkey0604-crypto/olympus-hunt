@@ -16,10 +16,8 @@ const expect = (ok, msg) => { if (!ok) fail(msg); };
 
 // ---- the rules ----
 console.log('Rules');
-expect(foesFor(1) === 'gentle', `level 1 should meet gentle bots, got ${foesFor(1)}`);
-expect(foesFor(2) === 'easy' && foesFor(3) === 'easy', 'levels 2 and 3 should meet easy bots');
-expect(foesFor(4) === 'steady' && foesFor(5) === 'steady', 'levels 4 and 5 should meet steady bots');
-expect(foesFor(6) === null && foesFor(40) === null, 'from level 6 the bots should be the usual ones');
+expect(foesFor(1) === 'steady', `level 1 should meet steady bots (a touch softer), got ${foesFor(1)}`);
+expect(foesFor(2) === null && foesFor(40) === null, 'from level 2 the bots should be the usual ones');
 expect(makeConfig({}).bots.foes === null, 'with no choice, every bot should play at the usual skill');
 expect(makeConfig({ foes: 'gentle' }).bots.foes === 'gentle', 'a foes choice should reach the match');
 for (const s of PLAYTEST.foes.choices) if (s !== 'level') expect(makeConfig({}).bots.skills[s], `no skill called ${s}`);
@@ -58,7 +56,7 @@ function play(foes, seed) {
   return { won: m.winner === me.team, place, kills: me.kills, deaths: me.deaths, lost, min: m.time / 60 };
 }
 
-const STEPS = [['normal (today)', null], ['steady (levels 4-5)', 'steady'], ['easy (levels 2-3)', 'easy'], ['gentle (level 1)', 'gentle']];
+const STEPS = [['normal (level 2 on)', null], ['steady (level 1)', 'steady'], ['easy (Playtest only)', 'easy'], ['gentle (Playtest only)', 'gentle']];
 const SEEDS = quick ? [11, 12] : [11, 12, 13, 14, 15, 16, 17, 18];
 console.log(`\nA new player's seat, ${SEEDS.length} matches a step (3 teams of 6, 50 points to win)`);
 console.log('  other teams\' bots     team won  avg place  your takedowns  your deaths  deaths/min  your Hearth put out');
