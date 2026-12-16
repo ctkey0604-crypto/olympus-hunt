@@ -4634,6 +4634,21 @@ function seg(ctx, hx, hy, a, from, to, col, w, ink = true) {
   stroke(ctx, hx + c * from, hy + s * from, hx + c * to, hy + s * to, col, w);
 }
 const BLADE = ['#d5dbe5', '#d5dbe5', '#cfe4ff', '#ffe28a'];
+// A small filled shape, pixel by pixel (no blur): for the axe head, which has to read as a wedge at any angle.
+function fillPoly(ctx, pts, col) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  ctx.fillStyle = col;
+  for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) for (let x = Math.floor(x0); x <= Math.ceil(x1); x++) {
+    const X = x + 0.5, Y = y + 0.5;
+    let inside = false;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+      const [xi, yi] = pts[i], [xj, yj] = pts[j];
+      if ((yi > Y) !== (yj > Y) && X < ((xj - xi) * (Y - yi)) / (yj - yi) + xi) inside = !inside;
+    }
+    if (inside) ctx.fillRect(x, y, 1, 1);
+  }
+}
 function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
   const rc = RARITY[r].color, bl = BLADE[r], c = Math.cos(a), s = Math.sin(a), px = -s, py = c;
   switch (w) {
@@ -4644,7 +4659,7 @@ function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
       break;
     case 'sword':
       seg(ctx, hx, hy, a, -2, 2, '#5a3a22', 1);
-      seg(ctx, hx, hy, a, 3, 13, bl, 2);
+      seg(ctx, hx, hy, a, 3, 11, bl, 2);
       stroke(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
       break;
     case 'spear':
@@ -4653,12 +4668,16 @@ function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
       ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * (11 + ext)), Math.round(hy + s * (11 + ext)), 1, 1);
       break;
     case 'axe': {
-      seg(ctx, hx, hy, a, -3, 12, '#6b4528', 1);
-      const ex = hx + c * 11, ey = hy + s * 11;
-      stroke(ctx, ex - px * 1, ey - py * 1, ex + px * 5 + c * 1, ey + py * 5 + s * 1, INK, 6);
-      stroke(ctx, ex, ey, ex + px * 4 + c * 1, ey + py * 4 + s * 1, '#a7adb3', 4);
-      stroke(ctx, ex + px * 4 + c * 2, ey + py * 4 + s * 2, ex + px * 4 - c * 2, ey + py * 4 - s * 2, bl, 1);
-      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 9), Math.round(hy + s * 9), 1, 1);
+      seg(ctx, hx, hy, a, -3, 13, '#6b4528', 1);
+      // the head: a wedge on one side of the handle, narrow where it meets the wood, flaring to a curved edge
+      const at = (u, v) => [hx + c * u + px * v, hy + s * u + py * v];
+      const head = [at(9.5, 0.5), at(12.5, 0.5), at(14.5, 5), at(11, 6.2), at(7.5, 5)];
+      const ink = [at(8.5, -0.5), at(13.5, -0.5), at(15.8, 5.2), at(11, 7.4), at(6.2, 5.2)];
+      fillPoly(ctx, ink, INK);
+      fillPoly(ctx, head, '#a7adb3');
+      fillPoly(ctx, [at(10, 1), at(12, 1), at(12.5, 3), at(9.5, 3)], '#c9ced4');           // a shine near the handle
+      pline(ctx, ...at(14.4, 5.2), ...at(11, 6.3), bl); pline(ctx, ...at(11, 6.3), ...at(7.6, 5.2), bl);   // the cutting edge
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 8), Math.round(hy + s * 8), 1, 1);
       break;
     }
     case 'bow': {
@@ -4685,7 +4704,7 @@ const mixAngle = (a, b, k) => a + angDiff(a, b) * k;
 function carryAngle(w, aim, dir, flip) {
   const side = dir === 'side', R = (right, left) => (flip ? left : right);
   switch (w) {
-    case 'sword':  return mixAngle(aim, side ? R(0.9, Math.PI - 0.9) : dir === 'front' ? DOWN - 0.5 : -DOWN + 0.5, 0.4);
+    case 'sword':  return mixAngle(aim, side ? R(1.15, Math.PI - 1.15) : dir === 'front' ? DOWN - 0.35 : -DOWN + 0.5, 0.55);   // carried low, point down and forward
     case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
     case 'spear':  return mixAngle(aim, side ? R(-0.9, -Math.PI + 0.9) : dir === 'front' ? DOWN - 0.45 : -DOWN - 0.35, 0.45);
     case 'axe':    return mixAngle(aim, side ? R(-2.3, -Math.PI + 2.3) : dir === 'front' ? DOWN - 0.8 : -DOWN + 0.6, 0.6);
