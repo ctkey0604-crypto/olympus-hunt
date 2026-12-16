@@ -684,6 +684,16 @@ body.lookB .lobby-play.card{box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line
 body.lookB #ver{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:2px;background:#ebc15222;color:var(--gold);box-shadow:inset 0 0 0 1px #ebc15266;letter-spacing:.06em}
 @media (max-height:500px){body.lookB .pslot.me canvas{width:150px}body.lookB .pslot.me b{font-size:17px}body.lookB .lobby-nav{padding:3px}}
 @media (max-height:500px){body.lookB .lobby-stage::before{left:24%;width:70vh}}
+/* "+ Invite friend" on the stage, beside your party: a round plus and a small label */
+.padd{display:grid;justify-items:center;gap:6px;align-self:end;margin-bottom:clamp(40px,calc(var(--u)*8),70px);background:none;border:0;padding:0;color:var(--bone-dim);font-size:12px;cursor:pointer}
+.padd i{position:relative;display:block;width:36px;height:36px;border-radius:50%;background:#130d0bcc;box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--line);transition:transform .15s,box-shadow .15s}
+.padd i::before,.padd i::after{content:'';position:absolute;left:50%;top:50%;background:var(--gold);transform:translate(-50%,-50%)}
+.padd i::before{width:14px;height:4px}
+.padd i::after{width:4px;height:14px}
+.padd span{background:#130d0bcc;padding:2px 9px;border-radius:9px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);white-space:nowrap}
+.padd:hover i{transform:translateY(-2px);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold)}
+.padd:hover span{color:var(--bone)}
+@media (max-height:500px){.padd{margin-bottom:34px;font-size:10px}.padd i{width:28px;height:28px}}
 
 </style>
 </head>
@@ -6885,6 +6895,7 @@ const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {})
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 function initLobby(settings, save) {
   L.settings = settings; L.save = save;
+  document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
   $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') netAction('add'); });
@@ -6963,6 +6974,12 @@ function drawParty() {
     drawFriend(el.querySelector('canvas'), p.look);
     (i % 2 ? sideL : sideR).appendChild(el);
   });
+  // room for more: a small "+ Invite friend" beside your party (opens Friends)
+  if (others.length < teamSize() - 1) {
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'padd'; add.dataset.panel = 'friends';
+    add.innerHTML = '<i aria-hidden="true"></i><span>Invite friend</span>';
+    sideR.appendChild(add);
+  }
   P.classList.toggle('many', others.length > 3);
   L.placeKey = '';
   $('squadName').textContent = others.length ? 'Your party' : '';
