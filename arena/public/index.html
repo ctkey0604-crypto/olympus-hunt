@@ -737,6 +737,14 @@ body.chatting #guide{visibility:hidden}
 /* a short message in the lobby (invite sent, they're not online...): the match's toasts are hidden there */
 #lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
 
+/* frames a second and ping: small and dim under the minimap (Settings can hide it) */
+#perf{font:10px/1 var(--ui);color:var(--bone-mute);opacity:.75;letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
+#perf b{font-weight:400;color:var(--bone-dim)}
+#perf .weak{color:#e8874a}
+#perf .bad{color:#ff7a5c}
+body.noperf #perf{display:none}
+#settingsPanel .lk{grid-template-columns:100px minmax(0,1fr)}
+
 </style>
 </head>
 <body>
@@ -751,6 +759,7 @@ body.chatting #guide{visibility:hidden}
   </div>
   <div id="hRight">
     <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
+    <div id="perf" aria-hidden="true"></div>
     <div id="feed" aria-live="polite"></div>
   </div>
   <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
@@ -6922,7 +6931,7 @@ function showResults(m, me, prog) {
 
   // your match in numbers
   const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
-  $('rStats').innerHTML = st(me.kills, 'takedowns') + st(me.deaths, 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, 'chests') + st(me.coinsEarned, 'coins');
+  $('rStats').innerHTML = st(me.kills, me.kills === 1 ? 'takedown' : 'takedowns') + st(me.deaths, me.deaths === 1 ? 'fall' : 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, me.chests === 1 ? 'chest' : 'chests') + st(me.coinsEarned, 'coins');
 
   // what you earned: the lines one by one, then the bar fills (and levels up)
   const box = document.querySelector('.res-xp');
@@ -7122,7 +7131,7 @@ const __client_online_js = (() => {
 
 const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
-  ws: null, code: '', room: null, you: 0,
+  ws: null, code: '', room: null, you: 0, ping: 0,
   on: { room: null, key: null, delta: null, note: null, closed: null },
 };
 const here = p => new URL(p, location.href);
@@ -7155,14 +7164,16 @@ function joinRoom(code, hello) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
-  Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0;
+  Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0; Net.ping = 0;
   ws.onopen = () => send({ t: 'hello', ...hello });
-  const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);   // quiet connections can be dropped: say we're still here
+  // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
+  const beat = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat); }, 2000);
   ws.onmessage = e => later(() => {
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
     else if (msg.t === 'key' && Net.on.key) Net.on.key(msg);
     else if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg);
+    else if (msg.t === 'pong' && Number.isFinite(msg.c)) Net.ping = Math.round(Net.ping ? Net.ping * 0.6 + (performance.now() - msg.c) * 0.4 : performance.now() - msg.c);   // the round trip, smoothed
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
   });
   ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
@@ -7258,6 +7269,7 @@ const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {})
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 function initLobby(settings, save) {
   L.settings = settings; L.save = save;
+  document.body.classList.toggle('noperf', settings.perf === false);
   document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
@@ -7269,6 +7281,7 @@ function initLobby(settings, save) {
     else if (b.dataset.act === 'music') setMusic(!isMusicOn());
     else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
+    else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
       if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tap again: delete your look, level and records'; return; }
@@ -7450,7 +7463,8 @@ function drawSettings() {
     <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
     <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
     <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
-    <div class="lk"><span>First-match guide</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
+    <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
+    <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
     <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
@@ -7960,6 +7974,13 @@ function frame(ts) {
     if (behind && !G.bgSkip) soften(V);
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
+      // frames a second (counted over half a second) and, online, the ping
+      G.fpsN = (G.fpsN || 0) + 1;
+      if (G.time - (G.fpsT || 0) >= 0.5) {
+        const fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time;
+        const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
+        $('perf').innerHTML = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+      }
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
