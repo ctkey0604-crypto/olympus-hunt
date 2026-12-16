@@ -5024,12 +5024,15 @@ function poseOf(m, f, t, st) {
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
     out.w = a.w; out.r = a.r;
-    const side = a.side ? -1 : 1;
-    out.edge = side;                                   // the axe's blade leads the swing (from the wind-up on)
+    let side = a.side ? -1 : 1;
+    // The axe always chops from up high: it starts at whichever end of its sweep is nearer overhead and comes down
+    // and across (swinging up from the hip looked like a scoop). Its blade leads, from the wind-up on.
+    if (a.w === 'axe') { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
+    out.edge = side;
     if (a.t < S.windup) {
       const p = a.t / S.windup;
       out.frame = a.w === 'axe' ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
-      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = a.w === 'axe' ? -Math.PI / 2 + (c < 0 ? -0.4 : 0.4) : f.aim - side * (S.arc / 2 + 0.4) * p;
+      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = a.w === 'axe' ? f.aim - side * (S.arc / 2 + 0.45 * p) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
       out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
