@@ -1,7 +1,7 @@
 // MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
 // Choices and records are kept in this browser only (localStorage), and the game works without them.
 
-import { PLAYTEST } from '../shared/config.js';
+import { PLAYTEST, foesFor } from '../shared/config.js';
 import { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
 import { matchXP, levelOf, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
 import { esc, fmtTime } from './hud.js';
@@ -20,8 +20,13 @@ export const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' 
 const devFlag = (() => { try { const q = new URLSearchParams(location.search).get('dev'); if (q === '1') localStorage.setItem('arena.dev', '1'); if (q === '0') localStorage.removeItem('arena.dev'); return localStorage.getItem('arena.dev') === '1'; } catch (e) { return false; } })();
 export const Dev = { on: devFlag };
 export function setDev(on) { Dev.on = on; try { if (on) localStorage.setItem('arena.dev', '1'); else localStorage.removeItem('arena.dev'); } catch (e) { /* fine */ } document.body.classList.toggle('dev', on); }
-// The match rules in use: all the Playtest ones in developer mode; for players, only the team size they picked.
-export const matchRules = () => (Dev.on ? Settings.pt : Settings.pt.teamSize !== undefined ? { teamSize: Settings.pt.teamSize } : {});
+// The match rules in use: all the Playtest ones in developer mode; for players, only the team size they picked. And
+// while you're new, gentler bots on the other teams (foesFor, from your level; "By level" in Playtest does the same).
+export const matchRules = () => {
+  const r = Dev.on ? { ...Settings.pt } : Settings.pt.teamSize !== undefined ? { teamSize: Settings.pt.teamSize } : {};
+  if (!r.foes || r.foes === 'level') { const s = foesFor(myLevel().level); if (s) r.foes = s; else delete r.foes; }
+  return r;
+};
 export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
 export const saveRecords = () => save(REC, Records);
 export const saveSettings = () => save(KEY, Settings);

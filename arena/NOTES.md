@@ -258,6 +258,21 @@ target such as 1-2 Hearths per match):
 5. The early-access banner on Olympus Hunt's page is the one change to Olympus Hunt: only with Connor's go-ahead, and
    publishing it means pushing to main.
 
+## Gentler bots for new players (Connor, 16 Dec: "the bots are too hard for new players")
+
+- Every player used to meet normal bots (Bot skill was only in Playtest). Now the bots on the **other teams** go easier
+  while you're new, by your level (`NEWCOMER` / `foesFor` in config.js): level 1 **gentle** (new), levels 2-3 **easy**,
+  levels 4-5 **steady** (new, between easy and normal), from level 6 normal. Bots on **your** team stay normal so they
+  still help. `cfg.bots.foes` is that skill; a bot on a team with no real player on it uses it (`brain` in bots.js).
+  Bot-only matches (title screen, sim tests) are unchanged.
+- The client adds `foes` to the match rules (`matchRules` in menus.js); online, the leader's level decides for the room
+  (the server takes it like the other Playtest choices). Playtest has an "Enemy bots" row (By level / each skill).
+- `node test/newcomer_check.mjs`: the rules, then a gentle bot plays a person's seat on the same 8 maps against each
+  step. 16 Dec: the seat's team won 1/8 against normal bots (avg place 2.75 of 3), 2/8 against easy, 7/8 against
+  gentle (avg 1.13); takedowns 3.1 → 5.9 a match. With gentle bots a first match is usually won (~300 XP, so level 2
+  after about one match); normal bots from roughly the 10th match.
+- build.mjs writes its section labels with / on Windows too (they came out with \ there).
+
 ## Chat, and bots that play like people (Connor, 16 Dec)
 
 Connor: hold the Olympus Hunt release until online play fully works; bots should behave like players (people will
@@ -270,19 +285,16 @@ complain about obvious bots); a chat like Olympus Hunt's, in the match.
   short list of slurs and swear words is starred out by the rules (so the server does it online). Lines are 'chat'
   events like any other; the server sends a team's lines only to that team (`broadcast` in `server/worker.js`), and
   passes lines in the room between matches straight on. Same look and sounds as Olympus Hunt's room chat.
-- **Bots chat** like people do: short, lowercase, now and then (about 2 lines a minute reach you, then a burst of
-  "gg" at the end). Each bot has its own voice: some never talk, some talk a lot, some use capitals. Each line waits
-  as long as it would take to type. They answer calls and **do what they say**: "help at our Hearth" / "defend" /
-  "home" brings up to three teammates back (`callHome` in follow.js), "push with me" / "attack" / "go" brings them
-  along to what you're hitting or the nearest enemy Hearth (`callPush`). They say "omw" when coming, "here" when
-  already home. They react to Hearths going out, their walls being hit, your takedowns, and say gg at the end. **They
-  never answer a question about who's a bot** (no lying, just no answer, as plenty of people ignore chat).
+- **Bots are silent** (Connor, 16 Dec: "make them silent but intelligent"; this replaced bots that chatted like
+  people, with small talk, remarks on the match and "gg"). They never type a line, but they still understand calls
+  and **do what they're told**: "help at our Hearth" / "defend" / "home" brings up to three teammates back
+  (`callHome` in follow.js), "push with me" / "attack" / "go" brings them along to what you're hitting or the nearest
+  enemy Hearth (`callPush`); they also come along by themselves when they see you push (follow.js).
 - **Names:** bots are named like people name themselves (mossy_toad, Fern27, SlyFox, Kit_04...), never "Bot".
 - **Habits** (`brain` in bots.js): 6 in 10 bots steer like keyboard players (eight directions, a small zigzag on long
   walks); every bot looks around during the countdown; now and then one stops for a second to look about (never in a
   fight or a raid); some swing at the air after a takedown. Tested: no stuck bots, follow_check still passes.
-- `node test/chat_check.mjs`: lines cleaned, spam slowed, help/push answered and acted on, the bot question ignored,
-  gg answered, and how much bots talk.
+- `node test/chat_check.mjs`: lines cleaned, spam slowed, help/push acted on, and not one line from a bot all match.
 
 Ideas for later (Connor may want competitive play against only people): a **Ranked** queue with people only (no bots,
 so no question about them), matchmaking by level, and a season leaderboard on the InspiraPixel account.

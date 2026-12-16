@@ -1079,10 +1079,13 @@ const BASE_CONFIG = {
       // think: seconds between decisions; react: before acting on a new target (and noticing a swing coming);
       // aimErr: radians off; turn: radians a second; dodge: chance to roll away from an attack they noticed;
       // pause: longest breather after a swing (people don't swing again the instant they can).
+      gentle: { think: 0.45, react: 1.1,  aimErr: 0.5,  turn: 3,  dodge: 0.02, draw: 0.4,  strafe: 0.15, lead: 0.15, pause: 1.0,  aggro: [0.15, 0.5] },
       easy:   { think: 0.36, react: 0.8,  aimErr: 0.36, turn: 4,  dodge: 0.06, draw: 0.5,  strafe: 0.25, lead: 0.3,  pause: 0.7,  aggro: [0.3, 0.7] },
+      steady: { think: 0.31, react: 0.65, aimErr: 0.3,  turn: 5,  dodge: 0.13, draw: 0.6,  strafe: 0.35, lead: 0.45, pause: 0.57, aggro: [0.38, 0.78] },
       normal: { think: 0.26, react: 0.5,  aimErr: 0.24, turn: 6,  dodge: 0.2,  draw: 0.7,  strafe: 0.45, lead: 0.6,  pause: 0.45, aggro: [0.45, 0.85] },
       hard:   { think: 0.14, react: 0.26, aimErr: 0.1,  turn: 11, dodge: 0.45, draw: 0.85, strafe: 0.8,  lead: 0.9,  pause: 0.2,  aggro: [0.6, 0.95] },
     },
+    foes: null,                    // the skill of bots on teams with no real player on them (null: the same as skill); see NEWCOMER
     humanBoost: 0,                 // (bots used to get sharper against real players; playtests found them too perfect)
     pathsPerTick: 3,
   },
@@ -1096,6 +1099,7 @@ const PLAYTEST = {
   hearth:   { label: 'Hearth worth', choices: [25, 50, 'win'], names: ['25 points', '50 points', 'The win'], def: 25 },
   minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },
   skill:    { label: 'Bot skill',    choices: ['easy', 'normal', 'hard'], names: ['Easy', 'Normal', 'Hard'], def: 'normal' },
+  foes:     { label: 'Enemy bots',   choices: ['level', 'gentle', 'easy', 'steady', 'normal', 'hard'], names: ['By level', 'Gentle', 'Easy', 'Steady', 'Normal', 'Hard'], def: 'level' },
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
@@ -1103,12 +1107,19 @@ const PLAYTEST = {
 
 const players = cfg => cfg.match.teams * cfg.match.teamSize;
 
+// New players (Connor, 16 Dec: "the bots are too hard for new players"): while you learn, the bots on the other teams
+// go easier on you, a step at a time as you level up; the bots on your own team play at full strength to help you.
+// Up to each level, the other teams' bots play at that skill; past the last line, at the normal skill. In a room with
+// friends, the leader's level decides (it's the leader who starts the match).
+const NEWCOMER = [[1, 'gentle'], [3, 'easy'], [5, 'steady']];
+const foesFor = level => (NEWCOMER.find(([lv]) => level <= lv) || [0, null])[1];
+
 // Builds the config for one match from the Playtest choices.
 function makeConfig(pt = {}) {
   const v = k => (pt[k] !== undefined ? pt[k] : PLAYTEST[k].def);
   const cfg = deepMerge(BASE_CONFIG, {
     match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), hearthPoints: v('hearth'), timeLimit: v('minutes') * 60 },
-    bots: { skill: v('skill') },
+    bots: { skill: v('skill'), foes: v('foes') === 'level' ? null : v('foes') },
   });
   cfg.fighter.speed *= v('speed');
   cfg.fighter.rollSpeed *= v('speed');
@@ -1118,7 +1129,7 @@ function makeConfig(pt = {}) {
 }
 const mapTiles = cfg => Math.max(80, Math.min(170, Math.round(cfg.map.baseTiles + cfg.map.tilesPerSqrtPlayer * Math.sqrt(players(cfg)))));
 
-return { BASE_CONFIG, PLAYTEST, players, makeConfig, mapTiles };
+return { BASE_CONFIG, PLAYTEST, players, NEWCOMER, foesFor, makeConfig, mapTiles };
 })();
 
 // ---- shared/rng.js ----
@@ -2534,23 +2545,19 @@ return { updateFollow, callPush, callHome };
 
 // ---- shared/chat.js ----
 const __shared_chat_js = (() => {
-const { rnd } = __shared_rng_js;
 const { emit } = __shared_events_js;
 const { callPush, callHome } = __shared_follow_js;
 // CHAT. People type lines (to their team, or to everyone); the lines go out as 'chat' events like anything else that
-// happens, so online the server passes them on (team lines only to that team). Bots chat too, the way people do in a
-// match: short, lowercase, now and then. Some say nothing all game, some talk a lot. They answer a teammate's call, and
-// when a bot says "omw" it really comes (follow.js). They react to what happens: a Hearth going out, their walls being
-// hit, a good takedown, the end of the match. Bots never answer a question about who's a bot.
-// Each line waits a little before it shows, as long as it would take to type it.
-// Deterministic (rnd(m) only), so the server and an offline match work the same way.
-
+// happens, so online the server passes them on (team lines only to that team).
+// Bots never say anything (Connor, 16 Dec: "make them silent but intelligent"), but they understand a teammate's
+// commands and act on them: "help at our Hearth" / "defend" / "home" brings them back, "push with me" / "attack" / "go"
+// brings them along (follow.js). Deterministic, so the server and an offline match work the same way.
 
 
 
 
 const CHAT_MAX = 80;
-// Ready-made lines for phones (and anyone who'd rather tap): what bots understand as calls.
+// Ready-made lines for phones (and anyone who'd rather tap). Bots act on the first two (calls).
 const QUICK = ['Push with me!', 'Help at our Hearth!', 'On my way', 'Need wood', 'Nice!', 'gg'];
 
 const BAD = /\b(fuck\w*|shit\w*|bitch\w*|cunt\w*|nigg\w*|fag\w*|retard\w*|whore\w*|slut\w*|kys)\b/gi;
@@ -2559,8 +2566,7 @@ function cleanChat(t) {
     .replace(/\s+/g, ' ').trim().slice(0, CHAT_MAX).replace(BAD, w => '*'.repeat(w.length));
 }
 
-const S = m => m._chat || (m._chat = { q: [], said: {}, p: {}, teamT: {}, plan: {}, replyT: {} });
-const pickOf = (m, L) => L[Math.floor(rnd(m) * L.length)];
+const S = m => m._chat || (m._chat = { said: {}, callT: {} });
 
 // Someone says something. all: to everyone (otherwise their team only). Returns false when it's empty or too fast.
 function say(m, f, text, all) {
@@ -2570,148 +2576,24 @@ function say(m, f, text, all) {
   if (times.length >= 5) { C.said[f.id] = times; return false; }   // five lines in eight seconds at most
   times.push(m.time); C.said[f.id] = times;
   emit(m, 'chat', { id: f.id, team: all ? -1 : f.team, text });
-  if (f.ctrl === 'human') heard(m, f, text, !!all);
+  if (f.ctrl === 'human') heard(m, f, text);
   return true;
 }
 
-// A bot's way of talking, decided the first time it talks: how often, and whether it bothers with capitals.
-function voice(m, g) {
-  const C = S(m);
-  if (!C.p[g.id]) {
-    const k = rnd(m);
-    C.p[g.id] = { talk: k < 0.3 ? 0.06 : k < 0.8 ? 0.4 : 0.85, caps: rnd(m) < 0.25, speed: 0.07 + rnd(m) * 0.09 };
-  }
-  return C.p[g.id];
-}
-// Queue a bot's line: it shows after a moment to notice, plus the time to type it.
-function later(m, g, text, all, wait = 1) {
-  const v = voice(m, g);
-  if (v.caps) text = text[0].toUpperCase() + text.slice(1);
-  S(m).q.push({ at: m.time + wait + 0.4 + text.length * v.speed, id: g.id, text, all: !!all });
-}
-// The teammates (bots) of a team who might speak up, the chattier ones more likely first.
-function talkers(m, team, n, boost = 1) {
-  const out = [];
-  for (const g of m.fighters) {
-    if (g.ctrl !== 'bot' || (team >= 0 && g.team !== team)) continue;
-    if (rnd(m) < voice(m, g).talk * boost) out.push(g);
-  }
-  for (let i = out.length - 1; i > 0; i--) { const j = Math.floor(rnd(m) * (i + 1)); [out[i], out[j]] = [out[j], out[i]]; }
-  return out.slice(0, n);
-}
-const teamName = (m, id) => (m.teams.find(t => t.id === id) || { name: 'they' }).name.toLowerCase();
-
-// A person said something: teammates (and, for lines to everyone, anybody) may answer, and calls are acted on.
-function heard(m, h, text, all) {
+// A person said something: if it's a command, their team's bots act on it, without a word. Anything else, they let pass.
+function heard(m, h, text) {
   const C = S(m), t = ' ' + text.toLowerCase().replace(/[^a-z0-9' ]/g, ' ') + ' ';
-  if (m.time < (C.replyT[h.id] || 0)) return;
+  if (m.time < (C.callT[h.id] || 0)) return;                                  // one call every few seconds is plenty
   const has = re => re.test(t);
-  if (has(/ (bot|bots|ai|npc|real) /)) return;                                // who's a bot: nobody answers that
+  if (has(/ (bot|bots|ai|npc|real) /)) return;                                // a line about bots isn't a command
   if (has(/ (help|defend|def|home|base|back) /) || has(/ hearth /) && !has(/ their /)) {
-    const come = callHome(m, h);
-    if (come.length) {
-      const fo = m.map.forts[h.team], g = come[0], home = Math.hypot(g.x - fo.x, g.y - fo.y) < 160;
-      later(m, g, pickOf(m, home ? ['here', 'im home', 'got it', 'on it'] : ['omw', 'coming', 'on my way', 'coming back', 'omw back', 'ok']), false, 0.6);
-      C.replyT[h.id] = m.time + 4;
-    }
-    return;
-  }
-  if (has(/ (push|attack|raid|follow|come|go|gogo|charge|rush) /) || has(/ with me /)) {
-    const come = callPush(m, h);
-    if (come.length) {
-      later(m, come[0], pickOf(m, ['ok', 'bet', 'coming', 'right behind u', 'with u', 'omw', 'lets go']), false, 0.6);
-      if (come[1] && rnd(m) < 0.3) later(m, come[1], pickOf(m, ['same', 'coming too', 'ok']), false, 2.5);
-      C.replyT[h.id] = m.time + 4;
-    }
-    return;
-  }
-  if (has(/ (wood|stone|rocks|logs) /)) {
-    const b = m.fighters.find(g => g.team === h.team && g.ctrl === 'bot' && g.bot && g.bot.role === 'builder');
-    if (b && rnd(m) < 0.7) { later(m, b, pickOf(m, ['on it', 'ill get some', 'getting some', 'ok']), false, 1); C.replyT[h.id] = m.time + 4; }
-    return;
-  }
-  if (has(/ (gg|ggs|ggwp|good game) /)) {
-    for (const g of talkers(m, all ? -1 : h.team, 3, 1.6)) later(m, g, pickOf(m, ['gg', 'gg', 'ggs', 'gg wp', 'gg!']), all, 0.5 + rnd(m) * 3);
-    C.replyT[h.id] = m.time + 4; return;
-  }
-  if (has(/ (hi|hey|hello|yo|sup|hii|heyy) /)) {
-    const g = talkers(m, all ? -1 : h.team, 1, 1.4)[0];
-    if (g) { later(m, g, pickOf(m, ['hey', 'yo', 'hi', 'hey!', 'sup']), all, 1); C.replyT[h.id] = m.time + 4; }
-    return;
-  }
-  if (has(/ (nice|gj|ns|good job|thanks|ty|thx) /)) {
-    const g = talkers(m, h.team, 1)[0];
-    if (g && rnd(m) < 0.5) later(m, g, pickOf(m, ['ty', 'thx', ':)', 'ty!']), false, 1);
-    return;
-  }
-  if (has(/ (lol|lmao|haha|lmfao|xd) /)) {
-    const g = talkers(m, all ? -1 : h.team, 1)[0];
-    if (g && rnd(m) < 0.35) later(m, g, pickOf(m, ['lol', 'lmao', 'haha']), all, 1);
+    if (callHome(m, h).length) C.callT[h.id] = m.time + 4;
+  } else if (has(/ (push|attack|raid|follow|come|go|gogo|charge|rush) /) || has(/ with me /)) {
+    if (callPush(m, h).length) C.callT[h.id] = m.time + 4;
   }
 }
 
-// Every tick: send the lines whose time has come, and let bots react to what just happened (the tick's events).
-function updateChat(m) {
-  const C = S(m);
-  if (C.q.length) {
-    const due = C.q.filter(l => l.at <= m.time);
-    if (due.length) {
-      C.q = C.q.filter(l => l.at > m.time);
-      for (const l of due) {
-        const g = m.fighters.find(f => f.id === l.id);
-        if (g && g.ctrl === 'bot') emit(m, 'chat', { id: g.id, team: l.all ? -1 : g.team, text: l.text });   // (a person took the seat: the line's dropped)
-      }
-    }
-  }
-  const evs = m.events.slice();
-  for (const e of evs) {
-    if (e.type === 'start') {
-      for (const tm of m.teams) {
-        const g = talkers(m, tm.id, 1)[0];
-        if (g) later(m, g, pickOf(m, ['gl', 'gl team', 'lets go', 'walls first', 'ill get wood', 'gl!', 'ok build']), false, 1.5 + rnd(m) * 5);
-      }
-      const g = talkers(m, -1, 1, 0.5)[0];
-      if (g) later(m, g, pickOf(m, ['glhf', 'gl all', 'glhf!', 'gl']), true, 2 + rnd(m) * 6);
-    } else if (e.type === 'hearthDown') {
-      const g = talkers(m, e.team, 1, 1.5)[0];
-      if (g) later(m, g, pickOf(m, ['noo our hearth', 'hearth is down!!', 'rip hearth', 'how did they get in', 'our hearth :(', 'NOOO']), false, 0.8);
-      const k = e.byTeam >= 0 ? talkers(m, e.byTeam, 1, 1.5)[0] : null;
-      if (k) later(m, k, pickOf(m, ['lets gooo', 'got their hearth', 'nice!!', 'W', 'yesss', 'nice push']), false, 1);
-    } else if (e.type === 'pieceBreak' && e.byTeam >= 0 && e.byTeam !== e.team) {
-      if (m.time < (C.teamT[e.team] || 0)) continue;
-      const near = m.fighters.filter(g => g.ctrl === 'bot' && g.team === e.team && g.alive && Math.hypot(g.x - e.x, g.y - e.y) < 260);
-      const g = near.find(x => rnd(m) < voice(m, x).talk * 2.2);
-      if (!g) continue;
-      C.teamT[e.team] = m.time + 75;
-      later(m, g, pickOf(m, [`${teamName(m, e.byTeam)} at our walls`, `${teamName(m, e.byTeam)} is hitting our base`, 'theyre at our base', 'help at home', 'they broke a wall']), false, 0.7);
-    } else if (e.type === 'death') {
-      const v = m.fighters.find(f => f.id === e.id), k = e.by ? m.fighters.find(f => f.id === e.by) : null;
-      if (!v) continue;
-      if (v.ctrl === 'bot' && rnd(m) < voice(m, v).talk * 0.12) {
-        later(m, v, pickOf(m, k ? ['ugh', 'nooo', 'how', 'rip', 'lag', 'they got me', 'so close', `${k.name} is good`, 'bruh'] : ['oops', 'rip', 'ugh']), false, 1.2);
-      } else if (k && k.ctrl === 'bot' && v.ctrl === 'human' && rnd(m) < voice(m, k).talk * 0.08) {
-        later(m, k, pickOf(m, ['gotcha', 'got one', 'nice']), false, 1);
-      }
-      if (k && k.ctrl === 'human') {                    // a person's takedown: a teammate nearby might say so
-        const g = m.fighters.find(f => f.ctrl === 'bot' && f.team === k.team && f.alive && Math.hypot(f.x - k.x, f.y - k.y) < 220 && rnd(m) < voice(m, f).talk * 0.3);
-        if (g) later(m, g, pickOf(m, ['nice', 'nice one', 'ns', 'gj', 'clean']), false, 0.8);
-      }
-    } else if (e.type === 'win') {
-      for (const g of talkers(m, -1, 5, 1.4)) later(m, g, pickOf(m, ['gg', 'gg', 'gg', 'ggs', 'gg wp', 'gg!', 'good game']), true, 0.6 + rnd(m) * 3.5);
-    }
-  }
-  // a teammate answering a push the game noticed by itself (follow.js): sometimes the first one to come says so
-  if (m._plans) for (const tm of m.teams) {
-    const p = m._plans[tm.id];
-    if (!p || p.ping !== 'follow' || C.plan[tm.id] === p) continue;
-    C.plan[tm.id] = p;
-    const first = Object.keys(p.helpers || {}).map(Number).sort((a, b) => p.helpers[a] - p.helpers[b])[0];
-    const g = first && m.fighters.find(f => f.id === first);
-    if (g && rnd(m) < 0.45) later(m, g, pickOf(m, ['coming', 'omw', 'right behind u', 'with u', 'im coming']), false, Math.max(0, p.helpers[first] - m.time - 1));
-  }
-}
-
-return { CHAT_MAX, QUICK, cleanChat, say, updateChat };
+return { CHAT_MAX, QUICK, cleanChat, say };
 })();
 
 // ---- shared/match.js ----
@@ -2728,7 +2610,7 @@ const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, build
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
 const { updateFollow } = __shared_follow_js;
-const { say, updateChat } = __shared_chat_js;
+const { say } = __shared_chat_js;
 // ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
 // Teams start in their forts; a fallen fighter comes back at the team's Hearth (or the camp behind the fort while the
 // Hearth is out); the first team to the kill target wins, or the team ahead when time runs out.
@@ -2861,7 +2743,6 @@ function stepMatch(m, inputs) {
   } else if (m.phase === 'over') {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
   }
-  updateChat(m);
   m.tick++; m.time += dt;
 }
 
@@ -3282,7 +3163,11 @@ const TSZ = m => m.map.tile;
 const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.score - a.score)[0];
 
 function brain(m, f) {
-  const base = m.cfg.bots.skills[m.cfg.bots.skill] || m.cfg.bots.skills.normal;
+  // Bots on a team with no real player on it may play at their own skill (cfg.bots.foes: gentler while you're new, see
+  // NEWCOMER in config.js); bots on a real player's team keep the usual one, so your own team still pulls its weight.
+  const people = m.fighters.filter(g => g.ctrl === 'human');
+  const foe = m.cfg.bots.foes && people.length && !people.some(g => g.team === f.team);
+  const base = m.cfg.bots.skills[foe ? m.cfg.bots.foes : m.cfg.bots.skill] || m.cfg.bots.skills.normal;
   const humans = m.fighters.filter(g => g.ctrl === 'human' && g.team !== f.team).length;
   const k = 1 + m.cfg.bots.humanBoost * humans;              // sharper against real players
   const sk = { ...base, react: base.react / k, aimErr: base.aimErr / k, dodge: Math.min(0.9, base.dodge * k), think: base.think / Math.min(k, 1.6) };
@@ -6808,7 +6693,7 @@ return { unlockAudio, setMuted, isMuted, play, setSong, setMusic, isMusicOn };
 
 // ---- client/menus.js ----
 const __client_menus_js = (() => {
-const { PLAYTEST } = __shared_config_js;
+const { PLAYTEST, foesFor } = __shared_config_js;
 const { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
 const { matchXP, levelOf, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
 const { esc, fmtTime } = __client_hud_js;
@@ -6836,8 +6721,13 @@ const Settings = load(KEY, { pt: {}, pick: 'sword', look: null, name: '' });
 const devFlag = (() => { try { const q = new URLSearchParams(location.search).get('dev'); if (q === '1') localStorage.setItem('arena.dev', '1'); if (q === '0') localStorage.removeItem('arena.dev'); return localStorage.getItem('arena.dev') === '1'; } catch (e) { return false; } })();
 const Dev = { on: devFlag };
 function setDev(on) { Dev.on = on; try { if (on) localStorage.setItem('arena.dev', '1'); else localStorage.removeItem('arena.dev'); } catch (e) { /* fine */ } document.body.classList.toggle('dev', on); }
-// The match rules in use: all the Playtest ones in developer mode; for players, only the team size they picked.
-const matchRules = () => (Dev.on ? Settings.pt : Settings.pt.teamSize !== undefined ? { teamSize: Settings.pt.teamSize } : {});
+// The match rules in use: all the Playtest ones in developer mode; for players, only the team size they picked. And
+// while you're new, gentler bots on the other teams (foesFor, from your level; "By level" in Playtest does the same).
+const matchRules = () => {
+  const r = Dev.on ? { ...Settings.pt } : Settings.pt.teamSize !== undefined ? { teamSize: Settings.pt.teamSize } : {};
+  if (!r.foes || r.foes === 'level') { const s = foesFor(myLevel().level); if (s) r.foes = s; else delete r.foes; }
+  return r;
+};
 const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
 const saveRecords = () => save(REC, Records);
 const saveSettings = () => save(KEY, Settings);
