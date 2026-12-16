@@ -222,6 +222,13 @@ function frame(ts) {
     if (behind && !G.bgSkip) soften(V);
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
+      // frames a second (counted over half a second) and, online, the ping
+      G.fpsN = (G.fpsN || 0) + 1;
+      if (G.time - (G.fpsT || 0) >= 0.5) {
+        const fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time;
+        const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
+        $('perf').innerHTML = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+      }
       updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;

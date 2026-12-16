@@ -219,7 +219,7 @@ export function showResults(m, me, prog) {
 
   // your match in numbers
   const st = (v, l) => `<span><b>${v}</b>${l}</span>`;
-  $('rStats').innerHTML = st(me.kills, 'takedowns') + st(me.deaths, 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, 'chests') + st(me.coinsEarned, 'coins');
+  $('rStats').innerHTML = st(me.kills, me.kills === 1 ? 'takedown' : 'takedowns') + st(me.deaths, me.deaths === 1 ? 'fall' : 'falls') + st(Math.round(me.dmgDealt), 'damage') + st(me.built, 'built') + st(me.chests, me.chests === 1 ? 'chest' : 'chests') + st(me.coinsEarned, 'coins');
 
   // what you earned: the lines one by one, then the bar fills (and levels up)
   const box = document.querySelector('.res-xp');

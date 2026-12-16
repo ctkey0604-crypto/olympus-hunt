@@ -15,6 +15,7 @@ function player(name) {
   ws.onmessage = e => {
     const msg = JSON.parse(e.data); P.bytes += e.data.length;
     if (msg.t === 'room') P.room = msg;
+    else if (msg.t === 'pong') P.pong = performance.now() - msg.c;
     else if (msg.t === 'key') { P.m = fromKeyframe(msg.k); P.you = msg.you; }
     else if (msg.t === 'd' && P.m) { apply(P.m, msg.ops); applyGrids(P.m, msg.g); P.updates++; for (const ev of msg.ev || []) if (ev.type === 'chat') P.chat.push(ev); }
   };
@@ -49,6 +50,9 @@ else {
   if (!got || got.text !== 'hello team') fail('a team line should reach a teammate, cleaned');
   const myTeam = a.m.fighters.find(f => f.id === a.you).team;
   if (a.chat.some(e => e.team >= 0 && e.team !== myTeam)) fail('another team\'s own lines should not be sent to us');
+  a.ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); await sleep(800);
+  console.log('ping:', a.pong ? Math.round(a.pong) + ' ms' : 'no answer');
+  if (!a.pong) fail('the server should answer a ping');
   b.ws.close(); await sleep(800);
   const fbNow = a.m.fighters.find(f => f.id === b.you);
   if (!fbNow || fbNow.ctrl !== 'bot') fail('a bot should take the seat of someone who left');

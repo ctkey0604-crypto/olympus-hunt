@@ -84,6 +84,7 @@ export class Room {
   tellRoom() { const info = this.roomInfo(); for (const [ws, p] of this.people) this.send(ws, { ...info, you: p.pid }); }
 
   onMessage(ws, p, msg) {
+    if (msg.t === 'ping') { this.send(ws, { t: 'pong', c: +msg.c || 0 }); return; }   // the player's ping: straight back
     if (msg.t === 'hello') {
       p.name = cleanName(msg.name); p.look = msg.look && typeof msg.look === 'object' ? msg.look : null; p.hello = true;
       if (![...this.people.values()].some(q => q.leader)) p.leader = true;

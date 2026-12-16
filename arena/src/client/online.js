@@ -6,7 +6,7 @@
 
 export const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
-  ws: null, code: '', room: null, you: 0,
+  ws: null, code: '', room: null, you: 0, ping: 0,
   on: { room: null, key: null, delta: null, note: null, closed: null },
 };
 const here = p => new URL(p, location.href);
@@ -39,14 +39,16 @@ export function joinRoom(code, hello) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
-  Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0;
+  Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0; Net.ping = 0;
   ws.onopen = () => send({ t: 'hello', ...hello });
-  const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);   // quiet connections can be dropped: say we're still here
+  // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
+  const beat = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat); }, 2000);
   ws.onmessage = e => later(() => {
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
     else if (msg.t === 'key' && Net.on.key) Net.on.key(msg);
     else if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg);
+    else if (msg.t === 'pong' && Number.isFinite(msg.c)) Net.ping = Math.round(Net.ping ? Net.ping * 0.6 + (performance.now() - msg.c) * 0.4 : performance.now() - msg.c);   // the round trip, smoothed
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
   });
   ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
