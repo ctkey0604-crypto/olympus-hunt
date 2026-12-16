@@ -28,7 +28,7 @@ await sleep(1500);
 if (!a.room || a.room.people.length !== 2) fail('both people should be in the room: ' + JSON.stringify(a.room));
 if (!a.room.people.find(p => p.name === 'Ann').leader) fail('the first in should lead');
 a.ws.send(JSON.stringify({ t: 'size', n: 4 })); await sleep(200);
-a.ws.send(JSON.stringify({ t: 'start' }));
+a.ws.send(JSON.stringify({ t: 'start', pt: { minutes: 15 } }));   // (custom rules: a private match in this room, no matchmaking)
 await sleep(3000);
 if (!a.m || !b.m) fail('both should have the match');
 else {

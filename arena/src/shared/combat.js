@@ -153,8 +153,8 @@ function fireArrow(m, f, a, frac) {
   const dmg = lerp(D.minDmg, D.maxDmg, frac ** 1.4) * RARITY[a.r].mult * (m.cfg.damageMul || 1);
   const c = Math.cos(f.aim), s = Math.sin(f.aim);
   m.projectiles.push({ id: m.nextId++, kind: 'arrow', x: f.x + c * 6, y: f.y + s * 6, px: f.x, py: f.y, vx: c * speed, vy: s * speed,
-    owner: f.id, team: f.team, dmg, life: range / speed, knock: D.knock * (0.5 + frac), r: a.r, full: frac >= 0.98, dodged: [] });
-  f.cd = D.recover; f.act = null; f.shots++;
+    owner: f.id, team: f.team, dmg, life: range / speed, sx: f.x, sy: f.y, knock: D.knock * (0.5 + frac), r: a.r, full: frac >= 0.98, dodged: [] });
+  f.cd = D.recover + 0.35 * (1 - frac); f.act = null; f.shots++;   // quick taps can't be spammed: the less drawn, the longer before the next
   f.revealT = m.time + m.cfg.fighter.revealTime;
   emit(m, 'shoot', { id: f.id, frac });
 }
@@ -202,7 +202,8 @@ export function updateProjectiles(m, dt) {
       if (rollSafe(m, g)) { if (!p.dodged.includes(g.id)) { p.dodged.push(g.id); emit(m, 'dodge', { id: g.id }); } continue; }
       const owner = m.fighters.find(o => o.id === p.owner);
       const sp = Math.hypot(p.vx, p.vy);
-      if (hurt(m, g, p.dmg, owner || null, 'arrow', 'bow', (p.vx / sp) * p.knock, (p.vy / sp) * p.knock) && owner) owner.hits++;
+      const close = !p.high && Number.isFinite(p.sx) && Math.hypot(g.x - p.sx, g.y - p.sy) < 44 ? 0.6 : 1;   // point blank: a bow is no match for a blade
+      if (hurt(m, g, p.dmg * close, owner || null, 'arrow', 'bow', (p.vx / sp) * p.knock, (p.vy / sp) * p.knock) && owner) owner.hits++;
       done = true; break;
     }
     if (done) continue;

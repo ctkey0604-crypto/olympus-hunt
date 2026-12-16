@@ -104,6 +104,7 @@ export class Room {
       p.name = cleanName(msg.name); p.look = msg.look && typeof msg.look === 'object' ? msg.look : null; p.hello = true;
       p.party = /^[A-Z]{5}$/.test(msg.party || '') ? msg.party : '';   // (came from a party: they play together, gold names)
       if (![...this.people.values()].some(q => q.leader)) p.leader = true;
+      if (this.auto && !(this.m && this.m.phase !== 'over')) { this.send(ws, { t: 'back' }); return; }   // a matchmaker's match that's over: back to the lobby
       if (this.phase === 'match' && this.m && this.m.phase !== 'over') this.seat(p, Number.isInteger(msg.team) ? msg.team : undefined);   // a match is on: straight in (on the team the matchmaker picked)
       this.tellRoom();
     } else if (msg.t === 'size' && p.leader && this.phase === 'lobby' && [2, 4, 6].includes(msg.n)) {
@@ -193,7 +194,10 @@ export class Room {
       else if (p.fid) { const f = m.fighters.find(g => g.id === p.fid); this.send(ws, msgFor(f ? f.team : -9)); }
     }
   }
-  stop() { clearInterval(this.timer); this.timer = 0; clearTimeout(this.emptyT); this.m = null; this.phase = 'lobby'; }
+  stop() {
+    clearInterval(this.timer); this.timer = 0; clearTimeout(this.emptyT); this.m = null; this.phase = 'lobby';
+    if (this.auto) try { mm(this.env).fetch('https://mm/done', { method: 'POST', body: JSON.stringify({ code: this.code }) }); } catch (e) { /* fine */ }   // (no more joining it)
+  }
   // The party's leader pressed Play: the matchmaker puts the party in a match with whoever else is looking (as one
   // team: everyone else is an enemy), and everyone here is told where to go.
   async findMatch() {
