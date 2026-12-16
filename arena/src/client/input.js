@@ -18,11 +18,11 @@ import { autoSpot } from '../shared/autobuild.js';
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'],
+  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'], cast: ['KeyR'],
 };
 const CODE_ACTION = {};
 for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
-const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade']);
+const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade', 'cast']);
 
 export const Input = {
   mode: 'mouse',                     // 'mouse' | 'keys' | 'touch'
@@ -131,7 +131,7 @@ export function bindInput(canvas, ui) {
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
-  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); if (ui.spellBtn) tap(ui.spellBtn, () => I.press('cast')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
@@ -199,7 +199,7 @@ export function sample(m, me, toWorld) {
 
   const latch = I.latch;
   b.upgrade = !!latch.upgrade || I.held.upgrade;
-  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
+  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire; b.cast = !!latch.cast;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are

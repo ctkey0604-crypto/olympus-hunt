@@ -129,7 +129,7 @@ export function applyGrids(m, edits) {
 // ---- buttons, from a player to the server ----
 // Moving and aiming are "what's held now"; a tap (roll, swap, heal, ...) must never get lost between two sends, so taps
 // are kept until sent; build requests queue up.
-const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade'];
+const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade', 'cast'];
 export function mergeInput(acc, b) {
   const o = acc || { builds: [] };
   for (const [k, v] of Object.entries(b)) {

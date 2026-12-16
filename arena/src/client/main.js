@@ -6,7 +6,7 @@ import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
 import { hurt } from '../shared/combat.js';
-import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } from '../shared/data.js';
+import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom } from '../shared/data.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
@@ -19,7 +19,7 @@ import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, ho
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
-import { iconURL } from './art.js';
+import { iconURL, SPELL_COL } from './art.js';
 import { bodyFrames } from './body.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
@@ -479,6 +479,16 @@ function onEvent(e) {
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
+    case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
+      const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
+      fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
+      burst(e.tx, e.ty - 6, 12, [col, '#ffffff'], 60, 8);
+      if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
+      sfx(e.s === 'fireball' ? 'swing' : 'heal', f.x, f.y, 0.8);
+      if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
+      break;
+    }
+    case 'fireball': { burst(e.x, e.y - 4, 26, ['#ff7a2b', '#ffd463', '#d9493b', '#4a3a30'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('cannon', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': burst(e.x, e.y, 4, ['#8a6b42', '#c09a63'], 30, 2); sfx('thunk', e.x, e.y, 0.6); break;
@@ -645,7 +655,7 @@ function boot() {
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'),
   });
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
@@ -784,6 +794,7 @@ function boot() {
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));
   $('itElixir').addEventListener('click', () => Input.press('heal', 'elixir'));
   $('itFire').addEventListener('click', () => Input.press('fire'));
+  $('itSpell').addEventListener('click', () => Input.press('cast'));
   $('itShip').addEventListener('click', () => Input.press('call'));
   $('itBuild').addEventListener('click', () => setBuild(!Input.build.on));
   $('buildDone').addEventListener('click', () => setBuild(false));

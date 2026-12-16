@@ -26,6 +26,16 @@ export const RARITY = [
 ];
 
 // Things you carry. Heals take time to use; armor is put on at once; firebombs are thrown.
+// SPELL SCROLLS (Connor, 16 Dec): one use each, one carried at a time (its own slot; R, or the Spell button). Found
+// most at the golden chests in the middle, less in supply crates, rarely in chests. Fireball is the answer to stone.
+export const SPELLS = {
+  mend:     { name: 'Mending scroll',  short: 'Mending',  heal: 70, blurb: 'Heals you a lot, at once' },
+  fireball: { name: 'Fireball scroll', short: 'Fireball', dmg: 40, r: 30, speed: 300, range: 260, wood: 200, stone: 300, building: 160, hearth: 60, blurb: 'Bursts on whatever it hits: hurts everyone there and smashes stone' },
+  blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
+  ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
+  frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
+};
+export const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -88,8 +98,8 @@ export const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.
 export const LOOT = {
 // Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
   // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
-  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7 }] },   // a weapon now and then (about 1 in 15)
-  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 60, herb: 40 }] },
+  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7, spell: 6 }] },   // a spell scroll about 1 in 17   // a weapon now and then (about 1 in 15)
+  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 45, herb: 30, spell: 25 }] },   // a spell scroll 1 in 4
   ship:   { rarity: [0, 0, 0, 100] },
 };
 export const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };

@@ -3,7 +3,7 @@
 // { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
 
 import { rnd, pickWeighted } from './rng.js';
-import { LOOT, WEAPON_WEIGHTS, SHIPMENT } from './data.js';
+import { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS } from './data.js';
 import { walkableTile, solidAt } from './physics.js';
 
 export function rollRarity(m, weights) {
@@ -14,6 +14,7 @@ function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
   if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
   if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
+  if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
   return { k: kind };
 }
 // One item per roll in the table, plus the chest's coins.
@@ -25,7 +26,9 @@ export function rollItems(m, tableId, coins) {
 }
 // A shipment: one strong weapon plus the extras.
 export function shipItems(m) {
-  return [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
+  const out = [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
+  if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
+  return out;
 }
 // Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for drawing).
 export function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0) {

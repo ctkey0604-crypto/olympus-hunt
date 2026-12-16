@@ -399,6 +399,15 @@ export function drawWorld(V, m, cam, fx, o) {
   for (const p of m.projectiles) {
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
     if (!inView(x, y, 20)) continue;
+    if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
+      const a = Math.atan2(p.vy, p.vx), yy = y - 6;
+      ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
+      ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 3, Math.round(yy) - 2, 6, 5); ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 3, 4, 7);
+      ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 2, 4, 4);
+      ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x) - 1, Math.round(yy) - 1, 2, 2);
+      continue;
+    }
     if (p.kind === 'jar') {
       const k = 1 - p.life / p.max, lift = Math.sin(k * Math.PI) * 14 + 6, s = ITEM_SPR.fire;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -574,6 +583,8 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   ellipse(ctx, x, y + 1, 5, 2, 'rgba(0,0,0,.3)');
   if (isMe) { ctx.globalAlpha = 0.55; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y + 1 + Math.sin(a) * 3), 1, 1); } ctx.globalAlpha = 1; }
   if (f.inBush) ctx.globalAlpha = 0.6;
+  if (m.time < f.wardT) { ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 8); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + t; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 7 + Math.sin(a) * 9), 1, 1); } ctx.globalAlpha = 1; }   // a ward: a gold shimmer
+  if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 5 + ((t * 13 + f.id) % 10)), Math.round(y - 14 + ((t * 7) % 12)), 1, 1); }   // frost: ice glints
   if (m.time < f.shieldT && Math.floor(t * 10) % 2) ctx.globalAlpha = 0.5;          // the shield after coming back: a blink
   const white = (fx.flashes.get(f.id) || 0) > 0;
   let topY = y - 20;

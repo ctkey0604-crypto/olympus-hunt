@@ -1,9 +1,9 @@
 // COMBAT: swings, arrows, rolls, sprinting and stamina, healing, firebombs, damage, deaths, coins.
 // Everything a fighter does with their buttons, except opening things and building (match.js, build.js).
 
-import { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
+import { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } from './data.js';
 import { clamp, lerp, angTo, angDiff, segDist2 } from './util.js';
-import { firstBlock, lineClear, tileAt } from './physics.js';
+import { firstBlock, lineClear, tileAt, moveCircle } from './physics.js';
 import { T } from './map.js';
 import { spawnLoot } from './loot.js';
 import { emit } from './events.js';
@@ -12,7 +12,7 @@ import { hitNature } from './nature.js';
 
 export { emit };
 export const weaponOf = f => f.weapons[f.slot] || { w: 'fists', r: 0 };
-export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
+export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 export const rolling = f => f.rollT > 0;
 // The part of a roll where nothing can hurt you.
 export function rollSafe(m, f) {
@@ -72,6 +72,7 @@ export function actFighter(m, f, I, dt) {
   }
   if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
   if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
+  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f);
 
   // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
@@ -158,6 +159,36 @@ function fireArrow(m, f, a, frac) {
   f.revealT = m.time + m.cfg.fighter.revealTime;
   emit(m, 'shoot', { id: f.id, frac });
 }
+// A spell scroll, read: used up at once.
+function castSpell(m, f) {
+  const s = f.spell, S = SPELLS[s]; if (!S) return;
+  f.spell = ''; f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
+  const c = Math.cos(f.aim), sn = Math.sin(f.aim), x0 = f.x, y0 = f.y;
+  if (s === 'mend') { const before = f.hp; f.hp = Math.min(f.maxHp, f.hp + S.heal); emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item: 'mend' }); }
+  else if (s === 'ward') f.wardT = m.time + S.time;
+  else if (s === 'frost') { for (const g of m.fighters) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) g.slowT = m.time + S.time; }
+  else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
+  else if (s === 'fireball') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
+    owner: f.id, team: f.team, life: S.range / S.speed, dodged: [] });
+  emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
+}
+// The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
+function fireballBurst(m, p, x, y, blk) {
+  const S = SPELLS.fireball, TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'fireball', { x, y, team: p.team });
+  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, S.dmg, owner, 'fire', 'fireball');
+  const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
+  for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
+    const b = pieceAt(m, tx, ty);
+    if (!b || b.team === p.team || seen.has(b.id)) continue;
+    const near = (blk && blk.tx === tx && blk.ty === ty) || Math.hypot((tx + 0.5) * TS - x, (ty + 0.5) * TS - y) < S.r + 8;
+    if (!near) continue;
+    seen.add(b.id);
+    const mat = PIECES[b.kind].mat;
+    damagePiece(m, b, b.kind === 'hearth' ? S.hearth : mat === 'stone' ? S.stone : mat === 'wood' && (b.kind === 'wall' || b.kind === 'door') ? S.wood : S.building, owner, 'fire');
+  }
+  startFire(m, x, y, p.team, p.owner);
+}
 function throwFire(m, f) {
   if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
   const B = m.cfg.build.fire, c = Math.cos(f.aim), s = Math.sin(f.aim);
@@ -185,12 +216,18 @@ export function updateProjectiles(m, dt) {
     const blk = p.high ? null : firstBlock(m.map, p.x, p.y, nx, ny, p.team);   // tower arrows fly over walls
     if (blk) {
       if (p.kind === 'jar') { startFire(m, p.x, p.y, p.team, p.owner); continue; }
+      if (p.kind === 'fireball') { fireballBurst(m, p, p.x, p.y, blk); continue; }
       const b = pieceAt(m, blk.tx, blk.ty);
       if (b && b.team !== p.team) damagePiece(m, b, pieceDamage(m, b, 'arrow', 'bow', p.dmg), m.fighters.find(o => o.id === p.owner) || null, 'arrow');
       emit(m, 'thunk', { x: nx, y: ny });
       continue;
     }
     p.x = nx; p.y = ny; p.life -= dt;
+    if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight
+      const hit = m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
+      if (hit || p.life <= 0) fireballBurst(m, p, p.x, p.y, null); else keep.push(p);
+      continue;
+    }
     if (p.kind === 'jar') {                                // a jar flies over people and bursts where it lands
       if (p.life > 0) keep.push(p); else startFire(m, p.x, p.y, p.team, p.owner);
       continue;
@@ -255,6 +292,7 @@ export function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (!g.alive || m.phase === 'over') return 0;
   if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
   if (m.time < g.shieldT) return 0;
+  if (m.time < g.wardT) amount *= SPELLS.ward.take;           // a ward: half damage
   amount = Math.max(1, Math.round(amount));
   const toArmor = Math.min(g.armor, amount);
   g.armor -= toArmor;
@@ -280,6 +318,8 @@ function kill(m, g, src, cause, w) {
   const items = [], lost = [];
   for (const wp of g.weapons) if (wp) lost.push({ k: 'weapon', w: wp.w, r: wp.r });
   for (const k of ['herb', 'elixir', 'fire']) if (g.items[k]) lost.push({ k, n: g.items[k] });
+  if (g.spell) lost.push({ k: 'spell', s: g.spell });
+  g.spell = ''; g.wardT = g.slowT = -9;
   const spill = Math.floor(g.coins * m.cfg.coins.dropShare);
   if (spill > 0) { items.push({ k: 'coins', n: spill }); g.coins -= spill; }
   g.weapons = [null, null]; g.items = { herb: 0, elixir: 0, fire: 0 }; g.armor = 0;

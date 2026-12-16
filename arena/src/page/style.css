@@ -774,3 +774,6 @@ body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-s
 #mmBox span{color:var(--bone-dim);font-size:13px}
 #mmBox .spin{width:14px;height:14px;background:var(--gold);animation:mmSpin 1s steps(4) infinite}
 @keyframes mmSpin{to{transform:rotate(360deg)}}
+#tSpell{right:max(252px,calc(env(safe-area-inset-right) + 238px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:11px;box-shadow:inset 0 0 0 3px #b68cffaa!important}   /* the spell scroll you carry */
+body.building #tSpell{display:none}
+#itSpell .ic{width:16px;height:16px}

@@ -7,7 +7,7 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom, freshBotName } from './data.js';
+import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } from './combat.js';
@@ -57,7 +57,7 @@ function makeFighter(m, o) {
     x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
-    weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
+    weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
@@ -117,7 +117,7 @@ export function stepMatch(m, inputs) {
       if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
     }
     actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade };
+    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast };
   }
   moveFighters(m, dt);
   updateProjectiles(m, dt);
@@ -177,6 +177,7 @@ function moveFighters(m, dt) {
       let sp = C.speed;
       const a = f.act;
       if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+      if (m.time < f.slowT) sp *= SPELLS.frost.slow;          // frost
       if (f.sprinting) sp *= C.sprintMul;
       else if (f.exhausted) sp *= C.exhaustedSpeed;
       vx = f.mx * sp; vy = f.my * sp;
@@ -234,6 +235,11 @@ function takeAuto(m, f, l) {
     f.items[it.k] += n; it.n -= n;
     emit(m, 'pickup', { id: f.id, item: { k: it.k, n } });
     return it.n <= 0;
+  }
+  if (it.k === 'spell') {                              // a scroll: one at a time (walk over another and it stays there)
+    if (f.spell) return false;
+    f.spell = it.s; emit(m, 'pickup', { id: f.id, item: it });
+    return true;
   }
   if (it.k === 'scraps' || it.k === 'plate') {
     const cap = m.cfg.fighter.maxArmor;

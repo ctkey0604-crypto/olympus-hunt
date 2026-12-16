@@ -87,6 +87,7 @@ function think(m, f) {
     }
   }
   act(m, f, b, I, dt);
+  useSpell(m, f, b, I);
   return I;
 }
 
@@ -121,6 +122,28 @@ export function adaptSkill(m) {
   const want = clamp((ours - theirs) / 30, -1, 1) * 0.5 + clamp(kd / 6, -1, 1) * 0.4;   // -0.9 (crushed) .. +0.9 (crushing)
   m._adapt = (m._adapt || 0) + clamp(want - (m._adapt || 0), -0.15, 0.15);
   for (const f of m.fighters) if (f.ctrl === 'bot' && f.bot && !mine.has(f.team)) f.bot.sk = skillFor(m, f, true);
+}
+
+// A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
+// a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
+// the wall in the way of a raid.
+function useSpell(m, f, b, I) {
+  if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
+  const tgt = byId(m, b.tgt), d = tgt && tgt.alive ? Math.hypot(tgt.x - f.x, tgt.y - f.y) : 999, hp = f.hp / f.maxHp;
+  const near = m.fighters.filter(g => g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < 62).length;
+  let go = false;
+  if (f.spell === 'mend') go = hp < 0.4;
+  else if (f.spell === 'ward') go = near > 0 && hp < 0.75;
+  else if (f.spell === 'frost') go = near >= (b.mode === 'retreat' ? 1 : 2);
+  else if (f.spell === 'blink') { go = b.mode === 'retreat' && d < 80; if (go) I.aim = angTo(tgt.x, tgt.y, f.x, f.y); }
+  else if (f.spell === 'fireball') {
+    if (tgt && tgt.alive && d > 45 && d < 230 && lineClear(m.map, f.x, f.y, tgt.x, tgt.y, f.team)) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y) + (rnd(m) - 0.5) * b.sk.aimErr; }
+    else if (b.mode === 'raid' && b.job && b.job.kind === 'raid') {
+      const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m);
+      if (pc && pc.team !== f.team) { const x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (Math.hypot(x - f.x, y - f.y) < 150) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
+    }
+  }
+  if (go) I.cast = true;
 }
 
 // Now and then, between decisions: a pause to look around, or (after taking someone down) a little celebration.
