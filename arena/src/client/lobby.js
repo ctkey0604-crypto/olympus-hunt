@@ -10,7 +10,7 @@ import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted, setMusic, isMusicOn } from './audio.js';
 import { chatMode, setChatMode } from './chatbox.js';
-import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, addFriend, answerFriend, removeFriend, inviteFriend } from './online.js';
+import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -28,7 +28,21 @@ export function initLobby(settings, save) {
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
-  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') netAction('add'); });
+  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Escape') hideSug(); });
+  // As you type a name: the closest names of people who've played, to tap (it fills the box; then Add)
+  let sugT = 0, sugQ = '';
+  $('friends').addEventListener('input', e => {
+    if (e.target.id !== 'frName') return;
+    clearTimeout(sugT);
+    const q = e.target.value.trim();
+    if (!q) { hideSug(); return; }
+    sugT = setTimeout(async () => {
+      sugQ = q; const names = await searchNames(q).catch(() => []);
+      const box = $('frSug'); if (!box || sugQ !== q || ($('frName').value || '').trim() !== q) return;
+      box.innerHTML = names.map(n => `<button type="button" role="option" data-net="pick" data-name="${esc(n.name)}">${esc(n.name)}${n.friend ? '<small>friend</small>' : ''}</button>`).join('');
+      box.hidden = !names.length;
+    }, 180);
+  });
   Acct.on.change = () => { showName(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -72,6 +86,7 @@ export function initLobby(settings, save) {
     settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
   });
 }
+const hideSug = () => { const b = $('frSug'); if (b) { b.hidden = true; b.innerHTML = ''; } };
 const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
 const teams = () => (Dev.on && L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
@@ -308,7 +323,7 @@ function friendsHTML() {
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
   const inv = 'Invite';
   return `<h3>Friends <small class="who">signed in as ${esc(Acct.name)}</small></h3>
-    <div class="joinrow"><input id="frName" type="text" maxlength="24" placeholder="Add a friend by name" autocomplete="off" spellcheck="false" aria-label="Friend's name"><button type="button" class="word" data-net="add">Add</button></div>
+    <div class="joinrow"><input id="frName" type="text" maxlength="24" placeholder="Add a friend by name" autocomplete="off" spellcheck="false" aria-label="Friend's name"><button type="button" class="word" data-net="add">Add</button></div><div id="frSug" role="listbox" hidden></div>
     ${D.incoming && D.incoming.length ? `<p class="cap">Want to be your friend</p><ul class="roomlist">${D.incoming.map(n => `<li>${esc(n)}<span class="sp"></span><button type="button" class="word on" data-net="yes" data-name="${esc(n)}">Accept</button><button type="button" class="word" data-net="no" data-name="${esc(n)}">No</button></li>`).join('')}</ul>` : ''}
     ${D.friends && D.friends.length ? `<ul class="roomlist">${D.friends.map(f => `<li><i class="dot${f.online ? ' on' : ''}"></i>${esc(f.name)}${Net.code && f.room === Net.code ? ' <small>in your room</small>' : f.online ? ' <small>online</small>' : ''}<span class="sp"></span>${f.online && !(Net.code && f.room === Net.code) ? `<button type="button" class="word on" data-net="invite" data-name="${esc(f.name)}">${inv}</button>` : ''}<button type="button" class="word x" data-net="remove" data-name="${esc(f.name)}" aria-label="Remove ${esc(f.name)}">×</button></li>`).join('')}</ul>` : '<p class="hint">No friends yet: add someone by the name they use on Olympus Hunt, then invite them to play with you.</p>'}
     ${D.outgoing && D.outgoing.length ? `<p class="hint">Waiting for: ${D.outgoing.map(esc).join(', ')}</p>` : ''}
@@ -320,6 +335,7 @@ async function netAction(act, name) {
   try {
     if (act === 'none') return;
     else if (act === 'leave') { leaveRoom(); showRoom(); }
+    else if (act === 'pick') { const i = $('frName'); i.value = name; hideSug(); i.focus(); return; }
     else if (act === 'add') {
       const n = ($('frName').value || '').trim(); if (!n) return;
       const r = await addFriend(n);

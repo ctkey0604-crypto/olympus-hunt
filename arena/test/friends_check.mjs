@@ -23,6 +23,11 @@ hubA.send(JSON.stringify({ t: 'invite', to: bn, code: 'ABCDE' })); await sleep(6
 if (!gotB.some(m => m.t === 'invited' && m.from === an && m.code === 'ABCDE')) fail('Bob should get the invite: ' + JSON.stringify(gotB));
 await api(A, '/api/friends/remove', { name: bn });
 if ((await api(B, '/api/friends')).friends.length) fail('removing should work both ways');
+// typing a name: the closest names of people who've played (a slip of a letter too)
+const typo = bn.slice(0, 1) + bn.slice(2), sug = await api(A, '/api/friends/search?q=' + encodeURIComponent(bn.slice(0, 3)));
+if (!(sug.names || []).some(n => n.name === bn)) fail('typing the start of a name should suggest it: ' + JSON.stringify(sug));
+const sug2 = await api(A, '/api/friends/search?q=' + encodeURIComponent(typo));
+if (!(sug2.names || []).some(n => n.name === bn)) fail('a name with a letter missing should still find it: ' + JSON.stringify(sug2));
 hubA.close(); hubB.close();
-console.log(problems ? `${problems} problem(s)` : 'Friends work: request, accept, online, invite, remove');
+console.log(problems ? `${problems} problem(s)` : 'Friends work: request, accept, online, invite, remove, name suggestions');
 process.exit(problems ? 1 : 0);

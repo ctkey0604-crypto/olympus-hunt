@@ -226,6 +226,17 @@ async function tables(env) {
   tablesReady = true;
 }
 const hub = env => env.HUB.get(env.HUB.idFromName('hub'));
+// How many letters to change to turn one name into the other (for "did you mean").
+function dist(a, b) {
+  if (Math.abs(a.length - b.length) > 3) return 99;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length];
+}
 async function friendsApi(req, env, path) {
   const h = req.headers.get('Authorization') || '', me = await who(env, h.startsWith('Bearer ') ? h.slice(7).trim() : '');
   if (!me) return json({ error: 'Sign in with your InspiraPixel account first' }, 401);
@@ -247,6 +258,21 @@ async function friendsApi(req, env, path) {
     let online = {};
     try { online = await (await hub(env).fetch('https://hub/online', { method: 'POST', body: JSON.stringify({ keys: fr.map(f => f.key) }) })).json(); } catch (e) { /* fine */ }
     return json({ me: me.name, friends: fr.map(f => ({ name: f.name, online: !!online[f.key], room: online[f.key] && online[f.key].room || '' })), incoming: inc.map(r => r.name), outgoing: out.map(r => r.name) });
+  }
+  if (path === '/api/friends/search' && req.method === 'GET') {   // names like what you're typing (people who've played)
+    const q = (new URL(req.url).searchParams.get('q') || '').trim().toLowerCase().slice(0, 40);
+    if (!q) return json({ names: [] });
+    const esc = s => s.replace(/[\\%_]/g, c => '\\' + c), seen = new Set([me.key]), list = [];
+    const add = rows => { for (const r of rows || []) if (!seen.has(r.key) && list.length < 6) { seen.add(r.key); list.push(r); } };
+    add((await DB.prepare("SELECT key, name FROM profiles WHERE key LIKE ? ESCAPE '\\' ORDER BY seen DESC LIMIT 8").bind(esc(q) + '%').all()).results);   // starts with it
+    if (list.length < 6) add((await DB.prepare("SELECT key, name FROM profiles WHERE key LIKE ? ESCAPE '\\' ORDER BY seen DESC LIMIT 8").bind('%' + esc(q) + '%').all()).results);   // has it inside
+    if (list.length < 3 && q.length >= 3) {               // a typo: the closest names among people seen lately
+      const rows = (await DB.prepare('SELECT key, name FROM profiles ORDER BY seen DESC LIMIT 3000').all()).results || [];
+      const near = rows.map(r => ({ r, d: Math.min(dist(q, r.key), dist(q, r.key.slice(0, q.length)) + 1) })).filter(x => x.d <= Math.max(1, Math.floor(q.length / 3)));
+      near.sort((a, b) => a.d - b.d); add(near.map(x => x.r));
+    }
+    const fr = new Set(((await DB.prepare('SELECT b FROM friends WHERE a = ?').bind(me.key).all()).results || []).map(r => r.b));
+    return json({ names: list.map(r => ({ name: r.name, friend: fr.has(r.key) })) });
   }
   const other = String(body.name || '').trim().toLowerCase().slice(0, 40);
   if (!other) return json({ error: 'Type a name' }, 400);

@@ -98,6 +98,7 @@ function connectHub() {
 const hubSend = o => { const ws = Acct.hub; if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); };
 export const hubRoom = code => hubSend({ t: 'room', code: code || '' });   // friends see which room you're in
 export async function refreshFriends() { if (!Acct.name) return; Acct.data = await api('api/friends'); if (Acct.on.change) Acct.on.change(); if (Acct.on.friends) Acct.on.friends(); }
+export async function searchNames(q) { const r = await api('api/friends/search?q=' + encodeURIComponent(q)); return (r && r.names) || []; }
 export async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
 export async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
 export async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }
