@@ -24,6 +24,7 @@ export function initLobby(settings, save) {
   L.settings = settings; L.save = save;
   document.body.classList.toggle('noperf', settings.perf === false);
   document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
+  $('meCanvas').addEventListener('click', () => { L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; L.walkT = 0; });
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
@@ -187,6 +188,7 @@ const UI_ICONS = {
   book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
   gear:    ['...ww...', '.w.ww.w.', '..wwww..', 'wwwWWwww', 'wwwWWwww', '..wwww..', '.w.ww.w.', '...ww...'],
   full:    ['www..www', 'w......w', 'w......w', '........', '........', 'w......w', 'w......w', 'www..www'],
+  dice:    ['wwwwwww', 'wWwwwWw', 'wwwwwww', 'wwwWwww', 'wwwwwww', 'wWwwwWw', 'wwwwwww'],
   chat:    ['.wwwwwww.', 'wwwwwwwww', 'wwWwWwWww', 'wwwwwwwww', '.wwwwwww.', '..ww.....', '.w.......'],
   exit:    ['..w..w..', '..w..w..', 'www..www', '........', '........', 'www..www', '..w..w..', '..w..w..'],
 };
@@ -253,16 +255,38 @@ function swatch(k, i, opt, on) {
   const name = CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`;
   return `<button type="button" class="sw${on ? ' on' : ''}${L ? ' locked' : ''}" ${L ? `disabled title="Unlocks at level ${L}"` : ''} data-k="${k}" data-i="${i}" style="--c:${col};--d:${dark}" aria-label="${esc(name)}${L ? `, unlocks at level ${L}` : ''}">${L ? `<small>${L}</small>` : ''}</button>`;
 }
+// Customize: your name (and a dice for a random look), then sections. Body, hair and headwear show as little
+// pictures of you wearing each choice; colours as swatches. Locked choices show the level that unlocks them.
+// Tap your fighter on the stage to turn them round.
+const PORTRAITS = new Map();
+function portrait(c, k, i) {                          // your fighter from the waist up, with choice i of k
+  const look = lookFrom(Object.assign({}, c, { [k]: i })), key = JSON.stringify(look);
+  if (PORTRAITS.has(key)) return PORTRAITS.get(key);
+  const fr = bodyFrames(look).front.idle, img = fr.n, s = 3, h = Math.max(8, img.height - 9);   // head and shoulders
+  const cv = document.createElement('canvas'); cv.width = (img.width + 2) * s; cv.height = (h + 1) * s;
+  const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
+  x.drawImage(img, 0, 0, img.width, h, s, s, img.width * s, h * s);
+  const url = cv.toDataURL(); if (PORTRAITS.size > 400) PORTRAITS.clear(); PORTRAITS.set(key, url);
+  return url;
+}
 export function drawLocker() {
-  const c = lookChoices(), row = (label, html) => `<div class="lk"><span>${esc(label)}</span><div class="lkopts">${html}</div></div>`;
-  const words = k => CUSTOM[k].options.map((o, i) => { const L = locked(k, i); return `<button type="button" class="word${c[k] === i ? ' on' : ''}${L ? ' locked' : ''}" ${L ? 'disabled' : ''} data-k="${k}" data-i="${i}">${esc(CUSTOM[k].names[i])}${L ? `<small>Lv ${L}</small>` : ''}</button>`; }).join('');
-  const sws = k => CUSTOM[k].options.map((o, i) => swatch(k, i, o, c[k] === i)).join('');
+  const c = lookChoices();
+  const sec = (title, html, note = '') => `<section class="lksec"><h4>${esc(title)}${note ? `<small>${note}</small>` : ''}</h4>${html}</section>`;
+  const tiles = k => `<div class="lktiles">${CUSTOM[k].options.map((o, i) => {
+    const Lv = locked(k, i), on = c[k] === i;
+    return `<button type="button" class="tile${on ? ' on' : ''}${Lv ? ' locked' : ''}" ${Lv ? `disabled title="Unlocks at level ${Lv}"` : ''} data-k="${k}" data-i="${i}" aria-label="${esc(CUSTOM[k].names[i])}${Lv ? `, unlocks at level ${Lv}` : ''}"><img src="${portrait(c, k, i)}" alt=""><span>${esc(CUSTOM[k].names[i])}</span>${Lv ? `<em>Lv ${Lv}</em>` : ''}</button>`;
+  }).join('')}</div>`;
+  const sws = k => `<div class="lkopts">${CUSTOM[k].options.map((o, i) => swatch(k, i, o, c[k] === i)).join('')}</div>`;
+  const cname = k => (CUSTOM[k].names ? CUSTOM[k].names[c[k]] : '');
   $('locker').innerHTML =
-    row('Name', `<input id="lkName" type="text" maxlength="12" placeholder="You" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false">`) +
-    row('Body', words('body')) + row('Skin', sws('skin')) + row('Hair', words('style')) + row('Hair colour', sws('hair')) +
-    row('Eyes', sws('eyes')) + row('Outfit', sws('outfit')) + row('Headwear', words('hat')) +
-    row('Turn', VIEWS.map(v => `<button type="button" class="word${L.dir === v ? ' on' : ''}" data-view="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join('')) +
-    `<div class="lkfoot"><button type="button" id="lkRandom" class="word">Surprise me</button><p class="hint">Play matches to level up: new headwear, hair and outfit colours unlock as you go. In a match your tunic shows your team's colour and your outfit colour goes on the trim. Saved on this device; with online play it goes with your InspiraPixel account.</p></div>`;
+    `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>` +
+    sec('Body', tiles('body') + sws('skin')) +
+    sec('Hair', tiles('style') + sws('hair')) +
+    sec('Eyes', sws('eyes')) +
+    sec('Outfit', sws('outfit'), esc(cname('outfit'))) +
+    sec('Headwear', tiles('hat')) +
+    `<p class="hint lkhint">Tap your fighter to turn them round. Levels unlock new headwear, hair and colours. In a match your tunic shows your team's colour, with your outfit colour on the trim.</p>`;
+  drawUiIcons();
 }
 // The Friends panel: play online with friends in a room (a code or a link), and what's coming (friends lists).
 function drawFriends() {
