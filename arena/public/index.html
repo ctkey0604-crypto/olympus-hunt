@@ -795,6 +795,9 @@ body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-s
 #mmBox span{color:var(--bone-dim);font-size:13px}
 #mmBox .spin{width:14px;height:14px;background:var(--gold);animation:mmSpin 1s steps(4) infinite}
 @keyframes mmSpin{to{transform:rotate(360deg)}}
+#tSpell{right:max(252px,calc(env(safe-area-inset-right) + 238px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:11px;box-shadow:inset 0 0 0 3px #b68cffaa!important}   /* the spell scroll you carry */
+body.building #tSpell{display:none}
+#itSpell .ic{width:16px;height:16px}
 
 </style>
 </head>
@@ -835,6 +838,7 @@ body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-s
     <div id="pack">
       <button type="button" class="item" id="itHerb"><img class="ic" data-icon="herb" alt="Herbs"><b>0</b></button>
       <button type="button" class="item" id="itElixir"><img class="ic" data-icon="elixir" alt="Elixir"><b>0</b></button>
+      <button type="button" class="item key spell" id="itSpell" hidden></button>
       <button type="button" class="item" id="itFire" hidden><img class="ic" data-icon="fire" alt="Firebomb"><b>0</b><kbd>G</kbd></button>
       <button type="button" class="item key" id="itBuild"><img class="ic" data-icon="build" alt=""><span><kbd>B</kbd> Build</span></button>
       <button type="button" class="item key ship" id="itShip"><img class="ic" data-icon="coins" alt=""><span><kbd>T</kbd> Shipment</span><b id="shipCost">120</b></button>
@@ -872,6 +876,7 @@ body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-s
   <button type="button" id="tSwap" class="tb">Swap</button>
   <button type="button" id="tHeal" class="tb">Heal</button>
   <button type="button" id="tFire" class="tb" hidden>Fire</button>
+  <button type="button" id="tSpell" class="tb spell" hidden>Spell</button>
   <button type="button" id="tBuild" class="tb">Build</button>
   <button type="button" id="tShip" class="tb ship">Ship<small id="tShipCost">120</small></button>
 </div>
@@ -1148,7 +1153,7 @@ const BASE_CONFIG = {
       normal: { think: 0.26, react: 0.5,  aimErr: 0.24, turn: 6,  dodge: 0.2,  draw: 0.7,  strafe: 0.45, lead: 0.6,  pause: 0.45, aggro: [0.45, 0.85] },
       hard:   { think: 0.14, react: 0.26, aimErr: 0.1,  turn: 11, dodge: 0.45, draw: 0.85, strafe: 0.8,  lead: 0.9,  pause: 0.2,  aggro: [0.6, 0.95] },
     },
-    foes: null,                    // the skill of bots on teams with no real player on them (null: the same as skill); see NEWCOMER
+    foes: null,                    // a fixed skill for bots on teams with no real player (Playtest; null: they adapt, see adaptSkill in bots.js)
     humanBoost: 0,                 // (bots used to get sharper against real players; playtests found them too perfect)
     pathsPerTick: 3,
   },
@@ -1264,6 +1269,16 @@ const RARITY = [
 ];
 
 // Things you carry. Heals take time to use; armor is put on at once; firebombs are thrown.
+// SPELL SCROLLS (Connor, 16 Dec): one use each, one carried at a time (its own slot; R, or the Spell button). Found
+// most at the golden chests in the middle, less in supply crates, rarely in chests. Fireball is the answer to stone.
+const SPELLS = {
+  mend:     { name: 'Mending scroll',  short: 'Mending',  heal: 70, blurb: 'Heals you a lot, at once' },
+  fireball: { name: 'Fireball scroll', short: 'Fireball', dmg: 40, r: 30, speed: 300, range: 260, wood: 200, stone: 300, building: 160, hearth: 60, blurb: 'Bursts on whatever it hits: hurts everyone there and smashes stone' },
+  blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
+  ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
+  frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
+};
+const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
 const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -1326,8 +1341,8 @@ const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
 const LOOT = {
 // Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
   // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
-  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7 }] },   // a weapon now and then (about 1 in 15)
-  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 60, herb: 40 }] },
+  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7, spell: 6 }] },   // a spell scroll about 1 in 17   // a weapon now and then (about 1 in 15)
+  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 45, herb: 30, spell: 25 }] },   // a spell scroll 1 in 4
   ship:   { rarity: [0, 0, 0, 100] },
 };
 const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };
@@ -1411,7 +1426,7 @@ const LOOKS = {
   you: ['#cf6a2f', '#86391a'],
 };
 
-return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, botName, freshBotName, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, lookFrom, LOOKS };
+return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, SPELLS, SPELL_WEIGHTS, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, botName, freshBotName, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, lookFrom, LOOKS };
 })();
 
 // ---- shared/map.js ----
@@ -1752,7 +1767,7 @@ return { S, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walka
 // ---- shared/loot.js ----
 const __shared_loot_js = (() => {
 const { rnd, pickWeighted } = __shared_rng_js;
-const { LOOT, WEAPON_WEIGHTS, SHIPMENT } = __shared_data_js;
+const { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS } = __shared_data_js;
 const { walkableTile, solidAt } = __shared_physics_js;
 // LOOT: rolling what a chest or shipment holds, and scattering items on the ground.
 // An item is plain data: { k: 'weapon', w: 'sword', r: 2 }, { k: 'herb', n: 2 }, { k: 'elixir', n: 1 }, { k: 'fire', n: 1 },
@@ -1770,6 +1785,7 @@ function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
   if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
   if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
+  if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
   return { k: kind };
 }
 // One item per roll in the table, plus the chest's coins.
@@ -1781,7 +1797,9 @@ function rollItems(m, tableId, coins) {
 }
 // A shipment: one strong weapon plus the extras.
 function shipItems(m) {
-  return [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
+  const out = [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
+  if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
+  return out;
 }
 // Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for drawing).
 function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0) {
@@ -2136,9 +2154,9 @@ return { natureLeft, hitNature, updateNature };
 
 // ---- shared/combat.js ----
 const __shared_combat_js = (() => {
-const { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS } = __shared_data_js;
+const { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } = __shared_data_js;
 const { clamp, lerp, angTo, angDiff, segDist2 } = __shared_util_js;
-const { firstBlock, lineClear, tileAt } = __shared_physics_js;
+const { firstBlock, lineClear, tileAt, moveCircle } = __shared_physics_js;
 const { T } = __shared_map_js;
 const { spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
@@ -2158,7 +2176,7 @@ const { hitNature } = __shared_nature_js;
 
 
 const weaponOf = f => f.weapons[f.slot] || { w: 'fists', r: 0 };
-const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null };
+const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 const rolling = f => f.rollT > 0;
 // The part of a roll where nothing can hurt you.
 function rollSafe(m, f) {
@@ -2218,6 +2236,7 @@ function actFighter(m, f, I, dt) {
   }
   if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
   if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
+  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f);
 
   // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
@@ -2304,6 +2323,36 @@ function fireArrow(m, f, a, frac) {
   f.revealT = m.time + m.cfg.fighter.revealTime;
   emit(m, 'shoot', { id: f.id, frac });
 }
+// A spell scroll, read: used up at once.
+function castSpell(m, f) {
+  const s = f.spell, S = SPELLS[s]; if (!S) return;
+  f.spell = ''; f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
+  const c = Math.cos(f.aim), sn = Math.sin(f.aim), x0 = f.x, y0 = f.y;
+  if (s === 'mend') { const before = f.hp; f.hp = Math.min(f.maxHp, f.hp + S.heal); emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item: 'mend' }); }
+  else if (s === 'ward') f.wardT = m.time + S.time;
+  else if (s === 'frost') { for (const g of m.fighters) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) g.slowT = m.time + S.time; }
+  else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
+  else if (s === 'fireball') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
+    owner: f.id, team: f.team, life: S.range / S.speed, dodged: [] });
+  emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
+}
+// The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
+function fireballBurst(m, p, x, y, blk) {
+  const S = SPELLS.fireball, TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'fireball', { x, y, team: p.team });
+  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, S.dmg, owner, 'fire', 'fireball');
+  const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
+  for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
+    const b = pieceAt(m, tx, ty);
+    if (!b || b.team === p.team || seen.has(b.id)) continue;
+    const near = (blk && blk.tx === tx && blk.ty === ty) || Math.hypot((tx + 0.5) * TS - x, (ty + 0.5) * TS - y) < S.r + 8;
+    if (!near) continue;
+    seen.add(b.id);
+    const mat = PIECES[b.kind].mat;
+    damagePiece(m, b, b.kind === 'hearth' ? S.hearth : mat === 'stone' ? S.stone : mat === 'wood' && (b.kind === 'wall' || b.kind === 'door') ? S.wood : S.building, owner, 'fire');
+  }
+  startFire(m, x, y, p.team, p.owner);
+}
 function throwFire(m, f) {
   if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
   const B = m.cfg.build.fire, c = Math.cos(f.aim), s = Math.sin(f.aim);
@@ -2331,12 +2380,18 @@ function updateProjectiles(m, dt) {
     const blk = p.high ? null : firstBlock(m.map, p.x, p.y, nx, ny, p.team);   // tower arrows fly over walls
     if (blk) {
       if (p.kind === 'jar') { startFire(m, p.x, p.y, p.team, p.owner); continue; }
+      if (p.kind === 'fireball') { fireballBurst(m, p, p.x, p.y, blk); continue; }
       const b = pieceAt(m, blk.tx, blk.ty);
       if (b && b.team !== p.team) damagePiece(m, b, pieceDamage(m, b, 'arrow', 'bow', p.dmg), m.fighters.find(o => o.id === p.owner) || null, 'arrow');
       emit(m, 'thunk', { x: nx, y: ny });
       continue;
     }
     p.x = nx; p.y = ny; p.life -= dt;
+    if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight
+      const hit = m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
+      if (hit || p.life <= 0) fireballBurst(m, p, p.x, p.y, null); else keep.push(p);
+      continue;
+    }
     if (p.kind === 'jar') {                                // a jar flies over people and bursts where it lands
       if (p.life > 0) keep.push(p); else startFire(m, p.x, p.y, p.team, p.owner);
       continue;
@@ -2401,6 +2456,7 @@ function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (!g.alive || m.phase === 'over') return 0;
   if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
   if (m.time < g.shieldT) return 0;
+  if (m.time < g.wardT) amount *= SPELLS.ward.take;           // a ward: half damage
   amount = Math.max(1, Math.round(amount));
   const toArmor = Math.min(g.armor, amount);
   g.armor -= toArmor;
@@ -2426,6 +2482,8 @@ function kill(m, g, src, cause, w) {
   const items = [], lost = [];
   for (const wp of g.weapons) if (wp) lost.push({ k: 'weapon', w: wp.w, r: wp.r });
   for (const k of ['herb', 'elixir', 'fire']) if (g.items[k]) lost.push({ k, n: g.items[k] });
+  if (g.spell) lost.push({ k: 'spell', s: g.spell });
+  g.spell = ''; g.wardT = g.slowT = -9;
   const spill = Math.floor(g.coins * m.cfg.coins.dropShare);
   if (spill > 0) { items.push({ k: 'coins', n: spill }); g.coins -= spill; }
   g.weapons = [null, null]; g.items = { herb: 0, elixir: 0, fire: 0 }; g.armor = 0;
@@ -2660,7 +2718,7 @@ const { rnd, pick, hash } = __shared_rng_js;
 const { generateMap } = __shared_map_js;
 const { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } = __shared_physics_js;
 const { F } = __shared_map_js;
-const { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, lookFrom, freshBotName } = __shared_data_js;
+const { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } = __shared_combat_js;
@@ -2728,7 +2786,7 @@ function makeFighter(m, o) {
     x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
-    weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, coins: 0, wood: 0, stone: 0,
+    weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
   };
@@ -2788,7 +2846,7 @@ function stepMatch(m, inputs) {
       if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
     }
     actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade };
+    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast };
   }
   moveFighters(m, dt);
   updateProjectiles(m, dt);
@@ -2848,6 +2906,7 @@ function moveFighters(m, dt) {
       let sp = C.speed;
       const a = f.act;
       if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+      if (m.time < f.slowT) sp *= SPELLS.frost.slow;          // frost
       if (f.sprinting) sp *= C.sprintMul;
       else if (f.exhausted) sp *= C.exhaustedSpeed;
       vx = f.mx * sp; vy = f.my * sp;
@@ -2905,6 +2964,11 @@ function takeAuto(m, f, l) {
     f.items[it.k] += n; it.n -= n;
     emit(m, 'pickup', { id: f.id, item: { k: it.k, n } });
     return it.n <= 0;
+  }
+  if (it.k === 'spell') {                              // a scroll: one at a time (walk over another and it stays there)
+    if (f.spell) return false;
+    f.spell = it.s; emit(m, 'pickup', { id: f.id, item: it });
+    return true;
   }
   if (it.k === 'scraps' || it.k === 'plate') {
     const cap = m.cfg.fighter.maxArmor;
@@ -3223,8 +3287,8 @@ const TSZ = m => m.map.tile;
 const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.score - a.score)[0];
 
 function brain(m, f) {
-  // Bots on a team with no real player on it may play at their own skill (cfg.bots.foes: gentler while you're new, see
-  // NEWCOMER in config.js); bots on a real player's team keep the usual one, so your own team still pulls its weight.
+  // Bots on a team with no real player on it adapt, quietly (skillFor / adaptSkill below); bots on a real player's team
+  // keep the usual skill, so your own team still pulls its weight.
   const people = m.fighters.filter(g => g.ctrl === 'human');
   const foe = people.length > 0 && !people.some(g => g.team === f.team);
   const sk = skillFor(m, f, foe);
@@ -3280,6 +3344,7 @@ function think(m, f) {
     }
   }
   act(m, f, b, I, dt);
+  useSpell(m, f, b, I);
   return I;
 }
 
@@ -3314,6 +3379,28 @@ function adaptSkill(m) {
   const want = clamp((ours - theirs) / 30, -1, 1) * 0.5 + clamp(kd / 6, -1, 1) * 0.4;   // -0.9 (crushed) .. +0.9 (crushing)
   m._adapt = (m._adapt || 0) + clamp(want - (m._adapt || 0), -0.15, 0.15);
   for (const f of m.fighters) if (f.ctrl === 'bot' && f.bot && !mine.has(f.team)) f.bot.sk = skillFor(m, f, true);
+}
+
+// A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
+// a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
+// the wall in the way of a raid.
+function useSpell(m, f, b, I) {
+  if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
+  const tgt = byId(m, b.tgt), d = tgt && tgt.alive ? Math.hypot(tgt.x - f.x, tgt.y - f.y) : 999, hp = f.hp / f.maxHp;
+  const near = m.fighters.filter(g => g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < 62).length;
+  let go = false;
+  if (f.spell === 'mend') go = hp < 0.4;
+  else if (f.spell === 'ward') go = near > 0 && hp < 0.75;
+  else if (f.spell === 'frost') go = near >= (b.mode === 'retreat' ? 1 : 2);
+  else if (f.spell === 'blink') { go = b.mode === 'retreat' && d < 80; if (go) I.aim = angTo(tgt.x, tgt.y, f.x, f.y); }
+  else if (f.spell === 'fireball') {
+    if (tgt && tgt.alive && d > 45 && d < 230 && lineClear(m.map, f.x, f.y, tgt.x, tgt.y, f.team)) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y) + (rnd(m) - 0.5) * b.sk.aimErr; }
+    else if (b.mode === 'raid' && b.job && b.job.kind === 'raid') {
+      const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m);
+      if (pc && pc.team !== f.team) { const x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (Math.hypot(x - f.x, y - f.y) < 150) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
+    }
+  }
+  if (go) I.cast = true;
 }
 
 // Now and then, between decisions: a pause to look around, or (after taking someone down) a little celebration.
@@ -4216,7 +4303,10 @@ const ICONS = {
 const ICON_PAL = Object.assign({}, PAL, { h: '#a7adb3', H: '#636a72', W: '#d5dbe5' });
 const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
-function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k]; }
+// Spell scrolls: a rolled parchment with a rune in the spell's colour.
+const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff' };
+for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
+function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k === 'spell' ? 'spell_' + item.s : item.k]; }
 const URLS = {};
 // The same icons as pictures for the HUD (scaled up crisp by CSS).
 function iconURL(k) {
@@ -4596,7 +4686,7 @@ function tentSprite(band, shade) {
   });
 }
 
-return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite };
+return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite };
 })();
 
 // ---- client/body.js ----
@@ -5309,6 +5399,15 @@ function drawWorld(V, m, cam, fx, o) {
   for (const p of m.projectiles) {
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
     if (!inView(x, y, 20)) continue;
+    if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
+      const a = Math.atan2(p.vy, p.vx), yy = y - 6;
+      ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
+      ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 3, Math.round(yy) - 2, 6, 5); ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 3, 4, 7);
+      ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 2, 4, 4);
+      ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x) - 1, Math.round(yy) - 1, 2, 2);
+      continue;
+    }
     if (p.kind === 'jar') {
       const k = 1 - p.life / p.max, lift = Math.sin(k * Math.PI) * 14 + 6, s = ITEM_SPR.fire;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -5484,6 +5583,8 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   ellipse(ctx, x, y + 1, 5, 2, 'rgba(0,0,0,.3)');
   if (isMe) { ctx.globalAlpha = 0.55; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y + 1 + Math.sin(a) * 3), 1, 1); } ctx.globalAlpha = 1; }
   if (f.inBush) ctx.globalAlpha = 0.6;
+  if (m.time < f.wardT) { ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 8); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + t; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 7 + Math.sin(a) * 9), 1, 1); } ctx.globalAlpha = 1; }   // a ward: a gold shimmer
+  if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 5 + ((t * 13 + f.id) % 10)), Math.round(y - 14 + ((t * 7) % 12)), 1, 1); }   // frost: ice glints
   if (m.time < f.shieldT && Math.floor(t * 10) % 2) ctx.globalAlpha = 0.5;          // the shield after coming back: a blink
   const white = (fx.flashes.get(f.id) || 0) > 0;
   let topY = y - 20;
@@ -5976,11 +6077,11 @@ const { autoSpot } = __shared_autobuild_js;
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   atk: ['KeyJ'], roll: ['Space', 'KeyK'], sprint: ['ShiftLeft', 'ShiftRight'], use: ['KeyE', 'KeyF'], swap: ['KeyQ', 'KeyL'],
-  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'],
+  heal: ['KeyH', 'KeyC'], call: ['KeyT'], fire: ['KeyG'], upgrade: ['KeyU'], cast: ['KeyR'],
 };
 const CODE_ACTION = {};
 for (const [a, codes] of Object.entries(KEYS)) for (const c of codes) CODE_ACTION[c] = a;
-const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade']);
+const PRESS = new Set(['roll', 'swap', 'heal', 'call', 'use', 'atk', 'fire', 'upgrade', 'cast']);
 
 const Input = {
   mode: 'mouse',                     // 'mouse' | 'keys' | 'touch'
@@ -6089,7 +6190,7 @@ function bindInput(canvas, ui) {
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
-  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); if (ui.spellBtn) tap(ui.spellBtn, () => I.press('cast')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
@@ -6157,7 +6258,7 @@ function sample(m, me, toWorld) {
 
   const latch = I.latch;
   b.upgrade = !!latch.upgrade || I.held.upgrade;
-  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire;
+  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire; b.cast = !!latch.cast;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
@@ -6252,7 +6353,7 @@ return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, buildTile
 
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
-const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
+const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
 const { weaponOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck, countOf, sizeOf } = __shared_build_js;
@@ -6283,7 +6384,7 @@ const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cach
 const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const weaponName = w => (w.r ? RARITY[w.r].name + ' ' : '') + WEAPONS[w.w].name;
-const itemName = it => it.k === 'weapon' ? weaponName(it) : it.k === 'coins' ? `${it.n} coins` : (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') ? `${ITEMS[it.k].name}${it.n > 1 ? ' x' + it.n : ''}` : ITEMS[it.k].name;
+const itemName = it => it.k === 'spell' ? (SPELLS[it.s] || { name: 'Spell scroll' }).name : it.k === 'weapon' ? weaponName(it) : it.k === 'coins' ? `${it.n} coins` : (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') ? `${ITEMS[it.k].name}${it.n > 1 ? ' x' + it.n : ''}` : ITEMS[it.k].name;
 
 // Little pictures of each piece for the build bar, in your team's colour.
 const PIECE_URL = {};
@@ -6370,6 +6471,11 @@ function updateHud(m, me, o) {
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
   set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
+  // the spell scroll you carry (one at a time): R, or the Spell button
+  const S = me.spell && SPELLS[me.spell];
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + me.spell)}" alt=""><span><kbd>R</kbd> ${S.short}</span>` : '');
+  set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
+  if (S) set('tSpell', 'html', S.short);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
   cls('itShip', 'ready', can); cls('tShip', 'off', !can);
@@ -6949,6 +7055,7 @@ function howtoHTML(touch) {
     ['Build', 'Build, then pick a piece. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Tap the ground to aim by hand. Tap one of your pieces to upgrade or remove it'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
+    ['Spell scroll', 'Its button (it shows when you carry one). One use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
@@ -6959,6 +7066,7 @@ function howtoHTML(touch) {
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
+    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
@@ -7875,7 +7983,7 @@ function applyGrids(m, edits) {
 // ---- buttons, from a player to the server ----
 // Moving and aiming are "what's held now"; a tap (roll, swap, heal, ...) must never get lost between two sends, so taps
 // are kept until sent; build requests queue up.
-const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade'];
+const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade', 'cast'];
 function mergeInput(acc, b) {
   const o = acc || { builds: [] };
   for (const [k, v] of Object.entries(b)) {
@@ -7904,7 +8012,7 @@ const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
 const { hurt } = __shared_combat_js;
-const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, lookFrom } = __shared_data_js;
+const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom } = __shared_data_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
@@ -7917,7 +8025,7 @@ const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, how
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
-const { iconURL } = __client_art_js;
+const { iconURL, SPELL_COL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } = __client_online_js;
 const { fromKeyframe, apply, applyGrids, mergeInput } = __shared_net_js;
@@ -8403,6 +8511,16 @@ function onEvent(e) {
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
+    case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
+      const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
+      fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
+      burst(e.tx, e.ty - 6, 12, [col, '#ffffff'], 60, 8);
+      if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
+      sfx(e.s === 'fireball' ? 'swing' : 'heal', f.x, f.y, 0.8);
+      if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
+      break;
+    }
+    case 'fireball': { burst(e.x, e.y - 4, 26, ['#ff7a2b', '#ffd463', '#d9493b', '#4a3a30'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('cannon', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
     case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': burst(e.x, e.y, 4, ['#8a6b42', '#c09a63'], 30, 2); sfx('thunk', e.x, e.y, 0.6); break;
@@ -8569,7 +8687,7 @@ function boot() {
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'),
   });
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
@@ -8708,6 +8826,7 @@ function boot() {
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));
   $('itElixir').addEventListener('click', () => Input.press('heal', 'elixir'));
   $('itFire').addEventListener('click', () => Input.press('fire'));
+  $('itSpell').addEventListener('click', () => Input.press('cast'));
   $('itShip').addEventListener('click', () => Input.press('call'));
   $('itBuild').addEventListener('click', () => setBuild(!Input.build.on));
   $('buildDone').addEventListener('click', () => setBuild(false));
