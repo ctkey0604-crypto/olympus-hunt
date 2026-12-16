@@ -17,6 +17,9 @@ import { cleanChat } from '../src/shared/chat.js';
 
 const BASE = '/hearthenfell';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';               // no I or O (they look like 1 and 0)
+const newCode = () => { let c = ''; for (const b of crypto.getRandomValues(new Uint8Array(5))) c += CODE_ABC[b % CODE_ABC.length]; return c; };
+const mm = env => env.MM.get(env.MM.idFromName('mm'));
+const room = (env, code) => env.ROOMS.get(env.ROOMS.idFromName(code));
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export default {
@@ -38,6 +41,10 @@ export default {
       if (!me) return json({ error: 'Sign in first' }, 401);
       const u2 = new URL(req.url); u2.searchParams.set('key', me.key); u2.searchParams.set('name', me.name); u2.searchParams.delete('token');
       return env.HUB.get(env.HUB.idFromName('hub')).fetch(new Request(u2, req));
+    }
+    if (path === '/mm') {                                   // Play: find whoever else is looking for a match right now
+      if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Expected a websocket' }, 426);
+      return mm(env).fetch(req);
     }
     if (path === '/ws') {
       const code = (url.searchParams.get('room') || '').toUpperCase();
@@ -63,7 +70,15 @@ export class Room {
     this.nextPid = 1; this.size = 6; this.phase = 'lobby'; this.m = null; this.timer = 0;
   }
   async fetch(req) {
-    const code = new URL(req.url).searchParams.get('room') || '';
+    const url = new URL(req.url);
+    if (url.pathname === '/auto') {                         // the matchmaker made this room: start its match now; people come in
+      const o = await req.json();
+      this.code = o.code; this.size = [2, 4, 6].includes(o.size) ? o.size : 6; this.auto = true; this.pt = {};
+      this.start();
+      this.emptyT = setTimeout(() => { if (![...this.people.values()].some(p => p.fid)) this.stop(); }, 30000);   // nobody came: close
+      return json({ ok: true });
+    }
+    const code = url.searchParams.get('room') || '';
     this.code = code.toUpperCase();
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     server.accept();
@@ -78,7 +93,7 @@ export class Room {
   send(ws, o) { try { ws.send(typeof o === 'string' ? o : JSON.stringify(o)); } catch (e) { /* gone */ } }
   everyone(o) { const s = JSON.stringify(o); for (const ws of this.people.keys()) this.send(ws, s); }
   roomInfo() {
-    return { t: 'room', code: this.code, phase: this.phase, size: this.size,
+    return { t: 'room', code: this.code, phase: this.phase, size: this.size, auto: !!this.auto,
       people: [...this.people.values()].filter(p => p.hello).map(p => ({ pid: p.pid, name: p.name, look: p.look, leader: p.leader })) };
   }
   tellRoom() { const info = this.roomInfo(); for (const [ws, p] of this.people) this.send(ws, { ...info, you: p.pid }); }
@@ -87,8 +102,9 @@ export class Room {
     if (msg.t === 'ping') { this.send(ws, { t: 'pong', c: +msg.c || 0 }); return; }   // the player's ping: straight back
     if (msg.t === 'hello') {
       p.name = cleanName(msg.name); p.look = msg.look && typeof msg.look === 'object' ? msg.look : null; p.hello = true;
+      p.party = /^[A-Z]{5}$/.test(msg.party || '') ? msg.party : '';   // (came from a party: they play together, gold names)
       if (![...this.people.values()].some(q => q.leader)) p.leader = true;
-      if (this.phase === 'match' && this.m && this.m.phase !== 'over') this.seat(p);   // a match is on: straight in
+      if (this.phase === 'match' && this.m && this.m.phase !== 'over') this.seat(p, Number.isInteger(msg.team) ? msg.team : undefined);   // a match is on: straight in (on the team the matchmaker picked)
       this.tellRoom();
     } else if (msg.t === 'size' && p.leader && this.phase === 'lobby' && [2, 4, 6].includes(msg.n)) {
       this.size = msg.n; this.tellRoom();
@@ -97,6 +113,7 @@ export class Room {
       const pt = {};
       if (msg.pt && typeof msg.pt === 'object') for (const [k, P] of Object.entries(PLAYTEST)) if (k !== 'teamSize' && P.choices.includes(msg.pt[k])) pt[k] = msg.pt[k];
       this.pt = pt;
+      if (!this.auto && this.phase === 'lobby' && !Object.keys(pt).length && this.env.MM && !this.finding) { this.findMatch(); return; }   // a party: matched with whoever else is playing now
       this.start();                                         // (from the results screen too: Play again)
     } else if (msg.t === 'join' && this.phase === 'match' && !p.fid && this.m && this.m.phase !== 'over') {
       this.seat(p);                                         // back into a match that's on
@@ -116,10 +133,12 @@ export class Room {
     }
   }
   seat(p, team) {
-    const m = this.m, f = joinSeat(m, p.name, team);
+    const m = this.m;
+    let f = joinSeat(m, p.name, team);
+    if (!f && team !== undefined) f = joinSeat(m, p.name);   // (that team's full of people: any seat)
     if (!f) { this.send([...this.people].find(([, q]) => q === p)[0], { t: 'note', text: 'Every seat is taken by people' }); return; }
     if (p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
-    f.party = 1;                                            // everyone in a room came together: gold names
+    f.party = this.auto ? (p.party ? 1 : 0) : 1;            // people who came together: gold names (strangers from matchmaking: none)
     p.fid = f.id; p.held = null; p.needKey = true;
   }
   start() {
@@ -174,8 +193,26 @@ export class Room {
       else if (p.fid) { const f = m.fighters.find(g => g.id === p.fid); this.send(ws, msgFor(f ? f.team : -9)); }
     }
   }
+  stop() { clearInterval(this.timer); this.timer = 0; clearTimeout(this.emptyT); this.m = null; this.phase = 'lobby'; }
+  // The party's leader pressed Play: the matchmaker puts the party in a match with whoever else is looking (as one
+  // team: everyone else is an enemy), and everyone here is told where to go.
+  async findMatch() {
+    const people = [...this.people.values()].filter(p => p.hello);
+    this.finding = true; this.phase = 'finding'; this.tellRoom();
+    let go = null;
+    try { go = await (await mm(this.env).fetch('https://mm/party', { method: 'POST', body: JSON.stringify({ size: this.size, n: people.length, code: this.code }) })).json(); } catch (e) { go = null; }
+    this.finding = false; this.phase = 'lobby';
+    if (!go || !go.code) { this.start(); return; }          // (no matchmaker: play here, as before)
+    for (const [ws, p] of this.people) if (p.hello) this.send(ws, { t: 'move', code: go.code, team: go.team, party: this.code });
+    this.tellRoom();
+  }
   end() {
     clearInterval(this.timer); this.timer = 0;
+    if (this.auto) {                                        // a matchmaker's room: everyone goes back to the lobby (and their party)
+      try { mm(this.env).fetch('https://mm/done', { method: 'POST', body: JSON.stringify({ code: this.code }) }); } catch (e) { /* fine */ }
+      for (const ws of this.people.keys()) this.send(ws, { t: 'back' });
+      this.stop(); return;
+    }
     this.m = null; this.phase = 'lobby';
     for (const p of this.people.values()) { p.fid = 0; p.held = null; }
     this.tellRoom();
@@ -187,6 +224,59 @@ export class Room {
     if (p.leader) { const next = [...this.people.values()].find(q => q.hello); if (next) next.leader = true; }
     if (!this.people.size) { clearInterval(this.timer); this.timer = 0; this.m = null; this.phase = 'lobby'; return; }
     this.tellRoom();
+  }
+}
+
+
+// ---------------- matchmaking ----------------
+// Play, online: whoever else presses Play in the next few seconds (with the same team size) goes in the same match,
+// each party (or person on their own) on a different team, so people who didn't come together are always enemies;
+// bots fill every other seat. More parties than teams: another match. Someone pressing Play while a match is in its
+// first minutes joins it, on a team with no people on it yet. Nobody else about: a match with bots, which others can
+// still join for a while. (Connor, 16 Dec: at school, whoever's playing at the same time should be up against him.)
+const WINDOW = 4000, MM_TEAMS = 3, LATE = 4 * 60e3;
+export class Matchmaker {
+  constructor(state, env) { this.env = env; this.wait = []; this.open = []; this.timer = 0; }
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === '/done') { const { code } = await req.json(); this.open = this.open.filter(o => o.code !== code); return json({ ok: true }); }
+    if (url.pathname === '/party') {                       // a party's room asks (it waits for the answer)
+      const o = await req.json();
+      return new Promise(res => this.add({ size: o.size, n: o.n, party: o.code, alive: () => true, reply: r => { if (r.t === 'go') res(json(r)); } }));
+    }
+    const size = +url.searchParams.get('size');
+    const pair = new WebSocketPair(), [client, server] = Object.values(pair);
+    server.accept();
+    const u = { size: [2, 4, 6].includes(size) ? size : 6, n: 1, open: true, alive: () => u.open,
+      reply: r => { try { server.send(JSON.stringify(r)); } catch (e) { u.open = false; } } };
+    const bye = () => { u.open = false; this.wait = this.wait.filter(w => w !== u); };
+    server.addEventListener('close', bye); server.addEventListener('error', bye);
+    this.add(u);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+  add(u) {
+    const now = Date.now();
+    this.open = this.open.filter(o => now - o.at < LATE);
+    const o = this.open.find(x => x.size === u.size && x.free.length);   // a match that started a moment ago: join it, as an enemy
+    if (o) { const team = o.free.shift(); u.reply({ t: 'go', code: o.code, team, late: true }); return; }
+    this.wait.push(u);
+    u.reply({ t: 'wait', ms: WINDOW, others: this.wait.length - 1 });
+    for (const w of this.wait) if (w !== u && w.size === u.size) w.reply({ t: 'wait', others: this.wait.filter(x => x.size === u.size).length - 1 });
+    if (!this.timer) this.timer = setTimeout(() => this.form(), WINDOW);
+  }
+  async form() {
+    this.timer = 0;
+    const all = this.wait.filter(u => u.alive()); this.wait = [];
+    for (const size of [2, 4, 6]) {
+      const group = all.filter(u => u.size === size);
+      for (let i = 0; i < group.length; i += MM_TEAMS) {     // one party per team; more parties than teams: another match
+        const units = group.slice(i, i + MM_TEAMS), code = newCode();
+        try { await room(this.env, code).fetch('https://room/auto', { method: 'POST', body: JSON.stringify({ code, size }) }); }
+        catch (e) { for (const u of units) u.reply({ t: 'solo' }); continue; }
+        units.forEach((u, team) => u.reply({ t: 'go', code, team, others: units.length - 1 }));
+        this.open.push({ code, size, at: Date.now(), free: [...Array(MM_TEAMS).keys()].slice(units.length) });
+      }
+    }
   }
 }
 

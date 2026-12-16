@@ -21,7 +21,7 @@ import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
 import { iconURL } from './art.js';
 import { bodyFrames } from './body.js';
-import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, answerFriend } from './online.js';
+import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
 import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
 
@@ -53,11 +53,28 @@ function startTitle() {
   if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
 }
-function startMatch() {
+function startMatch(local) {
   if (inRoom()) return onlinePlay();                 // in a room with friends: the server runs the match
+  if (local !== true && Net.ok && !Dev.on) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
   G.online = false;
   const cfg = makeConfig(matchRules());
   beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }), null);
+}
+// Matchmaking: a few seconds to find whoever else is pressing Play (they'll be on other teams), then into the match the
+// server runs. No server answering: a match here with bots, straight away.
+function searchMatch() {
+  if (finding()) return;
+  unlockAudio(); play('click');
+  const box = $('mmBox'), t0 = performance.now();
+  const say = (others) => { $('mmText').textContent = others ? `Found ${others} other ${others === 1 ? 'player' : 'players'}…` : 'Looking for other players…'; };
+  box.hidden = false; say(0); $('playBtn').disabled = true;
+  const done = () => { box.hidden = true; $('playBtn').disabled = false; };
+  G.mmDone = done;
+  findMatch(matchRules().teamSize || 6, {
+    wait: others => say(others),
+    go: msg => { $('mmText').textContent = msg.late ? 'Joining a match that just started…' : 'Match found!'; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team }); setTimeout(done, 1500); },
+    fail: () => { done(); if (performance.now() - t0 < 6000 && G.state === 'title' && $('menu').hidden === false) startMatch(true); },
+  });
 }
 // Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
 function onlinePlay() {
@@ -677,7 +694,11 @@ function boot() {
     showRoom(); hubRoom(room.code);
     if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
   };
-  Net.on.key = msg => { G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
+  // A party's leader pressed Play: the matchmaker found a match; everyone in the party goes, and comes back after.
+  Net.on.move = msg => { Net.party = msg.party || ''; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team, party: msg.party }); };
+  Net.on.back = () => { const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom(); };
+  $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); play('click', 0.5); });
+  Net.on.key = msg => { if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
     if (G.me && G.srv) { G.me.x = G.srv.x; G.me.y = G.srv.y; }   // (my copy shows my predicted spot: the server's goes back first)
@@ -754,7 +775,7 @@ function boot() {
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { send({ t: 'out' }); G.online = false; } startTitle(); });
+  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); });   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', () => { G.online = false; startTitle(); });
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });

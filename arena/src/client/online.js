@@ -6,8 +6,8 @@
 
 export const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
-  ws: null, code: '', room: null, you: 0, ping: 0,
-  on: { room: null, key: null, delta: null, note: null, closed: null },
+  ws: null, code: '', room: null, you: 0, ping: 0, party: '',
+  on: { room: null, key: null, delta: null, note: null, closed: null, move: null, back: null },
 };
 const here = p => new URL(p, location.href);
 // For testing a slow connection: ?lag=150 holds every message 150 ms each way.
@@ -48,12 +48,36 @@ export function joinRoom(code, hello) {
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
     else if (msg.t === 'key' && Net.on.key) Net.on.key(msg);
     else if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg);
+    else if (msg.t === 'move' && Net.on.move) Net.on.move(msg);       // your party's off to a match the matchmaker found
+    else if (msg.t === 'back' && Net.on.back) Net.on.back();          // a matchmaker's match is over: back to the lobby
     else if (msg.t === 'pong' && Number.isFinite(msg.c)) Net.ping = Math.round(Net.ping ? Net.ping * 0.6 + (performance.now() - msg.c) * 0.4 : performance.now() - msg.c);   // the round trip, smoothed
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
   });
   ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
   return ws;
 }
+// Play, online: the matchmaker puts you in a match with whoever else is looking right now (each party on its own
+// team). on: { wait(others), go({ code, team }), fail() }; fail means play on your own here (no answer, or no server).
+const MMS = { ws: null };
+export function findMatch(size, on) {
+  cancelFind();
+  const u = here('mm'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?size=' + size;
+  let ws, done = false, heard = false;
+  const fail = () => { if (done) return; done = true; cancelFind(); on.fail(); };
+  try { ws = new WebSocket(u.href); } catch (e) { fail(); return; }
+  MMS.ws = ws;
+  const t = setTimeout(() => { if (!heard) fail(); }, 4000);   // no answer: don't keep anyone waiting
+  ws.onmessage = e => {
+    let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
+    heard = true;
+    if (msg.t === 'wait') on.wait(msg.others || 0, msg.ms);
+    else if (msg.t === 'go') { done = true; clearTimeout(t); MMS.ws = null; try { ws.close(); } catch (err) { /* fine */ } on.go(msg); }
+    else if (msg.t === 'solo') fail();
+  };
+  ws.onclose = ws.onerror = () => { if (MMS.ws === ws) fail(); };
+}
+export function cancelFind() { const ws = MMS.ws; MMS.ws = null; if (ws) try { ws.close(); } catch (e) { /* fine */ } }
+export const finding = () => !!MMS.ws;
 export function leaveRoom() {
   const ws = Net.ws; Net.ws = null; Net.room = null; Net.code = ''; Net.you = 0;
   if (ws) hubRoom('');                               // (friends see you've left the room)
