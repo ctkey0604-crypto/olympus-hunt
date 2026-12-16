@@ -246,6 +246,10 @@ target such as 1-2 Hearths per match):
   after a dropped connection; a cap on rooms per minute (abuse).
 
 ### Putting it on olympushunt.com/hearthenfell (needs Connor: Cloudflare access and a go-ahead)
+**Live since 16 Dec 2026** at olympushunt.com/hearthenfell/ (its own "hearthenfell" Worker; Olympus Hunt untouched).
+To upload a new version from a cloud session: `npx wrangler login --device` (Connor opens the link it prints on his
+phone and approves), then `node build.mjs && npx wrangler deploy` in arena/, then
+`node test/online_check.mjs https://olympushunt.com` (two players, one room, a match, chat: on the real server).
 1. In this folder: `npx wrangler login` (Connor's Cloudflare account), then `npx wrangler d1 create hearthenfell` and
    paste the id it prints into `wrangler.jsonc`.
 2. `npx wrangler deploy`: creates the separate "hearthenfell" Worker (Olympus Hunt's Worker is untouched).
