@@ -20,13 +20,15 @@ function player(name) {
   };
   return P;
 }
-const a = player('Ann'), b = player('Bob');
+const a = player('Ann');
+await sleep(1200);                                          // Ann first, so she leads (over the internet, at the same moment either could arrive first)
+const b = player('Bob');
 await sleep(1500);
 if (!a.room || a.room.people.length !== 2) fail('both people should be in the room: ' + JSON.stringify(a.room));
 if (!a.room.people.find(p => p.name === 'Ann').leader) fail('the first in should lead');
 a.ws.send(JSON.stringify({ t: 'size', n: 4 })); await sleep(200);
 a.ws.send(JSON.stringify({ t: 'start' }));
-await sleep(2000);
+await sleep(3000);
 if (!a.m || !b.m) fail('both should have the match');
 else {
   const fa = a.m.fighters.find(f => f.id === a.you), fb = a.m.fighters.find(f => f.id === b.you);
