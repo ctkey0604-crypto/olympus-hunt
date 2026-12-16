@@ -4879,8 +4879,9 @@ function fillPoly(ctx, pts, col) {
     if (inside) ctx.fillRect(x, y, 1, 1);
   }
 }
-function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac) {
-  const rc = RARITY[r].color, bl = BLADE[r], c = Math.cos(a), s = Math.sin(a), px = -s, py = c;
+// edge: which side of the handle the axe's blade is on (+1 or -1): the side it's moving toward in a swing.
+function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
+  const rc = RARITY[r].color, bl = BLADE[r], c = Math.cos(a), s = Math.sin(a), px = -s * edge, py = c * edge;
   switch (w) {
     case 'dagger':
       seg(ctx, hx, hy, a, -1 + ext, 2 + ext, '#5a3a22', 1);
@@ -4953,12 +4954,13 @@ function poseOf(m, f, t, st) {
   if (c < -0.15) flip = true; else if (c > 0.15) flip = false;
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
-  const out = { dir, flip: dir === 'side' && flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, dir === 'side' && flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200 };
+  const out = { dir, flip: dir === 'side' && flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, dir === 'side' && flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
   if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
     out.w = a.w; out.r = a.r;
     const side = a.side ? -1 : 1;
+    out.edge = side;                                   // the axe's blade leads the swing (from the wind-up on)
     if (a.t < S.windup) {
       const p = a.t / S.windup;
       out.frame = a.w === 'axe' ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
@@ -5401,7 +5403,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
     const behind = pose.dir === 'back' || (pose.dir === 'side' && Math.sin(pose.ang) < -0.35);
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw); };
+    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); };   // (carried: the blade faces where they aim)
     if (behind) drawW();
     ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy);
     if (!behind) drawW();
