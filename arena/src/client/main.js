@@ -15,7 +15,7 @@ import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, s
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
-import { buildMenu, Settings, saveSettings, matchRules, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
+import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
@@ -58,7 +58,7 @@ function startMatch(local) {
   if (local !== true && Net.ok && !Dev.on) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
   G.online = false;
   const cfg = makeConfig(matchRules());
-  beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices() }] }), null);
+  beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null);
 }
 // Matchmaking: a few seconds to find whoever else is pressing Play (they'll be on other teams), then into the match the
 // server runs. No server answering: a match here with bots, straight away.
@@ -640,6 +640,7 @@ function checkRotate() {
 const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase === 'live' && $('results').hidden && !G.paused;
 
 function boot() {
+  Net.lv = myLevel().level; setInterval(() => { Net.lv = myLevel().level; }, 5000);   // (online: your level goes with you, for the bots)
   // chat: offline the line goes into the match with your buttons; online, to the server
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {

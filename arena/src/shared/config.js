@@ -108,7 +108,7 @@ export const BASE_CONFIG = {
       normal: { think: 0.26, react: 0.5,  aimErr: 0.24, turn: 6,  dodge: 0.2,  draw: 0.7,  strafe: 0.45, lead: 0.6,  pause: 0.45, aggro: [0.45, 0.85] },
       hard:   { think: 0.14, react: 0.26, aimErr: 0.1,  turn: 11, dodge: 0.45, draw: 0.85, strafe: 0.8,  lead: 0.9,  pause: 0.2,  aggro: [0.6, 0.95] },
     },
-    foes: null,                    // the skill of bots on teams with no real player on them (null: the same as skill); see NEWCOMER
+    foes: null,                    // a fixed skill for bots on teams with no real player (Playtest; null: they adapt, see adaptSkill in bots.js)
     humanBoost: 0,                 // (bots used to get sharper against real players; playtests found them too perfect)
     pathsPerTick: 3,
   },
@@ -122,7 +122,7 @@ export const PLAYTEST = {
   hearth:   { label: 'Hearth worth', choices: [25, 50, 'win'], names: ['25 points', '50 points', 'The win'], def: 25 },
   minutes:  { label: 'Time limit',   choices: [15, 30], names: ['15 min', '30 min'], def: 30 },
   skill:    { label: 'Bot skill',    choices: ['easy', 'normal', 'hard'], names: ['Easy', 'Normal', 'Hard'], def: 'normal' },
-  foes:     { label: 'Enemy bots',   choices: ['level', 'gentle', 'easy', 'steady', 'normal', 'hard'], names: ['By level', 'Gentle', 'Easy', 'Steady', 'Normal', 'Hard'], def: 'level' },
+  foes:     { label: 'Enemy bots',   choices: ['level', 'gentle', 'easy', 'steady', 'normal', 'hard'], names: ['Adaptive', 'Gentle', 'Easy', 'Steady', 'Normal', 'Hard'], def: 'level' },
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
@@ -130,13 +130,6 @@ export const PLAYTEST = {
 
 export const players = cfg => cfg.match.teams * cfg.match.teamSize;
 
-// New players (Connor, 16 Dec: "the bots are too hard for new players"): while you learn, the bots on the other teams
-// go easier on you, a step at a time as you level up; the bots on your own team play at full strength to help you.
-// Up to each level, the other teams' bots play at that skill; past the last line, at the normal skill. In a room with
-// friends, the leader's level decides (it's the leader who starts the match).
-// (Connor, 16 Dec, after trying the long ramp: "now the bots are too easy": so only your first level is softer.)
-export const NEWCOMER = [[1, 'steady']];
-export const foesFor = level => (NEWCOMER.find(([lv]) => level <= lv) || [0, null])[1];
 
 // Builds the config for one match from the Playtest choices.
 export function makeConfig(pt = {}) {

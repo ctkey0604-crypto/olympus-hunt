@@ -18,6 +18,7 @@ import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprin
 
 export function botInputs(m, out) {
   m._paths = m.cfg.bots.pathsPerTick;
+  if (m.phase === 'live' && m.tick % (15 * m.cfg.tickRate) === 0) adaptSkill(m);
   for (const f of m.fighters) if (f.ctrl === 'bot') out[f.id] = think(m, f);
   return out;
 }
@@ -29,14 +30,11 @@ const TSZ = m => m.map.tile;
 const leader = (m, f) => m.teams.filter(t => t.id !== f.team).sort((a, b) => b.score - a.score)[0];
 
 function brain(m, f) {
-  // Bots on a team with no real player on it may play at their own skill (cfg.bots.foes: gentler while you're new, see
-  // NEWCOMER in config.js); bots on a real player's team keep the usual one, so your own team still pulls its weight.
+  // Bots on a team with no real player on it adapt, quietly (skillFor / adaptSkill below); bots on a real player's team
+  // keep the usual skill, so your own team still pulls its weight.
   const people = m.fighters.filter(g => g.ctrl === 'human');
-  const foe = m.cfg.bots.foes && people.length && !people.some(g => g.team === f.team);
-  const base = m.cfg.bots.skills[foe ? m.cfg.bots.foes : m.cfg.bots.skill] || m.cfg.bots.skills.normal;
-  const humans = m.fighters.filter(g => g.ctrl === 'human' && g.team !== f.team).length;
-  const k = 1 + m.cfg.bots.humanBoost * humans;              // sharper against real players
-  const sk = { ...base, react: base.react / k, aimErr: base.aimErr / k, dodge: Math.min(0.9, base.dodge * k), think: base.think / Math.min(k, 1.6) };
+  const foe = people.length > 0 && !people.some(g => g.team === f.team);
+  const sk = skillFor(m, f, foe);
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
@@ -90,6 +88,39 @@ function think(m, f) {
   }
   act(m, f, b, I, dt);
   return I;
+}
+
+// HOW GOOD THE BOTS ARE, quietly. Bots on a real player's team play at the usual skill. Bots on the other teams sit on a
+// ladder from gentle to hard: they start at normal, nudged by the levels of the people in the match (a group of
+// newcomers meets slightly softer bots, old hands slightly sharper ones), then every 15 s drift a small step with
+// how the match is going: the people's team far ahead or racking up takedowns, the bots sharpen; being crushed, they
+// ease off. Nothing on screen says so. (Connor, 16 Dec: not nerfed for being a low level; based on everyone's XP and
+// adaptive, under the table.) Playtest's "Enemy bots" can still fix it for testing.
+const LADDER = ['gentle', 'easy', 'steady', 'normal', 'hard'];
+function rung(m) {
+  if (m.cfg.bots.foes) return LADDER.indexOf(m.cfg.bots.foes);
+  const people = m.fighters.filter(g => g.ctrl === 'human');
+  const lv = people.reduce((a, g) => a + (g.lv || 1), 0) / Math.max(1, people.length);
+  const xp = clamp((Math.log2(lv) - 1.6) * 0.35, -0.55, 0.6);   // level 1: a bit softer · level 3: as is · level 8+: a bit sharper
+  return clamp(3 + xp + (m._adapt || 0), 1.2, 4);
+}
+function skillFor(m, f, foe) {
+  const S = m.cfg.bots.skills, x = foe ? rung(m) : LADDER.indexOf(m.cfg.bots.skill);
+  const i = Math.max(0, Math.min(LADDER.length - 2, Math.floor(x))), t = clamp(x - i, 0, 1);
+  const A = S[LADDER[i]] || S.normal, B = S[LADDER[i + 1]] || A, out = {};
+  for (const k of Object.keys(A)) out[k] = Array.isArray(A[k]) ? A[k].map((v, j) => lerp(v, B[k][j], t)) : lerp(A[k], B[k], t);
+  const humans = m.fighters.filter(g => g.ctrl === 'human' && g.team !== f.team).length, k = 1 + m.cfg.bots.humanBoost * humans;
+  return { ...out, react: out.react / k, aimErr: out.aimErr / k, dodge: Math.min(0.9, out.dodge * k), think: out.think / Math.min(k, 1.6) };
+}
+export function adaptSkill(m) {
+  const people = m.fighters.filter(g => g.ctrl === 'human');
+  if (!people.length || m.cfg.bots.foes) return;
+  const mine = new Set(people.map(g => g.team));
+  const ours = Math.max(...m.teams.filter(t => mine.has(t.id)).map(t => t.score)), theirs = Math.max(0, ...m.teams.filter(t => !mine.has(t.id)).map(t => t.score));
+  const kd = people.reduce((a, g) => a + g.kills - g.deaths, 0) / people.length;
+  const want = clamp((ours - theirs) / 30, -1, 1) * 0.5 + clamp(kd / 6, -1, 1) * 0.4;   // -0.9 (crushed) .. +0.9 (crushing)
+  m._adapt = (m._adapt || 0) + clamp(want - (m._adapt || 0), -0.15, 0.15);
+  for (const f of m.fighters) if (f.ctrl === 'bot' && f.bot && !mine.has(f.team)) f.bot.sk = skillFor(m, f, true);
 }
 
 // Now and then, between decisions: a pause to look around, or (after taking someone down) a little celebration.

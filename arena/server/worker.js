@@ -102,6 +102,7 @@ export class Room {
     if (msg.t === 'ping') { this.send(ws, { t: 'pong', c: +msg.c || 0 }); return; }   // the player's ping: straight back
     if (msg.t === 'hello') {
       p.name = cleanName(msg.name); p.look = msg.look && typeof msg.look === 'object' ? msg.look : null; p.hello = true;
+      p.lv = Math.max(1, Math.min(99, msg.lv | 0 || 1));
       p.party = /^[A-Z]{5}$/.test(msg.party || '') ? msg.party : '';   // (came from a party: they play together, gold names)
       if (![...this.people.values()].some(q => q.leader)) p.leader = true;
       if (this.auto && !(this.m && this.m.phase !== 'over')) { this.send(ws, { t: 'back' }); return; }   // a matchmaker's match that's over: back to the lobby
@@ -139,6 +140,7 @@ export class Room {
     if (!f && team !== undefined) f = joinSeat(m, p.name);   // (that team's full of people: any seat)
     if (!f) { this.send([...this.people].find(([, q]) => q === p)[0], { t: 'note', text: 'Every seat is taken by people' }); return; }
     if (p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
+    f.lv = p.lv || 1;
     f.party = this.auto ? (p.party ? 1 : 0) : 1;            // people who came together: gold names (strangers from matchmaking: none)
     p.fid = f.id; p.held = null; p.needKey = true;
   }

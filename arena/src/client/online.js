@@ -40,7 +40,7 @@ export function joinRoom(code, hello) {
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0; Net.ping = 0;
-  ws.onopen = () => send({ t: 'hello', ...hello });
+  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
   const beat = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat); }, 2000);
   ws.onmessage = e => later(() => {
