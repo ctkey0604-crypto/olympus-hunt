@@ -319,15 +319,15 @@ so no question about them), matchmaking by level, and a season leaderboard on th
   Connor's decision.
 
 **Should fix (makes it feel finished)**
-- [ ] The match HUD is small on a laptop and Chromebook: wood/stone/coins, the clock, the "Hearths safe" timer and the
+- [x] The match HUD is small on a laptop and Chromebook: wood/stone/coins, the clock, the "Hearths safe" timer and the
       kill feed use 10-12 px text, and the health bar is thin. Scale the HUD up a step on big screens.
-- [ ] Phones never show your level progress or daily challenges (the lobby hides that card for room). Add a small
+- [x] (16 Dec: the Level button under your name opens Your progress.) Phones never show your level progress or daily challenges (the lobby hides that card for room). Add a small
       level badge you can tap to open them.
 - [ ] Settings are thin: only Sound and Music on/off. Add volume sliders (effects, music), screen shake on/off, and
       "reduce flashing". Bigger text would help phones.
 - [x] The fist icon in the weapon slots reads as a face.
 - [x] The start banner's small line ("Hearths are safe for 2:00 ...") is grey on grass and hard to read.
-- [ ] The lobby runs at about 38 frames a second even on a fast machine, because the blur behind the menu is redone
+- [x] (16 Dec: 60 now; the backdrop is softened in the picture 15 times a second.) The lobby runs at about 38 frames a second even on a fast machine, because the blur behind the menu is redone
       every frame. Fine on a good GPU, but a cheap Chromebook will feel it. Blur a still picture instead, or draw the
       backdrop at half size.
 - [ ] `style.css` has piled up: many later rules override earlier ones (the phone rules for the lobby are spread over
@@ -335,7 +335,7 @@ so no question about them), matchmaking by level, and a season leaderboard on th
 - [x] Results: the best player line says "You (you!)" when it's you.
 - [ ] A first-time player lands straight in the lobby. A short "tap to start" title moment (logo, Inspirapixel)
       would also unlock sound properly on phones.
-- [ ] Hosting on inspirapixel.com is undecided (alongside Olympus Hunt, or its own site); needed before online play
+- [x] (Decided: olympushunt.com/hearthenfell/, live 16 Dec.) Hosting on inspirapixel.com is undecided (alongside Olympus Hunt, or its own site); needed before online play
       and for the privacy policy's address.
 
 **Nice to have**
