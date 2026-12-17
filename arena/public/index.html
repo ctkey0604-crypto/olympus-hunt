@@ -870,6 +870,70 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 @keyframes fadeIn{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#menu .lobby-nav,#menu .lobby-side,#menu .lobby-play,#menu .lobby-info,#menu .lobby-stage,.lobby-panel,.lobby-panel .tab,#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}
 
+/* ---- Customize, built round unlockables (drawLocker in client/lobby.js) ---- */
+.lobby-panel[data-open="locker"]{width:min(560px,94vw)}
+#menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
+#locker{display:grid;gap:10px}
+.lkcoll{display:grid;gap:6px;padding:10px 12px;background:linear-gradient(#21170f,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 #ffffff10}
+.lkcoll-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lkcoll-top b{font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.lkcoll-top span{font-size:13px;color:var(--bone-dim)}
+.lkcoll-top em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone);margin-right:2px}
+.lkcoll .xpbar{height:6px}
+.lknext{display:flex;gap:10px;align-items:center;margin-top:2px;font-size:13px;line-height:1.3;color:var(--bone-dim)}
+.lknext img{width:auto;height:auto;image-rendering:pixelated;filter:brightness(.55) saturate(.5);background:#0008;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);padding:2px}
+.lknext p{margin:0}.lknext b{color:var(--bone);font-weight:500}.lknext .togo{color:var(--gold)}
+.lknext small{display:block;font-size:11px;color:var(--bone-mute)}
+.lktabs{display:flex;gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.lktabs::-webkit-scrollbar{display:none}
+.lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.lktabs button small{font-size:10.5px;color:var(--bone-mute)}
+.lktabs button:hover{color:var(--bone);background:#ffffff08}
+.lktabs button.on{background:#2a1e19;color:var(--bone);box-shadow:inset 0 -2px 0 var(--clay,#d0682e),0 0 0 1px #000}
+.lktabs button.on small{color:var(--bone-dim)}
+.newdot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:1px;background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px var(--olive)}
+.lobby-nav button.hasnew{position:relative}
+.lobby-nav button.hasnew::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:1px;background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px var(--olive)}
+.lkpart{display:grid;gap:7px}
+.lkpart h4{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.lkpart h4 small{letter-spacing:.02em;text-transform:none;font-size:11.5px;color:var(--bone-mute)}
+.lkpart h4 small b{color:var(--bone);font-weight:500}
+.lkgrid{display:grid;gap:6px}
+.lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
+.lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.tile{position:relative;overflow:hidden;align-content:start;padding:7px 4px 8px;background:linear-gradient(#1d1510,#130d0b);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:11.5px}
+.tile.pic img{width:auto;background:radial-gradient(circle at 50% 60%,#ffffff12,transparent 70%)}
+.tile.col{padding:8px 4px 7px}
+.tile .chip{display:block;width:30px;height:30px;border-radius:3px;background:linear-gradient(135deg,var(--c) 55%,var(--d) 55%);box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0004}
+.tile:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)}
+.tile.on{background:linear-gradient(#3a2a1a,#241912);color:var(--bone);box-shadow:0 0 0 2px #000,0 0 0 3px var(--gold),0 0 14px #ebc15233}
+.tile.on span{color:var(--gold)}
+.tile .eq{position:absolute;top:3px;left:3px;width:16px;height:16px;display:grid;place-items:center;font-size:11px;line-height:1;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
+.tile.locked{cursor:pointer;background:#0b0806}
+.tile.locked img,.tile.locked .chip{filter:brightness(.5) saturate(.4)}
+.tile.locked span{color:var(--bone-mute)}
+.tile.locked em{position:absolute;top:3px;right:3px;display:flex;gap:3px;align-items:center;font-style:normal;font-size:10px;color:var(--gold);background:#000d;padding:2px 4px;border-radius:2px;box-shadow:inset 0 0 0 1px #ebc15255}
+.tile.locked:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #ebc15266}
+.tile.trying{box-shadow:0 0 0 2px #000,0 0 0 3px var(--bone-dim)}
+.tile.trying img,.tile.trying .chip{filter:none}
+.lockic{display:inline-block;width:7px;height:6px;margin-top:3px;background:var(--gold);border-radius:1px;position:relative}
+.lockic::before{content:"";position:absolute;left:1px;top:-4px;width:3px;height:3px;border:1px solid var(--gold);border-bottom:0;border-radius:2px 2px 0 0}
+.tile strong{position:absolute;top:3px;right:3px;font-size:9.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#10180a;background:var(--olive);padding:1px 4px;border-radius:2px;box-shadow:0 0 0 1px #000}
+.tile u{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--tier)}
+.tile.t1{--tier:#9bbb55}.tile.t2{--tier:#5b9bd5}.tile.t3{--tier:#ebc152}
+.tile.t3:not(.locked) img{filter:drop-shadow(0 0 4px #ebc15255)}
+.lkinfo{margin:0;padding:8px 10px;font-size:12.5px;line-height:1.4;color:var(--bone-dim);background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.lkinfo b{color:var(--bone)}
+@media (max-height:500px){
+  .lobby-panel[data-open="locker"]{width:min(520px,64vw)}
+  #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(110px,13vw)))}
+  .lknext small{display:none}.lkcoll{gap:4px}
+  .lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+  .lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+  .lkcoll{padding:8px 10px}
+  .lkhint{display:none}
+}
+
 </style>
 </head>
 <body>
@@ -1473,10 +1537,12 @@ function freshBotName(m, r) {
 // your outfit colour goes on the trim; in the lobby you wear your outfit colour all over.
 const CUSTOM = {
   body:   { name: 'Body', options: ['a', 'b'], names: ['Body 1', 'Body 2'] },
-  skin:   { name: 'Skin', options: [['#f0c8a8', '#c99a7a'], ['#e8b796', '#b97f5f'], ['#d9a27a', '#a8714e'], ['#c8946a', '#946a48'], ['#b98257', '#8a5a34'], ['#8a5a3a', '#5e3a22'], ['#6b4630', '#4a2e1e']] },
+  skin:   { name: 'Skin', options: [['#f0c8a8', '#c99a7a'], ['#e8b796', '#b97f5f'], ['#d9a27a', '#a8714e'], ['#c8946a', '#946a48'], ['#b98257', '#8a5a34'], ['#8a5a3a', '#5e3a22'], ['#6b4630', '#4a2e1e']],
+            names: ['Fair', 'Light', 'Warm', 'Tan', 'Bronze', 'Brown', 'Deep'] },
   style:  { name: 'Hair', options: ['short', 'long', 'ponytail', 'bun', 'spiky', 'bald', 'mohawk'], names: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald', 'Mohawk'] },
-  hair:   { name: 'Hair colour', options: [['#5a3a22', '#3a2416'], ['#2a2420', '#14100e'], ['#a8742a', '#7a5218'], ['#d8b860', '#a8884a'], ['#8a3a1e', '#5a2410'], ['#c8c0b0', '#8f877a'], ['#e07aa8', '#a8507a'], ['#5b8fd6', '#34588f'], ['#5aa05a', '#356b35']] },
-  eyes:   { name: 'Eyes', options: ['#1a1210', '#3f6fb0', '#3f7a3a', '#6b4528', '#6f7378', '#7a45a8'] },
+  hair:   { name: 'Hair colour', options: [['#5a3a22', '#3a2416'], ['#2a2420', '#14100e'], ['#a8742a', '#7a5218'], ['#d8b860', '#a8884a'], ['#8a3a1e', '#5a2410'], ['#c8c0b0', '#8f877a'], ['#e07aa8', '#a8507a'], ['#5b8fd6', '#34588f'], ['#5aa05a', '#356b35']],
+            names: ['Brown', 'Black', 'Chestnut', 'Blond', 'Copper', 'Grey', 'Pink', 'Blue', 'Green'] },
+  eyes:   { name: 'Eyes', options: ['#1a1210', '#3f6fb0', '#3f7a3a', '#6b4528', '#6f7378', '#7a45a8'], names: ['Dark', 'Blue', 'Green', 'Brown', 'Grey', 'Violet'] },
   outfit: { name: 'Outfit colour', options: [['#c0392b', '#7b241c'], ['#d9782e', '#8a4518'], ['#e8c23a', '#9c7c12'], ['#3f8a4a', '#245230'], ['#2f9d9d', '#1d6262'],
             ['#3f82d8', '#20468c'], ['#9b5fd0', '#55307c'], ['#e07aa8', '#9a4a70'], ['#e8e2d4', '#a89e88'], ['#3a3436', '#1e1a1c'],
             ['#2f5d34', '#18351c'], ['#8fd0ff', '#4f86b8'], ['#e8a38a', '#9a5c48'], ['#3b3fa8', '#1f2160']],
@@ -7184,6 +7250,8 @@ function buildMenu(onPlay) {
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
     $('menu').classList.toggle('panel-open', !same);
+    $('menu').classList.toggle('lk-open', !same && name === 'locker');   // Customize is wider
+    if (!same) document.dispatchEvent(new CustomEvent('panelopen', { detail: name }));
     // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
     // panel while it's open (on a phone the left side has no room, so this is where they're seen)
     const inPanel = !same && name === 'progress', side = document.querySelector('.lobby-side'), tab = $('tab-progress');
@@ -7631,7 +7699,8 @@ return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, findMatch, cancelF
 
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
-const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel } = __shared_data_js;
+const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __shared_data_js;
+const { LEVEL_XP } = __shared_progress_js;
 const { myLevel, Dev } = __client_menus_js;
 const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
@@ -7654,9 +7723,10 @@ const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, s
 
 
 
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null };
+const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
 const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back'];   // the turn on the stage: a step at a time, through the three-quarter views
 
 const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
@@ -7716,7 +7786,11 @@ function initLobby(settings, save) {
   });
   $('locker').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); save(); drawLocker(); }
+    if (b.dataset.tab) { L.lkTab = b.dataset.tab; L.tryOn = null; drawLocker(); }
+    else if (b.dataset.k && b.classList.contains('locked')) {   // not yours yet: try it on for a few seconds
+      L.tryOn = { k: b.dataset.k, i: +b.dataset.i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; drawLocker();
+    }
+    else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
       const c = {}, lv = myLevel().level;
@@ -7916,46 +7990,94 @@ const showName = () => {
 };
 const playerName = () => (L.settings.name || '').trim() || Acct.name || 'You';   // signed in: your account name, unless you picked one
 
-// A choice you haven't reached the level for shows a lock and the level it opens at.
-const locked = (k, i) => { const L = unlockLevel(k, i); return L > myLevel().level ? L : 0; };
-function swatch(k, i, opt, on) {
-  const col = Array.isArray(opt) ? opt[0] : opt, dark = Array.isArray(opt) ? opt[1] : opt, L = locked(k, i);
-  const name = CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`;
-  return `<button type="button" class="sw${on ? ' on' : ''}${L ? ' locked' : ''}" ${L ? `disabled title="Unlocks at level ${L}"` : ''} data-k="${k}" data-i="${i}" style="--c:${col};--d:${dark}" aria-label="${esc(name)}${L ? `, unlocks at level ${L}` : ''}">${L ? `<small>${L}</small>` : ''}</button>`;
-}
-// Customize: your name (and a dice for a random look), then sections. Body, hair and headwear show as little
-// pictures of you wearing each choice; colours as swatches. Locked choices show the level that unlocks them.
-// Tap your fighter on the stage to turn them round.
+// Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
-function portrait(c, k, i) {                          // your fighter from the waist up, with choice i of k
-  const look = lookFrom(Object.assign({}, c, { [k]: i })), key = JSON.stringify(look);
+function portrait(c, k, i, s = 3) {                   // your fighter from the waist up, with choice i of k, s screen pixels a pixel
+  const look = lookFrom(Object.assign({}, c, { [k]: i })), key = s + JSON.stringify(look);
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
-  const fr = bodyFrames(look).front.idle, img = fr.n, s = 3, h = Math.max(8, img.height - 9);   // head and shoulders
+  const fr = bodyFrames(look).front.idle, img = fr.n, h = Math.max(8, img.height - 9);   // head and shoulders
   const cv = document.createElement('canvas'); cv.width = (img.width + 2) * s; cv.height = (h + 1) * s;
   const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
   x.drawImage(img, 0, 0, img.width, h, s, s, img.width * s, h * s);
   const url = cv.toDataURL(); if (PORTRAITS.size > 400) PORTRAITS.clear(); PORTRAITS.set(key, url);
   return url;
 }
+// Customize, built round what you've unlocked and what you wear. At the top: your collection (how many of the
+// unlockables are yours, what's next and how much XP to it). Then tabs, Headwear first, each with how many of its
+// pieces are yours. Each piece is a picture of you wearing it: gold and a tick for what you wear, a lock and its level
+// for what you haven't reached (tap it to try it on for a few seconds), NEW for what you've just unlocked; a strip
+// underneath in its rarity (Fine, Rare or Legendary, like weapons).
+const TABS = [
+  { id: 'hat', name: 'Headwear', parts: [['hat', 'tiles']] },
+  { id: 'style', name: 'Hair', parts: [['style', 'tiles'], ['hair', 'colours', 'Colour']] },
+  { id: 'outfit', name: 'Outfit', parts: [['outfit', 'tiles']] },
+  { id: 'body', name: 'Body', parts: [['body', 'tiles'], ['skin', 'colours', 'Skin']] },
+  { id: 'eyes', name: 'Eyes', parts: [['eyes', 'colours']] },
+];
+const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);                 // Common (open from the start), Fine, Rare, Legendary
+const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
+const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
+const seenKey = (k, i) => k + ':' + i;
+const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= myLevel().level && !(L.settings.seen || []).includes(seenKey(k, i)); };
+const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
+function collection() {
+  const me = myLevel(), lv = me.level, got = UNLOCKABLE.filter(u => u.lv <= lv).length;
+  const next = UNLOCKABLE.filter(u => u.lv > lv).sort((a, b) => a.lv - b.lv);
+  let html = `<div class="lkcoll"><div class="lkcoll-top"><b>Collection</b><span><em>${got}</em> of ${UNLOCKABLE.length} unlocked</span></div><div class="xpbar"><i style="width:${Math.round((got / UNLOCKABLE.length) * 100)}%"></i></div>`;
+  if (next.length) {
+    const n = next[0], same = next.filter(u => u.lv === n.lv);
+    let toGo = me.need - me.into; for (let l = lv + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
+    html += `<div class="lknext"><img src="${portrait(lookChoices(), n.k, n.i, 2)}" alt=""><div><p>Next: <b>${same.map(u => esc(pieceName(u.k, u.i)) + (u.k === 'outfit' ? ' outfit' : u.k === 'style' ? ' hair' : '')).join(' and ')}</b> at level ${n.lv} · <span class="togo">${toGo} XP to go</span></p><small>Play matches, win, and do today's challenges.</small></div></div>`;
+  } else html += `<div class="lknext"><div><p><b>Everything unlocked.</b> Well played.</p></div></div>`;
+  return html + '</div>';
+}
 function drawLocker() {
-  const c = lookChoices();
-  const sec = (title, html, note = '') => `<section class="lksec"><h4>${esc(title)}${note ? `<small>${note}</small>` : ''}</h4>${html}</section>`;
-  const tiles = k => `<div class="lktiles">${CUSTOM[k].options.map((o, i) => {
-    const Lv = locked(k, i), on = c[k] === i;
-    return `<button type="button" class="tile${on ? ' on' : ''}${Lv ? ' locked' : ''}" ${Lv ? `disabled title="Unlocks at level ${Lv}"` : ''} data-k="${k}" data-i="${i}" aria-label="${esc(CUSTOM[k].names[i])}${Lv ? `, unlocks at level ${Lv}` : ''}"><img src="${portrait(c, k, i)}" alt=""><span>${esc(CUSTOM[k].names[i])}</span>${Lv ? `<em>Lv ${Lv}</em>` : ''}</button>`;
-  }).join('')}</div>`;
-  const sws = k => `<div class="lkopts">${CUSTOM[k].options.map((o, i) => swatch(k, i, o, c[k] === i)).join('')}</div>`;
-  const cname = k => (CUSTOM[k].names ? CUSTOM[k].names[c[k]] : '');
+  const c = lookChoices(), lvNow = myLevel().level, ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
+  const tab = TABS.find(t => t.id === L.lkTab) || TABS[0];
+  const count = k => { const o = CUSTOM[k].options; return [o.filter((x, i) => unlockLevel(k, i) <= lvNow).length, o.length]; };
+  const tile = (k, i, kind) => {
+    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i, trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
+    const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
+    const pic = kind === 'tiles' ? `<img src="${portrait(c, k, i, ps)}" alt="">` : `<i class="chip" style="--c:${col[0]};--d:${col[1]}"></i>`;
+    return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''} t${tier}" data-k="${k}" data-i="${i}"` +
+      ` aria-label="${esc(name)}${on ? ', wearing' : ''}${lock ? `, unlocks at level ${lock}` : ''}" title="${esc(name)}${lock ? ` · level ${lock}` : ''}">` +
+      `${pic}<span>${esc(name)}</span>${on ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${lock ? `<em><i class="lockic" aria-hidden="true"></i>Lv ${lock}</em>` : ''}${nw ? '<strong>New</strong>' : ''}${tier ? '<u aria-hidden="true"></u>' : ''}</button>`;
+  };
+  const part = ([k, kind, label]) => {
+    const [got, all] = count(k), wearing = pieceName(k, c[k]);
+    return `<section class="lkpart"><h4>${esc(label || CUSTOM[k].name)}<small>${all > got ? `${got}/${all} unlocked · ` : ''}wearing <b>${esc(wearing)}</b></small></h4>` +
+      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}</div></section>`;
+  };
+  // what a tapped locked piece is, while you try it on
+  let info = '';
+  if (L.tryOn) {
+    const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
+    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you're level ${lvNow}). Trying it on…</p>`;
+  }
   $('locker').innerHTML =
     `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>` +
-    sec('Body', tiles('body') + sws('skin')) +
-    sec('Hair', tiles('style') + sws('hair')) +
-    sec('Eyes', sws('eyes')) +
-    sec('Outfit', sws('outfit'), esc(cname('outfit'))) +
-    sec('Headwear', tiles('hat')) +
-    `<p class="hint lkhint">Tap your fighter to turn them round. Levels unlock new headwear, hair and colours. In a match your tunic shows your team's colour, with your outfit colour on the trim.</p>`;
+    collection() +
+    `<div class="lktabs" role="tablist">${TABS.map(t => {
+      const ks = t.parts.map(p => p[0]), [got, all] = count(ks[0]);   // (the count is of the pieces, not their colours)
+      const nw = ks.some(k => CUSTOM[k].options.some((o, i) => isNew(k, i)));
+      return `<button type="button" role="tab" aria-selected="${t === tab}" class="${t === tab ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${got < all ? `<small>${got}/${all}</small>` : ''}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
+    }).join('')}</div>` +
+    tab.parts.map(part).join('') + info +
+    `<p class="hint lkhint">${tab.id === 'outfit' ? 'In a match your tunic shows your team’s colour, with your outfit colour on the trim. ' : ''}Tap a locked piece to try it on. Tap your fighter to turn them round.</p>`;
   drawUiIcons();
+  if (lockerOpen()) markSeen();
+  const navB = document.querySelector('.lobby-nav [data-panel="locker"]');
+  if (navB) navB.classList.toggle('hasnew', anyNew());
 }
+const lockerOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'locker'; };
+// What's new in the tab you're looking at has now been seen (its badge stays until the panel is next drawn).
+function markSeen() {
+  const tab = TABS.find(t => t.id === L.lkTab) || TABS[0], seen = new Set(L.settings.seen || []);
+  let changed = false;
+  for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
+  if (changed) { L.settings.seen = [...seen]; L.save(); }
+}
+document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
 // The Friends panel: play online with friends in a room (a code or a link), and what's coming (friends lists).
 function drawFriends() {
   const el = $('friends'), R = Net.room;
@@ -8042,7 +8164,8 @@ function drawLobby(dt) {
   if (L.turnT > 0) L.turnT -= dt;
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
-  const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
+  if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
+  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), set = F[L.dir];
   placeStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
@@ -8055,7 +8178,7 @@ function drawLobby(dt) {
   x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
 }
 
-return { lookChoices, initLobby, showRoom, drawEmblem, playerName, drawLocker, autoJoin, drawLobby };
+return { lookChoices, initLobby, showRoom, drawEmblem, playerName, anyNew, drawLocker, autoJoin, drawLobby };
 })();
 
 // ---- client/start.js ----
