@@ -22,6 +22,7 @@ import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } fr
 import { iconURL, SPELL_COL } from './art.js';
 import { bodyFrames } from './body.js';
 import { showStart } from './start.js';
+import { dip, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
 import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
@@ -59,7 +60,7 @@ function startMatch(local) {
   if (local !== true && Net.ok && !Dev.on) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
   G.online = false;
   const cfg = makeConfig(matchRules());
-  beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null);
+  dip(() => beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null));
 }
 // Matchmaking: a few seconds to find whoever else is pressing Play (they'll be on other teams), then into the match the
 // server runs. No server answering: a match here with bots, straight away.
@@ -102,6 +103,7 @@ function beginMatch(m, meId) {
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
+  reveal();                                           // (online the match starts when the server says: no time to dip first)
 }
 // Big short words for your own moments: two or three takedowns in a row, a streak, ending someone else's streak,
 // getting back at whoever got you, and the first takedown of the match. One at a time, the biggest wins.
@@ -796,9 +798,9 @@ function boot() {
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); });   // (a matchmaker's match: back to your own lobby and party)
+  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
-  $('rMenu').addEventListener('click', () => { G.online = false; startTitle(); });
+  $('rMenu').addEventListener('click', () => dip(() => { G.online = false; startTitle(); }));
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
   $('slot1').addEventListener('click', () => { if (G.me && G.me.slot !== 1) Input.press('swap'); });
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));

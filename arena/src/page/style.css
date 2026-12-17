@@ -813,3 +813,38 @@ body.flying .lobby-brand .logo h1,body.flying #emblem{visibility:hidden}
 #menu .lobby{transition:opacity .5s ease .1s}
 body.starting #menu .lobby{opacity:0;transition:none}
 @media (prefers-reduced-motion:reduce){.ss-title,.ss-studio,.ss-studio p{animation:none}.ss-tap{animation:none}}
+
+/* ---- screens arriving (client/fade.js): a dip through dark between screens, then each screen's parts slide in ---- */
+#veil{position:fixed;inset:0;z-index:30;background:#0b0706;opacity:0;pointer-events:none}
+#veil[hidden]{display:none}
+#veil.in{opacity:1;pointer-events:auto;transition:opacity .17s ease-in}
+#veil.out{opacity:0;transition:opacity .34s ease-out}
+#veil.now{transition:none}
+@keyframes fromTop{from{opacity:0;translate:0 -18px}}
+@keyframes fromBottom{from{opacity:0;translate:0 18px}}
+@keyframes fromLeft{from{opacity:0;translate:-22px 0}}
+@keyframes fromRight{from{opacity:0;translate:22px 0}}
+@keyframes popIn{from{opacity:0;scale:.96}}
+@keyframes toRight{to{opacity:0;translate:26px 0}}
+/* the lobby: menu from the top, your cards from the left, Play from the right, the tip from below */
+#menu:not([hidden]) .lobby-nav{animation:fromTop .42s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-side{animation:fromLeft .45s .06s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-play{animation:fromRight .45s .1s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-info{animation:fromBottom .45s .14s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-stage{animation:fadeIn .5s .04s ease-out both}
+body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #menu .lobby-play,body.starting #menu .lobby-info,body.starting #menu .lobby-stage{animation-play-state:paused}
+/* a side panel slides in from the right and back out; a different tab fades in */
+.lobby-panel:not([hidden]){animation:fromRight .24s cubic-bezier(.2,.8,.3,1)}
+.lobby-panel.closing{animation:toRight .16s ease-in forwards;pointer-events:none}
+.lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
+/* a match: the scores drop in, your bars rise, the corners slide in */
+#hud:not([hidden]) #score{animation:fromTop .45s .15s cubic-bezier(.2,.8,.3,1) both}
+#hud:not([hidden]) #hBottom{animation:fromBottom .45s .2s cubic-bezier(.2,.8,.3,1) both}
+#hud:not([hidden]) #hLeft{animation:fromLeft .45s .25s cubic-bezier(.2,.8,.3,1) both}
+#hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) both}
+#touch:not([hidden]){animation:fromBottom .45s .2s ease-out both}
+/* pause */
+#pause:not([hidden]){animation:fadeIn .16s ease-out}
+#pause:not([hidden]) .card{animation:popIn .2s ease-out}
+@keyframes fadeIn{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#menu .lobby-nav,#menu .lobby-side,#menu .lobby-play,#menu .lobby-info,#menu .lobby-stage,.lobby-panel,.lobby-panel .tab,#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}

@@ -388,7 +388,7 @@ function fitTitle() {
     else top.classList.add('stacked');
   }
   const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
-  if (panel && panel.offsetParent !== undefined) panel.style.top = stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';
+  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
   titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
 }
 

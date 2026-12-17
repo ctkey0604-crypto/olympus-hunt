@@ -106,9 +106,13 @@ export function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
   const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress' };
+  let closing = 0;
   const open = name => {
-    const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
-    panel.hidden = same; panel.dataset.open = same ? '' : name;
+    const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
+    clearTimeout(closing); panel.classList.remove('closing');
+    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); }, 160); }   // slides away, then goes
+    else panel.hidden = false;
+    panel.dataset.open = same ? '' : name;
     $('panelTitle').textContent = TITLES[name] || '';
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
