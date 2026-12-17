@@ -3,7 +3,35 @@
 Updated 17 Dec 2026 (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
-## Handoff (17 Dec 2026): start here
+## Handoff (17 Dec 2026, evening): start here
+
+**Done this session (Connor's asks, 17 Dec):**
+- **Chests are solid** (Connor: "fix the player clipping chests"). Each chest is a small box on its tile (`PROP_BOX`,
+  `map.prop` in physics.js / map.js): fighters stop at it from every side. Bots route round chests (a small extra cost
+  in path.js), aim beside them (`clearOfProps` in `steer`), and a chest is never placed in a one-tile gap.
+  `node test/chest_check.mjs` checks nobody stands in one and no bot gets stuck by one.
+- **The title never runs under the menu** (Connor: "the UI clipping the logo"). It happened in narrow windows (such as
+  the game beside a chat on a Chromebook): `fitTitle` in lobby.js shrinks "Hearthenfell" to the room left; if even
+  small it won't fit, the menu moves under it and side panels open below the menu. Checked at 20 window sizes.
+- **Start screen** (`client/start.js`): "Inspirapixel" spells itself out ("presents"), then the title with flickering
+  flames and embers waits for a tap, a click or a key (this is also what turns sound on in phone browsers); a tap during
+  the name skips it. The title then glides into its place in the lobby while the lobby fades in. Once per page load.
+- **Diagonal walking frames:** fighters face 8 ways. Two new three-quarter views in body.js (`fdiag` toward you and to
+  the right, `bdiag` away and to the right, flipped for the left) for standing, walking and running; swings and a drawn
+  bow still turn to the nearest straight view. `poseOf` in render.js picks one of 8 from the aim (`OCT`), with a little
+  hysteresis. The lobby stage turns through them. `node tools/sprite_sheet.mjs` shows all five views.
+- **Smoother screen changes** (`client/fade.js`): a quick dip through dark between the lobby, a match and the results
+  (online matches fade in when the server starts them); the lobby's parts slide into place; side panels slide in and
+  out; the match HUD slides in; pause pops in. All off with the system's "reduce motion".
+- **Customize, built round unlockables** (Connor: "looks kind of sparse... more dedicated to its unlockables and
+  equipables"): a wider panel with Collection (how many of the 11 unlockables are yours, what's next, XP to go), tabs
+  (Headwear, Hair, Outfit, Body, Eyes) with counts, bigger crisp picture tiles: gold tick on what you wear, a lock and
+  level on what you don't have (tap to try it on for a few seconds), NEW on fresh unlocks (and a dot on the Customize
+  button), a rarity strip (Fine 2-5, Rare 6-12, Legendary 13+, the weapons' colours). Hair, skin and eye colours have
+  names now (`CUSTOM` in data.js). `drawLocker` in lobby.js; seen pieces in `Settings.seen`.
+- Tests that open the page tap through the start screen (play_check, tools/audit.mjs).
+
+## Handoff (17 Dec 2026, morning)
 
 **Live:** olympushunt.com/hearthenfell/ is Hearthenfell's own Cloudflare Worker "hearthenfell" (route
 `olympushunt.com/hearthenfell*`, D1 database "hearthenfell", Durable Objects Room, Hub, Matchmaker). Olympus Hunt's own
@@ -29,13 +57,14 @@ opens Your progress, made by Inspirapixel) and Customize finished (sections, pic
 Settings: effect and music volume steps, screen shake, chat, fps/ping, tutorial; lobby backdrop smooth and at 60 fps;
 phone UI sweep (no text collisions).
 
-**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/spell_check.mjs`,
+**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/chest_check.mjs`, `node test/spell_check.mjs`,
 `node test/adapt_check.mjs`, `node test/chat_check.mjs`, `node test/follow_check.mjs`, `node test/net_check.mjs`; with
 `npx wrangler dev` running: `online_check`, `mm_check`, and with `npx wrangler dev --var OH_API:stub`: `friends_check`.
 
-**Next ideas (not started):** a real-device play test with friends (invites, matchmaking, chat); diagonal walking
-frames; a "tap to start" title moment; style.css cleanup; colour-blind team shapes; ranked people-only matches; more
-spells; the Olympus Hunt early-access banner when Connor says go.
+**Next ideas (not started):** a real-device play test with friends (invites, matchmaking, chat); style.css cleanup
+(now also the 17 Dec additions at the end of the file); colour-blind team shapes; ranked people-only matches; more
+spells; diagonal attack frames (swings still use the straight views); the Olympus Hunt early-access banner when Connor
+says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
 
 ## Where things stand
 
@@ -370,13 +399,14 @@ so no question about them), matchmaking by level, and a season leaderboard on th
 - [ ] `style.css` has piled up: many later rules override earlier ones (the phone rules for the lobby are spread over
       eight separate blocks). Merge them so each part of the screen is styled in one place.
 - [x] Results: the best player line says "You (you!)" when it's you.
-- [ ] A first-time player lands straight in the lobby. A short "tap to start" title moment (logo, Inspirapixel)
+- [x] (17 Dec: client/start.js.) A first-time player lands straight in the lobby. A short "tap to start" title moment (logo, Inspirapixel)
       would also unlock sound properly on phones.
 - [x] (Decided: olympushunt.com/hearthenfell/, live 16 Dec.) Hosting on inspirapixel.com is undecided (alongside Olympus Hunt, or its own site); needed before online play
       and for the privacy policy's address.
 
 **Nice to have**
-- [ ] Diagonal walking frames (Connor, 16 Dec: "in later versions"): fighters face 8 ways instead of 4.
+- [x] Diagonal walking frames (Connor, 16 Dec: "in later versions"): fighters face 8 ways instead of 4. (17 Dec: standing,
+      walking and running; swings still use the straight views.)
 - [ ] Rebind keys; a left-handed layout for touch.
 - [ ] Colour-blind help: teams are told apart by colour alone (red/yellow/blue/purple). A small shape per team on
       flags, name tags and the scoreboard would help.

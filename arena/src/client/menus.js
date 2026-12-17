@@ -117,6 +117,8 @@ export function buildMenu(onPlay) {
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
     $('menu').classList.toggle('panel-open', !same);
+    $('menu').classList.toggle('lk-open', !same && name === 'locker');   // Customize is wider
+    if (!same) document.dispatchEvent(new CustomEvent('panelopen', { detail: name }));
     // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
     // panel while it's open (on a phone the left side has no room, so this is where they're seen)
     const inPanel = !same && name === 'progress', side = document.querySelector('.lobby-side'), tab = $('tab-progress');

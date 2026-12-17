@@ -149,10 +149,12 @@ export function freshBotName(m, r) {
 // your outfit colour goes on the trim; in the lobby you wear your outfit colour all over.
 export const CUSTOM = {
   body:   { name: 'Body', options: ['a', 'b'], names: ['Body 1', 'Body 2'] },
-  skin:   { name: 'Skin', options: [['#f0c8a8', '#c99a7a'], ['#e8b796', '#b97f5f'], ['#d9a27a', '#a8714e'], ['#c8946a', '#946a48'], ['#b98257', '#8a5a34'], ['#8a5a3a', '#5e3a22'], ['#6b4630', '#4a2e1e']] },
+  skin:   { name: 'Skin', options: [['#f0c8a8', '#c99a7a'], ['#e8b796', '#b97f5f'], ['#d9a27a', '#a8714e'], ['#c8946a', '#946a48'], ['#b98257', '#8a5a34'], ['#8a5a3a', '#5e3a22'], ['#6b4630', '#4a2e1e']],
+            names: ['Fair', 'Light', 'Warm', 'Tan', 'Bronze', 'Brown', 'Deep'] },
   style:  { name: 'Hair', options: ['short', 'long', 'ponytail', 'bun', 'spiky', 'bald', 'mohawk'], names: ['Short', 'Long', 'Ponytail', 'Bun', 'Spiky', 'Bald', 'Mohawk'] },
-  hair:   { name: 'Hair colour', options: [['#5a3a22', '#3a2416'], ['#2a2420', '#14100e'], ['#a8742a', '#7a5218'], ['#d8b860', '#a8884a'], ['#8a3a1e', '#5a2410'], ['#c8c0b0', '#8f877a'], ['#e07aa8', '#a8507a'], ['#5b8fd6', '#34588f'], ['#5aa05a', '#356b35']] },
-  eyes:   { name: 'Eyes', options: ['#1a1210', '#3f6fb0', '#3f7a3a', '#6b4528', '#6f7378', '#7a45a8'] },
+  hair:   { name: 'Hair colour', options: [['#5a3a22', '#3a2416'], ['#2a2420', '#14100e'], ['#a8742a', '#7a5218'], ['#d8b860', '#a8884a'], ['#8a3a1e', '#5a2410'], ['#c8c0b0', '#8f877a'], ['#e07aa8', '#a8507a'], ['#5b8fd6', '#34588f'], ['#5aa05a', '#356b35']],
+            names: ['Brown', 'Black', 'Chestnut', 'Blond', 'Copper', 'Grey', 'Pink', 'Blue', 'Green'] },
+  eyes:   { name: 'Eyes', options: ['#1a1210', '#3f6fb0', '#3f7a3a', '#6b4528', '#6f7378', '#7a45a8'], names: ['Dark', 'Blue', 'Green', 'Brown', 'Grey', 'Violet'] },
   outfit: { name: 'Outfit colour', options: [['#c0392b', '#7b241c'], ['#d9782e', '#8a4518'], ['#e8c23a', '#9c7c12'], ['#3f8a4a', '#245230'], ['#2f9d9d', '#1d6262'],
             ['#3f82d8', '#20468c'], ['#9b5fd0', '#55307c'], ['#e07aa8', '#9a4a70'], ['#e8e2d4', '#a89e88'], ['#3a3436', '#1e1a1c'],
             ['#2f5d34', '#18351c'], ['#8fd0ff', '#4f86b8'], ['#e8a38a', '#9a5c48'], ['#3b3fa8', '#1f2160']],

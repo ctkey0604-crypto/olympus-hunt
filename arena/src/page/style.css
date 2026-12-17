@@ -848,3 +848,67 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 #pause:not([hidden]) .card{animation:popIn .2s ease-out}
 @keyframes fadeIn{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){#menu .lobby-nav,#menu .lobby-side,#menu .lobby-play,#menu .lobby-info,#menu .lobby-stage,.lobby-panel,.lobby-panel .tab,#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}
+
+/* ---- Customize, built round unlockables (drawLocker in client/lobby.js) ---- */
+.lobby-panel[data-open="locker"]{width:min(560px,94vw)}
+#menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
+#locker{display:grid;gap:10px}
+.lkcoll{display:grid;gap:6px;padding:10px 12px;background:linear-gradient(#21170f,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 #ffffff10}
+.lkcoll-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.lkcoll-top b{font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
+.lkcoll-top span{font-size:13px;color:var(--bone-dim)}
+.lkcoll-top em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone);margin-right:2px}
+.lkcoll .xpbar{height:6px}
+.lknext{display:flex;gap:10px;align-items:center;margin-top:2px;font-size:13px;line-height:1.3;color:var(--bone-dim)}
+.lknext img{width:auto;height:auto;image-rendering:pixelated;filter:brightness(.55) saturate(.5);background:#0008;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);padding:2px}
+.lknext p{margin:0}.lknext b{color:var(--bone);font-weight:500}.lknext .togo{color:var(--gold)}
+.lknext small{display:block;font-size:11px;color:var(--bone-mute)}
+.lktabs{display:flex;gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.lktabs::-webkit-scrollbar{display:none}
+.lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
+.lktabs button small{font-size:10.5px;color:var(--bone-mute)}
+.lktabs button:hover{color:var(--bone);background:#ffffff08}
+.lktabs button.on{background:#2a1e19;color:var(--bone);box-shadow:inset 0 -2px 0 var(--clay,#d0682e),0 0 0 1px #000}
+.lktabs button.on small{color:var(--bone-dim)}
+.newdot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:1px;background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px var(--olive)}
+.lobby-nav button.hasnew{position:relative}
+.lobby-nav button.hasnew::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:1px;background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px var(--olive)}
+.lkpart{display:grid;gap:7px}
+.lkpart h4{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+.lkpart h4 small{letter-spacing:.02em;text-transform:none;font-size:11.5px;color:var(--bone-mute)}
+.lkpart h4 small b{color:var(--bone);font-weight:500}
+.lkgrid{display:grid;gap:6px}
+.lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
+.lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+.tile{position:relative;overflow:hidden;align-content:start;padding:7px 4px 8px;background:linear-gradient(#1d1510,#130d0b);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:11.5px}
+.tile.pic img{width:auto;background:radial-gradient(circle at 50% 60%,#ffffff12,transparent 70%)}
+.tile.col{padding:8px 4px 7px}
+.tile .chip{display:block;width:30px;height:30px;border-radius:3px;background:linear-gradient(135deg,var(--c) 55%,var(--d) 55%);box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0004}
+.tile:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)}
+.tile.on{background:linear-gradient(#3a2a1a,#241912);color:var(--bone);box-shadow:0 0 0 2px #000,0 0 0 3px var(--gold),0 0 14px #ebc15233}
+.tile.on span{color:var(--gold)}
+.tile .eq{position:absolute;top:3px;left:3px;width:16px;height:16px;display:grid;place-items:center;font-size:11px;line-height:1;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
+.tile.locked{cursor:pointer;background:#0b0806}
+.tile.locked img,.tile.locked .chip{filter:brightness(.5) saturate(.4)}
+.tile.locked span{color:var(--bone-mute)}
+.tile.locked em{position:absolute;top:3px;right:3px;display:flex;gap:3px;align-items:center;font-style:normal;font-size:10px;color:var(--gold);background:#000d;padding:2px 4px;border-radius:2px;box-shadow:inset 0 0 0 1px #ebc15255}
+.tile.locked:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #ebc15266}
+.tile.trying{box-shadow:0 0 0 2px #000,0 0 0 3px var(--bone-dim)}
+.tile.trying img,.tile.trying .chip{filter:none}
+.lockic{display:inline-block;width:7px;height:6px;margin-top:3px;background:var(--gold);border-radius:1px;position:relative}
+.lockic::before{content:"";position:absolute;left:1px;top:-4px;width:3px;height:3px;border:1px solid var(--gold);border-bottom:0;border-radius:2px 2px 0 0}
+.tile strong{position:absolute;top:3px;right:3px;font-size:9.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#10180a;background:var(--olive);padding:1px 4px;border-radius:2px;box-shadow:0 0 0 1px #000}
+.tile u{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--tier)}
+.tile.t1{--tier:#9bbb55}.tile.t2{--tier:#5b9bd5}.tile.t3{--tier:#ebc152}
+.tile.t3:not(.locked) img{filter:drop-shadow(0 0 4px #ebc15255)}
+.lkinfo{margin:0;padding:8px 10px;font-size:12.5px;line-height:1.4;color:var(--bone-dim);background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
+.lkinfo b{color:var(--bone)}
+@media (max-height:500px){
+  .lobby-panel[data-open="locker"]{width:min(520px,64vw)}
+  #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(110px,13vw)))}
+  .lknext small{display:none}.lkcoll{gap:4px}
+  .lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
+  .lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+  .lkcoll{padding:8px 10px}
+  .lkhint{display:none}
+}
