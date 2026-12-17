@@ -4772,8 +4772,10 @@ return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCa
 const __client_body_js = (() => {
 const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas } = __client_art_js;
 // THE FIGHTERS' BODIES, frame by frame, in Olympus Hunt's text-grid style (one letter = one pixel, '.' = empty,
-// outline added automatically). Three directions: side (drawn facing right, flipped for left), front (facing you)
-// and back (facing away). Attacks move the whole body: a punch winds up at the chin and then the arm shoots out.
+// outline added automatically). Five views, eight ways to face: side (drawn facing right, flipped for left), front
+// (facing you), back (facing away), and the two three-quarter views for the diagonals: fdiag (toward you and to the
+// right) and bdiag (away and to the right), each flipped for the left. Attacks move the whole body: a punch winds up at
+// the chin and then the arm shoots out. (The diagonals stand, walk and run; a swing turns to the nearest straight view.)
 //
 // Letters: h/H hair, s/S skin, k eyes, a/A tunic (the team's colour), t belt and trim, f sandals.
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
@@ -4788,6 +4790,9 @@ const LEGS = {
   wide:  ['..ss....ss..', '..sS....sS..', '..ff....ff..'],
   frontA: ['...ss..ss...', '...ff..sS...', '.......ff...'],
   frontB: ['...ss..ss...', '...sS..ff...', '...ff.......'],
+  // walking on a diagonal: the stride opens toward the way you're going (the near leg reaches down and out)
+  diagA: ['...ss..ss...', '...ff...sS..', '........ff..'],
+  diagB: ['...ss..ss...', '..sS...ff...', '..ff........'],
 };
 const pad = (rows, w) => rows.map(r => (r + '.'.repeat(w)).slice(0, w));
 // The same frame seen in a mirror (for the other hand's punch when facing you).
@@ -4869,6 +4874,30 @@ BACK.hit2 = mirror(BACK.hit);
 BACK.over = BACK.wind;
 for (const D of [FRONT, BACK]) { D.runA = D.walk; D.runB = D.walk2; D.pant = D.idle; }
 SIDE.walk2 = SIDE.walk;
+
+// ---- three-quarter views (the diagonals), drawn turned to the right ----
+// Toward you: the face turned a step right (eyes and chin with it), hair round the back of the head on the left, the
+// tunic's middle seam a step right.
+const FDIAG_TOP = [
+  '....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hhhssssh..', '..hHskssks..', '..hHssssss..', '...HSsssS...',
+  '..taaaaaat..', '.saaaaAAaas.', '.saaaaAAaas.', '.s.aaaAAa.s.', '...tttttt...', '...aaaAAa...',
+];
+// Away from you: the back of the head, with a sliver of cheek and ear on the right; the seam a step left.
+const BDIAG_TOP = [
+  '....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hhhhhhhs..', '..hHhhhhss..', '..hHHhhhSs..', '...SssssS...',
+  '..taaaaaat..', '.saaAAaaaas.', '.saaAAaaaas.', '.s.aAAaaa.s.', '...tttttt...', '...aAAaaa...',
+];
+const FDIAG = {
+  idle: { rows: [...FDIAG_TOP, ...LEGS.stand], ox: 6, hand: [10, 10] },
+  walk: { rows: [...FDIAG_TOP, ...LEGS.diagA], ox: 6, hand: [10, 10] },
+  walk2: { rows: [...FDIAG_TOP, ...LEGS.diagB], ox: 6, hand: [10, 10] },
+};
+const BDIAG = {
+  idle: { rows: [...BDIAG_TOP, ...LEGS.stand], ox: 6, hand: [10, 10] },
+  walk: { rows: [...BDIAG_TOP, ...LEGS.diagA], ox: 6, hand: [10, 10] },
+  walk2: { rows: [...BDIAG_TOP, ...LEGS.diagB], ox: 6, hand: [10, 10] },
+};
+for (const D of [FDIAG, BDIAG]) { D.runA = D.walk; D.runB = D.walk2; D.pant = D.idle; }
 
 // Tucked into a ball for the roll; turned a quarter each frame.
 const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaaa', 'aaAaasssaa', '.aaaaaaaa.', '..fttttf..', '...ffff...'];
@@ -4980,8 +5009,10 @@ function frame(def, pal) {
   return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), ox: def.ox, gw, foot: def.rows.length - 1, hand: def.hand };
 }
 const CACHE = {};
-const DIRS = ['side', 'front', 'back'];
-// Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front: {...}, back: {...}, roll: [4], dead, ghost }
+const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
+const HAT_VIEW = { fdiag: 'front', bdiag: 'back' };    // hair styles and headwear treat a three-quarter view as front or back
+// Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front, back, fdiag, bdiag (stand, walk
+// and run only), roll: [4], dead, ghost }
 // look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
 function bodyFrames(look) {
   const hat = look.hat || 'none', key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body, hat].join('|');
@@ -4992,9 +5023,9 @@ function bodyFrames(look) {
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0],
   });
   const out = {};
-  for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK]]) {
+  for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
   }
   const r0 = makeSprite(ROLL, pal), r1 = rotCanvas(r0), r2 = rotCanvas(r1), r3 = rotCanvas(r2);
   out.roll = [r0, r1, r2, r3];
@@ -5192,7 +5223,7 @@ const mixAngle = (a, b, k) => a + angDiff(a, b) * k;
 // Each weapon's resting carry, and how far it leans from the aim toward it: the sword low and forward, the spear
 // upright, the axe over the shoulder, the dagger down by the side, the bow lowered. It still follows where you aim.
 function carryAngle(w, aim, dir, flip) {
-  const side = dir === 'side', R = (right, left) => (flip ? left : right);
+  const side = dir === 'side' || dir === 'fdiag' || dir === 'bdiag', R = (right, left) => (flip ? left : right);   // (the diagonals carry like the side view)
   switch (w) {
     case 'sword':  return mixAngle(aim, side ? R(1.15, Math.PI - 1.15) : dir === 'front' ? DOWN - 0.35 : -DOWN + 0.5, 0.55);   // carried low, point down and forward
     case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
@@ -5204,16 +5235,24 @@ function carryAngle(w, aim, dir, flip) {
 }
 // How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
 const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 300 };
-// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker.
+// Eight ways to face, by where you aim: east, south-east, south... (screen y points down). Each is a view and whether
+// it's flipped (the views are drawn turned to the right).
+const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true], ['side', true], ['bdiag', true], ['back', false], ['bdiag', false]];
+const OCT_STEP = Math.PI / 4;
+// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker:
+// it only turns once the aim is well into the next eighth.
 function poseOf(m, f, t, st) {
   const C = m.cfg.fighter, s = Math.sin(f.aim), c = Math.cos(f.aim);
-  let dir = st.dir || 'side', flip = st.flip ?? c < 0;
-  if (dir === 'side') { if (s > 0.8) dir = 'front'; else if (s < -0.8) dir = 'back'; }
-  else if (Math.abs(s) < 0.62) dir = 'side'; else dir = s > 0 ? 'front' : 'back';
-  if (c < -0.15) flip = true; else if (c > 0.15) flip = false;
+  const want = ((Math.round(f.aim / OCT_STEP) % 8) + 8) % 8;
+  if (st.oct === undefined || st.oct === null || Math.abs(angDiff(st.oct * OCT_STEP, f.aim)) > OCT_STEP / 2 + 0.14) st.oct = want;
+  let [dir, flip] = OCT[st.oct];
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
+  // A swing or a drawn bow turns to the nearest straight view (the attacks are drawn side on, toward you and away).
+  if (a && (a.type === 'swing' || a.type === 'draw') && (dir === 'fdiag' || dir === 'bdiag')) {
+    if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; }
+  }
   const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
-  const out = { dir, flip: dir === 'side' && flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, dir === 'side' && flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
+  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
   if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
@@ -5240,7 +5279,7 @@ function poseOf(m, f, t, st) {
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   if (f.moving) {
     const k = Math.floor(t * (f.sprinting ? 12 : 8) + f.id) % 2;
-    out.frame = f.sprinting ? (k ? 'runA' : 'runB') : dir === 'side' ? (k ? 'walk' : 'idle') : (k ? 'walk' : 'walk2');
+    out.frame = f.sprinting ? (k ? 'runA' : 'runB') : dir === 'side' ? (k ? 'walk' : 'idle') : (k ? 'walk' : 'walk2');   // (the side view steps from standing; the others stride leg to leg)
   }
   return out;
 }
@@ -5674,7 +5713,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   } else {
     const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
-    const behind = pose.dir === 'back' || (pose.dir === 'side' && Math.sin(pose.ang) < -0.35);
+    const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
     const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); };   // (carried: the blade faces where they aim)
     if (behind) drawW();
@@ -7578,7 +7617,7 @@ const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, s
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null };
-const VIEWS = ['front', 'side', 'back'];
+const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back'];   // the turn on the stage: a step at a time, through the three-quarter views
 
 const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
 
@@ -7961,7 +8000,7 @@ function drawLobby(dt) {
   fitTitle();
   L.t += dt;
   if (L.turnT > 0) L.turnT -= dt;
-  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
+  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
   placeStage(look.outfit[0]);
