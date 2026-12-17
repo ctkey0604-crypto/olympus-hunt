@@ -6728,7 +6728,14 @@ const __client_audio_js = (() => {
 // Sounds far from the camera are quieter and come from the left or right.
 
 let ac = null, master = null, noiseBuf = null, muted = false;
-try { muted = localStorage.getItem('arena.muted') === '1'; } catch (e) { /* storage may be off */ }
+const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
+try { muted = localStorage.getItem('arena.muted') === '1'; Object.assign(VOL, JSON.parse(localStorage.getItem('arena.vol') || '{}')); } catch (e) { /* storage may be off */ }
+const volume = k => VOL[k];
+function setVolume(k, v) {
+  VOL[k] = Math.max(0, Math.min(1, +v || 0));
+  try { localStorage.setItem('arena.vol', JSON.stringify(VOL)); } catch (e) { /* fine */ }
+  if (k === 'music' && musicGain && ac && want && SONGS[want]) musicGain.gain.setTargetAtTime(Math.max(0.0001, SONGS[want].vol * VOL.music), ac.currentTime, 0.2);
+}
 
 function ensure() {
   if (ac) return true;
@@ -6747,7 +6754,7 @@ function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? 
 const isMuted = () => muted;
 
 function out(vol, pan) {
-  const g = ac.createGain(); g.gain.value = vol;
+  const g = ac.createGain(); g.gain.value = vol * VOL.fx;
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(master); }
   else g.connect(master);
   return g;
@@ -6821,7 +6828,7 @@ const SFX = {
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).
 function play(name, vol = 1, pan = 0) {
-  if (muted || !ac || ac.state !== 'running' || !SFX[name] || vol <= 0.01) return;
+  if (muted || !ac || ac.state !== 'running' || !SFX[name] || vol * VOL.fx <= 0.01) return;
   SFX[name](out(vol, pan), ac.currentTime + 0.005);
 }
 
@@ -6880,7 +6887,7 @@ function startSong() {
   if (!want || !musicOn || !ac || ac.state !== 'running') return;
   playing = want;
   musicGain = ac.createGain(); musicGain.gain.value = 0.0001; musicGain.connect(master);
-  musicGain.gain.setTargetAtTime(SONGS[want].vol, ac.currentTime, 0.6);
+  musicGain.gain.setTargetAtTime(Math.max(0.0001, SONGS[want].vol * VOL.music), ac.currentTime, 0.6);
   nextT = ac.currentTime + 0.15; stepN = 0;
   timer = setInterval(schedule, 60); schedule();
 }
@@ -6889,7 +6896,7 @@ function setSong(name) { want = name; startSong(); }
 function setMusic(on) { musicOn = on; try { localStorage.setItem('arena.music', on ? '1' : '0'); } catch (e) { /* fine */ } stopSong(); startSong(); }
 const isMusicOn = () => musicOn;
 
-return { unlockAudio, setMuted, isMuted, play, setSong, setMusic, isMusicOn };
+return { volume, setVolume, unlockAudio, setMuted, isMuted, play, setSong, setMusic, isMusicOn };
 })();
 
 // ---- client/menus.js ----
@@ -7463,7 +7470,7 @@ const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
-const { setMuted, isMuted, setMusic, isMusicOn } = __client_audio_js;
+const { setMuted, isMuted, setMusic, isMusicOn, volume, setVolume } = __client_audio_js;
 const { chatMode, setChatMode } = __client_chatbox_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend } = __client_online_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
@@ -7514,8 +7521,12 @@ function initLobby(settings, save) {
   Acct.on.change = () => { showName(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.act === 'sound') setMuted(!isMuted());
-    else if (b.dataset.act === 'music') setMusic(!isMusicOn());
+    if (b.dataset.act === 'vol') {                   // a volume step (0 is off)
+      const k = b.dataset.k, v = +b.dataset.v;
+      if (k === 'fx') { setVolume('fx', v || 1); setMuted(!v); }
+      else { if (v) setVolume('music', v); setMusic(!!v); }
+    }
+    else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
     else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
@@ -7712,8 +7723,9 @@ function nextTip() {
 }
 function drawSettings() {
   $('settingsPanel').innerHTML = `
-    <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
-    <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
+    ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
+      return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
+    <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
     <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
     <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
     <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
@@ -8260,7 +8272,8 @@ function frame(ts) {
       else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
-    const sx = (Math.random() - 0.5) * 2 * G.shake, sy = (Math.random() - 0.5) * 2 * G.shake;
+    const shk = Settings.shake === false ? 0 : G.shake;     // (Settings: screen shake off)
+    const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
