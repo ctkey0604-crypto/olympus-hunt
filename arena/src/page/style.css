@@ -777,3 +777,7 @@ body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-s
 #tSpell{right:max(252px,calc(env(safe-area-inset-right) + 238px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:11px;box-shadow:inset 0 0 0 3px #b68cffaa!important}   /* the spell scroll you carry */
 body.building #tSpell{display:none}
 #itSpell .ic{width:16px;height:16px}
+/* phones, UI sweep 17 Dec: the guide strip clear of the clock's "Hearths safe" line and the kill feed; the team reveal
+   under the top bar, so the clock and your counts stay readable during the countdown */
+body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
+@media (max-height:500px){#count{top:calc(var(--top) + 44px)}}
