@@ -5,6 +5,9 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Handoff (17 Dec 2026, evening): start here
 
+**Live:** all of the below has been on olympushunt.com/hearthenfell/ since 17 Dec evening (Worker version 7746cd68); the live
+checks passed (page matches the build, online room, matchmaking; Olympus Hunt's page still answers).
+
 **Done this session (Connor's asks, 17 Dec):**
 - **Chests are solid** (Connor: "fix the player clipping chests"). Each chest is a small box on its tile (`PROP_BOX`,
   `map.prop` in physics.js / map.js): fighters stop at it from every side. Bots route round chests (a small extra cost
