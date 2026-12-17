@@ -113,7 +113,7 @@ const mixAngle = (a, b, k) => a + angDiff(a, b) * k;
 // Each weapon's resting carry, and how far it leans from the aim toward it: the sword low and forward, the spear
 // upright, the axe over the shoulder, the dagger down by the side, the bow lowered. It still follows where you aim.
 function carryAngle(w, aim, dir, flip) {
-  const side = dir === 'side', R = (right, left) => (flip ? left : right);
+  const side = dir === 'side' || dir === 'fdiag' || dir === 'bdiag', R = (right, left) => (flip ? left : right);   // (the diagonals carry like the side view)
   switch (w) {
     case 'sword':  return mixAngle(aim, side ? R(1.15, Math.PI - 1.15) : dir === 'front' ? DOWN - 0.35 : -DOWN + 0.5, 0.55);   // carried low, point down and forward
     case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
@@ -125,16 +125,24 @@ function carryAngle(w, aim, dir, flip) {
 }
 // How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
 const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 300 };
-// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker.
+// Eight ways to face, by where you aim: east, south-east, south... (screen y points down). Each is a view and whether
+// it's flipped (the views are drawn turned to the right).
+const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true], ['side', true], ['bdiag', true], ['back', false], ['bdiag', false]];
+const OCT_STEP = Math.PI / 4;
+// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker:
+// it only turns once the aim is well into the next eighth.
 function poseOf(m, f, t, st) {
   const C = m.cfg.fighter, s = Math.sin(f.aim), c = Math.cos(f.aim);
-  let dir = st.dir || 'side', flip = st.flip ?? c < 0;
-  if (dir === 'side') { if (s > 0.8) dir = 'front'; else if (s < -0.8) dir = 'back'; }
-  else if (Math.abs(s) < 0.62) dir = 'side'; else dir = s > 0 ? 'front' : 'back';
-  if (c < -0.15) flip = true; else if (c > 0.15) flip = false;
+  const want = ((Math.round(f.aim / OCT_STEP) % 8) + 8) % 8;
+  if (st.oct === undefined || st.oct === null || Math.abs(angDiff(st.oct * OCT_STEP, f.aim)) > OCT_STEP / 2 + 0.14) st.oct = want;
+  let [dir, flip] = OCT[st.oct];
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
+  // A swing or a drawn bow turns to the nearest straight view (the attacks are drawn side on, toward you and away).
+  if (a && (a.type === 'swing' || a.type === 'draw') && (dir === 'fdiag' || dir === 'bdiag')) {
+    if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; }
+  }
   const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
-  const out = { dir, flip: dir === 'side' && flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, dir === 'side' && flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
+  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
   if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
@@ -161,7 +169,7 @@ function poseOf(m, f, t, st) {
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   if (f.moving) {
     const k = Math.floor(t * (f.sprinting ? 12 : 8) + f.id) % 2;
-    out.frame = f.sprinting ? (k ? 'runA' : 'runB') : dir === 'side' ? (k ? 'walk' : 'idle') : (k ? 'walk' : 'walk2');
+    out.frame = f.sprinting ? (k ? 'runA' : 'runB') : dir === 'side' ? (k ? 'walk' : 'idle') : (k ? 'walk' : 'walk2');   // (the side view steps from standing; the others stride leg to leg)
   }
   return out;
 }
@@ -595,7 +603,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   } else {
     const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
-    const behind = pose.dir === 'back' || (pose.dir === 'side' && Math.sin(pose.ang) < -0.35);
+    const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
     const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); };   // (carried: the blade faces where they aim)
     if (behind) drawW();

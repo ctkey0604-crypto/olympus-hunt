@@ -10,7 +10,7 @@ mkdirSync(OUT, { recursive: true });
 const html = join(OUT, 'sheet.html');
 writeFileSync(html, `<!doctype html><body style="margin:0;background:#222"><script>${bundle(join(HERE, '..', 'src', 'client', 'sheet.js'))}</script>`);
 const { chromium } = createRequire(import.meta.url)('playwright');
-const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1400, height: 1300 } });
+const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1400, height: 2000 } });
 const errs = []; p.on('pageerror', e => errs.push(String(e)));
 await p.goto(pathToFileURL(html).href); await p.waitForTimeout(300);
 await p.locator('canvas').screenshot({ path: join(OUT, 'sprites.png') });

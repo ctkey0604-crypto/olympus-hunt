@@ -7,12 +7,12 @@ const S = 6, looks = [
   { skin: LOOKS.skin[3], hair: LOOKS.hair[1], tunic: LOOKS.tunic[0] },
 ];
 const c = document.createElement('canvas'); document.body.appendChild(c);
-c.width = 40 + FRAME_NAMES.length * 30 * S / 1.5; c.height = 40 + 7 * 34 * S / 1.5;
+c.width = 40 + FRAME_NAMES.length * 30 * S / 1.5; c.height = 40 + 11 * 34 * S / 1.5;
 const x = c.getContext('2d'); x.imageSmoothingEnabled = false;
 x.fillStyle = '#64883a'; x.fillRect(0, 0, c.width, c.height);
 x.font = '14px monospace';
 let row = 0;
-for (const look of looks) for (const dir of ['side', 'front', 'back']) {
+for (const look of looks) for (const dir of ['side', 'fdiag', 'front', 'bdiag', 'back']) {
   const F = bodyFrames(look)[dir];
   FRAME_NAMES.forEach((n, i) => {
     const fr = F[n]; if (!fr) return;

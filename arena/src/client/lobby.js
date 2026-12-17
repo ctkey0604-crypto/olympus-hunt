@@ -15,7 +15,7 @@ import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null };
-const VIEWS = ['front', 'side', 'back'];
+const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back'];   // the turn on the stage: a step at a time, through the three-quarter views
 
 export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
 
@@ -398,7 +398,7 @@ export function drawLobby(dt) {
   fitTitle();
   L.t += dt;
   if (L.turnT > 0) L.turnT -= dt;
-  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
+  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   const look = lookFrom(lookChoices()), F = bodyFrames(look), set = F[L.dir];
   placeStage(look.outfit[0]);

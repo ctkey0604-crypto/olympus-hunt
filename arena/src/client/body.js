@@ -1,6 +1,8 @@
 // THE FIGHTERS' BODIES, frame by frame, in Olympus Hunt's text-grid style (one letter = one pixel, '.' = empty,
-// outline added automatically). Three directions: side (drawn facing right, flipped for left), front (facing you)
-// and back (facing away). Attacks move the whole body: a punch winds up at the chin and then the arm shoots out.
+// outline added automatically). Five views, eight ways to face: side (drawn facing right, flipped for left), front
+// (facing you), back (facing away), and the two three-quarter views for the diagonals: fdiag (toward you and to the
+// right) and bdiag (away and to the right), each flipped for the left. Attacks move the whole body: a punch winds up at
+// the chin and then the arm shoots out. (The diagonals stand, walk and run; a swing turns to the nearest straight view.)
 //
 // Letters: h/H hair, s/S skin, k eyes, a/A tunic (the team's colour), t belt and trim, f sandals.
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
@@ -15,6 +17,9 @@ const LEGS = {
   wide:  ['..ss....ss..', '..sS....sS..', '..ff....ff..'],
   frontA: ['...ss..ss...', '...ff..sS...', '.......ff...'],
   frontB: ['...ss..ss...', '...sS..ff...', '...ff.......'],
+  // walking on a diagonal: the stride opens toward the way you're going (the near leg reaches down and out)
+  diagA: ['...ss..ss...', '...ff...sS..', '........ff..'],
+  diagB: ['...ss..ss...', '..sS...ff...', '..ff........'],
 };
 const pad = (rows, w) => rows.map(r => (r + '.'.repeat(w)).slice(0, w));
 // The same frame seen in a mirror (for the other hand's punch when facing you).
@@ -96,6 +101,30 @@ BACK.hit2 = mirror(BACK.hit);
 BACK.over = BACK.wind;
 for (const D of [FRONT, BACK]) { D.runA = D.walk; D.runB = D.walk2; D.pant = D.idle; }
 SIDE.walk2 = SIDE.walk;
+
+// ---- three-quarter views (the diagonals), drawn turned to the right ----
+// Toward you: the face turned a step right (eyes and chin with it), hair round the back of the head on the left, the
+// tunic's middle seam a step right.
+const FDIAG_TOP = [
+  '....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hhhssssh..', '..hHskssks..', '..hHssssss..', '...HSsssS...',
+  '..taaaaaat..', '.saaaaAAaas.', '.saaaaAAaas.', '.s.aaaAAa.s.', '...tttttt...', '...aaaAAa...',
+];
+// Away from you: the back of the head, with a sliver of cheek and ear on the right; the seam a step left.
+const BDIAG_TOP = [
+  '....hhhh....', '...hhhhhh...', '..hhhhhhhh..', '..hhhhhhhs..', '..hHhhhhss..', '..hHHhhhSs..', '...SssssS...',
+  '..taaaaaat..', '.saaAAaaaas.', '.saaAAaaaas.', '.s.aAAaaa.s.', '...tttttt...', '...aAAaaa...',
+];
+const FDIAG = {
+  idle: { rows: [...FDIAG_TOP, ...LEGS.stand], ox: 6, hand: [10, 10] },
+  walk: { rows: [...FDIAG_TOP, ...LEGS.diagA], ox: 6, hand: [10, 10] },
+  walk2: { rows: [...FDIAG_TOP, ...LEGS.diagB], ox: 6, hand: [10, 10] },
+};
+const BDIAG = {
+  idle: { rows: [...BDIAG_TOP, ...LEGS.stand], ox: 6, hand: [10, 10] },
+  walk: { rows: [...BDIAG_TOP, ...LEGS.diagA], ox: 6, hand: [10, 10] },
+  walk2: { rows: [...BDIAG_TOP, ...LEGS.diagB], ox: 6, hand: [10, 10] },
+};
+for (const D of [FDIAG, BDIAG]) { D.runA = D.walk; D.runB = D.walk2; D.pant = D.idle; }
 
 // Tucked into a ball for the roll; turned a quarter each frame.
 const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaaa', 'aaAaasssaa', '.aaaaaaaa.', '..fttttf..', '...ffff...'];
@@ -207,8 +236,10 @@ function frame(def, pal) {
   return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), ox: def.ox, gw, foot: def.rows.length - 1, hand: def.hand };
 }
 const CACHE = {};
-export const DIRS = ['side', 'front', 'back'];
-// Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front: {...}, back: {...}, roll: [4], dead, ghost }
+export const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
+const HAT_VIEW = { fdiag: 'front', bdiag: 'back' };    // hair styles and headwear treat a three-quarter view as front or back
+// Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front, back, fdiag, bdiag (stand, walk
+// and run only), roll: [4], dead, ghost }
 // look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
 export function bodyFrames(look) {
   const hat = look.hat || 'none', key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body, hat].join('|');
@@ -219,9 +250,9 @@ export function bodyFrames(look) {
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0],
   });
   const out = {};
-  for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK]]) {
+  for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
   }
   const r0 = makeSprite(ROLL, pal), r1 = rotCanvas(r0), r2 = rotCanvas(r1), r3 = rotCanvas(r2);
   out.roll = [r0, r1, r2, r3];
