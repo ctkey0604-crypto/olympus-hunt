@@ -835,6 +835,41 @@ body.flying .lobby-brand .logo h1,body.flying #emblem{visibility:hidden}
 body.starting #menu .lobby{opacity:0;transition:none}
 @media (prefers-reduced-motion:reduce){.ss-title,.ss-studio,.ss-studio p{animation:none}.ss-tap{animation:none}}
 
+/* ---- screens arriving (client/fade.js): a dip through dark between screens, then each screen's parts slide in ---- */
+#veil{position:fixed;inset:0;z-index:30;background:#0b0706;opacity:0;pointer-events:none}
+#veil[hidden]{display:none}
+#veil.in{opacity:1;pointer-events:auto;transition:opacity .17s ease-in}
+#veil.out{opacity:0;transition:opacity .34s ease-out}
+#veil.now{transition:none}
+@keyframes fromTop{from{opacity:0;translate:0 -18px}}
+@keyframes fromBottom{from{opacity:0;translate:0 18px}}
+@keyframes fromLeft{from{opacity:0;translate:-22px 0}}
+@keyframes fromRight{from{opacity:0;translate:22px 0}}
+@keyframes popIn{from{opacity:0;scale:.96}}
+@keyframes toRight{to{opacity:0;translate:26px 0}}
+/* the lobby: menu from the top, your cards from the left, Play from the right, the tip from below */
+#menu:not([hidden]) .lobby-nav{animation:fromTop .42s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-side{animation:fromLeft .45s .06s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-play{animation:fromRight .45s .1s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-info{animation:fromBottom .45s .14s cubic-bezier(.2,.8,.3,1) both}
+#menu:not([hidden]) .lobby-stage{animation:fadeIn .5s .04s ease-out both}
+body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #menu .lobby-play,body.starting #menu .lobby-info,body.starting #menu .lobby-stage{animation-play-state:paused}
+/* a side panel slides in from the right and back out; a different tab fades in */
+.lobby-panel:not([hidden]){animation:fromRight .24s cubic-bezier(.2,.8,.3,1)}
+.lobby-panel.closing{animation:toRight .16s ease-in forwards;pointer-events:none}
+.lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
+/* a match: the scores drop in, your bars rise, the corners slide in */
+#hud:not([hidden]) #score{animation:fromTop .45s .15s cubic-bezier(.2,.8,.3,1) both}
+#hud:not([hidden]) #hBottom{animation:fromBottom .45s .2s cubic-bezier(.2,.8,.3,1) both}
+#hud:not([hidden]) #hLeft{animation:fromLeft .45s .25s cubic-bezier(.2,.8,.3,1) both}
+#hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) both}
+#touch:not([hidden]){animation:fromBottom .45s .2s ease-out both}
+/* pause */
+#pause:not([hidden]){animation:fadeIn .16s ease-out}
+#pause:not([hidden]) .card{animation:popIn .2s ease-out}
+@keyframes fadeIn{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){#menu .lobby-nav,#menu .lobby-side,#menu .lobby-play,#menu .lobby-info,#menu .lobby-stage,.lobby-panel,.lobby-panel .tab,#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}
+
 </style>
 </head>
 <body>
@@ -1020,6 +1055,7 @@ body.starting #menu .lobby{opacity:0;transition:none}
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
+<div id="veil" hidden></div>
 <div id="startScreen" hidden>
   <div class="ss-studio"><canvas id="ssBrand" aria-label="Inspirapixel"></canvas><p>presents</p></div>
   <div class="ss-title" hidden>
@@ -7137,9 +7173,13 @@ function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
   const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress' };
+  let closing = 0;
   const open = name => {
-    const panel = $('lobbyPanel'), same = !panel.hidden && panel.dataset.open === name;
-    panel.hidden = same; panel.dataset.open = same ? '' : name;
+    const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
+    clearTimeout(closing); panel.classList.remove('closing');
+    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); }, 160); }   // slides away, then goes
+    else panel.hidden = false;
+    panel.dataset.open = same ? '' : name;
     $('panelTitle').textContent = TITLES[name] || '';
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
@@ -7990,7 +8030,7 @@ function fitTitle() {
     else top.classList.add('stacked');
   }
   const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
-  if (panel && panel.offsetParent !== undefined) panel.style.top = stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';
+  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
   titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
 }
 
@@ -8100,6 +8140,43 @@ function fly(a, b, text) {
 const starting = () => document.body.classList.contains('starting');
 
 return { showStart, starting };
+})();
+
+// ---- client/fade.js ----
+const __client_fade_js = (() => {
+
+// SCREEN TO SCREEN: a quick dip through dark between the lobby, a match and the results, so nothing jumps.
+// dip(fn): darken (0.17 s), switch screens (fn), then brighten (0.34 s). reveal(): only the brightening, for a switch
+// that couldn't wait (an online match starting when the server says so). Each screen's parts then slide into place
+// by themselves (style.css: "screens arriving").
+
+const $ = id => document.getElementById(id);
+const IN = 170, OUT = 340;
+let busy = false;
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function dip(fn) {
+  const v = $('veil');
+  if (busy) return;                                   // (a second press while one is under way: ignored)
+  if (!v || calm()) { fn(); return; }
+  busy = true;
+  v.hidden = false; v.className = ''; void v.offsetWidth; v.className = 'in';
+  setTimeout(() => {
+    try { fn(); } finally {
+      v.className = 'out';
+      setTimeout(() => { v.hidden = true; v.className = ''; busy = false; }, OUT);
+    }
+  }, IN);
+}
+function reveal() {
+  const v = $('veil');
+  if (!v || busy || calm()) return;
+  v.hidden = false; v.className = 'in now'; void v.offsetWidth; v.className = 'out';
+  setTimeout(() => { if (!busy) { v.hidden = true; v.className = ''; } }, OUT);
+}
+const dipping = () => busy;
+
+return { dip, reveal, dipping };
 })();
 
 // ---- shared/net.js ----
@@ -8281,12 +8358,14 @@ const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = _
 const { iconURL, SPELL_COL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
 const { showStart } = __client_start_js;
+const { dip, reveal } = __client_fade_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } = __client_online_js;
 const { fromKeyframe, apply, applyGrids, mergeInput } = __shared_net_js;
 const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_chatbox_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
 
 
 
@@ -8345,7 +8424,7 @@ function startMatch(local) {
   if (local !== true && Net.ok && !Dev.on) return searchMatch();   // (local: true only when a search found nothing; a click passes an event)   // online: first, is anybody else looking for a match right now?
   G.online = false;
   const cfg = makeConfig(matchRules());
-  beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null);
+  dip(() => beginMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg, people: [{ name: playerName(), look: lookChoices(), lv: myLevel().level }] }), null));
 }
 // Matchmaking: a few seconds to find whoever else is pressing Play (they'll be on other teams), then into the match the
 // server runs. No server answering: a match here with bots, straight away.
@@ -8388,6 +8467,7 @@ function beginMatch(m, meId) {
   snapCam();
   $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch');
   checkRotate();
+  reveal();                                           // (online the match starts when the server says: no time to dip first)
 }
 // Big short words for your own moments: two or three takedowns in a row, a streak, ending someone else's streak,
 // getting back at whoever got you, and the first takedown of the match. One at a time, the biggest wins.
@@ -9082,9 +9162,9 @@ function boot() {
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); });   // (a matchmaker's match: back to your own lobby and party)
+  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
-  $('rMenu').addEventListener('click', () => { G.online = false; startTitle(); });
+  $('rMenu').addEventListener('click', () => dip(() => { G.online = false; startTitle(); }));
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
   $('slot1').addEventListener('click', () => { if (G.me && G.me.slot !== 1) Input.press('swap'); });
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));
