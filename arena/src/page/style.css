@@ -912,3 +912,6 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
   .lkcoll{padding:8px 10px}
   .lkhint{display:none}
 }
+/* Building on a phone: the build bar sits over the left thumb's move area, which caught taps meant for pieces on the
+   left of the bar (pick Door, still build a wall). While building, the HUD (and so the bar) lies above the touch layer. */
+body.building #hud{z-index:3}
