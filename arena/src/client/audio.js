@@ -2,7 +2,14 @@
 // Sounds far from the camera are quieter and come from the left or right.
 
 let ac = null, master = null, noiseBuf = null, muted = false;
-try { muted = localStorage.getItem('arena.muted') === '1'; } catch (e) { /* storage may be off */ }
+const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
+try { muted = localStorage.getItem('arena.muted') === '1'; Object.assign(VOL, JSON.parse(localStorage.getItem('arena.vol') || '{}')); } catch (e) { /* storage may be off */ }
+export const volume = k => VOL[k];
+export function setVolume(k, v) {
+  VOL[k] = Math.max(0, Math.min(1, +v || 0));
+  try { localStorage.setItem('arena.vol', JSON.stringify(VOL)); } catch (e) { /* fine */ }
+  if (k === 'music' && musicGain && ac && want && SONGS[want]) musicGain.gain.setTargetAtTime(Math.max(0.0001, SONGS[want].vol * VOL.music), ac.currentTime, 0.2);
+}
 
 function ensure() {
   if (ac) return true;
@@ -21,7 +28,7 @@ export function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted
 export const isMuted = () => muted;
 
 function out(vol, pan) {
-  const g = ac.createGain(); g.gain.value = vol;
+  const g = ac.createGain(); g.gain.value = vol * VOL.fx;
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(master); }
   else g.connect(master);
   return g;
@@ -95,7 +102,7 @@ const SFX = {
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).
 export function play(name, vol = 1, pan = 0) {
-  if (muted || !ac || ac.state !== 'running' || !SFX[name] || vol <= 0.01) return;
+  if (muted || !ac || ac.state !== 'running' || !SFX[name] || vol * VOL.fx <= 0.01) return;
   SFX[name](out(vol, pan), ac.currentTime + 0.005);
 }
 
@@ -154,7 +161,7 @@ function startSong() {
   if (!want || !musicOn || !ac || ac.state !== 'running') return;
   playing = want;
   musicGain = ac.createGain(); musicGain.gain.value = 0.0001; musicGain.connect(master);
-  musicGain.gain.setTargetAtTime(SONGS[want].vol, ac.currentTime, 0.6);
+  musicGain.gain.setTargetAtTime(Math.max(0.0001, SONGS[want].vol * VOL.music), ac.currentTime, 0.6);
   nextT = ac.currentTime + 0.15; stepN = 0;
   timer = setInterval(schedule, 60); schedule();
 }

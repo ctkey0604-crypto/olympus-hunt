@@ -8,7 +8,7 @@ import { guideOn, resetGuide } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
-import { setMuted, isMuted, setMusic, isMusicOn } from './audio.js';
+import { setMuted, isMuted, setMusic, isMusicOn, volume, setVolume } from './audio.js';
 import { chatMode, setChatMode } from './chatbox.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend } from './online.js';
 
@@ -46,8 +46,12 @@ export function initLobby(settings, save) {
   Acct.on.change = () => { showName(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.act === 'sound') setMuted(!isMuted());
-    else if (b.dataset.act === 'music') setMusic(!isMusicOn());
+    if (b.dataset.act === 'vol') {                   // a volume step (0 is off)
+      const k = b.dataset.k, v = +b.dataset.v;
+      if (k === 'fx') { setVolume('fx', v || 1); setMuted(!v); }
+      else { if (v) setVolume('music', v); setMusic(!!v); }
+    }
+    else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
     else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
@@ -244,8 +248,9 @@ function nextTip() {
 }
 function drawSettings() {
   $('settingsPanel').innerHTML = `
-    <div class="lk"><span>Sound</span><div class="lkopts"><button type="button" class="word${isMuted() ? '' : ' on'}" data-act="sound">${isMuted() ? 'Off' : 'On'}</button><small class="hint">M mutes during a match</small></div></div>
-    <div class="lk"><span>Music</span><div class="lkopts"><button type="button" class="word${isMusicOn() ? ' on' : ''}" data-act="music">${isMusicOn() ? 'On' : 'Off'}</button></div></div>
+    ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
+      return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
+    <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
     <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
     <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
     <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
