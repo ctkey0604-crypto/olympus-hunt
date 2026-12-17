@@ -403,6 +403,9 @@ body.building #armoryPick{display:none}
 .lobby-brand{min-width:0;flex:0 1 auto}
 .logo h1{white-space:nowrap;font-size:clamp(30px,min(5.2vw,calc(var(--u)*9)),80px)}
 @media (max-height:500px){.logo h1{font-size:clamp(22px,3.4vw,34px)}#emblem{width:32px}}
+.lobby-nav{flex-shrink:0}.lobby-nav button{flex-shrink:0}.lobby-nav button img{flex-shrink:0}
+.logo .sub{white-space:nowrap}
+.lobby-top.stacked{flex-wrap:wrap}.lobby-top.stacked .lobby-nav{order:2;margin-left:auto}
 @media (max-width:640px) and (max-height:500px){.lobby-nav button{font-size:10px;padding:5px 6px;letter-spacing:0}.lobby-nav{gap:2px}.lobby-play.card{transform:scale(.9);transform-origin:bottom right}}
 /* progress: your level, XP and today's challenges, down the left of the lobby */
 .lobby-side{position:absolute;left:0;top:clamp(120px,calc(var(--u)*24),190px);width:min(260px,26vw);display:grid;gap:10px;z-index:2}
@@ -803,6 +806,35 @@ body.building #tSpell{display:none}
 body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 @media (max-height:500px){#count{top:calc(var(--top) + 44px)}}
 
+/* ---- the start: Inspirapixel's name, then the title waiting for a tap (client/start.js) ---- */
+#startScreen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0706;cursor:pointer;transition:background .7s ease,opacity .55s ease;touch-action:manipulation}
+#startScreen[hidden]{display:none}
+#startScreen.title{background:radial-gradient(ellipse at 50% 46%,#130d0b55 0,#0b0706c8 58%,#0b0706f4 100%)}
+#startScreen.out{opacity:0;pointer-events:none}
+.ss-studio{display:grid;justify-items:center;gap:16px;animation:ssFade .5s ease-out both}
+.ss-studio.out{opacity:0;transition:opacity .35s ease-in}
+#ssBrand{image-rendering:pixelated;max-width:90vw}
+.ss-studio p{margin:0;font:13px var(--ui);letter-spacing:.35em;text-transform:uppercase;color:var(--bone-mute);animation:ssFade .6s .6s ease-out both}
+.ss-title{display:grid;justify-items:center;text-align:center;gap:2px;animation:ssRise .7s cubic-bezier(.2,.8,.3,1) both}
+.ss-title[hidden]{display:none}
+#ssEmblem{image-rendering:pixelated;margin-bottom:4px}
+.ss-title h1{margin:0;font-family:var(--ui);font-weight:700;line-height:.85;color:var(--bone);font-size:clamp(44px,min(13vw,calc(var(--u)*15)),132px);text-shadow:0 5px 0 #000,0 0 26px #0009;white-space:nowrap}
+.ss-title .sub{margin:6px 0 0;font:clamp(12px,calc(var(--u)*2),18px) var(--ui);letter-spacing:.32em;text-transform:uppercase;color:var(--bone-dim)}
+.ss-tap{margin:clamp(18px,6vh,54px) 0 0;font:clamp(15px,calc(var(--u)*2.8),24px) var(--ui);color:var(--gold);letter-spacing:.06em;text-shadow:0 2px 0 #000;animation:ssPulse 1.6s ease-in-out .7s infinite both}
+.ss-foot{position:absolute;left:0;right:0;bottom:max(12px,env(safe-area-inset-bottom));margin:0;text-align:center;font:12px var(--ui);color:var(--bone-mute);opacity:.8}
+#startScreen:not(.title) .ss-foot{opacity:0}
+@media (max-height:500px){.ss-tap{margin-top:12px}.ss-title .sub{margin-top:4px}.ss-foot{bottom:6px;font-size:11px}}
+@keyframes ssFade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ssRise{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes ssPulse{0%,100%{opacity:1}50%{opacity:.35}}
+#startScreen.leaving{background:transparent;pointer-events:none;transition:background .45s ease}
+#startScreen.leaving .ss-tap,#startScreen.leaving .sub,#startScreen.leaving .ss-foot{opacity:0;animation:none;transition:opacity .18s}
+body.flying .lobby-brand .logo h1,body.flying #emblem{visibility:hidden}
+/* behind the start, the lobby waits hidden, then fades in */
+#menu .lobby{transition:opacity .5s ease .1s}
+body.starting #menu .lobby{opacity:0;transition:none}
+@media (prefers-reduced-motion:reduce){.ss-title,.ss-studio,.ss-studio p{animation:none}.ss-tap{animation:none}}
+
 </style>
 </head>
 <body>
@@ -988,6 +1020,15 @@ body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
+<div id="startScreen" hidden>
+  <div class="ss-studio"><canvas id="ssBrand" aria-label="Inspirapixel"></canvas><p>presents</p></div>
+  <div class="ss-title" hidden>
+    <canvas id="ssEmblem" width="24" height="34" aria-hidden="true"></canvas>
+    <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
+    <p class="ss-tap" id="ssTap">Tap to start</p>
+  </div>
+  <p class="ss-foot">Early access · v0.3.0 · made by Inspirapixel</p>
+</div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
@@ -1644,9 +1685,11 @@ function generateMap(seed, cfg) {
     if (perSide[sd] >= share) continue;
     const tucked = solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1);
     if (!tucked && R() < 0.6) continue;
+    if ((solid(x + 1, y) && solid(x - 1, y)) || (solid(x, y + 1) && solid(x, y - 1))) continue;   // never in a one-tile gap (a chest is solid: it would close it)
     chests.push({ tx: x, ty: y, kind: 'chest' }); i++; perSide[sd]++;
   }
-  for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; }
+  const prop = new Uint8Array(n * n);                  // tiles with a chest on them (a chest is a small solid box: physics.js)
+  for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; prop[c.ty * n + c.tx] = 1; }
 
   return {
     seed, n, tile: TS, w: n * TS, h: n * TS, tiles: t, cx: (ct + 0.5) * TS, cy: (ct + 0.5) * TS, agoraR: AGORA * TS,
@@ -1655,6 +1698,7 @@ function generateMap(seed, cfg) {
     // themselves; these two arrays are a quick lookup for moving and shooting.
     sKind: new Uint8Array(n * n), sTeam: new Int8Array(n * n).fill(-1),
     worn: new Uint16Array(n * n),        // how much wood or stone each tree or rock has given (it goes at cfg.gather.tree/rock)
+    prop,
   };
 }
 
@@ -1696,24 +1740,51 @@ function blocksShot(map, tx, ty, team = -1) {
 const solidAt = (map, x, y, team) => blocksMove(map, Math.floor(x / map.tile), Math.floor(y / map.tile), team);
 const walkableTile = (map, tx, ty, team) => !blocksMove(map, tx, ty, team);
 
+// A chest is a small solid box on its tile (its footprint on the ground, the lower part of the picture): the box's
+// left, top, right and bottom, measured from the tile's top-left corner.
+const PROP_BOX = [2, 6, 14, 11];
+const propAt = (map, tx, ty) => !!(map.prop && tx >= 0 && ty >= 0 && tx < map.n && ty < map.n && map.prop[ty * map.n + tx]);
+// Pushes a circle out of the box (bx0, by0)-(bx1, by1) the shortest way. True if they overlapped.
+function pushOutBox(e, r, bx0, by0, bx1, by1) {
+  const cx = e.x < bx0 ? bx0 : e.x > bx1 ? bx1 : e.x, cy = e.y < by0 ? by0 : e.y > by1 ? by1 : e.y;
+  const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return false;
+  if (d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d; e.x += dx * k; e.y += dy * k; }
+  else {                                      // the centre is inside the box: out through the nearest side
+    const l = e.x - bx0, rr = bx1 - e.x, u = e.y - by0, b = by1 - e.y, m = Math.min(l, rr, u, b);
+    if (m === l) e.x = bx0 - r; else if (m === rr) e.x = bx1 + r; else if (m === u) e.y = by0 - r; else e.y = by1 + r;
+  }
+  return true;
+}
 function pushOut(map, e, r, team) {
   const TS = map.tile;
   const x0 = Math.floor((e.x - r) / TS), x1 = Math.floor((e.x + r) / TS), y0 = Math.floor((e.y - r) / TS), y1 = Math.floor((e.y + r) / TS);
   let hit = false;
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    if (!blocksMove(map, tx, ty, team)) continue;
     const rx = tx * TS, ry = ty * TS;
-    const cx = e.x < rx ? rx : e.x > rx + TS ? rx + TS : e.x, cy = e.y < ry ? ry : e.y > ry + TS ? ry + TS : e.y;
-    const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
-    if (d2 >= r * r) continue;
-    hit = true;
-    if (d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d; e.x += dx * k; e.y += dy * k; }
-    else {                                    // the centre is inside the tile: out through the nearest side
-      const l = e.x - rx, rr = rx + TS - e.x, u = e.y - ry, b = ry + TS - e.y, m = Math.min(l, rr, u, b);
-      if (m === l) e.x = rx - r; else if (m === rr) e.x = rx + TS + r; else if (m === u) e.y = ry - r; else e.y = ry + TS + r;
-    }
+    if (blocksMove(map, tx, ty, team)) { if (pushOutBox(e, r, rx, ry, rx + TS, ry + TS)) hit = true; }
+    else if (propAt(map, tx, ty) && pushOutBox(e, r, rx + PROP_BOX[0], ry + PROP_BOX[1], rx + PROP_BOX[2], ry + PROP_BOX[3])) hit = true;
   }
   return hit;
+}
+// Moves a point (e.x, e.y) out of any chest it's within r of: the nearest spot a fighter of radius r can stand.
+function clearOfProps(map, e, r) {
+  const TS = map.tile, x0 = Math.floor((e.x - r) / TS), x1 = Math.floor((e.x + r) / TS), y0 = Math.floor((e.y - r) / TS), y1 = Math.floor((e.y + r) / TS);
+  let hit = false;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++)
+    if (propAt(map, tx, ty) && pushOutBox(e, r, tx * TS + PROP_BOX[0], ty * TS + PROP_BOX[1], tx * TS + PROP_BOX[2], ty * TS + PROP_BOX[3])) hit = true;
+  return hit;
+}
+// Does a circle at (x, y) touch a chest? (skip: a tile index to leave out, e.g. the chest you're walking to)
+function propHit(map, x, y, r, skip = -1) {
+  const TS = map.tile, x0 = Math.floor((x - r) / TS), x1 = Math.floor((x + r) / TS), y0 = Math.floor((y - r) / TS), y1 = Math.floor((y + r) / TS);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    if (!propAt(map, tx, ty) || ty * map.n + tx === skip) continue;
+    const bx0 = tx * TS + PROP_BOX[0], by0 = ty * TS + PROP_BOX[1], bx1 = tx * TS + PROP_BOX[2], by1 = ty * TS + PROP_BOX[3];
+    const cx = x < bx0 ? bx0 : x > bx1 ? bx1 : x, cy = y < by0 ? by0 : y > by1 ? by1 : y;
+    if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) return true;
+  }
+  return false;
 }
 // Moves e by (dx, dy), sliding along walls. Big moves are split so nothing tunnels through a tile.
 function moveCircle(map, e, dx, dy, r, team) {
@@ -1747,9 +1818,11 @@ const lineClear = (map, x0, y0, x1, y1, team) => !firstBlock(map, x0, y0, x1, y1
 // Can a circle of radius r travel the straight line from a to b without touching anything solid? (for bot routes)
 function pathClear(map, x0, y0, x1, y1, r, team) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 5));
+  const skip = Math.floor(y1 / map.tile) * map.n + Math.floor(x1 / map.tile);   // a chest at the end of the line is where you're going
   for (let i = 0; i <= n; i++) {
     const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
     if (solidAt(map, x - r, y - r, team) || solidAt(map, x + r, y - r, team) || solidAt(map, x - r, y + r, team) || solidAt(map, x + r, y + r, team)) return false;
+    if (propHit(map, x, y, r, skip)) return false;
   }
   return true;
 }
@@ -1765,7 +1838,7 @@ function nearestOpen(map, x, y, team) {
   return { x: map.cx, y: map.cy + TS * 2 };
 }
 
-return { S, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walkableTile, moveCircle, firstBlock, lineClear, pathClear, nearestOpen };
+return { S, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walkableTile, PROP_BOX, propAt, clearOfProps, moveCircle, firstBlock, lineClear, pathClear, nearestOpen };
 })();
 
 // ---- shared/loot.js ----
@@ -3176,7 +3249,7 @@ return { createMatch, armoryWeapon, timeLeft, stepMatch, useTarget, shipCost, ow
 
 // ---- shared/path.js ----
 const __shared_path_js = (() => {
-const { walkableTile, pathClear } = __shared_physics_js;
+const { walkableTile, pathClear, propAt } = __shared_physics_js;
 // ROUTE-FINDING for bots (the classic "A*" search over the tile grid), then straightened out so bots walk in
 // straight lines wherever they can instead of zig-zagging tile by tile.
 
@@ -3222,7 +3295,7 @@ function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000) {
       const nx = x + dx, ny = y + dy;
       if (!walkableTile(map, nx, ny, team)) continue;
       if (dx && dy && (!walkableTile(map, x + dx, y, team) || !walkableTile(map, x, y + dy, team))) continue;   // no cutting corners
-      const j = ny * n + nx, ng = M.g[i] + c;
+      const j = ny * n + nx, ng = M.g[i] + c + (j !== goal && propAt(map, nx, ny) ? 3 : 0);   // round a chest, not over it
       if (M.seen[j] === gen && ng >= M.g[j]) continue;
       M.seen[j] = gen; M.g[j] = ng; M.from[j] = i;
       push(j, ng + h(j));
@@ -3253,7 +3326,7 @@ const __shared_bots_js = (() => {
 const { rnd, rndRange, pickWeighted } = __shared_rng_js;
 const { clamp, lerp, angTo, angDiff } = __shared_util_js;
 const { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } = __shared_data_js;
-const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove } = __shared_physics_js;
+const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps } = __shared_physics_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
 const { findPath } = __shared_path_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
@@ -4078,6 +4151,8 @@ function doErrand(m, f, b, I) {
 
 // Walks toward (gx, gy): straight if the way is clear, otherwise along a route. Returns true once there.
 function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
+  const G = { x: gx, y: gy };
+  if (clearOfProps(m.map, G, f.r + 0.5)) { gx = G.x; gy = G.y; }   // a spot on (or hard by) a chest: just beside it, where you can stand
   const d = Math.hypot(gx - f.x, gy - f.y);
   b.stuckT -= dt;
   if (b.stuckT <= 0) {
@@ -6753,7 +6828,10 @@ function ensure() {
   return true;
 }
 // Browsers only allow sound after a tap or key press: call this from one.
-function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume().then(startSong, () => {}); else startSong(); }
+function unlockAudio(then) {
+  const go = () => { startSong(); if (typeof then === 'function') then(); };   // (then: something to play once sound is on)
+  if (ensure() && ac.state === 'suspended') ac.resume().then(go, () => {}); else go();
+}
 function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.value = v ? 0 : 0.55; }
 const isMuted = () => muted;
 
@@ -6805,6 +6883,7 @@ const SFX = {
   win:    (d, t) => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(d, t + i * 0.13, 0.4, 0.18, 'triangle', f)); },
   lose:   (d, t) => { [440, 392, 330, 262].forEach((f, i) => tone(d, t + i * 0.18, 0.4, 0.16, 'triangle', f)); },
   click:  (d, t) => tone(d, t, 0.04, 0.1, 'square', 1200),
+  begin:  (d, t) => { noise(d, t, 0.45, 0.16, 'bandpass', 500, 2600, 0.7); [523, 784, 1047].forEach((f, i) => tone(d, t + 0.06 + i * 0.08, 0.55, 0.11, 'triangle', f)); },   // the start screen: a whoosh and a rising chime
   chatSend: (d, t) => { tone(d, t, 0.05, 0.07, 'sine', 880); tone(d, t + 0.05, 0.06, 0.05, 'sine', 1175); },
   chatGet:  (d, t) => { tone(d, t, 0.08, 0.08, 'triangle', 1047); tone(d, t + 0.08, 0.12, 0.07, 'triangle', 784); },
   deny:   (d, t) => tone(d, t, 0.12, 0.15, 'square', 130, 110),
@@ -6995,20 +7074,25 @@ const GLYPH = {
   i: [2, ['#', '#', '#', '#', '#']], r: [2, ['#.##', '##..', '#...', '#...', '#...']], a: [2, ['.###.', '....#', '.####', '#...#', '.####']],
   x: [2, ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']], e: [2, ['.###.', '#...#', '#####', '#....', '.###.']], l: [0, ['#', '#', '#', '#', '#', '#', '#']],
 };
-function drawBrand() {
-  const c = $('brand'), word = 'Inspirapixel', s = 2;
+// The Inspirapixel name in its own pixel letters, s screen pixels to a letter pixel. upto: how many letters to show
+// (the start screen spells it out); dots: the gold dots on the i's.
+function drawWordmark(c, s = 2, upto = 99, dots = true, col = '#b9a78b') {
+  const word = 'Inspirapixel';
   let w = 0; for (const ch of word) w += GLYPH[ch][1][0].length + 1;
   c.width = (w - 1) * s; c.height = 9 * s + 4;
   const x = c.getContext('2d');
   let ox = 0;
-  for (const ch of word) {
+  [...word].forEach((ch, n) => {
     const [top, rows] = GLYPH[ch];
-    x.fillStyle = '#b9a78b';
-    rows.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] === '#') x.fillRect((ox + k) * s, (top + j + 1) * s, s, s); });
-    if (ch === 'i') { x.fillStyle = '#ebc152'; x.fillRect(ox * s, 0, s, s); }
+    if (n < upto) {
+      x.fillStyle = col;
+      rows.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] === '#') x.fillRect((ox + k) * s, (top + j + 1) * s, s, s); });
+      if (ch === 'i' && dots) { x.fillStyle = '#ebc152'; x.fillRect(ox * s, 0, s, s); }
+    }
     ox += rows[0].length + 1;
-  }
+  });
 }
+function drawBrand() { drawWordmark($('brand'), 2); }
 
 function buildMenu(onPlay) {
   drawBrand();
@@ -7174,7 +7258,7 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Dev, setDev, matchRules, Records, saveRecords, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+return { Settings, Dev, setDev, matchRules, Records, saveRecords, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
 })();
 
 // ---- client/guide.js ----
@@ -7697,13 +7781,19 @@ function drawUiIcons() {
   }
 }
 // The Hearth, as the game's emblem: a stone ring with flames in the three team colours.
-function drawEmblem() {
-  const c = $('emblem'), x = c.getContext('2d');
-  x.clearRect(0, 0, 24, 24);
-  ellipse(x, 12, 19, 10, 4, INK); ellipse(x, 12, 19, 9, 3, '#77716a'); ellipse(x, 12, 18, 6, 2, '#2a1e19');
-  const tongue = (cx, h, cols) => { for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); x.fillStyle = k < 2 ? cols[0] : k < h - 3 ? cols[1] : cols[2]; x.fillRect(cx - (w >> 1), 18 - k, w, 1); } };
-  x.fillStyle = INK;
-  tongue(8, 10, ['#b8261c', '#ff5a3c', '#ffd2a8']); tongue(16, 11, ['#1f4fb0', '#4f9cff', '#d8f0ff']); tongue(12, 15, ['#c08a10', '#ffd23f', '#fff6c8']);
+// c: the canvas (24 wide; taller ones get room above for embers). t: a time in seconds, for flickering flames.
+function drawEmblem(c = $('emblem'), t = 0) {
+  const x = c.getContext('2d'), oy = c.height - 24;
+  x.clearRect(0, 0, c.width, c.height);
+  ellipse(x, 12, 19 + oy, 10, 4, INK); ellipse(x, 12, 19 + oy, 9, 3, '#77716a'); ellipse(x, 12, 18 + oy, 6, 2, '#2a1e19');
+  const flick = k => (t ? Math.round((Math.sin(t * 7 + k * 2.1) + Math.sin(t * 11.3 + k * 4)) * 0.8) : 0);
+  const tongue = (cx, h, cols) => { for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); x.fillStyle = k < 2 ? cols[0] : k < h - 3 ? cols[1] : cols[2]; x.fillRect(cx - (w >> 1), 18 + oy - k, w, 1); } };
+  tongue(8, 10 + flick(0), ['#b8261c', '#ff5a3c', '#ffd2a8']); tongue(16, 11 + flick(1), ['#1f4fb0', '#4f9cff', '#d8f0ff']); tongue(12, 15 + flick(2), ['#c08a10', '#ffd23f', '#fff6c8']);
+  if (t && oy > 0) for (let i = 0; i < 6; i++) {         // embers drifting up, one in each team's colour in turn
+    const p = (t * 0.45 + i / 6) % 1, ex = 12 + Math.round(Math.sin(i * 2.4 + t * 1.7) * (3 + p * 4)), ey = Math.round(16 + oy - 6 - p * (oy + 8));
+    x.globalAlpha = 1 - p; x.fillStyle = ['#ff5a3c', '#ffd23f', '#4f9cff'][i % 3]; x.fillRect(ex, ey, 1, 1);
+  }
+  x.globalAlpha = 1;
 }
 // Tips along the bottom, one at a time.
 const TIPS = [
@@ -7842,9 +7932,33 @@ async function autoJoin() {
   return false;
 }
 
+// The title fits the room left beside the menu buttons: if "Hearthenfell" would run under them (a narrow window, such
+// as the game beside a chat on a Chromebook), it shrinks; if even small it can't fit, the buttons move under it.
+let titleFor = '';
+function fitTitle() {
+  const h1 = document.querySelector('.logo h1'), nav = document.querySelector('.lobby-nav'), top = document.querySelector('.lobby-top');
+  if (!h1 || !nav || !top || !top.offsetWidth) return;
+  const key = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
+  if (key === titleFor) return;
+  titleFor = key;
+  h1.style.fontSize = ''; top.classList.remove('stacked');
+  // the menu's own full width (it gets squeezed while the title is too big), so the room is what's really left
+  const T = top.getBoundingClientRect(), navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
+  const room = T.right - navW - 12 - h1.getBoundingClientRect().left - 12, w = h1.scrollWidth;
+  if (w > room) {
+    const size = Math.floor((parseFloat(getComputedStyle(h1).fontSize) * room) / w);
+    if (size >= 20) h1.style.fontSize = size + 'px';
+    else top.classList.add('stacked');
+  }
+  const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
+  if (panel && panel.offsetParent !== undefined) panel.style.top = stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';
+  titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
+}
+
 // Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
 function drawLobby(dt) {
   const cv = $('meCanvas'); if (!cv || !L.settings) return;
+  fitTitle();
   L.t += dt;
   if (L.turnT > 0) L.turnT -= dt;
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds
@@ -7862,7 +7976,91 @@ function drawLobby(dt) {
   x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
 }
 
-return { lookChoices, initLobby, showRoom, playerName, drawLocker, autoJoin, drawLobby };
+return { lookChoices, initLobby, showRoom, drawEmblem, playerName, drawLocker, autoJoin, drawLobby };
+})();
+
+// ---- client/start.js ----
+const __client_start_js = (() => {
+const { drawWordmark } = __client_menus_js;
+const { drawEmblem } = __client_lobby_js;
+const { unlockAudio, play } = __client_audio_js;
+// THE START: Inspirapixel's name spells itself out, then the game's title over the lobby, waiting for a tap or a key.
+// That first touch is also what lets phone browsers play sound. A tap while the name shows skips to the title.
+// Shown once, when the page opens (not when you come back from a match).
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const IGNORE = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock', 'Escape', 'F5', 'F11', 'F12']);
+const STUDIO_TIME = 1.9;                              // seconds the name shows before the title
+
+function showStart(onStart) {
+  const el = $('startScreen');
+  if (!el) { if (onStart) onStart(); return; }
+  const studio = el.querySelector('.ss-studio'), title = el.querySelector('.ss-title'), brand = $('ssBrand'), emb = $('ssEmblem');
+  const touch = matchMedia('(pointer: coarse)').matches;
+  $('ssTap').textContent = touch ? 'Tap to start' : 'Click or press a key to start';
+  document.body.classList.add('starting');
+  el.hidden = false;
+  let phase = 'studio', t0 = performance.now(), raf = 0, done = false;
+  // whole-pixel sizes, so the pixel art stays crisp: the name about half the screen wide, the emblem a big square
+  const fit = () => {
+    const s = Math.max(2, Math.min(8, Math.floor(Math.min(innerWidth * 0.5, 520) / 68)));
+    brand.dataset.s = s;
+    const k = Math.max(3, Math.min(8, Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.2) / 24)));
+    emb.style.width = 24 * k + 'px'; emb.style.height = emb.height * k + 'px';
+  };
+  fit(); addEventListener('resize', fit);
+  const tick = () => {
+    if (done) return;
+    const t = (performance.now() - t0) / 1000;
+    if (phase === 'studio') {
+      drawWordmark(brand, +brand.dataset.s, Math.floor(t * 20) + 1, t > 0.8);
+      if (t > STUDIO_TIME) { studio.classList.add('out'); if (t > STUDIO_TIME + 0.35) toTitle(); }
+    } else drawEmblem(emb, t + 1);
+    raf = requestAnimationFrame(tick);
+  };
+  const toTitle = () => {
+    if (phase !== 'studio') return;
+    phase = 'title'; t0 = performance.now();
+    studio.hidden = true; title.hidden = false; el.classList.add('title');
+  };
+  const go = () => {
+    if (phase === 'studio') { toTitle(); return; }
+    if (phase !== 'title') return;
+    phase = 'gone';
+    unlockAudio(() => play('begin'));
+    removeEventListener('keydown', onKey); el.removeEventListener('pointerdown', go); removeEventListener('resize', fit);
+    // The title glides up into its place in the lobby (the emblem with it) while the lobby fades in round it.
+    const flew = fly(title.querySelector('h1'), document.querySelector('.lobby-brand .logo h1'), true) | fly(emb, $('emblem'), false);
+    el.classList.add(flew ? 'leaving' : 'out');
+    document.body.classList.remove('starting');
+    if (flew) document.body.classList.add('flying');
+    setTimeout(() => { done = true; cancelAnimationFrame(raf); el.hidden = true; document.body.classList.remove('flying'); }, flew ? 620 : 600);
+    if (onStart) onStart();
+  };
+  const onKey = e => { if (!IGNORE.has(e.key) && !e.repeat) { e.preventDefault(); go(); } };
+  el.addEventListener('pointerdown', go);
+  addEventListener('keydown', onKey);
+  raf = requestAnimationFrame(tick);
+}
+// Moves element a onto where element b is (same size and place), in 0.6 s. text: match the words' own width, not the
+// boxes (a title's box can be narrower or wider than its words); otherwise line up the bottom middles (the emblems).
+function fly(a, b, text) {
+  if (!a || !b || !a.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
+  const box = el => { if (!text) return el.getBoundingClientRect(); const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); };
+  const A = box(a), B = box(b), E = a.getBoundingClientRect();
+  if (!A.width || !B.width) return false;
+  const k = B.width / A.width, ax = A.left + A.width / 2, ay = text ? A.top + A.height / 2 : A.bottom, bx = B.left + B.width / 2, by = text ? B.top + B.height / 2 : B.bottom;
+  a.style.transformOrigin = `${ax - E.left}px ${ay - E.top}px`;
+  a.animate([{ transform: 'none' }, { transform: `translate(${bx - ax}px, ${by - ay}px) scale(${k})` }], { duration: 560, easing: 'cubic-bezier(.55,0,.25,1)', fill: 'forwards' });
+  return true;
+}
+const starting = () => document.body.classList.contains('starting');
+
+return { showStart, starting };
 })();
 
 // ---- shared/net.js ----
@@ -8043,12 +8241,14 @@ const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
 const { iconURL, SPELL_COL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
+const { showStart } = __client_start_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } = __client_online_js;
 const { fromKeyframe, apply, applyGrids, mergeInput } = __shared_net_js;
 const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_chatbox_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
 
 
 
@@ -8862,6 +9062,7 @@ function boot() {
   addEventListener('keydown', unlockAudio, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
   startTitle();
+  showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
