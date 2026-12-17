@@ -9,7 +9,7 @@
 import { rnd, rndRange, pickWeighted } from './rng.js';
 import { clamp, lerp, angTo, angDiff } from './util.js';
 import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
-import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove } from './physics.js';
+import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps } from './physics.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { findPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
@@ -817,6 +817,8 @@ function doErrand(m, f, b, I) {
 
 // Walks toward (gx, gy): straight if the way is clear, otherwise along a route. Returns true once there.
 function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
+  const G = { x: gx, y: gy };
+  if (clearOfProps(m.map, G, f.r + 0.5)) { gx = G.x; gy = G.y; }   // a spot on (or hard by) a chest: just beside it, where you can stand
   const d = Math.hypot(gx - f.x, gy - f.y);
   b.stuckT -= dt;
   if (b.stuckT <= 0) {

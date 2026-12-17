@@ -21,6 +21,7 @@ import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
 import { iconURL, SPELL_COL } from './art.js';
 import { bodyFrames } from './body.js';
+import { showStart } from './start.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
 import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
 import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
@@ -814,6 +815,7 @@ function boot() {
   addEventListener('keydown', unlockAudio, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
   startTitle();
+  showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen

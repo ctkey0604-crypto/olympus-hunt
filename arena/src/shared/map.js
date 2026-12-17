@@ -203,9 +203,11 @@ export function generateMap(seed, cfg) {
     if (perSide[sd] >= share) continue;
     const tucked = solid(x + 1, y) || solid(x - 1, y) || solid(x, y + 1) || solid(x, y - 1);
     if (!tucked && R() < 0.6) continue;
+    if ((solid(x + 1, y) && solid(x - 1, y)) || (solid(x, y + 1) && solid(x, y - 1))) continue;   // never in a one-tile gap (a chest is solid: it would close it)
     chests.push({ tx: x, ty: y, kind: 'chest' }); i++; perSide[sd]++;
   }
-  for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; }
+  const prop = new Uint8Array(n * n);                  // tiles with a chest on them (a chest is a small solid box: physics.js)
+  for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; prop[c.ty * n + c.tx] = 1; }
 
   return {
     seed, n, tile: TS, w: n * TS, h: n * TS, tiles: t, cx: (ct + 0.5) * TS, cy: (ct + 0.5) * TS, agoraR: AGORA * TS,
@@ -214,6 +216,7 @@ export function generateMap(seed, cfg) {
     // themselves; these two arrays are a quick lookup for moving and shooting.
     sKind: new Uint8Array(n * n), sTeam: new Int8Array(n * n).fill(-1),
     worn: new Uint16Array(n * n),        // how much wood or stone each tree or rock has given (it goes at cfg.gather.tree/rock)
+    prop,
   };
 }
 export { PIECES };

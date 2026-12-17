@@ -27,9 +27,11 @@ for (const [name, opts] of Object.entries(SIZES)) {
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(PAGE); await sleep(1500);
+  await page.goto(PAGE); await sleep(400);
   const shot = n => page.screenshot({ path: `${OUT}/${name}-${n}.png` });
   const tap = async sel => { if (touch) await page.tap(sel); else await page.click(sel); };
+  await shot('00-studio'); await sleep(2200); await shot('00-title');   // the start screen: Inspirapixel, then the title
+  await tap('#startScreen'); await sleep(1000);
   await shot('01-lobby');
   for (const p of ['locker', 'friends', 'howto', 'settings']) {
     await tap(`[data-panel="${p}"]`); await sleep(400); await shot(`02-panel-${p}`);

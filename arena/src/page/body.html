@@ -180,6 +180,15 @@
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
+<div id="startScreen" hidden>
+  <div class="ss-studio"><canvas id="ssBrand" aria-label="Inspirapixel"></canvas><p>presents</p></div>
+  <div class="ss-title" hidden>
+    <canvas id="ssEmblem" width="24" height="34" aria-hidden="true"></canvas>
+    <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
+    <p class="ss-tap" id="ssTap">Tap to start</p>
+  </div>
+  <p class="ss-foot">Early access · v{{VERSION}} · made by Inspirapixel</p>
+</div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl">{{ABOUT}}</template>

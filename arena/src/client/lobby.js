@@ -218,13 +218,19 @@ function drawUiIcons() {
   }
 }
 // The Hearth, as the game's emblem: a stone ring with flames in the three team colours.
-function drawEmblem() {
-  const c = $('emblem'), x = c.getContext('2d');
-  x.clearRect(0, 0, 24, 24);
-  ellipse(x, 12, 19, 10, 4, INK); ellipse(x, 12, 19, 9, 3, '#77716a'); ellipse(x, 12, 18, 6, 2, '#2a1e19');
-  const tongue = (cx, h, cols) => { for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); x.fillStyle = k < 2 ? cols[0] : k < h - 3 ? cols[1] : cols[2]; x.fillRect(cx - (w >> 1), 18 - k, w, 1); } };
-  x.fillStyle = INK;
-  tongue(8, 10, ['#b8261c', '#ff5a3c', '#ffd2a8']); tongue(16, 11, ['#1f4fb0', '#4f9cff', '#d8f0ff']); tongue(12, 15, ['#c08a10', '#ffd23f', '#fff6c8']);
+// c: the canvas (24 wide; taller ones get room above for embers). t: a time in seconds, for flickering flames.
+export function drawEmblem(c = $('emblem'), t = 0) {
+  const x = c.getContext('2d'), oy = c.height - 24;
+  x.clearRect(0, 0, c.width, c.height);
+  ellipse(x, 12, 19 + oy, 10, 4, INK); ellipse(x, 12, 19 + oy, 9, 3, '#77716a'); ellipse(x, 12, 18 + oy, 6, 2, '#2a1e19');
+  const flick = k => (t ? Math.round((Math.sin(t * 7 + k * 2.1) + Math.sin(t * 11.3 + k * 4)) * 0.8) : 0);
+  const tongue = (cx, h, cols) => { for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((h - k) / 3)); x.fillStyle = k < 2 ? cols[0] : k < h - 3 ? cols[1] : cols[2]; x.fillRect(cx - (w >> 1), 18 + oy - k, w, 1); } };
+  tongue(8, 10 + flick(0), ['#b8261c', '#ff5a3c', '#ffd2a8']); tongue(16, 11 + flick(1), ['#1f4fb0', '#4f9cff', '#d8f0ff']); tongue(12, 15 + flick(2), ['#c08a10', '#ffd23f', '#fff6c8']);
+  if (t && oy > 0) for (let i = 0; i < 6; i++) {         // embers drifting up, one in each team's colour in turn
+    const p = (t * 0.45 + i / 6) % 1, ex = 12 + Math.round(Math.sin(i * 2.4 + t * 1.7) * (3 + p * 4)), ey = Math.round(16 + oy - 6 - p * (oy + 8));
+    x.globalAlpha = 1 - p; x.fillStyle = ['#ff5a3c', '#ffd23f', '#4f9cff'][i % 3]; x.fillRect(ex, ey, 1, 1);
+  }
+  x.globalAlpha = 1;
 }
 // Tips along the bottom, one at a time.
 const TIPS = [
@@ -363,9 +369,33 @@ export async function autoJoin() {
   return false;
 }
 
+// The title fits the room left beside the menu buttons: if "Hearthenfell" would run under them (a narrow window, such
+// as the game beside a chat on a Chromebook), it shrinks; if even small it can't fit, the buttons move under it.
+let titleFor = '';
+function fitTitle() {
+  const h1 = document.querySelector('.logo h1'), nav = document.querySelector('.lobby-nav'), top = document.querySelector('.lobby-top');
+  if (!h1 || !nav || !top || !top.offsetWidth) return;
+  const key = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
+  if (key === titleFor) return;
+  titleFor = key;
+  h1.style.fontSize = ''; top.classList.remove('stacked');
+  // the menu's own full width (it gets squeezed while the title is too big), so the room is what's really left
+  const T = top.getBoundingClientRect(), navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
+  const room = T.right - navW - 12 - h1.getBoundingClientRect().left - 12, w = h1.scrollWidth;
+  if (w > room) {
+    const size = Math.floor((parseFloat(getComputedStyle(h1).fontSize) * room) / w);
+    if (size >= 20) h1.style.fontSize = size + 'px';
+    else top.classList.add('stacked');
+  }
+  const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
+  if (panel && panel.offsetParent !== undefined) panel.style.top = stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';
+  titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
+}
+
 // Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
 export function drawLobby(dt) {
   const cv = $('meCanvas'); if (!cv || !L.settings) return;
+  fitTitle();
   L.t += dt;
   if (L.turnT > 0) L.turnT -= dt;
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % 3]; L.walkT = 1.2; }   // a slow turn every few seconds

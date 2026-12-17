@@ -29,24 +29,51 @@ export function blocksShot(map, tx, ty, team = -1) {
 export const solidAt = (map, x, y, team) => blocksMove(map, Math.floor(x / map.tile), Math.floor(y / map.tile), team);
 export const walkableTile = (map, tx, ty, team) => !blocksMove(map, tx, ty, team);
 
+// A chest is a small solid box on its tile (its footprint on the ground, the lower part of the picture): the box's
+// left, top, right and bottom, measured from the tile's top-left corner.
+export const PROP_BOX = [2, 6, 14, 11];
+export const propAt = (map, tx, ty) => !!(map.prop && tx >= 0 && ty >= 0 && tx < map.n && ty < map.n && map.prop[ty * map.n + tx]);
+// Pushes a circle out of the box (bx0, by0)-(bx1, by1) the shortest way. True if they overlapped.
+function pushOutBox(e, r, bx0, by0, bx1, by1) {
+  const cx = e.x < bx0 ? bx0 : e.x > bx1 ? bx1 : e.x, cy = e.y < by0 ? by0 : e.y > by1 ? by1 : e.y;
+  const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
+  if (d2 >= r * r) return false;
+  if (d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d; e.x += dx * k; e.y += dy * k; }
+  else {                                      // the centre is inside the box: out through the nearest side
+    const l = e.x - bx0, rr = bx1 - e.x, u = e.y - by0, b = by1 - e.y, m = Math.min(l, rr, u, b);
+    if (m === l) e.x = bx0 - r; else if (m === rr) e.x = bx1 + r; else if (m === u) e.y = by0 - r; else e.y = by1 + r;
+  }
+  return true;
+}
 function pushOut(map, e, r, team) {
   const TS = map.tile;
   const x0 = Math.floor((e.x - r) / TS), x1 = Math.floor((e.x + r) / TS), y0 = Math.floor((e.y - r) / TS), y1 = Math.floor((e.y + r) / TS);
   let hit = false;
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
-    if (!blocksMove(map, tx, ty, team)) continue;
     const rx = tx * TS, ry = ty * TS;
-    const cx = e.x < rx ? rx : e.x > rx + TS ? rx + TS : e.x, cy = e.y < ry ? ry : e.y > ry + TS ? ry + TS : e.y;
-    const dx = e.x - cx, dy = e.y - cy, d2 = dx * dx + dy * dy;
-    if (d2 >= r * r) continue;
-    hit = true;
-    if (d2 > 1e-6) { const d = Math.sqrt(d2), k = (r - d) / d; e.x += dx * k; e.y += dy * k; }
-    else {                                    // the centre is inside the tile: out through the nearest side
-      const l = e.x - rx, rr = rx + TS - e.x, u = e.y - ry, b = ry + TS - e.y, m = Math.min(l, rr, u, b);
-      if (m === l) e.x = rx - r; else if (m === rr) e.x = rx + TS + r; else if (m === u) e.y = ry - r; else e.y = ry + TS + r;
-    }
+    if (blocksMove(map, tx, ty, team)) { if (pushOutBox(e, r, rx, ry, rx + TS, ry + TS)) hit = true; }
+    else if (propAt(map, tx, ty) && pushOutBox(e, r, rx + PROP_BOX[0], ry + PROP_BOX[1], rx + PROP_BOX[2], ry + PROP_BOX[3])) hit = true;
   }
   return hit;
+}
+// Moves a point (e.x, e.y) out of any chest it's within r of: the nearest spot a fighter of radius r can stand.
+export function clearOfProps(map, e, r) {
+  const TS = map.tile, x0 = Math.floor((e.x - r) / TS), x1 = Math.floor((e.x + r) / TS), y0 = Math.floor((e.y - r) / TS), y1 = Math.floor((e.y + r) / TS);
+  let hit = false;
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++)
+    if (propAt(map, tx, ty) && pushOutBox(e, r, tx * TS + PROP_BOX[0], ty * TS + PROP_BOX[1], tx * TS + PROP_BOX[2], ty * TS + PROP_BOX[3])) hit = true;
+  return hit;
+}
+// Does a circle at (x, y) touch a chest? (skip: a tile index to leave out, e.g. the chest you're walking to)
+function propHit(map, x, y, r, skip = -1) {
+  const TS = map.tile, x0 = Math.floor((x - r) / TS), x1 = Math.floor((x + r) / TS), y0 = Math.floor((y - r) / TS), y1 = Math.floor((y + r) / TS);
+  for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
+    if (!propAt(map, tx, ty) || ty * map.n + tx === skip) continue;
+    const bx0 = tx * TS + PROP_BOX[0], by0 = ty * TS + PROP_BOX[1], bx1 = tx * TS + PROP_BOX[2], by1 = ty * TS + PROP_BOX[3];
+    const cx = x < bx0 ? bx0 : x > bx1 ? bx1 : x, cy = y < by0 ? by0 : y > by1 ? by1 : y;
+    if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) return true;
+  }
+  return false;
 }
 // Moves e by (dx, dy), sliding along walls. Big moves are split so nothing tunnels through a tile.
 export function moveCircle(map, e, dx, dy, r, team) {
@@ -80,9 +107,11 @@ export const lineClear = (map, x0, y0, x1, y1, team) => !firstBlock(map, x0, y0,
 // Can a circle of radius r travel the straight line from a to b without touching anything solid? (for bot routes)
 export function pathClear(map, x0, y0, x1, y1, r, team) {
   const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 5));
+  const skip = Math.floor(y1 / map.tile) * map.n + Math.floor(x1 / map.tile);   // a chest at the end of the line is where you're going
   for (let i = 0; i <= n; i++) {
     const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
     if (solidAt(map, x - r, y - r, team) || solidAt(map, x + r, y - r, team) || solidAt(map, x - r, y + r, team) || solidAt(map, x + r, y + r, team)) return false;
+    if (propHit(map, x, y, r, skip)) return false;
   }
   return true;
 }

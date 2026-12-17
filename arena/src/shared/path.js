@@ -1,7 +1,7 @@
 // ROUTE-FINDING for bots (the classic "A*" search over the tile grid), then straightened out so bots walk in
 // straight lines wherever they can instead of zig-zagging tile by tile.
 
-import { walkableTile, pathClear } from './physics.js';
+import { walkableTile, pathClear, propAt } from './physics.js';
 
 let cache = null;                       // working memory, kept between searches so nothing is re-allocated
 function mem(n) {
@@ -43,7 +43,7 @@ export function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000)
       const nx = x + dx, ny = y + dy;
       if (!walkableTile(map, nx, ny, team)) continue;
       if (dx && dy && (!walkableTile(map, x + dx, y, team) || !walkableTile(map, x, y + dy, team))) continue;   // no cutting corners
-      const j = ny * n + nx, ng = M.g[i] + c;
+      const j = ny * n + nx, ng = M.g[i] + c + (j !== goal && propAt(map, nx, ny) ? 3 : 0);   // round a chest, not over it
       if (M.seen[j] === gen && ng >= M.g[j]) continue;
       M.seen[j] = gen; M.g[j] = ng; M.from[j] = i;
       push(j, ng + h(j));

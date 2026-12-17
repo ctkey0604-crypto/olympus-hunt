@@ -23,7 +23,10 @@ function ensure() {
   return true;
 }
 // Browsers only allow sound after a tap or key press: call this from one.
-export function unlockAudio() { if (ensure() && ac.state === 'suspended') ac.resume().then(startSong, () => {}); else startSong(); }
+export function unlockAudio(then) {
+  const go = () => { startSong(); if (typeof then === 'function') then(); };   // (then: something to play once sound is on)
+  if (ensure() && ac.state === 'suspended') ac.resume().then(go, () => {}); else go();
+}
 export function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.value = v ? 0 : 0.55; }
 export const isMuted = () => muted;
 
@@ -75,6 +78,7 @@ const SFX = {
   win:    (d, t) => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(d, t + i * 0.13, 0.4, 0.18, 'triangle', f)); },
   lose:   (d, t) => { [440, 392, 330, 262].forEach((f, i) => tone(d, t + i * 0.18, 0.4, 0.16, 'triangle', f)); },
   click:  (d, t) => tone(d, t, 0.04, 0.1, 'square', 1200),
+  begin:  (d, t) => { noise(d, t, 0.45, 0.16, 'bandpass', 500, 2600, 0.7); [523, 784, 1047].forEach((f, i) => tone(d, t + 0.06 + i * 0.08, 0.55, 0.11, 'triangle', f)); },   // the start screen: a whoosh and a rising chime
   chatSend: (d, t) => { tone(d, t, 0.05, 0.07, 'sine', 880); tone(d, t + 0.05, 0.06, 0.05, 'sine', 1175); },
   chatGet:  (d, t) => { tone(d, t, 0.08, 0.08, 'triangle', 1047); tone(d, t + 0.08, 0.12, 0.07, 'triangle', 784); },
   deny:   (d, t) => tone(d, t, 0.12, 0.15, 'square', 130, 110),
