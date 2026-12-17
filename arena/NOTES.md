@@ -1,7 +1,41 @@
 # Hearthenfell · notes
 
-Updated 15 Dec 2026, version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
+Updated 17 Dec 2026 (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
+
+## Handoff (17 Dec 2026): start here
+
+**Live:** olympushunt.com/hearthenfell/ is Hearthenfell's own Cloudflare Worker "hearthenfell" (route
+`olympushunt.com/hearthenfell*`, D1 database "hearthenfell", Durable Objects Room, Hub, Matchmaker). Olympus Hunt's own
+Worker, database and page are untouched; its early-access banner is still **on hold** (Connor: only once online play
+fully works). Work is on branch `claude/pensive-lamport-hycwyu`; nothing is on main. Connor's private artifact (owner
+only) is republished from `dist/artifact.html` after each milestone.
+
+**Putting a new version live (works from a cloud session too):** in `arena/`: `npx wrangler login --device` (Connor
+opens the link it prints on his phone and approves; the login then stays for that session), `node build.mjs`,
+`npx wrangler deploy`, then check `node test/online_check.mjs https://olympushunt.com` and
+`node test/mm_check.mjs https://olympushunt.com`, and that `curl olympushunt.com/hearthenfell/` matches `public/index.html`.
+
+**Done 16-17 Dec:** in-match chat (team/everyone, quick lines; bots are silent but act on calls like "help at our
+Hearth" / "push with me"); human-like bot names and habits; **adaptive bots out of sight** (enemy bots start near
+normal, nudged by the people's levels, then drift every 15 s with how the match goes; adaptSkill in bots.js);
+**matchmaking** (Play online: whoever presses Play within ~4 s goes in one match, each party on its own team; late
+joiners take a team with no people; a party plays as one team and returns to its room; Matchmaker in server/worker.js);
+friend invites fixed (feedback in the lobby, keep-alive beats); friend name suggestions as you type; fps and ping under
+the minimap; **spell scrolls** (Mending, Fireball that smashes stone, Blink, Ward, Frost; one use, one at a time, R or
+the Spell button; 1 in 4 golden chests, ~1 in 9 crates, ~1 in 18 chests); bows nerfed up close and for spam but with
+more range; the axe always chops from up high, blade first; lobby finished (meadow stage, Pick a name, Level button
+opens Your progress, made by Inspirapixel) and Customize finished (sections, picture tiles, locked rewards visible);
+Settings: effect and music volume steps, screen shake, chat, fps/ping, tutorial; lobby backdrop smooth and at 60 fps;
+phone UI sweep (no text collisions).
+
+**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/spell_check.mjs`,
+`node test/adapt_check.mjs`, `node test/chat_check.mjs`, `node test/follow_check.mjs`, `node test/net_check.mjs`; with
+`npx wrangler dev` running: `online_check`, `mm_check`, and with `npx wrangler dev --var OH_API:stub`: `friends_check`.
+
+**Next ideas (not started):** a real-device play test with friends (invites, matchmaking, chat); diagonal walking
+frames; a "tap to start" title moment; style.css cleanup; colour-blind team shapes; ranked people-only matches; more
+spells; the Olympus Hunt early-access banner when Connor says go.
 
 ## Where things stand
 
