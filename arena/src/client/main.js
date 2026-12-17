@@ -303,15 +303,23 @@ function watchWhileDown() {
 // darkened towards the edges. Only when the match behind is redrawn (15 times a second): a CSS blur on the canvas cost
 // a cheap machine about half its frames, every frame.
 function soften(V) {
-  const c = V.canvas, w = Math.max(1, Math.round(c.width / 6)), h = Math.max(1, Math.round(c.height / 6));
-  const t = G.softC || (G.softC = document.createElement('canvas'));
-  if (t.width !== w || t.height !== h) { t.width = w; t.height = h; }
-  const tx = t.getContext('2d'); tx.imageSmoothingEnabled = true; tx.imageSmoothingQuality = 'high'; tx.drawImage(c, 0, 0, w, h);
-  const bg = $('lobbyBg'), W = Math.round(innerWidth), H = Math.round(innerHeight);
+  const c = V.canvas, W = Math.round(innerWidth), H = Math.round(innerHeight);
+  // 1. the game picture at a quarter of the screen's size, blurred (where the browser can), 2. doubled, smoothly, 3. onto
+  // the screen-size layer, smoothly. Two gentle stretches instead of one big one: no blocks.
+  const mk = k => G[k] || (G[k] = document.createElement('canvas'));
+  const q = mk('softQ'), h = mk('softH'), qw = Math.max(2, Math.round(W / 4)), qh = Math.max(2, Math.round(H / 4));
+  if (q.width !== qw || q.height !== qh) { q.width = qw; q.height = qh; h.width = qw * 2; h.height = qh * 2; }
+  const qx = q.getContext('2d'), hx = h.getContext('2d');
+  qx.imageSmoothingEnabled = hx.imageSmoothingEnabled = true; qx.imageSmoothingQuality = hx.imageSmoothingQuality = 'high';
+  if ('filter' in qx) qx.filter = 'blur(2px)';
+  qx.drawImage(c, -qw * 0.03, -qh * 0.03, qw * 1.06, qh * 1.06);   // (a touch larger, so the soft edges stay off screen)
+  if ('filter' in qx) qx.filter = 'none';
+  hx.drawImage(q, 0, 0, h.width, h.height);
+  const bg = $('lobbyBg');
   if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; G.vig = null; }
   const x = bg.getContext('2d');
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  x.drawImage(t, -W * 0.02, -H * 0.02, W * 1.04, H * 1.04);   // (a touch larger, so the soft edges stay off screen)
+  x.drawImage(h, 0, 0, W, H);
   x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, W, H);
   if (!G.vig) {                                        // darker towards the edges, so you and the menus at the sides read well
     const g = x.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.2, W / 2, H * 0.55, Math.max(W, H) * 0.72);
