@@ -39,7 +39,17 @@ function hash(a, b, c) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.im
 
 export function makeTerrain(map) {
   const TS = map.tile, n = map.n, CH = 256, chunks = new Map(), seed = map.seed;
-  const tileType = (tx, ty) => (tx < 0 || ty < 0 || tx >= n || ty >= n ? T.TREE : map.tiles[ty * n + tx]);
+  const rawType = (tx, ty) => (tx < 0 || ty < 0 || tx >= n || ty >= n ? T.TREE : map.tiles[ty * n + tx]);
+  // The dark forest floor only lies under living trees: within 2 tiles of one. Where the trees are cut down (or there
+  // never were any), it's grass, so no dark patch is left behind (Connor, 20 Dec). Worked out per tile and kept;
+  // refresh() forgets it round a tree that falls or grows back.
+  const SHADE_R = 2, shade = new Int8Array(n * n).fill(-1);
+  const underTrees = (tx, ty) => {
+    const i = ty * n + tx;
+    if (shade[i] < 0) { let on = 0; for (let y = ty - SHADE_R; y <= ty + SHADE_R && !on; y++) for (let x = tx - SHADE_R; x <= tx + SHADE_R; x++) if (rawType(x, y) === T.TREE) { on = 1; break; } shade[i] = on; }
+    return shade[i] === 1;
+  };
+  const tileType = (tx, ty) => { const t = rawType(tx, ty); return t === T.FOREST && tx >= 0 && ty >= 0 && tx < n && ty < n && !underTrees(tx, ty) ? T.GRASS : t; };
   // Which ground a pixel shows, with the borders jittered in 2-pixel steps.
   const groundAt = (px, py) => {
     const own = tileType(Math.floor(px / TS), Math.floor(py / TS));
@@ -126,7 +136,9 @@ export function makeTerrain(map) {
     },
     // The ground round a tile changed (a tree fell or grew back): paint those squares again next time they're seen.
     refresh(tx, ty) {
-      for (const [px, py] of [[tx - 1, ty - 1], [tx + 1, ty - 1], [tx - 1, ty + 1], [tx + 1, ty + 1]]) chunks.delete(Math.floor((px * TS) / CH) + ',' + Math.floor((py * TS) / CH));
+      const R = SHADE_R + 1;                             // its own tile, the forest floor it shades, and the jittered edges
+      for (let y = ty - SHADE_R; y <= ty + SHADE_R; y++) for (let x = tx - SHADE_R; x <= tx + SHADE_R; x++) if (x >= 0 && y >= 0 && x < n && y < n) shade[y * n + x] = -1;
+      for (const [px, py] of [[tx - R, ty - R], [tx + R, ty - R], [tx - R, ty + R], [tx + R, ty + R]]) chunks.delete(Math.floor((px * TS) / CH) + ',' + Math.floor((py * TS) / CH));
     },
     // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
