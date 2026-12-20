@@ -4494,6 +4494,22 @@ function makeSprite(rows, pal = PAL, outline = OUTLINE) {
 }
 function flipCanvas(src) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; }
 function solidCanvas(src, color) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c; }
+// A pixel sprite turned by any angle, pixel by pixel (nearest pixel, so it stays crisp), on a square canvas big enough
+// for any turn, centred.
+function rotPixels(src, ang) {
+  const w = src.width, h = src.height, S = Math.ceil(Math.hypot(w, h)) | 1, c = mkCanvas(S, S), x = cx2(c);
+  const from = cx2(src).getImageData(0, 0, w, h).data, out = x.createImageData(S, S), cos = Math.cos(ang), sin = Math.sin(ang);
+  for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) {
+    const dx = X + 0.5 - S / 2, dy = y + 0.5 - S / 2;
+    const sx = Math.floor(cos * dx + sin * dy + w / 2), sy = Math.floor(-sin * dx + cos * dy + h / 2);
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+    const i = (sy * w + sx) * 4, o = (y * S + X) * 4;
+    if (!from[i + 3]) continue;
+    out.data[o] = from[i]; out.data[o + 1] = from[i + 1]; out.data[o + 2] = from[i + 2]; out.data[o + 3] = from[i + 3];
+  }
+  x.putImageData(out, 0, 0);
+  return c;
+}
 function rotCanvas(src) { const c = mkCanvas(src.height, src.width), x = cx2(c); x.translate(src.height, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0); return c; }
 
 // ---- drawing helpers that keep pixels crisp ----
@@ -4965,12 +4981,12 @@ function groundShadow(kind, v) {
   });
 }
 
-return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
+return { OUTLINE, INK, PAL, mkCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
 })();
 
 // ---- client/body.js ----
 const __client_body_js = (() => {
-const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas } = __client_art_js;
+const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels } = __client_art_js;
 // THE FIGHTERS' BODIES, frame by frame, in Olympus Hunt's text-grid style (one letter = one pixel, '.' = empty,
 // outline added automatically). Five views, eight ways to face: side (drawn facing right, flipped for left), front
 // (facing you), back (facing away), and the two three-quarter views for the diagonals: fdiag (toward you and to the
@@ -5099,7 +5115,9 @@ const BDIAG = {
 };
 for (const D of [FDIAG, BDIAG]) { D.runA = D.walk; D.runB = D.walk2; D.pant = D.idle; }
 
-// Tucked into a ball for the roll; turned a quarter each frame.
+// Tucked into a ball for the roll. It turns through ROLL_STEPS angles (roll: one per step, a whole turn; rollL: the
+// same, mirrored, for rolling left), so the turn reads as smooth, not in quarter jumps.
+const ROLL_STEPS = 12;
 const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaaa', 'aaAaasssaa', '.aaaaaaaa.', '..fttttf..', '...ffff...'];
 
 // ---- customizing: hair styles, headwear and the second body type, as small edits to each frame's grid ----
@@ -5227,8 +5245,9 @@ function bodyFrames(look) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
   }
-  const r0 = makeSprite(ROLL, pal), r1 = rotCanvas(r0), r2 = rotCanvas(r1), r3 = rotCanvas(r2);
-  out.roll = [r0, r1, r2, r3];
+  const r0 = makeSprite(ROLL, pal), l0 = flipCanvas(r0);
+  out.roll = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(r0, (i / ROLL_STEPS) * Math.PI * 2));
+  out.rollL = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2));
   out.dead = rotCanvas(out.side.idle.n);
   out.ghost = solidCanvas(r0, look.tunic[0]);
   return (CACHE[key] = out);
@@ -5241,7 +5260,7 @@ function place(fr, x, y, flip) {
 }
 const FRAME_NAMES = ['idle', 'walk', 'walk2', 'wind', 'hit', 'hit2', 'over', 'runA', 'runB', 'pant'];
 
-return { DIRS, bodyFrames, place, FRAME_NAMES };
+return { ROLL_STEPS, DIRS, bodyFrames, place, FRAME_NAMES };
 })();
 
 // ---- client/font.js ----
@@ -5453,7 +5472,17 @@ function poseOf(m, f, t, st) {
   }
   const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
   const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
-  if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
+  // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
+  // updates online), held to the rules' own count when they part (a pause, a late update).
+  if (f.rollT > 0) {
+    const sim = 1 - f.rollT / C.rollTime;
+    if (!st.rolling) { st.rolling = true; st.rollAt = t - sim * C.rollTime; }
+    let p = (t - st.rollAt) / C.rollTime;
+    if (Math.abs(p - sim) > 0.12) { p = sim; st.rollAt = t - sim * C.rollTime; }
+    out.roll = clamp(p, 0, 1); out.rollDir = (f.rdx || 0) < -0.2 ? -1 : 1;
+    return out;
+  }
+  st.rolling = false;
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
     out.w = a.w; out.r = a.r;
@@ -5946,9 +5975,18 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   const white = (fx.flashes.get(f.id) || 0) > 0;
   let topY = y - 20;
   if (pose.roll >= 0) {
-    const s = white ? F.ghost : F.roll[pose.roll];
-    ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height));
-    topY = y - 14;
+    // One whole turn, fast at first and slowing with the roll itself (it slows to a stop), so it ends upright as you
+    // stand; turned the way you roll; a little hop; while it's fast, a faint trail behind.
+    const p = pose.roll, turn = 1 - (1 - p) * (1 - p), n = F.roll.length, i = Math.round(turn * n) % n;
+    const set = pose.rollDir < 0 ? F.rollL : F.roll, s = white ? F.ghost : set[i], hop = Math.round(Math.sin(Math.PI * p) * 2);
+    const bx = Math.round(x - s.width / 2), by = Math.round(y - s.height + 2 - hop);
+    if (!white && p < 0.6) {
+      const k = (1 - p / 0.6), rdx = f.rdx || 0, rdy = f.rdy || 0, a0 = ctx.globalAlpha;
+      for (const [d, a] of [[7, 0.14], [4, 0.24]]) { ctx.globalAlpha = a0 * a * k; ctx.drawImage(set[(i + n - 1) % n], Math.round(bx - rdx * d * k), Math.round(by - rdy * d * k * 0.8)); }
+      ctx.globalAlpha = a0;
+    }
+    ctx.drawImage(s, bx, by);
+    topY = by - 1;
   } else {
     const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
@@ -6632,17 +6670,21 @@ function hitAssist(m, me, facing) {
   const W = WEAPONS[weaponOf(me).w];
   if (W.kind === 'bow') return null;
   // (as updateSwing in combat.js looks for them: from just above your feet, out to a little past the blade)
-  const TS = m.map.tile, n = m.map.n, reach = Math.min(W.reach, 22) + 1, r = Math.ceil(reach / TS) + 1, ox = me.x, oy = me.y - 4;
+  const TS = m.map.tile, n = m.map.n, reach = Math.min(W.reach, 22) + 2, r = Math.ceil(reach / TS) + 1, ox = me.x, oy = me.y - 4;
   const cx = Math.floor(ox / TS), cy = Math.floor(oy / TS);
   let best = null, bs = Infinity;
   for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
     if (x < 0 || y < 0 || x >= n || y >= n) continue;
     const tile = m.map.tiles[y * n + x], b = pieceAt(m, x, y);
     if (!(tile === T.TREE || tile === T.ROCK || (b && b.team !== me.team))) continue;
-    // the nearest point of the tile
-    const px = clamp(ox, x * TS, (x + 1) * TS), py = clamp(oy, y * TS, (y + 1) * TS), d = Math.hypot(px - ox, py - oy);
-    if (d > reach) continue;
-    const an = Math.atan2((y + 0.5) * TS - oy, (x + 0.5) * TS - ox), da = Math.abs(((an - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    // how far along the line to the tile's middle the swing meets it (its probes follow that line: a tile whose corner
+    // is close but whose middle is round a bend would be missed)
+    const an = Math.atan2((y + 0.5) * TS - oy, (x + 0.5) * TS - ox), c = Math.cos(an), sn = Math.sin(an);
+    const slab = (o, v, lo, hi) => (Math.abs(v) < 1e-9 ? (o >= lo && o <= hi ? [-Infinity, Infinity] : [Infinity, -Infinity]) : [Math.min((lo - o) / v, (hi - o) / v), Math.max((lo - o) / v, (hi - o) / v)]);
+    const [ax0, ax1] = slab(ox, c, x * TS, (x + 1) * TS), [ay0, ay1] = slab(oy, sn, y * TS, (y + 1) * TS);
+    const d = Math.max(0, ax0, ay0);
+    if (d > Math.min(ax1, ay1) || d > reach) continue;
+    const da = Math.abs(((an - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const s = d + da * 10;
     if (s < bs) { bs = s; best = an; }
   }
@@ -9273,7 +9315,11 @@ function onEvent(e) {
       finish(won);
       break;
     }
-    case 'roll': { const f = F(e.id); sfx('roll', f.x, f.y, 0.6); break; }
+    case 'roll': {
+      const f = F(e.id); sfx('roll', f.x, f.y, 0.6);
+      for (let i = 0; i < 6; i++) G.fx.parts.push({ x: f.x + (Math.random() - 0.5) * 6, y: f.y, z: 1, vx: -(f.rdx || 0) * 22 + (Math.random() - 0.5) * 18, vy: -(f.rdy || 0) * 12 + (Math.random() - 0.5) * 8, vz: 8 + Math.random() * 10, g: 60, life: 0.35, max: 0.35, col: i % 2 ? '#c8b48a' : '#a8946a', s: 1 });   // a puff of dust as you push off
+      break;
+    }
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
@@ -9424,7 +9470,8 @@ function setPause(on) {
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
 // Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
-const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const inApp = /HearthenfellApp\//.test(navigator.userAgent);   // the Android app: always full screen already
+const fsOk = !inApp && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function toggleFs() {
   try {
@@ -9604,6 +9651,16 @@ function boot() {
   addEventListener('pointerdown', unlockAudio, { once: true });
   addEventListener('keydown', unlockAudio, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
+  // The Android app: its Back button asks here first (true: handled: the chat closes, a match pauses or resumes, a
+  // panel closes, the results go back to the lobby; false: the app steps aside), and it pauses when you leave the app.
+  window.hfBack = () => {
+    if (!$('chatBox').hidden) { closeChat(); return true; }
+    if (!$('results').hidden) { $('rMenu').click(); return true; }
+    if (G.state === 'play') { setPause(!G.paused); return true; }
+    if (!$('lobbyPanel').hidden) { $('panelClose').click(); return true; }
+    return false;
+  };
+  window.hfPause = () => { if (G.state === 'play' && !G.paused && $('results').hidden) setPause(true); };
   startTitle();
   showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
