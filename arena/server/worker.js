@@ -136,18 +136,27 @@ export class Room {
   }
   seat(p, team) {
     const m = this.m;
+    // Back into a match that's on (after Leave, or a dropped connection): your own team again, else the team your
+    // friends from this room are on. (It used to be whichever team had the most people, which could split friends.)
+    if (team === undefined) {
+      const mate = [...this.people.values()].find(q => q !== p && q.fid && (!this.auto || (p.party && q.party)));
+      const mf = mate && m.fighters.find(g => g.id === mate.fid);
+      team = p.team !== undefined ? p.team : mf ? mf.team : undefined;
+      if (team !== undefined && !m.fighters.some(g => g.team === team && g.ctrl === 'bot')) team = undefined;
+    }
     let f = joinSeat(m, p.name, team);
     if (!f && team !== undefined) f = joinSeat(m, p.name);   // (that team's full of people: any seat)
     if (!f) { this.send([...this.people].find(([, q]) => q === p)[0], { t: 'note', text: 'Every seat is taken by people' }); return; }
     if (p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
     f.lv = p.lv || 1;
     f.party = this.auto ? (p.party ? 1 : 0) : 1;            // people who came together: gold names (strangers from matchmaking: none)
-    p.fid = f.id; p.held = null; p.needKey = true;
+    p.fid = f.id; p.team = f.team; p.held = null; p.needKey = true;
   }
   start() {
     const people = [...this.people.values()].filter(p => p.hello);
     this.m = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ ...(this.pt || {}), teamSize: this.size }) });
     const team = teamForPeople(this.m, Math.min(people.length, this.size));   // the room plays together, overflow to rivals
+    for (const p of people) delete p.team;                // (a new match: last match's team doesn't count)
     for (const p of people) this.seat(p, team >= 0 && this.m.fighters.some(f => f.team === team && f.ctrl === 'bot') ? team : undefined);
     this.phase = 'match'; this.sent = syncCopy(this.m); this.seen = {}; gridEdits(this.m, this.seen);
     this.ev = []; this.steps = 0; this.last = Date.now(); this.acc = 0; this.overAt = 0;

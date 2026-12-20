@@ -130,7 +130,7 @@ export function treeSprite(v, shadow = true) {
   return cached('tree' + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
     const kind = v % 3, R = seeded(v * 977 + 13);
     if (kind === 2) {                                 // pine
-      if (shadow) ellipse(x, sx, sy + 1, 10, 3, 'rgba(0,0,0,.3)');
+      /* (shadow: groundShadow) */
       x.fillStyle = INK; x.fillRect(sx - 2, sy - 6, 4, 7); x.fillStyle = '#5a3a22'; x.fillRect(sx - 1, sy - 6, 2, 6);
       for (let i = 0; i < 4; i++) {
         const y = sy - 6 - i * 7, w = 11 - i * 2;
@@ -140,7 +140,7 @@ export function treeSprite(v, shadow = true) {
       return;
     }
     const olive = kind === 1;
-    if (shadow) ellipse(x, sx + 2, sy + 1, 12, 4, 'rgba(0,0,0,.3)');
+    /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - 3, sy - 12, 6, 13);
     x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - 2, sy - 12, 4, 12); x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + 1, sy - 12, 1, 12);
     const cy = sy - 22, c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
@@ -152,10 +152,10 @@ export function treeSprite(v, shadow = true) {
 export function rockSprite(v) {
   return cached('rock' + (v % 3), 32, 28, 16, 22, (x, sx, sy) => {
     if (v % 3 === 0) {
-      ellipse(x, sx + 1, sy + 1, 9, 3, 'rgba(0,0,0,.3)');
+      /* (shadow: groundShadow) */
       ellipse(x, sx, sy - 4, 9, 7, INK); ellipse(x, sx, sy - 4, 8, 6, '#6f6a64'); ellipse(x, sx - 1, sy - 5, 6, 4, '#8d8780'); ellipse(x, sx - 2, sy - 7, 2, 1, '#aaa39a');
     } else {
-      ellipse(x, sx + 1, sy + 1, 11, 4, 'rgba(0,0,0,.3)');
+      /* (shadow: groundShadow) */
       ellipse(x, sx, sy - 6, 11, 9, INK); ellipse(x, sx, sy - 6, 10, 8, v % 3 === 1 ? '#6d5d4b' : '#77716a'); ellipse(x, sx - 2, sy - 8, 7, 5, v % 3 === 1 ? '#857360' : '#a39d91');
       ellipse(x, sx - 4, sy - 11, 3, 1, v % 3 === 1 ? '#a08c74' : '#cfc9bc');
       pline(x, sx + 3, sy - 11, sx + 6, sy - 4, '#4e4235'); pline(x, sx - 6, sy - 3, sx - 1, sy - 2, '#4e4235');
@@ -195,7 +195,7 @@ export function fallenSprite(v, dir) {
 export function stumpSprite(v) {
   return cached('stump' + (v % 3), 20, 16, 10, 12, (x, sx, sy) => {
     const kind = v % 3, olive = kind === 1, w = kind === 2 ? 2 : 3;
-    ellipse(x, sx + 1, sy + 1, w + 3, 2, 'rgba(0,0,0,.3)');
+    /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - w - 1, sy - 5, w * 2 + 2, 6);
     x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
     x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
@@ -218,7 +218,7 @@ export function pebblesSprite(v) {
 export function bushSprite(v) {
   return cached('bush' + (v % 4), 26, 22, 13, 17, (x, sx, sy) => {
     const R = seeded(v * 131 + 7), cols = ['#2f4720', '#3b5a26', '#4a6e2e', '#5f8a38'];
-    ellipse(x, sx, sy + 1, 10, 3, 'rgba(0,0,0,.25)');
+    /* (shadow: groundShadow) */
     const blobs = [[-5, -4, 6, 5], [4, -4, 6, 5], [0, -8, 7, 5], [-1, -2, 8, 4]];
     for (const [ox, oy, rx, ry] of blobs) ellipse(x, sx + ox, sy + oy, rx + 1, ry + 1, INK);
     for (const [ox, oy, rx, ry] of blobs) ellipse(x, sx + ox, sy + oy, rx, ry, cols[1]);
@@ -484,5 +484,25 @@ export function tentSprite(band, shade) {
     }
     x.fillStyle = '#2a1e19'; for (let k = 8; k <= 16; k++) x.fillRect(sx - Math.round((k - 8) * 0.4), sy - 16 + k, Math.round((k - 8) * 0.8) + 1, 1);
     x.fillStyle = INK; x.fillRect(sx, sy - 19, 1, 3);
+  });
+}
+
+// GROUND SHADOWS, drawn in one layer under everything that stands up (render.js), so a shadow never falls across a
+// trunk or a fighter behind it and two shadows never darken each other. The light comes from the top left (where the
+// crowns and rocks have their highlights), so each shadow falls down and to the right, in the shape of what casts it:
+// a round crown, a pine's point, a rock, a stump, a bush. Solid black here; the layer is drawn see-through once.
+export function groundShadow(kind, v) {
+  return cached('sh' + kind + (kind === 'tree' ? v % 3 : 0), 48, 18, 14, 8, (x, sx, sy) => {
+    const ink = '#000';
+    if (kind === 'tree' && v % 3 === 2) {                 // pine: a long narrow point
+      x.fillStyle = ink; x.fillRect(sx - 2, sy - 1, 6, 2);
+      ellipse(x, sx + 7, sy + 1, 8, 3, ink); ellipse(x, sx + 15, sy + 2, 4, 2, ink); x.fillRect(sx + 19, sy + 2, 3, 1);
+    } else if (kind === 'tree') {                         // a round crown, thrown down and right, joined to the trunk
+      x.fillStyle = ink; x.fillRect(sx - 3, sy - 1, 9, 2);
+      ellipse(x, sx + 9, sy + 1, 12, 5, ink);
+    } else if (kind === 'rock') ellipse(x, sx + 3, sy + 1, 10, 3, ink);
+    else if (kind === 'stump') ellipse(x, sx + 2, sy + 1, 6, 2, ink);
+    else if (kind === 'bush') ellipse(x, sx + 3, sy + 1, 9, 3, ink);
+    else if (kind === 'fighter') ellipse(x, sx + 1, sy + 1, 5, 2, ink);
   });
 }

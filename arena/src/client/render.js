@@ -7,7 +7,7 @@ import { WEAPONS, RARITY, TEAMS, PIECES } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
+import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawText, textSprite } from './font.js';
 
@@ -340,6 +340,29 @@ export function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
+  // ---- ground shadows, all in one layer under everything that stands up (groundShadow in art.js) ----
+  {
+    const ox = tx0 * TS, oy = ty0 * TS, w = (tx1 - tx0 + 1) * TS + 32, h = (ty1 - ty0 + 1) * TS + 16;
+    const L = o.shadeLayer || (o.shadeLayer = document.createElement('canvas'));
+    if (L.width !== w || L.height !== h) { L.width = w; L.height = h; }
+    const lx = L.getContext('2d'); lx.clearRect(0, 0, w, h);
+    const stamp = (sh, x, y, k = 1) => { if (k === 1) lx.drawImage(sh.c, Math.round(x - sh.ax - ox), Math.round(y - sh.ay - oy)); else lx.drawImage(sh.c, x - sh.ax * k - ox, y - sh.ay * k - oy, sh.c.width * k, sh.c.height * k); };
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const i = ty * map.n + tx, v = map.tiles[i];
+      if (v !== T.TREE && v !== T.ROCK && v !== T.STUMP && v !== T.BUSH) continue;
+      const hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 3) - 1, by = (ty + 1) * TS - (v === T.BUSH ? 3 : 0);
+      const grow = fx.grows.get(i), k = grow !== undefined && (v === T.TREE || v === T.ROCK) ? backOut(clamp(grow / GROW, 0, 1)) : 1;
+      stamp(groundShadow(v === T.TREE ? 'tree' : v === T.ROCK ? 'rock' : v === T.STUMP ? 'stump' : 'bush', hh % 9), cx, by, k);
+    }
+    for (const f of m.fighters) {
+      if (!f.alive) continue;
+      const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
+      if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
+      stamp(groundShadow('fighter', 0), x, y);
+    }
+    ctx.globalAlpha = 0.3; ctx.drawImage(L, ox, oy); ctx.globalAlpha = 1;
+  }
+
   // ---- everything that stands up, sorted top to bottom ----
   const list = o.list || (o.list = []);
   list.length = 0;
@@ -588,7 +611,6 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   const trail = fx.trails.get(f.id);
   if (trail) for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(F.ghost, Math.round(p.x - F.ghost.width / 2), Math.round(p.y - F.ghost.height)); }
   ctx.globalAlpha = 1;
-  ellipse(ctx, x, y + 1, 5, 2, 'rgba(0,0,0,.3)');
   if (isMe) { ctx.globalAlpha = 0.55; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y + 1 + Math.sin(a) * 3), 1, 1); } ctx.globalAlpha = 1; }
   if (f.inBush) ctx.globalAlpha = 0.6;
   if (m.time < f.wardT) { ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 8); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + t; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 7 + Math.sin(a) * 9), 1, 1); } ctx.globalAlpha = 1; }   // a ward: a gold shimmer

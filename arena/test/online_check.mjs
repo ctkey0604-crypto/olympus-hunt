@@ -50,6 +50,11 @@ else {
   if (!got || got.text !== 'hello team') fail('a team line should reach a teammate, cleaned');
   const myTeam = a.m.fighters.find(f => f.id === a.you).team;
   if (a.chat.some(e => e.team >= 0 && e.team !== myTeam)) fail('another team\'s own lines should not be sent to us');
+  // leave the match and come back (Leave, then Join; a phone that lost its connection does the same): same team as Ann
+  b.ws.send(JSON.stringify({ t: 'out' })); await sleep(500); b.ws.send(JSON.stringify({ t: 'join' })); await sleep(1500);
+  const fb2 = b.m && b.m.fighters.find(f => f.id === b.you);
+  if (!fb2 || !fa || fb2.team !== fa.team) fail(`after leaving and joining again Bob should be on Ann's team (${fa && fa.team}), not ${fb2 && fb2.team}`);
+  else console.log('left and came back: still on team', fb2.team);
   a.ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); await sleep(800);
   console.log('ping:', a.pong ? Math.round(a.pong) + ' ms' : 'no answer');
   if (!a.pong) fail('the server should answer a ping');
