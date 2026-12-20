@@ -3,7 +3,29 @@
 Updated 17 Dec 2026 (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
-## Handoff (17 Dec 2026, evening): start here
+## Handoff (20 Dec 2026): start here
+
+**Live** (Worker version 2426968d, live checks passed): everything below, plus three fixes since:
+- Phones: every build bar piece can be picked (the left thumb's move area lay over the left of the bar, so Stone
+  wall, Door, Armory and Lumber mill taps did nothing and Place built the last piece). `body.building #hud{z-index:3}`.
+- Online: going back into a match that's on (Leave then Join, or a dropped connection) puts you on your own team, else
+  your room-mates' team (`seat` in server/worker.js). Before, it was the team with the most people, which split
+  friends. online_check tests it. (Two solo players who press Play at once are still enemies on purpose: invite a
+  friend into your party to play together.)
+- Shadows: trees, rocks, stumps, bushes and fighters cast shadows in one layer under everything that stands up
+  (`groundShadow` in art.js, drawn in `drawWorld`), falling down and right, shaped like what casts them.
+
+**Next, agreed with Connor (20 Dec: "mobile play is ass"; worst: moving and aiming, and building):** a mobile controls
+rework, in a fresh session:
+1. Moving: a floating joystick that appears wherever the left thumb lands (not a fixed zone), with a dead zone and a
+   clear ring; sprint by pushing to the edge as now.
+2. Aiming: the red button locks onto the nearest enemy in reach by default (show who's targeted); a drag aims by hand;
+   check bows (lead the target) and that a tap never fires the wrong way.
+3. Building: bigger piece buttons, Place builds exactly where the ghost piece shows, one tap to rotate/line up, and the
+   build bar never under a thumb zone. Test all of it in emulation (`/tmp`-style scripts like the build bar test: tap
+   each piece, Place, check what got built) at Pixel 7 and iPhone 13 sideways, and ask Connor to try it on his phone.
+
+## Handoff (17 Dec 2026, evening)
 
 **Live:** all of the below has been on olympushunt.com/hearthenfell/ since 17 Dec evening (Worker version 7746cd68); the live
 checks passed (page matches the build, online room, matchmaking; Olympus Hunt's page still answers).
