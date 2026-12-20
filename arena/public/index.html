@@ -150,14 +150,6 @@ body.touch .bp .pic img.sm{display:block}
 .bp.on b{color:var(--bone)}
 .bp.full{opacity:.45}
 .bp:hover:not(.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)}
-body.touch #buildBar{bottom:calc(var(--bot) + 40px);left:calc(50% - 72px);gap:3px}   /* above your health, clear of Roll */
-body.touch #buildPieces{gap:3px}
-body.touch .bp{width:56px;padding:3px 1px 3px;gap:1px}
-body.touch .bp .pic{height:30px}
-body.touch .bp b{font-size:9px;letter-spacing:-.02em}
-body.touch .bp em{font-size:10px;gap:0 3px;flex-wrap:nowrap}
-body.touch .bp em i img{width:10px;height:10px}
-body.touch #buildInfo{font-size:11px;padding:2px 3px 2px 8px}
 #buildInfo{display:flex;gap:8px;align-items:center;background:#000c;padding:3px 4px 3px 10px;border-radius:2px;font-size:12px}
 #buildWhy{color:var(--bone-dim)}
 #buildWhy.bad{color:#ffb38a}
@@ -181,10 +173,14 @@ body.building #prompt{display:none}
 
 /* ---------------- touch controls ---------------- */
 #touch{position:fixed;inset:0;pointer-events:none}
-#moveZone{position:absolute;left:0;top:18%;bottom:0;width:46%;pointer-events:auto;touch-action:none}
-#stickBase{position:fixed;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;background:#ffffff12;box-shadow:inset 0 0 0 3px #ffffff30;pointer-events:none}
-#stickBase.sprint{box-shadow:inset 0 0 0 3px #ebc152aa}
-#stickKnob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#f0e4cc55;box-shadow:inset 0 0 0 3px #f0e4cc88}
+/* The stick: the whole left half below the top bar takes the left thumb, and the stick appears where it lands. At rest
+   it waits, faint, at the bottom left. Its ring is the edge: push the knob out past it to sprint (the ring turns gold). */
+#moveZone{position:absolute;left:0;top:max(15%,52px);bottom:0;width:50%;pointer-events:auto;touch-action:none}
+#stickBase{position:fixed;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#0000 0 30%,#0000002a 31% 100%);box-shadow:inset 0 0 0 3px #f0e4cc8c,0 0 0 1px #0007;pointer-events:none;transition:opacity .15s}
+#stickBase.rest{left:calc(var(--lft) + 2px);top:auto;bottom:calc(var(--bot) + 2px);scale:.8;transform-origin:0 100%;opacity:.45}
+#stickBase.sprint{box-shadow:inset 0 0 0 3px #ebc152,0 0 0 1px #0007,0 0 14px #ebc15288}
+#stickKnob{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#f0e4cc80;box-shadow:inset 0 0 0 3px #f0e4ccd0,0 2px 4px #0008}
+#stickBase.sprint #stickKnob{background:#ebc152b0}
 #touch button{position:absolute;pointer-events:auto;touch-action:none;border:0;border-radius:50%;background:#130d0b99;box-shadow:inset 0 0 0 3px #f0e4cc44;color:var(--bone);text-shadow:0 1px 0 #000}
 #touch button.on{background:#cf6a2fcc}
 #tAtk{right:max(28px,calc(env(safe-area-inset-right) + 14px));bottom:max(30px,calc(env(safe-area-inset-bottom) + 22px));width:104px;height:104px}
@@ -196,14 +192,18 @@ body.building #tAtkKnob{background:#9bbb5588}
 .tb{width:56px;height:56px;font-size:13px}
 #tRoll{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px))}
 #tSwap{right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:48px;height:48px;font-size:12px}
-#tUse{right:max(58px,calc(env(safe-area-inset-right) + 44px));bottom:max(144px,calc(env(safe-area-inset-bottom) + 136px));width:64px;height:64px;background:#5b9bd5aa!important;font-size:14px}
+#tUse{right:calc(var(--gr) + 60px);bottom:calc(var(--gb) - 2px);width:60px;height:60px;background:#5b9bd5aa!important;font-size:14px}   /* (in the row above Place: Build, Use, Ship) */
 #tHeal{right:max(200px,calc(env(safe-area-inset-right) + 186px));bottom:max(70px,calc(env(safe-area-inset-bottom) + 62px));width:48px;height:48px;font-size:12px}
 #tFire{right:max(196px,calc(env(safe-area-inset-right) + 182px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:12px;box-shadow:inset 0 0 0 3px #ff7a2b99!important}
-#tBuild{right:max(10px,calc(env(safe-area-inset-right))) ;bottom:max(150px,calc(env(safe-area-inset-bottom) + 142px));width:50px;height:50px;font-size:12px}
-#tShip{right:max(128px,calc(env(safe-area-inset-right) + 114px));bottom:max(150px,calc(env(safe-area-inset-bottom) + 142px));width:48px;height:48px;font-size:11px;display:grid;place-content:center;line-height:1.1}
+#tBuild{right:var(--gr);bottom:var(--gb);width:52px;height:52px;font-size:12px}
+#tBuild .lbl-off,body.building #tBuild .lbl-on{display:none}
+body.building #tBuild .lbl-off{display:inline}
+#tShip{right:calc(var(--gr) + 128px);bottom:var(--gb);width:46px;height:46px;font-size:11px;display:grid;place-content:center;line-height:1.1}
 #tShip small{color:var(--gold);font-size:11px}
 #tShip.off{opacity:.4}
-body.building #tBuild{background:#9bbb55cc}
+body.building #tBuild{width:var(--cell);height:var(--cell);border-radius:3px;background:#5d7a2fe6;box-shadow:0 0 0 1px #000,inset 0 0 0 2px #9bbb55;font-size:13px}
+#tNext{display:none;right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:52px;height:52px;font-size:12px;box-shadow:inset 0 0 0 3px #ebc152aa!important}
+body.building #tNext{display:block}
 body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
@@ -317,7 +317,8 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #pmActs button.rm small{color:#ff9a84}
 #pmActs button.no{opacity:.5}
 #pmActs button.no small{color:#ff8a6c}
-#tUp{right:max(58px,calc(env(safe-area-inset-right) + 44px));bottom:max(214px,calc(env(safe-area-inset-bottom) + 206px));width:64px;height:40px;background:#ebc152aa!important;font-size:13px}
+#tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:13px}   /* at your armory it takes Ship's place */
+#touch:has(#tUp:not([hidden])) #tShip{display:none}
 @keyframes buildHint{0%,100%{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}50%{box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa}}
 #itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
 #pieceMenu.below{transform:translate(-50%,0)}
@@ -618,20 +619,6 @@ details.about b{color:var(--bone);font-weight:600}
 .squad:empty{display:none}
 body.building #toasts{bottom:calc(var(--bot) + 190px)}   /* above the build bar */
 body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}
-/* phones, building: one slim row of picture buttons; only the piece in hand shows its name and cost. The hint line is
-   gone (why a spot won't take a piece shows on the preview itself); Done sits at the end of the row. */
-body.touch #buildBar{display:flex;align-items:stretch;gap:4px;bottom:calc(var(--bot) + 40px)}
-body.touch #buildPieces{flex-wrap:nowrap;gap:3px}
-body.touch .bp{width:36px;padding:3px 2px;display:grid;place-items:center}
-body.touch .bp .pic{height:28px}
-body.touch .bp b,body.touch .bp em{display:none}
-body.touch .bp.on{width:auto;display:flex;align-items:center;gap:5px;padding:3px 7px 3px 3px}
-body.touch .bp.on b{display:block;font-size:10px;color:var(--bone)}
-body.touch .bp.on em{display:flex;font-size:10px}
-body.touch .bp.on .txt{display:grid;gap:1px;justify-items:start}
-body.touch #buildWhy{display:none}
-body.touch #buildInfo{padding:0;background:none}
-body.touch #buildDone{padding:0 10px;font-size:11px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);background:#0d0907e6}
 /* Play with friends: the room code, the join box, who's in */
 .joinrow{display:flex;gap:6px;margin:8px 0}
 .joinrow input{width:110px;text-transform:uppercase;letter-spacing:.2em;font:inherit;font-size:16px;padding:6px 8px;background:#0d0907;color:var(--bone);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px}
@@ -859,11 +846,13 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 .lobby-panel.closing{animation:toRight .16s ease-in forwards;pointer-events:none}
 .lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
 /* a match: the scores drop in, your bars rise, the corners slide in */
-#hud:not([hidden]) #score{animation:fromTop .45s .15s cubic-bezier(.2,.8,.3,1) both}
-#hud:not([hidden]) #hBottom{animation:fromBottom .45s .2s cubic-bezier(.2,.8,.3,1) both}
-#hud:not([hidden]) #hLeft{animation:fromLeft .45s .25s cubic-bezier(.2,.8,.3,1) both}
-#hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) both}
-#touch:not([hidden]){animation:fromBottom .45s .2s ease-out both}
+/* (backwards, not both: once in place they leave nothing behind. A finished slide that stays "on" makes its box the
+   frame for anything fixed inside it: that's how the phone's kill feed ended up over the minimap.) */
+#hud:not([hidden]) #score{animation:fromTop .45s .15s cubic-bezier(.2,.8,.3,1) backwards}
+#hud:not([hidden]) #hBottom{animation:fromBottom .45s .2s cubic-bezier(.2,.8,.3,1) backwards}
+#hud:not([hidden]) #hLeft{animation:fromLeft .45s .25s cubic-bezier(.2,.8,.3,1) backwards}
+#hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) backwards}
+#touch:not([hidden]){animation:fromBottom .45s .2s ease-out backwards}
 /* pause */
 #pause:not([hidden]){animation:fadeIn .16s ease-out}
 #pause:not([hidden]) .card{animation:popIn .2s ease-out}
@@ -937,6 +926,90 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
    left of the bar (pick Door, still build a wall). While building, the HUD (and so the bar) lies above the touch layer. */
 body.building #hud{z-index:3}
 
+/* Phones, building: the pieces in a 3x3 grid above Place, where the right thumb reaches them and clear of the stick and
+   of the ground you build on. The Build button (Done while building) is its bottom-right cell; the pieces you use most
+   sit nearest the thumb: wall and stone beside Done, then door, armory, mill, then quarry, tower, outpost. Each shows
+   its picture, a short name and its cost (red: you're short). One line over your health says what Place will do. The
+   minimap steps aside while you build (the grid takes its corner). */
+body.touch{--cell:clamp(44px,calc((100vh - 172px) / 3),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
+body:not(.touch){--gr:max(10px,env(safe-area-inset-right));--gb:150px}
+body.touch #buildBar{left:auto;right:var(--gr);bottom:var(--gb);transform:none;display:block;width:auto;max-width:none;pointer-events:none}   /* (its empty corner is Done, underneath) */
+body.touch .bp{pointer-events:auto}
+body.touch #buildPieces{display:grid;grid-template-columns:repeat(3,var(--cell));grid-template-rows:repeat(3,var(--cell));gap:var(--gap)}
+body.touch .bp{width:var(--cell);height:var(--cell);padding:3px 1px 2px;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;gap:1px;align-content:stretch}
+body.touch .bp .pic{height:auto;min-height:0;overflow:hidden}
+body.touch .bp .pic img.sm{max-height:calc(var(--cell) - 26px);width:auto}
+body.touch .bp .txt{gap:0}
+body.touch .bp b,body.touch #buildInfo{display:none}
+.bp .nm{display:none}
+body.touch .bp .nm{display:block;font-size:10px;line-height:1;color:var(--bone-dim);white-space:nowrap}
+body.touch .bp.on .nm{color:var(--bone)}
+body.touch .bp em{font-size:9px;line-height:1;gap:0 3px;flex-wrap:nowrap}
+body.touch .bp em i img{width:8px;height:8px}
+body.touch .bp.short .nm{color:#ff8a6c}
+body.touch .bp[data-k=quarry]{grid-area:1/1}body.touch .bp[data-k=tower]{grid-area:1/2}body.touch .bp[data-k=outpost]{grid-area:1/3}
+body.touch .bp[data-k=door]{grid-area:2/1}body.touch .bp[data-k=armory]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}
+body.touch .bp[data-k=wall]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}
+#buildTip{display:none}
+body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
+body.touch #buildTip b{font-weight:500;color:var(--bone)}
+body.touch #buildTip em{display:flex;gap:4px;font-style:normal}
+body.touch #buildTip em i{display:inline-flex;align-items:center;gap:2px;font-style:normal}
+body.touch #buildTip em i img{width:10px;height:10px}
+body.touch #buildTip em i.no{color:#ff5f4a}
+body.touch #buildTip span{color:var(--bone-dim);overflow:hidden;text-overflow:ellipsis}
+body.touch #buildTip span.bad{color:#ffb38a}
+body.touch.building #mini,body.touch.building #perf{visibility:hidden}
+body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:center;font-size:12px;line-height:1.25}   /* a long message (a building's blurb) wraps instead of running off both edges */
+
+/* ---- Phones: where everything goes, so nothing sits on anything else, whatever you carry ----
+   Left strip (a quarter of the width): pause, full screen, chat; your mats (a row of their own under those when they'd
+   reach the scores: hud.js fitMats); the kill feed; the resting stick in the corner.
+   Middle, top: scores, clock, the first-match guide. Middle, bottom: health and weapons, chat lines just above them,
+   messages above those, each as wide as the gap between the left strip and the thumb buttons.
+   Right: the minimap (fps beside it, not under it, so it never meets the Build button) and the thumb buttons. Herbs,
+   elixirs and firebombs show their counts on Heal and Fire instead of a row of their own. */
+body.mats-low #hLeft,body.fs-ok.mats-low #hLeft{left:var(--lft);top:calc(var(--top) + 36px);height:22px;gap:10px}
+body.mats-low .cnt b{font-size:16px}
+body.mats-low:not(.touch) #guide{top:calc(var(--top) + 66px)}
+body.touch #feed{position:fixed;left:var(--lft);top:calc(var(--top) + 40px)}
+body.touch.mats-low #feed{top:calc(var(--top) + 64px)}
+body.touch #feed div{max-width:calc(25vw - var(--lft) - 4px)}
+body.touch #pack{display:none}
+body.touch #perf{position:absolute;right:calc(100% + 6px);top:0;margin:0}
+body.touch #chatLog{left:calc(62.5vw - 130px);transform:translateX(-50%);bottom:calc(var(--bot) + 56px);width:min(320px,calc(75vw - 260px));justify-items:center}
+body.touch.building #chatLog{bottom:calc(var(--bot) + 84px)}
+body.touch #toasts{left:calc(62.5vw - 152px);bottom:calc(var(--bot) + 122px)}
+body.touch #toasts div{max-width:min(420px,calc(75vw - 304px))}
+body.touch.building #toasts{left:calc(62.5vw - 103px);bottom:calc(var(--bot) + 126px)}   /* building: between the left strip and the grid */
+body.touch.building #toasts div{max-width:min(420px,calc(75vw - 214px))}
+#tHeal small,#tFire small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
+#tHeal small img,#tFire small img{width:9px;height:9px}
+#tHeal,#tFire{display:grid;place-content:center;gap:2px;line-height:1}
+#tHeal.off{opacity:.45}
+/* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,
+   the newest two; messages two lines at most */
+body.touch #armoryPick{left:calc(62.5vw - 126px);bottom:calc(var(--bot) + 54px);gap:3px}
+body.touch #armoryPick button{width:44px;padding:4px 1px 3px;font-size:9px}
+body.touch #armoryPick button img{width:20px;height:20px}
+body.touch:has(#armoryPick:not([hidden])) #chatLog{visibility:hidden}
+body.touch #chatLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.touch #chatLog p:nth-last-child(n+3){display:none}
+body.touch #toasts div{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+body.touch #toasts div:nth-last-child(n+3){display:none}
+/* laptops: messages wrap in the middle, above the armory's row and the use prompt, clear of the chat lines on the
+   left; while building, the chat lines move up over the build bar */
+body:not(.touch) #toasts{bottom:calc(var(--bot) + 172px)}
+body:not(.touch) #toasts div{white-space:normal;max-width:min(560px,calc(36vw / var(--z,1)));text-align:center}
+body:not(.touch) #chatLog{width:min(360px,calc(30vw / var(--z,1)))}   /* (the chat lines' column ends before the messages' begins; / --z: the HUD is zoomed on big screens, vw with it) */
+body.touch #hud{zoom:1!important;--z:1!important}   /* touch screens: the HUD at its own size, in line with the thumb buttons */
+body.building:not(.touch) #chatLog{bottom:calc(var(--bot) + 196px)}
+body.building:not(.touch) #toasts{bottom:calc(var(--bot) + 196px)}
+/* phones: the guide strip's label on a line of its own over the step (side by side, a long step ran over it) */
+body.touch #guide{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:8px;row-gap:1px;align-items:center}
+body.touch #guide small{grid-column:1/-1}
+@media (max-height:340px){body.touch #toasts div:nth-last-child(n+2){display:none}}   /* short phones: the newest message only */
+
 </style>
 </head>
 <body>
@@ -985,6 +1058,7 @@ body.building #hud{z-index:3}
   <div id="buildBar" hidden>
     <div id="buildPieces"></div>
     <div id="buildInfo"><span id="buildWhy"></span><button type="button" id="buildDone">Done</button></div>
+    <div id="buildTip"></div>
   </div>
   <div id="pieceMenu" hidden><b id="pmTitle"></b><span id="pmInfo"></span><div id="pmActs"></div></div>
   <div id="respawn" hidden>
@@ -1015,7 +1089,8 @@ body.building #hud{z-index:3}
   <button type="button" id="tHeal" class="tb">Heal</button>
   <button type="button" id="tFire" class="tb" hidden>Fire</button>
   <button type="button" id="tSpell" class="tb spell" hidden>Spell</button>
-  <button type="button" id="tBuild" class="tb">Build</button>
+  <button type="button" id="tBuild" class="tb"><span class="lbl-on">Build</span><span class="lbl-off">Done</span></button>
+  <button type="button" id="tNext" class="tb" aria-label="Next spot">Next</button>
   <button type="button" id="tShip" class="tb ship">Ship<small id="tShipCost">120</small></button>
 </div>
 
@@ -5716,6 +5791,7 @@ function drawWorld(V, m, cam, fx, o) {
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
   const me = o.me;
+  if (me && me.alive && o.targetId && !o.ghost) drawLock(ctx, m, o.targetId, alpha, t);
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -5723,6 +5799,22 @@ function drawWorld(V, m, cam, fx, o) {
   if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
   if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
   if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+}
+
+// The aim lock: red corners round the enemy your attack button goes for (they tighten in a little now and then, like the
+// gold ones on a locked building spot).
+function drawLock(ctx, m, id, alpha, t) {
+  const f = m.fighters.find(g => g.id === id);
+  if (!f || !f.alive) return;
+  const x = Math.round(lerp(f.px, f.x, alpha)), y = Math.round(lerp(f.py, f.y, alpha)), p = Math.round((Math.sin(t * 6) + 1) * 0.75);
+  const x0 = x - 10 - p, x1 = x + 9 + p, y0 = y - 25 - p, y1 = y + 3 + p, L = 4;
+  const corners = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]];
+  for (const [pass, col] of [[1, '#140d0b'], [0, '#ff5a45']])
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.min(cx, cx + sx * (L - 1)) - pass, cy - pass, L + 2 * pass, 1 + 2 * pass);
+      ctx.fillRect(cx - pass, Math.min(cy, cy + sy * (L - 1)) - pass, 1 + 2 * pass, L + 2 * pass);
+    }
 }
 
 // A soft red glow from the edges of the screen.
@@ -6233,7 +6325,8 @@ const { T } = __shared_map_js;
 //   door (3)   the gap the leak finder keeps for a door, else the wall of yours you're nearest and facing.
 //   4-8        a free spot near you with room round it (an armory or tower keeps a tile clear all round); an armory
 //              key at your armory upgrades it.
-// Returns { tx, ty } (top-left tile) or null when nothing sensible is in reach. The spot is only a suggestion:
+// autoSpot returns { tx, ty } (top-left tile) or null when nothing sensible is in reach; autoSpots returns the best few,
+// best first (a phone's Next button steps through them; 2x2 spots never overlap a better one). The spot is only a suggestion:
 // building there still goes through buildCheck/tryBuild like any build. Deterministic (no randomness, no clock), so
 // the server and bots can use it too.
 
@@ -6254,8 +6347,10 @@ function seals(m, team) {
   return C[team].jobs;
 }
 
-function autoSpot(m, f, kind, face) {
-  if (!f || !f.alive || !PIECES[kind]) return null;
+function autoSpot(m, f, kind, face) { return autoSpots(m, f, kind, face, 1)[0] || null; }
+
+function autoSpots(m, f, kind, face, want = 6) {
+  if (!f || !f.alive || !PIECES[kind]) return [];
   const TS = m.map.tile, reach = m.cfg.fighter.buildReach, s = sizeOf(kind);
   const fx = f.x / TS, fy = f.y / TS;
   const near = (tx, ty, sz = 1) => Math.hypot(tx + sz / 2 - fx, ty + sz / 2 - fy) * TS <= reach + (sz > 1 ? 10 : 0);
@@ -6264,11 +6359,24 @@ function autoSpot(m, f, kind, face) {
     const cx = tx + sz / 2, cy = ty + sz / 2, d = Math.hypot(cx - fx, cy - fy);
     return -d * 1.5 + (d > 0.3 ? Math.cos(angDiff(Math.atan2(cy - fy, cx - fx), face)) * 6 : 0);
   };
-  let best = null, bs = -Infinity;
+  // Every candidate keeps its best score (and when it first reached it, so ties go to the earlier one, as they always
+  // did); only the top ones are checked against the build rules, best first.
+  const cand = new Map();
+  let seq = 0;
   const consider = (tx, ty, score) => {
-    if (score <= bs || !near(tx, ty, s)) return;
-    if (!usable(buildCheck(m, f, kind, tx, ty))) return;
-    bs = score; best = { tx, ty };
+    if (!near(tx, ty, s)) return;
+    const k = ty * m.map.n + tx, c = cand.get(k);
+    if (!c) cand.set(k, { tx, ty, score, seq: seq++ }); else if (score > c.score) { c.score = score; c.seq = seq++; }
+  };
+  const ranked = () => {
+    const out = [];
+    for (const c of [...cand.values()].sort((a, b) => b.score - a.score || a.seq - b.seq)) {
+      if (s > 1 && out.some(o => Math.abs(o.tx - c.tx) < s && Math.abs(o.ty - c.ty) < s)) continue;   // a 2x2 spot that overlaps a better one
+      if (!usable(buildCheck(m, f, kind, c.tx, c.ty))) continue;
+      out.push({ tx: c.tx, ty: c.ty });
+      if (out.length >= want) break;
+    }
+    return out;
   };
   const mine = (x, y, test) => { const b = pieceAt(m, x, y); return !!(b && b.team === f.team && test(b.kind)); };
   const r = Math.ceil(reach / TS) + 1, x0 = Math.floor(fx) - r, y0 = Math.floor(fy) - r, x1 = Math.floor(fx) + r, y1 = Math.floor(fy) + r;
@@ -6293,7 +6401,7 @@ function autoSpot(m, f, kind, face) {
       }
       if (sc > -Infinity) consider(x, y, sc + lean(x, y) - (ring(x, y) <= 2 ? 40 : 0));   // never toward the Hearth's doorstep
     }
-    return best;
+    return ranked();
   }
   if (kind === 'door') {
     for (const j of seals(m, f.team)) if (j.kind === 'door') consider(j.tx, j.ty, 100 + lean(j.tx, j.ty));
@@ -6303,12 +6411,12 @@ function autoSpot(m, f, kind, face) {
       const run = (mine(x - 1, y, WALLISH) && mine(x + 1, y, WALLISH)) || (mine(x, y - 1, WALLISH) && mine(x, y + 1, WALLISH));
       consider(x, y, (run ? 40 : 10) + lean(x, y));
     }
-    return best;
+    return ranked();
   }
   // 2x2 buildings
   if (kind === 'armory') {                          // at your armory: upgrade it
     const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
-    if (a && near(a.tx, a.ty, 2)) { const c = buildCheck(m, f, 'armory', a.tx, a.ty); if (c.upgrade || c.piece === a) return usable(c) ? { tx: a.tx, ty: a.ty } : null; }
+    if (a && near(a.tx, a.ty, 2)) { const c = buildCheck(m, f, 'armory', a.tx, a.ty); if (c.upgrade || c.piece === a) return usable(c) ? [{ tx: a.tx, ty: a.ty }] : []; }
   }
   const roomy = kind === 'armory' || kind === 'tower';
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
@@ -6321,10 +6429,10 @@ function autoSpot(m, f, kind, face) {
     if (PIECES[kind].near) for (const [x, y] of footprint(kind, tx, ty)) for (const [dx, dy] of DIRS) { const t = m.map.tiles[(y + dy) * m.map.n + x + dx]; if (t === (PIECES[kind].near === 'tree' ? T.TREE : T.ROCK)) touch++; }
     consider(tx, ty, 50 + touch + lean(tx, ty, 2));
   }
-  return best;
+  return ranked();
 }
 
-return { autoSpot };
+return { autoSpot, autoSpots };
 })();
 
 // ---- client/input.js ----
@@ -6333,17 +6441,24 @@ const { WEAPONS, BUILD_MENU } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { angTo } = __shared_util_js;
-const { autoSpot } = __shared_autobuild_js;
+const { autoSpots } = __shared_autobuild_js;
+const { clamp } = __shared_util_js;
+const { T } = __shared_map_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
-// Phone (the main way to play): left thumb anywhere on the left side = move; push the stick all the way out to sprint.
-//   Right thumb on the big attack button: hold it still = attack whoever's nearest (auto-aim); drag it = aim yourself.
-//   Roll, Use, Heal, Swap, Fire, Ship and Build are buttons around it. In build mode the attack button places the piece
-//   shown in front of you; hold it and walk to lay a line of walls.
+// Phone (the main way to play): the stick appears wherever the left thumb lands on the left half (it rests bottom left
+//   so you know it's there); push it all the way out to sprint.
+//   Right thumb on the big attack button: a tap or a hold attacks the enemy with the red corners (the aim lock: the
+//   nearest in reach, kept until they're out of reach or someone's clearly closer; with nobody there, the tree, rock or
+//   enemy piece next to you); drag from where your thumb landed to aim by hand. Roll, Use, Heal, Swap, Fire, Ship and
+//   Build are buttons around it. In build mode the attack button is Place: it builds where the preview shows. The
+//   pieces sit in a grid above it, Next steps the preview through the best spots, and a tap on the ground aims it.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
+
+
 
 
 
@@ -6367,10 +6482,10 @@ const Input = {
   held: { atk: false, use: false },  // touch buttons and mouse buttons
   mouse: { x: 0, y: 0, t: -99 },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
-  aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
+  aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
-  aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
+  aimInfo: { manual: false, angle: 0, dragging: false, target: 0, lock: 0 },   // target: the enemy the red corners mark
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null, pin: null, spots: [] },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -6378,7 +6493,7 @@ const Input = {
 };
 function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null, pin: null, spots: [], lockKey: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -6415,12 +6530,16 @@ function bindInput(canvas, ui) {
   const buildTap = (x, y) => { I.build.tap = { x, y }; };
   canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && I.build.on) buildTap(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch'); }, true);
-  const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = 44;
+  // The stick: it rests at the bottom left (faint), and jumps to wherever the left thumb lands.
+  const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = STICK_R;
+  const rest = () => { base.classList.add('rest'); base.classList.remove('sprint', 'live'); base.style.transform = ''; knob.style.transform = ''; };
+  rest(); base.hidden = false;
   zone.addEventListener('pointerdown', e => {
     if (I.stick.id !== null) return;
     zone.setPointerCapture(e.pointerId);
     Object.assign(I.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, sx: e.clientX, sy: e.clientY, t0: performance.now(), moved: false });
-    base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; base.hidden = false; knob.style.transform = 'translate(0,0)';
+    base.classList.remove('rest'); base.classList.add('live');
+    base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; knob.style.transform = 'translate(0,0)';
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== I.stick.id) return;
@@ -6436,19 +6555,20 @@ function bindInput(canvas, ui) {
     if (!I.stick.moved && Math.hypot(e.clientX - I.stick.sx, e.clientY - I.stick.sy) > 12) { I.stick.moved = true; I.build.target = null; I.build.tap = null; }   // walking: the preview goes back in front of you
     const k = Math.min(1, R / Math.max(1, Math.hypot(dx, dy)));
     knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    base.classList.toggle('sprint', Math.hypot(I.stick.x, I.stick.y) > 1.02);
+    base.classList.toggle('sprint', Math.hypot(I.stick.x, I.stick.y) > SPRINT_AT);
   });
   const endStick = e => {
     if (e.pointerId !== I.stick.id) return;
     if (I.build.on && !I.stick.moved && performance.now() - I.stick.t0 < 300) buildTap(e.clientX, e.clientY);   // a tap, not a walk
-    I.stick.id = null; I.stick.x = I.stick.y = 0; base.hidden = true; base.classList.remove('sprint'); };
+    I.stick.id = null; I.stick.x = I.stick.y = 0; rest(); };
   zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
 
+  // The attack button. A drag is measured from where the thumb landed (not the button's middle, so a tap near its
+  // edge never aims that way), and only counts once it's a real drag: far enough, or held a moment.
   const atk = ui.atkBtn, aimKnob = ui.atkKnob, AR = 46;
   atk.addEventListener('pointerdown', e => {
     e.preventDefault(); atk.setPointerCapture(e.pointerId);
-    const r = atk.getBoundingClientRect();
-    Object.assign(I.aimStick, { id: e.pointerId, ox: r.left + r.width / 2, oy: r.top + r.height / 2, x: 0, y: 0, dragged: false });
+    Object.assign(I.aimStick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, t0: performance.now(), dragged: false, release: null });
     I.held.atk = true; I.press('atk'); I.build.lastTile = -1; atk.classList.add('on');
   });
   atk.addEventListener('pointermove', e => {
@@ -6456,18 +6576,23 @@ function bindInput(canvas, ui) {
     if (e.pointerId !== s.id || I.build.on) return;
     let dx = e.clientX - s.ox, dy = e.clientY - s.oy;
     const d = Math.hypot(dx, dy);
-    if (d > 16) s.dragged = true;
+    if (!s.dragged && (d > DRAG_FAR || (d > DRAG_NEAR && performance.now() - s.t0 > 140))) s.dragged = true;
     if (d > AR) { dx = (dx / d) * AR; dy = (dy / d) * AR; }
     s.x = dx; s.y = dy;
-    aimKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    if (s.dragged) aimKnob.style.transform = `translate(${dx}px, ${dy}px)`;
   });
-  const endAtk = e => { if (e.pointerId !== I.aimStick.id) return; I.aimStick.id = null; I.held.atk = false; aimKnob.style.transform = ''; atk.classList.remove('on'); };
+  const endAtk = e => {
+    const s = I.aimStick;
+    if (e.pointerId !== s.id) return;
+    s.release = s.dragged && Math.hypot(s.x, s.y) > 4 ? Math.atan2(s.y, s.x) : null;   // a drawn bow lets go the way you dragged
+    s.id = null; s.dragged = false; I.held.atk = false; aimKnob.style.transform = ''; atk.classList.remove('on'); };
   atk.addEventListener('pointerup', endAtk); atk.addEventListener('pointercancel', endAtk);
 
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
   tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); if (ui.spellBtn) tap(ui.spellBtn, () => I.press('cast')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  if (ui.nextBtn) tap(ui.nextBtn, nextSpot);
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
@@ -6479,19 +6604,75 @@ function setMode(m) {
   document.body.classList.toggle('touch', m === 'touch');
 }
 
-// The nearest enemy worth aiming at: in range, not hidden, preferring the one you're facing.
-function autoAim(m, me, facing) {
+const STICK_R = 46, SPRINT_AT = 1.02, DRAG_NEAR = 18, DRAG_FAR = 30;
+
+// The aim lock: the nearest enemy worth aiming at (in reach, on screen, not hidden), the one you face winning a close
+// call. Once locked, it stays on them while they're in reach (a little past it, so it doesn't flicker at the edge)
+// and only moves to someone clearly closer: you know who the red button goes for.
+function autoAim(m, me, facing, view, lockId = 0) {
   const W = WEAPONS[weaponOf(me).w], range = W.kind === 'bow' ? 270 : W.reach + 60;
-  let best = null, bs = Infinity;
+  let best = null, bs = Infinity, bd = 0, cur = null, cd = 0;
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
+    if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
     const d = Math.hypot(g.x - me.x, g.y - me.y);
+    if (g.id === lockId && d <= range * 1.15) { cur = g; cd = d; }
     if (d > range) continue;
     const da = Math.abs(((angTo(me.x, me.y, g.x, g.y) - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const s = d + da * 40;
-    if (s < bs) { bs = s; best = g; }
+    if (s < bs) { bs = s; best = g; bd = d; }
+  }
+  if (cur && (!best || best === cur || bd > cd * 0.6)) return cur;
+  return best;
+}
+
+// With no enemy to lock onto, a swing goes for what's next to you that it can hit: a tree, a rock, an enemy piece (the
+// one you face first). Fists and blades only. Gives the aim, or null.
+function hitAssist(m, me, facing) {
+  const W = WEAPONS[weaponOf(me).w];
+  if (W.kind === 'bow') return null;
+  // (as updateSwing in combat.js looks for them: from just above your feet, out to a little past the blade)
+  const TS = m.map.tile, n = m.map.n, reach = Math.min(W.reach, 22) + 1, r = Math.ceil(reach / TS) + 1, ox = me.x, oy = me.y - 4;
+  const cx = Math.floor(ox / TS), cy = Math.floor(oy / TS);
+  let best = null, bs = Infinity;
+  for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (x < 0 || y < 0 || x >= n || y >= n) continue;
+    const tile = m.map.tiles[y * n + x], b = pieceAt(m, x, y);
+    if (!(tile === T.TREE || tile === T.ROCK || (b && b.team !== me.team))) continue;
+    // the nearest point of the tile
+    const px = clamp(ox, x * TS, (x + 1) * TS), py = clamp(oy, y * TS, (y + 1) * TS), d = Math.hypot(px - ox, py - oy);
+    if (d > reach) continue;
+    const an = Math.atan2((y + 0.5) * TS - oy, (x + 0.5) * TS - ox), da = Math.abs(((an - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const s = d + da * 10;
+    if (s < bs) { bs = s; best = an; }
   }
   return best;
+}
+
+// How fast a fighter is going, from where they've been seen over the last moment (real time: online, positions come
+// 20 times a second, so a fighter's last step says little).
+const trail = new Map();
+function velocity(g) {
+  const now = performance.now() / 1000;
+  let h = trail.get(g.id);
+  if (!h || !h.length || now - h[h.length - 1].t > 0.5) trail.set(g.id, h = []);
+  if (!h.length || now - h[h.length - 1].t >= 0.03) { h.push({ x: g.x, y: g.y, t: now }); if (h.length > 10) h.shift(); }
+  let o = h[0];
+  for (const p of h) if (now - p.t >= 0.12) o = p;      // the newest sample at least 0.12 s old (else the oldest)
+  const dt = now - o.t;
+  return dt > 0.05 ? { vx: (g.x - o.x) / dt, vy: (g.y - o.y) / dt } : { vx: 0, vy: 0 };
+}
+// Where to aim at a target: with a bow, where they'll be when the arrow gets there (it flies faster the longer it's
+// drawn, as in fireArrow); with a blade, a touch ahead.
+function leadAim(me, t) {
+  const W = WEAPONS[weaponOf(me).w], v = velocity(t);
+  let lead = 0.05;
+  if (W.kind === 'bow') {
+    const B = WEAPONS.bow, frac = me.act && me.act.type === 'draw' ? clamp(me.act.t / B.drawTime, 0, 1) : 0, speed = B.minSpeed + (B.maxSpeed - B.minSpeed) * frac;
+    lead = Math.hypot(t.x - me.x, t.y - me.y) / speed;
+    lead = Math.min(0.9, Math.hypot(t.x + v.vx * lead - me.x, t.y + v.vy * lead - me.y) / speed);   // once more, from where they'll be
+  }
+  return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
 // Auto-lock building: on keys only (no mouse moving), or on a phone when you haven't tapped a spot, the preview locks
@@ -6501,8 +6682,27 @@ function buildLock(m, me) {
   const B = Input.build;
   if (!buildLocking()) return (B.lock = null);
   const key = m.time + B.piece + Math.round(Input.face * 8);
-  if (B.lockKey !== key) { B.lockKey = key; B.lock = autoSpot(m, me, B.piece, Input.face); }
+  if (B.lockKey !== key) {
+    B.lockKey = key;
+    const list = autoSpots(m, me, B.piece, Input.face, 6), pin = B.pin;
+    // a spot picked with Next stays picked while it's still one of the best few (built, or out of reach: back to the best)
+    const kept = pin && pin.piece === B.piece ? list.find(s => s.tx === pin.tx && s.ty === pin.ty) : null;
+    if (!kept) B.pin = null;
+    B.lock = kept || list[0] || null; B.spots = list;
+  }
   return B.lock;
+}
+// Next (phones): the preview steps to the next of the best spots, round and round. After a tap on the ground it goes
+// back to the best one.
+function nextSpot() {
+  const B = Input.build;
+  if (!B.on) return;
+  B.sel = null;
+  if (B.target) { B.target = null; B.tap = null; B.pin = null; B.lockKey = null; return; }
+  const list = B.spots || [];
+  if (list.length < 2) { if (Input.onNoSpot && !list.length) Input.onNoSpot(B.piece); return; }
+  const i = B.lock ? list.findIndex(s => s.tx === B.lock.tx && s.ty === B.lock.ty) : -1, n = list[(i + 1) % list.length];
+  B.pin = { tx: n.tx, ty: n.ty, piece: B.piece }; B.lockKey = null;
 }
 // The tile build mode points at: under the mouse, the spot you tapped, the auto-locked spot, or just in front of you.
 // The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
@@ -6526,7 +6726,7 @@ function sample(m, me, toWorld) {
   if (I.stick.id !== null) {
     const d = Math.hypot(I.stick.x, I.stick.y);
     if (d > 0.18) { const s = Math.min(1, (d - 0.12) / 0.7); mx = (I.stick.x / d) * s; my = (I.stick.y / d) * s; }
-    if (d > 1.02) sprint = true;                         // pushed all the way out: sprint
+    if (d > SPRINT_AT) sprint = true;                    // pushed all the way out: sprint
   }
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
@@ -6606,26 +6806,35 @@ function sample(m, me, toWorld) {
   } else b.atk = I.held.atk || k('atk') || !!latch.atk;
   I.latch = {};
 
-  const info = I.aimInfo;
+  const info = I.aimInfo, S = I.aimStick;
   info.manual = false; info.dragging = false; info.target = 0;
   if (I.mode === 'mouse' && I.mouse.t > 0) {
     const w = toWorld(I.mouse.x, I.mouse.y);
-    b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true;
-  } else if (I.mode === 'touch' && I.aimStick.id !== null && I.aimStick.dragged) {
-    b.aim = Math.atan2(I.aimStick.y, I.aimStick.x); info.manual = true; info.dragging = true;
+    b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true; info.lock = 0;
+  } else if (I.mode === 'touch' && S.id !== null && S.dragged) {
+    b.aim = Math.atan2(S.y, S.x); info.manual = true; info.dragging = true; info.lock = 0;
+  } else if (I.mode === 'touch' && S.release !== null) {
+    b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
-    const t = autoAim(m, me, ml > 0.1 ? I.face : me.aim);
-    if (t && !I.build.on && (b.atk || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) {
-      const lead = WEAPONS[weaponOf(me).w].kind === 'bow' ? Math.hypot(t.x - me.x, t.y - me.y) / 330 : 0.05;
-      b.aim = Math.atan2(t.y + (t.y - t.py) * 60 * lead - me.y, t.x + (t.x - t.px) * 60 * lead - me.x); info.target = t.id;
-    } else b.aim = ml > 0.1 ? I.face : me.aim;
+    const a0 = toWorld(0, 0), a1 = toWorld(innerWidth, innerHeight), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
+    const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
+    info.lock = t ? t.id : 0;
+    const attacking = b.atk || I.held.atk;
+    if (t && (attacking || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) b.aim = leadAim(me, t);
+    else {
+      b.aim = ml > 0.1 ? I.face : me.aim;
+      const h = !t && attacking && ml <= 0.1 && !I.build.on ? hitAssist(m, me, b.aim) : null;   // standing still: the tree, rock or wall beside you
+      if (h !== null) b.aim = h;
+    }
+    info.target = t ? t.id : 0;
   }
+  S.release = null;
   info.angle = b.aim;
   return b;
 }
 
 
-return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, buildTile, sample, BUILD_MENU };
+return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
 })();
 
 // ---- client/hud.js ----
@@ -6651,10 +6860,11 @@ const $ = id => document.getElementById(id);
 // monitor (1.2 at 1280x720, 1.28 at 1366x768, at most 1.6), so its text reads the same at arm's length.
 function sizeHud() {
   const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(1.6, innerHeight / 600, innerWidth / 1066));
-  for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) el.style.zoom = z; }
+  for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   return z;
 }
-const hudZoom = () => parseFloat($('hud').style.zoom) || 1;
+// (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
+const hudZoom = () => parseFloat(getComputedStyle($('hud')).zoom) || 1;
 const cache = {};
 const set = (id, prop, v) => { const k = id + prop; if (cache[k] !== v) { cache[k] = v; const el = $(id); if (prop === 'text') el.textContent = v; else if (prop === 'html') el.innerHTML = v; else if (prop === 'hidden') el.hidden = v; else el.style[prop] = v; } };
 const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cache[k] = on; $(id).classList.toggle(c, on); } };
@@ -6673,6 +6883,7 @@ function pieceImg(kind, team, w, h, strict) {
   return `<img src="${url}" width="${pw * k}" height="${ph * k}" alt="">`;
 }
 // What a piece costs, a resource icon per part; red where you don't have enough.
+const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 function pieceURL(kind, team) {
   const key = kind + team;
@@ -6703,9 +6914,23 @@ function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];   // (two sizes of picture: the page shows the big one with a mouse, the small one on a phone)
-    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><span class="txt"><b>${esc(P.name)}</b><em>${costHTML(P.cost, me)}</em></span></button>`;
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
+}
+
+// Your mats sit beside the pause buttons when they fit, and drop to a row under them when they'd reach the scores
+// (a narrow screen, a big pile of coins). Checked a few times a second: a forced layout, but a small one.
+let matsT = 0;
+function fitMats() {
+  const now = performance.now();
+  if (now - matsT < 250) return;
+  matsT = now;
+  const B = document.body, had = B.classList.contains('mats-low');
+  if (had) B.classList.remove('mats-low');
+  const a = $('hLeft').getBoundingClientRect(), b = $('score').getBoundingClientRect();
+  const low = a.right > b.left - 10 || a.width > b.left;
+  B.classList.toggle('mats-low', low);
 }
 
 function updateHud(m, me, o) {
@@ -6721,6 +6946,7 @@ function updateHud(m, me, o) {
   set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
   cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
+  fitMats();
 
   // health, armor, stamina
   const hp = Math.max(0, me.hp), ar = me.armor;
@@ -6737,7 +6963,8 @@ function updateHud(m, me, o) {
     if (cache[id + 'w'] !== key) {
       cache[id + 'w'] = key;
       el.querySelector('img').src = iconURL(w ? w.w : 'fists');
-      el.querySelector('span').textContent = w ? weaponName(w) : 'Fists';
+      el.querySelector('span').textContent = w ? WEAPONS[w.w].name : 'Fists';   // (just the weapon: its colour says how rare; the full name fits nowhere small)
+      el.title = w ? weaponName(w) : 'Fists';
       el.className = 'slot' + (w ? ' r' + w.r : ' empty');
       cache[id + '.on'] = undefined;
     }
@@ -6748,6 +6975,13 @@ function updateHud(m, me, o) {
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
   set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
+  // phones: what you carry shows on its button (no row of items there)
+  if (o.touch) {
+    const hh = me.items.herb, he = me.items.elixir;
+    set('tHeal', 'html', `Heal<small>${hh ? `<img src="${iconURL('herb')}" alt="">${hh}` : ''}${he ? `<img src="${iconURL('elixir')}" alt="">${he}` : ''}</small>`);
+    cls('tHeal', 'off', !hh && !he);
+    set('tFire', 'html', `Fire<small>${me.items.fire}</small>`);
+  }
   // the spell scroll you carry (one at a time): R, or the Spell button
   const S = me.spell && SPELLS[me.spell];
   set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + me.spell)}" alt=""><span><kbd>R</kbd> ${S.short}</span>` : '');
@@ -6760,16 +6994,17 @@ function updateHud(m, me, o) {
   // the build bar
   set('buildBar', 'hidden', !o.building || !me.alive);
   if (o.building) {
+    const costs = {};
     for (const el of $('buildPieces').children) {
       const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
-      const cost = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
+      const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
       const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
       const lacks = Object.entries(cost).map(([r, n]) => (me[r] || 0) < n ? 1 : 0).join('');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
         el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : costHTML(cost, me);
-        if (k === 'armory') el.querySelector('b').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
+        if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
@@ -6778,6 +7013,15 @@ function updateHud(m, me, o) {
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
+    // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
+    if (o.touch) {
+      const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
+      const bad = g && !g.ok && g.kind !== 'select';
+      const tip = !g ? '' : g.kind === 'select' ? 'Yours: Place to upgrade or remove'
+        : bad ? g.why : g.line ? `Place builds ${g.count}` : g.locked ? 'Place builds here · Next moves it' : 'Place builds here · tap to move it';
+      const cost = costs[o.piece] ? costHTML(costs[o.piece], me) : '';
+      set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
+    }
   }
   set('tAtkLabel', 'text', o.building ? 'Place' : '');
   const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
@@ -7348,10 +7592,10 @@ function showRecords() {
 
 function howtoHTML(touch) {
   const rows = touch ? [
-    ['Move', 'Left thumb, anywhere on the left side. Push all the way out to sprint'],
-    ['Attack', 'Hold the red button to attack the nearest enemy; drag it to aim. A bow draws while held and shoots when you let go'],
+    ['Move', 'Left thumb, anywhere on the left half: the stick appears under it. Push past its ring to sprint'],
+    ['Attack', 'Tap or hold the red button: it goes for the enemy with red corners (the nearest in reach), or the tree or rock beside you. Drag from where your thumb lands to aim by hand. A bow draws while held, leads a runner, and shoots when you let go'],
     ['Roll', 'Roll button. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', 'Build, then pick a piece. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Tap the ground to aim by hand. Tap one of your pieces to upgrade or remove it'],
+    ['Build', 'Build, then pick a piece from the grid above Place. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Next moves the preview to another good spot; a tap on the ground puts it there. Tap one of your pieces to upgrade or remove it. Done to stop'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
     ['Spell scroll', 'Its button (it shows when you carry one). One use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
@@ -9211,7 +9455,7 @@ function boot() {
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), nextBtn: $('tNext'),
   });
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
@@ -9366,6 +9610,7 @@ function boot() {
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
+  G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   window.ARENA = G; G.input = Input;   // for tests and tinkering in the browser console
 }
 boot();
