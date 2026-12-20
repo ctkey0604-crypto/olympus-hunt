@@ -667,7 +667,7 @@ function boot() {
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), nextBtn: $('tNext'),
   });
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
@@ -822,6 +822,7 @@ function boot() {
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
+  G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   window.ARENA = G; G.input = Input;   // for tests and tinkering in the browser console
 }
 boot();

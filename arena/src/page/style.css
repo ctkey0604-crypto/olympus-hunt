@@ -129,14 +129,6 @@ body.touch .bp .pic img.sm{display:block}
 .bp.on b{color:var(--bone)}
 .bp.full{opacity:.45}
 .bp:hover:not(.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)}
-body.touch #buildBar{bottom:calc(var(--bot) + 40px);left:calc(50% - 72px);gap:3px}   /* above your health, clear of Roll */
-body.touch #buildPieces{gap:3px}
-body.touch .bp{width:56px;padding:3px 1px 3px;gap:1px}
-body.touch .bp .pic{height:30px}
-body.touch .bp b{font-size:9px;letter-spacing:-.02em}
-body.touch .bp em{font-size:10px;gap:0 3px;flex-wrap:nowrap}
-body.touch .bp em i img{width:10px;height:10px}
-body.touch #buildInfo{font-size:11px;padding:2px 3px 2px 8px}
 #buildInfo{display:flex;gap:8px;align-items:center;background:#000c;padding:3px 4px 3px 10px;border-radius:2px;font-size:12px}
 #buildWhy{color:var(--bone-dim)}
 #buildWhy.bad{color:#ffb38a}
@@ -160,10 +152,14 @@ body.building #prompt{display:none}
 
 /* ---------------- touch controls ---------------- */
 #touch{position:fixed;inset:0;pointer-events:none}
-#moveZone{position:absolute;left:0;top:18%;bottom:0;width:46%;pointer-events:auto;touch-action:none}
-#stickBase{position:fixed;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;background:#ffffff12;box-shadow:inset 0 0 0 3px #ffffff30;pointer-events:none}
-#stickBase.sprint{box-shadow:inset 0 0 0 3px #ebc152aa}
-#stickKnob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:#f0e4cc55;box-shadow:inset 0 0 0 3px #f0e4cc88}
+/* The stick: the whole left half below the top bar takes the left thumb, and the stick appears where it lands. At rest
+   it waits, faint, at the bottom left. Its ring is the edge: push the knob out past it to sprint (the ring turns gold). */
+#moveZone{position:absolute;left:0;top:max(15%,52px);bottom:0;width:50%;pointer-events:auto;touch-action:none}
+#stickBase{position:fixed;left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,#0000 0 30%,#0000002a 31% 100%);box-shadow:inset 0 0 0 3px #f0e4cc8c,0 0 0 1px #0007;pointer-events:none;transition:opacity .15s}
+#stickBase.rest{left:calc(var(--lft) + 2px);top:auto;bottom:calc(var(--bot) + 2px);scale:.8;transform-origin:0 100%;opacity:.45}
+#stickBase.sprint{box-shadow:inset 0 0 0 3px #ebc152,0 0 0 1px #0007,0 0 14px #ebc15288}
+#stickKnob{position:absolute;left:34px;top:34px;width:52px;height:52px;border-radius:50%;background:#f0e4cc80;box-shadow:inset 0 0 0 3px #f0e4ccd0,0 2px 4px #0008}
+#stickBase.sprint #stickKnob{background:#ebc152b0}
 #touch button{position:absolute;pointer-events:auto;touch-action:none;border:0;border-radius:50%;background:#130d0b99;box-shadow:inset 0 0 0 3px #f0e4cc44;color:var(--bone);text-shadow:0 1px 0 #000}
 #touch button.on{background:#cf6a2fcc}
 #tAtk{right:max(28px,calc(env(safe-area-inset-right) + 14px));bottom:max(30px,calc(env(safe-area-inset-bottom) + 22px));width:104px;height:104px}
@@ -175,14 +171,18 @@ body.building #tAtkKnob{background:#9bbb5588}
 .tb{width:56px;height:56px;font-size:13px}
 #tRoll{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px))}
 #tSwap{right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:48px;height:48px;font-size:12px}
-#tUse{right:max(58px,calc(env(safe-area-inset-right) + 44px));bottom:max(144px,calc(env(safe-area-inset-bottom) + 136px));width:64px;height:64px;background:#5b9bd5aa!important;font-size:14px}
+#tUse{right:calc(var(--gr) + 60px);bottom:calc(var(--gb) - 2px);width:60px;height:60px;background:#5b9bd5aa!important;font-size:14px}   /* (in the row above Place: Build, Use, Ship) */
 #tHeal{right:max(200px,calc(env(safe-area-inset-right) + 186px));bottom:max(70px,calc(env(safe-area-inset-bottom) + 62px));width:48px;height:48px;font-size:12px}
 #tFire{right:max(196px,calc(env(safe-area-inset-right) + 182px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:12px;box-shadow:inset 0 0 0 3px #ff7a2b99!important}
-#tBuild{right:max(10px,calc(env(safe-area-inset-right))) ;bottom:max(150px,calc(env(safe-area-inset-bottom) + 142px));width:50px;height:50px;font-size:12px}
-#tShip{right:max(128px,calc(env(safe-area-inset-right) + 114px));bottom:max(150px,calc(env(safe-area-inset-bottom) + 142px));width:48px;height:48px;font-size:11px;display:grid;place-content:center;line-height:1.1}
+#tBuild{right:var(--gr);bottom:var(--gb);width:52px;height:52px;font-size:12px}
+#tBuild .lbl-off,body.building #tBuild .lbl-on{display:none}
+body.building #tBuild .lbl-off{display:inline}
+#tShip{right:calc(var(--gr) + 128px);bottom:var(--gb);width:46px;height:46px;font-size:11px;display:grid;place-content:center;line-height:1.1}
 #tShip small{color:var(--gold);font-size:11px}
 #tShip.off{opacity:.4}
-body.building #tBuild{background:#9bbb55cc}
+body.building #tBuild{width:var(--cell);height:var(--cell);border-radius:3px;background:#5d7a2fe6;box-shadow:0 0 0 1px #000,inset 0 0 0 2px #9bbb55;font-size:13px}
+#tNext{display:none;right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:52px;height:52px;font-size:12px;box-shadow:inset 0 0 0 3px #ebc152aa!important}
+body.building #tNext{display:block}
 body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
@@ -296,7 +296,8 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #pmActs button.rm small{color:#ff9a84}
 #pmActs button.no{opacity:.5}
 #pmActs button.no small{color:#ff8a6c}
-#tUp{right:max(58px,calc(env(safe-area-inset-right) + 44px));bottom:max(214px,calc(env(safe-area-inset-bottom) + 206px));width:64px;height:40px;background:#ebc152aa!important;font-size:13px}
+#tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:13px}   /* at your armory it takes Ship's place */
+#touch:has(#tUp:not([hidden])) #tShip{display:none}
 @keyframes buildHint{0%,100%{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}50%{box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa}}
 #itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
 #pieceMenu.below{transform:translate(-50%,0)}
@@ -597,20 +598,6 @@ details.about b{color:var(--bone);font-weight:600}
 .squad:empty{display:none}
 body.building #toasts{bottom:calc(var(--bot) + 190px)}   /* above the build bar */
 body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}
-/* phones, building: one slim row of picture buttons; only the piece in hand shows its name and cost. The hint line is
-   gone (why a spot won't take a piece shows on the preview itself); Done sits at the end of the row. */
-body.touch #buildBar{display:flex;align-items:stretch;gap:4px;bottom:calc(var(--bot) + 40px)}
-body.touch #buildPieces{flex-wrap:nowrap;gap:3px}
-body.touch .bp{width:36px;padding:3px 2px;display:grid;place-items:center}
-body.touch .bp .pic{height:28px}
-body.touch .bp b,body.touch .bp em{display:none}
-body.touch .bp.on{width:auto;display:flex;align-items:center;gap:5px;padding:3px 7px 3px 3px}
-body.touch .bp.on b{display:block;font-size:10px;color:var(--bone)}
-body.touch .bp.on em{display:flex;font-size:10px}
-body.touch .bp.on .txt{display:grid;gap:1px;justify-items:start}
-body.touch #buildWhy{display:none}
-body.touch #buildInfo{padding:0;background:none}
-body.touch #buildDone{padding:0 10px;font-size:11px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);background:#0d0907e6}
 /* Play with friends: the room code, the join box, who's in */
 .joinrow{display:flex;gap:6px;margin:8px 0}
 .joinrow input{width:110px;text-transform:uppercase;letter-spacing:.2em;font:inherit;font-size:16px;padding:6px 8px;background:#0d0907;color:var(--bone);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px}
@@ -838,11 +825,13 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 .lobby-panel.closing{animation:toRight .16s ease-in forwards;pointer-events:none}
 .lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
 /* a match: the scores drop in, your bars rise, the corners slide in */
-#hud:not([hidden]) #score{animation:fromTop .45s .15s cubic-bezier(.2,.8,.3,1) both}
-#hud:not([hidden]) #hBottom{animation:fromBottom .45s .2s cubic-bezier(.2,.8,.3,1) both}
-#hud:not([hidden]) #hLeft{animation:fromLeft .45s .25s cubic-bezier(.2,.8,.3,1) both}
-#hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) both}
-#touch:not([hidden]){animation:fromBottom .45s .2s ease-out both}
+/* (backwards, not both: once in place they leave nothing behind. A finished slide that stays "on" makes its box the
+   frame for anything fixed inside it: that's how the phone's kill feed ended up over the minimap.) */
+#hud:not([hidden]) #score{animation:fromTop .45s .15s cubic-bezier(.2,.8,.3,1) backwards}
+#hud:not([hidden]) #hBottom{animation:fromBottom .45s .2s cubic-bezier(.2,.8,.3,1) backwards}
+#hud:not([hidden]) #hLeft{animation:fromLeft .45s .25s cubic-bezier(.2,.8,.3,1) backwards}
+#hud:not([hidden]) #hRight{animation:fromRight .45s .25s cubic-bezier(.2,.8,.3,1) backwards}
+#touch:not([hidden]){animation:fromBottom .45s .2s ease-out backwards}
 /* pause */
 #pause:not([hidden]){animation:fadeIn .16s ease-out}
 #pause:not([hidden]) .card{animation:popIn .2s ease-out}
@@ -915,3 +904,87 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 /* Building on a phone: the build bar sits over the left thumb's move area, which caught taps meant for pieces on the
    left of the bar (pick Door, still build a wall). While building, the HUD (and so the bar) lies above the touch layer. */
 body.building #hud{z-index:3}
+
+/* Phones, building: the pieces in a 3x3 grid above Place, where the right thumb reaches them and clear of the stick and
+   of the ground you build on. The Build button (Done while building) is its bottom-right cell; the pieces you use most
+   sit nearest the thumb: wall and stone beside Done, then door, armory, mill, then quarry, tower, outpost. Each shows
+   its picture, a short name and its cost (red: you're short). One line over your health says what Place will do. The
+   minimap steps aside while you build (the grid takes its corner). */
+body.touch{--cell:clamp(44px,calc((100vh - 172px) / 3),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
+body:not(.touch){--gr:max(10px,env(safe-area-inset-right));--gb:150px}
+body.touch #buildBar{left:auto;right:var(--gr);bottom:var(--gb);transform:none;display:block;width:auto;max-width:none;pointer-events:none}   /* (its empty corner is Done, underneath) */
+body.touch .bp{pointer-events:auto}
+body.touch #buildPieces{display:grid;grid-template-columns:repeat(3,var(--cell));grid-template-rows:repeat(3,var(--cell));gap:var(--gap)}
+body.touch .bp{width:var(--cell);height:var(--cell);padding:3px 1px 2px;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;gap:1px;align-content:stretch}
+body.touch .bp .pic{height:auto;min-height:0;overflow:hidden}
+body.touch .bp .pic img.sm{max-height:calc(var(--cell) - 26px);width:auto}
+body.touch .bp .txt{gap:0}
+body.touch .bp b,body.touch #buildInfo{display:none}
+.bp .nm{display:none}
+body.touch .bp .nm{display:block;font-size:10px;line-height:1;color:var(--bone-dim);white-space:nowrap}
+body.touch .bp.on .nm{color:var(--bone)}
+body.touch .bp em{font-size:9px;line-height:1;gap:0 3px;flex-wrap:nowrap}
+body.touch .bp em i img{width:8px;height:8px}
+body.touch .bp.short .nm{color:#ff8a6c}
+body.touch .bp[data-k=quarry]{grid-area:1/1}body.touch .bp[data-k=tower]{grid-area:1/2}body.touch .bp[data-k=outpost]{grid-area:1/3}
+body.touch .bp[data-k=door]{grid-area:2/1}body.touch .bp[data-k=armory]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}
+body.touch .bp[data-k=wall]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}
+#buildTip{display:none}
+body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
+body.touch #buildTip b{font-weight:500;color:var(--bone)}
+body.touch #buildTip em{display:flex;gap:4px;font-style:normal}
+body.touch #buildTip em i{display:inline-flex;align-items:center;gap:2px;font-style:normal}
+body.touch #buildTip em i img{width:10px;height:10px}
+body.touch #buildTip em i.no{color:#ff5f4a}
+body.touch #buildTip span{color:var(--bone-dim);overflow:hidden;text-overflow:ellipsis}
+body.touch #buildTip span.bad{color:#ffb38a}
+body.touch.building #mini,body.touch.building #perf{visibility:hidden}
+body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:center;font-size:12px;line-height:1.25}   /* a long message (a building's blurb) wraps instead of running off both edges */
+
+/* ---- Phones: where everything goes, so nothing sits on anything else, whatever you carry ----
+   Left strip (a quarter of the width): pause, full screen, chat; your mats (a row of their own under those when they'd
+   reach the scores: hud.js fitMats); the kill feed; the resting stick in the corner.
+   Middle, top: scores, clock, the first-match guide. Middle, bottom: health and weapons, chat lines just above them,
+   messages above those, each as wide as the gap between the left strip and the thumb buttons.
+   Right: the minimap (fps beside it, not under it, so it never meets the Build button) and the thumb buttons. Herbs,
+   elixirs and firebombs show their counts on Heal and Fire instead of a row of their own. */
+body.mats-low #hLeft,body.fs-ok.mats-low #hLeft{left:var(--lft);top:calc(var(--top) + 36px);height:22px;gap:10px}
+body.mats-low .cnt b{font-size:16px}
+body.mats-low:not(.touch) #guide{top:calc(var(--top) + 66px)}
+body.touch #feed{position:fixed;left:var(--lft);top:calc(var(--top) + 40px)}
+body.touch.mats-low #feed{top:calc(var(--top) + 64px)}
+body.touch #feed div{max-width:calc(25vw - var(--lft) - 4px)}
+body.touch #pack{display:none}
+body.touch #perf{position:absolute;right:calc(100% + 6px);top:0;margin:0}
+body.touch #chatLog{left:calc(62.5vw - 130px);transform:translateX(-50%);bottom:calc(var(--bot) + 56px);width:min(320px,calc(75vw - 260px));justify-items:center}
+body.touch.building #chatLog{bottom:calc(var(--bot) + 84px)}
+body.touch #toasts{left:calc(62.5vw - 152px);bottom:calc(var(--bot) + 122px)}
+body.touch #toasts div{max-width:min(420px,calc(75vw - 304px))}
+body.touch.building #toasts{left:calc(62.5vw - 103px);bottom:calc(var(--bot) + 126px)}   /* building: between the left strip and the grid */
+body.touch.building #toasts div{max-width:min(420px,calc(75vw - 214px))}
+#tHeal small,#tFire small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
+#tHeal small img,#tFire small img{width:9px;height:9px}
+#tHeal,#tFire{display:grid;place-content:center;gap:2px;line-height:1}
+#tHeal.off{opacity:.45}
+/* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,
+   the newest two; messages two lines at most */
+body.touch #armoryPick{left:calc(62.5vw - 126px);bottom:calc(var(--bot) + 54px);gap:3px}
+body.touch #armoryPick button{width:44px;padding:4px 1px 3px;font-size:9px}
+body.touch #armoryPick button img{width:20px;height:20px}
+body.touch:has(#armoryPick:not([hidden])) #chatLog{visibility:hidden}
+body.touch #chatLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.touch #chatLog p:nth-last-child(n+3){display:none}
+body.touch #toasts div{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+body.touch #toasts div:nth-last-child(n+3){display:none}
+/* laptops: messages wrap in the middle, above the armory's row and the use prompt, clear of the chat lines on the
+   left; while building, the chat lines move up over the build bar */
+body:not(.touch) #toasts{bottom:calc(var(--bot) + 172px)}
+body:not(.touch) #toasts div{white-space:normal;max-width:min(560px,calc(36vw / var(--z,1)));text-align:center}
+body:not(.touch) #chatLog{width:min(360px,calc(30vw / var(--z,1)))}   /* (the chat lines' column ends before the messages' begins; / --z: the HUD is zoomed on big screens, vw with it) */
+body.touch #hud{zoom:1!important;--z:1!important}   /* touch screens: the HUD at its own size, in line with the thumb buttons */
+body.building:not(.touch) #chatLog{bottom:calc(var(--bot) + 196px)}
+body.building:not(.touch) #toasts{bottom:calc(var(--bot) + 196px)}
+/* phones: the guide strip's label on a line of its own over the step (side by side, a long step ran over it) */
+body.touch #guide{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:8px;row-gap:1px;align-items:center}
+body.touch #guide small{grid-column:1/-1}
+@media (max-height:340px){body.touch #toasts div:nth-last-child(n+2){display:none}}   /* short phones: the newest message only */

@@ -481,6 +481,7 @@ export function drawWorld(V, m, cam, fx, o) {
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
   const me = o.me;
+  if (me && me.alive && o.targetId && !o.ghost) drawLock(ctx, m, o.targetId, alpha, t);
   if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
 
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -488,6 +489,22 @@ export function drawWorld(V, m, cam, fx, o) {
   if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
   if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
   if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+}
+
+// The aim lock: red corners round the enemy your attack button goes for (they tighten in a little now and then, like the
+// gold ones on a locked building spot).
+function drawLock(ctx, m, id, alpha, t) {
+  const f = m.fighters.find(g => g.id === id);
+  if (!f || !f.alive) return;
+  const x = Math.round(lerp(f.px, f.x, alpha)), y = Math.round(lerp(f.py, f.y, alpha)), p = Math.round((Math.sin(t * 6) + 1) * 0.75);
+  const x0 = x - 10 - p, x1 = x + 9 + p, y0 = y - 25 - p, y1 = y + 3 + p, L = 4;
+  const corners = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]];
+  for (const [pass, col] of [[1, '#140d0b'], [0, '#ff5a45']])
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.min(cx, cx + sx * (L - 1)) - pass, cy - pass, L + 2 * pass, 1 + 2 * pass);
+      ctx.fillRect(cx - pass, Math.min(cy, cy + sy * (L - 1)) - pass, 1 + 2 * pass, L + 2 * pass);
+    }
 }
 
 // A soft red glow from the edges of the screen.

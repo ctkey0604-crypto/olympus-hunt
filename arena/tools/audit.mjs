@@ -48,7 +48,7 @@ for (const [name, opts] of Object.entries(SIZES)) {
   if (!touch) await page.mouse.move(opts.viewport.width / 2 + 60, opts.viewport.height / 2);
   await sleep(300);
   await shot('05-build');
-  if (touch) await tap('#buildDone'); else await page.keyboard.press('KeyB');
+  if (touch) await tap('#tBuild'); else await page.keyboard.press('KeyB');   // (on a phone, Done is the Build button's cell of the grid)
   await sleep(300);
   // let a bot play for you, sped up, to see a fight
   await page.evaluate(() => { const G = window.ARENA; G.me.ctrl = 'bot'; G.speed = 4; G.me.hp = G.me.maxHp = 9999; });

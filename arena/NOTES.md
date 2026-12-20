@@ -1,9 +1,55 @@
 # Hearthenfell · notes
 
-Updated 17 Dec 2026 (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
+Updated 20 Dec 2026, evening (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
-## Handoff (20 Dec 2026): start here
+## Handoff (20 Dec 2026, evening): start here
+
+**Done, not live yet** (on the work branch; to go live: build, `npx wrangler deploy`, the live checks below):
+the mobile controls rework, and a HUD that never overlaps. Connor should try it on his phone.
+- **Moving:** the stick rests faint in the bottom-left corner and jumps to wherever the left thumb lands on the left
+  half. A clear ring; past the ring it sprints (gold); a small dead zone (`STICK_R`, `SPRINT_AT` in input.js).
+- **Aiming:** the red button goes for the enemy marked with red corners (`drawLock` in render.js): the aim lock, the
+  nearest in reach and on screen, kept until they leave reach or someone's clearly closer (`autoAim`). With nobody
+  near, a tap swings at the tree, rock or enemy piece beside you (`hitAssist`, measured as combat.js swings). A drag
+  is measured from where the thumb landed (it was from the button's middle, so a tap near its edge aimed that way)
+  and only counts past 30 px, or 18 px held a moment. A drawn bow lets go the way you dragged (it used to fire at the
+  lock). Bows lead a runner using the arrow's real speed for the draw, and a speed measured over real time (`leadAim`,
+  `velocity`; online positions come 20 a second, so the old one-step guess was 3x off).
+- **Building:** the pieces sit in a 3x3 grid above Place, by the right thumb (wall and stone beside Done, which is the
+  Build button's own cell); each shows a picture, a short name and its cost. Next steps the preview through the best
+  few spots (`autoSpots` in shared/autobuild.js: `autoSpot` is its first, the same pick as before in all 73,344 cases
+  compared); Place builds exactly where the preview shows (checked for every piece); a tap on the ground still aims it.
+  One line over your health says what Place will do. The minimap steps aside while building.
+- **HUD, every screen:** nothing overlaps with a full pack (two weapons, herbs, elixir, firebombs, a spell, 99999
+  coins, 300 wood and stone) at a chest, at your armory, with the kill feed, messages, chat and the guide all showing,
+  or building. Phones: mats drop to a row under the pause buttons when they'd reach the scores (`fitMats` in hud.js);
+  herb, elixir and firebomb counts are on Heal and Fire; Open/Take, Ship and Build share the row above Place (Upgrade
+  takes Ship's place at your armory); the armory's weapons sit above your health; the kill feed is back at the left
+  (a finished slide-in animation had pinned it over the minimap: HUD slide-ins now use `backwards`); fps beside the
+  minimap; chat lines and messages each have their column. Slots name the weapon, its colour the rarity. Laptops:
+  messages wrap in the middle, chat lines in their own column (sized by the HUD zoom, `--z`). Touch screens keep the
+  HUD at zoom 1 so it lines up with the thumb buttons (tablets were off).
+- **New checks:** `node test/touch_check.mjs` (real touches on a Pixel 7 and an iPhone 13: stick, tap at the button's
+  edge, lock, drag, bow drag and lead, tree assist, every piece, Next, ground tap, Done) and `node test/hud_check.mjs`
+  (9 screens x 5 situations, every HUD box against every other; round buttons as circles). Layouts aim at phones 658
+  px wide and up (the 2016 iPhone SE, 568 wide, is below that).
+- **Privacy page is out of date:** `public/privacy.html` (15 Dec) still says nothing is sent and online play isn't
+  here; online play sends the account name, friends and chat. Must be rewritten before the Play Store (Data safety).
+
+**Play Store plan** (Connor asked 20 Dec; nothing started):
+1. Google Play developer account ($25 once; ID check). Personal accounts made after 13 Nov 2023 must run a closed
+   test with at least 12 testers opted in for 14 days in a row before going public: line up 15+ testers early.
+2. Android app with Capacitor around `public/` (bundled, not pointing at the live site): landscape lock, Back button
+   pauses, screen kept awake in a match, splash, icons (made already), version from package.json. New apps must
+   target Android 16 (API 36).
+3. Sign-in inside the app: the game signs in through Olympus Hunt's `/api/me` with the browser's saved InspiraPixel
+   login, which an app doesn't share. Needs a sign-in flow (decision for Connor) before online play works in the app.
+4. Rewrite the privacy page (above), then the store listing: 512 px icon, 1024x500 feature graphic, phone and tablet
+   screenshots, description, content rating questionnaire, Data safety form (account name, friends, chat), ads: none.
+5. Signed app bundle (.aab, Play App Signing), internal test, closed test (14 days), then production.
+
+## Handoff (20 Dec 2026, afternoon)
 
 **Live** (Worker version 2426968d, live checks passed): everything below, plus three fixes since:
 - Phones: every build bar piece can be picked (the left thumb's move area lay over the left of the bar, so Stone
@@ -16,7 +62,7 @@ and the project layout. This file is how to work on it and where things stand.
   (`groundShadow` in art.js, drawn in `drawWorld`), falling down and right, shaped like what casts them.
 
 **Next, agreed with Connor (20 Dec: "mobile play is ass"; worst: moving and aiming, and building):** a mobile controls
-rework, in a fresh session:
+rework, in a fresh session (done the same evening: see above):
 1. Moving: a floating joystick that appears wherever the left thumb lands (not a fixed zone), with a dead zone and a
    clear ring; sprint by pushing to the edge as now.
 2. Aiming: the red button locks onto the nearest enemy in reach by default (show who's targeted); a drag aims by hand;
@@ -82,7 +128,7 @@ opens Your progress, made by Inspirapixel) and Customize finished (sections, pic
 Settings: effect and music volume steps, screen shake, chat, fps/ping, tutorial; lobby backdrop smooth and at 60 fps;
 phone UI sweep (no text collisions).
 
-**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/chest_check.mjs`, `node test/spell_check.mjs`,
+**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/touch_check.mjs`, `node test/hud_check.mjs`, `node test/chest_check.mjs`, `node test/spell_check.mjs`,
 `node test/adapt_check.mjs`, `node test/chat_check.mjs`, `node test/follow_check.mjs`, `node test/net_check.mjs`; with
 `npx wrangler dev` running: `online_check`, `mm_check`, and with `npx wrangler dev --var OH_API:stub`: `friends_check`.
 
@@ -450,8 +496,9 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 - Laptop: WASD move, Shift sprint, Space/right click roll, mouse aim and click to attack, E use, Q swap, H heal,
   G firebombs, T shipment, B build (1-4 pick a piece; click, or drag for a straight line; right click or B to stop),
   Esc pause.
-- Phone: left thumb moves (push to the edge to sprint), the red button attacks (hold = auto-aim, drag = aim), Roll,
-  Use, Heal, Swap, Fire, Ship and Build round it. In build mode the red button becomes Place.
+- Phone: the stick appears where the left thumb lands (push past its ring to sprint); the red button attacks the
+  enemy with red corners (drag from where the thumb lands to aim by hand); Roll, Use, Heal, Swap, Fire, Ship and Build
+  round it. In build mode the red button becomes Place, the pieces sit in a grid above it, Next moves the preview.
 
 ## Changing it
 

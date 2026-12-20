@@ -14,10 +14,11 @@ const $ = id => document.getElementById(id);
 // monitor (1.2 at 1280x720, 1.28 at 1366x768, at most 1.6), so its text reads the same at arm's length.
 export function sizeHud() {
   const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(1.6, innerHeight / 600, innerWidth / 1066));
-  for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) el.style.zoom = z; }
+  for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   return z;
 }
-const hudZoom = () => parseFloat($('hud').style.zoom) || 1;
+// (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
+const hudZoom = () => parseFloat(getComputedStyle($('hud')).zoom) || 1;
 const cache = {};
 const set = (id, prop, v) => { const k = id + prop; if (cache[k] !== v) { cache[k] = v; const el = $(id); if (prop === 'text') el.textContent = v; else if (prop === 'html') el.innerHTML = v; else if (prop === 'hidden') el.hidden = v; else el.style[prop] = v; } };
 const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cache[k] = on; $(id).classList.toggle(c, on); } };
@@ -36,6 +37,7 @@ function pieceImg(kind, team, w, h, strict) {
   return `<img src="${url}" width="${pw * k}" height="${ph * k}" alt="">`;
 }
 // What a piece costs, a resource icon per part; red where you don't have enough.
+const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 export function pieceURL(kind, team) {
   const key = kind + team;
@@ -66,9 +68,23 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];   // (two sizes of picture: the page shows the big one with a mouse, the small one on a phone)
-    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><span class="txt"><b>${esc(P.name)}</b><em>${costHTML(P.cost, me)}</em></span></button>`;
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
+}
+
+// Your mats sit beside the pause buttons when they fit, and drop to a row under them when they'd reach the scores
+// (a narrow screen, a big pile of coins). Checked a few times a second: a forced layout, but a small one.
+let matsT = 0;
+function fitMats() {
+  const now = performance.now();
+  if (now - matsT < 250) return;
+  matsT = now;
+  const B = document.body, had = B.classList.contains('mats-low');
+  if (had) B.classList.remove('mats-low');
+  const a = $('hLeft').getBoundingClientRect(), b = $('score').getBoundingClientRect();
+  const low = a.right > b.left - 10 || a.width > b.left;
+  B.classList.toggle('mats-low', low);
 }
 
 export function updateHud(m, me, o) {
@@ -84,6 +100,7 @@ export function updateHud(m, me, o) {
   set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
   cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
+  fitMats();
 
   // health, armor, stamina
   const hp = Math.max(0, me.hp), ar = me.armor;
@@ -100,7 +117,8 @@ export function updateHud(m, me, o) {
     if (cache[id + 'w'] !== key) {
       cache[id + 'w'] = key;
       el.querySelector('img').src = iconURL(w ? w.w : 'fists');
-      el.querySelector('span').textContent = w ? weaponName(w) : 'Fists';
+      el.querySelector('span').textContent = w ? WEAPONS[w.w].name : 'Fists';   // (just the weapon: its colour says how rare; the full name fits nowhere small)
+      el.title = w ? weaponName(w) : 'Fists';
       el.className = 'slot' + (w ? ' r' + w.r : ' empty');
       cache[id + '.on'] = undefined;
     }
@@ -111,6 +129,13 @@ export function updateHud(m, me, o) {
   cls('itHerb', 'zero', !me.items.herb); cls('itElixir', 'zero', !me.items.elixir);
   set('itFire', 'html', `<img class="ic" src="${iconURL('fire')}" alt="Firebomb"><b>${me.items.fire}</b><kbd>G</kbd>`);
   set('itFire', 'hidden', !me.items.fire); set('tFire', 'hidden', !me.items.fire || !me.alive);
+  // phones: what you carry shows on its button (no row of items there)
+  if (o.touch) {
+    const hh = me.items.herb, he = me.items.elixir;
+    set('tHeal', 'html', `Heal<small>${hh ? `<img src="${iconURL('herb')}" alt="">${hh}` : ''}${he ? `<img src="${iconURL('elixir')}" alt="">${he}` : ''}</small>`);
+    cls('tHeal', 'off', !hh && !he);
+    set('tFire', 'html', `Fire<small>${me.items.fire}</small>`);
+  }
   // the spell scroll you carry (one at a time): R, or the Spell button
   const S = me.spell && SPELLS[me.spell];
   set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + me.spell)}" alt=""><span><kbd>R</kbd> ${S.short}</span>` : '');
@@ -123,16 +148,17 @@ export function updateHud(m, me, o) {
   // the build bar
   set('buildBar', 'hidden', !o.building || !me.alive);
   if (o.building) {
+    const costs = {};
     for (const el of $('buildPieces').children) {
       const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
-      const cost = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
+      const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
       const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
       const lacks = Object.entries(cost).map(([r, n]) => (me[r] || 0) < n ? 1 : 0).join('');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
         el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : costHTML(cost, me);
-        if (k === 'armory') el.querySelector('b').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
+        if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
@@ -141,6 +167,15 @@ export function updateHud(m, me, o) {
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
+    // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
+    if (o.touch) {
+      const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
+      const bad = g && !g.ok && g.kind !== 'select';
+      const tip = !g ? '' : g.kind === 'select' ? 'Yours: Place to upgrade or remove'
+        : bad ? g.why : g.line ? `Place builds ${g.count}` : g.locked ? 'Place builds here · Next moves it' : 'Place builds here · tap to move it';
+      const cost = costs[o.piece] ? costHTML(costs[o.piece], me) : '';
+      set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
+    }
   }
   set('tAtkLabel', 'text', o.building ? 'Place' : '');
   const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build

@@ -1,10 +1,13 @@
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
-// Phone (the main way to play): left thumb anywhere on the left side = move; push the stick all the way out to sprint.
-//   Right thumb on the big attack button: hold it still = attack whoever's nearest (auto-aim); drag it = aim yourself.
-//   Roll, Use, Heal, Swap, Fire, Ship and Build are buttons around it. In build mode the attack button places the piece
-//   shown in front of you; hold it and walk to lay a line of walls.
+// Phone (the main way to play): the stick appears wherever the left thumb lands on the left half (it rests bottom left
+//   so you know it's there); push it all the way out to sprint.
+//   Right thumb on the big attack button: a tap or a hold attacks the enemy with the red corners (the aim lock: the
+//   nearest in reach, kept until they're out of reach or someone's clearly closer; with nobody there, the tree, rock or
+//   enemy piece next to you); drag from where your thumb landed to aim by hand. Roll, Use, Heal, Swap, Fire, Ship and
+//   Build are buttons around it. In build mode the attack button is Place: it builds where the preview shows. The
+//   pieces sit in a grid above it, Next steps the preview through the best spots, and a tap on the ground aims it.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
@@ -13,7 +16,9 @@ import { WEAPONS, BUILD_MENU } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
-import { autoSpot } from '../shared/autobuild.js';
+import { autoSpots } from '../shared/autobuild.js';
+import { clamp } from '../shared/util.js';
+import { T } from '../shared/map.js';
 
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
@@ -31,10 +36,10 @@ export const Input = {
   held: { atk: false, use: false },  // touch buttons and mouse buttons
   mouse: { x: 0, y: 0, t: -99 },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
-  aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, dragged: false },
+  aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
-  aimInfo: { manual: false, angle: 0, dragging: false, target: 0 },
-  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
+  aimInfo: { manual: false, angle: 0, dragging: false, target: 0, lock: 0 },   // target: the enemy the red corners mark
+  build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null, pin: null, spots: [] },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
@@ -42,7 +47,7 @@ export const Input = {
 };
 export function setBuild(on, piece) {
   Input.build.on = on; if (piece) Input.build.piece = piece;
-  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null });
+  Object.assign(Input.build, { lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null, pin: null, spots: [], lockKey: null });
   document.body.classList.toggle('building', on);
   if (Input.onBuild) Input.onBuild(on);
 }
@@ -79,12 +84,16 @@ export function bindInput(canvas, ui) {
   const buildTap = (x, y) => { I.build.tap = { x, y }; };
   canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && I.build.on) buildTap(e.clientX, e.clientY); });
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch'); }, true);
-  const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = 44;
+  // The stick: it rests at the bottom left (faint), and jumps to wherever the left thumb lands.
+  const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = STICK_R;
+  const rest = () => { base.classList.add('rest'); base.classList.remove('sprint', 'live'); base.style.transform = ''; knob.style.transform = ''; };
+  rest(); base.hidden = false;
   zone.addEventListener('pointerdown', e => {
     if (I.stick.id !== null) return;
     zone.setPointerCapture(e.pointerId);
     Object.assign(I.stick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, sx: e.clientX, sy: e.clientY, t0: performance.now(), moved: false });
-    base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; base.hidden = false; knob.style.transform = 'translate(0,0)';
+    base.classList.remove('rest'); base.classList.add('live');
+    base.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; knob.style.transform = 'translate(0,0)';
   });
   zone.addEventListener('pointermove', e => {
     if (e.pointerId !== I.stick.id) return;
@@ -100,19 +109,20 @@ export function bindInput(canvas, ui) {
     if (!I.stick.moved && Math.hypot(e.clientX - I.stick.sx, e.clientY - I.stick.sy) > 12) { I.stick.moved = true; I.build.target = null; I.build.tap = null; }   // walking: the preview goes back in front of you
     const k = Math.min(1, R / Math.max(1, Math.hypot(dx, dy)));
     knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-    base.classList.toggle('sprint', Math.hypot(I.stick.x, I.stick.y) > 1.02);
+    base.classList.toggle('sprint', Math.hypot(I.stick.x, I.stick.y) > SPRINT_AT);
   });
   const endStick = e => {
     if (e.pointerId !== I.stick.id) return;
     if (I.build.on && !I.stick.moved && performance.now() - I.stick.t0 < 300) buildTap(e.clientX, e.clientY);   // a tap, not a walk
-    I.stick.id = null; I.stick.x = I.stick.y = 0; base.hidden = true; base.classList.remove('sprint'); };
+    I.stick.id = null; I.stick.x = I.stick.y = 0; rest(); };
   zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
 
+  // The attack button. A drag is measured from where the thumb landed (not the button's middle, so a tap near its
+  // edge never aims that way), and only counts once it's a real drag: far enough, or held a moment.
   const atk = ui.atkBtn, aimKnob = ui.atkKnob, AR = 46;
   atk.addEventListener('pointerdown', e => {
     e.preventDefault(); atk.setPointerCapture(e.pointerId);
-    const r = atk.getBoundingClientRect();
-    Object.assign(I.aimStick, { id: e.pointerId, ox: r.left + r.width / 2, oy: r.top + r.height / 2, x: 0, y: 0, dragged: false });
+    Object.assign(I.aimStick, { id: e.pointerId, ox: e.clientX, oy: e.clientY, x: 0, y: 0, t0: performance.now(), dragged: false, release: null });
     I.held.atk = true; I.press('atk'); I.build.lastTile = -1; atk.classList.add('on');
   });
   atk.addEventListener('pointermove', e => {
@@ -120,18 +130,23 @@ export function bindInput(canvas, ui) {
     if (e.pointerId !== s.id || I.build.on) return;
     let dx = e.clientX - s.ox, dy = e.clientY - s.oy;
     const d = Math.hypot(dx, dy);
-    if (d > 16) s.dragged = true;
+    if (!s.dragged && (d > DRAG_FAR || (d > DRAG_NEAR && performance.now() - s.t0 > 140))) s.dragged = true;
     if (d > AR) { dx = (dx / d) * AR; dy = (dy / d) * AR; }
     s.x = dx; s.y = dy;
-    aimKnob.style.transform = `translate(${dx}px, ${dy}px)`;
+    if (s.dragged) aimKnob.style.transform = `translate(${dx}px, ${dy}px)`;
   });
-  const endAtk = e => { if (e.pointerId !== I.aimStick.id) return; I.aimStick.id = null; I.held.atk = false; aimKnob.style.transform = ''; atk.classList.remove('on'); };
+  const endAtk = e => {
+    const s = I.aimStick;
+    if (e.pointerId !== s.id) return;
+    s.release = s.dragged && Math.hypot(s.x, s.y) > 4 ? Math.atan2(s.y, s.x) : null;   // a drawn bow lets go the way you dragged
+    s.id = null; s.dragged = false; I.held.atk = false; aimKnob.style.transform = ''; atk.classList.remove('on'); };
   atk.addEventListener('pointerup', endAtk); atk.addEventListener('pointercancel', endAtk);
 
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
   tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); if (ui.spellBtn) tap(ui.spellBtn, () => I.press('cast')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  if (ui.nextBtn) tap(ui.nextBtn, nextSpot);
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
@@ -143,19 +158,75 @@ function setMode(m) {
   document.body.classList.toggle('touch', m === 'touch');
 }
 
-// The nearest enemy worth aiming at: in range, not hidden, preferring the one you're facing.
-export function autoAim(m, me, facing) {
+const STICK_R = 46, SPRINT_AT = 1.02, DRAG_NEAR = 18, DRAG_FAR = 30;
+
+// The aim lock: the nearest enemy worth aiming at (in reach, on screen, not hidden), the one you face winning a close
+// call. Once locked, it stays on them while they're in reach (a little past it, so it doesn't flicker at the edge)
+// and only moves to someone clearly closer: you know who the red button goes for.
+export function autoAim(m, me, facing, view, lockId = 0) {
   const W = WEAPONS[weaponOf(me).w], range = W.kind === 'bow' ? 270 : W.reach + 60;
-  let best = null, bs = Infinity;
+  let best = null, bs = Infinity, bd = 0, cur = null, cd = 0;
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
+    if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
     const d = Math.hypot(g.x - me.x, g.y - me.y);
+    if (g.id === lockId && d <= range * 1.15) { cur = g; cd = d; }
     if (d > range) continue;
     const da = Math.abs(((angTo(me.x, me.y, g.x, g.y) - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const s = d + da * 40;
-    if (s < bs) { bs = s; best = g; }
+    if (s < bs) { bs = s; best = g; bd = d; }
+  }
+  if (cur && (!best || best === cur || bd > cd * 0.6)) return cur;
+  return best;
+}
+
+// With no enemy to lock onto, a swing goes for what's next to you that it can hit: a tree, a rock, an enemy piece (the
+// one you face first). Fists and blades only. Gives the aim, or null.
+function hitAssist(m, me, facing) {
+  const W = WEAPONS[weaponOf(me).w];
+  if (W.kind === 'bow') return null;
+  // (as updateSwing in combat.js looks for them: from just above your feet, out to a little past the blade)
+  const TS = m.map.tile, n = m.map.n, reach = Math.min(W.reach, 22) + 1, r = Math.ceil(reach / TS) + 1, ox = me.x, oy = me.y - 4;
+  const cx = Math.floor(ox / TS), cy = Math.floor(oy / TS);
+  let best = null, bs = Infinity;
+  for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
+    if (x < 0 || y < 0 || x >= n || y >= n) continue;
+    const tile = m.map.tiles[y * n + x], b = pieceAt(m, x, y);
+    if (!(tile === T.TREE || tile === T.ROCK || (b && b.team !== me.team))) continue;
+    // the nearest point of the tile
+    const px = clamp(ox, x * TS, (x + 1) * TS), py = clamp(oy, y * TS, (y + 1) * TS), d = Math.hypot(px - ox, py - oy);
+    if (d > reach) continue;
+    const an = Math.atan2((y + 0.5) * TS - oy, (x + 0.5) * TS - ox), da = Math.abs(((an - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    const s = d + da * 10;
+    if (s < bs) { bs = s; best = an; }
   }
   return best;
+}
+
+// How fast a fighter is going, from where they've been seen over the last moment (real time: online, positions come
+// 20 times a second, so a fighter's last step says little).
+const trail = new Map();
+function velocity(g) {
+  const now = performance.now() / 1000;
+  let h = trail.get(g.id);
+  if (!h || !h.length || now - h[h.length - 1].t > 0.5) trail.set(g.id, h = []);
+  if (!h.length || now - h[h.length - 1].t >= 0.03) { h.push({ x: g.x, y: g.y, t: now }); if (h.length > 10) h.shift(); }
+  let o = h[0];
+  for (const p of h) if (now - p.t >= 0.12) o = p;      // the newest sample at least 0.12 s old (else the oldest)
+  const dt = now - o.t;
+  return dt > 0.05 ? { vx: (g.x - o.x) / dt, vy: (g.y - o.y) / dt } : { vx: 0, vy: 0 };
+}
+// Where to aim at a target: with a bow, where they'll be when the arrow gets there (it flies faster the longer it's
+// drawn, as in fireArrow); with a blade, a touch ahead.
+function leadAim(me, t) {
+  const W = WEAPONS[weaponOf(me).w], v = velocity(t);
+  let lead = 0.05;
+  if (W.kind === 'bow') {
+    const B = WEAPONS.bow, frac = me.act && me.act.type === 'draw' ? clamp(me.act.t / B.drawTime, 0, 1) : 0, speed = B.minSpeed + (B.maxSpeed - B.minSpeed) * frac;
+    lead = Math.hypot(t.x - me.x, t.y - me.y) / speed;
+    lead = Math.min(0.9, Math.hypot(t.x + v.vx * lead - me.x, t.y + v.vy * lead - me.y) / speed);   // once more, from where they'll be
+  }
+  return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
 // Auto-lock building: on keys only (no mouse moving), or on a phone when you haven't tapped a spot, the preview locks
@@ -165,8 +236,27 @@ export function buildLock(m, me) {
   const B = Input.build;
   if (!buildLocking()) return (B.lock = null);
   const key = m.time + B.piece + Math.round(Input.face * 8);
-  if (B.lockKey !== key) { B.lockKey = key; B.lock = autoSpot(m, me, B.piece, Input.face); }
+  if (B.lockKey !== key) {
+    B.lockKey = key;
+    const list = autoSpots(m, me, B.piece, Input.face, 6), pin = B.pin;
+    // a spot picked with Next stays picked while it's still one of the best few (built, or out of reach: back to the best)
+    const kept = pin && pin.piece === B.piece ? list.find(s => s.tx === pin.tx && s.ty === pin.ty) : null;
+    if (!kept) B.pin = null;
+    B.lock = kept || list[0] || null; B.spots = list;
+  }
   return B.lock;
+}
+// Next (phones): the preview steps to the next of the best spots, round and round. After a tap on the ground it goes
+// back to the best one.
+export function nextSpot() {
+  const B = Input.build;
+  if (!B.on) return;
+  B.sel = null;
+  if (B.target) { B.target = null; B.tap = null; B.pin = null; B.lockKey = null; return; }
+  const list = B.spots || [];
+  if (list.length < 2) { if (Input.onNoSpot && !list.length) Input.onNoSpot(B.piece); return; }
+  const i = B.lock ? list.findIndex(s => s.tx === B.lock.tx && s.ty === B.lock.ty) : -1, n = list[(i + 1) % list.length];
+  B.pin = { tx: n.tx, ty: n.ty, piece: B.piece }; B.lockKey = null;
 }
 // The tile build mode points at: under the mouse, the spot you tapped, the auto-locked spot, or just in front of you.
 // The tile under the pointer (or just ahead of you on touch). A 2x2 building is centred on it: this gives its top-left.
@@ -190,7 +280,7 @@ export function sample(m, me, toWorld) {
   if (I.stick.id !== null) {
     const d = Math.hypot(I.stick.x, I.stick.y);
     if (d > 0.18) { const s = Math.min(1, (d - 0.12) / 0.7); mx = (I.stick.x / d) * s; my = (I.stick.y / d) * s; }
-    if (d > 1.02) sprint = true;                         // pushed all the way out: sprint
+    if (d > SPRINT_AT) sprint = true;                    // pushed all the way out: sprint
   }
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
@@ -270,20 +360,29 @@ export function sample(m, me, toWorld) {
   } else b.atk = I.held.atk || k('atk') || !!latch.atk;
   I.latch = {};
 
-  const info = I.aimInfo;
+  const info = I.aimInfo, S = I.aimStick;
   info.manual = false; info.dragging = false; info.target = 0;
   if (I.mode === 'mouse' && I.mouse.t > 0) {
     const w = toWorld(I.mouse.x, I.mouse.y);
-    b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true;
-  } else if (I.mode === 'touch' && I.aimStick.id !== null && I.aimStick.dragged) {
-    b.aim = Math.atan2(I.aimStick.y, I.aimStick.x); info.manual = true; info.dragging = true;
+    b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true; info.lock = 0;
+  } else if (I.mode === 'touch' && S.id !== null && S.dragged) {
+    b.aim = Math.atan2(S.y, S.x); info.manual = true; info.dragging = true; info.lock = 0;
+  } else if (I.mode === 'touch' && S.release !== null) {
+    b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
-    const t = autoAim(m, me, ml > 0.1 ? I.face : me.aim);
-    if (t && !I.build.on && (b.atk || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) {
-      const lead = WEAPONS[weaponOf(me).w].kind === 'bow' ? Math.hypot(t.x - me.x, t.y - me.y) / 330 : 0.05;
-      b.aim = Math.atan2(t.y + (t.y - t.py) * 60 * lead - me.y, t.x + (t.x - t.px) * 60 * lead - me.x); info.target = t.id;
-    } else b.aim = ml > 0.1 ? I.face : me.aim;
+    const a0 = toWorld(0, 0), a1 = toWorld(innerWidth, innerHeight), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
+    const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
+    info.lock = t ? t.id : 0;
+    const attacking = b.atk || I.held.atk;
+    if (t && (attacking || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) b.aim = leadAim(me, t);
+    else {
+      b.aim = ml > 0.1 ? I.face : me.aim;
+      const h = !t && attacking && ml <= 0.1 && !I.build.on ? hitAssist(m, me, b.aim) : null;   // standing still: the tree, rock or wall beside you
+      if (h !== null) b.aim = h;
+    }
+    info.target = t ? t.id : 0;
   }
+  S.release = null;
   info.angle = b.aim;
   return b;
 }

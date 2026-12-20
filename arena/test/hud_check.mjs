@@ -1,0 +1,162 @@
+// Nothing on the match screen sits on anything else, with a full pack. On phones held sideways (Pixel 7, iPhone 13, a
+// Galaxy S9+ (the narrowest, 658 wide), an iPhone SE (3rd gen) and a short Galaxy Z Flip), a touch tablet, and on a
+// laptop, a Chromebook and a big monitor, the fighter
+// gets everything (two named weapons, herbs, an elixir, firebombs, a spell scroll, armor, coins for a shipment) and
+// the screen is measured in each situation:
+//   items     just playing, everything in the pack (and a pile of coins: 5 digits; wood and stone at their cap)
+//   chest     standing at a chest (the Open button or prompt)
+//   armory    at your armory (Take and Upgrade, the row of its weapons)
+//   busy      kill feed, messages and chat lines all showing, the first-match guide too
+//   build     build mode
+// Every visible HUD box is checked against every other: any two that overlap are a problem (listed with where).
+// Screenshots go to test/shots/hud-*.png.
+//
+//   node build.mjs && node test/hud_check.mjs [device name part]
+
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const PAGE = pathToFileURL(join(HERE, '..', 'public', 'index.html')).href;
+const SHOTS = join(HERE, 'shots');
+mkdirSync(SHOTS, { recursive: true });
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const only = process.argv[2];
+
+const DEVICES = [
+  ['pixel7', { ...devices['Pixel 7 landscape'] }],
+  ['iphone13', { ...devices['iPhone 13 landscape'] }],
+  ['galaxyS9', { ...devices['Galaxy S9+ landscape'] }],
+  ['iphoneSE3', { ...devices['iPhone SE (3rd gen) landscape'] }],   // (the 2016 SE, 568 wide, is below what we lay out for)
+  ['flip', { ...devices['Galaxy Z Flip 7 landscape'] }],
+  ['tablet', { ...devices['Galaxy Tab S9 landscape'] }],
+  ['laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }],
+  ['chromebook', { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 }],
+  ['monitor', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }],   // (the HUD at its biggest zoom)
+];
+
+// The boxes that must stay apart. (Parents and their own children are never compared.)
+const PARTS = [
+  '#score .tm', '#clockBox', '#hLeft .cnt', '#pauseBtn', '#fsBtn', '#chatBtn', '#mini', '#perf', '#feed > div', '#guide',
+  '#toasts > div', '#bars', '#slots .slot', '#pack .item', '#armoryPick', '#prompt', '#buildBar .bp', '#buildInfo', '#buildTip',
+  '#touch button', '#stickBase', '#chatLog', '#pieceMenu',
+];
+
+// Measures every visible part, and returns the pairs that overlap (by more than a pixel each way).
+function measure(parts) {
+  const out = [];
+  for (const sel of parts) for (const el of document.querySelectorAll(sel)) {
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 2 || r.height < 2) continue;
+    if (sel === '#chatLog' && !el.textContent.trim()) continue;
+    const round = parseFloat(getComputedStyle(el).borderTopLeftRadius) >= Math.min(r.width, r.height) / 2 - 1;   // a round button: measured as a circle
+    out.push({ el, round, name: sel.replace(/ .*/, '') + (el.id && !sel.startsWith('#' + el.id) ? '#' + el.id : el.dataset.k ? '[' + el.dataset.k + ']' : sel.includes(' ') ? ' ' + sel.split(' ').pop() + (el.textContent.trim() ? '"' + el.textContent.trim().slice(0, 14) + '"' : '') : ''), r });
+  }
+  const bad = [], offscreen = [];
+  for (const a of out) if (a.r.left < -1 || a.r.top < -1 || a.r.right > innerWidth + 1 || a.r.bottom > innerHeight + 1) offscreen.push(`${a.name} [${[a.r.left, a.r.top, a.r.right, a.r.bottom].map(Math.round)}]`);
+  for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) {
+    const a = out[i], b = out[j];
+    if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    const w = Math.min(a.r.right, b.r.right) - Math.max(a.r.left, b.r.left), h = Math.min(a.r.bottom, b.r.bottom) - Math.max(a.r.top, b.r.top);
+    if (w > 1 && h > 1 && (a.round || b.round)) {
+      // circle against circle, or against a box: the nearest point of the one to the other's centre
+      const c = a.round ? a.r : b.r, o = a.round ? b : a, cx = c.left + c.width / 2, cy = c.top + c.height / 2, rad = c.width / 2;
+      if (o.round) { if (Math.hypot(o.r.left + o.r.width / 2 - cx, o.r.top + o.r.height / 2 - cy) >= rad + o.r.width / 2 - 1) continue; }
+      else { const nx = Math.max(o.r.left, Math.min(cx, o.r.right)), ny = Math.max(o.r.top, Math.min(cy, o.r.bottom)); if (Math.hypot(nx - cx, ny - cy) >= rad - 1) continue; }
+    }
+    if (w > 1 && h > 1) bad.push(`${a.name} × ${b.name} (${Math.round(w)}x${Math.round(h)} at ${Math.round(Math.max(a.r.left, b.r.left))},${Math.round(Math.max(a.r.top, b.r.top))})`);
+  }
+  return { bad, offscreen, n: out.length };
+}
+
+let problems = 0;
+for (const [tag, opts] of DEVICES) {
+  if (only && !tag.toLowerCase().includes(only.toLowerCase())) continue;
+  const touch = !!opts.hasTouch;
+  const browser = await chromium.launch();
+  const ctx = await browser.newContext(opts);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  const ev = (fn, arg) => page.evaluate(fn, arg);
+  await page.goto(PAGE);
+  await sleep(1200);
+  for (let i = 0; i < 2 && (await page.isVisible('#startScreen')); i++) { if (touch) await page.tap('#startScreen'); else await page.click('#startScreen'); await sleep(900); }
+  if (touch) await page.tap('#playBtn'); else await page.click('#playBtn');
+  await sleep(1200);
+  if (touch) await page.touchscreen.tap(Math.round(opts.viewport.width * 0.25), Math.round(opts.viewport.height * 0.6));
+  await sleep(5800);                                                     // (the count; the start banner goes by)
+  const W = opts.viewport.width, H = opts.viewport.height;
+  // Everything in the pack, nobody else moving, nothing can hurt you.
+  await ev(() => {
+    const G = window.ARENA, f = G.me;
+    for (const g of G.m.fighters) if (g !== f) g.ctrl = 'off';
+    f.hp = f.maxHp = 99999;
+    f.weapons = [{ w: 'sword', r: 3 }, { w: 'bow', r: 2 }]; f.slot = 0;
+    f.items = { herb: 3, elixir: 2, fire: 2 }; f.spell = 'fireball'; f.armor = 60;
+    f.coins = 99999; f.wood = 300; f.stone = 300;
+  });
+  await sleep(4000);                                                      // (past the start banner)
+  const check = async state => {
+    await sleep(350);
+    const r = await ev(measure, PARTS);
+    await page.screenshot({ path: join(SHOTS, `hud-${tag}-${state}.png`) });
+    if (r.bad.length || r.offscreen.length) {
+      problems += r.bad.length + r.offscreen.length;
+      console.log(`  ✗ ${tag} ${state}: ${r.bad.length} overlap(s)${r.offscreen.length ? ', off screen: ' + r.offscreen.join(', ') : ''}`);
+      for (const b of r.bad) console.log('      ' + b);
+    } else console.log(`  ✓ ${tag} ${state}: ${r.n} parts, none overlap`);
+  };
+  console.log(`${tag} (${W}x${H}${touch ? ', touch' : ''})`);
+  await check('items');
+
+  // at a chest
+  await ev(() => {
+    const G = window.ARENA, m = G.m, f = G.me;
+    let best = null, bd = 1e9;
+    for (const c of m.chests) { const d = Math.hypot(c.x - f.x, c.y - f.y); if (!c.opened && d < bd) { bd = d; best = c; } }
+    f.x = f.px = best.x - 14; f.y = f.py = best.y + 6;
+  });
+  await check('chest');
+
+  // at your armory: built with the real controls (Build, the armory, Place; or B, 4, 4), then you stand by it
+  await ev(() => { const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team]; f.x = f.px = fo.x + 40; f.y = f.py = fo.y + 30; f.stone = 999; f.coins = 999; f.wood = 999; });
+  await sleep(200);
+  const tapBox = async sel => { const b = await page.locator(sel).boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await sleep(250); };
+  if (touch) { await tapBox('#tBuild'); await tapBox('#buildPieces .bp[data-k=armory]'); await tapBox('#tAtk'); await tapBox('#tBuild'); }
+  else { for (const k of ['KeyB', 'Digit4', 'Digit4', 'KeyB']) { await page.keyboard.press(k); await sleep(250); } }
+  await ev(() => {
+    const G = window.ARENA, m = G.m, f = G.me;
+    const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
+    if (a) { f.x = f.px = (a.tx + 1) * m.map.tile; f.y = f.py = (a.ty + 2) * m.map.tile + 8; }
+    f.stone = 300; f.coins = 99999; f.wood = 300;
+  });
+  await sleep(300);
+  const armory = await ev(() => !!Object.values(window.ARENA.m.builds).find(b => b.team === window.ARENA.me.team && b.kind === 'armory'));
+  if (!armory) { problems++; console.log(`  ✗ ${tag}: couldn't build an armory to stand at`); }
+  else await check('armory');
+
+  // busy: the feed, messages and chat lines, back in the open
+  await ev(() => {
+    const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team];
+    f.x = f.px = fo.x + 50; f.y = f.py = fo.y - 40;
+    const n = m.fighters.filter(g => g.team !== f.team);
+    for (let i = 0; i < 4; i++) G.feed(`<b>${n[i].name}</b> took down <b>${n[i + 4].name}</b>`);
+    G.toast('A wooden wall of yours was destroyed', 'bad'); G.toast('Outpost built. Your team can come back here. Build it anywhere, even in their territory, for a raid', 'gold');
+    G.say = [{ text: 'Push with me!', all: false }, { text: 'Need wood', all: false }, { text: 'gg everyone, that was a close one', all: true }];
+  });
+  await check('busy');
+
+  // build mode
+  if (touch) { const b = await page.locator('#tBuild').boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
+  else await page.keyboard.press('KeyB');
+  await check('build');
+  if (errors.length) { problems += errors.length; console.log(`  ✗ ${tag}: ${errors.length} error(s)\n    ` + errors.slice(0, 5).join('\n    ')); }
+  await browser.close();
+}
+console.log(problems ? `${problems} problem(s)` : 'All good');
+process.exit(problems ? 1 : 0);
