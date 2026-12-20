@@ -1,0 +1,10 @@
+// Hearthenfell for Android: one full-screen web view that plays the game (see README.md here).
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = 'Hearthenfell'
+include ':app'

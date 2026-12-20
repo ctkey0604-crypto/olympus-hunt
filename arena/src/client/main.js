@@ -485,7 +485,11 @@ function onEvent(e) {
       finish(won);
       break;
     }
-    case 'roll': { const f = F(e.id); sfx('roll', f.x, f.y, 0.6); break; }
+    case 'roll': {
+      const f = F(e.id); sfx('roll', f.x, f.y, 0.6);
+      for (let i = 0; i < 6; i++) G.fx.parts.push({ x: f.x + (Math.random() - 0.5) * 6, y: f.y, z: 1, vx: -(f.rdx || 0) * 22 + (Math.random() - 0.5) * 18, vy: -(f.rdy || 0) * 12 + (Math.random() - 0.5) * 8, vz: 8 + Math.random() * 10, g: 60, life: 0.35, max: 0.35, col: i % 2 ? '#c8b48a' : '#a8946a', s: 1 });   // a puff of dust as you push off
+      break;
+    }
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
@@ -636,7 +640,8 @@ function setPause(on) {
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
 // Full screen (where the browser allows it; an iPhone doesn't). On a phone it also tries to hold the screen sideways.
-const fsOk = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const inApp = /HearthenfellApp\//.test(navigator.userAgent);   // the Android app: always full screen already
+const fsOk = !inApp && !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
 const isFs = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
 function toggleFs() {
   try {
@@ -816,6 +821,16 @@ function boot() {
   addEventListener('pointerdown', unlockAudio, { once: true });
   addEventListener('keydown', unlockAudio, { once: true });
   document.addEventListener('visibilitychange', () => { if (document.hidden && G.state === 'play' && !G.paused && $('results').hidden) setPause(true); });
+  // The Android app: its Back button asks here first (true: handled: the chat closes, a match pauses or resumes, a
+  // panel closes, the results go back to the lobby; false: the app steps aside), and it pauses when you leave the app.
+  window.hfBack = () => {
+    if (!$('chatBox').hidden) { closeChat(); return true; }
+    if (!$('results').hidden) { $('rMenu').click(); return true; }
+    if (G.state === 'play') { setPause(!G.paused); return true; }
+    if (!$('lobbyPanel').hidden) { $('panelClose').click(); return true; }
+    return false;
+  };
+  window.hfPause = () => { if (G.state === 'play' && !G.paused && $('results').hidden) setPause(true); };
   startTitle();
   showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);

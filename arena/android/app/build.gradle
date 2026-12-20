@@ -1,0 +1,66 @@
+plugins {
+    id 'com.android.application'
+}
+
+// The version is the game's own, from package.json (the one version number): 0.3.0 is versionName "0.3.0" and
+// versionCode 300 (major x 10000 + minor x 100 + patch). Every upload to Google Play needs a higher versionCode, so
+// bump the version in package.json before a new release.
+def pkg = new groovy.json.JsonSlurper().parse(file('../../package.json'))
+def (vMajor, vMinor, vPatch) = pkg.version.tokenize('.').collect { it as int }
+
+// Signing a release: a keystore kept outside the repository. Point at it with a keystore.properties file next to this
+// project (not committed), or the HF_KEYSTORE_PROPS environment variable: storeFile, storePassword, keyAlias, keyPassword.
+def ksFile = System.getenv('HF_KEYSTORE_PROPS') ? file(System.getenv('HF_KEYSTORE_PROPS')) : rootProject.file('keystore.properties')
+def ks = new Properties()
+if (ksFile.exists()) ksFile.withInputStream { ks.load(it) }
+
+android {
+    namespace 'com.inspirapixel.hearthenfell'
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }   // (what the AndroidX libraries compile against; the app targets 36)
+    }
+
+    defaultConfig {
+        applicationId 'com.inspirapixel.hearthenfell'
+        minSdk 26
+        targetSdk 36
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName pkg.version
+    }
+    signingConfigs {
+        if (ks.storeFile) {
+            upload {
+                storeFile file(ks.storeFile)
+                storePassword ks.storePassword
+                keyAlias ks.keyAlias
+                keyPassword ks.keyPassword
+            }
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            if (ks.storeFile) signingConfig signingConfigs.upload
+        }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.activity:activity:1.13.1'
+    implementation 'androidx.core:core:1.20.0'
+    implementation 'androidx.webkit:webkit:1.18.0'
+}
+
+// The game, bundled: the same single file as the website, for playing with no connection.
+tasks.register('copyGame', Copy) {
+    from('../../public') { include 'index.html' }
+    into 'src/main/assets'
+}
+preBuild.dependsOn copyGame

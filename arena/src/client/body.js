@@ -7,7 +7,7 @@
 // Letters: h/H hair, s/S skin, k eyes, a/A tunic (the team's colour), t belt and trim, f sandals.
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
 
-import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas } from './art.js';
+import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels } from './art.js';
 
 const LEGS = {
   stand: ['...ss..ss...', '...sS..sS...', '...ff..ff...'],
@@ -126,7 +126,9 @@ const BDIAG = {
 };
 for (const D of [FDIAG, BDIAG]) { D.runA = D.walk; D.runB = D.walk2; D.pant = D.idle; }
 
-// Tucked into a ball for the roll; turned a quarter each frame.
+// Tucked into a ball for the roll. It turns through ROLL_STEPS angles (roll: one per step, a whole turn; rollL: the
+// same, mirrored, for rolling left), so the turn reads as smooth, not in quarter jumps.
+export const ROLL_STEPS = 12;
 const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaaa', 'aaAaasssaa', '.aaaaaaaa.', '..fttttf..', '...ffff...'];
 
 // ---- customizing: hair styles, headwear and the second body type, as small edits to each frame's grid ----
@@ -254,8 +256,9 @@ export function bodyFrames(look) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
   }
-  const r0 = makeSprite(ROLL, pal), r1 = rotCanvas(r0), r2 = rotCanvas(r1), r3 = rotCanvas(r2);
-  out.roll = [r0, r1, r2, r3];
+  const r0 = makeSprite(ROLL, pal), l0 = flipCanvas(r0);
+  out.roll = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(r0, (i / ROLL_STEPS) * Math.PI * 2));
+  out.rollL = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2));
   out.dead = rotCanvas(out.side.idle.n);
   out.ghost = solidCanvas(r0, look.tunic[0]);
   return (CACHE[key] = out);

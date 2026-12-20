@@ -172,24 +172,34 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
   if (lead.hp >= hp0) bad(tag, 'a held bow shot at a runner (aim lock, lead) should hit'); else good(tag, `a held bow shot leads a runner and hits (${Math.round(hp0 - lead.hp)} damage)`);
   await ev(id => { const g = window.ARENA.m.fighters.find(x => x.id === id); g.x = g.px = 40; g.y = g.py = 40; }, run);
 
-  // nobody near, standing beside a tree: a tap punches the tree, whichever way you last faced
-  const tree = await ev(() => {
-    const G = window.ARENA, m = G.m, f = G.me, TS = m.map.tile, n = m.map.n;
-    f.weapons = [null, null]; f.slot = 0; f.act = null; f.cd = 0;
-    // the nearest tree tile with open grass to its left
-    let best = null, bd = 1e9;
-    for (let y = 2; y < n - 2; y++) for (let x = 2; x < n - 2; x++) {
-      if (m.map.tiles[y * n + x] !== 6 || m.map.tiles[y * n + x - 1] !== 0 || m.map.tiles[y * n + x - 2] !== 0) continue;
-      const d = Math.hypot(x * TS - f.x, y * TS - f.y); if (d < bd) { bd = d; best = { x, y }; }
+  // nobody near, standing beside a tree or rock (20 of them, from every side), facing away: a tap hits it
+  const spots = await ev(() => {
+    const G = window.ARENA, m = G.m, f = G.me, TS = m.map.tile, n = m.map.n, out = [];
+    f.weapons = [null, null]; f.slot = 0;
+    const open = (x, y) => m.map.tiles[y * n + x] <= 2 && !m.builds[y * n + x] && !m.map.prop[y * n + x];
+    const sides = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    for (let y = 6; y < n - 6 && out.length < 20; y++) for (let x = 6; x < n - 6 && out.length < 20; x++) {
+      const t = m.map.tiles[y * n + x];
+      if ((t !== 6 && t !== 7) || out.some(o => Math.abs(o.tx - x) + Math.abs(o.ty - y) < 12)) continue;
+      const side = sides.map((_, i) => sides[(out.length + i) % 4]).find(([dx, dy]) => open(x + dx, y + dy) && open(x + 2 * dx, y + 2 * dy));
+      if (!side) continue;
+      const [dx, dy] = side;
+      // beside it, a little off the middle of the tile, facing straight away
+      out.push({ tx: x, ty: y, dx, dy, x: (x + dx + 0.5) * TS - dx * 1 + (dy ? 3 : 0), y: (y + dy + 0.5) * TS - dy * 1 + (dx ? 2 : 0), away: Math.atan2(dy, dx) });
     }
-    f.x = f.px = (best.x - 1) * TS + TS / 2 - 1; f.y = f.py = best.y * TS + TS / 2; f.aim = Math.PI;   // facing away, left
-    return { x: (best.x + 0.5) * TS, y: (best.y + 0.5) * TS, wood: f.wood + f.stone };
+    return out;
   });
-  await sleep(300);
-  await tapAt(atk.cx, atk.cy, 50);
-  await sleep(500);
-  const tAfter = await ev(() => ({ aim: window.ARENA.me.aim, wood: window.ARENA.me.wood + window.ARENA.me.stone }));
-  if (tAfter.wood <= tree.wood) bad(tag, `with nobody near, a tap should punch the tree (or rock) beside you (facing away; aim ${tAfter.aim.toFixed(2)})`); else good(tag, `a tap with nobody near punches the tree or rock beside you, though you faced away (+${tAfter.wood - tree.wood})`);
+  let hits = 0;
+  for (const sp of spots) {
+    await ev(sp => { const G = window.ARENA, f = G.me; f.x = f.px = sp.x; f.y = f.py = sp.y; f.aim = sp.away; f.act = null; f.cd = 0; G.input.face = sp.away; G._g = f.wood + f.stone; }, sp);
+    await sleep(150);
+    await tapAt(atk.cx, atk.cy, 40);
+    await sleep(450);
+    if (await ev(() => window.ARENA.me.wood + window.ARENA.me.stone > window.ARENA._g)) hits++;
+    else console.log('    missed:', JSON.stringify(sp), 'aim', await ev(() => window.ARENA.me.aim.toFixed(2)), 'at', await ev(() => [window.ARENA.me.x.toFixed(1), window.ARENA.me.y.toFixed(1)]));
+  }
+  if (spots.length < 12 || hits < spots.length) bad(tag, `with nobody near, a tap should hit the tree or rock beside you, facing away: ${hits} of ${spots.length}`);
+  else good(tag, `a tap with nobody near hits the tree or rock beside you, facing away: ${hits} of ${spots.length}`);
 
   // ---------------- building ----------------
   // back home, rich

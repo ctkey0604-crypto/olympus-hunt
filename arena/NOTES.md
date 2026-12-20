@@ -5,13 +5,22 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Handoff (20 Dec 2026, evening): start here
 
-**Done, not live yet** (on the work branch; to go live: build, `npx wrangler deploy`, the live checks below):
-the mobile controls rework, and a HUD that never overlaps. Connor should try it on his phone.
+**Live** (Worker version 13a0b2e7, 20 Dec late evening; live checks passed): the mobile controls rework, a HUD that
+never overlaps, and a smoother roll. Connor should try it on his phone.
+- **Roll** (Connor: "choppy"): the ball turns through 12 steps (was 4 quarter turns), the way you roll (`rollL`,
+  mirrored, rolling left), one whole turn slowing with the roll so it lands upright; a small hop, a faint trail while
+  fast, a puff of dust as you push off. Timed on the screen's clock (`st.rollAt` in `poseOf`), so it's smooth between
+  rules ticks and between online updates. `rotPixels` in art.js turns a pixel sprite by any angle.
+- **Android app: started, then paused** (Connor: "I'll save the android porting for later"). `android/` builds a
+  plain full-screen web view app (signed builds worked here; never run on a phone). Everything about it, the Play Store
+  steps (a separate Google account: Connor's stays under Family Link), and a privacy page draft: `android/README.md`.
+  The game already has the app's hooks (`window.hfBack`, `window.hfPause`, no full screen buttons in the app).
 - **Moving:** the stick rests faint in the bottom-left corner and jumps to wherever the left thumb lands on the left
   half. A clear ring; past the ring it sprints (gold); a small dead zone (`STICK_R`, `SPRINT_AT` in input.js).
 - **Aiming:** the red button goes for the enemy marked with red corners (`drawLock` in render.js): the aim lock, the
   nearest in reach and on screen, kept until they leave reach or someone's clearly closer (`autoAim`). With nobody
-  near, a tap swings at the tree, rock or enemy piece beside you (`hitAssist`, measured as combat.js swings). A drag
+  near, a tap swings at the tree, rock or enemy piece beside you (`hitAssist`: measured along the line the swing's
+  probes follow, as in combat.js; touch_check tries 20 trees and rocks from every side). A drag
   is measured from where the thumb landed (it was from the button's middle, so a tap near its edge aimed that way)
   and only counts past 30 px, or 18 px held a moment. A drawn bow lets go the way you dragged (it used to fire at the
   lock). Bows lead a runner using the arrow's real speed for the draw, and a speed measured over real time (`leadAim`,
@@ -37,17 +46,7 @@ the mobile controls rework, and a HUD that never overlaps. Connor should try it 
 - **Privacy page is out of date:** `public/privacy.html` (15 Dec) still says nothing is sent and online play isn't
   here; online play sends the account name, friends and chat. Must be rewritten before the Play Store (Data safety).
 
-**Play Store plan** (Connor asked 20 Dec; nothing started):
-1. Google Play developer account ($25 once; ID check). Personal accounts made after 13 Nov 2023 must run a closed
-   test with at least 12 testers opted in for 14 days in a row before going public: line up 15+ testers early.
-2. Android app with Capacitor around `public/` (bundled, not pointing at the live site): landscape lock, Back button
-   pauses, screen kept awake in a match, splash, icons (made already), version from package.json. New apps must
-   target Android 16 (API 36).
-3. Sign-in inside the app: the game signs in through Olympus Hunt's `/api/me` with the browser's saved InspiraPixel
-   login, which an app doesn't share. Needs a sign-in flow (decision for Connor) before online play works in the app.
-4. Rewrite the privacy page (above), then the store listing: 512 px icon, 1024x500 feature graphic, phone and tablet
-   screenshots, description, content rating questionnaire, Data safety form (account name, friends, chat), ads: none.
-5. Signed app bundle (.aab, Play App Signing), internal test, closed test (14 days), then production.
+**Play Store:** paused with the Android app; the plan and where it stands are in `android/README.md`.
 
 ## Handoff (20 Dec 2026, afternoon)
 

@@ -186,17 +186,21 @@ function hitAssist(m, me, facing) {
   const W = WEAPONS[weaponOf(me).w];
   if (W.kind === 'bow') return null;
   // (as updateSwing in combat.js looks for them: from just above your feet, out to a little past the blade)
-  const TS = m.map.tile, n = m.map.n, reach = Math.min(W.reach, 22) + 1, r = Math.ceil(reach / TS) + 1, ox = me.x, oy = me.y - 4;
+  const TS = m.map.tile, n = m.map.n, reach = Math.min(W.reach, 22) + 2, r = Math.ceil(reach / TS) + 1, ox = me.x, oy = me.y - 4;
   const cx = Math.floor(ox / TS), cy = Math.floor(oy / TS);
   let best = null, bs = Infinity;
   for (let y = cy - r; y <= cy + r; y++) for (let x = cx - r; x <= cx + r; x++) {
     if (x < 0 || y < 0 || x >= n || y >= n) continue;
     const tile = m.map.tiles[y * n + x], b = pieceAt(m, x, y);
     if (!(tile === T.TREE || tile === T.ROCK || (b && b.team !== me.team))) continue;
-    // the nearest point of the tile
-    const px = clamp(ox, x * TS, (x + 1) * TS), py = clamp(oy, y * TS, (y + 1) * TS), d = Math.hypot(px - ox, py - oy);
-    if (d > reach) continue;
-    const an = Math.atan2((y + 0.5) * TS - oy, (x + 0.5) * TS - ox), da = Math.abs(((an - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    // how far along the line to the tile's middle the swing meets it (its probes follow that line: a tile whose corner
+    // is close but whose middle is round a bend would be missed)
+    const an = Math.atan2((y + 0.5) * TS - oy, (x + 0.5) * TS - ox), c = Math.cos(an), sn = Math.sin(an);
+    const slab = (o, v, lo, hi) => (Math.abs(v) < 1e-9 ? (o >= lo && o <= hi ? [-Infinity, Infinity] : [Infinity, -Infinity]) : [Math.min((lo - o) / v, (hi - o) / v), Math.max((lo - o) / v, (hi - o) / v)]);
+    const [ax0, ax1] = slab(ox, c, x * TS, (x + 1) * TS), [ay0, ay1] = slab(oy, sn, y * TS, (y + 1) * TS);
+    const d = Math.max(0, ax0, ay0);
+    if (d > Math.min(ax1, ay1) || d > reach) continue;
+    const da = Math.abs(((an - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
     const s = d + da * 10;
     if (s < bs) { bs = s; best = an; }
   }

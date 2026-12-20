@@ -36,6 +36,22 @@ export function makeSprite(rows, pal = PAL, outline = OUTLINE) {
 }
 export function flipCanvas(src) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; }
 export function solidCanvas(src, color) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c; }
+// A pixel sprite turned by any angle, pixel by pixel (nearest pixel, so it stays crisp), on a square canvas big enough
+// for any turn, centred.
+export function rotPixels(src, ang) {
+  const w = src.width, h = src.height, S = Math.ceil(Math.hypot(w, h)) | 1, c = mkCanvas(S, S), x = cx2(c);
+  const from = cx2(src).getImageData(0, 0, w, h).data, out = x.createImageData(S, S), cos = Math.cos(ang), sin = Math.sin(ang);
+  for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) {
+    const dx = X + 0.5 - S / 2, dy = y + 0.5 - S / 2;
+    const sx = Math.floor(cos * dx + sin * dy + w / 2), sy = Math.floor(-sin * dx + cos * dy + h / 2);
+    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
+    const i = (sy * w + sx) * 4, o = (y * S + X) * 4;
+    if (!from[i + 3]) continue;
+    out.data[o] = from[i]; out.data[o + 1] = from[i + 1]; out.data[o + 2] = from[i + 2]; out.data[o + 3] = from[i + 3];
+  }
+  x.putImageData(out, 0, 0);
+  return c;
+}
 export function rotCanvas(src) { const c = mkCanvas(src.height, src.width), x = cx2(c); x.translate(src.height, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0); return c; }
 
 // ---- drawing helpers that keep pixels crisp ----

@@ -1,0 +1,9 @@
+<resources>
+    <!-- Android 12 and later: the opening splash, the Hearth on the game's dark. -->
+    <style name="Theme.Hearthenfell" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/ink</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowSplashScreenBackground">@color/ink</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+    </style>
+</resources>

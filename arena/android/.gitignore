@@ -1,0 +1,8 @@
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+keystore.properties
+# the game itself is copied in from ../public at build time
+app/src/main/assets/

@@ -143,7 +143,17 @@ function poseOf(m, f, t, st) {
   }
   const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
   const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
-  if (f.rollT > 0) { out.roll = Math.floor((1 - f.rollT / C.rollTime) * 4) % 4; return out; }
+  // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
+  // updates online), held to the rules' own count when they part (a pause, a late update).
+  if (f.rollT > 0) {
+    const sim = 1 - f.rollT / C.rollTime;
+    if (!st.rolling) { st.rolling = true; st.rollAt = t - sim * C.rollTime; }
+    let p = (t - st.rollAt) / C.rollTime;
+    if (Math.abs(p - sim) > 0.12) { p = sim; st.rollAt = t - sim * C.rollTime; }
+    out.roll = clamp(p, 0, 1); out.rollDir = (f.rdx || 0) < -0.2 ? -1 : 1;
+    return out;
+  }
+  st.rolling = false;
   if (a && a.type === 'swing') {
     const S = WEAPONS[a.w], thrust = a.w === 'spear' || a.w === 'dagger';
     out.w = a.w; out.r = a.r;
@@ -636,9 +646,18 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   const white = (fx.flashes.get(f.id) || 0) > 0;
   let topY = y - 20;
   if (pose.roll >= 0) {
-    const s = white ? F.ghost : F.roll[pose.roll];
-    ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - s.height));
-    topY = y - 14;
+    // One whole turn, fast at first and slowing with the roll itself (it slows to a stop), so it ends upright as you
+    // stand; turned the way you roll; a little hop; while it's fast, a faint trail behind.
+    const p = pose.roll, turn = 1 - (1 - p) * (1 - p), n = F.roll.length, i = Math.round(turn * n) % n;
+    const set = pose.rollDir < 0 ? F.rollL : F.roll, s = white ? F.ghost : set[i], hop = Math.round(Math.sin(Math.PI * p) * 2);
+    const bx = Math.round(x - s.width / 2), by = Math.round(y - s.height + 2 - hop);
+    if (!white && p < 0.6) {
+      const k = (1 - p / 0.6), rdx = f.rdx || 0, rdy = f.rdy || 0, a0 = ctx.globalAlpha;
+      for (const [d, a] of [[7, 0.14], [4, 0.24]]) { ctx.globalAlpha = a0 * a * k; ctx.drawImage(set[(i + n - 1) % n], Math.round(bx - rdx * d * k), Math.round(by - rdy * d * k * 0.8)); }
+      ctx.globalAlpha = a0;
+    }
+    ctx.drawImage(s, bx, by);
+    topY = by - 1;
   } else {
     const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
