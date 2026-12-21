@@ -1244,10 +1244,18 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
-<p>Hearthenfell keeps everything on your device. It has no accounts, no ads and no tracking, and it doesn't send anything about you anywhere.</p>
-<p>What it saves on this device: the name and look you choose, your settings, your level, your daily challenges and your match records. Nobody else can see them. To delete all of it, use <b>Delete saved data</b> in Settings, or clear the app's data (in a browser: clear this site's data).</p>
-<p>Online play isn't here yet. When it comes, this page will say exactly what it sends and why, before anything is sent.</p>
-<p class="hint">Last updated 15 December 2026.</p>
+<p><b>Playing on your own</b> (against bots) keeps everything on your device: the name and look you choose, your settings, your level, your daily challenges and your match records. To delete all of it, use <b>Delete saved data</b> in Settings, or clear the app's data (in a browser: clear this site's data).</p>
+<p><b>Playing online</b> (matches with other people, friends, chat) needs Hearthenfell's server, run by Inspirapixel on Cloudflare. This is what it gets, and why:</p>
+<ul>
+<li><b>Your InspiraPixel account name</b>, when you're signed in. You sign in on Olympus Hunt (olympushunt.com), with the same account; Hearthenfell never sees your password. The server asks Olympus Hunt who you are and remembers the answer for a few minutes.</li>
+<li><b>Kept on the server:</b> your account name, your fighter's look, when you last played, your friends and your friend requests. That's how friends find you by name, see you online and invite you. Other signed-in players can find your account name when they look for friends.</li>
+<li><b>Only while you're connected, never saved:</b> that you're online and which room you're in, your moves in a match, and your chat lines (they go to your team or to everyone in the match; a short list of slurs and swear words is starred out).</li>
+<li><b>In a match, signed in or not:</b> the name, look and level you play with, which the other players see. The page also sends a random number, new each time it's opened, so a dropped connection gets its own fighter back.</li>
+<li>Like any website, your connection passes through Cloudflare, which handles your IP address to deliver it. The server counts new rooms from one address for a minute, to stop spam, and doesn't save it.</li>
+</ul>
+<p>No ads, no tracking, no analytics. Nothing about you is sold or shared with anyone.</p>
+<p><b>Deleting it:</b> remove friends in the Friends panel. <b>Delete my online profile</b> (in the Friends panel, when you're signed in) removes everything the server keeps about you: your name, your look, your friends and your requests. Your InspiraPixel account itself belongs to Olympus Hunt.</p>
+<p class="hint">Last updated 21 December 2026.</p>
 </template>
 
 <script>
@@ -5386,6 +5394,177 @@ const FRAME_NAMES = ['idle', 'walk', 'walk2', 'wind', 'hit', 'hit2', 'over', 'ru
 return { ROLL_STEPS, DIRS, bodyFrames, place, FRAME_NAMES };
 })();
 
+// ---- client/parts.js ----
+const __client_parts_js = (() => {
+const { T } = __shared_map_js;
+const { PIECES, TEAMS } = __shared_data_js;
+const { sizeOf } = __shared_build_js;
+// PARTICLES: small moving bits, drawn as pixels. Each kind moves and looks its own way:
+//   chip    a sliver of wood or stone: tumbles, bounces, comes to rest
+//   spark   a bright streak, gone in a blink
+//   ember   floats up off a fire, swaying, and cools from yellow to red
+//   smoke   a soft puff that swells and drifts off on the wind
+//   dust    a low puff, kicked up from the ground
+//   leaf    flutters down, side to side
+//   mote    a glowing speck in a team's colour, rising
+//   star    the flash where a blow lands
+//   (none)  a plain bit that flies and falls
+// How many there may be depends on the device, and on how smoothly the game is running (setBudget).
+
+
+
+
+
+const B = { max: 600, k: 1 };                            // the most at once, and how many of the ones asked for are made
+// slow: a phone; fps: what it's managing. Fewer when it struggles, more again when it doesn't.
+function setBudget(slow, fps) {
+  const top = slow ? 0.65 : 1, want = fps && fps < 38 ? 0.2 : fps && fps < 54 ? 0.4 : top;
+  B.k += (Math.min(top, want) - B.k) * 0.3; B.max = Math.round((slow ? 300 : 600) * Math.max(0.4, B.k / top));
+}
+const R = Math.random, any = a => a[(R() * a.length) | 0];
+const room = (P, n) => { const w = n * B.k, c = Math.floor(w) + (R() < w % 1 ? 1 : 0); return Math.max(0, Math.min(c, B.max - P.length)); };
+const WOOD = ['#8a5a34', '#c09a63', '#6b4528', '#d8b98a'];
+const STONE = ['#a39d91', '#77716a', '#cfc9bc'];
+const EARTH = ['#c8b48a', '#a8946a', '#b8a47c'];
+const LEAF = ['#5a8634', '#6d9a3e', '#35521f', '#8a9a3c'];
+const FIRE = ['#fff0b0', '#ffd463', '#ff9a3c', '#ff7a2b'];
+const SMOKE = ['#d3cbbd', '#b4aca0', '#958d83'];
+
+// Plain bits thrown out all round.
+function burst(P, x, y, n, cols, speed = 60, z = 6, size = 1) {
+  for (let i = room(P, n); i > 0; i--) {
+    const a = R() * Math.PI * 2, s = speed * (0.3 + R() * 0.7);
+    P.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 30 + R() * 60, g: 220, life: 0.35 + R() * 0.35, max: 0.7, col: any(cols), s: size + (R() < 0.3 ? 1 : 0) });
+  }
+}
+// Chips, thrown towards dir (wide: how far to each side; 7 = all round).
+function chips(P, x, y, z, n, cols, dir = 0, wide = 7, speed = 70) {
+  for (let i = room(P, n); i > 0; i--) {
+    const a = dir + (R() - 0.5) * wide, s = speed * (0.35 + R() * 0.8), l = 0.5 + R() * 0.5;
+    P.push({ k: 'chip', x, y, z: z + R() * 4, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 25 + R() * 65, g: 260, life: l, max: l, col: any(cols), s: R() < 0.5 ? 4 : 3, r: R() * 4, w: 8 + R() * 14 });
+  }
+}
+function sparks(P, x, y, z, n, dir = 0, wide = 7, speed = 130, cols = FIRE) {
+  for (let i = room(P, n); i > 0; i--) { const a = dir + (R() - 0.5) * wide, s = speed * (0.4 + R() * 0.8), l = 0.12 + R() * 0.16; P.push({ k: 'spark', x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 10 + R() * 50, g: 160, life: l, max: l, col: any(cols), s: 1 }); }
+}
+function dust(P, x, y, n, speed = 26, cols = EARTH, size = 3) {
+  for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, s = speed * (0.4 + R() * 0.7), l = 0.4 + R() * 0.35; P.push({ k: 'dust', x: x + Math.cos(a) * 2, y: y + Math.sin(a), z: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.55, vz: 3 + R() * 5, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6) }); }
+}
+function smoke(P, x, y, z, n, size = 4, cols = SMOKE, spread = 3) {
+  for (let i = room(P, n); i > 0; i--) { const l = 0.9 + R() * 1; P.push({ k: 'smoke', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: 4 + R() * 6, vy: 0, vz: 13 + R() * 11, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6), r: R() * 9 }); }
+}
+function embers(P, x, y, z, n, cols = FIRE, spread = 8, up = 24) {
+  for (let i = room(P, n); i > 0; i--) { const l = 0.7 + R() * 1.1; P.push({ k: 'ember', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: (R() - 0.5) * 8, vy: 0, vz: up * (0.6 + R() * 0.7), g: 0, life: l, max: l, col: any(cols), s: R() < 0.45 ? 2 : 1, r: R() * 9 }); }
+}
+function leaves(P, x, y, z, n, spread = 14, cols = LEAF) {
+  for (let i = room(P, n); i > 0; i--) { const l = 1.6 + R() * 1.4; P.push({ k: 'leaf', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 3, z: z * (0.7 + R() * 0.5), vx: 3 + R() * 5, vy: 0, vz: 4, g: 40, life: l, max: l, col: any(cols), s: 2, r: R() * 9 }); }
+}
+function motes(P, x, y, n, cols, r = 6, up = 34) {
+  for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, l = 0.6 + R() * 0.7; P.push({ k: 'mote', x: x + Math.cos(a) * r * R(), y: y + Math.sin(a) * r * 0.5 * R(), z: R() * 10, vx: Math.cos(a) * 5, vy: 0, vz: up * (0.6 + R() * 0.8), g: 0, life: l, max: l, col: any(cols), s: R() < 0.3 ? 2 : 1, r: R() * 9 }); }
+}
+function star(P, x, y, z, col = '#ffffff', s = 4) { if (P.length < B.max) P.push({ k: 'star', x, y, z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.1, max: 0.1, col, s }); }
+
+// One frame of moving.
+function stepParts(P, dt) {
+  let j = 0;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i]; p.life -= dt; if (p.life <= 0) continue;
+    P[j++] = p;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
+    if (p.k === 'smoke' || p.k === 'dust') { const d = Math.exp(-dt * (p.k === 'dust' ? 5 : 0.8)); p.vx = p.k === 'smoke' ? p.vx * d + 7 * (1 - d) : p.vx * d; p.vy *= d; }
+    else if (p.k === 'ember' || p.k === 'mote') { p.r += dt; p.x += Math.sin(p.r * 5) * 7 * dt; }
+    else if (p.k === 'leaf') { p.r += dt; if (p.z > 0) { p.x += Math.sin(p.r * 4.4) * 16 * dt; p.vz = Math.max(p.vz, -13); } }
+    if (p.z < 0) { p.z = 0; if (p.k === 'leaf') p.vx = p.vz = p.g = 0; else { p.vz *= -0.35; p.vx *= 0.6; p.vy *= 0.6; if (p.w) p.w *= 0.4; } }
+  }
+  P.length = j;
+}
+
+// A round-ish puff, s pixels across, each size and colour drawn once.
+const puffArt = new Map();
+function puff(s, col) {
+  const key = s + col; let c = puffArt.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'), q = Math.max(1, Math.round(s * 0.3));
+  g.fillStyle = col; g.fillRect(0, q, s, s - q * 2); g.fillRect(q, 0, s - q * 2, s);
+  puffArt.set(key, c); return c;
+}
+
+// Drawing. (smoke and dust are soft: a cross of three boxes reads as round at this size)
+function drawParts(ctx, P, seen) {
+  for (const p of P) {
+    const x = Math.round(p.x), y = Math.round(p.y - p.z);
+    if (!seen(p.x, p.y, 24)) continue;
+    const a = p.life / p.max; ctx.fillStyle = p.col;
+    if (p.k === 'smoke' || p.k === 'dust') {
+      const s = Math.max(1, Math.round(p.k === 'smoke' ? p.s * (0.7 + (1 - a) * 1.4) : p.s * (0.5 + (1 - a))));
+      ctx.globalAlpha = (p.k === 'smoke' ? 0.5 : 0.6) * Math.min(1, a * 1.5);
+      if (s < 3) ctx.fillRect(x, y, s, s); else { const c = puff(s, p.col); ctx.drawImage(c, x - (s >> 1), y - (s >> 1)); }
+    } else if (p.k === 'chip') {
+      p.r += p.w * 0.016; const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
+      const bit = d => { if (f === 0) ctx.fillRect(x - 1, y + d, p.s, d ? 1 : 2); else if (f === 2) ctx.fillRect(x + d, y - 1, d ? 1 : 2, p.s); else { ctx.fillRect(x, y + d, 2, 2); ctx.fillRect(x + (f === 1 ? 1 : -1), y - 1 + d, 2, 2); } };
+      if (B.k > 0.5) { const al = ctx.globalAlpha; ctx.fillStyle = '#1c1512'; ctx.globalAlpha = al * 0.55; bit(2); ctx.globalAlpha = al; ctx.fillStyle = p.col; } bit(0);   // (a dark edge under it, so it shows on grass)
+    } else if (p.k === 'spark') {
+      ctx.globalAlpha = Math.min(1, a * 2);
+      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(p.x - p.vx * 0.011 * i), Math.round(p.y - p.z - (p.vy - p.vz) * 0.011 * i), i < 2 ? 2 : 1, 1);
+    } else if (p.k === 'ember') {
+      ctx.globalAlpha = Math.min(1, a * 2) * (Math.sin(p.r * 23) > -0.6 ? 1 : 0.35);
+      if (a < 0.35 && p.col[1] === 'f') ctx.fillStyle = '#d9493b';
+      ctx.fillRect(x, y, p.s, p.s);
+    } else if (p.k === 'leaf') {
+      ctx.globalAlpha = Math.min(1, a * 4); if (Math.sin(p.r * 4.4) > 0) ctx.fillRect(x - 1, y, 3, 2); else { ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + 1, y - 1, 2, 1); }
+    } else if (p.k === 'mote') {
+      ctx.globalAlpha = Math.min(1, a * 1.8); ctx.fillRect(x, y, p.s, p.s); ctx.globalAlpha *= 0.25; ctx.fillRect(x - 1, y - 1, p.s + 2, p.s + 2);
+    } else if (p.k === 'star') {
+      const s = Math.round(p.s * (0.5 + a * 0.5)); ctx.globalAlpha = Math.min(1, a * 2);
+      ctx.fillRect(x - s, y, s * 2 + 1, 1); ctx.fillRect(x, y - s, 1, s * 2 + 1); ctx.fillRect(x - 1, y - 1, 3, 3);
+    } else { ctx.globalAlpha = Math.min(1, Math.max(0, a * 1.5)); ctx.fillRect(Math.round(p.x - p.s / 2), Math.round(p.y - p.z - p.s / 2), p.s, p.s); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Lapping flames, w pixels wide and up to h tall, standing at (cx, y): dark edge, then deep, bright and pale.
+// Each size and colour is drawn once, as a loop of 14 pictures; after that a flame costs one drawImage.
+const LOOP = 14, flameArt = new Map();
+function flamePics(w, h, cols) {
+  const key = w + '|' + h + '|' + cols[0]; let F = flameArt.get(key); if (F) return F;
+  F = []; const half = (w - 1) / 2, top = Math.ceil(h * 1.2) + 1, turn = Math.PI * 2 / LOOP;
+  for (let f = 0; f < LOOP; f++) {
+    const c = document.createElement('canvas'); c.width = w + 2; c.height = top; const g = c.getContext('2d'), H = [];
+    for (let i = 0; i < w; i++) {
+      const u = (i - half) / (half + 0.6), lick = 0.62 + 0.23 * Math.sin(f * turn * 2 + i * 1.15) + 0.2 * Math.sin(f * turn * 3 - i * 1.9) + 0.1 * Math.sin(f * turn * 5 + i * 3.1);
+      H.push(Math.max(1, Math.round(h * Math.max(0.1, 1 - u * u) * lick)));
+    }
+    g.fillStyle = '#1c1512'; for (let i = 0; i < w; i++) g.fillRect(i, top - H[i] - 1, 3, H[i] + 1);
+    [[1, 0], [0.68, 1], [0.36, 2]].forEach(([k, q]) => { g.fillStyle = cols[q]; for (let i = q; i < w - q; i++) { const n = Math.round(H[i] * k); if (n > 0) g.fillRect(i + 1, top - n, 1, n); } });
+    F.push(c);
+  }
+  flameArt.set(key, F); return F;
+}
+function flames(ctx, cx, y, w, h, t, cols, seed = 0) {
+  const F = flamePics(w, Math.max(2, Math.round(h)), cols), c = F[Math.floor(t * 18 + seed * 5) % LOOP];
+  ctx.drawImage(c, Math.round(cx - w / 2) - 1, Math.round(y) - c.height);
+}
+
+// What the world gives off by itself, where you can see it: Hearths, firebombs, badly damaged pieces, leaves in the wind.
+function worldParts(P, m, view, dt) {
+  const seen = (x, y, pad = 20) => x > view.x - pad && x < view.x + view.w + pad && y > view.y - pad && y < view.y + view.h + pad;
+  const often = rate => R() < rate * dt, TS = m.map.tile;
+  for (const b of Object.values(m.builds)) {
+    const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h * 2;
+    if (!seen(x, y)) continue;
+    if (b.kind === 'hearth') { const fl = TEAMS[b.team].flame; if (often(6)) embers(P, x, y, 14, 1, [fl[1], fl[2], fl[2]], 9, 30); if (often(2.6)) smoke(P, x, y, 24, 1, 5); }
+    else if (b.hp < b.maxHp * 0.4 && often(sizeOf(b.kind) > 1 ? 3 : 0.7)) smoke(P, x, y - 2, h + 2, 1, sizeOf(b.kind) > 1 ? 5 : 3, SMOKE, h);
+  }
+  for (const f of m.fires) if (seen(f.x, f.y)) { if (often(14)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  if (often(1.6)) {                                       // a leaf comes loose somewhere in view
+    const tx = Math.floor((view.x + R() * view.w) / TS), ty = Math.floor((view.y + R() * view.h * 1.1) / TS);
+    if (tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && m.map.tiles[ty * m.map.n + tx] === T.TREE) leaves(P, (tx + 0.5) * TS, (ty + 1) * TS, 26, 1);
+  }
+}
+const isWood = kind => { const p = PIECES[kind]; return !!p && p.mat === 'wood'; };
+
+return { B, setBudget, WOOD, STONE, EARTH, LEAF, FIRE, SMOKE, burst, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, drawParts, flames, worldParts, isWood };
+})();
+
 // ---- client/font.js ----
 const __client_font_js = (() => {
 const { mkCanvas } = __client_art_js;
@@ -5450,10 +5629,12 @@ const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
+const { drawParts, motes, dust, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -5918,22 +6099,14 @@ function drawWorld(V, m, cam, fx, o) {
   // ---- firebombs burning ----
   for (const fi of m.fires) {
     if (!inView(fi.x, fi.y)) continue;
-    const k = clamp(fi.t / 0.8, 0, 1), n = Math.round(fi.r * 1.6);
-    for (let i = 0; i < n; i++) {
-      const h = h2(fi.id * 31 + i, Math.floor(t * 12 + i)), a = (h % 628) / 100, d = ((h >> 10) % 100) / 100 * fi.r;
-      const fx2 = fi.x + Math.cos(a) * d, fy2 = fi.y + Math.sin(a) * d * 0.55, ht = (3 + ((h >> 4) % 8)) * k;
-      ctx.fillStyle = INK; ctx.fillRect(Math.round(fx2) - 1, Math.round(fy2 - ht) - 1, 3, Math.round(ht) + 2);
-      ctx.fillStyle = '#d9493b'; ctx.fillRect(Math.round(fx2), Math.round(fy2 - ht), 1, Math.round(ht));
-      ctx.fillStyle = h & 1 ? '#ffd463' : '#ff7a2b'; ctx.fillRect(Math.round(fx2), Math.round(fy2 - ht), 1, Math.max(1, Math.round(ht / 2)));
-    }
+    const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
+    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
+    const at = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + fi.id, d = fi.r * 0.85 * Math.sqrt((i + 0.4) / n); at.push([fi.x + Math.cos(a) * d, fi.y + Math.sin(a) * d * 0.55, i]); }
+    for (const [x, y, i] of at.sort((p, q) => p[1] - q[1])) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, ['#d9493b', '#ff8a2b', '#ffe07a'], i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) drawSlash(ctx, s);
-  for (const p of fx.parts) {
-    ctx.globalAlpha = clamp((p.life / p.max) * 1.5, 0, 1);
-    ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x - p.s / 2), Math.round(p.y - p.z - p.s / 2), p.s, p.s);
-  }
-  ctx.globalAlpha = 1;
+  drawParts(ctx, fx.parts, inView);
   for (const r of fx.rings) {
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
     ctx.globalAlpha = 1 - k; ctx.fillStyle = r.col;
@@ -6053,11 +6226,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
     ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); ellipse(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
-    for (let i = 0; i < 10; i++) {                         // the fire, in the team's colour: flickering columns of flame
-      const h = h2(i, Math.floor(t * 10) + b.id), fx2 = cx - 5 + (i % 5) * 2 + (h & 1), ht = Math.round((3 + (h % 7)) * k);
-      ctx.fillStyle = fl[0]; ctx.fillRect(fx2, fy - ht, 2, ht);
-      ctx.fillStyle = h & 2 ? fl[2] : fl[1]; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
-    }
+    flames(ctx, cx, fy, 11, 5 + 9 * k, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
     if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
       const n = 22, r = 15;
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 1.5; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + i); ctx.fillStyle = i % 2 ? '#ffffff' : tm.light; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(by - 7 + Math.sin(a) * r * 0.55), 1, 1); }
@@ -6132,8 +6301,8 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
-  if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) fx.parts.push({ x: x - 5 + Math.random() * 10, y, z: 6 + Math.random() * 8, vx: 0, vy: 0, vz: 18, g: 0, life: 0.5, max: 0.5, col: '#9bbb55', s: 1 });
-  if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) fx.parts.push({ x: x - Math.cos(f.aim) * 4, y: y, z: 1, vx: -f.mx * 10, vy: -f.my * 6, vz: 10, g: 60, life: 0.35, max: 0.35, col: '#c8b48a', s: 1 });
+  if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) motes(fx.parts, x, y, 1, ['#9bbb55', '#cfe08a'], 7, 22);
+  if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) dust(fx.parts, x - f.mx * 4, y, 1, 10, EARTH, 2);
 
   tags.push(() => {
     const top = Math.round(topY - 3);
@@ -7541,183 +7710,305 @@ return { LEVEL_XP, levelOf, placeOf, matchXP, CHALLENGE_XP, CHALLENGES, challeng
 // ---- client/audio.js ----
 const __client_audio_js = (() => {
 
-// SOUND EFFECTS, made from scratch in code (no files): bursts of noise and short tones, shaped and filtered.
-// Sounds far from the camera are quieter and come from the left or right.
+// SOUND, made from scratch in code (no files). One style throughout, a warm fireside: plucked strings and a wooden
+// flute for anything with a tune (music.js, chimes, the win), and wood, stone, steel, earth and fire for the rest.
+// Every sound is built from a few materials (knock, stone, steel, thud, air, ...), and no two are quite the same:
+// each play is a touch higher or lower than the last. Sounds far from the camera are quieter, duller, and come from
+// the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
 
-let ac = null, master = null, noiseBuf = null, muted = false;
+const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
 const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
+let muted = false;
 try { muted = localStorage.getItem('arena.muted') === '1'; Object.assign(VOL, JSON.parse(localStorage.getItem('arena.vol') || '{}')); } catch (e) { /* storage may be off */ }
 const volume = k => VOL[k];
 function setVolume(k, v) {
   VOL[k] = Math.max(0, Math.min(1, +v || 0));
   try { localStorage.setItem('arena.vol', JSON.stringify(VOL)); } catch (e) { /* fine */ }
-  if (k === 'music' && musicGain && ac && want && SONGS[want]) musicGain.gain.setTargetAtTime(Math.max(0.0001, SONGS[want].vol * VOL.music), ac.currentTime, 0.2);
+  if (!A.ac) return;
+  const g = k === 'music' ? A.music : A.fx;
+  g.gain.setTargetAtTime(VOL[k], A.ac.currentTime, 0.05);
+  if (k === 'fx') A.amb.gain.setTargetAtTime(VOL.fx, A.ac.currentTime, 0.05);
 }
+const LOUD = 0.8;
 
+// Everything sound passes through on its way out. (ac: the page's, or one that records: tools/record_music.mjs)
+function wire(ac) {
+  A.ac = ac;
+  const lim = ac.createDynamicsCompressor();
+  lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.16;
+  A.master = ac.createGain(); A.master.gain.value = muted ? 0 : LOUD;
+  A.master.connect(lim); lim.connect(ac.destination);
+  for (const k of ['fx', 'music', 'amb']) { A[k] = ac.createGain(); A[k].gain.value = k === 'music' ? VOL.music : VOL.fx; A[k].connect(A.master); }
+  const sr = ac.sampleRate;
+  A.noiseBuf = ac.createBuffer(1, sr, sr);
+  const d = A.noiseBuf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  // a little room: a short, dark echo everything can send to
+  const n = Math.floor(sr * 0.9), ir = ac.createBuffer(2, n, sr);
+  for (let c = 0; c < 2; c++) { const b = ir.getChannelData(c); let lp = 0; for (let i = 0; i < n; i++) { const k = i / n; lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.42 * k); b[i] = i < sr * 0.012 ? 0 : lp * (1 - k) ** 2.6; } }
+  A.room = ac.createConvolver(); A.room.buffer = ir;
+  const wet = ac.createGain(); wet.gain.value = 0.9; A.room.connect(wet); wet.connect(A.master);
+}
 function ensure() {
-  if (ac) return true;
+  if (A.ac) return true;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) return false;
-  ac = new AC();
-  master = ac.createGain(); master.gain.value = muted ? 0 : 0.55; master.connect(ac.destination);
-  noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
-  const d = noiseBuf.getChannelData(0);
-  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  wire(new AC());
   return true;
 }
+const later = [];                                       // (music.js: what to start once sound is allowed)
+const onSound = fn => later.push(fn);
 // Browsers only allow sound after a tap or key press: call this from one.
 function unlockAudio(then) {
-  const go = () => { startSong(); if (typeof then === 'function') then(); };   // (then: something to play once sound is on)
-  if (ensure() && ac.state === 'suspended') ac.resume().then(go, () => {}); else go();
+  const go = () => { for (const f of later) f(); if (typeof then === 'function') then(); };   // (then: something to play once sound is on)
+  if (ensure() && A.ac.state === 'suspended') A.ac.resume().then(go, () => {}); else go();
 }
-function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (master) master.gain.value = v ? 0 : 0.55; }
+// Another tab, or a locked phone: quiet until you're back. (A tab in the background can't keep time, so the music would stutter.)
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => { if (!A.ac || A.recording) return; if (document.hidden) A.ac.suspend().catch(() => {}); else A.ac.resume().catch(() => {}); });
+  addEventListener('pointerdown', () => { if (A.ac && !A.recording && A.ac.state !== 'running') A.ac.resume().catch(() => {}); });   // (some phones want a tap first)
+}
+const soundOn = () => !!A.ac && (A.ac.state === 'running' || !!A.recording);
+function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (A.master) A.master.gain.setTargetAtTime(v ? 0 : LOUD, A.ac.currentTime, 0.02); }
 const isMuted = () => muted;
 
-function out(vol, pan) {
-  const g = ac.createGain(); g.gain.value = vol * VOL.fx;
-  if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); p.connect(master); }
-  else g.connect(master);
-  return g;
-}
-function noise(dest, t, dur, vol, type, f0, f1 = f0, q = 1) {
-  const s = ac.createBufferSource(); s.buffer = noiseBuf;
+// ---- the materials ----
+let vary = 1;                                           // this play's pitch, next to the sound as written
+const hz = n => 440 * 2 ** ((n - 69) / 12);
+function noise(d, t, dur, vol, type, f0, f1 = f0, q = 1, attack = 0) {
+  const ac = A.ac, s = ac.createBufferSource(); s.buffer = A.noiseBuf; s.loop = dur > 0.45;
   const f = ac.createBiquadFilter(); f.type = type; f.Q.value = q;
-  f.frequency.setValueAtTime(f0, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  const g = ac.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  s.connect(f); f.connect(g); g.connect(dest);
+  if (f0 === f1) f.frequency.value = f0 * vary; else { f.frequency.setValueAtTime(f0 * vary, t); f.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * vary), t + dur); }
+  const g = ac.createGain();
+  if (attack) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); } else g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+  s.connect(f); f.connect(g); g.connect(d);
   s.start(t, Math.random() * 0.5); s.stop(t + dur + 0.02);
 }
-function tone(dest, t, dur, vol, type, f0, f1 = f0, attack = 0.004) {
-  const o = ac.createOscillator(); o.type = type;
-  o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+function tone(d, t, dur, vol, type, f0, f1 = f0, attack = 0.004) {
+  const ac = A.ac, o = ac.createOscillator(); o.type = type;
+  o.frequency.setValueAtTime(f0 * vary, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1 * vary), t + dur);
   const g = ac.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.02);
+  o.connect(g); g.connect(d); o.start(t); o.stop(t + dur + 0.02);
 }
+// Something heavy landing: a low thump that drops in pitch.
+const thud = (d, t, vol, f = 110, dur = 0.18) => { tone(d, t, dur, vol, 'sine', f, f * 0.4, 0.002); noise(d, t, dur * 0.4, vol * 0.35, 'lowpass', f * 5, f * 2); };
+// Wood struck: two short notes of the plank itself, and the crack of the blow.
+const knock = (d, t, vol, f = 420, dur = 0.09) => { tone(d, t, dur, vol * 0.7, 'sine', f, f * 0.9, 0.001); tone(d, t, dur * 0.6, vol * 0.4, 'triangle', f * 2.3, f * 2, 0.001); noise(d, t, 0.03, vol * 0.7, 'bandpass', f * 4, f * 2, 0.8); };
+// Stone struck: a hard click, a dull body, grit.
+const stone = (d, t, vol, f = 900) => { noise(d, t, 0.02, vol, 'highpass', 2600); tone(d, t, 0.05, vol * 0.45, 'triangle', f * 1.6, f, 0.001); tone(d, t, 0.09, vol * 0.5, 'sine', f * 0.25, f * 0.16, 0.001); noise(d, t + 0.015, 0.09, vol * 0.25, 'bandpass', 3400, 1600, 0.8); };
+// Steel: the uneven overtones of a bar of metal, the high ones gone first.
+const steel = (d, t, vol, f = 1250, dur = 0.35) => { [[1, 1, 1], [2.76, 0.6, 0.6], [5.4, 0.35, 0.35], [8.9, 0.15, 0.2]].forEach(([k, v, l]) => { if (f * k < 12000) tone(d, t, dur * l, vol * v * 0.45, 'sine', f * k, f * k * 0.995, 0.001); }); noise(d, t, 0.02, vol * 0.4, 'highpass', 4000); };
+// Air: a blade or a body going past.
+const air = (d, t, vol, f0, f1, dur, q = 1.1) => noise(d, t, dur, vol, 'bandpass', f0, f1, q, dur * 0.3);
+// Bits falling after something breaks.
+const bits = (d, t, vol, n, f, gap = 0.05) => { for (let i = 0; i < n; i++) { const at = t + i * gap * (0.6 + Math.random() * 0.9), v = vol * (1 - i / (n + 1)); tone(d, at, 0.04, v, 'triangle', f * (0.7 + Math.random() * 0.8), f * 0.5, 0.001); noise(d, at, 0.025, v * 0.6, 'bandpass', f * 3, f * 2, 1); } };
+// Flames catching or gusting.
+const flame = (d, t, vol, dur) => { noise(d, t, dur, vol, 'bandpass', 350, 1300, 0.5, dur * 0.25); noise(d, t, dur * 0.8, vol * 0.5, 'lowpass', 300, 120, 0.7, dur * 0.1); };
 
+// A plucked string, worked out sample by sample (a burst of noise going round and round a loop, a little duller each
+// time: Karplus and Strong's trick), once per note, then kept.
+const STRINGS = new Map();
+function string(n, kind = 'lute') {
+  const key = kind + n;
+  let b = STRINGS.get(key);
+  if (b && b.ac === A.ac) return b;
+  const sr = 22050, f = hz(n), N = Math.max(8, Math.round(sr / f - 0.5)), bass = kind === 'bass', dur = bass ? 1.8 : kind === 'mute' ? 0.35 : 2.2, len = Math.floor(sr * dur);
+  const buf = A.ac.createBuffer(1, len, sr), y = buf.getChannelData(0);
+  const damp = kind === 'mute' ? 0.93 : bass ? 0.992 : 0.996, S = Math.min(0.5, 0.5 * Math.sqrt(330 / f)), soft = bass ? 0.25 : 0.55;
+  let lp = 0; const pick = new Float32Array(N);
+  for (let i = 0; i < N; i++) { lp += ((Math.random() * 2 - 1) - lp) * soft; pick[i] = lp; }
+  let m = 0; for (const v of pick) m += v; m /= N;
+  const at = Math.max(1, Math.floor(N * 0.18));         // (where on the string it's plucked)
+  for (let i = 0; i < len; i++) y[i] = i < N ? (pick[i] - m) - (pick[(i + N - at) % N] - m) * 0.6 : damp * ((1 - S) * y[i - N] + S * (i > N ? y[i - N - 1] : 0));
+  let peak = 0; for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(y[i]));
+  let end = len; while (end > sr * 0.2 && Math.abs(y[end - 1]) < peak * 0.006) end--;            // (no longer than it can be heard)
+  const kept = A.ac.createBuffer(1, end, sr), k = kept.getChannelData(0);
+  for (let i = 0; i < end; i++) k[i] = (y[i] / (peak || 1)) * Math.min(1, (end - i) / (sr * 0.1));
+  b = { ac: A.ac, buf: kept, rate: f / (sr / (N + S)) };
+  STRINGS.set(key, b);
+  return b;
+}
+function pluck(d, t, n, vol, kind = 'lute', dur = 0) {
+  const ac = A.ac, st = string(n, kind), s = ac.createBufferSource(), g = ac.createGain();
+  s.buffer = st.buf; s.playbackRate.value = st.rate; g.gain.setValueAtTime(vol, t);
+  if (dur) g.gain.setTargetAtTime(0.0001, t + dur, 0.06);
+  s.connect(g); g.connect(d); s.start(t); if (dur) s.stop(t + dur + 0.4);
+}
+// The music's drums and shaker, worked out once and kept.
+const HITS = new Map();
+function hit(d, t, kind, vol) {
+  let b = HITS.get(kind);
+  if (!b || b.ac !== A.ac) {
+    const sr = 22050, [dur, f0, f1, tone1, grit, hp] = { low: [0.3, 92, 50, 1, 0.3, 0], mid: [0.24, 125, 72, 1, 0.35, 0], high: [0.16, 165, 110, 0.9, 0.5, 0], big: [0.6, 64, 38, 1, 0.25, 0], shake: [0.07, 1, 1, 0, 1, 1] }[kind];
+    const n = Math.floor(sr * dur), buf = A.ac.createBuffer(1, n, sr), y = buf.getChannelData(0);
+    let ph = 0, lp = 0;
+    for (let i = 0; i < n; i++) {
+      const k = i / n, w = Math.random() * 2 - 1; ph += (2 * Math.PI * (f1 + (f0 - f1) * Math.exp(-k * 7))) / sr; lp += (w - lp) * (hp ? 0.7 : 0.18);
+      const g = hp ? w - lp : lp; y[i] = Math.sin(ph) * tone1 * Math.exp(-k * 5.5) + g * grit * (hp ? Math.sin(Math.PI * Math.min(1, k * 1.3)) ** 2 : Math.exp(-k * 38) * 2);
+      y[i] *= Math.min(1, (n - i) / 200);
+    }
+    HITS.set(kind, b = { ac: A.ac, buf });
+  }
+  const s = A.ac.createBufferSource(), g = A.ac.createGain(); s.buffer = b.buf; g.gain.value = vol; s.connect(g); g.connect(d); s.start(t);
+}
+// A wooden flute: a soft, slightly breathy note that starts to waver when it's held.
+function flute(d, t, n, dur, vol) {
+  const ac = A.ac, f = hz(n), g = ac.createGain(), lp = ac.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.value = Math.min(6000, f * 3.2);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + Math.min(0.07, dur * 0.3));
+  g.gain.setTargetAtTime(vol * 0.75, t + 0.1, 0.2); g.gain.setTargetAtTime(0.0001, t + Math.max(0.05, dur - 0.05), 0.05);
+  const wav = ac.createOscillator(), wg = ac.createGain(); wav.frequency.value = 4.8; wg.gain.setValueAtTime(0, t); wg.gain.linearRampToValueAtTime(dur > 0.45 ? 14 : 3, t + Math.min(dur, 0.6)); wav.connect(wg);
+  for (const [k, v, type] of [[1, 1, 'triangle'], [2, 0.16, 'sine']]) { const o = ac.createOscillator(), og = ac.createGain(); o.type = type; o.frequency.value = f * k; og.gain.value = v; wg.connect(o.detune); o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 0.35); }
+  lp.connect(g); g.connect(d); wav.start(t); wav.stop(t + dur + 0.35);
+  const v0 = vary; vary = 1; noise(g, t, Math.max(0.08, dur * 0.8), 0.1, 'bandpass', f * 2, f * 2, 3, 0.03); vary = v0;
+}
+const chime = (d, t, notes, gap, vol) => notes.forEach((n, i) => pluck(d, t + i * gap, n, vol));
+
+// ---- every sound in the game ----  (d: where it goes; t: when)
 const SFX = {
-  swing:  (d, t) => noise(d, t, 0.12, 0.35, 'bandpass', 1400, 500, 1.2),
-  thrust: (d, t) => { noise(d, t, 0.09, 0.35, 'bandpass', 2200, 900, 1.5); },
-  heavy:  (d, t) => { noise(d, t, 0.25, 0.5, 'lowpass', 900, 200); tone(d, t, 0.2, 0.2, 'sine', 120, 50); },
-  punch:  (d, t) => { tone(d, t, 0.08, 0.4, 'sine', 150, 60); noise(d, t, 0.05, 0.2, 'lowpass', 800); },
-  hit:    (d, t) => { noise(d, t, 0.08, 0.6, 'bandpass', 1000, 400, 0.8); tone(d, t, 0.07, 0.25, 'square', 200, 70); },
-  hitMe:  (d, t) => { noise(d, t, 0.12, 0.7, 'lowpass', 1200, 200); tone(d, t, 0.12, 0.35, 'square', 140, 50); },
-  armor:  (d, t) => { tone(d, t, 0.09, 0.25, 'triangle', 1500, 900); noise(d, t, 0.05, 0.2, 'highpass', 3000); },
-  shatter:(d, t) => { for (let i = 0; i < 4; i++) tone(d, t + i * 0.03, 0.12, 0.2, 'triangle', 1800 - i * 250, 600); noise(d, t, 0.25, 0.3, 'highpass', 2500, 1200); },
-  bow:    (d, t) => { tone(d, t, 0.12, 0.3, 'triangle', 320, 150); noise(d, t, 0.06, 0.2, 'highpass', 2500); },
-  draw:   (d, t) => noise(d, t, 0.18, 0.08, 'bandpass', 600, 900, 4),
-  thunk:  (d, t) => { tone(d, t, 0.06, 0.2, 'sine', 180, 90); noise(d, t, 0.04, 0.15, 'lowpass', 600); },
-  dash:   (d, t) => noise(d, t, 0.16, 0.3, 'bandpass', 2600, 700, 0.9),
-  dodge:  (d, t) => { noise(d, t, 0.1, 0.2, 'highpass', 4000, 2000); tone(d, t, 0.08, 0.08, 'sine', 1200, 1800); },
-  pickup: (d, t) => { tone(d, t, 0.05, 0.14, 'square', 660); tone(d, t + 0.05, 0.07, 0.14, 'square', 990); },
-  chest:  (d, t) => { tone(d, t, 0.12, 0.12, 'sawtooth', 220, 120); tone(d, t + 0.1, 0.18, 0.15, 'triangle', 880); tone(d, t + 0.16, 0.25, 0.12, 'triangle', 1320); },
-  heal:   (d, t) => { tone(d, t, 0.25, 0.18, 'sine', 520, 780); tone(d, t + 0.08, 0.25, 0.12, 'sine', 780, 1040); },
-  cannon: (d, t) => { noise(d, t, 1.1, 0.9, 'lowpass', 260, 60); tone(d, t, 0.7, 0.6, 'sine', 70, 28); },
-  crackle:(d, t) => noise(d, t, 0.06, 0.12, 'highpass', 3500, 2000),
-  crate:  (d, t) => { [660, 880, 1320, 1760].forEach((f, i) => tone(d, t + i * 0.07, 0.3, 0.14, 'triangle', f)); },
-  count:  (d, t) => tone(d, t, 0.12, 0.2, 'square', 660),
-  start:  (d, t) => { tone(d, t, 1.6, 0.3, 'sine', 220, 210, 0.01); tone(d, t, 1.4, 0.18, 'triangle', 440, 430, 0.01); noise(d, t, 0.6, 0.3, 'lowpass', 400, 80); },
-  fog:    (d, t) => { tone(d, t, 0.9, 0.22, 'sawtooth', 110, 98, 0.08); tone(d, t, 0.9, 0.12, 'sawtooth', 165, 147, 0.08); },
-  feast:  (d, t) => { [392, 523, 659, 784].forEach((f, i) => tone(d, t + i * 0.12, 0.5, 0.16, 'triangle', f)); },
-  win:    (d, t) => { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(d, t + i * 0.13, 0.4, 0.18, 'triangle', f)); },
-  lose:   (d, t) => { [440, 392, 330, 262].forEach((f, i) => tone(d, t + i * 0.18, 0.4, 0.16, 'triangle', f)); },
-  click:  (d, t) => tone(d, t, 0.04, 0.1, 'square', 1200),
-  begin:  (d, t) => { noise(d, t, 0.45, 0.16, 'bandpass', 500, 2600, 0.7); [523, 784, 1047].forEach((f, i) => tone(d, t + 0.06 + i * 0.08, 0.55, 0.11, 'triangle', f)); },   // the start screen: a whoosh and a rising chime
-  chatSend: (d, t) => { tone(d, t, 0.05, 0.07, 'sine', 880); tone(d, t + 0.05, 0.06, 0.05, 'sine', 1175); },
-  chatGet:  (d, t) => { tone(d, t, 0.08, 0.08, 'triangle', 1047); tone(d, t + 0.08, 0.12, 0.07, 'triangle', 784); },
-  deny:   (d, t) => tone(d, t, 0.12, 0.15, 'square', 130, 110),
-  favor:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
-  roll:   (d, t) => { noise(d, t, 0.2, 0.25, 'lowpass', 700, 200); noise(d, t + 0.05, 0.12, 0.15, 'bandpass', 1800, 600, 0.8); },
-  chop:   (d, t) => { tone(d, t, 0.07, 0.35, 'square', 240, 120); noise(d, t, 0.06, 0.3, 'bandpass', 1400, 700, 1.5); },
-  pick:   (d, t) => { tone(d, t, 0.06, 0.3, 'triangle', 1700, 1100); noise(d, t, 0.05, 0.25, 'highpass', 3000); },
-  place:  (d, t) => { tone(d, t, 0.08, 0.3, 'square', 180, 120); noise(d, t, 0.08, 0.2, 'lowpass', 900); tone(d, t + 0.06, 0.06, 0.12, 'square', 360); },
-  splinter:(d, t) => { noise(d, t, 0.35, 0.6, 'bandpass', 1100, 300, 0.7); tone(d, t, 0.2, 0.25, 'sawtooth', 160, 60); },
-  launch: (d, t) => { tone(d, t, 0.18, 0.3, 'triangle', 220, 70); noise(d, t, 0.12, 0.2, 'bandpass', 700, 300, 2); },
-  whistle:(d, t) => { tone(d, t, 1.2, 0.12, 'sine', 1500, 500, 0.15); noise(d, t, 1.2, 0.08, 'bandpass', 2000, 900, 3); },
-  land:   (d, t) => { tone(d, t, 0.35, 0.6, 'sine', 120, 35); noise(d, t, 0.5, 0.6, 'lowpass', 1200, 120); noise(d, t + 0.02, 0.25, 0.3, 'bandpass', 1400, 400, 0.8); },
-  creak:  (d, t) => { tone(d, t, 0.45, 0.12, 'sawtooth', 90, 140, 0.08); noise(d, t, 0.4, 0.12, 'bandpass', 500, 900, 4); },
-  timber: (d, t) => { tone(d, t, 0.3, 0.55, 'sine', 110, 40); noise(d, t, 0.45, 0.5, 'lowpass', 900, 150); noise(d, t + 0.03, 0.3, 0.25, 'bandpass', 2500, 1200, 0.8); },
-  crumble:(d, t) => { noise(d, t, 0.5, 0.6, 'lowpass', 1200, 120); for (let i = 0; i < 4; i++) tone(d, t + i * 0.05, 0.08, 0.15, 'triangle', 600 - i * 90, 300); },
-  ignite: (d, t) => { noise(d, t, 0.6, 0.5, 'bandpass', 600, 2400, 0.6); noise(d, t + 0.1, 0.5, 0.2, 'highpass', 3000, 1500); },
-  hearthDown: (d, t) => { noise(d, t, 1.4, 0.7, 'lowpass', 500, 60); tone(d, t, 1.2, 0.4, 'sine', 110, 40); [392, 330, 262].forEach((f, i) => tone(d, t + 0.2 + i * 0.2, 0.5, 0.14, 'triangle', f)); },
-  hearthUp: (d, t) => { noise(d, t, 0.5, 0.3, 'bandpass', 400, 1800, 0.6); [262, 330, 392, 523].forEach((f, i) => tone(d, t + i * 0.1, 0.4, 0.13, 'triangle', f)); },
-  respawn:(d, t) => { tone(d, t, 0.3, 0.12, 'sine', 392, 523); tone(d, t + 0.12, 0.3, 0.1, 'sine', 523, 784); },
-  coins:  (d, t) => { tone(d, t, 0.06, 0.1, 'square', 1320); tone(d, t + 0.06, 0.1, 0.1, 'square', 1760); },
-  streak: (d, t) => { [659, 880, 1175].forEach((f, i) => tone(d, t + i * 0.06, 0.18, 0.16, 'square', f)); tone(d, t + 0.18, 0.4, 0.12, 'triangle', 1568); },
-  levelup:(d, t) => { [523, 659, 784, 1047, 1319].forEach((f, i) => tone(d, t + i * 0.07, 0.45, 0.16, 'triangle', f)); noise(d, t + 0.3, 0.6, 0.12, 'highpass', 5000, 3000); },
-  pant:   (d, t) => { noise(d, t, 0.25, 0.12, 'bandpass', 900, 600, 2); noise(d, t + 0.35, 0.25, 0.1, 'bandpass', 900, 600, 2); },
+  // fighting
+  swing:  (d, t) => { air(d, t, 0.8, 650, 2000, 0.16); },
+  thrust: (d, t) => { air(d, t, 0.9, 1400, 3000, 0.12, 1.4); },
+  heavy:  (d, t) => { air(d, t, 0.7, 300, 1000, 0.26, 0.8); tone(d, t, 0.24, 0.16, 'sine', 90, 55, 0.06); },
+  punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
+  hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
+  hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
+  armor:  (d, t) => { steel(d, t, 0.42, 1150, 0.28); thud(d, t, 0.3, 170, 0.08); },
+  shatter:(d, t) => { steel(d, t, 0.5, 820, 0.5); steel(d, t + 0.05, 0.35, 1430, 0.4); bits(d, t + 0.08, 0.22, 5, 1900, 0.05); thud(d, t, 0.4, 130, 0.14); },
+  bow:    (d, t) => { pluck(d, t, 45, 0.6, 'mute'); air(d, t + 0.01, 0.35, 2400, 1100, 0.16, 1.4); },
+  draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
+  thunk:  (d, t) => { knock(d, t, 0.4, 330, 0.07); tone(d, t + 0.01, 0.22, 0.09, 'triangle', 190, 180); },
+  dash:   (d, t) => air(d, t, 0.4, 900, 2400, 0.16, 0.9),
+  dodge:  (d, t) => { air(d, t, 0.4, 2600, 5200, 0.12, 1.2); pluck(d, t, 88, 0.12, 'mute'); },
+  roll:   (d, t) => { noise(d, t, 0.24, 0.35, 'lowpass', 500, 180, 0.7, 0.04); noise(d, t + 0.07, 0.14, 0.16, 'bandpass', 1700, 700, 0.7, 0.03); thud(d, t + 0.13, 0.22, 90, 0.1); },
+  pant:   (d, t) => { noise(d, t, 0.26, 0.4, 'bandpass', 1000, 700, 1.6, 0.08); noise(d, t + 0.38, 0.28, 0.32, 'bandpass', 800, 600, 1.6, 0.08); },
+  cannon: (d, t) => { thud(d, t, 0.8, 95, 0.4); noise(d, t, 0.45, 0.4, 'lowpass', 700, 90); },              // someone falls
+  // feet
+  stepGrass: (d, t) => { noise(d, t, 0.07, 0.3, 'bandpass', 2300, 1300, 0.6, 0.015); tone(d, t, 0.05, 0.12, 'sine', 95, 60); },
+  stepDirt:  (d, t) => { noise(d, t, 0.05, 0.32, 'lowpass', 900, 350, 0.7, 0.006); tone(d, t, 0.05, 0.2, 'sine', 105, 60); },
+  stepStone: (d, t) => { noise(d, t, 0.03, 0.3, 'bandpass', 2600, 1700, 1.2); tone(d, t, 0.03, 0.16, 'sine', 210, 120); },
+  stepWater: (d, t) => { noise(d, t, 0.14, 0.32, 'bandpass', 900, 2000, 1.4, 0.02); tone(d, t + 0.03, 0.07, 0.07, 'sine', 500, 900); },
+  // the land
+  chop:   (d, t) => { knock(d, t, 0.75, 240, 0.1); noise(d, t, 0.06, 0.35, 'bandpass', 1500, 700, 1); },
+  pick:   (d, t) => { stone(d, t, 0.6, 980); steel(d, t, 0.14, 2100, 0.2); },
+  creak:  (d, t) => { for (let i = 0; i < 9; i++) { const at = t + i * 0.055 * (1.25 - i * 0.05); tone(d, at, 0.05, 0.07 + i * 0.012, 'sawtooth', 105 + i * 11, 95 + i * 10, 0.004); noise(d, at, 0.03, 0.1, 'bandpass', 700 + i * 60, 600, 5); } },
+  timber: (d, t) => { thud(d, t, 1, 85, 0.35); noise(d, t, 0.5, 0.55, 'lowpass', 1100, 180); noise(d, t + 0.02, 0.55, 0.3, 'bandpass', 3000, 1400, 0.6, 0.03); bits(d, t + 0.12, 0.2, 4, 500, 0.07); },
+  crumble:(d, t) => { thud(d, t, 0.7, 90, 0.25); noise(d, t, 0.55, 0.45, 'lowpass', 1300, 160); bits(d, t + 0.05, 0.35, 7, 620, 0.055); },
+  // building and breaking
+  place:  (d, t) => { knock(d, t, 0.6, 300, 0.1); knock(d, t + 0.09, 0.42, 380, 0.08); thud(d, t, 0.35, 100, 0.1); },
+  placeStone: (d, t) => { stone(d, t, 0.6, 620); thud(d, t, 0.55, 85, 0.16); noise(d, t + 0.05, 0.16, 0.14, 'bandpass', 1500, 800, 1); },
+  woodHit:  (d, t) => { knock(d, t, 0.7, 210, 0.11); noise(d, t, 0.05, 0.3, 'bandpass', 1900, 900, 1); },
+  stoneHit: (d, t) => { stone(d, t, 0.6, 760); },
+  fireHit:  (d, t) => { flame(d, t, 0.4, 0.28); thud(d, t, 0.45, 100, 0.14); noise(d, t, 0.03, 0.4, 'highpass', 3000); },   // a Hearth struck
+  splinter: (d, t) => { knock(d, t, 0.8, 170, 0.16); noise(d, t, 0.3, 0.55, 'bandpass', 1500, 450, 0.6); bits(d, t + 0.05, 0.35, 6, 480, 0.045); },
+  ignite: (d, t) => { flame(d, t, 0.8, 0.7); bits(d, t + 0.05, 0.12, 4, 1500, 0.09); steel(d, t, 0.12, 2600, 0.12); },
+  crackle:(d, t) => { bits(d, t, 0.14, 3, 1500, 0.04); },
+  blast:  (d, t) => { thud(d, t, 1, 80, 0.45); flame(d, t, 0.9, 0.6); noise(d, t, 0.4, 0.5, 'lowpass', 1600, 150); },
+  hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
+  hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
+  // shipments
+  launch: (d, t) => { pluck(d, t, 33, 0.9, 'mute'); knock(d, t + 0.02, 0.5, 190, 0.12); air(d, t + 0.05, 0.4, 500, 1500, 0.3); },
+  whistle:(d, t) => { tone(d, t, 1.2, 0.07, 'sine', 1700, 520, 0.2); noise(d, t, 1.2, 0.14, 'bandpass', 2000, 700, 2.5, 0.4); },
+  land:   (d, t) => { thud(d, t, 1, 90, 0.35); knock(d, t, 0.6, 150, 0.16); noise(d, t, 0.4, 0.4, 'lowpass', 1200, 150); bits(d, t + 0.09, 0.2, 3, 420, 0.06); },
+  crate:  (d, t) => { knock(d, t, 0.6, 220, 0.12); knock(d, t + 0.08, 0.4, 300, 0.09); chime(d, t + 0.1, [69, 73, 76, 81], 0.07, 0.3); },
+  chest:  (d, t) => { knock(d, t, 0.45, 260, 0.1); for (let i = 0; i < 4; i++) tone(d, t + 0.05 + i * 0.035, 0.03, 0.05, 'sawtooth', 190 + i * 30); chime(d, t + 0.16, [76, 81, 85], 0.07, 0.3); },
+  // you
+  pickup: (d, t) => { chime(d, t, [76, 81], 0.055, 0.26); },
+  coins:  (d, t) => { steel(d, t, 0.2, 2900, 0.2); steel(d, t + 0.06, 0.2, 3500, 0.3); },
+  favor:  (d, t) => { chime(d, t, [81, 85], 0.06, 0.25); },
+  heal:   (d, t) => { flute(d, t, 76, 0.16, 0.13); flute(d, t + 0.13, 81, 0.3, 0.13); chime(d, t, [57, 64], 0.06, 0.2); },
+  spell:  (d, t) => { noise(d, t, 0.5, 0.12, 'bandpass', 1500, 5200, 2, 0.12); chime(d, t, [69, 76, 80, 83], 0.05, 0.24); },
+  respawn:(d, t) => { flame(d, t, 0.35, 0.5); chime(d, t + 0.05, [57, 61, 64, 69], 0.08, 0.28); },
+  streak: (d, t) => { chime(d, t, [69, 73, 76, 81], 0.06, 0.34); flute(d, t + 0.2, 81, 0.35, 0.12); },
+  levelup:(d, t) => { chime(d, t, [57, 64, 69, 73, 76, 81], 0.07, 0.36); flute(d, t + 0.35, 76, 0.18, 0.15); flute(d, t + 0.53, 81, 0.6, 0.16); },
+  count:  (d, t) => { knock(d, t, 0.5, 520, 0.07); pluck(d, t, 57, 0.3); },
+  start:  (d, t) => { horn(d, t, 45, 0.5, 0.2); horn(d, t + 0.38, 52, 1.1, 0.24); thud(d, t, 0.6, 75, 0.3); thud(d, t + 0.38, 0.8, 70, 0.4); },
+  fog:    (d, t) => { horn(d, t, 41, 1, 0.22); },
+  feast:  (d, t) => { chime(d, t, [57, 61, 64, 69], 0.12, 0.35); },
+  win:    (d, t) => { [[69, 0], [73, 0.16], [76, 0.32], [81, 0.48], [76, 0.72], [81, 0.88]].forEach(([n, at], i) => { flute(d, t + at, n, i === 5 ? 1.2 : 0.2, 0.18); pluck(d, t + at, n - 12, 0.4); }); [45, 52, 57, 61, 64].forEach((n, i) => pluck(d, t + 0.88 + i * 0.03, n, 0.4)); thud(d, t, 0.5, 80, 0.3); thud(d, t + 0.88, 0.7, 75, 0.4); },
+  lose:   (d, t) => { [[72, 0], [71, 0.28], [69, 0.56], [64, 0.9]].forEach(([n, at], i) => flute(d, t + at, n, i === 3 ? 1.2 : 0.28, 0.15)); [45, 52, 57, 60].forEach((n, i) => pluck(d, t + 0.9 + i * 0.05, n, 0.35)); },
+  // menus and chat
+  click:  (d, t) => { knock(d, t, 0.22, 700, 0.04); },
+  begin:  (d, t) => { flame(d, t, 0.45, 0.8); chime(d, t + 0.08, [57, 64, 69, 72, 76, 81], 0.08, 0.32); },   // the start screen: a fire catching, and a rising strum
+  chatSend: (d, t) => { pluck(d, t, 81, 0.16, 'mute'); },
+  chatGet:  (d, t) => { pluck(d, t, 81, 0.2, 'mute'); pluck(d, t + 0.08, 76, 0.2, 'mute'); },
+  deny:   (d, t) => { knock(d, t, 0.35, 150, 0.08); knock(d, t + 0.09, 0.3, 130, 0.08); },
 };
+// A far-off horn.
+function horn(d, t, n, dur, vol) {
+  const ac = A.ac, f = hz(n), g = ac.createGain(), lp = ac.createBiquadFilter();
+  lp.type = 'lowpass'; lp.frequency.setValueAtTime(f * 2, t); lp.frequency.linearRampToValueAtTime(f * 6, t + dur * 0.35); lp.frequency.linearRampToValueAtTime(f * 2, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + 0.07); g.gain.setTargetAtTime(0.0001, t + dur * 0.75, dur * 0.12);
+  for (const c of [-6, 5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + dur * 1.6); }
+  lp.connect(g); g.connect(d);
+}
+const SOUNDS = Object.keys(SFX);
+const TUNED = new Set(['pickup', 'favor', 'heal', 'spell', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
+const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
+let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 
 // Plays a sound. dist/pan: how far and which side of the camera it happened (0 = right here).
 function play(name, vol = 1, pan = 0) {
-  if (muted || !ac || ac.state !== 'running' || !SFX[name] || vol * VOL.fx <= 0.01) return;
-  SFX[name](out(vol, pan), ac.currentTime + 0.005);
+  if (muted || !soundOn() || !SFX[name] || vol * VOL.fx <= 0.01) return false;
+  const ac = A.ac, now = ac.currentTime, L = lastAt.get(name);
+  if (L && now - L.t < 0.035 && vol <= L.v * 1.3) return false;
+  busy = busy.filter(b => b > now);
+  if (busy.length >= 28 && vol < 0.8) return false;
+  lastAt.set(name, { t: now, v: vol }); busy.push(now + 0.35);
+  const g = ac.createGain(); g.gain.value = vol * (0.92 + Math.random() * 0.16);
+  let head = g;
+  if (vol < 0.6 && !DRY.has(name)) { const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400 + 14000 * vol * vol; g.connect(f); head = f; }   // far off: duller
+  if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
+  head.connect(A.fx);
+  if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 0.2 * (1 - Math.min(1, vol))) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
+  vary = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14;
+  try { SFX[name](g, now + 0.005); } finally { vary = 1; }
+  return true;
 }
 
-// ---- MUSIC: two little loops written as notes and played by the same tone maker. The lobby's tune (A minor, a
-// folk-ish melody over Am F C G), and a quieter, quicker version with drums under a match. No files, about 40 s each.
-let musicOn = true, want = null, playing = null, timer = 0, nextT = 0, stepN = 0, musicGain = null;
-try { musicOn = localStorage.getItem('arena.music') !== '0'; } catch (e) { /* fine */ }
-const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
-const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0); };
-const hz = n => 440 * 2 ** ((n - 69) / 12);
-// A bar of melody: "E5:3 C5:1 -:2" (a note or - for a rest, and how many eighths it lasts).
-const bar = str => { let s = 0; return str.split(' ').map(tok => { const [n, l] = tok.split(':'); const e = { s, n: n === '-' ? null : midi(n), len: +l }; s += +l; return e; }).filter(e => e.n !== null); };
-const CHORDS = { Am: [57, 60, 64], F: [53, 57, 60], C: [55, 60, 64], G: [55, 59, 62], E: [56, 59, 64], Dm: [57, 62, 65] };
-const ROOT = { Am: 45, F: 41, C: 48, G: 43, E: 40, Dm: 50 };
-const TUNE = [
-  'E5:3 C5:1 A4:2 B4:1 C5:1', 'D5:3 C5:1 A4:2 F4:2', 'G4:2 C5:2 E5:2 D5:1 C5:1', 'D5:4 B4:2 G4:2',
-  'E5:2 A5:2 G5:2 E5:1 D5:1', 'C5:3 D5:1 E5:2 C5:2', 'G4:2 C5:1 D5:1 E5:2 G5:2', 'E5:3 D5:1 B4:2 G#4:2',
-].map(bar);
-const SONGS = {
-  lobby: { bpm: 92, vol: 0.2, prog: ['Am', 'F', 'C', 'G', 'Am', 'F', 'C', 'E', 'Am', 'F', 'C', 'G', 'Dm', 'F', 'C', 'E'], tune: [...TUNE, ...TUNE.map(() => [])], drums: false },
-  match: { bpm: 112, vol: 0.09, prog: ['Am', 'Am', 'F', 'F', 'C', 'C', 'G', 'E'], tune: [], drums: true },
-};
-function stepAt(S, i, t, sp) {
-  const b = Math.floor(i / 8) % S.prog.length, s = i % 8, ch = S.prog[b], dest = musicGain;
-  const r = ROOT[ch];                                   // bass: a pulse on the root and fifth
-  if (s === 0) tone(dest, t, sp * 2.8, 0.5, 'triangle', hz(r));
-  if (s === 3) tone(dest, t, sp * 0.9, 0.35, 'triangle', hz(r));
-  if (s === 4) tone(dest, t, sp * 1.8, 0.4, 'triangle', hz(r + 7));
-  if (s === 6) tone(dest, t, sp * 1.8, 0.35, 'triangle', hz(r + 12));
-  const c = CHORDS[ch], tones = [c[0], c[1], c[2], c[0] + 12], pat = [0, 1, 2, 3, 2, 1, 2, 1];   // a plucked arpeggio
-  tone(dest, t, sp * 0.9, S.drums ? 0.07 : 0.09, 'square', hz(tones[pat[s]] + 12));
-  for (const e of S.tune[b] || []) if (e.s === s) {    // the tune, with a softer echo an octave down
-    tone(dest, t, sp * e.len * 0.95, 0.3, 'triangle', hz(e.n), hz(e.n), 0.02);
-    tone(dest, t + sp * 0.5, sp * e.len * 0.8, 0.06, 'triangle', hz(e.n - 12), hz(e.n - 12), 0.02);
-  }
-  if (S.drums) {
-    if (s === 0 || s === 4) tone(dest, t, 0.18, 0.7, 'sine', 120, 45);
-    if (s === 2 || s === 6) noise(dest, t, 0.12, 0.35, 'bandpass', 1800, 900, 0.8);
-    noise(dest, t, 0.04, s % 2 ? 0.08 : 0.14, 'highpass', 7000);
-  }
-}
-function schedule() {
-  if (!playing || !ac) return;
-  const S = SONGS[playing], sp = 60 / S.bpm / 2;
-  if (nextT < ac.currentTime - 0.1) nextT = ac.currentTime + 0.05;   // fell behind (a hidden tab): skip ahead, no burst of notes
-  while (nextT < ac.currentTime + 0.3) { stepAt(S, stepN, nextT, sp); nextT += sp; stepN++; }
-}
-function stopSong() {
-  clearInterval(timer); timer = 0; playing = null;
-  if (musicGain && ac) { const g = musicGain; g.gain.setTargetAtTime(0.0001, ac.currentTime, 0.25); setTimeout(() => g.disconnect(), 1500); }
-  musicGain = null;
-}
-function startSong() {
-  if (playing === want && (timer || !want)) return;
-  stopSong();
-  if (!want || !musicOn || !ac || ac.state !== 'running') return;
-  playing = want;
-  musicGain = ac.createGain(); musicGain.gain.value = 0.0001; musicGain.connect(master);
-  musicGain.gain.setTargetAtTime(Math.max(0.0001, SONGS[want].vol * VOL.music), ac.currentTime, 0.6);
-  nextT = ac.currentTime + 0.15; stepN = 0;
-  timer = setInterval(schedule, 60); schedule();
-}
-// Which tune should play now: 'lobby', 'match' or null for none. Starts once the browser allows sound.
-function setSong(name) { want = name; startSong(); }
-function setMusic(on) { musicOn = on; try { localStorage.setItem('arena.music', on ? '1' : '0'); } catch (e) { /* fine */ } stopSong(); startSong(); }
-const isMusicOn = () => musicOn;
+// One sound at a set time, for a recording (tools/record_music.mjs).
+function recordSound(name, t) { vary = 1; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); }
 
-return { volume, setVolume, unlockAudio, setMuted, isMuted, play, setSong, setMusic, isMusicOn };
+// ---- the world around you: fires, a little wind, birds ----
+// Called a few times a second. fire: how near the closest lit fire is (0 to 1), and on which side; water: the same for
+// a pond; quiet: no birds (a fight, the lobby).
+const W = { fire: null, wind: null, water: null, bird: 0 };
+function loop(make, secs) {
+  const ac = A.ac, sr = 22050, n = Math.floor(sr * secs), buf = ac.createBuffer(1, n, sr), y = buf.getChannelData(0);
+  make(y, sr); const x = Math.floor(sr * 0.25);                         // (the end runs into the start)
+  for (let i = 0; i < x; i++) { const k = i / x; y[i] = y[i] * k + y[n - x + i] * (1 - k); }
+  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null;
+  s.buffer = buf; s.loop = true; s.loopEnd = (n - x) / sr; g.gain.value = 0; s.connect(g); if (p) { g.connect(p); p.connect(A.amb); } else g.connect(A.amb);
+  s.start(); return { g, p, ac };
+}
+function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true }) {
+  if (!soundOn() || A.recording) return;
+  const ac = A.ac, now = ac.currentTime, R = Math.random;
+  if (!W.fire || W.fire.ac !== ac) {
+    W.fire = loop((y, sr) => {                                          // a low flutter and pops of all sizes
+      let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.03; b += (a - b) * 0.05; y[i] = b * 2.4 * (0.7 + 0.3 * Math.sin(i / sr * 17) * Math.sin(i / sr * 5.3)); }
+      for (let k = 0; k < 95; k++) { const at = Math.floor(R() * (y.length - 900)), v = 0.12 + R() ** 5 * 0.8, l = 40 + R() * 260, f = 0.25 + R() * 0.6; for (let i = 0; i < l * 3; i++) y[at + i] += Math.sin(i * f) * (R() * 0.6 + 0.4) * v * Math.exp(-i / l * 2.2); }
+    }, 7);
+    W.wind = loop(y => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { a += ((R() * 2 - 1) - a) * 0.05; b += (a - b) * 0.08; y[i] = b * 2.2 * (0.6 + 0.4 * Math.sin(i / y.length * Math.PI * 4)); } }, 9);
+    W.water = loop((y, sr) => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.25; b += (a - b) * 0.04; y[i] = (a - b) * 0.35 * (0.6 + 0.4 * Math.sin(i / sr * 2.1) * Math.sin(i / sr * 3.7)); } for (let k = 0; k < 30; k++) { const at = Math.floor(R() * (y.length - 2000)), f = 0.1 + R() * 0.12; for (let i = 0; i < 1500; i++) y[at + i] += Math.sin(i * (f + i * 0.00004)) * 0.1 * Math.exp(-i / 350); } }, 6);
+  }
+  const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
+  set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * 0.1); set(W.water, water * water * 0.22, waterPan);
+  if (birds && !muted && now > W.bird) {                                // a bird somewhere in the trees, now and then
+    if (W.bird) { const g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; g.gain.value = 0.35 + R() * 0.5; if (p) { p.pan.value = R() * 1.4 - 0.7; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); const s = ac.createGain(); s.gain.value = 0.7 * VOL.fx; g.connect(s); s.connect(A.room); setTimeout(() => { g.disconnect(); s.disconnect(); }, 5000); bird(g, now + 0.05); }
+    W.bird = now + 5 + R() * 13;
+  }
+}
+function bird(d, t) {
+  const R = Math.random, f = 2300 + R() * 1500, kind = Math.floor(R() * 3);
+  if (kind === 0) for (let i = 0, n = 3 + R() * 4; i < n; i++) tone(d, t + i * 0.13, 0.09, 0.045, 'sine', f * (1 + (i % 2) * 0.12), f * (0.86 + (i % 2) * 0.2), 0.015);
+  else if (kind === 1) { tone(d, t, 0.28, 0.045, 'sine', f * 0.8, f * 0.86, 0.05); tone(d, t + 0.36, 0.42, 0.045, 'sine', f * 0.64, f * 0.6, 0.05); }   // two calling notes
+  else for (let i = 0; i < 9; i++) tone(d, t + i * 0.055, 0.045, 0.02 + i * 0.003, 'sine', f * 1.1, f * 0.9, 0.01);                                       // a trill
+}
+
+return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, isMuted, noise, tone, string, pluck, hit, flute, SOUNDS, play, recordSound, ambience };
 })();
 
 // ---- client/menus.js ----
@@ -8057,6 +8348,145 @@ function updateGuide(m, me, touch, now) {
 return { guideOn, resetGuide, updateGuide };
 })();
 
+// ---- client/music.js ----
+const __client_music_js = (() => {
+const { A, soundOn, onSound, hit, pluck, flute } = __client_audio_js;
+// MUSIC, written as notes and played by the same strings and flute as the rest (audio.js). No files.
+//   lobby   a fireside tune in six-eight: two lutes, a flute that comes and goes, a hand drum. About a minute and a half
+//           before it comes round again.
+//   match   follows the match. Nothing much going on: a lute now and then, over a low drone, with long rests. The more
+//           danger (setDanger, 0 to 1), the more joins in: bass and shaker, then hand drums and a driving low string, then
+//           the big drum. It never gets in the way of hearing someone come up behind you.
+
+
+
+let musicOn = true, want = null, playing = null, timer = 0, nextT = 0, stepN = 0, out = null, danger = 0, felt = 0;
+try { musicOn = localStorage.getItem('arena.music') !== '0'; } catch (e) { /* fine */ }
+
+const NOTE = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+const midi = n => { const m = /^([A-G])(#?)(\d)$/.exec(n); return 12 * (+m[3] + 1) + NOTE[m[1]] + (m[2] ? 1 : 0); };
+// A bar of melody: "E5:3 C5:1 -:2" (a note or - for a rest, and how many eighths it lasts).
+const bar = str => { let s = 0; return str.split(' ').filter(Boolean).map(tok => { const [n, l] = tok.split(':'); const e = { s, n: n === '-' ? null : midi(n), len: +l }; s += +l; return e; }).filter(e => e.n !== null); };
+// Chords: the bass note, then the strings above it from low to high.
+const CH = {
+  Am: [45, 52, 57, 60, 64], C: [48, 55, 60, 64, 67], G: [43, 50, 55, 59, 62], F: [41, 53, 57, 60, 65], Dm: [50, 57, 62, 65, 69],
+  Em: [40, 52, 55, 59, 64], E: [40, 52, 56, 59, 64], D: [50, 57, 62, 66, 69], A: [45, 52, 57, 61, 64], Bb: [46, 53, 58, 62, 65],
+};
+
+// ---- the lobby ----
+const TUNE_A = ['A4:2 C5:1 E5:2 D5:1', 'E5:3 G5:2 E5:1', 'D5:2 B4:1 G4:2 B4:1', 'C5:1 B4:1 G4:1 A4:3', 'A4:2 C5:1 F5:2 E5:1', 'E5:2 D5:1 C5:2 G4:1', 'B4:2 C5:1 D5:1 C5:1 B4:1', 'A4:5 -:1'].map(bar);
+const TUNE_B = ['C5:2 F5:1 A5:3', 'G5:2 F5:1 E5:1 D5:2', 'E5:2 G5:1 B5:2 A5:1', 'A5:2 G5:1 E5:3', 'F5:2 E5:1 C5:2 A4:1', 'G4:2 C5:1 E5:3', 'D5:2 F5:1 E5:1 D5:1 C5:1', 'B4:3 G#4:2 -:1'].map(bar);
+const PROG_A = ['Am', 'C', 'G', 'Am', 'F', 'C', 'G', 'Am'], PROG_B = ['F', 'G', 'Em', 'Am', 'F', 'C', 'Dm', 'E'];
+const REST = Array(8).fill([]);
+// Each part: chords, tune, how busy the second lute is, the drum.
+const FORM = [
+  [PROG_A.slice(0, 4), [], 0, 0], [PROG_A, TUNE_A, 0, 0], [PROG_A, TUNE_A, 1, 1], [PROG_B, TUNE_B, 1, 1], [PROG_A, TUNE_A, 1, 1],
+  [PROG_B, REST, 2, 0], [PROG_A, TUNE_A, 2, 1], [['F', 'G', 'Am', 'Am'], ['A4:3 C5:3', 'B4:3 D5:3', 'A4:6', '-:6'].map(bar), 0, 0],
+];
+const LOBBY = FORM.flatMap(([prog, tune, busy, drum], part) => prog.map((ch, i) => ({ ch: CH[ch], tune: tune[i] || [], next: CH[prog[(i + 1) % prog.length]], busy, drum, part, last: i === prog.length - 1 })));
+const swing = (i) => (Math.sin(i * 12.9898) * 43758.5453) % 1;                    // the same small unevenness each time round
+function lobbyStep(i, t, sp) {
+  const b = LOBBY[Math.floor(i / 6) % LOBBY.length], s = i % 6, c = b.ch, t1 = t + Math.abs(swing(i)) * 0.012, v = 0.9 + 0.2 * swing(i * 3.7);
+  // first lute: the bass, then up and down the chord
+  if (s === 0) pluck(out.lute, t1, c[0], 0.5 * v, 'bass');
+  else pluck(out.lute, t1, c[[0, 2, 3, 4, 3, 2][s]], (s === 3 ? 0.3 : 0.23) * v, 'lute', sp * 3.5);
+  if (s === 3) pluck(out.lute, t1, c[0] + 7 > 55 ? c[0] : c[0] + 7, 0.3, 'bass');
+  // second lute: high answers
+  if (b.busy && (s === 2 || s === 5)) pluck(out.side, t1, c[s === 2 ? 4 : 3] + 12, 0.13 * v);
+  if (b.busy === 2) { const run = [4, 3, 4, 2, 3, 4]; if (s !== 0) pluck(out.side, t1, c[run[s]] + 12, 0.17 * v); if (s === 0) for (let k = 1; k < 5; k++) pluck(out.side, t1 + k * 0.022, c[k], 0.16); }
+  for (const e of b.tune) if (e.s === s) {
+    flute(out.lead, t, e.n, sp * e.len * 0.96, 0.2);
+    if (b.part === 4 || b.part === 6) pluck(out.side, t, e.n, 0.16);                // (the last times round, a lute plays along)
+  }
+  if (b.drum) { if (s === 0) drum(out.drum, t1, 0.4, 92); if (s === 3) drum(out.drum, t1, 0.24, 120); if (s === 2 || s === 5) shake(out.drum, t1, 0.05); if (b.last && s > 3) drum(out.drum, t1, 0.2, 150); }
+}
+const drum = (d, t, v, f) => hit(d, t, f < 100 ? 'low' : f < 140 ? 'mid' : 'high', v);
+const shake = (d, t, v) => hit(d, t, 'shake', v);
+
+// ---- a match ----
+const PROG_M = ['Am', 'Am', 'F', 'G', 'Am', 'Am', 'Dm', 'E', 'Am', 'C', 'G', 'Dm', 'F', 'C', 'E', 'Am'];
+const CALM = ['A4:3 C5:1 B4:4', '-:8', 'C5:2 A4:2 F4:4', 'G4:6 -:2', 'E5:3 D5:1 C5:4', '-:4 B4:2 A4:2', 'D5:4 A4:4', 'B4:6 -:2', 'A4:2 E5:6', 'G4:4 E5:4', '-:2 D5:2 B4:4', 'A4:8', 'C5:3 F5:1 E5:4', '-:8', 'B4:3 G#4:5', 'A4:8'].map(bar);
+const CALL = ['E5:1 E5:1 A5:2 G5:1 E5:3', 'D5:1 E5:1 G5:2 E5:4', 'A5:2 G5:1 E5:1 D5:4', 'E5:1 D5:1 C5:1 D5:1 A4:4'].map(bar);
+function matchStep(i, t, sp) {
+  const B = Math.floor(i / 8), b = B % 16, s = i % 8, ch = PROG_M[b], c = CH[ch], phrase = Math.floor(B / 8), v = 0.9 + 0.2 * swing(i * 1.7);
+  felt += (danger - felt) * (danger > felt ? 0.14 : 0.025);                         // (joins in quickly, leaves slowly)
+  const x = felt, rest = phrase % 3 === 2 && x < 0.25;                               // calm: one phrase in three is silence
+  if (!rest && x < 0.7) {
+    if (s === 0 && B % 2 === 0) { pluck(out.lute, t, c[0], 0.34 * v, 'bass'); if (B % 4 === 0) for (let k = 1; k < 4; k++) pluck(out.lute, t + k * 0.05, c[k], 0.12); }
+    for (const e of CALM[b]) if (e.s === s) pluck(out.lute, t, e.n, 0.26 * v * (1 - x * 0.6));
+  }
+  if (x > 0.25) {                                                                    // something's up: bass and a shaker
+    const k = Math.min(1, (x - 0.25) * 4);
+    if (s === 0 || s === 3 || s === 6) pluck(out.lute, t, c[0] - (c[0] > 47 ? 12 : 0) + (s === 6 ? 12 : 0), 0.4 * k * v, 'bass', sp * 1.6);
+    shake(out.drum, t, (s % 2 ? 0.03 : 0.06) * k);
+  }
+  if (x > 0.5) {                                                                     // a fight: hand drums, a driving low string, the flute calling
+    const k = Math.min(1, (x - 0.5) * 5);
+    if ([0, 3, 6].includes(s)) drum(out.drum, t, 0.5 * k * v, 88);
+    if (s === 4 || (B % 2 && s === 7)) drum(out.drum, t, 0.32 * k, 150);
+    pluck(out.side, t, c[s % 2 ? 2 : 1], 0.2 * k * v, 'mute');
+    if (B % 8 >= 4) for (const e of CALL[b % 4]) if (e.s === s) flute(out.lead, t, e.n - (x > 0.8 ? 0 : 12), sp * e.len * 0.8, 0.09 * k);
+  }
+  if (x > 0.78 && (s === 0 || (s === 5 && B % 2))) hit(out.drum, t, 'big', 0.6);   // the big drum
+}
+
+const SONGS = { lobby: { eighth: 60 / 70 / 3, vol: 0.85, step: lobbyStep }, match: { eighth: 60 / 104 / 2, vol: 0.5, step: matchStep } };
+const LENGTH = { lobby: LOBBY.length * 6 * SONGS.lobby.eighth, match: 16 * 8 * SONGS.match.eighth };
+
+// Where the instruments sit: lute left of the middle, its answer right, flute in front, a touch of room.
+function band(vol) {
+  const ac = A.ac, all = ac.createGain(); all.gain.value = 0.0001; all.connect(A.music);
+  const o = { all, vol, sends: [] };
+  for (const [k, pan, wet] of [['lute', -0.22, 0.22], ['side', 0.35, 0.3], ['lead', 0.06, 0.4], ['drum', 0, 0.12]]) {
+    const g = ac.createGain(); let head = g;
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p); head = p; }
+    head.connect(all);
+    const s = ac.createGain(); s.gain.value = wet; g.connect(s); o.sends.push(s); o[k] = g;
+  }
+  const w = ac.createGain(); w.gain.value = 0.0001; for (const s of o.sends) s.connect(w); w.connect(A.room); o.wet = w;
+  return o;
+}
+function level(o, v, secs) { const t = A.ac.currentTime; for (const g of [o.all, o.wet]) g.gain.setTargetAtTime(Math.max(0.0001, v * (g === o.wet ? 0.8 * musicVol() : 1)), t, secs); }
+const musicVol = () => (A.music ? A.music.gain.value : 1);
+function schedule() {
+  if (!playing || !out) return;
+  const S = SONGS[playing], sp = S.eighth, now = A.ac.currentTime;
+  if (nextT < now - 0.1) nextT = now + 0.05;                                        // fell behind (a hidden tab): skip ahead, no burst of notes
+  while (nextT < now + 0.35) { S.step(stepN, nextT, sp); nextT += sp; stepN++; }
+  if (stepN % 4 === 0) level(out, out.vol, 0.5);
+}
+function stopSong() {
+  clearInterval(timer); timer = 0; playing = null;
+  if (out && A.ac) { const o = out; level(o, 0, 0.3); setTimeout(() => { o.all.disconnect(); o.wet.disconnect(); }, 2500); }
+  out = null;
+}
+function startSong() {
+  if (playing === want && (timer || !want)) return;
+  stopSong();
+  if (!want || !musicOn || !soundOn()) return;
+  playing = want; out = band(SONGS[want].vol); level(out, out.vol, 0.8);
+  nextT = A.ac.currentTime + 0.2; stepN = 0; felt = 0;
+  timer = setInterval(schedule, 70); schedule();
+}
+onSound(startSong);
+// Which tune should play now: 'lobby', 'match' or null for none. Starts once the browser allows sound.
+function setSong(name) { want = name; startSong(); }
+function setMusic(on) { musicOn = on; try { localStorage.setItem('arena.music', on ? '1' : '0'); } catch (e) { /* fine */ } stopSong(); startSong(); }
+const isMusicOn = () => musicOn;
+// How dangerous it is right now, 0 (nobody about) to 1 (in the thick of it).
+function setDanger(v) { danger = Math.max(0, Math.min(1, v)); }
+// A song for a recording or a measurement (tools/record_music.mjs), a piece at a time: go(t) writes it up to t seconds in.
+// feel: the danger, a number or a function of the time.
+function stream(name, feel) {
+  const S = SONGS[name], f = typeof feel === 'function' ? feel : () => feel || 0;
+  out = band(S.vol); out.all.gain.value = S.vol; out.wet.gain.value = S.vol * 0.8; felt = f(0);
+  let i = 0, t = 0.1;
+  return to => { while (t < to) { danger = f(t); S.step(i++, t, S.eighth); t += S.eighth; } };
+}
+
+return { LENGTH, setSong, setMusic, isMusicOn, setDanger, stream };
+})();
+
 // ---- client/chatbox.js ----
 const __client_chatbox_js = (() => {
 const { QUICK, CHAT_MAX } = __shared_chat_js;
@@ -8336,12 +8766,14 @@ const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
-const { setMuted, isMuted, setMusic, isMusicOn, volume, setVolume } = __client_audio_js;
+const { setMuted, isMuted, volume, setVolume } = __client_audio_js;
+const { setMusic, isMusicOn } = __client_music_js;
 const { chatMode, setChatMode } = __client_chatbox_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } = __client_online_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
 
 
 
@@ -9355,7 +9787,7 @@ const __client_main_js = (() => {
 const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
-const { hurt } = __shared_combat_js;
+const { hurt, hiddenFrom } = __shared_combat_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom } = __shared_data_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
@@ -9367,7 +9799,9 @@ const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
-const { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } = __client_audio_js;
+const { play, unlockAudio, setMuted, isMuted, ambience } = __client_audio_js;
+const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
+const { setSong, setMusic, isMusicOn, setDanger } = __client_music_js;
 const { iconURL, SPELL_COL } = __client_art_js;
 const { bodyFrames } = __client_body_js;
 const { showStart } = __client_start_js;
@@ -9379,6 +9813,8 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_c
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
+
 
 
 
@@ -9598,7 +10034,7 @@ function frameBody(ts) {
       // frames a second (counted over half a second) and, online, the ping
       G.fpsN = (G.fpsN || 0) + 1;
       if (G.time - (G.fpsT || 0) >= 0.5) {
-        const fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time;
+        const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
         $('perf').innerHTML = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
       }
@@ -9716,22 +10152,13 @@ function moveCam(dt) {
 function toWorld(cx, cy) { return { x: G.cam.x + (cx * V.dpr) / V.scale, y: G.cam.y + (cy * V.dpr) / V.scale }; }
 
 // ---------------- effects ----------------
-function burst(x, y, n, cols, speed = 60, z = 6, size = 1) {
-  const P = G.fx.parts;
-  for (let i = 0; i < n && P.length < 700; i++) {
-    const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
-    P.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 30 + Math.random() * 60, g: 220, life: 0.35 + Math.random() * 0.35, max: 0.7, col: cols[(Math.random() * cols.length) | 0], s: size + (Math.random() < 0.3 ? 1 : 0) });
-  }
-}
+const burst = (x, y, n, cols, speed, z, size) => burstIn(G.fx.parts, x, y, n, cols, speed, z, size);   // (every other kind: parts.js)
 function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
-  for (const p of fx.parts) {
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; p.life -= dt;
-    if (p.z < 0) { p.z = 0; p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; }
-  }
-  fx.parts = fx.parts.filter(p => p.life > 0);
+  stepParts(fx.parts, dt);
+  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
@@ -9752,7 +10179,7 @@ function updateFx(dt) {
     if (!fl.landed && fl.a >= FALL) {                   // it hits the ground: leaves and dust all along where it lands
       fl.landed = true;
       const TS = G.m ? G.m.map.tile : 16, x0 = (fl.tx + 0.5) * TS, y0 = (fl.ty + 1) * TS - 2;
-      for (let d = 8; d <= 40; d += 8) burst(x0 + fl.dir * d, y0, d > 20 ? 5 : 2, d > 20 ? ['#35521f', '#5a8634', '#6d9a3e', '#8a5a34'] : ['#8a5a34', '#c8b48a'], 45, 3);
+      for (let d = 8; d <= 40; d += 8) { if (d > 20) leaves(fx.parts, x0 + fl.dir * d, y0, 9, 4, 12); dust(fx.parts, x0 + fl.dir * d, y0, 2); chips(fx.parts, x0 + fl.dir * d, y0, 3, d > 20 ? 1 : 2, WOOD); }
       sfx('timber', x0, y0);
       const [v] = where(x0, y0); G.shake = Math.max(G.shake, v * 2.5);
     }
@@ -9760,7 +10187,54 @@ function updateFx(dt) {
   });
 }
 
+// Feet: a step every so often, on whatever they're walking on. Others' too, quieter, unless they're hidden from you.
+const STEP = { [T.DIRT]: 'stepDirt', [T.SAND]: 'stepDirt', [T.RUBBLE]: 'stepStone', [T.PEBBLES]: 'stepStone', [T.MARBLE]: 'stepStone', [T.FLOOR]: 'stepStone' };
+function footsteps() {
+  if (quiet() || G.paused) return;
+  const m = G.m, feet = G.feet || (G.feet = new Map()), gap = Budget.k < 0.6 ? Infinity : 0.09;   // (others' steps: about 11 a second between them; none on a struggling device)
+  for (const f of m.fighters) {
+    const mine = f === G.me, x = G.online ? f.px : f.x, y = G.online ? f.py : f.y;
+    let s = feet.get(f.id); if (!s) feet.set(f.id, s = { x, y, d: 0 });
+    const d = Math.hypot(x - s.x, y - s.y); s.x = x; s.y = y;
+    if (!f.alive || f.rollT > 0 || d > 12) { s.d = 0; continue; }
+    s.d += d;
+    if (s.d < (f.sprinting ? 19 : 15)) continue;
+    s.d = 0;
+    if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
+    const t = m.map.tiles[Math.floor(y / m.map.tile) * m.map.n + Math.floor(x / m.map.tile)];
+    sfx(STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
+  }
+}
+// Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
+// dangerous it is for the music (only from what you can see: it never gives away someone hiding).
+function around() {
+  const m = G.m, map = m.map, TS = map.tile;
+  if (G.state !== 'play') { ambience({ fire: 0.5, wind: 0.5, birds: false }); setDanger(0); return; }
+  const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
+  let fire = 0, firePan = 0, water = 0, waterPan = 0;
+  const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
+  for (const b of Object.values(m.builds)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
+  for (const f of m.fires) { const v = Math.min(1, near(f.x, f.y, 240) * 1.3); if (v > fire) { fire = v; firePan = side(f.x); } }
+  const tx = Math.floor(cx / TS), ty = Math.floor(cy / TS);
+  for (let y = ty - 8; y <= ty + 8; y += 2) for (let x = tx - 8; x <= tx + 8; x += 2) if (x >= 0 && y >= 0 && x < map.n && y < map.n && map.tiles[y * map.n + x] === T.WATER) { const v = near((x + 0.5) * TS, (y + 0.5) * TS, 130); if (v > water) { water = v; waterPan = side((x + 0.5) * TS); } }
+  const me = G.me; let d = 0;
+  if (me && me.alive && m.phase === 'live') {
+    let close = 0, n = 0;
+    for (const g of m.fighters) {
+      if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
+      if (Math.abs(g.x - cx) > V.w / 2 || Math.abs(g.y - cy) > V.h / 2) continue;
+      close = Math.max(close, 1 - Math.hypot(g.x - me.x, g.y - me.y) / 260); n++;
+    }
+    d = close * 0.55 + Math.min(4, n) * 0.07 + (m.time - (me.hurtT ?? -9) < 5 ? 0.3 : 0) + (m.time < (G.hitAt || 0) + 5 ? 0.15 : 0);
+    const top = Math.max(...m.teams.map(t => t.score)), left = m.cfg.match.timeLimit - (m.time - m.liveT);
+    if (top > m.cfg.match.killsToWin * 0.85 || left < 60) d = Math.max(d, 0.35) + 0.1;            // the last stretch
+  }
+  setDanger(m.phase === 'over' ? 0 : d);
+  ambience({ fire, firePan, water, waterPan, wind: 1, birds: d < 0.3 && m.phase !== 'over' });
+}
+
 // ---------------- what happened → what you see and hear ----------------
+const awayFrom = (src, x, y) => (src ? Math.atan2(y - src.y, x - src.x) : Math.random() * 7);
 const quiet = () => G.state !== 'play';
 function where(x, y) {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2, d = Math.hypot(x - cx, y - cy);
@@ -9791,7 +10265,17 @@ function onEvent(e) {
       const g = F(e.id), src = e.by ? F(e.by) : null;
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0;
-      burst(g.x, g.y, Math.min(12, 3 + e.amount / 4), e.cause === 'fire' ? ['#ff7a2b', '#ffd463'] : armorHit ? ['#c9d6e3', '#ffffff', '#a7c4d8'] : ['#d9493b', '#ff7a5c', '#7f2618'], 70, 8);
+      if (where(g.x, g.y)[0] > 0.05) {                     // thrown the way the blow went; steel sparks
+        const dir = awayFrom(src, g.x, g.y), n = Math.min(12, 3 + e.amount / 4);
+        if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 3, FIRE, 8, 40);
+        else {
+          star(fx.parts, g.x, g.y, 9, armorHit ? '#ffffff' : '#ffe9c9', 3 + Math.min(4, e.amount / 9));
+          if (armorHit) sparks(fx.parts, g.x, g.y, 9, n, dir, 2.2, 150, ['#ffffff', '#c9d6e3', '#ffe28a']);
+          else chips(fx.parts, g.x, g.y, 8, n, ['#d9493b', '#ff7a5c', '#7f2618'], dir, 1.9, 85);
+          if (e.broke) chips(fx.parts, g.x, g.y, 9, 12, ['#c9d6e3', '#8fa3b8', '#ffffff'], dir, 7, 100);
+        }
+      }
+      if (src && isMe(src.id)) G.hitAt = G.m.time;
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id) && e.cause !== 'fire') buzz(25);
@@ -9802,7 +10286,7 @@ function onEvent(e) {
     case 'death': {
       const g = F(e.id), k = e.by ? F(e.by) : null;
       fx.corpses.push({ x: g.x, y: g.y, spr: bodyFrames(g.look).dead, t: G.time });
-      burst(g.x, g.y, 18, [g.look.tunic[0], '#d9493b', '#f0e4cc'], 90, 8);
+      chips(fx.parts, g.x, g.y, 8, 14, [g.look.tunic[0], '#d9493b', '#f0e4cc'], awayFrom(k, g.x, g.y), 3, 95); motes(fx.parts, g.x, g.y, 14, TEAMS[g.team].flame, 7, 30); dust(fx.parts, g.x, g.y, 5);
       fx.rings.push({ x: g.x, y: g.y - 4, r0: 3, r1: 20, life: 0.35, max: 0.35, col: '#ffffff' });
       if (quiet()) break;
       sfx('cannon', g.x, g.y, 0.6, 0.12);
@@ -9821,7 +10305,7 @@ function onEvent(e) {
     case 'respawn': {
       const f = F(e.id), tm = TEAMS[f.team];
       if (where(e.x, e.y)[0] > 0.05) {                     // back out of the flames, in the team's colour
-        burst(e.x, e.y - 4, 16, tm.flame, 70, 6); fx.rings.push({ x: e.x, y: e.y, r0: 2, r1: 18, life: 0.4, max: 0.4, col: tm.flame[2] });
+        motes(fx.parts, e.x, e.y, 18, tm.flame, 9, 44); embers(fx.parts, e.x, e.y, 4, 8, tm.flame, 14, 40); fx.rings.push({ x: e.x, y: e.y, r0: 2, r1: 18, life: 0.4, max: 0.4, col: tm.flame[2] });
       }
       if (isMe(e.id)) { play('respawn'); G.viewer = me; G.death = null; if (e.camp) toast('Your Hearth is out: back at the camp', 'bad'); }
       break;
@@ -9838,7 +10322,7 @@ function onEvent(e) {
     }
     case 'roll': {
       const f = F(e.id); sfx('roll', f.x, f.y, 0.6);
-      for (let i = 0; i < 6; i++) G.fx.parts.push({ x: f.x + (Math.random() - 0.5) * 6, y: f.y, z: 1, vx: -(f.rdx || 0) * 22 + (Math.random() - 0.5) * 18, vy: -(f.rdy || 0) * 12 + (Math.random() - 0.5) * 8, vz: 8 + Math.random() * 10, g: 60, life: 0.35, max: 0.35, col: i % 2 ? '#c8b48a' : '#a8946a', s: 1 });   // a puff of dust as you push off
+      dust(fx.parts, f.x - (f.rdx || 0) * 3, f.y, 5, 22, EARTH, 3);        // a puff of dust as you push off
       break;
     }
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
@@ -9849,21 +10333,25 @@ function onEvent(e) {
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
       const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
-      burst(e.tx, e.ty - 6, 12, [col, '#ffffff'], 60, 8);
+      motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' ? 'swing' : 'heal', f.x, f.y, 0.8);
+      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
       if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
-    case 'fireball': { burst(e.x, e.y - 4, 26, ['#ff7a2b', '#ffd463', '#d9493b', '#4a3a30'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('cannon', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
-    case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
+    case 'fireball': { sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
+    case 'fire': sparks(fx.parts, e.x, e.y, 3, 10, 0, 7, 110); embers(fx.parts, e.x, e.y, 3, 8, FIRE, 20, 40); burst(e.x, e.y, 8, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
-    case 'thunk': burst(e.x, e.y, 4, ['#8a6b42', '#c09a63'], 30, 2); sfx('thunk', e.x, e.y, 0.6); break;
-    case 'arrowDrop': burst(e.x, e.y, 2, ['#8a6b42'], 15, 1); break;
+    case 'thunk': chips(fx.parts, e.x, e.y, 5, 4, WOOD, 0, 7, 35); sfx('thunk', e.x, e.y, 0.6); break;
+    case 'arrowDrop': dust(fx.parts, e.x, e.y, 1, 8, EARTH, 2); break;
     case 'gather': {
-      burst(e.x, e.y, 5, e.res === 'wood' ? ['#8a5a34', '#c09a63', '#5a8634'] : ['#a39d91', '#77716a', '#cfc9bc'], 50, 4);
+      if (where(e.x, e.y)[0] > 0.05) {                     // chips fly back at whoever's cutting; stone sparks and dusts
+        const dir = Math.PI + awayFrom(F(e.id), e.x, e.y);
+        chips(fx.parts, e.x, e.y, 7, 5, e.res === 'wood' ? WOOD : STONE, dir, 2.2, 60);
+        if (e.res !== 'wood') { sparks(fx.parts, e.x, e.y, 7, 3, dir, 2.6, 110); dust(fx.parts, e.x, e.y, 1, 10, STONE, 2); }
+      }
       if (e.tx !== undefined) { const g = F(e.id); fx.wobble.set(e.ty * G.m.map.n + e.tx, { a: 0, dir: g && g.x > (e.tx + 0.5) * G.m.map.tile ? -1 : 1 }); }
-      if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) burst(e.x, e.y - 18, 3, ['#5a8634', '#6d9a3e', '#35521f'], 20, 10);   // a few leaves shaken loose
+      if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) leaves(fx.parts, e.x, e.y + 3, 28, 2);   // a few leaves shaken loose
       sfx(e.res === 'wood' ? 'chop' : 'pick', e.x, e.y, 0.8);
       if (isMe(e.id)) { if (e.amount) num(me.x, me.y - 6, `+${e.amount} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); else if (e.full) toast(`You can't carry more ${e.res}`); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
@@ -9877,8 +10365,8 @@ function onEvent(e) {
     }
     case 'rockBreak': {
       fx.crumbles.push(crumbleFx(G.m.map, e.tx, e.ty));
-      burst(e.x, e.y - 6, 8, ['#a39d91', '#cfc9bc'], 60, 8);
-      burst(e.x, e.y - 2, 8, ['#c8bfae', '#d8d0c0'], 30, 2);
+      chips(fx.parts, e.x, e.y, 9, 12, STONE, 0, 7, 75);
+      dust(fx.parts, e.x, e.y, 7, 30, ['#c8bfae', '#d8d0c0', '#a39d91'], 5);
       sfx('crumble', e.x, e.y, 1.1);
       const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
@@ -9894,7 +10382,7 @@ function onEvent(e) {
     case 'build': {
       const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
       if (e.pid) fx.born.set(e.pid, G.time);             // it rises out of the ground (render.js)
-      burst(e.x, e.y + (big ? 10 : 4), big ? 20 : 8, ['#c8b48a', '#8a6b42'], big ? 70 : 40, 2); sfx('place', e.x, e.y, big ? 1 : 0.8);
+      dust(fx.parts, e.x, e.y + (big ? 14 : 7), big ? 14 : 5, big ? 48 : 26, EARTH, big ? 5 : 3); chips(fx.parts, e.x, e.y + (big ? 10 : 4), 4, big ? 8 : 3, isWood(e.kind) ? WOOD : STONE, 0, 7, 45); sfx(e.kind === 'stone' || e.kind === 'quarry' || e.kind === 'armory' ? 'placeStone' : 'place', e.x, e.y, big ? 1 : 0.8);
       if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
       break;
     }
@@ -9903,7 +10391,7 @@ function onEvent(e) {
       if (!quiet() && me && e.team === me.team) toast(`Armory level ${e.level}: ${RARITY[BUILDINGS.armory.levels[e.level - 1].r].name.toLowerCase()} weapons for everyone`, 'gold');
       break;
     }
-    case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
+    case 'unbuild': { dust(fx.parts, e.x, e.y + 6, 6, 28); chips(fx.parts, e.x, e.y, 6, 6, WOOD); sfx('splinter', e.x, e.y, 0.6); break; }
     case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
       if (where(e.x, e.y)[0] > 0.05) {                    // the building at work: a bounce, a ring, sawdust or chips, and what it made
         const col = e.res === 'wood' ? '#c09a63' : '#cfc9bc';
@@ -9916,12 +10404,27 @@ function onEvent(e) {
       break;
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
-    case 'pieceHit': { if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 6, 3, e.kind === 'wall' || e.kind === 'door' ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 40, 6); if (e.cause === 'melee') sfx(e.kind === 'wall' || e.kind === 'door' ? 'chop' : 'pick', e.x, e.y, 0.5); break; }
+    case 'pieceHit': {
+      const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;
+      if (where(e.x, e.y)[0] > 0.1) {
+        const dir = Math.PI + awayFrom(by, e.x, e.y);
+        if (e.cause === 'fire') embers(fx.parts, e.x, e.y, 6, 1, FIRE, 12, 30);
+        else if (e.kind === 'hearth') { sparks(fx.parts, e.x, e.y, 8, 6, dir, 3, 120, TEAMS[e.team].flame); embers(fx.parts, e.x, e.y, 10, 5, TEAMS[e.team].flame, 12, 46); }
+        else { chips(fx.parts, e.x, e.y, 9, 4, wood ? WOOD : STONE, dir, 2.4, 60); if (!wood) sparks(fx.parts, e.x, e.y, 9, 2, dir, 2.4, 110); }
+      }
+      if (e.cause === 'melee') sfx(e.kind === 'hearth' ? 'fireHit' : wood ? 'woodHit' : 'stoneHit', e.x, e.y, e.kind === 'hearth' ? 0.8 : 0.6);
+      break;
+    }
     case 'pieceBreak': {
       const wood = e.kind === 'wall' || e.kind === 'door';
-      burst(e.x, e.y - 6, 22, wood ? ['#8a5a34', '#c09a63', '#5a3a22'] : ['#a39d91', '#77716a', '#cfc9bc'], 90, 8, 2);
+      if (where(e.x, e.y)[0] > 0.05) {
+        const bigger = PIECES[e.kind].size ? 2 : 1;
+        chips(fx.parts, e.x, e.y, 9, 18 * bigger, wood ? WOOD : STONE, 0, 7, 95 * Math.sqrt(bigger)); dust(fx.parts, e.x, e.y + 5, 6 * bigger, 34 * bigger, wood ? EARTH : ['#c8bfae', '#a39d91'], 5);
+        if (e.kind === 'hearth') { sparks(fx.parts, e.x, e.y, 8, 24, 0, 7, 200, TEAMS[e.team].flame); smoke(fx.parts, e.x, e.y, 10, 14, 8, undefined, 20); motes(fx.parts, e.x, e.y, 20, TEAMS[e.team].flame, 14, 60); }
+        else if (bigger > 1) smoke(fx.parts, e.x, e.y, 10, 7, 7, undefined, 24);
+      }
       sfx(wood ? 'splinter' : 'crumble', e.x, e.y);
-      if (PIECES[e.kind].size) { burst(e.x, e.y - 10, 26, wood ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 110, 12, 2); const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 4); }
+      if (PIECES[e.kind].size) { const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 4); }
       if (quiet() || !me) break;
       if (PIECES[e.kind].size && e.byTeam >= 0) {                // a building down: points for whoever did it
         const by = G.m.teams[e.byTeam], name = PIECES[e.kind].name.toLowerCase();
@@ -9942,7 +10445,7 @@ function onEvent(e) {
       else feed(`${by ? dot(e.byTeam) + esc(by.name) + ' put out ' : ''}${dot(e.team)}${esc(tm.name)}’s Hearth${pts}`);
       break;
     }
-    case 'hearthUp': if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
+    case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
     case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
@@ -9958,8 +10461,7 @@ function onEvent(e) {
       const [v] = where(e.x, e.y);
       G.shake = Math.max(G.shake, v * 4);
       fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 28, life: 0.45, max: 0.45, col: '#c8b48a' });
-      burst(e.x, e.y, 20, ['#c8b48a', '#a39a8a', '#8a6b42'], 90, 2);
-      burst(e.x, e.y - 6, 8, ['#a87a48', '#6b4528'], 60, 8);
+      dust(fx.parts, e.x, e.y, 16, 62, EARTH, 6); chips(fx.parts, e.x, e.y, 6, 9, WOOD, 0, 7, 70);
       sfx('land', e.x, e.y, 1, 0.2);
       break;
     }
