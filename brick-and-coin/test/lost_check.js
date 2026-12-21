@@ -1,6 +1,6 @@
 /* Brick & Coin v0.49, against wrangler dev (DEV_FAST: the 10-minute wait is 4 s): a listing its owner's game no longer reports
    is closed; one it reports stays; a game that reports none (from before v0.38) closes nothing.  node brick-and-coin/test/lost_check.js */
-const B = 'http://127.0.0.1:8787';
+const B = process.argv[2] || 'http://127.0.0.1:8787';
 const call = async (p, body, tok) => { const h = { 'content-type': 'application/json' }; if (tok) h.authorization = 'Bearer ' + tok; const r = await fetch(B + '/api' + p, { method: body ? 'POST' : 'GET', headers: h, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, d: await r.json().catch(() => null) }; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
 (async () => { let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') + m); if (!c) fails++; };

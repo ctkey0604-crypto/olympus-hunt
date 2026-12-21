@@ -2,6 +2,11 @@
 // Recent updates, newest first, shown from the title screen and from Options. To add an update, put a new entry at the
 // top: a version, a date, and short lines under new / changed / fixed (leave out any that are empty).
 const NEWS = [
+  { v: '1.2.1', date: 'December 2026', title: 'Trading Cards take a break',
+    changed: [
+      'Trading Cards are off for now while they get more work. Your cards, coins and gems are kept, and any power-up you’ve already bought still arrives in town.',
+      'The banner on the title screen is for Brick & Coin again, our free business tycoon game at brickncoin.com.',
+    ] },
   { v: '1.2', date: 'December 2026', title: 'Trading Cards',
     new: [
       'Trading Cards, on the title screen: open packs of five pixel-art cards and collect all 60 monsters and gods of Series I · Olympus. Rarer cards glow before they turn over, and the best is always last.',

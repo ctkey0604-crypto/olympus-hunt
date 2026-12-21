@@ -7,6 +7,16 @@ anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for 
 
 ## 0. Start here
 
+- **21 Dec 2026: v0.53, "A big tidy-up", is on branch `claude/admiring-noether-uldas4`, waiting for his yes to go live**
+  (check §1's rule, and whether `origin/main` already has it). He asked to "remove the cards from both games for now and put
+  the brickncoin add back on the banner of Olympus hunt", to "look for bugs and clean up UI and game flow", and said "I want
+  brickncoin 1.0 to be ready soon". Olympus Hunt 1.2.1 goes with it. Details in §5. **1.0 is his call:** when he says so it's
+  `VERSION` plus a What's New entry.
+- **Trading Cards are switched off, not taken out:** `CARDS_OPEN = false` in `src/10_data.js` (and in Olympus Hunt's
+  `game-src/94_cards.js`). Set both to `true`, bump both versions and rebuild to bring them back. The servers and the card
+  bank weren't touched, so coins still add up behind the scenes. He says the achievements "aren't working properly with the
+  trading cards": find out what he saw before switching them back on.
+
 - **12 Dec 2026, later: v0.52 went live** (Connor: "Put it live"), together with Olympus Hunt 1.2: **Trading Cards** in
   both games. Brick & Coin's side: a Trading Cards button on the start menu and a tab in the Menu (`src/63_cards.js`), the
   card calls passed on to Olympus Hunt's server (`cardsPass`/`cardsSync` in `server/index.js`), Series I · Millbrook, and
@@ -125,6 +135,7 @@ node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scr
 node brick-and-coin/test/saves_check.js              # v0.48 earlier saves (add a server URL as 2nd arg for the server side)
 node brick-and-coin/test/press_check.js              # v0.49 panels don't rebuild under a finger
 node brick-and-coin/test/simco_check.js              # v0.50 made-up companies for sale: the stream, prices, haggling, buying, layout
+node brick-and-coin/test/tidy_check.js                # v0.53 layout on five screens, banners, no dead ends, no Trading Cards
 node brick-and-coin/test/market_numbers.js           # v0.42 the random-walk market: swings, drift, no give-back, flips vs fees
 node brick-and-coin/test/late_numbers.js             # prints the late-game numbers (no pass/fail)
 node brick-and-coin/test/bestpick_numbers.js         # Best pick vs an even spread; a grow manager given $3M for 3 hours
@@ -167,6 +178,18 @@ node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owne
 
 The briefs this file used to carry (the manager system, 30 Nov; quality of life for v0.36, 1 Dec; the buyouts plan) are
 all done. They're in this file's git history if you need the reasoning.
+
+**v0.53 (21 Dec): a big tidy-up.** Found by tapping at random through every window on four screens and by reading
+screenshots of each one.
+- Upright phones: Production is a chart (`TREE`, `treeW()` in `50_ui.js`; every product has a fixed place, and no line runs
+  behind another product), the Invest tabs and Menu sections are grids, start picks are rows, Tear down is only its hammer.
+- Sideways phones: Invest has the list and the pick side by side. Laptops: a one-line top bar, orders side by side.
+- Banners: `placeToasts()` puts them under the tutorial's card, or at the bottom while a window is open; `trimToasts()`
+  keeps two on a phone, four elsewhere, and never drops one with Undo; the same text twice shows once.
+- `buildingPreview` crops the empty rows (`PREV_H`): pictures had been squashed since v0.50 made the sprites taller.
+- `townAid()` in `30_sim.js`: a player's only company with nothing built, nothing to sell and too little cash for the
+  cheapest building is topped up to it. It counts as `put`, so it opens no level.
+- `.tbox` uses `safe center`: a start-menu page taller than the screen used to have its top out of reach.
 
 **v0.51 (12 Dec): a Director in every company.** His words: "I want you to be able to have directors on the other companies
 while maintaining a balance".

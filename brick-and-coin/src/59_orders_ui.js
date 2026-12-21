@@ -40,6 +40,6 @@ Object.assign(MODAL, {
       <p class="m-sub">Customers pay well over the price. <b>Take</b> an order and your companies send it what they make, every second, until it’s filled: you’re paid as it goes. Only goods your own buildings make count. If its time runs out, you lose a little reputation.</p>
       <section class="card"><div class="kv"><span>Reputation</span><b class="gold">${O.rep} · ${T.name}</b><span>Delivered</span><b>${O.done} order${O.done === 1 ? '' : 's'}</b>
         <span>Next</span><b>${N ? `${N.name} at ${N.rep}: bigger orders, more kinds of goods, up to ${N.slots} at a time` : 'the most trusted name in Millbrook'}</b></div></section>
-      ${list.map(card).join('') || '<p class="muted">No orders right now. New ones come in every few minutes.</p>'}` };
+      ${list.length ? `<div class="ordgrid">${list.map(card).join('')}</div>` : '<p class="muted" style="margin-top:14px">No orders right now. New ones come in every few minutes.</p>'}` };
   },
 });

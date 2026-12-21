@@ -151,7 +151,7 @@ function sparkPath(h, w, ht) {
 /* ---------- top bar ---------- */
 function updateTop() {
   $('#coName').textContent = S.company; renderCobar();
-  $('#lvChip').textContent = `LV ${S.level} · ${LEVELS[S.level].name.toUpperCase()}`;
+  { const t = `LV ${S.level}<span class="lv-area"> · ${LEVELS[S.level].name.toUpperCase()}</span>`, e = $('#lvChip'); if (e.dataset.t !== t) { e.dataset.t = t; e.innerHTML = t; } }   // v0.53: phones show just the level, so the name has room
   const bc = $('#boostChip'), bp = boostPct(); bc.hidden = bp <= 0; if (bp > 0) bc.textContent = `Startup boost +${bp}%`;
   $('#cash').textContent = money(S.cash, false); $('#cash').style.color = S.cash < 0 ? 'var(--pink)' : '';   // red when in debt
   const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
@@ -167,8 +167,8 @@ function updateTop() {
   const waiting = S.lots.filter(l => l && l.b !== 'hq' && l.stall && l.stall !== 'storage full').length, note = $('#capNote');
   note.textContent = capUsed() > capMax() ? `Over the limit: all factories at ${Math.round(efficiency() * 100)}% speed`
     : waiting ? `${waiting} waiting for materials: tap to see`
-    : capUsed() >= capMax() && !hqMaxed() ? `Full: ${hqQuote(1).slots > 1 ? `upgrade HQ for ${hqQuote(1).slots} more` : 'add a slot'} (${money(hqUpgradeCost(), false)})`
-    : 'each building level uses one';
+    : capUsed() >= capMax() && !hqMaxed() ? `Full: ${hqQuote(1).slots > 1 ? `+${hqQuote(1).slots} at your HQ` : 'add a slot'}, ${money(hqUpgradeCost())}`
+    : 'one per building level';
   note.classList.toggle('red', capUsed() > capMax() || waiting > 0);
   $('#wh').textContent = `${qty(whUsed())} / ${whMax()}`;
   const wb = $('#whBar'); wb.style.width = Math.min(100, whUsed() / whMax() * 100) + '%'; wb.classList.toggle('over', whUsed() >= whMax());
@@ -394,8 +394,8 @@ function renderSide(force) {
 }
 
 /* ---------- modals ---------- */
-function openModal(kind) { if (kind === 'market') UI.mktKeep = null; UI.modal = kind; UI.modalSig = ''; UI.confirm = ''; $('#modal').hidden = false; renderModal(true); const b = $('#modal .m-head .btn'); if (b) b.focus({ preventScroll: true }); }
-function closeModal() { UI.modal = null; $('#modal').hidden = true; }
+function openModal(kind) { if (kind === 'market') UI.mktKeep = null; UI.modal = kind; UI.modalSig = ''; UI.confirm = ''; $('#modal').hidden = false; renderModal(true); $('#modal .sheet').scrollTop = 0; placeToasts(); const b = $('#modal .m-head .btn'); if (b) b.focus({ preventScroll: true }); }
+function closeModal() { UI.modal = null; $('#modal').hidden = true; placeToasts(); }
 // v0.27: someone typing in a box on this screen (a company name, a ticker, a save code): it isn't redrawn under them, which
 // lost the box's focus, and closed the keyboard on a phone, every time the money on the screen changed
 // v0.48: a button being pressed isn't redrawn away: a tap (or click) whose press and release land on two different drawings of
@@ -426,24 +426,31 @@ const WEBPOS = { wood: [-110, 72], wheat: [10, 72], ore: [130, 72], planks: [-13
   sofa: [-130, 248], books: [-95, 248], lunchbox: [-40, 248], canned: [70, 248], steel: [150, 248], tools: [190, 248],
   piano: [-115, 305], hamper: [15, 305], car: [170, 305] };
 const WEB = 680, WC = WEB / 2;   // the web's size and middle (v0.04: grew from 560 for the Gold Hill ring)
-function webXY(p) { const [a, r] = WEBPOS[p], t = a * Math.PI / 180; return [WC + Math.cos(t) * r, WC + Math.sin(t) * r]; }
+// v0.53: on an upright phone the web is a chart instead: a row for each level (raw goods first)
+const TREE = { wheat: [1, 0], wood: [2.5, 0], ore: [3.5, 0], flour: [1, 1], charcoal: [2.5, 1], planks: [4.5, 1],   // placed so no line runs behind another product
+  bread: [0, 2], paper: [1, 2], pasta: [2, 2], iron: [3, 2], nails: [4, 2], chair: [5, 2],
+  lunchbox: [0, 3], books: [1, 3], canned: [2, 3], steel: [3, 3], tools: [4, 3], sofa: [5, 3], hamper: [1, 4], car: [3.5, 4], piano: [4.5, 4] };
+const TREE_LBL = [[1, 0], [2, 2], [3, 3], [4, 4]], TREE_ROW = 104, treeY = r => 56 + r * TREE_ROW;
+function treeW() { return innerWidth <= 620 && innerHeight > innerWidth ? innerWidth - 24 : 0; }   // its width, or 0 for the web
+function webXY(p) {
+  const tw = treeW(); if (tw) { const [c, r] = TREE[p]; return [(c + .5) * tw / 6, treeY(r)]; } const [a, r] = WEBPOS[p], t = a * Math.PI / 180; return [WC + Math.cos(t) * r, WC + Math.sin(t) * r]; }
 const MODAL = {
   prod() {
     const act = activeProducts(), sel = UI.webSel || S.start;
-    const sig = `prod|${Object.keys(S.unlocked).join()}|${[...act].join()}|${S.level}|${sel}`;
+    const tw = treeW(), sig = `prod|${tw}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${S.level}|${sel}`;
     let lines = '';
     for (const p of PIDS) for (const q in PRODUCTS[p].rec) {
       const [x1, y1] = webXY(q), [x2, y2] = webXY(p), on = S.unlocked[p] && S.unlocked[q];
       lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${on ? BRANCH[PRODUCTS[q].branch].color : '#3e2c24'}" stroke-width="${on ? 3 : 2}" ${on ? '' : 'stroke-dasharray="4 4"'}/>`;
     }
-    const rings = [[100], [158], [218], [277]].map(([r]) => `<circle cx="${WC}" cy="${WC}" r="${r}" fill="none" stroke="#2a1e19" stroke-width="2" stroke-dasharray="2 6"/>`).join('');
+    const rings = tw ? '' : [[100], [158], [218], [277]].map(([r]) => `<circle cx="${WC}" cy="${WC}" r="${r}" fill="none" stroke="#2a1e19" stroke-width="2" stroke-dasharray="2 6"/>`).join('');
     const nodes = PIDS.map(p => {
       const [x, y] = webXY(p), P = PRODUCTS[p], own = S.unlocked[p], err = canUnlock(p), avail = !own && (err === '' || err === 'Not enough cash');
       const cls = own ? (act.has(p) ? 'active' : 'own') : avail ? 'avail' : 'locked';
       const tag = own ? '' : avail ? money(researchCost(p), false) : (P.ring > S.level ? 'LV ' + P.ring : '');
       return `<button type="button" class="node ${cls} ${sel === p ? 'sel' : ''}" style="left:${x}px;top:${y}px" data-act="webnode" data-p="${p}" aria-label="${P.name}${own ? ', unlocked' : ''}">${iconImg(p, 36)}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
     }).join('');
-    const ringLbl = [[100, 'LV 1 · MAIN STREET'], [188, 'LV 2 · MARKET ROW'], [248, 'LV 3 · INDUSTRIAL PARK'], [305, 'LV 4 · GOLD HILL']].map(([r, t]) => `<span class="ringlbl" style="left:${WC}px;top:${WC + r}px">${t}</span>`).join('');
+    const ringLbl = tw ? TREE_LBL.map(([l, r]) => `<span class="ringlbl" style="left:${tw / 2}px;top:${treeY(r) - 42}px">LV ${l} · ${LEVELS[l].name.toUpperCase()}</span>`).join('') : [[100, 'LV 1 · MAIN STREET'], [188, 'LV 2 · MARKET ROW'], [248, 'LV 3 · INDUSTRIAL PARK'], [305, 'LV 4 · GOLD HILL']].map(([r, t]) => `<span class="ringlbl" style="left:${WC}px;top:${WC + r}px">${t}</span>`).join('');
     // detail pane
     const P = PRODUCTS[sel], own = S.unlocked[sel], err = canUnlock(sel), cost = researchCost(sel);
     const usedBy = consumersOf(sel).map(q => `${iconImg(q, 18)} ${PRODUCTS[q].name}`).join(', ') || 'Sold to customers only';
@@ -462,14 +469,14 @@ const MODAL = {
         : `<p class="why">${err}</p>`}
       <p class="muted" style="font-size:12px">You can run ${MAX_ACTIVE_PRODUCTS} products at once (${act.size} now), so pick a direction. Lines show what each product is made from.</p>`;
     return { sig, title: 'Production', html: `
-      <p class="m-sub">Start in the middle, grow outward. Every level opens the next ring, and the outer rings need goods from other branches.</p>
-      <div class="web-wrap"><div class="web-scroll"><div class="web" id="web">
-        <svg width="${WEB}" height="${WEB}" viewBox="0 0 ${WEB} ${WEB}" aria-hidden="true">${rings}${lines}</svg>
+      <p class="m-sub">${tw ? 'Raw goods are at the top. Every level opens the next row, and the lower rows need goods from other branches. Tap one to see what it takes.' : 'Start in the middle, grow outward. Every level opens the next ring, and the outer rings need goods from other branches.'}</p>
+      <div class="web-wrap"><div class="web-scroll"><div class="web${tw ? ' tree' : ''}" id="web"${tw ? ` style="width:${tw}px;height:${treeY(4) + 44}px"` : ''}>
+        <svg width="${tw || WEB}" height="${tw ? treeY(4) + 44 : WEB}" viewBox="0 0 ${tw || WEB} ${tw ? treeY(4) + 44 : WEB}" aria-hidden="true">${rings}${lines}</svg>
         ${ringLbl}
-        <div style="position:absolute;left:${WC}px;top:${WC}px;transform:translate(-50%,-50%);text-align:center;font-size:12px;color:var(--bone-dim)">${iconImg('house', 36)}<br>${esc(S.company)}</div>
+        ${tw ? '' : `<div style="position:absolute;left:${WC}px;top:${WC}px;transform:translate(-50%,-50%);text-align:center;font-size:12px;color:var(--bone-dim)">${iconImg('house', 36)}<br>${esc(S.company)}</div>`}
         ${nodes}</div></div>
         <div class="web-detail">${detail}</div></div>`,
-      after() { const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (innerWidth <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
+      after() { if (tw) return; const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (innerWidth <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
   },
   market() {
     // v0.48: "Your goods" holds still: a good you had once stays listed while the Market is open (inputs your factories buy and
@@ -492,11 +499,11 @@ const MODAL = {
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
         <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
-      <div class="pickrow"><span class="lab">At a time</span><div class="seg wrap" role="group" aria-label="How many to buy or sell at a time">${MKT_QS.map(v => `<button type="button" data-act="mktq" data-v="${v}" aria-pressed="${String(v) === String(mq)}">${v === 'max' ? 'Max' : qty(v)}</button>`).join('')}</div></div>
+      <div class="pickrow mktq"><span class="lab">At a time</span><div class="seg wrap" role="group" aria-label="How many to buy or sell at a time">${MKT_QS.map(v => `<button type="button" data-act="mktq" data-v="${v}" aria-pressed="${String(v) === String(mq)}">${v === 'max' ? 'Max' : qty(v)}</button>`).join('')}</div></div>
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
   stocks() {
-    const it = UI.investTab, tabs = `<div class="seg" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['sale', 'For sale'], ['mine', 'Your companies']]
+    const it = UI.investTab, tabs = `<div class="seg itabs" role="group" aria-label="Invest in" style="margin-bottom:12px">${[['portfolio', 'Portfolio'], ['stocks', 'Stocks'], ['re', 'Real estate'], ['players', 'Players'], ['sale', 'For sale'], ['mine', 'Your companies']]
       .map(([v, l]) => `<button type="button" data-act="itab" data-v="${v}" aria-pressed="${it === v}">${l}</button>`).join('')}</div>`;
     if (it === 'portfolio') return portfolioView(tabs);  // v0.09 (55_pub.js)
     if (it === 'players') return pubPlayersView(tabs);   // v0.08 (55_pub.js)
@@ -552,7 +559,7 @@ const MODAL = {
             <div class="stat"><span>Worth</span><b data-live="hval:${t}"></b></div>
             <div class="stat"><span>Profit / loss</span><b data-live="hpl:${t}" data-base=""></b></div></div>
           <section class="card"><h3>Trade <span class="muted">cash <b data-live="cash"></b> · ${fee}% fee</span></h3>
-            <div class="trade"><span class="muted" style="font-size:13px">Buy</span>${buyAmts(S.cash).map(v => `<button class="btn small" type="button" data-act="stbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')}
+            <div class="trade tbuy"><span class="muted" style="font-size:13px">Buy</span>${buyAmts(S.cash).map(v => `<button class="btn small" type="button" data-act="stbuy" data-v="${v}" data-cost="${v}">${money(v, false)}</button>`).join('')}
               <button class="btn small" type="button" data-act="stbuy" data-v="half">Half</button><button class="btn small" type="button" data-act="stbuy" data-v="all">All</button></div>
             <div class="trade"><span class="muted" style="font-size:13px">Sell</span>${[[.25, '25%'], [.5, '50%'], [1, 'All']].map(([v, l]) => `<button class="btn ghost small" type="button" data-act="stsell" data-v="${v}">${l}</button>`).join('')}</div>
             <p class="muted" style="font-size:12px">The ${fee}% fee means you start ${fee}% down. Prices climb over days on average, more for riskier ones${a.risk === 'Extreme' ? `, but ${a.name} can lose a quarter in a day` : a.risk === 'High' ? `, but ${a.name} can lose a tenth in a day` : ''}: the 1d chart shows the trend.</p></section>
@@ -650,16 +657,25 @@ function drawStockChart() {
 
 /* ---------- toasts & ticker ---------- */
 function toast(text, kind = '', ms = 2600) {
-  const el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
-  placeToasts(); $('#toasts').appendChild(el); setTimeout(() => el.remove(), ms);
-  while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove();
+  const box = $('#toasts'), el = document.createElement('div'); el.className = 'toast ' + kind; el.textContent = text;
+  for (const t of [...box.children]) if (t.textContent === text) t.remove();   // v0.53: said again, it shows once
+  box.appendChild(el); setTimeout(() => el.remove(), ms); trimToasts(); placeToasts();
 }
+function trimToasts() { const box = $('#toasts'), most = isPhone() ? 2 : 4; while (box.children.length > most) (box.querySelector(':scope > :not(.undo)') || box.firstChild).remove(); }   // v0.53: two at most on a phone; Undo stays
 // v0.31: just under the top bar, so a banner never covers your cash or net worth. v0.36: measured from the page's layout,
 // not the screen: founding a company with the phone's keyboard open measured a scrolled-away top bar, and the banner sat on
 // the cash once the keyboard closed. Placed again whenever the window changes size.
 function placeToasts() {
-  const top = $('#top'), box = $('#toasts');
-  box.style.top = (top && !$('#app').hidden && top.offsetHeight ? top.offsetTop + top.offsetHeight + 10 : 12) + 'px';
+  const top = $('#top'), box = $('#toasts'), inGame = top && !$('#app').hidden && top.offsetHeight;
+  // v0.53: with a window open they sit at the bottom, not over what you're reading; otherwise clear of the tutorial's card
+  const low = !!(inGame && UI.modal); box.classList.toggle('low', low);
+  if (low) { box.style.top = ''; return; }
+  let y = inGame ? top.offsetTop + top.offsetHeight + 10 : 12; const co = $('#coach');
+  if (inGame && !co.hidden && box.children.length) {
+    const c = co.getBoundingClientRect(), b = box.getBoundingClientRect();
+    if (b.left < c.right + 8 && b.right > c.left - 8) y = Math.max(y, co.offsetTop + $('#main').offsetTop + co.offsetHeight + 12);
+  }
+  box.style.top = y + 'px';
 }
 addEventListener('resize', placeToasts);
 if (window.visualViewport) visualViewport.addEventListener('resize', placeToasts);
@@ -683,7 +699,7 @@ function tearDone(u, what, quiet) {
 function tearToast(text) {
   clearTimeout(TEAR.timer);
   let el = TEAR.el;
-  if (!el || !el.isConnected) { el = TEAR.el = document.createElement('div'); el.className = 'toast good undo'; placeToasts(); $('#toasts').appendChild(el); while ($('#toasts').children.length > 4) $('#toasts').firstChild.remove(); }
+  if (!el || !el.isConnected) { el = TEAR.el = document.createElement('div'); el.className = 'toast good undo'; $('#toasts').appendChild(el); trimToasts(); placeToasts(); }
   el.innerHTML = `<span>${esc(text)}</span><button class="btn small" type="button" data-act="tearundo">Undo${TEAR.undo.length > 1 ? ` (${TEAR.undo.length})` : ''}</button>`;
   TEAR.timer = setTimeout(() => { el.remove(); TEAR.undo.length = 0; }, TEAR.ms);
 }
@@ -776,7 +792,8 @@ const HELP = [
     'Your HQ can also <b>upgrade all</b> and fill every empty lot with <b>Best pick</b> in one tap. Best pick counts how your own selling lowers prices.',
     'You can make <b>5 different products</b> at once, so pick a direction.',
     'Buildings go up to <b>Lv 5</b>. From <b>Level 5</b> they can grow one level higher for each level (Lv 11 at Level 10), and your HQ can add a storey of room to match.',
-    'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.'] },
+    'Buildings cost a little <b>upkeep</b> each minute, but nothing while they wait for materials.',
+    'Out of money with nothing built and nothing to sell? The <b>town council</b> pays for a first building.'] },
   { art: () => icoArt('trophy'), t: 'Open the town', p: [
     'Growing your <b>company</b> opens new parts of town: its value, plus all you put into your HQ, storage and research.',
     `<b>Market Row</b> at ${money(LEVELS[2].nw, false)}, <b>Industrial Park</b> at ${money(LEVELS[3].nw, false)}, <b>Gold Hill</b> at ${money(LEVELS[4].nw, false)}.`,
@@ -826,12 +843,12 @@ const HELP = [
     '<b>Community</b> (main menu, or Menu → Community) is where players talk. The <b>Discussion</b> board is for questions, tips and news; posts from the game’s maker are marked.',
     'In <b>Community voting</b>, suggest an idea for the game, vote for the one you want most (you can change your vote), and comment on any of them.',
     'Log in (Menu → Online) to post. Keep it friendly: rude words and links aren’t allowed.'] },
-  { art: () => icoArt('trophy'), t: 'Trading Cards', p: [
+  ...(CARDS_OPEN ? [{ art: () => icoArt('trophy'), t: 'Trading Cards', p: [
     '<b>Trading Cards</b> (main menu, or Menu → Trading Cards) are packs of five pixel-art cards: Millbrook’s goods, buildings, tycoons and landmarks, and Olympus Hunt’s monsters and gods. One collection, on your Inspirapixel account, in both games.',
     'A pack costs <b>100 coins</b>. Coins come from playing: reaching levels, your first producer and factory, orders, going public, landmarks, and three <b>bounties</b> a day plus one a week. Your first visit brings 300.',
     'Coins pop up as you earn them. The <b>Library</b> keeps every card you’ve found, with the odds for each pack.',
     'Extra copies of a card are <b>spares</b>. Sell them in the <b>Shop</b> for <b>gems</b>, which buy <b>power-ups</b> (Rush, New orders, Overtime and Golden Hour, for Brick & Coin; others for Olympus Hunt) and forge cards you’re missing. A power-up arrives in your company within a few seconds.',
-    'In <b>Trades</b> you can swap spares with other players, card for card. Both sides have to be close in value.'] },
+    'In <b>Trades</b> you can swap spares with other players, card for card. Both sides have to be close in value.'] }] : []),
 ];
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }

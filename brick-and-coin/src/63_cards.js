@@ -6,7 +6,7 @@
    The start menu has a Trading Cards button, and the game's Menu a Trading Cards tab next to Community.
    ========================================================================== */
 const TCB = { open: false, frame: null, peek: null, peekAt: 0 };
-const cardsOn = () => !!NET_API;
+const cardsOn = () => CARDS_OPEN && !!NET_API;   // CARDS_OPEN: 10_data.js
 // The start menu's line under the button: packs ready, coins, or a welcome gift
 function cardsLine() {
   const p = TCB.peek, n = p ? Math.floor(p.coins / 100) : 0;
@@ -45,6 +45,7 @@ addEventListener('message', ev => {
 });
 // What a save just earned: [{coins, why}], a toast each with the coin sound
 function cardsAwards(list) {
+  if (!cardsOn()) return;
   const a = (Array.isArray(list) ? list : []).filter(x => x && x.coins > 0 && typeof x.why === 'string'); if (!a.length) return;
   if (TCB.peek) TCB.peek.coins = (TCB.peek.coins || 0) + a.reduce((n, x) => n + x.coins, 0);
   a.forEach((x, i) => setTimeout(() => { if (LOG.onToast) LOG.onToast(`+${x.coins.toLocaleString('en-US')} Trading Cards coins · ${x.why}`, 'big', 'coins'); }, i * 900));
@@ -57,7 +58,7 @@ function cardsAwards(list) {
    before Level 2, Overtime while one is already set. None of them give cash or shares, or touch the market. */
 TCB.grantDue = true; TCB.grantAt = 0; TCB.grantBusy = false;
 async function cardsGrants() {
-  if (!cardsOn() || !NET.token || !running || !ROOT || TCB.open || TCB.grantBusy) return;
+  if (!NET_API || !NET.token || !running || !ROOT || TCB.open || TCB.grantBusy) return;
   TCB.grantDue = false; TCB.grantBusy = true; TCB.grantAt = Date.now();
   try {
     const r = await netCall('/cards/grants?game=bc'), list = r && Array.isArray(r.grants) ? r.grants : [];
@@ -85,4 +86,4 @@ function cardsApply(item) {
   if (item === 'bc_overtime') { if (ROOT.overtime) return null; ROOT.overtime = 1; return 'Overtime: next time you close the game, your companies earn for up to 4 hours'; }
   return null;
 }
-setInterval(() => { if (TCB.grantDue || Date.now() - TCB.grantAt > 120000) cardsGrants(); }, 3000);
+setInterval(() => { if (TCB.grantDue || (cardsOn() && Date.now() - TCB.grantAt > 120000)) cardsGrants(); }, 3000);   // (switched off: asked once a visit, for power-ups bought before)

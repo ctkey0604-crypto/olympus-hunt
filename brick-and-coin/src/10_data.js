@@ -4,7 +4,10 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.52';
+const VERSION = 'v0.53';
+// v0.53: Trading Cards are switched off for now (the owner: "remove the cards from both games for now"): no buttons, no help page,
+// no coin banners. Set it to true to bring them back. Cards, coins and gems stay in Olympus Hunt's card bank, untouched.
+const CARDS_OPEN = false;
 const SAVE_KEY = 'inspirapixel_bizgame_v001';   // never change: players' saves live under this key
 const TUT_DONE = 99;                              // S.tut value once the tutorial is finished or skipped
 
@@ -833,6 +836,17 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v0.53', date: '2026-12-21', k: 'new imp imp imp imp fix fix fix fix note', title: 'A big tidy-up', items: [
+    '<b>Production on an upright phone.</b> It’s a chart now, from raw goods at the top to Gold Hill at the bottom, with every product on the screen. The old web ran off both sides.',
+    '<b>Upright phones, all over.</b> Every Invest tab fits (Your companies was cut off), the Menu’s sections are a neat grid, starting a company fits on one screen, you can read your company’s name, and every amount in Market and Stocks is on one line.',
+    '<b>Banners keep out of the way.</b> They show below the tutorial’s card, and at the bottom of the screen while a window is open. The same message twice shows once.',
+    '<b>Sideways phones.</b> In Invest, the list and the one you picked are side by side. Tapping one used to leave its chart and its Buy buttons far down the page.',
+    '<b>Laptops.</b> The top bar fits on one line, so you see more of your town, and orders sit side by side.',
+    '<b>Buildings look right in menus.</b> Their pictures have been squashed to half their height since v0.50.',
+    '<b>Windows open at the top.</b> They used to open wherever you’d scrolled the last one.',
+    '<b>Covered up.</b> The area buttons hid Tear down on an upright phone, and the top of this page was cut off.',
+    '<b>No more dead ends.</b> Out of money with nothing built and nothing to sell? The town council pays for a first building, so you never have to start over.',
+    '<b>Trading Cards are taking a break</b> while they get more work. Your cards, coins and gems are kept, and any power-up you’ve already bought still arrives.'] },
   { v: 'v0.52', date: '2026-12-12', k: 'new new new note new new', title: 'Trading Cards', items: [
     '<b>Trading Cards.</b> A new button on the main menu (and Menu → Trading Cards) opens packs of five pixel-art cards. Collect all 60 of <b>Series I · Millbrook</b>: goods, buildings, the rival tycoons, Millbrook’s places and the landmarks, with Tycoon Tower as the rarest of all.',
     '<b>Coins for packs.</b> A pack costs 100 coins. You earn them by playing: reaching new levels, your first producer and factory, delivering orders, going public, finishing landmarks and more, plus three bounties a day and one a week. Your first visit brings 300 coins.',

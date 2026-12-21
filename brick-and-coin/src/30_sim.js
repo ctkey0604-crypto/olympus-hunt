@@ -563,8 +563,19 @@ function coStep(dt, rate) {
     if (MANAGED) mgrSecond();
     ipoRelease(1);   // v0.24: investors' money comes through as the company earns
     S.profI = (S.profI + 1) % 60; S.prof[S.profI] = 0; S.profN++;
-    checkLevel(); checkGoals();
+    checkLevel(); checkGoals(); townAid();
   }
+}
+// v0.53: no dead ends. A player's only company with nothing built, nothing to sell and too little cash for any building could
+// never earn again (spend the first $2,000 on the HQ and storage): the town council makes it up to one building. It counts as
+// money put in, so it opens no level. Not with a Bank loan: the town would end up paying its interest, second by second.
+function townAid() {
+  if (!ROOT || S !== mainCo() || allCos().length > 1 || S.pub || loanOf() || countBuildings()) return;
+  const need = Math.min(...PIDS.filter(p => S.unlocked[p]).map(buildCost));
+  if (!(S.cash < need) || wallet() >= 1 || PIDS.some(p => (S.inv[p] || 0) >= 1) || portfolioValue() + propertyValue() + pubHoldValue() >= 1) return;
+  const add = need - S.cash; S.cash = need; S.put = (S.put || 0) + add;
+  pushNews(`The town council helps ${S.company} back on its feet: ${money(add, false)} for a building.`, 'you');
+  if (LOG.onToast) LOG.onToast(`The town council lends a hand: ${money(add, false)} for a building`, 'good', 'coins');
 }
 // Production while the game was closed: a quarter speed, for up to 2 hours, at plain prices. Booms, slumps and weather
 // are left out (v0.05): the world's news is public and timed, so a return could otherwise be timed to a boom.

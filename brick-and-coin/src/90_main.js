@@ -187,7 +187,7 @@ function frame(now) {
   stepWalkers(dt); stepParticles(dt); stepCamera(dt);
   for (const i in popAcc) { popAcc[i].t -= dt; if (popAcc[i].t <= 0) { if (popAcc[i].v >= 1) { floatText(+i, '+' + money(popAcc[i].v, false)); sfx('cash'); } delete popAcc[i]; } }
   render(now / 1000);
-  uiAcc += dt; if (uiAcc >= .25) { uiAcc = 0; updateTop(); renderSide(); renderModal(); updateCoach(); renderGoalPill(); netTick(); pubSampleTick(); }
+  uiAcc += dt; if (uiAcc >= .25) { uiAcc = 0; updateTop(); renderSide(); renderModal(); updateCoach(); renderGoalPill(); if ($('#toasts').firstChild) placeToasts(); netTick(); pubSampleTick(); }
   saveAcc += dt; if (saveAcc >= 15) { saveAcc = 0; saveLocal(); }
   requestAnimationFrame(frame);
 }
@@ -274,7 +274,7 @@ function act(el) {
     case 'aset': AUD.set[el.dataset.k] = el.dataset.v === '1'; audioLevels(); if (running) renderSoundBtn(); saveSound(); saveLocal(); break;
     case 'tpage': UI.confirm = ''; if (el.dataset.v === 'saves') bakOnlineFetch(); renderTitle(el.dataset.v); { const f = $('#tbox .tpanel input, #tbox .tbtn'); if (f && !matchMedia('(pointer: coarse)').matches) f.focus({ preventScroll: true }); } return;
     case 'helppg': UI.helpPg += +el.dataset.v; if (!running) { renderTitle(); return; } break;
-    case 'mtab': UI.mtab = el.dataset.v; break;
+    case 'mtab': UI.mtab = el.dataset.v; $('#modal .sheet').scrollTop = 0; break;
     case 'mainmenu': saveLocal(); netSaveNow(); closeModal(); selectLot(-1); running = false; showTitle(); return;
     case 'acctpage': saveLocal(); netSaveNow(); closeModal(); selectLot(-1); running = false; showTitle('account'); return;   // v0.07: log in from the game's Menu
     case 'register': doLogin(true); return;
@@ -388,7 +388,7 @@ function act(el) {
       return;
     }
     case 'sellspare': { const r = sellAllSpare(); if (r.n) toast(`Sold ${qty(r.n)} goods for ${money(r.got, false)}`, 'good'); else toast('Nothing spare to sell: your factories need what’s in storage', ''); break; }
-    case 'pfgo': UI.investTab = el.dataset.v; if (el.dataset.v === 'stocks') UI.stockSel = el.dataset.t; else UI.pubSel = el.dataset.t; break;
+    case 'pfgo': UI.investTab = el.dataset.v; if (el.dataset.v === 'stocks') UI.stockSel = el.dataset.t; else UI.pubSel = el.dataset.t; $('#modal .sheet').scrollTop = 0; break;
     case 'goals': UI.sel = null; renderSide(true); setSheet(true); return;
     case 'sheetclose': UI.sel = null; setSheet(false); renderSide(true); return;
     case 'jump': { const [x, y] = zoneCenter(+el.dataset.b); centerOn(TX + x, TY + y, true); return; }
@@ -421,7 +421,7 @@ function act(el) {
     case 'psell': { const k = +el.dataset.k; if (UI.confirm === 'psell' + k) { err = sellProp(k); UI.confirm = ''; if (!err) toast('Property sold', 'good'); } else UI.confirm = 'psell' + k; break; }
     case 'preno': err = renovate(+el.dataset.k); if (!err) toast('Renovated: higher rent and value', 'good'); break;
     case 'pshow': { const k = +el.dataset.k; closeModal(); centerOn(TX + PLOTS[k].x + PLOT / 2, TY + PLOTS[k].y + PLOT / 2, true); setTimeout(() => selectLot(100 + k), 350); return; }
-    case 'itab': UI.investTab = el.dataset.v; break;
+    case 'itab': UI.investTab = el.dataset.v; $('#modal .sheet').scrollTop = 0; break;
     case 'hqup': err = upgradeHQ(+el.dataset.n || 1); if (!err) toast(`HQ upgraded: ${capMax()} factory slots`, 'good'); break;
     case 'whup': err = upgradeWH(); if (!err) toast(`Warehouse holds ${whMax()} now`, 'good'); break;
     case 'savenow': { const ok = saveLocal(); toast(ok ? 'Saved' : 'This browser blocked saving. Use Copy save code.', ok ? 'good' : 'bad'); return; }

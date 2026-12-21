@@ -510,14 +510,19 @@ function buildingSprite(type, lv = 1) {
   return SPRITES[key];
 }
 // a static preview image (body + one animation frame) for menus
-const PREVIEW_URL = {};
+const PREVIEW_URL = {}, PREV_H = 68;
 function buildingPreview(type, lv = 1) {
   const key = type + lv;
   if (!PREVIEW_URL[key]) {
     const c = document.createElement('canvas'); c.width = SPR_W; c.height = SPR_H;
     const ctx = c.getContext('2d'); ctx.drawImage(buildingSprite(type, lv), 0, 0);
     if (BUILD[type].anim) BUILD[type].anim(Painter(ctx, SPR_OX, SPR_OY), 0.35);
-    PREVIEW_URL[key] = c.toDataURL();
+    // v0.53: cut to the building. The menus' boxes are PREV_H tall (what a sprite was before v0.50 made room for towers), so the
+    // whole canvas in them drew every building at half its height. A tower keeps what it needs, and the box fits it in.
+    const px = ctx.getImageData(0, 0, SPR_W, SPR_H).data; let top = 0;
+    while (top < SPR_H - PREV_H && !px.subarray(top * SPR_W * 4, (top + 1) * SPR_W * 4).some((v, i) => i % 4 === 3 && v)) top++;
+    const o = document.createElement('canvas'); o.width = SPR_W; o.height = SPR_H - top;
+    o.getContext('2d').drawImage(c, 0, -top); PREVIEW_URL[key] = o.toDataURL();
   }
   return PREVIEW_URL[key];
 }

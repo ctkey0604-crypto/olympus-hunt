@@ -5,6 +5,12 @@ things are now.
 
 ## What exists
 
+- **Switched off in both games since 21 Dec 2026** (Olympus Hunt 1.2.1, Brick & Coin v0.53; Connor: "remove the cards from
+  both games for now"). `CARDS_OPEN = false` in `game-src/94_cards.js` and `brick-and-coin/src/10_data.js` hides the
+  buttons, banner, menu tab, help page and coin toasts, and Olympus Hunt's banner is Brick & Coin's again. Nothing on the
+  servers changed: cards, coins and gems are kept, coins still add up, `/cards` still opens by its address, and power-ups
+  already bought still arrive (`cardsGrants`, asked once a visit). `test/off_check.js` checks all of that; `game_check.js`
+  and `bc_check.js` test the cards themselves and need `CARDS_OPEN = true`.
 - **Olympus Hunt 1.2** (step 2 of the plan): a Trading Cards button and banner on the title screen open the Trading
   Cards page over the game. Tabs: Packs, Library, Achievements. Coins come from achievements and bounties, paid by the
   server when a save syncs; a pack costs 100. The banner took the Brick & Coin banner's place on olympushunt.com (other
