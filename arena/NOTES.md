@@ -5,6 +5,9 @@ and the project layout. This file is how to work on it and where things stand.
 
 ## Handoff (21 Dec 2026): the finishing audit, start here
 
+**Live** (Worker version 06b794ff, 21 Dec; live checks passed: page matches the build, online_check, mm_check,
+rejoin_check against olympushunt.com; Olympus Hunt's page still answers).
+
 A full audit (every screen on a laptop, a Chromebook, a Pixel 7, an iPhone 13; also 1920x1080, 2560x1440, an iPhone held
 upright, an iPhone SE, a tablet; every weapon, roll, heal, firebomb, each spell, shipment, every piece, chest, chat,
 falling and coming back, pause, results; online in two browsers against `npx wrangler dev`). Every existing check
