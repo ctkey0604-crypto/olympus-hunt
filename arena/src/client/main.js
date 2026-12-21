@@ -74,7 +74,7 @@ function searchMatch() {
   G.mmDone = done;
   findMatch(matchRules().teamSize || 6, {
     wait: others => say(others),
-    go: msg => { $('mmText').textContent = msg.late ? 'Joining a match that just started…' : 'Match found!'; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team }); setTimeout(done, 1500); },
+    go: msg => { G.mmGoAt = performance.now(); $('mmText').textContent = msg.late ? 'Joining a match that just started…' : 'Match found!'; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team }); setTimeout(done, 1500); },
     fail: () => { done(); if (performance.now() - t0 < 6000 && G.state === 'title' && $('menu').hidden === false) startMatch(true); },
   });
 }
@@ -177,7 +177,12 @@ function reconcile(me, ack, srv) {
 }
 
 // ---------------- the loop ----------------
+// A mistake in one frame must never freeze the game: it's reported (once) and the next frame carries on.
 function frame(ts) {
+  try { frameBody(ts); } catch (e) { if (!G.frameErr) { G.frameErr = true; console.error(e); } }
+  requestAnimationFrame(frame);
+}
+function frameBody(ts) {
   const now = ts / 1000, dt = Math.min(0.1, now - (G.last || now));
   G.last = now; G.time += dt;
   const m = G.m;
@@ -287,7 +292,6 @@ function frame(ts) {
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
     }
   }
-  requestAnimationFrame(frame);
 }
 
 // After you fall: watch whoever got you for a moment, then look at where you'll come back.
@@ -424,7 +428,7 @@ function onEvent(e) {
   switch (e.type) {
     case 'count': if (!quiet()) play('count', 0.8); break;
     case 'chat': chatEvent(e, F, me); break;
-    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold', 3.6); } break;
+    case 'start': if (!quiet()) { play('start'); banner('Build your fort!', `Hearths are safe for ${fmtTime(G.m.cfg.match.safeTime)} · punch trees for wood, then ${Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches ? 'tap Build' : 'press B'}`, 'gold start', 3.6); } break;
     case 'safeOver': if (!quiet()) { play('start'); banner('Hearths are open!', 'Defend yours. Take theirs down.', 'red', 2.6); } break;
     case 'hearthSafe': {
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 8, 4, ['#ffffff', TEAMS[e.team].light], 40, 6);
@@ -724,9 +728,13 @@ function boot() {
   };
   // A party's leader pressed Play: the matchmaker found a match; everyone in the party goes, and comes back after.
   Net.on.move = msg => { Net.party = msg.party || ''; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team, party: msg.party }); };
-  Net.on.back = () => { const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom(); };
+  Net.on.back = () => {
+    const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom();
+    // sent into a match that had just ended (before you got in): look again, once, rather than leave you in the lobby
+    if (!p && G.state === 'title' && G.mmGoAt && performance.now() - G.mmGoAt < 8000) { G.mmGoAt = 0; startMatch(); }
+  };
   $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); play('click', 0.5); });
-  Net.on.key = msg => { if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
+  Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
     if (G.me && G.srv) { G.me.x = G.srv.x; G.me.y = G.srv.y; }   // (my copy shows my predicted spot: the server's goes back first)
@@ -789,7 +797,21 @@ function boot() {
   Acct.on.note = text => tell(text);
   $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
   $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
-  Net.on.closed = had => { showRoom(); hubRoom(''); if (had) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); } };
+  // A dropped connection in a match: back into the same room and seat, a few tries over about 8 s, before giving up.
+  Net.on.closed = had => {
+    const R = G.rejoin, inMatch = G.online && G.state === 'play' && G.m && G.m.phase !== 'over';
+    if (inMatch && (had || R) && (!R || R.n < 4)) {
+      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: G.me && G.me.team, back: G.me && G.me.id, n: 0 };
+      if (r.code) {
+        if (!r.n) toast('Connection lost. Reconnecting…', 'bad');
+        r.n++;
+        setTimeout(() => { if (G.rejoin === r) joinRoom(r.code, { name: playerName(), look: lookChoices(), team: r.team, back: r.back, party: r.party || undefined }); }, r.n === 1 ? 300 : 2000);
+        return;
+      }
+    }
+    G.rejoin = null;
+    showRoom(); hubRoom(''); if (had || R) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); }
+  };
   autoJoin();
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
@@ -830,6 +852,9 @@ function boot() {
     if (!$('lobbyPanel').hidden) { $('panelClose').click(); return true; }
     return false;
   };
+  // a phone turned upright mid-match: pause (the page asks to turn it back)
+  const upright = matchMedia('(orientation: portrait) and (pointer: coarse) and (max-width: 700px)');
+  upright.addEventListener('change', () => { if (upright.matches && window.hfPause) window.hfPause(); });
   window.hfPause = () => { if (G.state === 'play' && !G.paused && $('results').hidden) setPause(true); };
   startTitle();
   showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
@@ -838,6 +863,6 @@ function boot() {
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
-  window.ARENA = G; G.input = Input;   // for tests and tinkering in the browser console
+  window.ARENA = G; G.input = Input; G.net = Net;   // for tests and tinkering in the browser console
 }
 boot();

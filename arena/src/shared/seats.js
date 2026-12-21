@@ -24,13 +24,15 @@ export function teamForPeople(m, party = 1) {
 
 // A person takes over a bot's seat. If the bot is standing somewhere, it steps out (no kill, no loot) and the person
 // comes in at their Hearth a moment later. Returns the fighter, or null when every seat is taken by people.
-export function joinSeat(m, name, team = teamForPeople(m)) {
+// back: the seat this person had a moment ago (a dropped connection): they take it back as it is, where it stands.
+export function joinSeat(m, name, team = teamForPeople(m), back = 0) {
   if (team < 0) return null;
   const seats = botSeats(m, team);
   if (!seats.length) return null;
-  const f = seats.find(s => !s.alive) || seats[0];
+  const mine = back ? seats.find(s => s.id === back) : null;
+  const f = mine || seats.find(s => !s.alive) || seats[0];
   f.ctrl = 'human'; f.name = name; f.bot = null;
-  if (f.alive && m.phase === 'live') { f.alive = false; f.respawnT = 0.5; f.act = null; }
+  if (!mine && f.alive && m.phase === 'live') { f.alive = false; f.respawnT = 0.5; f.act = null; }
   return f;
 }
 // A person leaves: a bot takes the seat right where it is and carries on.

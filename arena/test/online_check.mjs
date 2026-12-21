@@ -8,10 +8,10 @@ let problems = 0;
 const fail = s => { problems++; console.log('PROBLEM:', s); };
 const { code } = await (await fetch(BASE + '/api/room', { method: 'POST' })).json();
 console.log('room', code);
-function player(name) {
+function player(name, hello = {}) {
   const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws?room=' + code);
   const P = { ws, name, room: null, m: null, you: 0, updates: 0, bytes: 0, chat: [] };
-  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name }));
+  ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name, ...hello }));
   ws.onmessage = e => {
     const msg = JSON.parse(e.data); P.bytes += e.data.length;
     if (msg.t === 'room') P.room = msg;
@@ -63,6 +63,14 @@ else {
   if (!fbNow || fbNow.ctrl !== 'bot') fail('a bot should take the seat of someone who left');
   if (!a.room || a.room.people.length !== 1) fail('the room should show one person left');
   console.log(`${a.updates} updates, ${(a.bytes / 1024).toFixed(0)} KB in total for Ann`);
+  // a dropped connection: Ann (the last one in) loses hers and comes back a few seconds later to her own fighter
+  const fa0 = a.m.fighters.find(f => f.id === a.you), keep = { id: fa0.id, team: fa0.team, kills: fa0.kills, x: fa0.x };
+  a.ws.close(); await sleep(3000);
+  const a2 = player('Ann', { team: keep.team, back: keep.id }); await sleep(2000);
+  const fa2 = a2.m && a2.m.fighters.find(f => f.id === a2.you);
+  console.log('dropped and back:', fa2 ? `fighter ${fa2.id} (was ${keep.id}), team ${fa2.team}, ${fa2.ctrl}, alive ${fa2.alive}` : 'not in the match');
+  if (!fa2 || fa2.id !== keep.id || fa2.ctrl !== 'human' || !fa2.alive) fail('after a dropped connection, the player should get their own fighter back, alive, even with nobody else in the room');
+  a.ws = a2.ws;
 }
 a.ws.close();
 console.log(problems ? `${problems} problem(s)` : 'Online room works');

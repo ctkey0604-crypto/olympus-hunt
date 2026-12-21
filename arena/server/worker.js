@@ -29,12 +29,16 @@ export default {
     const path = url.pathname.startsWith(BASE + '/') ? url.pathname.slice(BASE.length) : url.pathname;
     if (path === '/api/ping') return json({ ok: true, online: true });
     if (path === '/api/room' && req.method === 'POST') {
+      // a cap on new rooms: 20 a minute from one address (friends make one now and then; a script making thousands can't)
+      const ip = req.headers.get('cf-connecting-ip') || 'here', now = Date.now(), seen = (ROOMS_BY_IP.get(ip) || []).filter(t => now - t < 60e3);
+      if (seen.length >= 20) return json({ error: 'Too many new rooms. Try again in a minute.' }, 429);
+      seen.push(now); ROOMS_BY_IP.set(ip, seen); if (ROOMS_BY_IP.size > 5000) ROOMS_BY_IP.clear();
       let code = '';
       const r = crypto.getRandomValues(new Uint8Array(5));
       for (const b of r) code += CODE_ABC[b % CODE_ABC.length];
       return json({ code });
     }
-    if (path.startsWith('/api/friends') || path === '/api/hello') return friendsApi(req, env, path);
+    if (path.startsWith('/api/friends') || path === '/api/hello' || path === '/api/forget') return friendsApi(req, env, path);
     if (path === '/hub') {                                  // signed in: who's online, invites (one Hub for everyone)
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Expected a websocket' }, 426);
       const me = await who(env, url.searchParams.get('token'));
@@ -59,6 +63,7 @@ export default {
   },
 };
 
+const ROOMS_BY_IP = new Map();                              // address -> times it made a room in the last minute
 const STEP = 1000 / 60, SEND_EVERY = 3;                      // 60 rules steps a second, an update every 3 (20 a second)
 const MAX_PEOPLE = 12, NAME_MAX = 12;
 const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, NAME_MAX) || 'Player';
@@ -86,7 +91,7 @@ export class Room {
     const p = { pid: this.nextPid++, name: 'Player', look: null, leader: false, fid: 0, held: null, needKey: false, hello: false };
     this.people.set(server, p);
     server.addEventListener('message', e => { try { this.onMessage(server, p, JSON.parse(e.data)); } catch (err) { /* a bad message: ignore it */ } });
-    const bye = () => this.leave(server);
+    const bye = () => { this.leave(server); try { server.close(1000, 'bye'); } catch (e) { /* already closed */ } };   // (answer a close, so the player's side finishes closing)
     server.addEventListener('close', bye); server.addEventListener('error', bye);
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -106,7 +111,7 @@ export class Room {
       p.party = /^[A-Z]{5}$/.test(msg.party || '') ? msg.party : '';   // (came from a party: they play together, gold names)
       if (![...this.people.values()].some(q => q.leader)) p.leader = true;
       if (this.auto && !(this.m && this.m.phase !== 'over')) { this.send(ws, { t: 'back' }); return; }   // a matchmaker's match that's over: back to the lobby
-      if (this.phase === 'match' && this.m && this.m.phase !== 'over') this.seat(p, Number.isInteger(msg.team) ? msg.team : undefined);   // a match is on: straight in (on the team the matchmaker picked)
+      if (this.phase === 'match' && this.m && this.m.phase !== 'over') this.seat(p, Number.isInteger(msg.team) ? msg.team : undefined, Number.isInteger(msg.back) ? msg.back : 0);   // a match is on: straight in (on the team the matchmaker picked)
       this.tellRoom();
     } else if (msg.t === 'size' && p.leader && this.phase === 'lobby' && [2, 4, 6].includes(msg.n)) {
       this.size = msg.n; this.tellRoom();
@@ -134,7 +139,7 @@ export class Room {
       if (Number.isFinite(msg.s)) p.seq = msg.s;             // which batch of buttons this was (for the player's own prediction)
     }
   }
-  seat(p, team) {
+  seat(p, team, back = 0) {   // (back: the fighter this person had before a dropped connection)
     const m = this.m;
     // Back into a match that's on (after Leave, or a dropped connection): your own team again, else the team your
     // friends from this room are on. (It used to be whichever team had the most people, which could split friends.)
@@ -144,7 +149,7 @@ export class Room {
       team = p.team !== undefined ? p.team : mf ? mf.team : undefined;
       if (team !== undefined && !m.fighters.some(g => g.team === team && g.ctrl === 'bot')) team = undefined;
     }
-    let f = joinSeat(m, p.name, team);
+    let f = joinSeat(m, p.name, team, back);
     if (!f && team !== undefined) f = joinSeat(m, p.name);   // (that team's full of people: any seat)
     if (!f) { this.send([...this.people].find(([, q]) => q === p)[0], { t: 'note', text: 'Every seat is taken by people' }); return; }
     if (p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
@@ -237,7 +242,14 @@ export class Room {
     this.people.delete(ws);
     if (this.m && p.fid) { const f = this.m.fighters.find(g => g.id === p.fid); if (f && f.ctrl === 'human') leaveSeat(this.m, f); }
     if (p.leader) { const next = [...this.people.values()].find(q => q.hello); if (next) next.leader = true; }
-    if (!this.people.size) { clearInterval(this.timer); this.timer = 0; this.m = null; this.phase = 'lobby'; return; }
+    if (!this.people.size) {
+      // Everyone's gone: the matchmaker stops sending people here at once; the match waits 15 s for someone whose
+      // connection dropped to come back to their seat, then closes.
+      if (this.auto) try { mm(this.env).fetch('https://mm/done', { method: 'POST', body: JSON.stringify({ code: this.code }) }); } catch (e) { /* fine */ }
+      clearTimeout(this.emptyT);
+      this.emptyT = setTimeout(() => { if (this.people.size) return; if (this.auto) this.stop(); else { clearInterval(this.timer); this.timer = 0; this.m = null; this.phase = 'lobby'; } }, this.m ? 15000 : 0);
+      return;
+    }
     this.tellRoom();
   }
 }
@@ -355,6 +367,14 @@ async function friendsApi(req, env, path) {
     await DB.prepare('INSERT INTO profiles (key, name, look, seen) VALUES (?, ?, ?, ?) ON CONFLICT(key) DO UPDATE SET name = excluded.name, look = COALESCE(excluded.look, profiles.look), seen = excluded.seen')
       .bind(me.key, me.name, look, now).run();
     return json({ name: me.name });
+  }
+  if (path === '/api/forget' && req.method === 'POST') {   // Delete my online profile: everything this server keeps about you
+    const was = ((await DB.prepare('SELECT b FROM friends WHERE a = ? UNION SELECT dst FROM requests WHERE src = ? UNION SELECT src FROM requests WHERE dst = ?').bind(me.key, me.key, me.key).all()).results || []).map(r => Object.values(r)[0]);
+    await DB.batch([DB.prepare('DELETE FROM friends WHERE a = ? OR b = ?').bind(me.key, me.key),
+      DB.prepare('DELETE FROM requests WHERE src = ? OR dst = ?').bind(me.key, me.key),
+      DB.prepare('DELETE FROM profiles WHERE key = ?').bind(me.key)]);
+    if (was.length) await poke(was);                        // (their friends lists drop you)
+    return json({ ok: true });
   }
   if (path === '/api/friends' && req.method === 'GET') {
     const fr = (await DB.prepare('SELECT p.key, p.name FROM friends f JOIN profiles p ON p.key = f.b WHERE f.a = ? ORDER BY p.name').bind(me.key).all()).results || [];

@@ -28,6 +28,16 @@ const typo = bn.slice(0, 1) + bn.slice(2), sug = await api(A, '/api/friends/sear
 if (!(sug.names || []).some(n => n.name === bn)) fail('typing the start of a name should suggest it: ' + JSON.stringify(sug));
 const sug2 = await api(A, '/api/friends/search?q=' + encodeURIComponent(typo));
 if (!(sug2.names || []).some(n => n.name === bn)) fail('a name with a letter missing should still find it: ' + JSON.stringify(sug2));
+// Delete my online profile: Ann's name, look, friends and requests are gone from the server
+await api(A, '/api/friends/add', { name: bn }); await api(B, '/api/friends/answer', { name: an, yes: true });
+await api(B, '/api/friends/add', { name: an });
+if (!(await api(B, '/api/friends')).friends.some(f => f.name === an)) fail('friends again before forgetting');
+const fg = await api(A, '/api/forget', {}); if (!fg.ok) fail('forget: ' + JSON.stringify(fg));
+const fbB = await api(B, '/api/friends');
+if (fbB.friends.some(f => f.name === an) || fbB.incoming.includes(an) || fbB.outgoing.includes(an)) fail('after forgetting, Bob should not see Ann at all: ' + JSON.stringify(fbB));
+const sug3 = await api(B, '/api/friends/search?q=' + encodeURIComponent(an.slice(0, 3)));
+if ((sug3.names || []).some(n => n.name === an)) fail('after forgetting, Ann\'s name should not be suggested');
+if (!(await api(B, '/api/friends/add', { name: an })).error) fail('after forgetting, Ann\'s name should not be found');
 hubA.close(); hubB.close();
-console.log(problems ? `${problems} problem(s)` : 'Friends work: request, accept, online, invite, remove, name suggestions');
+console.log(problems ? `${problems} problem(s)` : 'Friends work: request, accept, online, invite, remove, name suggestions, delete my online profile');
 process.exit(problems ? 1 : 0);

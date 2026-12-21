@@ -1,9 +1,62 @@
 # Hearthenfell · notes
 
-Updated 20 Dec 2026, evening (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
+Updated 21 Dec 2026 (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
 and the project layout. This file is how to work on it and where things stand.
 
-## Handoff (20 Dec 2026, evening): start here
+## Handoff (21 Dec 2026): the finishing audit, start here
+
+A full audit (every screen on a laptop, a Chromebook, a Pixel 7, an iPhone 13; also 1920x1080, 2560x1440, an iPhone held
+upright, an iPhone SE, a tablet; every weapon, roll, heal, firebomb, each spell, shipment, every piece, chest, chat,
+falling and coming back, pause, results; online in two browsers against `npx wrangler dev`). Every existing check
+passed. What it found, most important first, and what's done:
+
+**Bugs (fixed)**
+- [x] **Play online could do nothing.** When everyone left a matchmade room, the matchmaker wasn't told, so for 4
+  minutes it sent new players into that dead match ("Joining a match that just started…") and they bounced silently
+  back to the lobby. With few players online (live today) that's most of the time someone quits early. Now an empty
+  room tells the matchmaker at once (`leave` in server/worker.js), and a player bounced like that looks again
+  (`Net.on.back` in main.js). `mm_check` step 4 (fails on the old server).
+- [x] **A dropped connection threw you out of the match** (back to the lobby, the match lost). Now the page reconnects
+  by itself, a few tries over ~8 s, to the same room and **the same fighter** (kills, weapons, where you stood):
+  `Net.on.closed` in main.js sends `back` (your fighter's id) with `hello`; `joinSeat(m, name, team, back)` in
+  seats.js. A room everyone left keeps its match 15 s for that. A connection that goes silent (a phone losing its
+  signal usually never sees a close) counts as lost after 6 s without a message (`joinRoom` in online.js). The server
+  now answers a close (the page's side used to hang in "closing"). `online_check` (comes back to the same fighter
+  with nobody else in the room) and new `test/rejoin_check.mjs` (a real browser: closed, then silent).
+- [x] One mistake in a frame froze the whole game for good (the loop stopped). Now it's reported once and the next frame
+  carries on (`frame` in main.js; tests still see the error).
+
+**Rough edges (fixed)**
+- [x] Phones, build mode: the "Build your fort!" banner sat over the preview's label and ran under the piece grid. It
+  gives way while you build (`#banner.start`).
+- [x] Phones, results: only "First win of the day" showed, so the XP lines didn't add up to the total. All lines show
+  now, in two columns.
+- [x] Phones, lobby: opening a panel slid your fighter off the left edge ("evel 1 · progress").
+- [x] Phones held upright: the match ran sideways-cramped with HUD parts off screen. Now a "Turn your phone sideways"
+  screen, and a match pauses (`#rotate`; play_check turns the phone).
+- [x] Chrome warned about slow canvas read-backs (the roll frames, the build bar pictures): they read through one
+  scratch canvas now (`pixelsOf` in art.js).
+- [x] **Delete my online profile** (Friends panel, signed in; two taps): `/api/forget` deletes your profile, friends
+  and requests, and your friends' lists drop you. `friends_check` covers it. The privacy page still needs rewriting
+  (below).
+- [x] New rooms are capped at 20 a minute per address (the "cap on rooms per minute" in Online play's "Not yet").
+
+**Open, needs Connor**
+- [ ] **Privacy page** (`public/privacy.html`, from src/page/about.html): the draft in `android/README.md` is ready
+  (it now matches the delete button). It needs a contact email.
+- [ ] **Hearths almost never fall** in bot-only play (sim: ~0.5 a match to 50 points, 0 in 2 teams of 4). Pick a target
+  (e.g. 1-2 a match) and one or two of the ideas in "Sieges and game flow" below.
+- [ ] **Sound effects, particles, music** (Connor, 21 Dec: add an overhaul of each to the list): direction and style to
+  decide. The music has still never been heard by a person (`node tools/record_music.mjs` makes recordings).
+- [ ] Big monitors (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
+  title placement (they measure real positions), so it needs its own layout pass.
+- [ ] Phones narrower than 658 px sideways (iPhone SE, 568): the mode card covers Invite, and the HUD's scores touch the
+  mats. Supported or not?
+- [ ] Features still open from the Launch checklist: Settings "reduce flashing" and bigger text, colour-blind team
+  shapes, rebind keys / left-handed touch, controller, a match recap card, the style.css cleanup, the trademark check.
+  Online "Not yet": progress (XP, levels) still lives on each device; enemies in bushes are still sent to every phone.
+
+## Handoff (20 Dec 2026, evening)
 
 **Live** (Worker version 13a0b2e7, 20 Dec late evening; live checks passed): the mobile controls rework, a HUD that
 never overlaps, and a smoother roll. Connor should try it on his phone.
@@ -129,7 +182,7 @@ phone UI sweep (no text collisions).
 
 **Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/touch_check.mjs`, `node test/hud_check.mjs`, `node test/chest_check.mjs`, `node test/spell_check.mjs`,
 `node test/adapt_check.mjs`, `node test/chat_check.mjs`, `node test/follow_check.mjs`, `node test/net_check.mjs`; with
-`npx wrangler dev` running: `online_check`, `mm_check`, and with `npx wrangler dev --var OH_API:stub`: `friends_check`.
+`npx wrangler dev` running: `online_check`, `mm_check`, `rejoin_check`, and with `npx wrangler dev --var OH_API:stub`: `friends_check`.
 
 **Next ideas (not started):** a real-device play test with friends (invites, matchmaking, chat); style.css cleanup
 (now also the 17 Dec additions at the end of the file); colour-blind team shapes; ranked people-only matches; more
@@ -322,8 +375,8 @@ phone). `[x]` = done.
 - [ ] Android app through Capacitor: project, landscape lock, splash screen, the phone's Back button pauses (instead of
       closing the game), keep the screen awake in a match, version number shared between the game and the app.
 - [x] Lobby: the grey "+ Invite" silhouettes are gone (Connor, 15 Dec); just you on the stage.
-- [ ] Decide what a player sees from Playtest (a tool for us) and Friends (a "coming later" page) in a first release:
-      hide them, or keep them.
+- [x] Decide what a player sees from Playtest (a tool for us) and Friends (a "coming later" page) in a first release:
+      hide them, or keep them. (Playtest is hidden: tap the version 5 times for it; Friends is real now.)
 
 - [x] **Auto-lock building (Connor, 15 Dec):** aim assist for building, so the number keys alone can build a fort.
       The preview locks onto the best spot in reach that follows your walls (gaps that would close the fort first,
@@ -374,9 +427,9 @@ target such as 1-2 Hearths per match):
 - **Checks:** `node test/net_check.mjs` (sync), and with `npx wrangler dev --var OH_API:stub` running:
   `node test/online_check.mjs` (a room, two players) and `node test/friends_check.mjs` (request, accept, online,
   invite, remove). In the browser, `?lag=150` fakes a slow connection.
-- **Not yet:** progress (XP, levels) still lives on each device; a match browser / quick play with strangers; hiding
-  enemies in bushes from the data sent (today a clever player could read where everyone is); reconnecting to a match
-  after a dropped connection; a cap on rooms per minute (abuse).
+- **Not yet:** progress (XP, levels) still lives on each device; hiding enemies in bushes from the data sent (today a
+  clever player could read where everyone is). (Done since: quick play with strangers (matchmaking, 16 Dec);
+  reconnecting after a dropped connection and a cap on new rooms (21 Dec).)
 
 ### Putting it on olympushunt.com/hearthenfell (needs Connor: Cloudflare access and a go-ahead)
 **Live since 16 Dec 2026** at olympushunt.com/hearthenfell/ (its own "hearthenfell" Worker; Olympus Hunt untouched).
@@ -460,7 +513,8 @@ so no question about them), matchmaking by level, and a season leaderboard on th
 - [x] (16 Dec: the Level button under your name opens Your progress.) Phones never show your level progress or daily challenges (the lobby hides that card for room). Add a small
       level badge you can tap to open them.
 - [ ] Settings are thin: only Sound and Music on/off. Add volume sliders (effects, music), screen shake on/off, and
-      "reduce flashing". Bigger text would help phones.
+      "reduce flashing". Bigger text would help phones. (Done 16 Dec: volumes, shake, chat, fps; still open: reduce
+      flashing, bigger text.)
 - [x] The fist icon in the weapon slots reads as a face.
 - [x] The start banner's small line ("Hearths are safe for 2:00 ...") is grey on grass and hard to read.
 - [x] (16 Dec: 60 now; the backdrop is softened in the picture 15 times a second.) The lobby runs at about 38 frames a second even on a fast machine, because the blur behind the menu is redone

@@ -12,7 +12,7 @@ const search = size => new Promise(res => { const ws = new WebSocket(`${WS}/mm?s
 const enter = (code, name, team, party) => new Promise(res => {
   const ws = new WebSocket(`${WS}/ws?room=${code}`);
   ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name, team, party }));
-  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'key') { const g = fromKeyframe(m.k), f = g.fighters.find(x => x.id === m.you); res({ ws, team: f && f.team, party: f && f.party }); } };
+  ws.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'key') { const g = fromKeyframe(m.k), f = g.fighters.find(x => x.id === m.you); res({ ws, team: f && f.team, party: f && f.party }); } else if (m.t === 'back') res({ ws, back: true }); };
 });
 const size = 4 + 0 * Math.random();
 // 1. two at once
@@ -50,5 +50,16 @@ else {
   for (const e of [x, y, z]) e.ws.close();
 }
 pa.ws.close(); pb.ws.close();
+// 4. someone plays alone and leaves early: the next person must not be sent into that empty match
+{
+  const s1 = await search(size);
+  const e1 = await enter(s1.code, 'Lone', s1.team);
+  if (e1.back) fail('sent into a match everyone had left (bounced back to the lobby)');
+  e1.ws.close(); await sleep(600);
+  const s2 = await search(size);
+  console.log('after a lone player left:', JSON.stringify(s1), '->', JSON.stringify(s2));
+  if (s2.code === s1.code) fail('a match everyone left should not take new players (they bounce back to the lobby)');
+  if (s2.t === 'go') { const e2 = await enter(s2.code, 'Next', s2.team); if (e2.back) fail('the next person was sent back to the lobby'); e2.ws.close(); }
+}
 console.log(problems ? `${problems} problem(s)` : 'Matchmaking works: same-moment players are enemies, late ones join a free team, parties stay together');
 process.exit(problems ? 1 : 0);

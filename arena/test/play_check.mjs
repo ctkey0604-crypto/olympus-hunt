@@ -91,6 +91,13 @@ await session('phone', { ...devices['iPhone 13 landscape'] }, async (page, shot)
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await sleep(4000);
   await shot('3-play');
+  // turned upright: a "turn your phone sideways" screen, and the match pauses
+  const vp = page.viewportSize();
+  await page.setViewportSize({ width: vp.height, height: vp.width }); await sleep(600);
+  const up = await page.evaluate(() => ({ shown: getComputedStyle(document.getElementById('rotate')).display !== 'none', paused: window.ARENA.paused }));
+  if (!up.shown || !up.paused) { problems++; console.log('phone: held upright, the match should pause and ask to turn the phone', JSON.stringify(up)); }
+  await page.setViewportSize(vp); await sleep(400);
+  if (await page.isVisible('#rotate')) { problems++; console.log('phone: the turn-sideways screen stayed after turning back'); }
 });
 
 console.log(problems ? `${problems} problem(s)` : 'All good');

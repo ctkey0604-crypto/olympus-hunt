@@ -11,7 +11,7 @@ import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted, setMusic, isMusicOn, volume, setVolume } from './audio.js';
 import { chatMode, setChatMode } from './chatbox.js';
-import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend } from './online.js';
+import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -384,6 +384,7 @@ function friendsHTML() {
   if (Net.ok === false) return `<h3>Friends</h3><p>Coming soon.</p>`;
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
+  if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, friends or requests. Playing online again (next time you open the game, signed in) starts a new, empty profile.</p>`;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
   const inv = 'Invite';
   return `<h3>Friends <small class="who">signed in as ${esc(Acct.name)}</small></h3>
@@ -391,7 +392,8 @@ function friendsHTML() {
     ${D.incoming && D.incoming.length ? `<p class="cap">Want to be your friend</p><ul class="roomlist">${D.incoming.map(n => `<li>${esc(n)}<span class="sp"></span><button type="button" class="word on" data-net="yes" data-name="${esc(n)}">Accept</button><button type="button" class="word" data-net="no" data-name="${esc(n)}">No</button></li>`).join('')}</ul>` : ''}
     ${D.friends && D.friends.length ? `<ul class="roomlist">${D.friends.map(f => `<li><i class="dot${f.online ? ' on' : ''}"></i>${esc(f.name)}${Net.code && f.room === Net.code ? ' <small>in your room</small>' : f.online ? ' <small>online</small>' : ''}<span class="sp"></span>${f.online && !(Net.code && f.room === Net.code) ? `<button type="button" class="word on" data-net="invite" data-name="${esc(f.name)}">${inv}</button>` : ''}<button type="button" class="word x" data-net="remove" data-name="${esc(f.name)}" aria-label="Remove ${esc(f.name)}">×</button></li>`).join('')}</ul>` : '<p class="hint">No friends yet: add someone by the name they use on Olympus Hunt, then invite them to play with you.</p>'}
     ${D.outgoing && D.outgoing.length ? `<p class="hint">Waiting for: ${D.outgoing.map(esc).join(', ')}</p>` : ''}
-    <p class="hint" id="frMsg"></p>`;
+    <p class="hint" id="frMsg"></p>
+    <div class="frforget"><button type="button" class="word danger" data-net="forget">Delete my online profile</button></div>`;
 }
 async function netAction(act, name) {
   const msg = t => { const m = $('netMsg'); if (m) m.textContent = t; };
@@ -407,6 +409,12 @@ async function netAction(act, name) {
     }
     else if (act === 'yes' || act === 'no') { await answerFriend(name, act === 'yes'); drawFriends(); }
     else if (act === 'remove') { await removeFriend(name); drawFriends(); }
+    else if (act === 'forget') {                      // two taps: the first asks
+      const b = document.querySelector('[data-net="forget"]');
+      if (b && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Delete it: tap again to be sure'; b.classList.add('danger', 'sure'); return; }
+      const r = await forgetProfile(); if (r.error) { const fm = $('frMsg'); if (fm) fm.textContent = r.error; return; }
+      drawFriends();
+    }
     else if (act === 'invite') {                      // into your room (made now if you're not in one)
       if (!Net.room) { msg('Sending the invite…'); joinRoom(await newRoomCode(), hello()); for (let i = 0; i < 40 && !Net.room; i++) await new Promise(r => setTimeout(r, 100)); }
       if (!Net.room) { msg('Couldn’t start a room. Try again in a moment.'); return; }

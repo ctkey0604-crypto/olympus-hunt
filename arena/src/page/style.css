@@ -135,6 +135,7 @@ body.touch .bp .pic img.sm{display:block}
 #buildDone{background:var(--glaze-3);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px;padding:3px 10px;font-size:12px}
 body.building #hBottom #pack{display:none}
 body.building #prompt{display:none}
+body.building.touch #banner.start{display:none}   /* phones: the start banner gives way to the build grid and the preview */
 
 /* coming back: who got you, what you dropped, a countdown */
 #respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
@@ -492,7 +493,8 @@ body.building #armoryPick{display:none}
 }
 #rMvp[hidden],.res-xp[hidden]{display:none}
 @media (max-height:500px){
-  #rLines li:not(.gold):not(.total){display:none}
+  #rLines{grid-template-columns:1fr 1fr;column-gap:12px}#rLines li.gold,#rLines li.total{grid-column:1/-1}   /* the lines in two columns, so every one shows */
+  #rLines li{font-size:10px}
   .res.card{max-height:calc(100vh - 8px)}
   .res-head{gap:0}#rTitle{font-size:32px}
   .rteam header b{font-size:20px}
@@ -988,3 +990,14 @@ body.building:not(.touch) #toasts{bottom:calc(var(--bot) + 196px)}
 body.touch #guide{display:grid;grid-template-columns:minmax(0,1fr) auto auto;column-gap:8px;row-gap:1px;align-items:center}
 body.touch #guide small{grid-column:1/-1}
 @media (max-height:340px){body.touch #toasts div:nth-last-child(n+2){display:none}}   /* short phones: the newest message only */
+/* Phones: the party already stands at the left; sliding it further left for a panel pushed it off the screen */
+@media (max-height:500px){#menu.panel-open .party{transform:none}#menu.panel-open.lk-open .party{transform:translateX(-7vw)}}
+/* A phone held upright: the game plays sideways, so ask (the match pauses: see main.js) */
+#rotate{display:none;position:fixed;inset:0;z-index:40;place-items:center;background:#0b0706;color:var(--bone);text-align:center;padding:24px}
+#rotate b{display:block;font-family:var(--display);font-weight:400;font-size:34px;line-height:1.1;color:var(--gold);margin-bottom:10px}
+#rotate span{font-size:14px;color:var(--bone-dim)}
+#rotate div::before{content:'';display:block;width:44px;height:72px;margin:0 auto 22px;border:4px solid var(--bone);border-radius:8px;animation:turnPhone 2.4s ease-in-out infinite}
+@keyframes turnPhone{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+@media (orientation:portrait) and (pointer:coarse) and (max-width:700px){#rotate{display:grid}}
+@media (prefers-reduced-motion:reduce){#rotate div::before{animation:none;transform:rotate(-90deg)}}
+.frforget{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}

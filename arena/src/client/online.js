@@ -39,11 +39,17 @@ export function joinRoom(code, hello) {
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
-  Net.ws = ws; Net.code = code; Net.room = null; Net.you = 0; Net.ping = 0;
+  Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
   ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
-  const beat = setInterval(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat); }, 2000);
+  // Nothing heard for 6 s in a room (a phone that lost its signal often never sees the connection close): call it lost.
+  let heard = performance.now();
+  const beat = setInterval(() => {
+    if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat);
+    if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
+  }, 2000);
   ws.onmessage = e => later(() => {
+    heard = performance.now();
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
     else if (msg.t === 'key' && Net.on.key) Net.on.key(msg);
@@ -126,6 +132,16 @@ export async function searchNames(q) { const r = await api('api/friends/search?q
 export async function addFriend(name) { const r = await api('api/friends/add', { name }); await refreshFriends(); return r; }
 export async function answerFriend(name, yes) { await api('api/friends/answer', { name, yes }); await refreshFriends(); }
 export async function removeFriend(name) { await api('api/friends/remove', { name }); await refreshFriends(); }
+// Delete my online profile: the server forgets your name, look, friends and requests; you're signed out of friends here
+// until the page is opened again (playing online again then starts a new, empty profile).
+export async function forgetProfile() {
+  const r = await api('api/forget', {});
+  if (r.error) return r;
+  const ws = Acct.hub; Acct.name = null; Acct.data = null; Acct.hub = null; Acct.forgot = true;
+  if (ws) try { ws.close(); } catch (e) { /* fine */ }
+  if (Acct.on.change) Acct.on.change();
+  return r;
+}
 // Returns false when the friends connection is down (it's reconnecting: try again in a moment).
 export function inviteFriend(name, code) { const ws = Acct.hub; if (!ws || ws.readyState !== 1) { connectHub(); return false; } hubSend({ t: 'invite', to: name, code }); return true; }
 // Back to the game after the screen slept or another tab: reconnect to the friends list straight away.

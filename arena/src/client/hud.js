@@ -7,7 +7,7 @@ import { weaponOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck, countOf, sizeOf } from '../shared/build.js';
 const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
-import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon } from './art.js';
+import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } from './art.js';
 
 const $ = id => document.getElementById(id);
 // The HUD's size: as designed on a phone held sideways, a step bigger on a laptop or Chromebook and more on a big
@@ -46,7 +46,7 @@ export function pieceURL(kind, team) {
   const s = kind === 'remove' ? removeIcon() : kind === 'wall' ? palisadeSprite(1, col) : kind === 'door' ? doorSprite(false, col)
     : PIECES[kind].size ? buildingSprite(kind, col, tm.shade, tm.light) : wallSprite(0, 1, col);
   // crop the empty space round the picture, so small pieces (a wall, a door) fill their card like big ones
-  const W = s.c.width, H = s.c.height, px = s.c.getContext('2d').getImageData(0, 0, W, H).data;
+  const W = s.c.width, H = s.c.height, px = pixelsOf(s.c);
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }

@@ -16,6 +16,17 @@ export function mkCanvas(w, h) {
 }
 mkCanvas.dom = true;    // plain canvases: some phones can't turn an OffscreenCanvas into an image for the HUD
 const cx2 = c => c.getContext('2d');
+// A sprite's pixels, read through a scratch canvas made for reading (so the sprite itself stays fast to draw, and the
+// browser doesn't warn about repeated read-backs).
+let readC = null;
+export function pixelsOf(src) {
+  const w = src.width, h = src.height;
+  if (!readC) readC = mkCanvas(1, 1);
+  if (readC.width < w || readC.height < h) { readC.width = Math.max(readC.width, w); readC.height = Math.max(readC.height, h); }
+  const x = readC.getContext('2d', { willReadFrequently: true });
+  x.clearRect(0, 0, w, h); x.drawImage(src, 0, 0);
+  return x.getImageData(0, 0, w, h).data;
+}
 
 export function makeSprite(rows, pal = PAL, outline = OUTLINE) {
   const h = rows.length, w = Math.max(...rows.map(r => r.length));
@@ -40,7 +51,7 @@ export function solidCanvas(src, color) { const c = mkCanvas(src.width, src.heig
 // for any turn, centred.
 export function rotPixels(src, ang) {
   const w = src.width, h = src.height, S = Math.ceil(Math.hypot(w, h)) | 1, c = mkCanvas(S, S), x = cx2(c);
-  const from = cx2(src).getImageData(0, 0, w, h).data, out = x.createImageData(S, S), cos = Math.cos(ang), sin = Math.sin(ang);
+  const from = pixelsOf(src), out = x.createImageData(S, S), cos = Math.cos(ang), sin = Math.sin(ang);
   for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) {
     const dx = X + 0.5 - S / 2, dy = y + 0.5 - S / 2;
     const sx = Math.floor(cos * dx + sin * dy + w / 2), sy = Math.floor(-sin * dx + cos * dy + h / 2);
