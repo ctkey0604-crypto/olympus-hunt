@@ -1161,7 +1161,7 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.8.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1235,12 +1235,12 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.8.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.9.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.8.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1253,7 +1253,7 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.8.0";
+const ARENA_VERSION = "0.9.0";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1382,7 +1382,7 @@ const BASE_CONFIG = {
     pieceCap: 150,                 // pieces per team
     vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsCrate: 120,     // how much of a hit walls take
     vsHearth: 1,                   // swings hurt a Hearth fully: a few raiders inside can put it out in about 20 seconds
-    fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 70, throw: 70, speed: 220 },
+    fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 45, throw: 70, speed: 220 },
   },
 
   shipment: {
@@ -1549,7 +1549,7 @@ const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
   stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
-  hearth:  { kind: 5, name: 'Hearth', hp: 600, mat: 'hearth' },   // (was 1300: Connor, 15 Dec, it was too hard to put out)
+  hearth:  { kind: 5, name: 'Hearth', hp: 400, mat: 'hearth' },   // (one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
@@ -2586,6 +2586,7 @@ function updateSwing(m, f, dt) {
 }
 
 function meleeHits(m, f, a, D) {
+  if (m.guess) return;                                    // (your own screen, ahead of the server: match.js guessTick)
   for (const g of m.fighters) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
@@ -3138,26 +3139,20 @@ function stepMatch(m, inputs) {
     if (m.countdown <= 0) { m.phase = 'live'; m.liveT = m.time; emit(m, 'start', {}); }
   }
 
+  let still = null;                                       // (online: whose buttons haven't arrived yet. They wait: net.js)
   for (const f of m.fighters) {
-    const I = inputs[f.id] || NO_INPUT;
-    if (I.say && f.ctrl === 'human' && typeof I.say.text === 'string') say(m, f, I.say.text, !!I.say.all);   // chat (fallen people can talk too)
-    if (typeof I.pick === 'string' && BUILDINGS.armory.weapons.includes(I.pick)) f.pick = I.pick;   // the armory weapon you want
+    const given = inputs[f.id], list = Array.isArray(given) ? given : [given || NO_INPUT];   // (a list: a person online, catching up)
+    if (given && given.say && f.ctrl === 'human' && typeof given.say.text === 'string') say(m, f, given.say.text, !!given.say.all);   // chat (fallen people can talk too)
+    for (const I of list) if (typeof I.pick === 'string' && BUILDINGS.armory.weapons.includes(I.pick)) f.pick = I.pick;   // the armory weapon you want
     if (!f.alive) {
-      if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
+      for (const I of list) if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
       continue;
     }
-    interact(m, f, I, dt);
-    if (I.call && !f.prev.call) callShipment(m, f);
-    if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
-    if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
-      const t = useTarget(m, f);
-      if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
-    }
-    actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast };
+    if (!list.length) { (still || (still = new Set())).add(f); continue; }
+    for (let k = 0; k < list.length && f.alive; k++) { if (k) moveFighter(m, f, dt); doButtons(m, f, list[k], dt); }
   }
-  moveFighters(m, dt);
+  moveFighters(m, dt, still);
   updateProjectiles(m, dt);
   updateFires(m, dt);
   autoPickup(m);
@@ -3170,6 +3165,31 @@ function stepMatch(m, inputs) {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
   }
   m.tick++; m.time += dt;
+}
+
+const pressed = I => ({ atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast });
+// One living fighter's buttons for one tick (the moving comes after).
+function doButtons(m, f, I, dt) {
+  interact(m, f, I, dt);
+  if (I.call && !f.prev.call) callShipment(m, f);
+  if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
+  if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
+    const t = useTarget(m, f);
+    if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
+  }
+  actFighter(m, f, I, dt);
+  f.prev = pressed(I);
+}
+// Online, a person's own screen plays their buttons at once, on its own copy of their fighter (client/netplay.js): the
+// moving, rolling, swinging and stamina above, without touching anything or anyone else. w: a stand-in for the match
+// (w.guess: swings don't land). before: the buttons of the tick before, when starting from the server's copy.
+function guessTick(w, f, I, dt, before) {
+  if (before || !f.prev) f.prev = pressed(before || {});
+  const a = f.act;
+  if (a && a.type === 'open') { if (!I.use || f.rollT > 0) f.act = null; else a.t = Math.min(a.dur, a.t + dt); }
+  actFighter(w, f, I, dt);
+  f.prev = pressed(I);
+  moveFighter(w, f, dt);
 }
 
 function respawn(m, f) {
@@ -3203,28 +3223,32 @@ function randomHome(m, team) {
   }
   return null;
 }
-function moveFighters(m, dt) {
-  const C = m.cfg.fighter, map = m.map, fr = Math.exp(-C.knockFriction * dt);
+function moveFighter(m, f, dt) {
+  const C = m.cfg.fighter, fr = Math.exp(-C.knockFriction * dt);
+  let vx, vy;
+  if (f.rollT > 0) {                                     // a roll: fast at first, slowing to a stop
+    const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
+    vx = f.rdx * sp; vy = f.rdy * sp;
+  } else {
+    let sp = C.speed;
+    const a = f.act;
+    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+    if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
+    if (f.sprinting) sp *= C.sprintMul;
+    else if (f.exhausted) sp *= C.exhaustedSpeed;
+    vx = f.mx * sp; vy = f.my * sp;
+  }
+  vx += f.vx; vy += f.vy;
+  moveCircle(m.map, f, vx * dt, vy * dt, f.r, f.team);
+  f.vx *= fr; f.vy *= fr;
+  if (Math.abs(f.vx) < 1) f.vx = 0;
+  if (Math.abs(f.vy) < 1) f.vy = 0;
+}
+function moveFighters(m, dt, still) {
+  const map = m.map;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    let vx, vy;
-    if (f.rollT > 0) {                                   // a roll: fast at first, slowing to a stop
-      const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
-      vx = f.rdx * sp; vy = f.rdy * sp;
-    } else {
-      let sp = C.speed;
-      const a = f.act;
-      if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
-      if (m.time < f.slowT) sp *= SPELLS.frost.slow;          // frost
-      if (f.sprinting) sp *= C.sprintMul;
-      else if (f.exhausted) sp *= C.exhaustedSpeed;
-      vx = f.mx * sp; vy = f.my * sp;
-    }
-    vx += f.vx; vy += f.vy;
-    moveCircle(map, f, vx * dt, vy * dt, f.r, f.team);
-    f.vx *= fr; f.vy *= fr;
-    if (Math.abs(f.vx) < 1) f.vx = 0;
-    if (Math.abs(f.vy) < 1) f.vy = 0;
+    if (!still || !still.has(f)) moveFighter(m, f, dt);
     f.moving = Math.hypot(f.x - f.px, f.y - f.py) > 0.2;
   }
   // Fighters don't stand inside each other (rolling slips past).
@@ -3476,7 +3500,7 @@ function checkWin(m) {
 
 
 
-return { createMatch, armoryWeapon, timeLeft, stepMatch, useTarget, shipCost, ownDrop, weaponOf };
+return { createMatch, armoryWeapon, timeLeft, stepMatch, guessTick, useTarget, shipCost, ownDrop, weaponOf };
 })();
 
 // ---- shared/path.js ----
@@ -3865,21 +3889,31 @@ function errand(m, f, b, reach) {
 // Raiding: carry the fire to the leading team's fort and throw it at a wall (or the Hearth, if it's in reach).
 // Team plans: every minute or two a bot team decides whether to raid (usually the team that's winning). While the
 // plan lasts, its fighters who are healthy and armed head over together, so a raid has a real chance.
+// How well a fort is held: its walls (stone counts double, a watchtower for eight), and anyone home.
+function defence(m, team) {
+  const fo = m.map.forts[team]; let n = 0;
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' ? 8 : 1;
+  for (const f of m.fighters) if (f.alive && f.team === team && Math.hypot(f.x - fo.x, f.y - fo.y) < 170) n += 6;
+  return n;
+}
 function teamPlan(m, team) {
   m._plans = m._plans || {};
   let p = m._plans[team];
   if (!p || m.time > p.until) {
     const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
-    const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.55;   // muster near the end of the safe start
-    const target = rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id;
-    p = m._plans[team] = { raid, target, until: m.time + (raid ? 85 : 35 + rnd(m) * 45) };
+    const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.85;   // muster near the end of the safe start
+    // Whose fort: mostly the team in the lead; often the one with the thinnest defences, so a fort nobody looks after
+    // gets hit again and again (Connor, 21 Dec: a Hearth can be farmed if it isn't defended); now and then anyone's.
+    const lit = others.filter(t => t.hearth), pick = rnd(m), any = lit.length ? lit : others;
+    const target = (pick < 0.4 ? any[0] : pick < 0.85 ? any.slice().sort((a, b) => defence(m, a.id) - defence(m, b.id))[0] : any[Math.floor(rnd(m) * any.length)]).id;
+    p = m._plans[team] = { raid, target, until: m.time + (raid ? 95 : 25 + rnd(m) * 30), last: m.time + 170 };
     if (raid) {                                        // meet outside their fort, on our side, then go in together
       const fo = m.map.forts[target], home = m.map.forts[team], a = Math.atan2(home.y - fo.y, home.x - fo.x), d = (m.cfg.map.buildRadius + 3) * TSZ(m);
       p.stage = nearestOpen(m.map, fo.x + Math.cos(a) * d, fo.y + Math.sin(a) * d, team);
       p.go = false; p.stageT = m.time; p.breach = null; p.open = false; p.pathT = 0;
       // ...or, often, go for one of their buildings out in the open (a mill, a quarry, an outpost): quicker points
       const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost'));
-      if (soft.length && rnd(m) < 0.6) {
+      if (soft.length && rnd(m) < (m.teams[target].hearth ? 0.3 : 0.9)) {
         soft.sort((x, y) => Math.hypot(x.tx - home.tx, x.ty - home.ty) - Math.hypot(y.tx - home.tx, y.ty - home.ty));
         p.bld = { tx: soft[0].tx, ty: soft[0].ty, id: soft[0].id };
       }
@@ -3940,14 +3974,18 @@ function raid(m, f, b) {
     }
     if (p && p.raid && p.target === lead.id && m.time < p.until) {   // a team raid: muster, then in together
       p.team = f.team;
+      // Beaten back (nobody's left at their fort): gather outside again instead of running in one at a time.
+      if (p.go && !p.ping && m.time - p.goT > 9 && !m.fighters.some(g => g.alive && g.team === f.team && g.bot && g.bot.role === 'fighter' && Math.hypot(g.x - fo.x, g.y - fo.y) < 190)) {
+        p.go = false; p.stageT = m.time; p.until = Math.max(p.until, Math.min(p.last, m.time + 55));
+      }
       if (!p.go) {
         const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
         const pinger = p.ping ? m.fighters.find(g => g.id === p.by) : null;
         const leading = pinger && pinger.alive && (Math.hypot(pinger.x - p.stage.x, pinger.y - p.stage.y) < 90 || Math.hypot(pinger.x - fo.x, pinger.y - fo.y) < 150);
         const canHit = !hearthSafe(m) || (p.fixed && p.ping);   // (in the safe start only walls and buildings can be hit)
-        // a ping waits for the bots who are coming (up to three), not a fixed number
-        const coming = p.ping ? m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && g.bot.role !== 'builder' && g.hp + g.armor > 35).length : 3;
-        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) p.go = true;
+        // wait for whoever is coming (up to three), not a fixed number: in small teams that's one or two
+        const coming = m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && (p.ping ? g.bot.role !== 'builder' : g.bot.role === 'fighter') && g.hp + g.armor > 35).length;
+        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) { p.go = true; p.goT = m.time; }
         else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
       }
       const fixed = p.fixed ? pieceAt(m, p.fixed.tx, p.fixed.ty) : null;     // the wall a player pinged: that one
@@ -3956,6 +3994,7 @@ function raid(m, f, b) {
       if (!tgt) { p.pathT = 0; return null; }
       b.job = { kind: 'raid', tx: tgt.tx, ty: tgt.ty, melee: true };
       const x = (tgt.tx + 0.5) * TS, y = (tgt.ty + 0.5) * TS, a = Math.atan2(f.y - y, f.x - x);
+      if (p.last && Math.hypot(f.x - x, f.y - y) < 40) p.until = Math.max(p.until, Math.min(p.last, m.time + 12));   // somebody's at the wall or the Hearth: the raid isn't called off now
       b.goal = nearestOpen(m.map, x + Math.cos(a) * 14, y + Math.sin(a) * 14, f.team); b.gkind = 'raid';
       return 'raid';
     }
@@ -5852,9 +5891,9 @@ function drawWorld(V, m, cam, fx, o) {
   if (!o.lobby) for (const tg of tags) tg();          // (behind the lobby: no names or bars, just the world)
 
   // ---- arrows and thrown jars ----
-  for (const p of m.projectiles) {
+  for (const p of o.extra && o.extra.length ? m.projectiles.concat(o.extra) : m.projectiles) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
-    if (!inView(x, y, 20)) continue;
+    if (p.hide || p.done || !inView(x, y, 20)) continue;
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -6624,6 +6663,7 @@ const Input = {
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null },   // aiming a firebomb or a spell from its button
+  lag: 0,                            // online: how far behind what you see is, in seconds (netplay.js): auto-aim leads by it
   wait: {}, atkT: -9, back: null,                          // presses that came a moment too early
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0, lock: 0 },   // target: the enemy the red corners mark
@@ -6849,12 +6889,14 @@ function velocity(g) {
 // drawn, as in fireArrow); with a blade, a touch ahead.
 function leadAim(me, t) {
   const W = WEAPONS[weaponOf(me).w], v = velocity(t);
-  let lead = 0.05;
+  let lead = 0;
   if (W.kind === 'bow') {
     const B = WEAPONS.bow, frac = me.act && me.act.type === 'draw' ? clamp(me.act.t / B.drawTime, 0, 1) : 0, speed = B.minSpeed + (B.maxSpeed - B.minSpeed) * frac;
     lead = Math.hypot(t.x - me.x, t.y - me.y) / speed;
     lead = Math.min(0.9, Math.hypot(t.x + v.vx * lead - me.x, t.y + v.vy * lead - me.y) / speed);   // once more, from where they'll be
   }
+  else lead = 0.05;
+  lead += Input.lag;
   return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
@@ -6870,7 +6912,7 @@ function tossAim(m, me, act, view) {
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
     if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
-    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), x = g.x + (v.vx * d0) / speed, y = g.y + (v.vy * d0) / speed, d = Math.hypot(x - me.x, y - me.y);
+    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), ahead = d0 / speed + Input.lag, x = g.x + v.vx * ahead, y = g.y + v.vy * ahead, d = Math.hypot(x - me.x, y - me.y);
     if (d > far || d < near || !lineClear(m.map, me.x, me.y, x, y, me.team)) continue;
     const k = jar ? Math.abs(d - F.throw) : d;
     if (k < bs) { bs = k; best = Math.atan2(y - me.y, x - me.x); }
@@ -6948,7 +6990,7 @@ function sample(m, me, toWorld) {
   I.aimedSpell = me.spell === 'fireball' || me.spell === 'blink';
   // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
   const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
-  for (const [k, no] of [['roll', busy || me.rollCd > 0], ['swap', busy], ['heal', busy || a]]) {
+  for (const [k, no] of [['roll', busy || me.rollCd > -0.034], ['swap', busy], ['heal', busy || a]]) {
     if (latch[k] && no) { W[k] = { t: m.time, v: latch[k] }; latch[k] = false; }
     else if (W[k] && (!no || m.time - W[k].t > 0.3 || m.time < W[k].t)) { if (Math.abs(m.time - W[k].t) < 0.6) latch[k] = latch[k] || W[k].v; delete W[k]; }   // (older: you fell since)
   }
@@ -8130,9 +8172,22 @@ const Net = {
 const here = p => new URL(p, location.href);
 // This page, to the server: a long random number, so a new connection from the same page takes over from its old one.
 const SID = (() => { try { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } })();
-// For testing a slow connection: ?lag=150 holds every message 150 ms each way.
-const LAG = Math.min(1000, +new URLSearchParams(location.search).get('lag') || 0);
-const later = fn => (LAG ? setTimeout(fn, LAG) : fn());
+// For testing a bad connection: ?lag=100,60,300,3000 makes every message take 50 ms each way, plus up to about 60 more at
+// random, and holds everything up for around 300 ms every 3 s or so (in order, as a real connection does: a lost piece
+// holds up all that comes after it). ?lag=100 alone: slow, but steady.
+const [LAG, JITTER, STALL, STALLS] = (new URLSearchParams(location.search).get('lag') || '').split(',').map(v => Math.max(0, Math.min(5000, +v || 0)));
+let stuckTill = 0;
+if (LAG && STALL && STALLS) setInterval(() => { if (Math.random() < 0.8) stuckTill = performance.now() + STALL * (0.5 + Math.random()); }, STALLS);
+const line = () => {
+  let last = 0;
+  return fn => {
+    if (!LAG) { fn(); return; }
+    const now = performance.now();
+    last = Math.max(last, Math.max(now, stuckTill) + LAG / 2 + (JITTER ? -Math.log(1 - Math.random() * 0.98) * JITTER / 2 : 0));
+    setTimeout(fn, last - now);
+  };
+};
+const later = line(), laterOut = line();
 
 // Is there a server behind this page? (Asked once, quietly.)
 async function checkOnline() {
@@ -8167,7 +8222,7 @@ function joinRoom(code, hello) {
   let heard = performance.now(), woke = heard;
   const beat = setInterval(() => {
     const now = performance.now(); if (now - woke > 5000) heard = Math.max(heard, now); woke = now;
-    if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat);
+    if (ws.readyState === 1) { const c = performance.now(); laterOut(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c })); }); } else if (ws.readyState > 1) clearInterval(beat);
     if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
   }, 2000);
   ws.onmessage = e => later(() => {
@@ -8211,7 +8266,7 @@ function leaveRoom() {
   if (ws) hubRoom('');                               // (friends see you've left the room)
   if (ws) try { ws.close(); } catch (e) { /* fine */ }
 }
-function send(o) { const ws = Net.ws, text = JSON.stringify(o); later(() => { if (ws && ws.readyState === 1) ws.send(text); }); }
+function send(o) { const ws = Net.ws, text = JSON.stringify(o); laterOut(() => { if (ws && ws.readyState === 1) ws.send(text); }); }
 const inRoom = () => !!(Net.ws && Net.room);
 const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you && p.leader));
 
@@ -8903,7 +8958,8 @@ const SKIP_IN = new Set(['bot', 'prev', 'px', 'py']);
 const GRIDS = ['tiles', 'sKind', 'sTeam', 'worn'];
 const round = v => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
 // cooldowns count down past zero forever; below zero they all mean "ready", so they're sent as 0 (and stop changing)
-const COOL = new Set(['cd', 'rollCd', 'swapCd', 'shieldT', 'respawnT']);
+// (rollCd: a roll needs it a little past zero, so it stops there: combat.js)
+const COOL = { cd: 0, rollCd: -0.1, swapCd: 0, shieldT: 0, respawnT: 0 };
 
 // A plain copy of what's sent, rounded. Deep, so the server can keep it as "what everyone has now".
 function copy(v, top) {
@@ -8913,7 +8969,7 @@ function copy(v, top) {
   const o = {};
   for (const k of Object.keys(v)) {
     if (k[0] === '_' || (top ? SKIP_TOP.has(k) : SKIP_IN.has(k))) continue;
-    const c = COOL.has(k) && typeof v[k] === 'number' ? Math.max(0, round(v[k])) : copy(v[k]);
+    const c = k in COOL && typeof v[k] === 'number' ? Math.max(COOL[k], round(v[k])) : copy(v[k]);
     if (c !== undefined) o[k] = c;
   }
   return o;
@@ -9017,29 +9073,281 @@ function applyGrids(m, edits) {
 }
 
 // ---- buttons, from a player to the server ----
-// Moving and aiming are "what's held now"; a tap (roll, swap, heal, ...) must never get lost between two sends, so taps
-// are kept until sent; build requests queue up.
+// A player sends their buttons 30 times a second, each packet for two ticks: what's held (moving, aiming) counts for
+// both, a tap (roll, swap, heal, ...) or a build request for the first. Every tick has a number, and the server plays
+// them in order, each one exactly once. So a player's own screen, which plays the same buttons with the same rules
+// straight away (client/netplay.js), ends up where the server does, however unevenly the packets arrive.
 const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade', 'cast'];
-function mergeInput(acc, b) {
-  const o = acc || { builds: [] };
-  for (const [k, v] of Object.entries(b)) {
-    if (k === 'build') { if (v) o.builds.push(v); continue; }
-    if (k === 'builds') { if (Array.isArray(v)) o.builds.push(...v.slice(0, 8)); continue; }   // (what a player sends: a few at most)
-    if (TAPS.includes(k)) o[k] = o[k] || !!v; else o[k] = v;
+function ticksOf(i, s, n = 2) {
+  const out = [], builds = Array.isArray(i.builds) ? i.builds.slice(0, 8) : [i.build || null];   // (builds: a page from before 0.9)
+  for (let k = 0; k < n; k++) {
+    const b = Object.assign({}, i, { build: builds[k] || null });
+    delete b.builds;
+    if (k) for (const t of TAPS) b[t] = false;
+    out.push({ i: b, s: s - (n - 1 - k) });
   }
-  return o;
+  return out;
 }
-// The server takes one tick's buttons out of what a player sent: taps once, one build request at a time.
-function takeInput(held) {
-  if (!held) return null;
-  const b = Object.assign({}, held);
-  b.build = held.builds && held.builds.length ? held.builds.shift() : null;
-  delete b.builds;
-  for (const k of TAPS) held[k] = false;
-  return b;
+// One person's buttons on the server: a queue of ticks.
+//   Late (a wobbly connection): their fighter waits, up to WAIT ticks, and then catches up, up to 3 ticks at a time. Nothing
+//   is guessed, so nothing gets pulled back. (bank: the ticks they are owed; nobody can play faster than the clock.)
+//   Later than that: the last buttons they held carry on, for a second, then they stand still.
+//   More waiting than they're owed: the oldest are skipped (build requests are kept), so old buttons don't pile up.
+const WAIT = 15, HOLD = 75, SPARE = 3;
+const newLine = () => ({ q: [], held: null, seq: undefined, bank: 0, quiet: 0, late: [], low: 9, n: 0 });
+function pushInput(L, msg) {
+  const s = Number.isFinite(msg.s) ? msg.s : undefined;
+  for (const t of ticksOf(msg.i, s === undefined ? NaN : s, msg.n === 1 ? 1 : 2)) L.q.push(t);
+  while (L.q.length > 240) skip(L);
+}
+function skip(L) { const t = L.q.shift(); if (t.i.build && L.late.length < 8) L.late.push(t.i.build); if (t.s === t.s) L.seq = t.s; L.held = t.i; }
+// The buttons to play this tick: none (waiting for them), one, or a few (catching up).
+function takeInputs(L) {
+  L.bank = Math.min(WAIT, L.bank + 1);
+  if (!L.q.length) {
+    if (++L.quiet <= WAIT || !L.held) return [];
+    L.bank = Math.max(0, L.bank - 1);
+    const h = Object.assign({}, L.held, { build: L.late.shift() || null });
+    for (const t of TAPS) h[t] = false;
+    if (L.quiet > HOLD) { h.mx = h.my = 0; h.atk = h.use = h.sprint = false; }
+    return [h];
+  }
+  L.quiet = 0;
+  while (L.q.length > L.bank + SPARE) skip(L);
+  const out = [];
+  while (out.length < 3 && L.bank >= 1 && L.q.length) {
+    const t = L.q.shift(); L.bank--;
+    if (t.s === t.s) L.seq = t.s;
+    if (!t.i.build && L.late.length) t.i.build = L.late.shift();
+    L.held = t.i; out.push(t.i);
+  }
+  // Always a tick or more left over, for a whole second: one extra now, so their buttons aren't always that late.
+  L.low = Math.min(L.low, L.q.length);
+  if (++L.n >= 60) { if (L.low > 0) L.bank++; L.low = 9; L.n = 0; }
+  return out;
+}
+// Fallen (or not playing yet): nothing to play in order, only the latest matters.
+function lastInput(L) { while (L.q.length) skip(L); L.late.length = 0; L.quiet = 0; return L.held; }
+
+return { syncCopy, diff, apply, keyframe, fromKeyframe, gridEdits, applyGrids, ticksOf, newLine, pushInput, takeInputs, lastInput };
+})();
+
+// ---- client/netplay.js ----
+const __client_netplay_js = (() => {
+const { apply, applyGrids, ticksOf } = __shared_net_js;
+const { guessTick } = __shared_match_js;
+const { moveCircle, firstBlock } = __shared_physics_js;
+// ONLINE, SMOOTHLY. The server runs the match and says what changed 20 times a second. On a real connection those
+// updates come a tenth of a second late, unevenly, and now and then several at once. Two things hide that:
+//
+//   You: your own screen plays your buttons at once with the same rules (match.js guessTick): walking, rolling,
+//   swinging, stamina, letting an arrow go. The server plays the same buttons in the same order (net.js), so it nearly
+//   always agrees. Each update says how far into your buttons it had got: your fighter is set to the server's copy and
+//   the buttons after that are played again. Where that moves you a little (someone bumped into you), it's eased in.
+//
+//   Everyone else is shown a moment in the past, so there's nearly always a next update to move towards. How long
+//   depends on how unevenly the updates have been coming: 1/20 s on a good connection, up to 1/5 s on a bad one. If one
+//   still comes too late, people and arrows carry on the way they were going for up to 1/10 s.
+//
+// Everything here counts in ticks (60 a second), the server's own clock.
+
+
+
+
+
+const EVERY = 3;                       // ticks between two updates
+const LATE_MAX = 9, CARRY = 6;         // the most extra delay, and how long people carry on by themselves
+const SNAP = 72;                       // further off than this (px): no easing, straight there
+const GUESS_MAX = 90;                  // no word from the server for this long: your fighter stops too
+// What your own screen decides about your fighter; everything else (health, coins, what you carry) is the server's.
+const MINE = ['vx', 'vy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'exhausted', 'sprinting', 'slot', 'moving'];
+// What you do is heard and seen at once; the server's word of the same thing, a moment later, is then skipped.
+const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
+
+const clone = o => JSON.parse(JSON.stringify(o));
+
+// A match the server just sent. say(e): something happened. me: your fighter in it.
+function newPlay(m, me, say) {
+  const R = { m, id: me.id, say, raw: me, me: null, head: null, S: null, w: null, before: {},
+    seq: 0, ack: 0, hist: [], turn: null, fresh: {}, ex: 0, ey: 0, lx: me.x, ly: me.y,
+    q: [], late: [], base: null, delay: EVERY + 0.5, T: null, t1: m.tick, at: new Map(), shots: new Map(), ghosts: [], heard: [], stuck: 0 };
+  R.head = clone(strip(me)); R.S = clone(R.head);
+  R.me = Object.assign({}, me);
+  R.w = { cfg: m.cfg, map: m.map, phase: m.phase, time: m.time, teams: m.teams, fighters: [R.S], drops: [], projectiles: [], fires: [], builds: {}, events: [], nextId: 1, guess: true };
+  for (const f of m.fighters) R.at.set(f.id, seen(f));
+  swap(R, R.raw, R.me);
+  return R;
+}
+const strip = f => { const o = Object.assign({}, f); delete o.prev; delete o.px; delete o.py; return o; };
+const seen = f => ({ ax: f.x, ay: f.y, bx: f.x, by: f.y, ex: 0, ey: 0 });
+function swap(R, from, to) { const i = R.m.fighters.indexOf(from); if (i >= 0) R.m.fighters[i] = to; }
+
+// ---- an update from the server arrives ----
+function hear(R, d, now) {
+  // How late is it, next to the quickest of the last few seconds? Nearly all of them should be in time to be shown.
+  const a = now * 60 - d.tick;
+  R.late.push({ at: now, a });
+  while (R.late.length && now - R.late[0].at > 8) R.late.shift();
+  const all = R.late.map(l => l.a).sort((x, y) => x - y);
+  R.base = all[0];
+  const want = EVERY + 0.4 + Math.min(LATE_MAX, all[Math.floor((all.length - 1) * 0.95)] - all[0]);
+  R.delay += (want - R.delay) * (want > R.delay ? 0.5 : 0.03);   // (more at once, less slowly)
+  R.q.push(d);
+  while (R.q.length > 40) play(R, R.q.shift());                // (a tab in the background: nothing is drawn, so nothing waits)
+  // Your own fighter: the newest there is, with the buttons the server hasn't got to yet played again on top.
+  for (const op of d.ops) if (op[0][0] === 'fighters' && op[0][1] === '#' + R.id) apply(R, [[['head', ...op[0].slice(2)], ...clone(op.slice(1))]]);
+  const ack = d.acks ? d.acks[R.id] : undefined;
+  if (ack !== undefined) { R.ack = ack; while (R.hist.length && R.hist[0].s <= ack) R.before = R.hist.shift().i; }
+  if (!R.head.alive) { R.hist.length = 0; R.S.alive = false; return; }
+  const S0 = R.S, x0 = S0.x + R.ex, y0 = S0.y + R.ey, was = S0.alive;
+  const S = R.S = clone(R.head); R.w.fighters[0] = S; R.w.time = d.tick / 60;
+  R.lx = S.x; R.ly = S.y; R.fresh = R.before;
+  for (const h of R.hist) step(R, h.i);
+  R.w.events.length = 0; R.w.projectiles.length = 0;          // (seen and heard the first time round)
+  R.ex = x0 - S.x; R.ey = y0 - S.y;
+  if (!was || Math.hypot(R.ex, R.ey) > SNAP) R.ex = R.ey = 0;
+  own(R);
+}
+// One tick of your buttons on your own copy, with the same shove from anyone you're standing against as the server's.
+function step(R, i) {
+  const S = R.S, w = R.w, x = S.x, y = S.y;
+  R.lx = x; R.ly = y; w.phase = R.m.phase; w.time += 1 / 60;
+  guessTick(w, S, i, 1 / 60, R.fresh); R.fresh = null;
+  if (S.rollT <= 0) for (const g of R.m.fighters) {
+    if (g === R.me || !g.alive || g.rollT > 0) continue;
+    const dx = S.x - g.px, dy = S.y - g.py, min = S.r + g.r, d = Math.hypot(dx, dy);
+    if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) / 2, (dy / d) * (min - d) / 2, S.r, S.team);
+  }
+  S.moving = Math.hypot(S.x - x, S.y - y) > 0.2;
+}
+// Your fighter as the rest of the game sees it: the server's word, with your own moves on top.
+function own(R) {
+  if (!R.me.alive || !R.head.alive) return;
+  for (const k of MINE) R.me[k] = R.S[k];
+  R.me.x = R.S.x; R.me.y = R.S.y;
 }
 
-return { syncCopy, diff, apply, keyframe, fromKeyframe, gridEdits, applyGrids, mergeInput, takeInput };
+// ---- one tick (60 a second): your buttons ----
+// Every other tick they're read (read()) and sent for two ticks; both are played here straight away.
+function press(R, read, send) {
+  if (!R.turn || !R.turn.length) {
+    const i = read(); R.seq += 2;
+    send({ t: 'in', i, s: R.seq, n: 2 });
+    R.turn = ticksOf(i, R.seq, 2);
+  }
+  const t = R.turn.shift();
+  if (!R.me.alive || !R.head.alive || t.s <= R.ack) return;
+  R.stuck = R.hist.length >= GUESS_MAX ? R.stuck + 1 : 0;
+  if (R.stuck) return;
+  R.hist.push(t);
+  R.w.events.length = 0;
+  step(R, t.i);
+  own(R);
+  for (const e of R.w.events.slice()) if (OWN.has(e.type)) { R.heard.push({ type: e.type, T: R.w.time }); R.say(e); }
+  // an arrow, jar or fireball you let go: yours is drawn until the server's shows up
+  for (const p of R.w.projectiles) R.ghosts.push({ ...p, id: 'g' + R.seq, px: p.x, py: p.y, t: 0, done: false });
+  R.w.projectiles.length = 0;
+}
+// Paused: stand still.
+function rest(R, send) { R.seq += 2; R.turn = null; send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false }, s: R.seq, n: 2 }); }
+
+// ---- the match moves on to the next update ----
+function play(R, d) {
+  const m = R.m;
+  swap(R, R.me, R.raw);                                        // (updates change the server's copy, never yours)
+  apply(m, d.ops); applyGrids(m, d.g);
+  R.raw = m.fighters.find(f => f.id === R.id) || R.raw;
+  const was = R.me.alive;
+  Object.assign(R.me, strip(R.raw));
+  own(R);
+  if (R.me.alive && !was) { R.ex = R.ey = 0; R.lx = R.me.x; R.ly = R.me.y; }
+  swap(R, R.raw, R.me);
+  for (const f of m.fighters) {
+    const k = R.at.get(f.id);
+    if (!k) { R.at.set(f.id, seen(f)); if (!f.prev) f.prev = {}; continue; }
+    k.ax = k.bx; k.ay = k.by; k.bx = f.x; k.by = f.y;
+    if (Math.hypot(k.bx - k.ax, k.by - k.ay) > 40) { k.ax = k.bx; k.ay = k.by; k.ex = k.ey = 0; k.jump = true; }   // (came back somewhere else)
+  }
+  R.t0 = R.t1; R.t1 = d.tick;
+  for (const [id] of R.shots) if (!m.projectiles.some(p => p.id === id)) R.shots.delete(id);
+  for (const p of m.projectiles) if (!R.shots.has(p.id)) {
+    const k = { from: d.tick, ex: 0, ey: 0, hide: false };
+    const g = p.owner === R.id && !p.high ? R.ghosts.find(o => o.kind === p.kind) : null;
+    if (g) { R.ghosts.splice(R.ghosts.indexOf(g), 1); k.ex = g.x - p.x; k.ey = g.y - p.y; k.hide = g.done; }
+    R.shots.set(p.id, k);
+  }
+  m.events = d.ev || [];
+  R.heard = R.heard.filter(h => R.w.time - h.T < 2);
+  for (const e of m.events) {
+    if (e.id === R.id && OWN.has(e.type)) { const i = R.heard.findIndex(h => h.type === e.type); if (i >= 0) { R.heard.splice(i, 1); continue; } }
+    R.say(e);
+  }
+}
+// Where someone is at tick T, going by the last two updates.
+function along(R, k, f, T, out) {
+  const n = Math.max(1, R.t1 - R.t0);
+  if (T <= R.t1) { const a = Math.max(0, (T - R.t0) / n); out.x = k.ax + (k.bx - k.ax) * a; out.y = k.ay + (k.by - k.ay) * a; return; }
+  out.x = k.bx; out.y = k.by;
+  const more = Math.min(CARRY, T - R.t1), vx = (k.bx - k.ax) / n, vy = (k.by - k.ay) / n;
+  if (f.alive && (vx || vy)) moveCircle(R.m.map, out, vx * more, vy * more, f.r, f.team);   // (carrying on, but not through walls)
+}
+
+// ---- every frame: where everyone is on screen ----
+// They're drawn at px, py (the drawing's "between two ticks" is 0 online). part: how far into the current tick (0 to 1).
+const P0 = { x: 0, y: 0 }, P1 = { x: 0, y: 0 };
+function show(R, now, dt, part) {
+  const m = R.m;
+  if (R.base !== null) {
+    const want = now * 60 - R.base - R.delay;
+    const leap = R.T === null || Math.abs(want - R.T) > 30;
+    if (leap) R.T = want;
+    else R.T += dt * 60 + Math.max(-dt * 9, Math.min(dt * 9, want - (R.T + dt * 60)));   // (catching up or falling back, gently)
+    const last = R.t1;
+    if (R.q.length && R.T > last) {
+      const was = new Map();
+      for (const f of m.fighters) { const k = R.at.get(f.id); if (k && f !== R.me) { if (leap) { P0.x = f.px; P0.y = f.py; } else along(R, k, f, R.T, P0); was.set(f.id, { x: P0.x, y: P0.y }); } }
+      while (R.q.length && R.T > R.t1) play(R, R.q.shift());
+      for (const f of m.fighters) {
+        const k = R.at.get(f.id), o = was.get(f.id); if (!k || !o) continue;
+        if (k.jump) { k.jump = false; continue; }
+        along(R, k, f, R.T, P1); k.ex += o.x - P1.x; k.ey += o.y - P1.y;
+        if (Math.hypot(k.ex, k.ey) > SNAP) k.ex = k.ey = 0;
+      }
+    }
+  }
+  const T = R.T === null ? R.t1 : R.T, ease = Math.exp(-dt * 11);
+  if (R.t0 === undefined) R.t0 = R.t1 - EVERY;
+  for (const f of m.fighters) {
+    if (f === R.me) continue;
+    const k = R.at.get(f.id); if (!k) { f.px = f.x; f.py = f.y; continue; }
+    along(R, k, f, T, P0); k.ex *= ease; k.ey *= ease;
+    f.px = P0.x + k.ex; f.py = P0.y + k.ey;
+  }
+  // you
+  R.ex *= ease; R.ey *= ease;
+  if (R.me.alive && R.head.alive) { R.me.px = R.lx + (R.S.x - R.lx) * part + R.ex; R.me.py = R.ly + (R.S.y - R.ly) * part + R.ey; }
+  else { R.me.px = R.me.x; R.me.py = R.me.y; }
+  // arrows, jars and fireballs fly straight
+  const slow = Math.exp(-dt * 4);
+  for (const p of m.projectiles) {
+    const k = R.shots.get(p.id); if (!k) { p.px = p.x; p.py = p.y; continue; }
+    const t = Math.max(k.from === R.t1 ? 0 : -EVERY, Math.min(CARRY, T - R.t1)) / 60;
+    k.ex *= slow; k.ey *= slow;
+    p.px = p.x + p.vx * t + k.ex; p.py = p.y + p.vy * t + k.ey; p.hide = k.hide;
+  }
+  for (const g of R.ghosts) {
+    g.t += dt; g.life -= dt;
+    if (g.done) continue;
+    const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
+    if (g.life <= 0 || (g.kind !== 'jar' && firstBlock(m.map, g.x, g.y, nx, ny, g.team))) { g.done = true; continue; }
+    g.px = g.x = nx; g.py = g.y = ny;
+  }
+  R.ghosts = R.ghosts.filter(g => g.t < 1.5);
+}
+// Seconds between something happening on screen and your answer to it reaching the server (auto-aim leads by this).
+const viewLag = (R, ping) => Math.min(0.35, ping / 1000 + R.delay / 60);
+
+return { newPlay, hear, press, rest, show, viewLag };
 })();
 
 // ---- client/main.js ----
@@ -9052,7 +9360,6 @@ const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom 
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
-const { moveCircle } = __shared_physics_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile } = __client_input_js;
@@ -9066,7 +9373,8 @@ const { bodyFrames } = __client_body_js;
 const { showStart } = __client_start_js;
 const { dip, reveal } = __client_fade_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } = __client_online_js;
-const { fromKeyframe, apply, applyGrids, mergeInput } = __shared_net_js;
+const { fromKeyframe } = __shared_net_js;
+const { newPlay, hear, press, rest, show, viewLag } = __client_netplay_js;
 const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_chatbox_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
@@ -9159,7 +9467,9 @@ function beginMatch(m, meId) {
   setSong('match'); unlockAudio(); play('click');
   useMatch(m);
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
-  G.netIn = null; G.netN = 0; G.snapT = G.time; G.pred = null; G.srv = null; G.say = [];
+  G.say = []; Input.lag = 0;
+  G.play = null;
+  if (meId) { G.play = newPlay(m, G.me, onEvent); G.me = G.viewer = G.play.me; G.byId.set(meId, G.me); }   // (online: netplay.js)
   resetChat();
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
@@ -9214,38 +9524,6 @@ function finish(won) {
   G.resultsAt = G.time + 3;
 }
 
-// ---------------- online: your own fighter moves at once ----------------
-// The server runs the match, so on a real connection your moves would show up a tenth of a second late. Instead your
-// screen walks you straight away with the same rules (speed, sprint, walls), remembers where it put you after each
-// batch of buttons it sends, and when an update says which batch the server had reached, it adds the difference
-// between the server's spot and that remembered spot (so a bump or a blocked step is folded in smoothly). Rolls,
-// knockbacks and coming back after a fall come from the server as they are.
-function predictStep(m, me, inp, dt) {
-  const P = G.pred || (G.pred = { x: me.x, y: me.y, hist: new Map(), hold: 0 });
-  if (m.phase !== 'live' || me.rollT > 0 || P.hold > 0) { P.hold = Math.max(0, P.hold - dt); P.x = me.x; P.y = me.y; return; }
-  const C = m.cfg.fighter;
-  let mx = +inp.mx || 0, my = +inp.my || 0;
-  const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
-  let sp = C.speed;
-  const a = me.act;
-  if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
-  else if (inp.sprint && ml > 0.3 && !me.exhausted && me.stamina > 0) sp *= C.sprintMul;
-  else if (me.exhausted) sp *= C.exhaustedSpeed;
-  moveCircle(m.map, P, mx * sp * dt, my * sp * dt, me.r, me.team);
-  me.px = me.x = P.x; me.py = me.y = P.y;
-}
-function reconcile(me, ack, srv) {
-  const P = G.pred; if (!P) return;
-  const at = ack !== undefined ? P.hist.get(ack) : null;
-  for (const k of P.hist.keys()) if (ack === undefined || k <= ack) P.hist.delete(k);
-  if (!me.alive || me.rollT > 0 || Math.abs(me.vx) + Math.abs(me.vy) > 1) { P.x = srv.x; P.y = srv.y; P.hist.clear(); P.hold = me.rollT > 0 ? 0.1 : 0; return; }
-  if (!at) return;
-  const dx = srv.x - at.x, dy = srv.y - at.y;
-  if (Math.hypot(dx, dy) > 24) { P.x = srv.x; P.y = srv.y; P.hist.clear(); return; }   // too far apart: trust the server
-  P.x += dx; P.y += dy;
-  for (const h of P.hist.values()) { h.x += dx; h.y += dy; }
-}
-
 // ---------------- the loop ----------------
 // A mistake in one frame must never freeze the game: it's reported (once) and the next frame carries on.
 function frame(ts) {
@@ -9253,7 +9531,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
-  const now = ts / 1000, dt = Math.min(0.1, now - (G.last || now));
+  const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
   const m = G.m;
   if (m) {
@@ -9266,11 +9544,8 @@ function frameBody(ts) {
       while (G.acc >= step && n < 6 * fast) {
         n++;
         if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
-          if (playing && !G.paused) {
-            const inp = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };
-            G.netIn = mergeInput(G.netIn, inp);
-            if (G.me.alive) predictStep(m, G.me, inp, step);
-            if (++G.netN % 2 === 0) { send({ t: 'in', i: G.netIn, s: G.netN }); G.netIn = null; if (G.pred) G.pred.hist.set(G.netN, { x: G.pred.x, y: G.pred.y }); }
+          if (playing && G.play) {
+            press(G.play, () => (G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick }), send);
           }
           G.acc -= step; continue;
         }
@@ -9284,7 +9559,8 @@ function frameBody(ts) {
       }
       if (n >= 6 * fast) G.acc = 0;
     }
-    G.alpha = G.online ? clamp((G.time - G.snapT) / 0.05, 0, 1) : running ? clamp(G.acc / step, 0, 1) : 1;   // (online: between two updates)
+    G.alpha = G.online && G.play ? 0 : running ? clamp(G.acc / step, 0, 1) : 1;
+    if (G.online && G.play) { show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
@@ -9314,7 +9590,7 @@ function frameBody(ts) {
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
     G.bgSkip = behind ? ((G.bgSkip || 0) + 1) % 4 : 0;
-    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
+    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
     if (behind && !G.bgSkip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
@@ -9507,7 +9783,7 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: RARITY[w].color });
+      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
       break;
     }
@@ -9710,7 +9986,7 @@ function setPause(on) {
   G.paused = on; $('pause').hidden = !on;
   if (on) closeChat();
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
-  if (on && G.online) send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false } });
+  if (on && G.online && G.play) rest(G.play, send);
   pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
@@ -9797,9 +10073,12 @@ function boot() {
   });
   // ---- online rooms ----
   Net.on.room = room => {
+    // Reconnected too late: the server has forgotten the match and its room, and this is a new, empty room by the same code.
+    if (room.phase === 'lobby' && G.state === 'play' && G.online && G.rejoin && G.rejoin.auto && !room.auto) { Net.on.back(); return; }
+    G.roomAuto = !!room.auto;
     if (G.rejoin && (G.state !== 'play' || room.phase === 'lobby')) G.rejoin = null;   // (back in the room)
     showRoom(); hubRoom(room.code);
-    if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
+    if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) { startTitle(); tell('That match ended while you were away', 'bad'); }
   };
   // A party's leader pressed Play: the matchmaker found a match; everyone in the party goes, and comes back after.
   Net.on.move = msg => { Net.party = msg.party || ''; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team, party: msg.party }); };
@@ -9815,22 +10094,7 @@ function boot() {
   Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
-    if (G.me && G.srv) { G.me.x = G.srv.x; G.me.y = G.srv.y; }   // (my copy shows my predicted spot: the server's goes back first)
-    for (const f of m.fighters) { f.px = f.x; f.py = f.y; }
-    for (const p of m.projectiles) { p.px = p.x; p.py = p.y; }
-    apply(m, d.ops); applyGrids(m, d.g);
-    for (const f of m.fighters) { if (f.px === undefined) { f.px = f.x; f.py = f.y; } if (!f.prev) f.prev = {}; }
-    for (const p of m.projectiles) if (p.px === undefined) { p.px = p.x; p.py = p.y; }
-    if (m.fighters.length !== G.byId.size || m.fighters.some(f => G.byId.get(f.id) !== f)) G.byId = new Map(m.fighters.map(f => [f.id, f]));
-    if (G.me) {
-      G.me = G.byId.get(G.me.id) || G.me;
-      G.srv = { x: G.me.x, y: G.me.y };
-      reconcile(G.me, d.acks ? d.acks[G.me.id] : undefined, G.srv);
-      if (G.pred && G.me.alive) { G.me.px = G.me.x = G.pred.x; G.me.py = G.me.y = G.pred.y; }
-    }
-    m.events = d.ev || [];
-    for (const e of m.events) onEvent(e);
-    G.snapT = G.time;
+    if (G.play && G.play.m === m) hear(G.play, d, performance.now() / 1000);
   };
   // A short message: in a match, a toast; in the lobby (where the match's toasts are hidden), a line at the bottom.
   const tell = (text, kind) => {
@@ -9881,7 +10145,7 @@ function boot() {
     const R = G.rejoin, inMatch = G.online && G.state === 'play' && G.m && G.m.phase !== 'over';
     const inLobby = G.state === 'title';
     if ((inMatch || inLobby) && (had || R) && (!R || R.n < 8)) {
-      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: inMatch && G.me ? G.me.team : undefined, back: inMatch && G.me ? G.me.id : undefined, n: 0 };
+      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: inMatch && G.me ? G.me.team : undefined, back: inMatch && G.me ? G.me.id : undefined, auto: G.roomAuto, n: 0 };
       if (r.code) {
         if (!r.n) { if (inMatch) toast('Connection lost. Reconnecting…', 'bad'); else tell('Connection lost. Reconnecting…', 'bad'); }
         r.n++;
