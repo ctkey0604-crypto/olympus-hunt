@@ -197,8 +197,6 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tHeal{right:max(200px,calc(env(safe-area-inset-right) + 186px));bottom:max(70px,calc(env(safe-area-inset-bottom) + 62px));width:48px;height:48px;font-size:12px}
 #tFire{right:max(196px,calc(env(safe-area-inset-right) + 182px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:12px;box-shadow:inset 0 0 0 3px #ff7a2b99!important}
 #tBuild{right:var(--gr);bottom:var(--gb);width:52px;height:52px;font-size:12px}
-#tBuild .lbl-off,body.building #tBuild .lbl-on{display:none}
-body.building #tBuild .lbl-off{display:inline}
 #tShip{right:calc(var(--gr) + 128px);bottom:var(--gb);width:46px;height:46px;font-size:11px;display:grid;place-content:center;line-height:1.1}
 #tShip small{color:var(--gold);font-size:11px}
 #tShip.off{opacity:.4}
@@ -284,7 +282,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
 .row button:not(.big),.col button:not(.big){background:var(--glaze-3);border:0;border-radius:2px;padding:10px 18px;box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
 #pause{background:#130d0bb0}
-#pause .card{max-height:calc(100vh - 20px);overflow:auto;touch-action:pan-y}
+#pause .card{max-height:calc(100vh / var(--z,1) - 20px);overflow:auto;touch-action:pan-y}
 #pause h2{margin:0 0 10px;font-family:var(--display);font-weight:400;font-size:44px;line-height:1}
 .col{display:grid;gap:8px;margin-bottom:14px}
 #pHowto{text-align:left}
@@ -451,7 +449,7 @@ body.building #armoryPick{display:none}
 .lobby-side{width:min(240px,22vw)}
 /* ---- the end of a match: who won, who did what, and what you earned ---- */
 #results{background:#0b080699;backdrop-filter:blur(2px)}
-.res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
+.res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh / var(--z,1) - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
 @keyframes resIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .res-head{text-align:center;display:grid;gap:2px}
 #rTitle{font-family:var(--display);font-size:clamp(44px,calc(var(--u)*11),84px);line-height:.9;color:var(--bone);text-shadow:0 4px 0 #000}
@@ -562,7 +560,7 @@ body.building #armoryPick{display:none}
 .pause-card .col{margin-bottom:0}
 .pause-card .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pause-card .hint{margin:2px 0 0;font-size:11px;color:var(--bone-mute)}
-#pHowto{max-height:calc(100vh - 140px);overflow:auto;font-size:13px}
+#pHowto{max-height:calc(100vh / var(--z,1) - 140px);overflow:auto;font-size:13px}
 @media (max-height:500px){#pause h2{font-size:30px;margin-bottom:6px}.pause-card .col{gap:5px}.pause-card .col button:not(.big){min-height:34px;padding:6px 12px}#pause .big{font-size:22px;padding:6px 18px}#pause.wide .pause-grid{grid-template-columns:220px minmax(0,1fr)}#pHowto{max-height:calc(100vh - 80px);font-size:11px}}
 .pause-grid{align-items:start}
 /* the first-match guide, under your wood and stone */
@@ -985,8 +983,21 @@ body.touch #toasts{left:calc(62.5vw - 152px);bottom:calc(var(--bot) + 122px)}
 body.touch #toasts div{max-width:min(420px,calc(75vw - 304px))}
 body.touch.building #toasts{left:calc(62.5vw - 103px);bottom:calc(var(--bot) + 126px)}   /* building: between the left strip and the grid */
 body.touch.building #toasts div{max-width:min(420px,calc(75vw - 214px))}
-#tHeal small,#tFire small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
-#tHeal small img,#tFire small img{width:9px;height:9px}
+#tHeal small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
+#tHeal small img{width:9px;height:9px}
+/* A thumb button: a picture, with a short word (or a count, or a price) under it. Faded when it can't be used now. */
+#touch button *{pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+#touch button{-webkit-touch-callout:none}
+#touch .bi{display:block;height:20px;width:auto;margin:0 auto;image-rendering:pixelated}
+#touch .bi+small{display:block;margin-top:2px;font-size:10px;line-height:1;color:var(--bone)}
+#tRoll .bi{height:24px}
+#tShip .bi{height:17px}
+#touch #tShip .bi+small{color:var(--gold)}
+#touch .tb.off{opacity:.45}
+#tAtkLabel img{width:30px;height:30px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 0 #0009)}
+/* aiming a firebomb or a spell: gold while it will go, red when letting go here calls it off */
+#touch .tb.aim{background:#8f6c1ce6;box-shadow:inset 0 0 0 3px #ffd463!important}
+#touch .tb.cancel{background:#7f2618e6;box-shadow:inset 0 0 0 3px #ff8a6c!important}
 #tHeal,#tFire{display:grid;place-content:center;gap:2px;line-height:1}
 #tHeal.off{opacity:.45}
 /* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,
@@ -1022,6 +1033,11 @@ body.touch #guide small{grid-column:1/-1}
 @media (orientation:portrait) and (pointer:coarse) and (max-width:700px){#rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate div::before{animation:none;transform:rotate(-90deg)}}
 .frforget{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+/* (Pause and results are zoomed with the HUD on big screens, and vh with them: / var(--z) keeps the whole card on the screen.) */
+#hud:has(#board:not([hidden])) :is(#guide,#feed,#toasts){visibility:hidden}   /* the scoreboard is never half over them */
+body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
+@media (max-width:1599px){#hud:has(#board:not([hidden])) :is(#mini,#perf){visibility:hidden}}
+@media (max-height:500px){#hud:has(#board:not([hidden])) #chatLog{visibility:hidden}}
 
 </style>
 </head>
@@ -1103,9 +1119,9 @@ body.touch #guide small{grid-column:1/-1}
   <button type="button" id="tHeal" class="tb">Heal</button>
   <button type="button" id="tFire" class="tb" hidden>Fire</button>
   <button type="button" id="tSpell" class="tb spell" hidden>Spell</button>
-  <button type="button" id="tBuild" class="tb"><span class="lbl-on">Build</span><span class="lbl-off">Done</span></button>
+  <button type="button" id="tBuild" class="tb">Build</button>
   <button type="button" id="tNext" class="tb" aria-label="Next spot">Next</button>
-  <button type="button" id="tShip" class="tb ship">Ship<small id="tShipCost">120</small></button>
+  <button type="button" id="tShip" class="tb ship" aria-label="Call a shipment"><img class="bi" id="tShipIc" alt=""><small id="tShipCost">120</small></button>
 </div>
 
 <div id="menu">
@@ -1145,7 +1161,7 @@ body.touch #guide small{grid-column:1/-1}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.3.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.8.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1219,12 +1235,12 @@ body.touch #guide small{grid-column:1/-1}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.3.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.8.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.3.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.8.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1237,7 +1253,7 @@ body.touch #guide small{grid-column:1/-1}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.3.0";
+const ARENA_VERSION = "0.8.0";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -2039,7 +2055,7 @@ return { S, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walka
 const __shared_loot_js = (() => {
 const { rnd, pickWeighted } = __shared_rng_js;
 const { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS } = __shared_data_js;
-const { walkableTile, solidAt } = __shared_physics_js;
+const { walkableTile, solidAt, propAt } = __shared_physics_js;
 // LOOT: rolling what a chest or shipment holds, and scattering items on the ground.
 // An item is plain data: { k: 'weapon', w: 'sword', r: 2 }, { k: 'herb', n: 2 }, { k: 'elixir', n: 1 }, { k: 'fire', n: 1 },
 // { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
@@ -2072,16 +2088,32 @@ function shipItems(m) {
   if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
   return out;
 }
-// Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for drawing).
-function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0) {
-  const TS = m.map.tile, out = [];
+// The tiles someone standing at (x, y) can walk to within a few steps (chests are in the way, corners aren't cut), so
+// loot never lands in a pocket of rock behind the chest it came from.
+function nearTiles(m, x, y) {
+  const { n, tile: TS } = m.map, x0 = Math.floor(x / TS), y0 = Math.floor(y / TS), seen = new Set([y0 * n + x0]), todo = [[x0, y0]];
+  while (todo.length) {
+    const [cx, cy] = todo.shift();
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const tx = cx + ox, ty = cy + oy, k = ty * n + tx;
+      if (seen.has(k) || Math.abs(tx - x0) > 4 || Math.abs(ty - y0) > 4 || !walkableTile(m.map, tx, ty) || propAt(m.map, tx, ty)) continue;
+      seen.add(k); todo.push([tx, ty]);
+    }
+  }
+  return seen;
+}
+// Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for
+// drawing). by: whoever opened it (the loot stays on their side of whatever's behind it).
+function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0, by = null) {
+  const TS = m.map.tile, out = [], near = by ? nearTiles(m, by.x, by.y) : null;
   items.forEach((item, i) => {
     let lx = x, ly = y;
     for (let k = 0; k < 12; k++) {
       const a = (i / Math.max(1, items.length)) * Math.PI * 2 + rnd(m) * 1.2, d = 9 + rnd(m) * 9 + k;
       const tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
       const room = !solidAt(m.map, tx - 6, ty - 6) && !solidAt(m.map, tx + 6, ty - 6) && !solidAt(m.map, tx - 6, ty + 6) && !solidAt(m.map, tx + 6, ty + 6);
-      if (room && walkableTile(m.map, Math.floor(tx / TS), Math.floor(ty / TS))) { lx = tx; ly = ty; break; }   // room to stand next to it
+      const gx = Math.floor(tx / TS), gy = Math.floor(ty / TS);
+      if (room && walkableTile(m.map, gx, gy) && (!near || near.has(gy * m.map.n + gx))) { lx = tx; ly = ty; break; }   // room to stand next to it
     }
     const l = { id: m.nextId++, x: lx, y: ly, ox: x, oy: y, item, t: m.time, lock: lockId, lockT: m.time + lockFor };
     m.loot.push(l); out.push(l);
@@ -2134,7 +2166,11 @@ function footprint(kind, tx, ty) {
 const pieceCenter = (m, b) => { const s = sizeOf(b.kind), TS = m.map.tile; return { x: (b.tx + s / 2) * TS, y: (b.ty + s / 2) * TS }; };
 const teamPieces = (m, team) => Object.values(m.builds).filter(b => b.team === team && b.kind !== 'hearth').length;
 const countOf = (m, team, kind) => Object.values(m.builds).filter(b => b.team === team && b.kind === kind).length;
-const buildingsOf = (m, team) => Object.values(m.builds).filter(b => b.team === team && isBuilding(b.kind));
+// (asked every tick: the list is kept until a building goes up or comes down)
+function buildingsOf(m, team) {
+  const C = m._blds && m._blds.v === m.claimV ? m._blds : (m._blds = { v: m.claimV, lists: [] });
+  return C.lists[team] || (C.lists[team] = Object.values(m.builds).filter(b => b.team === team && isBuilding(b.kind)));
+}
 
 function addPiece(m, tx, ty, id, team, hpFrac = 1, by = 0) {
   const P = PIECES[id], n = m.map.n, i = ty * n + tx;
@@ -3327,7 +3363,7 @@ function openChest(m, f, c) {
   c.opened = true; f.chests++;
   c.refillT = m.time + (c.kind === 'big' ? m.cfg.chests.bigRefill : m.cfg.chests.refill);
   const table = c.kind === 'big' ? 'big' : 'chest';
-  spawnLoot(m, c.x, c.y - 2, rollItems(m, table, c.kind === 'big' ? m.cfg.coins.bigChest : m.cfg.coins.chest));
+  spawnLoot(m, c.x, c.y - 2, rollItems(m, table, c.kind === 'big' ? m.cfg.coins.bigChest : m.cfg.coins.chest), 0, 0, f);
   emit(m, 'chest', { id: f.id, chest: c.id, kind: c.kind, x: c.x, y: c.y });
 }
 
@@ -3377,7 +3413,7 @@ function updateDrops(m, dt) {
 }
 function openDrop(m, f, d) {
   d.state = 'open'; d.t = 0; d.by = 0;
-  spawnLoot(m, d.x, d.y, shipItems(m));
+  spawnLoot(m, d.x, d.y, shipItems(m), 0, 0, f);
   emit(m, 'crateOpen', { id: f.id, drop: d.id, stolen: d.team !== f.team, owner: d.owner, x: d.x, y: d.y });
 }
 
@@ -3491,7 +3527,9 @@ function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000) {
       const nx = x + dx, ny = y + dy;
       if (!walkableTile(map, nx, ny, team)) continue;
       if (dx && dy && (!walkableTile(map, x + dx, y, team) || !walkableTile(map, x, y + dy, team))) continue;   // no cutting corners
-      const j = ny * n + nx, ng = M.g[i] + c + (j !== goal && propAt(map, nx, ny) ? 3 : 0);   // round a chest, not over it
+      const j = ny * n + nx;
+      if (j !== goal && propAt(map, nx, ny)) continue;           // a chest is solid: never through its tile (one in a gap closes it)
+      const ng = M.g[i] + c;
       if (M.seen[j] === gen && ng >= M.g[j]) continue;
       M.seen[j] = gen; M.g[j] = ng; M.from[j] = i;
       push(j, ng + h(j));
@@ -3553,6 +3591,8 @@ function botInputs(m, out) {
   return out;
 }
 
+// Bows in both hands: nothing that cuts wood or breaks a wall (they used to stand there swapping one for the other).
+const twoBows = f => !!(f.weapons[0] && f.weapons[1]) && f.weapons.every(w => WEAPONS[w.w].kind === 'bow');
 const wv = w => (w ? WEAPON_VALUE[w.w] * RARITY[w.r].mult : WEAPON_VALUE.fists);
 const gearValue = f => Math.max(wv(f.weapons[0]), wv(f.weapons[1]));
 const byId = (m, id) => (id ? m.fighters.find(g => g.id === id) : null);
@@ -3577,14 +3617,14 @@ function brain(m, f) {
     sk, role, pick, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
-    roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', ignore: {}, job: null, breach: null,
+    roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', tryT: 0, tryD: 0, ignore: {}, job: null, breach: null,
   };
 }
 
 function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
-  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: b.pick };
+  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: b.pick === 'bow' && f.weapons.some(w => w && w.w === 'bow') ? 'sword' : b.pick };   // (a second hand: a blade beside the bow)
   if (!f.alive) {
     b.path = null; b.goal = null; b.tgt = 0;
     if (b.spawnFor !== f.deathT) {                     // where to come back: often the outpost nearest the middle, if there is one
@@ -3803,9 +3843,13 @@ function errand(m, f, b, reach) {
   for (const l of m.loot) {
     const it = l.item;
     let v = 0;
-    if (it.k === 'weapon') { const nv = WEAPON_VALUE[it.w] * RARITY[it.r].mult; v = nv > worst + 0.05 ? (nv - worst) * 2.2 : 0; }
+    if (it.k === 'weapon') {
+      const nv = WEAPON_VALUE[it.w] * RARITY[it.r].mult, bow = WEAPONS[it.w].kind === 'bow';
+      v = bow && f.weapons.some(w => w && WEAPONS[w.w].kind === 'bow') ? 0 : !bow && twoBows(f) ? 1.5 : nv > worst + 0.05 ? (nv - worst) * 2.2 : 0;   // one bow is enough
+    }
     else if (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') v = f.items[it.k] < ITEMS[it.k].max ? (it.k === 'fire' ? 1.2 : 0.6) : 0;
     else if (it.k === 'coins') v = 0.5 + it.n / 60;
+    else if (it.k === 'spell') v = f.spell ? 0 : 1.1;    // one scroll at a time
     else v = f.armor < 80 ? (it.k === 'plate' ? 1.1 : 0.7) : 0;
     consider(l.x, l.y, v, 'item', l.id);
   }
@@ -3882,7 +3926,7 @@ function raid(m, f, b) {
   const lead = f.items.fire ? leader(m, f) : m.teams[b.raidTeam ?? leader(m, f).id], TS = TSZ(m);
   let target = null, bd = Infinity;
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
-    if (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1]) return null;   // a bow alone can't hack walls: fight instead
+    if (twoBows(f) || (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1])) return null;   // a bow alone can't hack walls: fight instead
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];
@@ -3970,6 +4014,8 @@ function teamBuildPlan(m, team) {
   m._bplan = m._bplan || {};
   let p = m._bplan[team];
   if (p && m.time < p.until) return p;
+  if (m._bplanT === m.tick) return p || { jobs: [], pref: 5, sealed: false };   // one team a tick: all of them at once is a hitch you can see on a phone
+  m._bplanT = m.tick;
   p = m._bplan[team] = { until: m.time + 2, jobs: [] };
   const seals = sealJobs(m, team, 4);
   p.sealed = seals.sealed; p.pref = seals.pref;
@@ -4038,7 +4084,7 @@ function sealJobs(m, team, max) {   // (also used by auto-lock building: shared/
       }
     }
     if (out < 0) {                                    // no way out for an enemy: walled in
-      if (k === 0 && !teamCanLeave(m, team, core)) {   // ...but none for us either (no door): take down the wall facing the middle
+      if (k === 0 && !teamCanLeave(m, team, core)) {   // ...but none for us either (no door, or one that's walled up): a door into the wall facing the middle
         let best = null, bs = -Infinity;
         const toMid = Math.atan2(ct.y - fo.ty, ct.x - fo.tx);
         for (const b of Object.values(m.builds)) {
@@ -4048,7 +4094,7 @@ function sealJobs(m, team, max) {   // (also used by auto-lock building: shared/
           const sc = Math.cos(angDiff(Math.atan2(b.ty - fo.ty, b.tx - fo.tx), toMid));
           if (sc > bs) { bs = sc; best = b; }
         }
-        if (best) jobs.push({ kind: 'remove', tx: best.tx, ty: best.ty });
+        if (best) jobs.push({ kind: 'door', tx: best.tx, ty: best.ty });   // (a door goes straight into a wall; taking the wall down only got it walled up again)
       }
       return { jobs, sealed: k === 0, pref };
     }
@@ -4100,8 +4146,10 @@ function findSpot(m, team, kind, pref, taken) {
   for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
   const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
   const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
+  const chests = m.chests.map(c => [Math.floor(c.x / map.tile), Math.floor(c.y / map.tile)]);
   let best = null, bs = Infinity;
   for (let ty = Math.round(cy - R); ty <= cy + R; ty++) for (let tx = Math.round(cx - R); tx <= cx + R; tx++) {
+    if (tx < 2 || ty < 2 || blocksMove(map, tx, ty, -1)) continue;   // (most spots fall here: before any real work)
     const tiles = footprint(kind, tx, ty);
     let ok = true, dmax = 0;
     for (const [x, y] of tiles) {
@@ -4110,7 +4158,7 @@ function findSpot(m, team, kind, pref, taken) {
       if (d <= 1) { ok = false; break; }
       if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
     }
-    if (!ok || m.chests.some(c => tiles.some(([x, y]) => Math.abs(Math.floor(c.x / map.tile) - x) <= 1 && Math.abs(Math.floor(c.y / map.tile) - y) <= 1))) continue;
+    if (!ok || chests.some(([x, y]) => x >= tx - 1 && x <= tx + 2 && y >= ty - 1 && y <= ty + 2)) continue;   // (beside a chest: 2x2, a tile all round)
     if (P.near) {
       const want = P.near === 'tree' ? T.TREE : T.ROCK;
       let found = false;
@@ -4181,6 +4229,7 @@ function standBy(m, f, tx, ty, s = 1) {
   return best || nearestOpen(m.map, (tx + 0.5) * TS, (ty + 0.5) * TS, f.team);
 }
 function gatherJob(m, f, b, res) {
+  if (twoBows(f)) return null;
   const spot = nearestResource(m, f, b, res === 'wood' ? T.TREE : T.ROCK);
   if (!spot) return null;
   b.job = { kind: 'gather', res, tx: spot.tx, ty: spot.ty }; b.goal = { x: spot.x, y: spot.y }; b.gkind = 'gather';
@@ -4228,10 +4277,13 @@ function act(m, f, b, I, dt) {
     } else if (b.goal) {
       if (b.mode === 'errand') {
         const key = b.gkind + b.gid;
-        if (key !== b.errKey) { b.errKey = key; b.errT = 0; } else b.errT += dt;
+        // How long it's been since it got any closer (tryT; b.errT is the aim's wobble: they shared a name until 21 Dec, so
+        // no bot ever gave up on something it couldn't reach).
+        const gap = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
+        if (key !== b.errKey) { b.errKey = key; b.tryT = 0; b.tryD = gap; } else if (gap < b.tryD - 8) { b.tryT = 0; b.tryD = gap; } else b.tryT += dt;
         const drop = b.gkind === 'drop' ? m.drops.find(d => d.id === b.gid) : null;
         const limit = b.gkind === 'chest' ? 12 : b.gkind === 'item' ? 10 : drop && drop.state === 'flying' ? drop.t + 15 : 15;
-        if (b.errT > limit) { if (b.gid) b.ignore[b.gid] = m.time + 25; b.goal = null; b.errKey = ''; b.thinkT = 0; return finishAim(m, f, b, I, null, dt); }
+        if (b.tryT > limit) { if (b.gid) b.ignore[b.gid] = m.time + 25; b.goal = null; b.errKey = ''; b.thinkT = 0; return finishAim(m, f, b, I, null, dt); }
       }
       const far = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
       const arrived = steer(m, f, b, I, b.goal.x, b.goal.y, dt, b.gkind === 'drop' ? 26 : b.gkind === 'raid' ? 10 : 3);
@@ -4291,7 +4343,7 @@ function doJob(m, f, b, I, arrived) {
     if (!pieceAt(m, j.tx, j.ty)) { b.goal = null; b.thinkT = 0; const p = m._plans && m._plans[f.team]; if (p) p.pathT = 0; return null; }
     if (j.melee) {                                     // hack at it, swapping a bow for something with an edge
       if (WEAPONS[weaponOf(f).w].kind === 'bow') {
-        if (!f.weapons[f.slot ^ 1]) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // only a bow: no use against walls
+        if (!f.weapons[f.slot ^ 1] || twoBows(f)) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // only a bow: no use against walls
         if (f.act) { I.atk = false; return { x: cx, y: cy }; }                                     // let the draw go first
         if (b.swapT <= 0) { I.swap = !f.prev.swap; b.swapT = 0.5; }
         return { x: cx, y: cy };
@@ -4353,7 +4405,7 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
   b.stuckT -= dt;
   if (b.stuckT <= 0) {
     const moved = Math.hypot(f.x - b.sx, f.y - b.sy);
-    if (moved < 4 && d > stopAt + 4) { b.nudge = 0.35; b.nudgeA = rnd(m) * Math.PI * 2; b.path = null; }
+    if (moved < 4 && d > stopAt + 4) { b.nudge = 0.35; b.nudgeA = rnd(m) * Math.PI * 2; b.path = null; b.exactT = m.time + 3; }
     b.sx = f.x; b.sy = f.y; b.stuckT = 0.8;
   }
   if (d <= stopAt) return true;
@@ -4362,8 +4414,11 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
   if (!pathClear(m.map, f.x, f.y, gx, gy, f.r, f.team)) {
     const key = Math.floor(gy / 16) * 4096 + Math.floor(gx / 16);
     b.repath -= dt;
-    if ((!b.path || b.pkey !== key || b.repath <= 0) && m._paths > 0) {
-      m._paths--;
+    // No way there last time: look again after 1.6 s (0.5 s for somewhere else), not every tick. A search that fails is
+    // the slowest kind, and three a tick made whole matches stutter on phones.
+    const wait = b.noPath && !b.path && b.repath > (b.pkey === key ? 0 : 1.1);
+    if (!wait && (!b.path || b.pkey !== key || b.repath <= 0) && m._paths > 0) {
+      m._paths--; m._looks = (m._looks || 0) + 1;            // (counted for sim_check)
       b.path = findPath(m.map, f.x, f.y, gx, gy, f.r, f.team); b.pi = 0; b.pkey = key; b.repath = 1.6;
       b.noPath = !b.path;
     }
@@ -4373,7 +4428,7 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
     }
   } else { b.path = null; b.noPath = false; }
   let a = angTo(f.x, f.y, tx, ty);
-  if (b.habits && b.habits.keys && d > 28 && Math.hypot(tx - f.x, ty - f.y) > (b.path ? 40 : 28)) {   // keyboard steering: eight directions, switching only once it's well off
+  if (b.habits && b.habits.keys && m.time > (b.exactT || 0) && d > 28 && Math.hypot(tx - f.x, ty - f.y) > (b.path ? 40 : 28)) {   // keyboard steering: eight directions, switching only once it's well off (caught on a corner that way: straight along the route for a while)
     const step = Math.PI / 4;
     if (b.keyA === undefined || Math.abs(angDiff(b.keyA, a)) > 0.5) b.keyA = Math.round(a / step) * step;
     a = b.keyA;
@@ -4601,10 +4656,12 @@ const ICONS = {
   wood:   ['..nnnnnn', '.nyynnnN', '.nyynnnN', 'nnnnnnN.', 'NNNNNN..'],
   stone:  ['..hhh..', '.hhWhhh', 'hhWhhhH', 'hhhhhH.', '.HHHH..'],
   build:  ['.HHHHH', '.hhhhH', '...n..', '...n..', '...n..', '...n..'],
+  roll:   ['..hhhh....', '.h....h...', 'h......h..', 'h......h..', 'h....hhhhh', 'h.....hhh.', '.h.....h..', '..hhh.....'],   // round and over
 };
 const ICON_PAL = Object.assign({}, PAL, { h: '#a7adb3', H: '#636a72', W: '#d5dbe5' });
 const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
+ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
 const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff' };
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
@@ -5347,7 +5404,8 @@ return { textSprite, drawText };
 // ---- client/render.js ----
 const __client_render_js = (() => {
 const { T } = __shared_map_js;
-const { WEAPONS, RARITY, TEAMS, PIECES } = __shared_data_js;
+const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } = __shared_data_js;
+const { firstBlock } = __shared_physics_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
@@ -5357,6 +5415,7 @@ const { drawText, textSprite } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -6187,6 +6246,18 @@ function drawAim(ctx, m, me, info, alpha) {
   const x = lerp(me.px, me.x, alpha), y = lerp(me.py, me.y, alpha) - 6, W = WEAPONS[weaponOf(me).w];
   const bow = W.kind === 'bow', a = info.angle;
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
+  const Z = info.toss;
+  if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
+    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : me.spell, far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : SPELLS.fireball.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : SPELLS.fireball.r;
+    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
+    const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
+    ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
+    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) ctx.fillRect(Math.round(x + c * d), Math.round(y + 6 + sn * d), 2, 2);
+    const ex = x + c * end, ey = y + 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
+    for (let i = 0; i < n; i++) ctx.fillRect(Math.round(ex + Math.cos((i / n) * Math.PI * 2) * r), Math.round(ey + Math.sin((i / n) * Math.PI * 2) * r), 2, 2);
+    ctx.globalAlpha = 1;
+    return;
+  }
   const len = bow ? lerp(W.minRange, W.maxRange, draw) * 0.45 : W.reach + 6;
   ctx.fillStyle = draw >= 1 ? '#ffe28a' : '#ffffff';
   ctx.globalAlpha = info.dragging ? 0.8 : 0.3;
@@ -6502,13 +6573,14 @@ return { autoSpot, autoSpots };
 
 // ---- client/input.js ----
 const __client_input_js = (() => {
-const { WEAPONS, BUILD_MENU } = __shared_data_js;
+const { WEAPONS, BUILD_MENU, SPELLS } = __shared_data_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { angTo } = __shared_util_js;
 const { autoSpots } = __shared_autobuild_js;
 const { clamp } = __shared_util_js;
 const { T } = __shared_map_js;
+const { lineClear } = __shared_physics_js;
 // CONTROLS, turned into the same buttons a bot presses:
 //   { mx, my, aim, atk, roll, sprint, use, swap, heal, call, fire, build }
 //
@@ -6516,12 +6588,15 @@ const { T } = __shared_map_js;
 //   so you know it's there); push it all the way out to sprint.
 //   Right thumb on the big attack button: a tap or a hold attacks the enemy with the red corners (the aim lock: the
 //   nearest in reach, kept until they're out of reach or someone's clearly closer; with nobody there, the tree, rock or
-//   enemy piece next to you); drag from where your thumb landed to aim by hand. Roll, Use, Heal, Swap, Fire, Ship and
-//   Build are buttons around it. In build mode the attack button is Place: it builds where the preview shows. The
+//   enemy piece next to you); drag from where your thumb landed to aim by hand. Roll, Use, Heal, Swap, Fire, Spell, Ship
+//   and Build are buttons around it. Fire and Spell: a tap throws at the best target in reach, a drag aims by hand (a line
+//   shows where), sliding back onto the button calls it off. A press that comes a moment too early (mid-swing, still in
+//   a roll) waits for its moment instead of being lost, on every device. In build mode the attack button is Place: it builds where the preview shows. The
 //   pieces sit in a grid above it, Next steps the preview through the best spots, and a tap on the ground aims it.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
+
 
 
 
@@ -6548,6 +6623,8 @@ const Input = {
   mouse: { x: 0, y: 0, t: -99 },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
+  toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null },   // aiming a firebomb or a spell from its button
+  wait: {}, atkT: -9, back: null,                          // presses that came a moment too early
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0, lock: 0 },   // target: the enemy the red corners mark
   build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null, pin: null, spots: [] },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
@@ -6656,11 +6733,48 @@ function bindInput(canvas, ui) {
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
-  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); if (ui.spellBtn) tap(ui.spellBtn, () => I.press('cast')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  // Firebomb and spell: thrown when you let go. A tap goes for the best target in reach (tossAim), a drag aims by hand,
+  // and letting go back on the button does nothing. A spell that isn't aimed is read at once.
+  const tossBtn = (el, act) => {
+    if (!el) return;
+    const S = I.toss;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); if (S.id !== null) return;
+      if (act === 'cast' && !I.aimedSpell) { I.press('cast'); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); return; }
+      el.setPointerCapture(e.pointerId); el.classList.add('on');
+      Object.assign(S, { id: e.pointerId, act, ox: e.clientX, oy: e.clientY, x: 0, y: 0, dragged: false });
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerId !== S.id) return;
+      S.x = e.clientX - S.ox; S.y = e.clientY - S.oy;
+      const d = Math.hypot(S.x, S.y);
+      if (d > DRAG_NEAR) S.dragged = true;
+      el.classList.toggle('aim', S.dragged && d > DRAG_NEAR); el.classList.toggle('cancel', S.dragged && d <= DRAG_NEAR);
+    });
+    const end = ok => e => {
+      if (e.pointerId !== S.id) return;
+      const d = Math.hypot(S.x, S.y);
+      if (ok && !(S.dragged && d <= DRAG_NEAR)) S.go = { act, aim: S.dragged ? Math.atan2(S.y, S.x) : null };
+      S.id = null; S.dragged = false; el.classList.remove('on', 'aim', 'cancel');
+    };
+    el.addEventListener('pointerup', end(true)); el.addEventListener('pointercancel', end(false));
+  };
+  tossBtn(ui.fireBtn, 'fire'); tossBtn(ui.spellBtn, 'cast');
+  tap(ui.shipBtn, () => I.press('call')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   if (ui.nextBtn) tap(ui.nextBtn, nextSpot);
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
+  // The last finger is off the screen: nothing can still be held (some phones lose the "let go" of a button that was
+  // hidden under the finger, and the stick would then stay dead).
+  const allUp = e => {
+    if (e.touches.length) return;
+    I.held.atk = I.held.use = false; I.aimStick.id = null; I.aimStick.dragged = false; I.toss.id = null; I.toss.dragged = false;
+    if (I.stick.id !== null) { I.stick.id = null; I.stick.x = I.stick.y = 0; rest(); }
+    for (const el of [atk, ui.useBtn, ui.fireBtn, ui.spellBtn]) if (el) el.classList.remove('on', 'aim', 'cancel');
+    aimKnob.style.transform = '';
+  };
+  addEventListener('touchend', allUp); addEventListener('touchcancel', allUp);
 }
 
 function setMode(m) {
@@ -6744,6 +6858,34 @@ function leadAim(me, t) {
   return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
+// Where a firebomb or spell goes when you don't aim it yourself (a tap on its button, or keys only): someone it can hit
+// (led a little, as they move), else the nearest enemy piece in reach, else the way you face. A blink goes the way you
+// last walked, never into whoever the red button is locked onto.
+function tossAim(m, me, act, view) {
+  const s = act === 'fire' ? 'fire' : me.spell, F = m.cfg.build.fire;
+  if (s !== 'fire' && s !== 'fireball') return Input.face;
+  // (a jar flies over people and lands a set way off: someone near that spot. A fireball bursts on whoever it meets.)
+  const jar = s === 'fire', speed = jar ? F.speed : SPELLS.fireball.speed, far = jar ? F.throw + F.radius : SPELLS.fireball.range - 10, near = jar ? F.throw - F.radius - 8 : 0;
+  let best = null, bs = Infinity;
+  for (const g of m.fighters) {
+    if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
+    if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
+    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), x = g.x + (v.vx * d0) / speed, y = g.y + (v.vy * d0) / speed, d = Math.hypot(x - me.x, y - me.y);
+    if (d > far || d < near || !lineClear(m.map, me.x, me.y, x, y, me.team)) continue;
+    const k = jar ? Math.abs(d - F.throw) : d;
+    if (k < bs) { bs = k; best = Math.atan2(y - me.y, x - me.x); }
+  }
+  if (best !== null) return best;
+  const TS = m.map.tile, reach = jar ? F.throw + 6 : 170;
+  for (const b of Object.values(m.builds)) {
+    if (b.team === me.team) continue;
+    const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h, d = Math.hypot(x - me.x, y - me.y) - h;
+    const turn = Math.abs(((Math.atan2(y - me.y, x - me.x) - Input.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (d < reach && d + turn * 20 < bs) { bs = d + turn * 20; best = Math.atan2(y - me.y, x - me.x); }
+  }
+  return best === null ? Input.face : best;
+}
+
 // Auto-lock building: on keys only (no mouse moving), or on a phone when you haven't tapped a spot, the preview locks
 // onto the best spot in reach that follows your walls (shared/autobuild.js), and a number key or Place builds it.
 const buildLocking = () => Input.build.on && !(Input.mode === 'mouse' && Input.mouse.t > 0) && !(Input.mode === 'touch' && Input.build.target);
@@ -6803,8 +6945,19 @@ function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
+  I.aimedSpell = me.spell === 'fireball' || me.spell === 'blink';
+  // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
+  const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
+  for (const [k, no] of [['roll', busy || me.rollCd > 0], ['swap', busy], ['heal', busy || a]]) {
+    if (latch[k] && no) { W[k] = { t: m.time, v: latch[k] }; latch[k] = false; }
+    else if (W[k] && (!no || m.time - W[k].t > 0.3 || m.time < W[k].t)) { if (Math.abs(m.time - W[k].t) < 0.6) latch[k] = latch[k] || W[k].v; delete W[k]; }   // (older: you fell since)
+  }
+  // (the same for a tapped swing: it follows straight on. A held button does that by itself.)
+  const canHit = !a && !(me.cd > 0 || me.swapCd > 0 || me.rollT > 0 || me.rollCd > 0);
+  if (latch.atk && !I.build.on && !canHit && WEAPONS[weaponOf(me).w].kind === 'melee' && !(a && (a.type === 'use' || a.type === 'open'))) W.atk = m.time;
+  else if (W.atk !== undefined && (canHit || Math.abs(m.time - W.atk) > 0.3)) { if (canHit) I.atkT = m.time + 0.05; delete W.atk; }
   b.upgrade = !!latch.upgrade || I.held.upgrade;
-  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire; b.cast = !!latch.cast;
+  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
@@ -6813,8 +6966,12 @@ function sample(m, me, toWorld) {
   // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
   if (I.build.on && I.build.tap) {
     const w = toWorld(I.build.tap.x, I.build.tap.y), TS = m.map.tile, B = I.build;
-    const same = B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
+    const own = pieceAt(m, Math.floor(w.x / TS), Math.floor(w.y / TS));
+    const opens = own && own.team === me.team && own.kind !== 'hearth' && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
+    const same = !opens && B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
     B.target = { x: w.x, y: w.y }; B.tap = null;
+    B.sel = opens ? { tx: own.tx, ty: own.ty } : null;       // tapped a piece of yours: its panel (upgrade, take down)
+    if (opens) B.target = null;
     if (same) latch.atk = true;                            // tapped the spot it's already on: build it
   }
   // Auto-lock: a number key (or Place, or J) builds on the locked spot at once; held, it builds the next spot along
@@ -6872,7 +7029,7 @@ function sample(m, me, toWorld) {
       const [qx, qy, first] = B.queue.shift();
       if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
     }
-  } else b.atk = I.held.atk || k('atk') || !!latch.atk;
+  } else b.atk = I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05;
   I.latch = {};
 
   const info = I.aimInfo, S = I.aimStick;
@@ -6896,14 +7053,37 @@ function sample(m, me, toWorld) {
       if (h !== null) b.aim = h;
     }
     info.target = t ? t.id : 0;
+    // A roll standing still goes away from whoever you're locked onto (it went the way you aim: straight into them).
+    if (b.roll && ml <= 0.2 && t) { I.back = { t: m.time, a: Math.atan2(me.y - t.y, me.x - t.x) }; }
   }
+  if (I.back && Math.abs(m.time - I.back.t) < 0.08) { if (ml <= 0.2) { b.mx = Math.cos(I.back.a); b.my = Math.sin(I.back.a); } } else I.back = null;
   S.release = null;
+  // Firebomb and spell: aimed by a drag from their button, by the mouse, or by tossAim. One thrown a moment too early
+  // waits like the other presses, and the aim holds for a moment so it goes out together with the throw.
+  const Z = I.toss, early = latch.fire || latch.cast;
+  if (Z.go) { Z.q = { act: Z.go.act, aim: Z.go.aim, t: m.time, sent: false }; Z.go = null; }
+  else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: I.mode === 'mouse' || (act === 'cast' && !I.aimedSpell) ? undefined : null, t: m.time, sent: false }; }
+  if (Z.q && Math.abs(m.time - Z.q.t) > 1) Z.q = null;       // (you fell since)
+  const q = Z.q;
+  if (q) {
+    if (!q.sent && (!(busy || a) || m.time - q.t > 0.3)) {
+      if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(innerWidth, innerHeight); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
+      b[q.act] = true; q.sent = true; q.t = m.time;
+    }
+    if (q.sent && q.aim !== undefined) b.aim = q.aim;
+    if ((q.sent && m.time - q.t > 0.1) || m.time < q.t) Z.q = null;
+  }
+  info.toss = null;
+  if (Z.id !== null && Z.dragged && Math.hypot(Z.x, Z.y) > DRAG_NEAR) {
+    const an = Math.atan2(Z.y, Z.x); info.toss = { act: Z.act, angle: an };
+    if (!b.atk && !q) b.aim = an;                          // (you turn to face it)
+  }
   info.angle = b.aim;
   return b;
 }
 
 
-return { Input, setBuild, bindInput, autoAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
+return { Input, setBuild, bindInput, autoAim, tossAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
 })();
 
 // ---- client/hud.js ----
@@ -7047,15 +7227,19 @@ function updateHud(m, me, o) {
   // phones: what you carry shows on its button (no row of items there)
   if (o.touch) {
     const hh = me.items.herb, he = me.items.elixir;
+    const ic = (k, label) => `<img class="bi" src="${iconURL(k)}" alt=""><small>${label}</small>`, other = me.weapons[me.slot ^ 1];
+    set('tRoll', 'html', ic('roll', 'Roll')); cls('tRoll', 'off', me.exhausted || me.stamina <= 0);
+    set('tSwap', 'html', ic(other ? other.w : 'fists', 'Swap'));   // what you'd swap to
+    set('tBuild', 'html', o.building ? 'Done' : ic('build', 'Build'));
     set('tHeal', 'html', `Heal<small>${hh ? `<img src="${iconURL('herb')}" alt="">${hh}` : ''}${he ? `<img src="${iconURL('elixir')}" alt="">${he}` : ''}</small>`);
     cls('tHeal', 'off', !hh && !he);
-    set('tFire', 'html', `Fire<small>${me.items.fire}</small>`);
+    set('tFire', 'html', ic('fire', '×' + me.items.fire));
   }
   // the spell scroll you carry (one at a time): R, or the Spell button
   const S = me.spell && SPELLS[me.spell];
   set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + me.spell)}" alt=""><span><kbd>R</kbd> ${S.short}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
-  if (S) set('tSpell', 'html', S.short);
+  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL('spell_' + me.spell)}" alt=""><small>${S.short}</small>`);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
   cls('itShip', 'ready', can); cls('tShip', 'off', !can);
@@ -7092,7 +7276,8 @@ function updateHud(m, me, o) {
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
   }
-  set('tAtkLabel', 'text', o.building ? 'Place' : '');
+  const inHand = me.weapons[me.slot];
+  set('tAtkLabel', 'html', o.building ? 'Place' : `<img src="${iconURL(inHand ? inHand.w : 'fists')}" alt="">`);   // what a tap swings
   const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
   cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
 
@@ -7663,11 +7848,11 @@ function howtoHTML(touch) {
   const rows = touch ? [
     ['Move', 'Left thumb, anywhere on the left half: the stick appears under it. Push past its ring to sprint'],
     ['Attack', 'Tap or hold the red button: it goes for the enemy with red corners (the nearest in reach), or the tree or rock beside you. Drag from where your thumb lands to aim by hand. A bow draws while held, leads a runner, and shoots when you let go'],
-    ['Roll', 'Roll button. A roll dodges anything for a moment. Costs stamina'],
+    ['Roll', 'Roll button: the way you\'re moving, or away from your target if you stand still. A roll dodges anything for a moment. Costs stamina'],
     ['Build', 'Build, then pick a piece from the grid above Place. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Next moves the preview to another good spot; a tap on the ground puts it there. Tap one of your pieces to upgrade or remove it. Done to stop'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
-    ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
-    ['Spell scroll', 'Its button (it shows when you carry one). One use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
+    ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
+    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
@@ -7943,6 +8128,8 @@ const Net = {
   on: { room: null, key: null, delta: null, note: null, closed: null, move: null, back: null },
 };
 const here = p => new URL(p, location.href);
+// This page, to the server: a long random number, so a new connection from the same page takes over from its old one.
+const SID = (() => { try { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } })();
 // For testing a slow connection: ?lag=150 holds every message 150 ms each way.
 const LAG = Math.min(1000, +new URLSearchParams(location.search).get('lag') || 0);
 const later = fn => (LAG ? setTimeout(fn, LAG) : fn());
@@ -7973,11 +8160,13 @@ function joinRoom(code, hello) {
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
-  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, ...hello });
+  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
   // Nothing heard for 6 s in a room (a phone that lost its signal often never sees the connection close): call it lost.
-  let heard = performance.now();
+  // (A page that was asleep, such as a locked phone, gets the same 6 s from when it wakes: its messages may be waiting.)
+  let heard = performance.now(), woke = heard;
   const beat = setInterval(() => {
+    const now = performance.now(); if (now - woke > 5000) heard = Math.max(heard, now); woke = now;
     if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat);
     if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
   }, 2000);
@@ -8150,6 +8339,7 @@ function initLobby(settings, save) {
       else { if (v) setVolume('music', v); setMusic(!!v); }
     }
     else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
+    else if (b.dataset.act === 'buzz') { settings.buzz = settings.buzz === false; save(); if (settings.buzz) navigator.vibrate(25); }
     else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
@@ -8359,6 +8549,7 @@ function drawSettings() {
     ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
       return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
     <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
+    ${navigator.vibrate && matchMedia('(pointer: coarse)').matches ? `<div class="lk"><span>Vibration</span><div class="lkopts"><button type="button" class="word${L.settings.buzz !== false ? ' on' : ''}" data-act="buzz">${L.settings.buzz !== false ? 'On' : 'Off'}</button></div></div>` : ''}
     <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
     <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
     <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
@@ -8464,21 +8655,19 @@ function markSeen() {
   if (changed) { L.settings.seen = [...seen]; L.save(); }
 }
 document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
-// The Friends panel: play online with friends in a room (a code or a link), and what's coming (friends lists).
+// The Friends panel: your party, your friends list, and what to do when there's no server behind the page.
 function drawFriends() {
   const el = $('friends'), R = Net.room;
-  const later = friendsHTML();
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends is coming soon: invite them from your friends list and play on one team. For now, every match is you and bots.</p>`; return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${/^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. Load the page again in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, go to <b>olympushunt.com/hearthenfell</b>.</p>'}`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
     <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>` : '';
-  el.innerHTML = party + later + `<p class="hint" id="netMsg"></p>`;
+  el.innerHTML = party + friendsHTML() + `<p class="hint" id="netMsg"></p>`;
 }
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
 function friendsHTML() {
-  if (Net.ok === false) return `<h3>Friends</h3><p>Coming soon.</p>`;
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
   if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, friends or requests. Playing online again (next time you open the game, signed in) starts a new, empty profile.</p>`;
@@ -8925,7 +9114,7 @@ function useMatch(m) {
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
 }
 function startTitle() {
-  G.online = false;
+  G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
   G.m.phase = 'live'; G.m.countdown = 0;
@@ -9120,7 +9309,7 @@ function frameBody(ts) {
     const shk = Settings.shake === false ? 0 : G.shake;     // (Settings: screen shake off)
     const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
-    const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
+    const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || Input.aimInfo.toss || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
@@ -9329,6 +9518,7 @@ function onEvent(e) {
       burst(g.x, g.y, Math.min(12, 3 + e.amount / 4), e.cause === 'fire' ? ['#ff7a2b', '#ffd463'] : armorHit ? ['#c9d6e3', '#ffffff', '#a7c4d8'] : ['#d9493b', '#ff7a5c', '#7f2618'], 70, 8);
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
+      if (isMe(e.id) && e.cause !== 'fire') buzz(25);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
       if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' ? 0.075 : 0.035); }
       break;
@@ -9343,10 +9533,10 @@ function onEvent(e) {
       const cl = isMe(e.id) || (k && isMe(k.id)) ? 'me' : '';
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
       else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
-      if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
+      if (k && isMe(k.id)) { toast(`You took down ${g.name}`, 'gold'); buzz([15, 40, 30]); }
       callouts(g, k);
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
-        play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
+        play('lose', 0.5); buzz(90); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
         G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
         G.death = { by: e.by, w: e.w, lost: e.lost || [], camp: !G.m.teams[me.team].hearth };
       }
@@ -9542,6 +9732,8 @@ function fsLabels() {
   $('pFull').textContent = isFs() ? 'Exit full screen' : 'Full screen';
   for (const id of ['fsBtn', 'lobbyFs']) $(id).setAttribute('aria-label', isFs() ? 'Exit full screen' : 'Full screen');
 }
+// A short buzz on phones that can (Settings: Vibration): hit, a takedown, a fall.
+function buzz(ms) { if (Settings.buzz !== false && Input.mode === 'touch' && G.state === 'play') try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not on this phone */ } }
 function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
   $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -9559,6 +9751,7 @@ function boot() {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), nextBtn: $('tNext'),
   });
+  $('tShipIc').src = iconURL('ship');
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
@@ -9604,13 +9797,17 @@ function boot() {
   });
   // ---- online rooms ----
   Net.on.room = room => {
+    if (G.rejoin && (G.state !== 'play' || room.phase === 'lobby')) G.rejoin = null;   // (back in the room)
     showRoom(); hubRoom(room.code);
     if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
   };
   // A party's leader pressed Play: the matchmaker found a match; everyone in the party goes, and comes back after.
   Net.on.move = msg => { Net.party = msg.party || ''; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team, party: msg.party }); };
+  const toMyRoom = () => { G.rejoin = null; const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom(); };
   Net.on.back = () => {
-    const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom();
+    const p = Net.party, gone = G.state === 'play' && G.online && G.m && G.m.phase !== 'over';
+    toMyRoom();
+    if (gone) { startTitle(); tell('That match closed while you were away', 'bad'); return; }   // (reconnected too late)
     // sent into a match that had just ended (before you got in): look again, once, rather than leave you in the lobby
     if (!p && G.state === 'title' && G.mmGoAt && performance.now() - G.mmGoAt < 8000) { G.mmGoAt = 0; startMatch(); }
   };
@@ -9678,20 +9875,23 @@ function boot() {
   Acct.on.note = text => tell(text);
   $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
   $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
-  // A dropped connection in a match: back into the same room and seat, a few tries over about 8 s, before giving up.
+  // A dropped connection: back into the same room (in a match, the same seat), a try every 2 s for about
+  // 14 s (the server keeps an empty room's match for 15), before giving up.
   Net.on.closed = had => {
     const R = G.rejoin, inMatch = G.online && G.state === 'play' && G.m && G.m.phase !== 'over';
-    if (inMatch && (had || R) && (!R || R.n < 4)) {
-      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: G.me && G.me.team, back: G.me && G.me.id, n: 0 };
+    const inLobby = G.state === 'title';
+    if ((inMatch || inLobby) && (had || R) && (!R || R.n < 8)) {
+      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: inMatch && G.me ? G.me.team : undefined, back: inMatch && G.me ? G.me.id : undefined, n: 0 };
       if (r.code) {
-        if (!r.n) toast('Connection lost. Reconnecting…', 'bad');
+        if (!r.n) { if (inMatch) toast('Connection lost. Reconnecting…', 'bad'); else tell('Connection lost. Reconnecting…', 'bad'); }
         r.n++;
         setTimeout(() => { if (G.rejoin === r) joinRoom(r.code, { name: playerName(), look: lookChoices(), team: r.team, back: r.back, party: r.party || undefined }); }, r.n === 1 ? 300 : 2000);
         return;
       }
     }
     G.rejoin = null;
-    showRoom(); hubRoom(''); if (had || R) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); }
+    if (G.online && G.state === 'play' && !(G.m && G.m.phase === 'over')) startTitle();
+    showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin();
   initLobby(Settings, saveSettings);
@@ -9706,7 +9906,7 @@ function boot() {
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
+  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', () => dip(() => { G.online = false; startTitle(); }));
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
