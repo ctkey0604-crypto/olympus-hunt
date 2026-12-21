@@ -132,15 +132,19 @@ export function updateHud(m, me, o) {
   // phones: what you carry shows on its button (no row of items there)
   if (o.touch) {
     const hh = me.items.herb, he = me.items.elixir;
+    const ic = (k, label) => `<img class="bi" src="${iconURL(k)}" alt=""><small>${label}</small>`, other = me.weapons[me.slot ^ 1];
+    set('tRoll', 'html', ic('roll', 'Roll')); cls('tRoll', 'off', me.exhausted || me.stamina <= 0);
+    set('tSwap', 'html', ic(other ? other.w : 'fists', 'Swap'));   // what you'd swap to
+    set('tBuild', 'html', o.building ? 'Done' : ic('build', 'Build'));
     set('tHeal', 'html', `Heal<small>${hh ? `<img src="${iconURL('herb')}" alt="">${hh}` : ''}${he ? `<img src="${iconURL('elixir')}" alt="">${he}` : ''}</small>`);
     cls('tHeal', 'off', !hh && !he);
-    set('tFire', 'html', `Fire<small>${me.items.fire}</small>`);
+    set('tFire', 'html', ic('fire', '×' + me.items.fire));
   }
   // the spell scroll you carry (one at a time): R, or the Spell button
   const S = me.spell && SPELLS[me.spell];
   set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + me.spell)}" alt=""><span><kbd>R</kbd> ${S.short}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
-  if (S) set('tSpell', 'html', S.short);
+  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL('spell_' + me.spell)}" alt=""><small>${S.short}</small>`);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
   cls('itShip', 'ready', can); cls('tShip', 'off', !can);
@@ -177,7 +181,8 @@ export function updateHud(m, me, o) {
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
   }
-  set('tAtkLabel', 'text', o.building ? 'Place' : '');
+  const inHand = me.weapons[me.slot];
+  set('tAtkLabel', 'html', o.building ? 'Place' : `<img src="${iconURL(inHand ? inHand.w : 'fists')}" alt="">`);   // what a tap swings
   const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
   cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
 

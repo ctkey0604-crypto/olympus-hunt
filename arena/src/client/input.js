@@ -5,20 +5,23 @@
 //   so you know it's there); push it all the way out to sprint.
 //   Right thumb on the big attack button: a tap or a hold attacks the enemy with the red corners (the aim lock: the
 //   nearest in reach, kept until they're out of reach or someone's clearly closer; with nobody there, the tree, rock or
-//   enemy piece next to you); drag from where your thumb landed to aim by hand. Roll, Use, Heal, Swap, Fire, Ship and
-//   Build are buttons around it. In build mode the attack button is Place: it builds where the preview shows. The
+//   enemy piece next to you); drag from where your thumb landed to aim by hand. Roll, Use, Heal, Swap, Fire, Spell, Ship
+//   and Build are buttons around it. Fire and Spell: a tap throws at the best target in reach, a drag aims by hand (a line
+//   shows where), sliding back onto the button calls it off. A press that comes a moment too early (mid-swing, still in
+//   a roll) waits for its moment instead of being lost, on every device. In build mode the attack button is Place: it builds where the preview shows. The
 //   pieces sit in a grid above it, Next steps the preview through the best spots, and a tap on the ground aims it.
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
 
-import { WEAPONS, BUILD_MENU } from '../shared/data.js';
+import { WEAPONS, BUILD_MENU, SPELLS } from '../shared/data.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 import { autoSpots } from '../shared/autobuild.js';
 import { clamp } from '../shared/util.js';
 import { T } from '../shared/map.js';
+import { lineClear } from '../shared/physics.js';
 
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
@@ -37,6 +40,8 @@ export const Input = {
   mouse: { x: 0, y: 0, t: -99 },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
+  toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null },   // aiming a firebomb or a spell from its button
+  wait: {}, atkT: -9, back: null,                          // presses that came a moment too early
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0, lock: 0 },   // target: the enemy the red corners mark
   build: { on: false, piece: 'wall', lastTile: -1, anchor: null, axis: null, last: null, queue: [], cur: null, sel: null, pending: null, chain: null, plan: null, target: null, tap: null, pin: null, spots: [] },   // sel: one of your pieces, tapped (its panel is open)   // build mode: the piece, and the line being laid while held
@@ -145,11 +150,48 @@ export function bindInput(canvas, ui) {
   const tap = (el, fn) => el.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); fn(); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); });
   tap(ui.rollBtn, () => I.press('roll')); tap(ui.swapBtn, () => I.press('swap')); tap(ui.healBtn, () => I.press('heal'));
   if (ui.upBtn) tap(ui.upBtn, () => I.press('upgrade'));
-  tap(ui.shipBtn, () => I.press('call')); tap(ui.fireBtn, () => I.press('fire')); if (ui.spellBtn) tap(ui.spellBtn, () => I.press('cast')); tap(ui.buildBtn, () => setBuild(!I.build.on));
+  // Firebomb and spell: thrown when you let go. A tap goes for the best target in reach (tossAim), a drag aims by hand,
+  // and letting go back on the button does nothing. A spell that isn't aimed is read at once.
+  const tossBtn = (el, act) => {
+    if (!el) return;
+    const S = I.toss;
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation(); if (S.id !== null) return;
+      if (act === 'cast' && !I.aimedSpell) { I.press('cast'); el.classList.add('on'); setTimeout(() => el.classList.remove('on'), 120); return; }
+      el.setPointerCapture(e.pointerId); el.classList.add('on');
+      Object.assign(S, { id: e.pointerId, act, ox: e.clientX, oy: e.clientY, x: 0, y: 0, dragged: false });
+    });
+    el.addEventListener('pointermove', e => {
+      if (e.pointerId !== S.id) return;
+      S.x = e.clientX - S.ox; S.y = e.clientY - S.oy;
+      const d = Math.hypot(S.x, S.y);
+      if (d > DRAG_NEAR) S.dragged = true;
+      el.classList.toggle('aim', S.dragged && d > DRAG_NEAR); el.classList.toggle('cancel', S.dragged && d <= DRAG_NEAR);
+    });
+    const end = ok => e => {
+      if (e.pointerId !== S.id) return;
+      const d = Math.hypot(S.x, S.y);
+      if (ok && !(S.dragged && d <= DRAG_NEAR)) S.go = { act, aim: S.dragged ? Math.atan2(S.y, S.x) : null };
+      S.id = null; S.dragged = false; el.classList.remove('on', 'aim', 'cancel');
+    };
+    el.addEventListener('pointerup', end(true)); el.addEventListener('pointercancel', end(false));
+  };
+  tossBtn(ui.fireBtn, 'fire'); tossBtn(ui.spellBtn, 'cast');
+  tap(ui.shipBtn, () => I.press('call')); tap(ui.buildBtn, () => setBuild(!I.build.on));
   if (ui.nextBtn) tap(ui.nextBtn, nextSpot);
   ui.useBtn.addEventListener('pointerdown', e => { e.preventDefault(); ui.useBtn.setPointerCapture(e.pointerId); I.held.use = true; I.press('use'); ui.useBtn.classList.add('on'); });
   const endUse = () => { I.held.use = false; ui.useBtn.classList.remove('on'); };
   ui.useBtn.addEventListener('pointerup', endUse); ui.useBtn.addEventListener('pointercancel', endUse);
+  // The last finger is off the screen: nothing can still be held (some phones lose the "let go" of a button that was
+  // hidden under the finger, and the stick would then stay dead).
+  const allUp = e => {
+    if (e.touches.length) return;
+    I.held.atk = I.held.use = false; I.aimStick.id = null; I.aimStick.dragged = false; I.toss.id = null; I.toss.dragged = false;
+    if (I.stick.id !== null) { I.stick.id = null; I.stick.x = I.stick.y = 0; rest(); }
+    for (const el of [atk, ui.useBtn, ui.fireBtn, ui.spellBtn]) if (el) el.classList.remove('on', 'aim', 'cancel');
+    aimKnob.style.transform = '';
+  };
+  addEventListener('touchend', allUp); addEventListener('touchcancel', allUp);
 }
 
 function setMode(m) {
@@ -233,6 +275,34 @@ function leadAim(me, t) {
   return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
+// Where a firebomb or spell goes when you don't aim it yourself (a tap on its button, or keys only): someone it can hit
+// (led a little, as they move), else the nearest enemy piece in reach, else the way you face. A blink goes the way you
+// last walked, never into whoever the red button is locked onto.
+export function tossAim(m, me, act, view) {
+  const s = act === 'fire' ? 'fire' : me.spell, F = m.cfg.build.fire;
+  if (s !== 'fire' && s !== 'fireball') return Input.face;
+  // (a jar flies over people and lands a set way off: someone near that spot. A fireball bursts on whoever it meets.)
+  const jar = s === 'fire', speed = jar ? F.speed : SPELLS.fireball.speed, far = jar ? F.throw + F.radius : SPELLS.fireball.range - 10, near = jar ? F.throw - F.radius - 8 : 0;
+  let best = null, bs = Infinity;
+  for (const g of m.fighters) {
+    if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
+    if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
+    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), x = g.x + (v.vx * d0) / speed, y = g.y + (v.vy * d0) / speed, d = Math.hypot(x - me.x, y - me.y);
+    if (d > far || d < near || !lineClear(m.map, me.x, me.y, x, y, me.team)) continue;
+    const k = jar ? Math.abs(d - F.throw) : d;
+    if (k < bs) { bs = k; best = Math.atan2(y - me.y, x - me.x); }
+  }
+  if (best !== null) return best;
+  const TS = m.map.tile, reach = jar ? F.throw + 6 : 170;
+  for (const b of Object.values(m.builds)) {
+    if (b.team === me.team) continue;
+    const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h, d = Math.hypot(x - me.x, y - me.y) - h;
+    const turn = Math.abs(((Math.atan2(y - me.y, x - me.x) - Input.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+    if (d < reach && d + turn * 20 < bs) { bs = d + turn * 20; best = Math.atan2(y - me.y, x - me.x); }
+  }
+  return best === null ? Input.face : best;
+}
+
 // Auto-lock building: on keys only (no mouse moving), or on a phone when you haven't tapped a spot, the preview locks
 // onto the best spot in reach that follows your walls (shared/autobuild.js), and a number key or Place builds it.
 export const buildLocking = () => Input.build.on && !(Input.mode === 'mouse' && Input.mouse.t > 0) && !(Input.mode === 'touch' && Input.build.target);
@@ -292,8 +362,19 @@ export function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
+  I.aimedSpell = me.spell === 'fireball' || me.spell === 'blink';
+  // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
+  const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
+  for (const [k, no] of [['roll', busy || me.rollCd > 0], ['swap', busy], ['heal', busy || a]]) {
+    if (latch[k] && no) { W[k] = { t: m.time, v: latch[k] }; latch[k] = false; }
+    else if (W[k] && (!no || m.time - W[k].t > 0.3 || m.time < W[k].t)) { if (Math.abs(m.time - W[k].t) < 0.6) latch[k] = latch[k] || W[k].v; delete W[k]; }   // (older: you fell since)
+  }
+  // (the same for a tapped swing: it follows straight on. A held button does that by itself.)
+  const canHit = !a && !(me.cd > 0 || me.swapCd > 0 || me.rollT > 0 || me.rollCd > 0);
+  if (latch.atk && !I.build.on && !canHit && WEAPONS[weaponOf(me).w].kind === 'melee' && !(a && (a.type === 'use' || a.type === 'open'))) W.atk = m.time;
+  else if (W.atk !== undefined && (canHit || Math.abs(m.time - W.atk) > 0.3)) { if (canHit) I.atkT = m.time + 0.05; delete W.atk; }
   b.upgrade = !!latch.upgrade || I.held.upgrade;
-  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call; b.fire = !!latch.fire; b.cast = !!latch.cast;
+  b.roll = !!latch.roll; b.swap = !!latch.swap; b.heal = latch.heal || false; b.call = !!latch.call;
   b.use = I.held.use || k('use') || !!latch.use;
   // In build mode the attack button places the piece. Held, it lays a straight line: the first move picks a row or a
   // column, every tile along it is filled in (even when the pointer jumps ahead), and spots that can't take a piece are
@@ -302,8 +383,12 @@ export function sample(m, me, toWorld) {
   // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
   if (I.build.on && I.build.tap) {
     const w = toWorld(I.build.tap.x, I.build.tap.y), TS = m.map.tile, B = I.build;
-    const same = B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
+    const own = pieceAt(m, Math.floor(w.x / TS), Math.floor(w.y / TS));
+    const opens = own && own.team === me.team && own.kind !== 'hearth' && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
+    const same = !opens && B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
     B.target = { x: w.x, y: w.y }; B.tap = null;
+    B.sel = opens ? { tx: own.tx, ty: own.ty } : null;       // tapped a piece of yours: its panel (upgrade, take down)
+    if (opens) B.target = null;
     if (same) latch.atk = true;                            // tapped the spot it's already on: build it
   }
   // Auto-lock: a number key (or Place, or J) builds on the locked spot at once; held, it builds the next spot along
@@ -361,7 +446,7 @@ export function sample(m, me, toWorld) {
       const [qx, qy, first] = B.queue.shift();
       if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
     }
-  } else b.atk = I.held.atk || k('atk') || !!latch.atk;
+  } else b.atk = I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05;
   I.latch = {};
 
   const info = I.aimInfo, S = I.aimStick;
@@ -385,8 +470,31 @@ export function sample(m, me, toWorld) {
       if (h !== null) b.aim = h;
     }
     info.target = t ? t.id : 0;
+    // A roll standing still goes away from whoever you're locked onto (it went the way you aim: straight into them).
+    if (b.roll && ml <= 0.2 && t) { I.back = { t: m.time, a: Math.atan2(me.y - t.y, me.x - t.x) }; }
   }
+  if (I.back && Math.abs(m.time - I.back.t) < 0.08) { if (ml <= 0.2) { b.mx = Math.cos(I.back.a); b.my = Math.sin(I.back.a); } } else I.back = null;
   S.release = null;
+  // Firebomb and spell: aimed by a drag from their button, by the mouse, or by tossAim. One thrown a moment too early
+  // waits like the other presses, and the aim holds for a moment so it goes out together with the throw.
+  const Z = I.toss, early = latch.fire || latch.cast;
+  if (Z.go) { Z.q = { act: Z.go.act, aim: Z.go.aim, t: m.time, sent: false }; Z.go = null; }
+  else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: I.mode === 'mouse' || (act === 'cast' && !I.aimedSpell) ? undefined : null, t: m.time, sent: false }; }
+  if (Z.q && Math.abs(m.time - Z.q.t) > 1) Z.q = null;       // (you fell since)
+  const q = Z.q;
+  if (q) {
+    if (!q.sent && (!(busy || a) || m.time - q.t > 0.3)) {
+      if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(innerWidth, innerHeight); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
+      b[q.act] = true; q.sent = true; q.t = m.time;
+    }
+    if (q.sent && q.aim !== undefined) b.aim = q.aim;
+    if ((q.sent && m.time - q.t > 0.1) || m.time < q.t) Z.q = null;
+  }
+  info.toss = null;
+  if (Z.id !== null && Z.dragged && Math.hypot(Z.x, Z.y) > DRAG_NEAR) {
+    const an = Math.atan2(Z.y, Z.x); info.toss = { act: Z.act, angle: an };
+    if (!b.atk && !q) b.aim = an;                          // (you turn to face it)
+  }
   info.angle = b.aim;
   return b;
 }

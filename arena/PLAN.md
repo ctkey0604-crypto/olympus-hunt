@@ -39,10 +39,10 @@ sharper the more real players they face.
 
 | # | What | Status |
 |---|------|--------|
-| 1 | Offline prototype: you and bots in the browser | **v0.2 now: the team mode** |
-| 2 | Android app through Capacitor | next |
-| 3 | Online matches: one Durable Object per match, matchmaking that keeps real players together | after |
-| 4 | Content and polish: more pieces (spikes, gates, towers), cosmetics, more maps, accounts | later |
+| 1 | Offline prototype: you and bots in the browser | done |
+| 2 | Android app (a plain web view app, not Capacitor: see `android/README.md`) | started 20 Dec, paused |
+| 3 | Online matches: one Durable Object per match, matchmaking that keeps real players together | **live since 16 Dec** (see `NOTES.md`) |
+| 4 | Content and polish: more pieces (spikes, gates, towers), cosmetics, more maps, accounts | cosmetics, friends, spells and stone walls done; more maps and progress on the account later |
 
 ## How the project is laid out
 
@@ -89,7 +89,7 @@ arena/
 6. **One file of numbers** (`shared/config.js`), and a Playtest panel to change the big ones in the game.
 7. **One page, no installs**, crisp pixels at a whole-number zoom on every screen, phone first.
 
-## Online play (the vision, Dec 2026; the lobby and customizing are built, offline)
+## Online play (the vision, Dec 2026; built and live since 16 Dec: how it works now is in `NOTES.md`)
 
 What players get: a Fortnite-style lobby (you on show, friends standing beside you), a Customize area (name, body,
 skin, hair style and colour, eyes, outfit colour), friends and invites, all on your InspiraPixel account (the same

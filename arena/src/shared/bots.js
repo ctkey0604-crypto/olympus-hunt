@@ -23,6 +23,8 @@ export function botInputs(m, out) {
   return out;
 }
 
+// Bows in both hands: nothing that cuts wood or breaks a wall (they used to stand there swapping one for the other).
+const twoBows = f => !!(f.weapons[0] && f.weapons[1]) && f.weapons.every(w => WEAPONS[w.w].kind === 'bow');
 const wv = w => (w ? WEAPON_VALUE[w.w] * RARITY[w.r].mult : WEAPON_VALUE.fists);
 const gearValue = f => Math.max(wv(f.weapons[0]), wv(f.weapons[1]));
 const byId = (m, id) => (id ? m.fighters.find(g => g.id === id) : null);
@@ -47,14 +49,14 @@ function brain(m, f) {
     sk, role, pick, aggro: rndRange(m, sk.aggro[0], sk.aggro[1]), thinkT: rnd(m) * 0.3, mode: 'roam', tgt: 0, react: 0,
     goal: null, gkind: '', gid: 0, path: null, pi: 0, pkey: -1, repath: 0, stuckT: 0.8, sx: f.x, sy: f.y, nudge: 0, nudgeA: 0,
     strafe: 1, strafeT: 0, err: 0, errT: 0, aimA: f.aim, drawGoal: 0.7, dodgeT: 0, lastSwing: null, seenProj: [],
-    roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', ignore: {}, job: null, breach: null,
+    roamT: 0, callNow: false, swapT: 0, healT: 0, near: 999, errKey: '', tryT: 0, tryD: 0, ignore: {}, job: null, breach: null,
   };
 }
 
 function think(m, f) {
   if (!f.bot) f.bot = brain(m, f);
   const b = f.bot, dt = 1 / m.cfg.tickRate;
-  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: b.pick };
+  const I = { mx: 0, my: 0, aim: b.aimA, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: b.pick === 'bow' && f.weapons.some(w => w && w.w === 'bow') ? 'sword' : b.pick };   // (a second hand: a blade beside the bow)
   if (!f.alive) {
     b.path = null; b.goal = null; b.tgt = 0;
     if (b.spawnFor !== f.deathT) {                     // where to come back: often the outpost nearest the middle, if there is one
@@ -273,9 +275,13 @@ function errand(m, f, b, reach) {
   for (const l of m.loot) {
     const it = l.item;
     let v = 0;
-    if (it.k === 'weapon') { const nv = WEAPON_VALUE[it.w] * RARITY[it.r].mult; v = nv > worst + 0.05 ? (nv - worst) * 2.2 : 0; }
+    if (it.k === 'weapon') {
+      const nv = WEAPON_VALUE[it.w] * RARITY[it.r].mult, bow = WEAPONS[it.w].kind === 'bow';
+      v = bow && f.weapons.some(w => w && WEAPONS[w.w].kind === 'bow') ? 0 : !bow && twoBows(f) ? 1.5 : nv > worst + 0.05 ? (nv - worst) * 2.2 : 0;   // one bow is enough
+    }
     else if (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') v = f.items[it.k] < ITEMS[it.k].max ? (it.k === 'fire' ? 1.2 : 0.6) : 0;
     else if (it.k === 'coins') v = 0.5 + it.n / 60;
+    else if (it.k === 'spell') v = f.spell ? 0 : 1.1;    // one scroll at a time
     else v = f.armor < 80 ? (it.k === 'plate' ? 1.1 : 0.7) : 0;
     consider(l.x, l.y, v, 'item', l.id);
   }
@@ -352,7 +358,7 @@ function raid(m, f, b) {
   const lead = f.items.fire ? leader(m, f) : m.teams[b.raidTeam ?? leader(m, f).id], TS = TSZ(m);
   let target = null, bd = Infinity;
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
-    if (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1]) return null;   // a bow alone can't hack walls: fight instead
+    if (twoBows(f) || (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1])) return null;   // a bow alone can't hack walls: fight instead
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];
@@ -440,6 +446,8 @@ function teamBuildPlan(m, team) {
   m._bplan = m._bplan || {};
   let p = m._bplan[team];
   if (p && m.time < p.until) return p;
+  if (m._bplanT === m.tick) return p || { jobs: [], pref: 5, sealed: false };   // one team a tick: all of them at once is a hitch you can see on a phone
+  m._bplanT = m.tick;
   p = m._bplan[team] = { until: m.time + 2, jobs: [] };
   const seals = sealJobs(m, team, 4);
   p.sealed = seals.sealed; p.pref = seals.pref;
@@ -508,7 +516,7 @@ export function sealJobs(m, team, max) {   // (also used by auto-lock building: 
       }
     }
     if (out < 0) {                                    // no way out for an enemy: walled in
-      if (k === 0 && !teamCanLeave(m, team, core)) {   // ...but none for us either (no door): take down the wall facing the middle
+      if (k === 0 && !teamCanLeave(m, team, core)) {   // ...but none for us either (no door, or one that's walled up): a door into the wall facing the middle
         let best = null, bs = -Infinity;
         const toMid = Math.atan2(ct.y - fo.ty, ct.x - fo.tx);
         for (const b of Object.values(m.builds)) {
@@ -518,7 +526,7 @@ export function sealJobs(m, team, max) {   // (also used by auto-lock building: 
           const sc = Math.cos(angDiff(Math.atan2(b.ty - fo.ty, b.tx - fo.tx), toMid));
           if (sc > bs) { bs = sc; best = b; }
         }
-        if (best) jobs.push({ kind: 'remove', tx: best.tx, ty: best.ty });
+        if (best) jobs.push({ kind: 'door', tx: best.tx, ty: best.ty });   // (a door goes straight into a wall; taking the wall down only got it walled up again)
       }
       return { jobs, sealed: k === 0, pref };
     }
@@ -570,8 +578,10 @@ function findSpot(m, team, kind, pref, taken) {
   for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
   const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
   const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
+  const chests = m.chests.map(c => [Math.floor(c.x / map.tile), Math.floor(c.y / map.tile)]);
   let best = null, bs = Infinity;
   for (let ty = Math.round(cy - R); ty <= cy + R; ty++) for (let tx = Math.round(cx - R); tx <= cx + R; tx++) {
+    if (tx < 2 || ty < 2 || blocksMove(map, tx, ty, -1)) continue;   // (most spots fall here: before any real work)
     const tiles = footprint(kind, tx, ty);
     let ok = true, dmax = 0;
     for (const [x, y] of tiles) {
@@ -580,7 +590,7 @@ function findSpot(m, team, kind, pref, taken) {
       if (d <= 1) { ok = false; break; }
       if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
     }
-    if (!ok || m.chests.some(c => tiles.some(([x, y]) => Math.abs(Math.floor(c.x / map.tile) - x) <= 1 && Math.abs(Math.floor(c.y / map.tile) - y) <= 1))) continue;
+    if (!ok || chests.some(([x, y]) => x >= tx - 1 && x <= tx + 2 && y >= ty - 1 && y <= ty + 2)) continue;   // (beside a chest: 2x2, a tile all round)
     if (P.near) {
       const want = P.near === 'tree' ? T.TREE : T.ROCK;
       let found = false;
@@ -651,6 +661,7 @@ function standBy(m, f, tx, ty, s = 1) {
   return best || nearestOpen(m.map, (tx + 0.5) * TS, (ty + 0.5) * TS, f.team);
 }
 function gatherJob(m, f, b, res) {
+  if (twoBows(f)) return null;
   const spot = nearestResource(m, f, b, res === 'wood' ? T.TREE : T.ROCK);
   if (!spot) return null;
   b.job = { kind: 'gather', res, tx: spot.tx, ty: spot.ty }; b.goal = { x: spot.x, y: spot.y }; b.gkind = 'gather';
@@ -698,10 +709,13 @@ function act(m, f, b, I, dt) {
     } else if (b.goal) {
       if (b.mode === 'errand') {
         const key = b.gkind + b.gid;
-        if (key !== b.errKey) { b.errKey = key; b.errT = 0; } else b.errT += dt;
+        // How long it's been since it got any closer (tryT; b.errT is the aim's wobble: they shared a name until 21 Dec, so
+        // no bot ever gave up on something it couldn't reach).
+        const gap = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
+        if (key !== b.errKey) { b.errKey = key; b.tryT = 0; b.tryD = gap; } else if (gap < b.tryD - 8) { b.tryT = 0; b.tryD = gap; } else b.tryT += dt;
         const drop = b.gkind === 'drop' ? m.drops.find(d => d.id === b.gid) : null;
         const limit = b.gkind === 'chest' ? 12 : b.gkind === 'item' ? 10 : drop && drop.state === 'flying' ? drop.t + 15 : 15;
-        if (b.errT > limit) { if (b.gid) b.ignore[b.gid] = m.time + 25; b.goal = null; b.errKey = ''; b.thinkT = 0; return finishAim(m, f, b, I, null, dt); }
+        if (b.tryT > limit) { if (b.gid) b.ignore[b.gid] = m.time + 25; b.goal = null; b.errKey = ''; b.thinkT = 0; return finishAim(m, f, b, I, null, dt); }
       }
       const far = Math.hypot(b.goal.x - f.x, b.goal.y - f.y);
       const arrived = steer(m, f, b, I, b.goal.x, b.goal.y, dt, b.gkind === 'drop' ? 26 : b.gkind === 'raid' ? 10 : 3);
@@ -761,7 +775,7 @@ function doJob(m, f, b, I, arrived) {
     if (!pieceAt(m, j.tx, j.ty)) { b.goal = null; b.thinkT = 0; const p = m._plans && m._plans[f.team]; if (p) p.pathT = 0; return null; }
     if (j.melee) {                                     // hack at it, swapping a bow for something with an edge
       if (WEAPONS[weaponOf(f).w].kind === 'bow') {
-        if (!f.weapons[f.slot ^ 1]) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // only a bow: no use against walls
+        if (!f.weapons[f.slot ^ 1] || twoBows(f)) { b.goal = null; b.job = null; b.thinkT = 0; return null; }   // only a bow: no use against walls
         if (f.act) { I.atk = false; return { x: cx, y: cy }; }                                     // let the draw go first
         if (b.swapT <= 0) { I.swap = !f.prev.swap; b.swapT = 0.5; }
         return { x: cx, y: cy };
@@ -823,7 +837,7 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
   b.stuckT -= dt;
   if (b.stuckT <= 0) {
     const moved = Math.hypot(f.x - b.sx, f.y - b.sy);
-    if (moved < 4 && d > stopAt + 4) { b.nudge = 0.35; b.nudgeA = rnd(m) * Math.PI * 2; b.path = null; }
+    if (moved < 4 && d > stopAt + 4) { b.nudge = 0.35; b.nudgeA = rnd(m) * Math.PI * 2; b.path = null; b.exactT = m.time + 3; }
     b.sx = f.x; b.sy = f.y; b.stuckT = 0.8;
   }
   if (d <= stopAt) return true;
@@ -832,8 +846,11 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
   if (!pathClear(m.map, f.x, f.y, gx, gy, f.r, f.team)) {
     const key = Math.floor(gy / 16) * 4096 + Math.floor(gx / 16);
     b.repath -= dt;
-    if ((!b.path || b.pkey !== key || b.repath <= 0) && m._paths > 0) {
-      m._paths--;
+    // No way there last time: look again after 1.6 s (0.5 s for somewhere else), not every tick. A search that fails is
+    // the slowest kind, and three a tick made whole matches stutter on phones.
+    const wait = b.noPath && !b.path && b.repath > (b.pkey === key ? 0 : 1.1);
+    if (!wait && (!b.path || b.pkey !== key || b.repath <= 0) && m._paths > 0) {
+      m._paths--; m._looks = (m._looks || 0) + 1;            // (counted for sim_check)
       b.path = findPath(m.map, f.x, f.y, gx, gy, f.r, f.team); b.pi = 0; b.pkey = key; b.repath = 1.6;
       b.noPath = !b.path;
     }
@@ -843,7 +860,7 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
     }
   } else { b.path = null; b.noPath = false; }
   let a = angTo(f.x, f.y, tx, ty);
-  if (b.habits && b.habits.keys && d > 28 && Math.hypot(tx - f.x, ty - f.y) > (b.path ? 40 : 28)) {   // keyboard steering: eight directions, switching only once it's well off
+  if (b.habits && b.habits.keys && m.time > (b.exactT || 0) && d > 28 && Math.hypot(tx - f.x, ty - f.y) > (b.path ? 40 : 28)) {   // keyboard steering: eight directions, switching only once it's well off (caught on a corner that way: straight along the route for a while)
     const step = Math.PI / 4;
     if (b.keyA === undefined || Math.abs(angDiff(b.keyA, a)) > 0.5) b.keyA = Math.round(a / step) * step;
     a = b.keyA;

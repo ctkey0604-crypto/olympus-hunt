@@ -43,7 +43,9 @@ export function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000)
       const nx = x + dx, ny = y + dy;
       if (!walkableTile(map, nx, ny, team)) continue;
       if (dx && dy && (!walkableTile(map, x + dx, y, team) || !walkableTile(map, x, y + dy, team))) continue;   // no cutting corners
-      const j = ny * n + nx, ng = M.g[i] + c + (j !== goal && propAt(map, nx, ny) ? 3 : 0);   // round a chest, not over it
+      const j = ny * n + nx;
+      if (j !== goal && propAt(map, nx, ny)) continue;           // a chest is solid: never through its tile (one in a gap closes it)
+      const ng = M.g[i] + c;
       if (M.seen[j] === gen && ng >= M.g[j]) continue;
       M.seen[j] = gen; M.g[j] = ng; M.from[j] = i;
       push(j, ng + h(j));

@@ -4,8 +4,13 @@
 //   aim       a tap near the edge of the red button (with a little slide) still swings at the locked enemy; the lock
 //             stays on one enemy; a drag aims by hand, and a drawn bow lets go the way you dragged; a bow leads a
 //             runner and hits; with nobody near, a tap swings at the tree beside you
+//   throw     Fire and the spell button: a tap goes for an enemy in reach, a drag aims by hand (a line and a ring show
+//             where), back onto the button calls it off; a blink goes the way you walk
+//   timing    a roll or swing pressed a moment too early still happens; a roll standing still goes away from the lock
+//   held      after every finger is off the screen nothing is still held, even if a button lost its "let go"
 //   build     the grid is clear of the stick and every other button; each piece: tap it, Place, and it's built exactly
-//             where the preview showed; Next moves the preview and Place builds there; a tap on the ground moves it
+//             where the preview showed; Next moves the preview and Place builds there; a tap on the ground moves it; a tap
+//             on your own wall opens its panel
 //   Screenshots go to test/shots/touch-*.png.
 //
 //   node build.mjs && node test/touch_check.mjs
@@ -42,7 +47,7 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
   const send = type => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...fingers.entries()].map(([id, p]) => ({ x: p.x, y: p.y, id })) });
   const down = async (id, x, y) => { fingers.set(id, { x, y }); await send('touchStart'); };
   const move = async (id, x, y) => { fingers.set(id, { x, y }); await send('touchMove'); };
-  const up = async id => { fingers.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [...fingers.entries()].map(([i, p]) => ({ x: p.x, y: p.y, id: i })) }); };
+  const up = async id => { const p = fingers.get(id); fingers.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: fingers.size ? [{ ...p, id }] : [] }); };   // (the one that lets go; none listed: all of them)
   const tapAt = async (x, y, ms = 60) => { await down(9, x, y); await sleep(ms); await up(9); };
   const box = async sel => page.evaluate(s => { const e = document.querySelector(s); if (!e) return null; const r = e.getBoundingClientRect(); return r.width ? { x: r.x, y: r.y, w: r.width, h: r.height, cx: r.x + r.width / 2, cy: r.y + r.height / 2 } : null; }, sel);
   const ev = (fn, arg) => page.evaluate(fn, arg);
@@ -201,6 +206,67 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
   if (spots.length < 12 || hits < spots.length) bad(tag, `with nobody near, a tap should hit the tree or rock beside you, facing away: ${hits} of ${spots.length}`);
   else good(tag, `a tap with nobody near hits the tree or rock beside you, facing away: ${hits} of ${spots.length}`);
 
+  // ---------------- firebombs, spells, rolls ----------------
+  const field2 = await openArea(14, 12);
+  const setUp = (foe, o = {}) => ev(([c, foe, o]) => {                 // you in the open, one enemy at an offset (or none), what you carry
+    const G = window.ARENA, m = G.m, f = G.me;
+    f.x = f.px = c.x + 124; f.y = f.py = c.y + 104; f.act = null; f.cd = 0; f.rollT = 0; f.rollCd = -1; f.stamina = f.maxStamina; f.exhausted = false; f.aim = 0; G.input.face = 0;
+    f.weapons = [{ w: 'sword', r: 0 }, null]; f.slot = 0; f.items.fire = 2; f.spell = o.spell || ''; m.projectiles.length = 0;
+    for (const g of m.fighters) if (g !== f) { g.x = g.px = 40; g.y = g.py = 40; }
+    if (foe) { const g = m.fighters.find(g => g.team !== f.team); g.alive = true; g.x = g.px = f.x + foe[0]; g.y = g.py = f.y + foe[1]; g.hp = g.maxHp = 99999; g.shieldT = 0; }
+  }, [field2, foe, o]);
+  // (the direction is read off the thing thrown, the moment it's in the air)
+  const watch = () => ev(() => { const G = window.ARENA; G._thrown = null; cancelAnimationFrame(G._w); G._watch = () => { const p = G.m.projectiles.find(p => (p.kind === 'jar' || p.kind === 'fireball') && p.owner === G.me.id); if (p && !G._thrown) G._thrown = { kind: p.kind, a: Math.atan2(p.vy, p.vx) }; G._w = requestAnimationFrame(G._watch); }; G._watch(); });
+  const thrown = () => ev(() => { cancelAnimationFrame(window.ARENA._w); return window.ARENA._thrown; });
+  await setUp([-46, 46]); await sleep(300);                             // an enemy behind you, down and left, past the sword's lock
+  const fb = await box('#tFire');
+  await watch(); await tapAt(fb.cx, fb.cy); await sleep(200);
+  let th = await thrown();
+  if (!th || angGap(th.a, Math.PI * 0.75) > 0.25) bad(tag, `a tap on Fire should throw at the enemy in reach (${JSON.stringify(th)})`); else good(tag, 'a tap on Fire throws at the enemy in reach');
+  await setUp(null); await sleep(300);
+  await watch(); await down(2, fb.cx, fb.cy); await sleep(40); await move(2, fb.cx - 20, fb.cy - 20); await sleep(60); await move(2, fb.cx - 34, fb.cy - 34); await sleep(200);
+  await shot('2b-throw');
+  const early = await ev(() => window.ARENA._thrown), line = await ev(() => !!window.ARENA.input.aimInfo.toss);
+  await up(2); await sleep(150); th = await thrown();
+  if (early || !line) bad(tag, 'dragging from Fire should show where it goes, and throw only when you let go'); else good(tag, 'a drag from Fire shows where it goes');
+  if (!th || angGap(th.a, -Math.PI * 0.75) > 0.15) bad(tag, `a firebomb dragged up-left should fly up-left (${JSON.stringify(th)})`); else good(tag, 'it flies the way you dragged');
+  await setUp(null); await sleep(200);
+  await watch(); await down(2, fb.cx, fb.cy); await sleep(40); await move(2, fb.cx - 30, fb.cy); await sleep(60); await move(2, fb.cx - 4, fb.cy); await sleep(60); await up(2); await sleep(150); th = await thrown();
+  if (th || (await ev(() => window.ARENA.me.items.fire)) !== 2) bad(tag, 'sliding back onto Fire should call the throw off'); else good(tag, 'sliding back onto Fire calls it off');
+  await setUp([-120, -90], { spell: 'fireball' }); await sleep(300);
+  const sb = await box('#tSpell');
+  await watch(); await tapAt(sb.cx, sb.cy); await sleep(200); th = await thrown();
+  if (!th || angGap(th.a, Math.atan2(-90, -120)) > 0.2) bad(tag, `a tap on a Fireball should go for the enemy in reach (${JSON.stringify(th)})`); else good(tag, 'a tap on a Fireball goes for the enemy, 150 px away');
+  // blink: an enemy right beside you on the right, you walk left: it goes left
+  await setUp([24, 0], { spell: 'blink' }); await sleep(200);
+  await down(1, sx, sy); await move(1, sx - 30, sy); await sleep(150);
+  const b0 = await me(); await tapAt(sb.cx, sb.cy);
+  for (let i = 0; i < 20 && await ev(() => window.ARENA.me.spell); i++) await sleep(30);
+  const b1 = await me(); await up(1);
+  if (b1.x - b0.x > -50) bad(tag, `a blink while walking left should go left (moved ${Math.round(b1.x - b0.x)})`); else good(tag, 'a blink goes the way you walk, not into the enemy');
+  // a roll standing still, locked onto someone on the right: away from them
+  await setUp([26, 0]); await sleep(300);
+  const rb = await box('#tRoll'), r0 = await me();
+  await tapAt(rb.cx, rb.cy); await sleep(500); const r1 = await me();
+  if (r1.x - r0.x > -20) bad(tag, `a roll standing still should go away from the enemy (moved ${Math.round(r1.x - r0.x)})`); else good(tag, 'a roll standing still goes away from the enemy');
+  // too early: a roll pressed in the middle of a swing, and a swing tapped in the middle of a roll
+  await setUp(null); await sleep(200);
+  await ev(() => { const f = window.ARENA.me; f.act = { type: 'swing', w: 'axe', r: 0, t: 0.72, aim: 0, struck: true, hit: [], tiles: [], side: 0 }; });
+  await tapAt(rb.cx, rb.cy, 30); let rolled = false;
+  for (let i = 0; i < 12 && !rolled; i++) { rolled = await ev(() => window.ARENA.me.rollT > 0); if (!rolled) await sleep(30); }
+  if (!rolled) bad(tag, 'a roll pressed at the end of a swing should follow it'); else good(tag, 'a roll pressed a moment too early (mid-swing) still happens');
+  await sleep(700); await setUp(null); await sleep(150);
+  await ev(() => { const G = window.ARENA, f = G.me; G._swings = f.swings; f.rollT = 0.12; f.rdx = 1; f.rdy = 0; });
+  await tapAt(atk.cx, atk.cy, 30); await sleep(500);
+  const sw = await ev(() => window.ARENA.me.swings - window.ARENA._swings);
+  if (sw !== 1) bad(tag, `a tap at the end of a roll should swing once (swung ${sw} times)`); else good(tag, 'a swing tapped a moment too early (in a roll) still happens, once');
+  // a phone that loses a "let go": the last finger off the screen lets go of everything
+  await down(1, sx, sy); await move(1, sx + 30, sy); await down(2, atk.cx, atk.cy); await sleep(80);
+  await ev(() => { const stop = e => e.stopImmediatePropagation(); window._stop = stop; addEventListener('pointerup', stop, true); });
+  await up(1); await up(2); await sleep(80);
+  const left = await ev(() => { removeEventListener('pointerup', window._stop, true); const I = window.ARENA.input; return { stick: I.stick.id, atk: I.held.atk, aim: I.aimStick.id }; });
+  if (left.stick !== null || left.atk || left.aim !== null) bad(tag, `every finger is up, yet something is still held: ${JSON.stringify(left)}`); else good(tag, 'every finger up: nothing is still held');
+
   // ---------------- building ----------------
   // back home, rich
   await ev(() => { const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team]; f.x = f.px = fo.x + 34; f.y = f.py = fo.y + 30; f.wood = f.stone = 9999; f.coins = 9999; });
@@ -286,6 +352,15 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     if (b !== 'wall') bad(tag, 'after a tap on the ground, Place should build there'); else good(tag, 'a tap on the ground moves the preview (left half too); Place builds there');
   }
   await shot('5-built');
+  // a tap on a wall of yours opens its panel, and a tap on the ground closes it
+  const own = await ev(() => { const G = window.ARENA, m = G.m, f = G.me, TS = m.map.tile; const b = Object.values(m.builds).filter(b => b.team === f.team && b.kind === 'wall').sort((a, b) => Math.hypot(a.tx * TS - f.x, a.ty * TS - f.y) - Math.hypot(b.tx * TS - f.x, b.ty * TS - f.y))[0]; return { tx: b.tx, ty: b.ty, x: (b.tx + 0.5) * TS, y: (b.ty + 0.5) * TS }; });
+  const os = await toScreen(own.x, own.y);
+  await tapAt(os.x, os.y); await sleep(200);
+  const sel = await ev(() => window.ARENA.input.build.sel);
+  await shot('6-panel');
+  if (!sel || sel.tx !== own.tx || sel.ty !== own.ty) bad(tag, `one tap on your own wall should open its panel (${JSON.stringify(sel)})`); else good(tag, 'one tap on your own wall opens its panel');
+  await tapAt(sp.x, sp.y + 16); await sleep(200);
+  if (await ev(() => window.ARENA.input.build.sel)) bad(tag, 'a tap on the ground should close the panel'); else good(tag, 'a tap on the ground closes it');
   // Done
   const dn = await box('#tBuild');
   await tapAt(dn.cx, dn.cy); await sleep(250);

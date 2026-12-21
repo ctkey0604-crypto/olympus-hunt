@@ -104,11 +104,18 @@ export class Room {
   tellRoom() { const info = this.roomInfo(); for (const [ws, p] of this.people) this.send(ws, { ...info, you: p.pid }); }
 
   onMessage(ws, p, msg) {
+    p.heard = Date.now();
     if (msg.t === 'ping') { this.send(ws, { t: 'pong', c: +msg.c || 0 }); return; }   // the player's ping: straight back
     if (msg.t === 'hello') {
       p.name = cleanName(msg.name); p.look = msg.look && typeof msg.look === 'object' ? msg.look : null; p.hello = true;
       p.lv = Math.max(1, Math.min(99, msg.lv | 0 || 1));
       p.party = /^[A-Z]{5}$/.test(msg.party || '') ? msg.party : '';   // (came from a party: they play together, gold names)
+      // The same page again, on a new connection: its old one is dead even if nobody told us (a phone that lost its
+      // signal). Close that one first, so a bot takes the seat and this person gets it straight back.
+      if (typeof msg.sid === 'string' && msg.sid.length >= 16 && msg.sid.length <= 64) {
+        p.sid = msg.sid;
+        for (const [ows, o] of [...this.people]) if (o !== p && o.sid === p.sid) { const led = o.leader; this.leave(ows); if (led) { for (const q of this.people.values()) q.leader = false; p.leader = true; } try { ows.close(1000, 'moved'); } catch (e) { /* gone */ } }
+      }
       if (![...this.people.values()].some(q => q.leader)) p.leader = true;
       if (this.auto && !(this.m && this.m.phase !== 'over')) { this.send(ws, { t: 'back' }); return; }   // a matchmaker's match that's over: back to the lobby
       if (this.phase === 'match' && this.m && this.m.phase !== 'over') this.seat(p, Number.isInteger(msg.team) ? msg.team : undefined, Number.isInteger(msg.back) ? msg.back : 0);   // a match is on: straight in (on the team the matchmaker picked)
@@ -189,6 +196,10 @@ export class Room {
       this.steps++;
       if (this.steps % SEND_EVERY === 0) this.broadcast();
     }
+    // Nobody at the other end (a page says something every 2 s; a tab in the background, at least once a minute): a bot
+    // takes over, instead of a fighter standing still for the rest of the match.
+    if (this.steps % 300 < SEND_EVERY) for (const [ws, p] of [...this.people]) if (p.fid && p.heard && now - p.heard > (+this.env.QUIET_MS || 90e3)) { this.leave(ws); try { ws.close(1001, 'quiet'); } catch (e) { /* gone */ } }
+    if (!this.m) return;
     if (m.phase === 'over' && !this.overAt) this.overAt = now;
     if (this.overAt && now - this.overAt > 8000) this.end();  // the results are on everyone's screen: back to the room
   }

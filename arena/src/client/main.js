@@ -44,7 +44,7 @@ function useMatch(m) {
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
 }
 function startTitle() {
-  G.online = false;
+  G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
   G.m.phase = 'live'; G.m.countdown = 0;
@@ -239,7 +239,7 @@ function frameBody(ts) {
     const shk = Settings.shake === false ? 0 : G.shake;     // (Settings: screen shake off)
     const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
-    const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
+    const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || Input.aimInfo.toss || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
@@ -448,6 +448,7 @@ function onEvent(e) {
       burst(g.x, g.y, Math.min(12, 3 + e.amount / 4), e.cause === 'fire' ? ['#ff7a2b', '#ffd463'] : armorHit ? ['#c9d6e3', '#ffffff', '#a7c4d8'] : ['#d9493b', '#ff7a5c', '#7f2618'], 70, 8);
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
+      if (isMe(e.id) && e.cause !== 'fire') buzz(25);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
       if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' ? 0.075 : 0.035); }
       break;
@@ -462,10 +463,10 @@ function onEvent(e) {
       const cl = isMe(e.id) || (k && isMe(k.id)) ? 'me' : '';
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
       else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
-      if (k && isMe(k.id)) toast(`You took down ${g.name}`, 'gold');
+      if (k && isMe(k.id)) { toast(`You took down ${g.name}`, 'gold'); buzz([15, 40, 30]); }
       callouts(g, k);
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
-        play('lose', 0.5); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
+        play('lose', 0.5); buzz(90); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
         G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
         G.death = { by: e.by, w: e.w, lost: e.lost || [], camp: !G.m.teams[me.team].hearth };
       }
@@ -661,6 +662,8 @@ function fsLabels() {
   $('pFull').textContent = isFs() ? 'Exit full screen' : 'Full screen';
   for (const id of ['fsBtn', 'lobbyFs']) $(id).setAttribute('aria-label', isFs() ? 'Exit full screen' : 'Full screen');
 }
+// A short buzz on phones that can (Settings: Vibration): hit, a takedown, a fall.
+function buzz(ms) { if (Settings.buzz !== false && Input.mode === 'touch' && G.state === 'play') try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not on this phone */ } }
 function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
   $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -678,6 +681,7 @@ function boot() {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), nextBtn: $('tNext'),
   });
+  $('tShipIc').src = iconURL('ship');
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
@@ -723,13 +727,17 @@ function boot() {
   });
   // ---- online rooms ----
   Net.on.room = room => {
+    if (G.rejoin && (G.state !== 'play' || room.phase === 'lobby')) G.rejoin = null;   // (back in the room)
     showRoom(); hubRoom(room.code);
     if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
   };
   // A party's leader pressed Play: the matchmaker found a match; everyone in the party goes, and comes back after.
   Net.on.move = msg => { Net.party = msg.party || ''; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team, party: msg.party }); };
+  const toMyRoom = () => { G.rejoin = null; const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom(); };
   Net.on.back = () => {
-    const p = Net.party; Net.party = ''; leaveRoom(); if (p) joinRoom(p, { name: playerName(), look: lookChoices() }); showRoom();
+    const p = Net.party, gone = G.state === 'play' && G.online && G.m && G.m.phase !== 'over';
+    toMyRoom();
+    if (gone) { startTitle(); tell('That match closed while you were away', 'bad'); return; }   // (reconnected too late)
     // sent into a match that had just ended (before you got in): look again, once, rather than leave you in the lobby
     if (!p && G.state === 'title' && G.mmGoAt && performance.now() - G.mmGoAt < 8000) { G.mmGoAt = 0; startMatch(); }
   };
@@ -797,20 +805,23 @@ function boot() {
   Acct.on.note = text => tell(text);
   $('inviteJoin').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.yes) n.yes(); showNote(); });
   $('inviteNo').addEventListener('click', () => { const n = G.notes.shift(); if (n && n.no) n.no(); showNote(); });
-  // A dropped connection in a match: back into the same room and seat, a few tries over about 8 s, before giving up.
+  // A dropped connection: back into the same room (in a match, the same seat), a try every 2 s for about
+  // 14 s (the server keeps an empty room's match for 15), before giving up.
   Net.on.closed = had => {
     const R = G.rejoin, inMatch = G.online && G.state === 'play' && G.m && G.m.phase !== 'over';
-    if (inMatch && (had || R) && (!R || R.n < 4)) {
-      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: G.me && G.me.team, back: G.me && G.me.id, n: 0 };
+    const inLobby = G.state === 'title';
+    if ((inMatch || inLobby) && (had || R) && (!R || R.n < 8)) {
+      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: inMatch && G.me ? G.me.team : undefined, back: inMatch && G.me ? G.me.id : undefined, n: 0 };
       if (r.code) {
-        if (!r.n) toast('Connection lost. Reconnecting…', 'bad');
+        if (!r.n) { if (inMatch) toast('Connection lost. Reconnecting…', 'bad'); else tell('Connection lost. Reconnecting…', 'bad'); }
         r.n++;
         setTimeout(() => { if (G.rejoin === r) joinRoom(r.code, { name: playerName(), look: lookChoices(), team: r.team, back: r.back, party: r.party || undefined }); }, r.n === 1 ? 300 : 2000);
         return;
       }
     }
     G.rejoin = null;
-    showRoom(); hubRoom(''); if (had || R) toast('Lost the connection to the room', 'bad'); if (G.online && G.state === 'play') { G.online = false; startTitle(); }
+    if (G.online && G.state === 'play' && !(G.m && G.m.phase === 'over')) startTitle();
+    showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin();
   initLobby(Settings, saveSettings);
@@ -825,7 +836,7 @@ function boot() {
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (Net.room && Net.room.auto) Net.on.back(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
+  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', () => dip(() => { G.online = false; startTitle(); }));
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });

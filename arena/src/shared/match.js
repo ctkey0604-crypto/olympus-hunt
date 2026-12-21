@@ -325,7 +325,7 @@ function openChest(m, f, c) {
   c.opened = true; f.chests++;
   c.refillT = m.time + (c.kind === 'big' ? m.cfg.chests.bigRefill : m.cfg.chests.refill);
   const table = c.kind === 'big' ? 'big' : 'chest';
-  spawnLoot(m, c.x, c.y - 2, rollItems(m, table, c.kind === 'big' ? m.cfg.coins.bigChest : m.cfg.coins.chest));
+  spawnLoot(m, c.x, c.y - 2, rollItems(m, table, c.kind === 'big' ? m.cfg.coins.bigChest : m.cfg.coins.chest), 0, 0, f);
   emit(m, 'chest', { id: f.id, chest: c.id, kind: c.kind, x: c.x, y: c.y });
 }
 
@@ -375,7 +375,7 @@ function updateDrops(m, dt) {
 }
 function openDrop(m, f, d) {
   d.state = 'open'; d.t = 0; d.by = 0;
-  spawnLoot(m, d.x, d.y, shipItems(m));
+  spawnLoot(m, d.x, d.y, shipItems(m), 0, 0, f);
   emit(m, 'crateOpen', { id: f.id, drop: d.id, stolen: d.team !== f.team, owner: d.owner, x: d.x, y: d.y });
 }
 

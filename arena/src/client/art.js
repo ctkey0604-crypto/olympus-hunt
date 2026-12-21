@@ -127,10 +127,12 @@ const ICONS = {
   wood:   ['..nnnnnn', '.nyynnnN', '.nyynnnN', 'nnnnnnN.', 'NNNNNN..'],
   stone:  ['..hhh..', '.hhWhhh', 'hhWhhhH', 'hhhhhH.', '.HHHH..'],
   build:  ['.HHHHH', '.hhhhH', '...n..', '...n..', '...n..', '...n..'],
+  roll:   ['..hhhh....', '.h....h...', 'h......h..', 'h......h..', 'h....hhhhh', 'h.....hhh.', '.h.....h..', '..hhh.....'],   // round and over
 };
 const ICON_PAL = Object.assign({}, PAL, { h: '#a7adb3', H: '#636a72', W: '#d5dbe5' });
 export const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
+ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
 export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff' };
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));

@@ -160,11 +160,11 @@ export function howtoHTML(touch) {
   const rows = touch ? [
     ['Move', 'Left thumb, anywhere on the left half: the stick appears under it. Push past its ring to sprint'],
     ['Attack', 'Tap or hold the red button: it goes for the enemy with red corners (the nearest in reach), or the tree or rock beside you. Drag from where your thumb lands to aim by hand. A bow draws while held, leads a runner, and shoots when you let go'],
-    ['Roll', 'Roll button. A roll dodges anything for a moment. Costs stamina'],
+    ['Roll', 'Roll button: the way you\'re moving, or away from your target if you stand still. A roll dodges anything for a moment. Costs stamina'],
     ['Build', 'Build, then pick a piece from the grid above Place. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Next moves the preview to another good spot; a tap on the ground puts it there. Tap one of your pieces to upgrade or remove it. Done to stop'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
-    ['Heal · swap · fire', 'Their buttons. A firebomb burns wooden walls'],
-    ['Spell scroll', 'Its button (it shows when you carry one). One use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
+    ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
+    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [

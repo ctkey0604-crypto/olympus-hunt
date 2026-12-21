@@ -4,7 +4,7 @@
 
 import { rnd, pickWeighted } from './rng.js';
 import { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS } from './data.js';
-import { walkableTile, solidAt } from './physics.js';
+import { walkableTile, solidAt, propAt } from './physics.js';
 
 export function rollRarity(m, weights) {
   const w = {}; weights.forEach((v, i) => { if (v > 0) w[i] = v; });
@@ -30,16 +30,32 @@ export function shipItems(m) {
   if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
   return out;
 }
-// Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for drawing).
-export function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0) {
-  const TS = m.map.tile, out = [];
+// The tiles someone standing at (x, y) can walk to within a few steps (chests are in the way, corners aren't cut), so
+// loot never lands in a pocket of rock behind the chest it came from.
+function nearTiles(m, x, y) {
+  const { n, tile: TS } = m.map, x0 = Math.floor(x / TS), y0 = Math.floor(y / TS), seen = new Set([y0 * n + x0]), todo = [[x0, y0]];
+  while (todo.length) {
+    const [cx, cy] = todo.shift();
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const tx = cx + ox, ty = cy + oy, k = ty * n + tx;
+      if (seen.has(k) || Math.abs(tx - x0) > 4 || Math.abs(ty - y0) > 4 || !walkableTile(m.map, tx, ty) || propAt(m.map, tx, ty)) continue;
+      seen.add(k); todo.push([tx, ty]);
+    }
+  }
+  return seen;
+}
+// Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for
+// drawing). by: whoever opened it (the loot stays on their side of whatever's behind it).
+export function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0, by = null) {
+  const TS = m.map.tile, out = [], near = by ? nearTiles(m, by.x, by.y) : null;
   items.forEach((item, i) => {
     let lx = x, ly = y;
     for (let k = 0; k < 12; k++) {
       const a = (i / Math.max(1, items.length)) * Math.PI * 2 + rnd(m) * 1.2, d = 9 + rnd(m) * 9 + k;
       const tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
       const room = !solidAt(m.map, tx - 6, ty - 6) && !solidAt(m.map, tx + 6, ty - 6) && !solidAt(m.map, tx - 6, ty + 6) && !solidAt(m.map, tx + 6, ty + 6);
-      if (room && walkableTile(m.map, Math.floor(tx / TS), Math.floor(ty / TS))) { lx = tx; ly = ty; break; }   // room to stand next to it
+      const gx = Math.floor(tx / TS), gy = Math.floor(ty / TS);
+      if (room && walkableTile(m.map, gx, gy) && (!near || near.has(gy * m.map.n + gx))) { lx = tx; ly = ty; break; }   // room to stand next to it
     }
     const l = { id: m.nextId++, x: lx, y: ly, ox: x, oy: y, item, t: m.time, lock: lockId, lockT: m.time + lockFor };
     m.loot.push(l); out.push(l);

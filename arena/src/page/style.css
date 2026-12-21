@@ -176,8 +176,6 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tHeal{right:max(200px,calc(env(safe-area-inset-right) + 186px));bottom:max(70px,calc(env(safe-area-inset-bottom) + 62px));width:48px;height:48px;font-size:12px}
 #tFire{right:max(196px,calc(env(safe-area-inset-right) + 182px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:12px;box-shadow:inset 0 0 0 3px #ff7a2b99!important}
 #tBuild{right:var(--gr);bottom:var(--gb);width:52px;height:52px;font-size:12px}
-#tBuild .lbl-off,body.building #tBuild .lbl-on{display:none}
-body.building #tBuild .lbl-off{display:inline}
 #tShip{right:calc(var(--gr) + 128px);bottom:var(--gb);width:46px;height:46px;font-size:11px;display:grid;place-content:center;line-height:1.1}
 #tShip small{color:var(--gold);font-size:11px}
 #tShip.off{opacity:.4}
@@ -263,7 +261,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 .row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;align-items:center}
 .row button:not(.big),.col button:not(.big){background:var(--glaze-3);border:0;border-radius:2px;padding:10px 18px;box-shadow:inset 0 0 0 1px var(--line);min-height:44px}
 #pause{background:#130d0bb0}
-#pause .card{max-height:calc(100vh - 20px);overflow:auto;touch-action:pan-y}
+#pause .card{max-height:calc(100vh / var(--z,1) - 20px);overflow:auto;touch-action:pan-y}
 #pause h2{margin:0 0 10px;font-family:var(--display);font-weight:400;font-size:44px;line-height:1}
 .col{display:grid;gap:8px;margin-bottom:14px}
 #pHowto{text-align:left}
@@ -430,7 +428,7 @@ body.building #armoryPick{display:none}
 .lobby-side{width:min(240px,22vw)}
 /* ---- the end of a match: who won, who did what, and what you earned ---- */
 #results{background:#0b080699;backdrop-filter:blur(2px)}
-.res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
+.res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh / var(--z,1) - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
 @keyframes resIn{from{opacity:0;transform:translateY(14px) scale(.98)}}
 .res-head{text-align:center;display:grid;gap:2px}
 #rTitle{font-family:var(--display);font-size:clamp(44px,calc(var(--u)*11),84px);line-height:.9;color:var(--bone);text-shadow:0 4px 0 #000}
@@ -541,7 +539,7 @@ body.building #armoryPick{display:none}
 .pause-card .col{margin-bottom:0}
 .pause-card .pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .pause-card .hint{margin:2px 0 0;font-size:11px;color:var(--bone-mute)}
-#pHowto{max-height:calc(100vh - 140px);overflow:auto;font-size:13px}
+#pHowto{max-height:calc(100vh / var(--z,1) - 140px);overflow:auto;font-size:13px}
 @media (max-height:500px){#pause h2{font-size:30px;margin-bottom:6px}.pause-card .col{gap:5px}.pause-card .col button:not(.big){min-height:34px;padding:6px 12px}#pause .big{font-size:22px;padding:6px 18px}#pause.wide .pause-grid{grid-template-columns:220px minmax(0,1fr)}#pHowto{max-height:calc(100vh - 80px);font-size:11px}}
 .pause-grid{align-items:start}
 /* the first-match guide, under your wood and stone */
@@ -964,8 +962,21 @@ body.touch #toasts{left:calc(62.5vw - 152px);bottom:calc(var(--bot) + 122px)}
 body.touch #toasts div{max-width:min(420px,calc(75vw - 304px))}
 body.touch.building #toasts{left:calc(62.5vw - 103px);bottom:calc(var(--bot) + 126px)}   /* building: between the left strip and the grid */
 body.touch.building #toasts div{max-width:min(420px,calc(75vw - 214px))}
-#tHeal small,#tFire small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
-#tHeal small img,#tFire small img{width:9px;height:9px}
+#tHeal small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
+#tHeal small img{width:9px;height:9px}
+/* A thumb button: a picture, with a short word (or a count, or a price) under it. Faded when it can't be used now. */
+#touch button *{pointer-events:none;-webkit-user-drag:none;-webkit-touch-callout:none}
+#touch button{-webkit-touch-callout:none}
+#touch .bi{display:block;height:20px;width:auto;margin:0 auto;image-rendering:pixelated}
+#touch .bi+small{display:block;margin-top:2px;font-size:10px;line-height:1;color:var(--bone)}
+#tRoll .bi{height:24px}
+#tShip .bi{height:17px}
+#touch #tShip .bi+small{color:var(--gold)}
+#touch .tb.off{opacity:.45}
+#tAtkLabel img{width:30px;height:30px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 0 #0009)}
+/* aiming a firebomb or a spell: gold while it will go, red when letting go here calls it off */
+#touch .tb.aim{background:#8f6c1ce6;box-shadow:inset 0 0 0 3px #ffd463!important}
+#touch .tb.cancel{background:#7f2618e6;box-shadow:inset 0 0 0 3px #ff8a6c!important}
 #tHeal,#tFire{display:grid;place-content:center;gap:2px;line-height:1}
 #tHeal.off{opacity:.45}
 /* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,
@@ -1001,3 +1012,8 @@ body.touch #guide small{grid-column:1/-1}
 @media (orientation:portrait) and (pointer:coarse) and (max-width:700px){#rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate div::before{animation:none;transform:rotate(-90deg)}}
 .frforget{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+/* (Pause and results are zoomed with the HUD on big screens, and vh with them: / var(--z) keeps the whole card on the screen.) */
+#hud:has(#board:not([hidden])) :is(#guide,#feed,#toasts){visibility:hidden}   /* the scoreboard is never half over them */
+body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
+@media (max-width:1599px){#hud:has(#board:not([hidden])) :is(#mini,#perf){visibility:hidden}}
+@media (max-height:500px){#hud:has(#board:not([hidden])) #chatLog{visibility:hidden}}

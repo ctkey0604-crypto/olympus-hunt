@@ -12,7 +12,7 @@ Why not Capacitor: its docs say loading a live site is "not intended for product
 a plain web view is fewer moving parts. (No plugins are needed.)
 
 - App id `com.inspirapixel.hearthenfell` (permanent once on Google Play: Connor to confirm), name Hearthenfell.
-- Version from `../package.json`: 0.3.0 is versionCode 300 (major x 10000 + minor x 100 + patch); every Play upload
+- Version from `../package.json`: 0.8.0 is versionCode 800 (major x 10000 + minor x 100 + patch); every Play upload
   needs a higher one. minSdk 26, targetSdk 36 (Google Play's requirement from 31 Aug 2026), compiled against 37.2 (the
   AndroidX libraries need it). Icons from `../public/icons` (adaptive: maskable-512 on the game's dark).
 - Built and signed here on 20 Dec (debug APK, release APK and .aab all fine), but never run on a device or emulator
@@ -40,8 +40,7 @@ on 20 Dec was thrown away (nothing had gone to Google).
    before going public. Line up 15+ friends with Android phones.
 5. **Privacy page:** `public/privacy.html` (from src/page/about.html) still says nothing is sent and online play isn't
    here. A draft that matches what the server keeps is below; it promises a "Delete my online profile" button (Google
-   requires deletion for apps with accounts) that isn't built yet: an `/api/forget` in server/worker.js that deletes
-   the player's rows in profiles, friends and requests, and a button in the Friends panel. It also needs a contact
+   requires deletion for apps with accounts), which is in the Friends panel since 21 Dec (`/api/forget`). It also needs a contact
    email (Google asks for a privacy contact): the developer account's.
 6. **Store listing:** 512 px icon (public/icons/icon-512.png), a 1024x500 feature graphic, phone screenshots
    (landscape), short and full description, content rating questionnaire (fantasy violence; players can chat), Data

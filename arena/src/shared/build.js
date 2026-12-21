@@ -25,7 +25,11 @@ export function footprint(kind, tx, ty) {
 export const pieceCenter = (m, b) => { const s = sizeOf(b.kind), TS = m.map.tile; return { x: (b.tx + s / 2) * TS, y: (b.ty + s / 2) * TS }; };
 export const teamPieces = (m, team) => Object.values(m.builds).filter(b => b.team === team && b.kind !== 'hearth').length;
 export const countOf = (m, team, kind) => Object.values(m.builds).filter(b => b.team === team && b.kind === kind).length;
-export const buildingsOf = (m, team) => Object.values(m.builds).filter(b => b.team === team && isBuilding(b.kind));
+// (asked every tick: the list is kept until a building goes up or comes down)
+export function buildingsOf(m, team) {
+  const C = m._blds && m._blds.v === m.claimV ? m._blds : (m._blds = { v: m.claimV, lists: [] });
+  return C.lists[team] || (C.lists[team] = Object.values(m.builds).filter(b => b.team === team && isBuilding(b.kind)));
+}
 
 export function addPiece(m, tx, ty, id, team, hpFrac = 1, by = 0) {
   const P = PIECES[id], n = m.map.n, i = ty * n + tx;

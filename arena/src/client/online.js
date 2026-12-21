@@ -10,6 +10,8 @@ export const Net = {
   on: { room: null, key: null, delta: null, note: null, closed: null, move: null, back: null },
 };
 const here = p => new URL(p, location.href);
+// This page, to the server: a long random number, so a new connection from the same page takes over from its old one.
+const SID = (() => { try { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } })();
 // For testing a slow connection: ?lag=150 holds every message 150 ms each way.
 const LAG = Math.min(1000, +new URLSearchParams(location.search).get('lag') || 0);
 const later = fn => (LAG ? setTimeout(fn, LAG) : fn());
@@ -40,11 +42,13 @@ export function joinRoom(code, hello) {
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
-  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, ...hello });
+  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
   // Nothing heard for 6 s in a room (a phone that lost its signal often never sees the connection close): call it lost.
-  let heard = performance.now();
+  // (A page that was asleep, such as a locked phone, gets the same 6 s from when it wakes: its messages may be waiting.)
+  let heard = performance.now(), woke = heard;
   const beat = setInterval(() => {
+    const now = performance.now(); if (now - woke > 5000) heard = Math.max(heard, now); woke = now;
     if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat);
     if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
   }, 2000);

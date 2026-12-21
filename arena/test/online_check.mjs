@@ -1,6 +1,8 @@
 // Two players in one online room against the local server (npx wrangler dev): both join, the leader starts, both get
 // the match, buttons move a player, and a player who leaves is replaced by a bot.
 //   npx wrangler dev &   then   node test/online_check.mjs [http://127.0.0.1:8787]
+// With 'quiet' as well: only the rule that someone who says nothing for 90 s (a lost connection nobody closed) gives
+// their fighter to a bot. Start that server with a short wait: npx wrangler dev --var QUIET_MS:4000
 import { fromKeyframe, apply, applyGrids } from '../src/shared/net.js';
 const BASE = (process.argv[2] || 'http://127.0.0.1:8787') + '/hearthenfell';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -20,6 +22,16 @@ function player(name, hello = {}) {
     else if (msg.t === 'd' && P.m) { apply(P.m, msg.ops); applyGrids(P.m, msg.g); P.updates++; for (const ev of msg.ev || []) if (ev.type === 'chat') P.chat.push(ev); }
   };
   return P;
+}
+if (process.argv.includes('quiet')) {
+  const a = player('Ann'); await sleep(800); const b = player('Bob'); await sleep(800);
+  const beat = setInterval(() => b.ws.send(JSON.stringify({ t: 'ping', c: performance.now() })), 1000);
+  a.ws.send(JSON.stringify({ t: 'start', pt: { minutes: 15 } })); await sleep(2500);
+  const id = a.you, who = () => b.m.fighters.filter(f => f.ctrl === 'human').map(f => f.id), before = who();
+  await sleep(12000); clearInterval(beat);
+  console.log('played by people:', before.join(' '), '· after Ann said nothing for a while:', who().join(' '));
+  if (before.length !== 2 || who().includes(id) || who().length !== 1) fail('a bot should take over from someone who has gone quiet, and only from them');
+  console.log(problems ? problems + ' problem(s)' : 'Quiet players give way to a bot'); process.exit(problems ? 1 : 0);
 }
 const a = player('Ann');
 await sleep(1200);                                          // Ann first, so she leads (over the internet, at the same moment either could arrive first)
@@ -70,7 +82,17 @@ else {
   const fa2 = a2.m && a2.m.fighters.find(f => f.id === a2.you);
   console.log('dropped and back:', fa2 ? `fighter ${fa2.id} (was ${keep.id}), team ${fa2.team}, ${fa2.ctrl}, alive ${fa2.alive}` : 'not in the match');
   if (!fa2 || fa2.id !== keep.id || fa2.ctrl !== 'human' || !fa2.alive) fail('after a dropped connection, the player should get their own fighter back, alive, even with nobody else in the room');
-  a.ws = a2.ws;
+  // the signal goes: the server never hears the old connection close. The same page (sid) on a new one takes over: its
+  // own fighter, and no idle copy of the player left behind
+  const sid = 'test-' + Math.random().toString(36).slice(2).padEnd(14, 'x');
+  a2.ws.close(); await sleep(500);
+  const g1 = player('Ann', { team: keep.team, back: keep.id, sid }); await sleep(1500);
+  const g2 = player('Ann', { team: keep.team, back: keep.id, sid }); await sleep(1500);   // (g1 is still open)
+  const people = g2.m ? g2.m.fighters.filter(f => f.ctrl === 'human') : [];
+  console.log('signal lost and back: fighter', g2.you, '(was ' + keep.id + ') · played by people:', people.map(f => f.id).join(' '));
+  if (g2.you !== keep.id || people.length !== 1) fail('a new connection from the same page should take its own fighter back and leave no idle copy');
+  if (!g2.room || g2.room.people.length !== 1 || !g2.room.people[0].leader) fail('the room should show that player once, still leading: ' + JSON.stringify(g2.room));
+  a.ws = g2.ws;
 }
 a.ws.close();
 console.log(problems ? `${problems} problem(s)` : 'Online room works');

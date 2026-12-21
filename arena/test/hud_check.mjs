@@ -8,6 +8,8 @@
 //   armory    at your armory (Take and Upgrade, the row of its weapons)
 //   busy      kill feed, messages and chat lines all showing, the first-match guide too
 //   build     build mode
+//   scores    the scoreboard, with the kill feed, messages and guide behind it (none of them half covered)
+//   pause     the pause menu with Controls open, and results: the whole card on the screen, its title showing
 // Every visible HUD box is checked against every other: any two that overlap are a problem (listed with where).
 // Screenshots go to test/shots/hud-*.png.
 //
@@ -35,6 +37,7 @@ const DEVICES = [
   ['tablet', { ...devices['Galaxy Tab S9 landscape'] }],
   ['laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFactor: 1 }],
   ['chromebook', { viewport: { width: 1366, height: 768 }, deviceScaleFactor: 1 }],
+  ['window', { viewport: { width: 1366, height: 625 }, deviceScaleFactor: 1 }],     // (a Chromebook with the browser's bars showing)
   ['monitor', { viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 }],   // (the HUD at its biggest zoom)
 ];
 
@@ -74,8 +77,9 @@ function measure(parts) {
 }
 
 let problems = 0;
-for (const [tag, opts] of DEVICES) {
-  if (only && !tag.toLowerCase().includes(only.toLowerCase())) continue;
+const todo = DEVICES.filter(([tag]) => !only || tag.toLowerCase().includes(only.toLowerCase()));
+async function run([tag, opts]) {
+  const lines = [], say = s => lines.push(s);            // (printed together: three devices are measured at a time)
   const touch = !!opts.hasTouch;
   const browser = await chromium.launch();
   const ctx = await browser.newContext(opts);
@@ -107,11 +111,11 @@ for (const [tag, opts] of DEVICES) {
     await page.screenshot({ path: join(SHOTS, `hud-${tag}-${state}.png`) });
     if (r.bad.length || r.offscreen.length) {
       problems += r.bad.length + r.offscreen.length;
-      console.log(`  ✗ ${tag} ${state}: ${r.bad.length} overlap(s)${r.offscreen.length ? ', off screen: ' + r.offscreen.join(', ') : ''}`);
-      for (const b of r.bad) console.log('      ' + b);
-    } else console.log(`  ✓ ${tag} ${state}: ${r.n} parts, none overlap`);
+      say(`  ✗ ${tag} ${state}: ${r.bad.length} overlap(s)${r.offscreen.length ? ', off screen: ' + r.offscreen.join(', ') : ''}`);
+      for (const b of r.bad) say('      ' + b);
+    } else say(`  ✓ ${tag} ${state}: ${r.n} parts, none overlap`);
   };
-  console.log(`${tag} (${W}x${H}${touch ? ', touch' : ''})`);
+  say(`${tag} (${W}x${H}${touch ? ', touch' : ''})`);
   await check('items');
 
   // at a chest
@@ -137,7 +141,7 @@ for (const [tag, opts] of DEVICES) {
   });
   await sleep(300);
   const armory = await ev(() => !!Object.values(window.ARENA.m.builds).find(b => b.team === window.ARENA.me.team && b.kind === 'armory'));
-  if (!armory) { problems++; console.log(`  ✗ ${tag}: couldn't build an armory to stand at`); }
+  if (!armory) { problems++; say(`  ✗ ${tag}: couldn't build an armory to stand at`); }
   else await check('armory');
 
   // busy: the feed, messages and chat lines, back in the open
@@ -155,8 +159,49 @@ for (const [tag, opts] of DEVICES) {
   if (touch) { const b = await page.locator('#tBuild').boundingBox(); await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); }
   else await page.keyboard.press('KeyB');
   await check('build');
-  if (errors.length) { problems += errors.length; console.log(`  ✗ ${tag}: ${errors.length} error(s)\n    ` + errors.slice(0, 5).join('\n    ')); }
+  if (touch) await tapBox('#tBuild'); else await page.keyboard.press('KeyB');
+
+  // the scoreboard: nothing of the match's messages half under it
+  await ev(() => { const G = window.ARENA, n = G.m.fighters; for (let i = 0; i < 4; i++) G.feed(`<b>${n[i].name}</b> took down <b>${n[i + 6].name}</b>`); G.toast('A wooden wall of yours was destroyed', 'bad'); G.boardTap = true; });
+  await sleep(500);
+  const under = await ev(() => {
+    const b = document.querySelector('#board').getBoundingClientRect(), out = [];
+    if (b.width < 50) return ['the scoreboard did not open'];
+    if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push('off screen');
+    for (const sel of ['#guide', '#feed > div', '#toasts > div', '#chatLog', '#mini', '#hLeft .cnt', '#score .tm', '#clockBox', '#touch button', '#bars', '#slots .slot']) for (const el of document.querySelectorAll(sel)) {
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || (sel === '#chatLog' && !el.textContent.trim())) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width > 2 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) out.push(sel );
+    }
+    return out;
+  });
+  await page.screenshot({ path: join(SHOTS, `hud-${tag}-scores.png`) });
+  if (under.length) { problems += under.length; say(`  ✗ ${tag} scores: under the scoreboard: ${under.join(', ')}`); } else say(`  ✓ ${tag} scores: nothing half under it`);
+  await ev(() => { window.ARENA.boardTap = false; });
+
+  // a card that covers the match: all of it on the screen, from its title to its last line (what's inside may scroll)
+  const card = async (state, sel, title) => {
+    await sleep(500);
+    const r = await ev(([sel, title]) => {
+      const c = document.querySelector(sel).getBoundingClientRect(), t = document.querySelector(title).getBoundingClientRect();
+      return { ok: c.width > 50 && c.top >= -1 && c.left >= -1 && c.bottom <= innerHeight + 1 && c.right <= innerWidth + 1 && t.top >= c.top - 1 && t.bottom <= innerHeight, at: [c.left, c.top, c.right, c.bottom].map(Math.round) };
+    }, [sel, title]);
+    await page.screenshot({ path: join(SHOTS, `hud-${tag}-${state}.png`) });
+    if (r.ok) say(`  ✓ ${tag} ${state}: on the screen`); else { problems++; say(`  ✗ ${tag} ${state}: runs off the screen [${r.at}] of ${W}x${H}`); }
+  };
+  if (touch) await page.tap('#pauseBtn'); else await page.keyboard.press('Escape');
+  await sleep(300);
+  if (touch) await page.tap('#pControls'); else await page.click('#pControls');
+  await card('pause', '#pause .card', '#pause h2');
+  if (touch) await page.tap('#pResume'); else await page.click('#pResume');
+  await ev(() => { const G = window.ARENA; G.m.teams[G.me.team].kills += 100; G.m.teams[G.me.team].score += 100; });
+  await page.waitForSelector('#results:not([hidden])', { timeout: 15000 }).catch(() => {});
+  await sleep(2500);
+  await card('results', '#results .card', '#rTitle');
+  if (errors.length) { problems += errors.length; say(`  ✗ ${tag}: ${errors.length} error(s)\n    ` + errors.slice(0, 5).join('\n    ')); }
   await browser.close();
+  console.log(lines.join('\n'));
 }
+await Promise.all([0, 1, 2].map(async () => { while (todo.length) await run(todo.shift()); }));
 console.log(problems ? `${problems} problem(s)` : 'All good');
 process.exit(problems ? 1 : 0);

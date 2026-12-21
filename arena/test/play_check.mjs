@@ -52,6 +52,17 @@ await session('laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFac
   await shot('3-rush');
   const st = await page.evaluate(() => { const G = window.ARENA; return { phase: G.m.phase, me: { hp: G.me.hp, x: G.me.x | 0, y: G.me.y | 0, weapons: G.me.weapons }, alive: G.m.fighters.filter(f => f.alive).length }; });
   console.log('laptop state:', JSON.stringify(st));
+  // every spell scroll, read by hand with R: used up, and it does its thing
+  for (const s of ['mend', 'ward', 'frost', 'blink', 'fireball']) {
+    await page.waitForFunction(() => { const f = window.ARENA.me; return f.alive && !f.act && f.rollT <= 0; });
+    const b = await page.evaluate(s => { const f = window.ARENA.me; f.maxHp = 125; f.hp = 40; f.spell = s; return { x: f.x, y: f.y }; }, s);
+    await page.keyboard.press('KeyR'); await sleep(120);
+    const a = await page.evaluate(s => { const G = window.ARENA, f = G.me; return { left: f.spell, hp: f.hp, ward: f.wardT > G.m.time, x: f.x, y: f.y, ball: G.m.projectiles.some(p => p.kind === 'fireball' && p.owner === f.id) }; }, s);
+    const did = s === 'mend' ? a.hp > 90 : s === 'ward' ? a.ward : s === 'blink' ? Math.hypot(a.x - b.x, a.y - b.y) > 12 : s === 'fireball' ? a.ball : true;
+    if (a.left || !did) { problems++; console.log(`laptop: reading a ${s} scroll with R didn't work`, JSON.stringify({ b, a })); }
+    if (s === 'frost') await shot('3-frost');
+    await sleep(250);
+  }
   // let the bots play out a while, and look at a fight from the bots' side too
   await page.evaluate(() => { const G = window.ARENA; G.me.hp = 99999; G.me.maxHp = 99999; });
   await sleep(6000);
@@ -91,6 +102,10 @@ await session('phone', { ...devices['iPhone 13 landscape'] }, async (page, shot)
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
   await sleep(4000);
   await shot('3-play');
+  // a spell scroll by touch: the Spell button shows and reads it
+  await page.evaluate(() => { const f = window.ARENA.me; f.hp = 60; f.spell = 'mend'; }); await sleep(200);
+  if (!(await page.isVisible('#tSpell'))) { problems++; console.log('phone: no Spell button with a scroll in hand'); }
+  else { await page.tap('#tSpell'); await sleep(200); const a = await page.evaluate(() => ({ s: window.ARENA.me.spell, hp: window.ARENA.me.hp })); if (a.s || a.hp < 100) { problems++; console.log('phone: the Spell button did not read the scroll', JSON.stringify(a)); } }
   // turned upright: a "turn your phone sideways" screen, and the match pauses
   const vp = page.viewportSize();
   await page.setViewportSize({ width: vp.height, height: vp.width }); await sleep(600);

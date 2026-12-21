@@ -53,6 +53,7 @@ export function initLobby(settings, save) {
       else { if (v) setVolume('music', v); setMusic(!!v); }
     }
     else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
+    else if (b.dataset.act === 'buzz') { settings.buzz = settings.buzz === false; save(); if (settings.buzz) navigator.vibrate(25); }
     else if (b.dataset.act === 'guide') resetGuide();
     else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
@@ -262,6 +263,7 @@ function drawSettings() {
     ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
       return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
     <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
+    ${navigator.vibrate && matchMedia('(pointer: coarse)').matches ? `<div class="lk"><span>Vibration</span><div class="lkopts"><button type="button" class="word${L.settings.buzz !== false ? ' on' : ''}" data-act="buzz">${L.settings.buzz !== false ? 'On' : 'Off'}</button></div></div>` : ''}
     <div class="lk"><span>Chat</span><div class="lkopts">${[['on', 'Everyone'], ['team', 'My team only'], ['off', 'Off']].map(([v, n]) => `<button type="button" class="word${chatMode() === v ? ' on' : ''}" data-act="chat" data-v="${v}">${n}</button>`).join('')}</div></div>
     <div class="lk"><span>FPS and ping</span><div class="lkopts"><button type="button" class="word${L.settings.perf !== false ? ' on' : ''}" data-act="perf">${L.settings.perf !== false ? 'Shown' : 'Hidden'}</button></div></div>
     <div class="lk"><span>Tutorial</span><div class="lkopts"><button type="button" class="word${guideOn() ? ' on' : ''}" data-act="guide" ${guideOn() ? 'disabled' : ''}>${guideOn() ? 'On' : 'Show it again'}</button></div></div>
@@ -367,21 +369,19 @@ function markSeen() {
   if (changed) { L.settings.seen = [...seen]; L.save(); }
 }
 document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
-// The Friends panel: play online with friends in a room (a code or a link), and what's coming (friends lists).
+// The Friends panel: your party, your friends list, and what to do when there's no server behind the page.
 function drawFriends() {
   const el = $('friends'), R = Net.room;
-  const later = friendsHTML();
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3><p>Playing with friends is coming soon: invite them from your friends list and play on one team. For now, every match is you and bots.</p>`; return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${/^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. Load the page again in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, go to <b>olympushunt.com/hearthenfell</b>.</p>'}`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
     <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>` : '';
-  el.innerHTML = party + later + `<p class="hint" id="netMsg"></p>`;
+  el.innerHTML = party + friendsHTML() + `<p class="hint" id="netMsg"></p>`;
 }
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
 function friendsHTML() {
-  if (Net.ok === false) return `<h3>Friends</h3><p>Coming soon.</p>`;
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
   if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, friends or requests. Playing online again (next time you open the game, signed in) starts a new, empty profile.</p>`;

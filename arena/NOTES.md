@@ -1,9 +1,95 @@
 # Hearthenfell · notes
 
-Updated 21 Dec 2026 (see Handoff first), version **0.3.0** (the one version number lives in `package.json`): the launch push. See the Launch checklist below. `PLAN.md` (same folder) has the game, the decisions behind it
-and the project layout. This file is how to work on it and where things stand.
+Updated 21 Dec 2026, version **0.8.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
+file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
+handoffs below are history.**
 
-## Handoff (21 Dec 2026): the finishing audit, start here
+## Start here (21 Dec 2026, night): for a session looking the game over
+
+### Where it stands
+- **Live** at olympushunt.com/hearthenfell/: Worker version 06b794ff, 21 Dec, which says v0.3.0. **0.8.0 is on the branch
+  `claude/pensive-lamport-hycwyu`, tested, and not live**: it needs Connor's go-ahead and a Cloudflare login (see
+  "Putting it on olympushunt.com/hearthenfell").
+- **Why 0.8.0:** solo and online matches, matchmaking, friends, chat, progress and phone controls all work. What stands
+  between this and 1.0: the privacy page, sound and music, Hearths that decide matches, and a run on real phones with
+  real people.
+- **The live version still has these, all fixed in 0.8.0:** a phone that loses its signal comes back as a *different*
+  fighter and leaves an idle copy of itself standing; bots get stuck; some matches stutter.
+
+### What 0.8.0 changes
+- **Reconnecting after a real signal loss.** The 21 Dec afternoon fix only worked when the server saw the old connection
+  close. A phone that loses its signal never closes it, so the server thought the seat was still taken. Now each page
+  load has an id (`SID` in online.js), sent with `hello`; the server closes that page's old connection first and gives
+  the same fighter back (it stays leader too). A try every 2 s for about 14 s, in lobby and party rooms as well. Someone
+  not heard from for 90 s (`QUIET_MS`) is dropped and a bot takes over. Back too late: the lobby, with a message.
+- **Phone controls:**
+  - Fire and Spell are thrown when you let go. A tap picks the target (`tossAim` in input.js: an enemy it can hit, else
+    their nearest piece, else the way you face); a drag aims by hand with a line and a landing ring; sliding back onto
+    the button calls it off.
+  - A press up to 0.3 s too early (roll, swap, heal, throw, a tapped swing) waits for its moment instead of being lost
+    (`Input.wait`; keyboards too).
+  - A roll standing still goes away from the enemy with the red corners (it went at them).
+  - Build mode: one tap on your own piece opens its panel, a tap on the ground closes it.
+  - Pictures on the thumb buttons (your other weapon on Swap, the weapon in hand on Attack, counts, the crate's
+    price); the ones that can't do anything now fade.
+  - A short vibration when hit, on a takedown and on a fall (`buzz` in main.js; Settings > Vibration).
+  - When the last finger lifts, nothing stays held (`allUp`).
+- **Bots:** 12 got stuck in the standard 25 matches; now 0, there and in two more sets of 25 new maps. Causes: a team with no
+  door walled itself in again and again; bots with two bows swapped them forever at a wall; routes ran through chests;
+  corners caught keyboard-style walkers.
+- **Stutter:** bots with no way to their goal searched for a route on every tick. In the worst match found (seed 9018)
+  ticks over 8 ms went from 1,905 to 9, the slowest from ~45 ms to 12. `sim_check` fails if it comes back.
+- **Loot** only lands where whoever opened the chest can walk.
+- **Screens:** pause with Controls open ran off the top and bottom of a laptop screen; the scoreboard opened half over
+  the guide, kill feed, chat, coins and map (they step aside now); the Friends panel in the offline copy said "coming
+  soon".
+
+### What has been checked, and what hasn't
+Everything in the table under "Changing it" passes on 0.8.0, the online ones against a local server. Not covered:
+- **No real phone.** Every phone check is Chrome pretending to be one. Vibration has never been felt, Safari on an iPhone
+  never used, thumbs never tried.
+- **No real people together.** Online was tested with two scripted players on one computer, never several people on
+  different connections.
+- Aimed firebombs and spells were tested offline only, not in an online match.
+- "Look again" after landing in a dead room (`Net.on.back` in main.js) was tested on the server's side only, not in a browser.
+- Nobody has listened to the music or judged the sound effects.
+- Frame rate on a slow Chromebook or phone wasn't measured again after the stutter fix (only the rules' own time was).
+
+### Where to look next, weakest first
+1. **Hearths rarely fall**: 0 to 1 a bot-only match to 50 points, none at all in 2 teams of 6 or 4 teams of 4. It's the
+   game's main goal, so this matters most. Needs a target from Connor; ideas in "Sieges and game flow".
+2. **Lopsided matches**: the winner leads by about 16 of 50 points in 3 teams of 6, 23 in 4 teams of 4 (bots only).
+   Nothing helps a team that's behind.
+3. **The first five minutes for a new player**: the How to play list is long (it scrolls in the pause menu, even on a
+   laptop), and the guide stops after five steps. Watch someone play who never has.
+4. **Bows** get about 3-6% of kills in 3 teams of 6 (16% in the report before bows
+   were weakened on 16-17 Dec; bots also stopped carrying two of them in 0.8.0). They may be too weak now.
+5. **`style.css`** has piled up: later rules override earlier ones all over, which makes layout changes easy to
+   get wrong.
+6. **Sound, particles, music**: on Connor's list, no direction yet.
+
+### Waiting on Connor (don't guess)
+- [ ] **Put 0.8.0 live?**
+- [ ] **Privacy page** (`public/privacy.html`, from src/page/about.html) still says nothing is sent, which is wrong since
+  online play: the draft in `android/README.md` is ready but needs a contact email.
+- [ ] **How often should a Hearth fall** (1-2 a match?), and which ideas from "Sieges and game flow".
+- [ ] **Sound effects, particles, music**: an overhaul of each (Connor, 21 Dec): what style? `node tools/record_music.mjs`
+  makes recordings of today's music.
+- [ ] **Big monitors** (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
+  title placement (they measure real positions), so it needs its own layout pass.
+- [ ] **Phones narrower than 658 px** held sideways (2016 iPhone SE, 568): the mode card covers Invite, and the HUD's scores
+  touch the mats. Supported or not?
+- [ ] **13 old test pictures** in this folder (`lock-*.png`, `on-*.png`, `seat.png`, committed 16 Dec): nothing seems to
+  use them. Delete?
+- [ ] Features not started: "reduce flashing" and bigger text; colour-blind team shapes; rebinding keys, left-handed
+  touch and button size; controllers; a match recap card; a trademark check; XP and levels on the account (they live on
+  each device); not sending enemies in bushes to every phone (a cheater could read them).
+
+**Paused, leave alone unless asked:** the Android app and Google Play (`android/`). **On hold:** the Hearthenfell banner on
+Olympus Hunt's page.
+
+## Handoff (21 Dec 2026, afternoon): the finishing audit (live)
 
 **Live** (Worker version 06b794ff, 21 Dec; live checks passed: page matches the build, online_check, mm_check,
 rejoin_check against olympushunt.com; Olympus Hunt's page still answers).
@@ -19,7 +105,8 @@ passed. What it found, most important first, and what's done:
   back to the lobby. With few players online (live today) that's most of the time someone quits early. Now an empty
   room tells the matchmaker at once (`leave` in server/worker.js), and a player bounced like that looks again
   (`Net.on.back` in main.js). `mm_check` step 4 (fails on the old server).
-- [x] **A dropped connection threw you out of the match** (back to the lobby, the match lost). Now the page reconnects
+- [x] **A dropped connection threw you out of the match** (back to the lobby, the match lost). (**Only half fixed here:**
+  after a real signal loss you came back as someone else. Finished in 0.8.0, see the top.) Now the page reconnects
   by itself, a few tries over ~8 s, to the same room and **the same fighter** (kills, weapons, where you stood):
   `Net.on.closed` in main.js sends `back` (your fighter's id) with `hello`; `joinSeat(m, name, team, back)` in
   seats.js. A room everyone left keeps its match 15 s for that. A connection that goes silent (a phone losing its
@@ -44,20 +131,7 @@ passed. What it found, most important first, and what's done:
   (below).
 - [x] New rooms are capped at 20 a minute per address (the "cap on rooms per minute" in Online play's "Not yet").
 
-**Open, needs Connor**
-- [ ] **Privacy page** (`public/privacy.html`, from src/page/about.html): the draft in `android/README.md` is ready
-  (it now matches the delete button). It needs a contact email.
-- [ ] **Hearths almost never fall** in bot-only play (sim: ~0.5 a match to 50 points, 0 in 2 teams of 4). Pick a target
-  (e.g. 1-2 a match) and one or two of the ideas in "Sieges and game flow" below.
-- [ ] **Sound effects, particles, music** (Connor, 21 Dec: add an overhaul of each to the list): direction and style to
-  decide. The music has still never been heard by a person (`node tools/record_music.mjs` makes recordings).
-- [ ] Big monitors (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
-  title placement (they measure real positions), so it needs its own layout pass.
-- [ ] Phones narrower than 658 px sideways (iPhone SE, 568): the mode card covers Invite, and the HUD's scores touch the
-  mats. Supported or not?
-- [ ] Features still open from the Launch checklist: Settings "reduce flashing" and bigger text, colour-blind team
-  shapes, rebind keys / left-handed touch, controller, a match recap card, the style.css cleanup, the trademark check.
-  Online "Not yet": progress (XP, levels) still lives on each device; enemies in bushes are still sent to every phone.
+**Open:** see "Waiting on Connor" at the top.
 
 ## Handoff (20 Dec 2026, evening)
 
@@ -133,8 +207,8 @@ checks passed (page matches the build, online room, matchmaking; Olympus Hunt's 
 
 **Done this session (Connor's asks, 17 Dec):**
 - **Chests are solid** (Connor: "fix the player clipping chests"). Each chest is a small box on its tile (`PROP_BOX`,
-  `map.prop` in physics.js / map.js): fighters stop at it from every side. Bots route round chests (a small extra cost
-  in path.js), aim beside them (`clearOfProps` in `steer`), and a chest is never placed in a one-tile gap.
+  `map.prop` in physics.js / map.js): fighters stop at it from every side. Bots route round chests (a chest's tile is
+  closed to routes, in path.js), aim beside them (`clearOfProps` in `steer`), and a chest is never placed in a one-tile gap.
   `node test/chest_check.mjs` checks nobody stands in one and no bot gets stuck by one.
 - **The title never runs under the menu** (Connor: "the UI clipping the logo"). It happened in narrow windows (such as
   the game beside a chat on a Chromebook): `fitTitle` in lobby.js shrinks "Hearthenfell" to the room left; if even
@@ -194,7 +268,7 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
 
 ## Where things stand
 
-- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (416 KB,
+- **Playable offline** in any browser, touch first (mouse and keyboard work too): `public/index.html` (684 KB,
   fonts included, no internet needed). A private Claude artifact of it exists (owner only).
 - **v0.2 has:** 3 teams of 6 in forts round a bigger map (114 tiles across, 18 players); points scoring (1 a kill,
   25 for putting out an enemy Hearth; first to 100, or ahead at 30 minutes); respawn at your Hearth in 5 s (12 s at the camp while it's out; it relights after 90 s);
@@ -339,13 +413,10 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
   a shadow and a dashed ring mark the spot for 6 s, it tumbles in and lands a few steps from you, and it still
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
-  - Bot-only: about one Hearth falls per 30 minutes, and about 15 buildings.
   - Bot raids: a team plans a raid every minute or two; its fighters meet outside the target fort, hack at the same
-    door or wall until there's a way in, then at the Hearth (1300 health). About one or two Hearths fall per 30
-    minutes of bot-only play (`hr/measure` style runs: `node` a script that steps matches and counts `hearthDown`).
+    door or wall until there's a way in, then at the Hearth (1300 health). Hearths rarely fall: see the balance report.
   - Fists are only what's in your empty hand: everyone comes back with a weapon. The punch animation also
     shows when gathering.
-  - Online play, the Android app, accounts and cosmetics aren't started.
 
 ## Launch checklist (audit of 15 Dec 2026)
 
@@ -414,7 +485,7 @@ target such as 1-2 Hearths per match):
 - Look at the match minute by minute (build phase, first fights, mid game, the end, comebacks) for where it drags or
   ends too quietly.
 
-## Online play (built 15 Dec, tested on this computer; not live yet)
+## Online play (built 15 Dec, live since 16 Dec)
 
 - **What works:** play with friends by inviting them from your friends list (no codes or links: Connor, 15 Dec; a
   room's code is only used inside the game); friends stand on the lobby stage; the
@@ -463,7 +534,7 @@ phone and approves), then `node build.mjs && npx wrangler deploy` in arena/, the
   Bot-only matches (title screen, sim tests) are unchanged.
 - The client adds `foes` to the match rules (`matchRules` in menus.js); online, the leader's level decides for the room
   (the server takes it like the other Playtest choices). Playtest has an "Enemy bots" row (By level / each skill).
-- `node test/newcomer_check.mjs`: the rules, then a gentle bot plays a person's seat on the same 8 maps against each
+- `node test/newcomer_check.mjs` (removed when the bots became adaptive; `adapt_check` replaced it): the rules, then a gentle bot plays a person's seat on the same 8 maps against each
   step. 16 Dec: the seat's team won 1/8 against normal bots (avg place 2.75 of 3), 2/8 against easy, 7/8 against
   gentle (avg 1.13); takedowns 3.1 → 5.9 a match. With gentle bots a first match is usually won (~300 XP, so level 2
   after about one match); normal bots from roughly the 10th match.
@@ -553,28 +624,37 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
   G firebombs, T shipment, B build (1-4 pick a piece; click, or drag for a straight line; right click or B to stop),
   Esc pause.
 - Phone: the stick appears where the left thumb lands (push past its ring to sprint); the red button attacks the
-  enemy with red corners (drag from where the thumb lands to aim by hand); Roll, Use, Heal, Swap, Fire, Ship and Build
-  round it. In build mode the red button becomes Place, the pieces sit in a grid above it, Next moves the preview.
+  enemy with red corners (drag from where the thumb lands to aim by hand); Roll, Use, Heal, Swap, Fire, Spell, Ship and
+  Build round it. Fire and Spell: tap to throw at the best target, drag to aim, slide back to call it off. In build mode the red button becomes Place, the pieces sit in a grid above it, Next moves the preview.
 
 ## Changing it
 
 1. Edit `src/`. Rules in `src/shared/` (no drawing, no keyboard: this part runs on the server later), the screen in
    `src/client/`, HTML and CSS in `src/page/`.
 2. `node build.mjs` makes `public/index.html` (and `dist/artifact.html`).
-3. `node test/sim_check.mjs` (about a minute; `quick` for 20 s) plays bot-only matches and checks: the same seed
-   replays the same match, nobody inside anything solid, health and stamina in range, built pieces agree with the map,
-   team scores add up, the seat rules keep people together, no bot stuck. Prints the balance report.
-4. `node test/play_check.mjs` opens the page on a laptop-sized screen and a phone held sideways, checks for errors,
-   and saves screenshots to `test/shots/` (not committed).
-5. `node tools/sprite_sheet.mjs` draws every fighter frame big into `test/shots/sprites.png`, for checking art.
-6. `node tools/audit.mjs` walks every screen on a laptop, a Chromebook, a Pixel 7 and an iPhone 13 (or name one) and
-   saves screenshots to `test/shots/audit/`.
-8. Online: `npx wrangler dev` runs Hearthenfell's own server locally (server/worker.js, settings in wrangler.jsonc);
-   open http://localhost:8787/hearthenfell/, Friends > Make a room, and a second window with the invite link.
-   `node test/net_check.mjs` checks the sync (a copy kept up by the server's edits stays identical; sizes), and
-   `node test/online_check.mjs` plays two people through a room against the running local server.
-7. `node tools/record_music.mjs` records the music to `test/listen/` to listen to; `node tools/make_icons.mjs` remakes
-   the icons from the emblem (then build again).
+3. Run the checks for what you touched, and all of them before a version goes live (the table below).
+4. **Look at a screenshot** before calling anything visual done: `play_check`, `hud_check` and `tools/audit.mjs` save them
+   in `test/shots/` (not committed).
+5. `node tools/sprite_sheet.mjs` draws every fighter frame big; `node tools/record_music.mjs` records the music to
+   `test/listen/`; `node tools/make_icons.mjs` remakes the icons from the emblem (then build again).
+
+| Check | What it's for |
+|---|---|
+| `node test/sim_check.mjs` (about a minute on 4 cores; `quick` for fewer matches) | 25 bot-only matches: the same seed replays the same match, nobody inside anything solid, health and stamina in range, scores add up, no more than 2 bots stuck (each listed with seed, time and place), not too many route searches. Prints the balance report |
+| `node test/play_check.mjs` | the real page on a laptop and a phone: a whole match, falling, results, all five spells |
+| `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
+| `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
+| `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
+| `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
+
+**Online checks** need the local server: `npx wrangler dev --var OH_API:stub --port 8787`, then `online_check`,
+`friends_check`, `mm_check`, `rejoin_check` (each takes another address as its first argument, such as
+`https://olympushunt.com`; `friends_check` only works against the local one). Someone gone silent: start the server with
+`--var QUIET_MS:4000` and run `node test/online_check.mjs http://127.0.0.1:8787 quiet`. To play it yourself, open
+http://localhost:8787/hearthenfell/. The browser checks need Playwright (installed globally in the cloud sessions).
+
+Slow checks can run side by side by naming one device each, up to about three browsers at a time on 4 cores.
+In a page, `window.ARENA` is the running game (`G` in main.js: the match `m`, your fighter `me`).
 
 Rules for the source (the build explains itself if broken): imports on one line; export only with
 `export function / const / class` or `export { a, b }`; never `export let`; one name per `export const` (the
@@ -601,23 +681,27 @@ All in `src/shared/config.js` and `src/shared/data.js`.
 - **Progress:** `shared/progress.js`: `LEVEL_XP` (the level curve), `matchXP` (what a match is worth), `CHALLENGES`
   (the daily pool), `CHALLENGE_XP`, `FIRST_WIN_XP`. What unlocks when: `UNLOCKS` in data.js.
 
-## Balance report (`node test/sim_check.mjs`, bots only, matches to 50 kills)
+## Balance report (`node test/sim_check.mjs`, bots only, matches to 50 points, 21 Dec, 0.8.0)
 
-| Match | Length | Kills by weapon | Per match |
-|---|---|---|---|
-| 3 teams of 6 | ~4 min (so ~8-10 at 100 kills) | sword 29%, spear 30%, axe 19%, bow 16%, dagger 6% | ~40 pieces built, ~5 broken, ~170 rolls (half dodge a hit) |
-| 2 teams of 6 | ~4.5 min | spear 26%, bow 31%, axe 21%, sword 17% | |
-| 4 teams of 4 | ~5 min | spear 39%, axe 27% | ~14 pieces broken |
+| Match | Length | Lead at the end | Hearths out | Kills by weapon |
+|---|---|---|---|---|
+| 3 teams of 6 (10 matches) | 4.8 min | 16 | 0.2 | sword 33%, axe 24%, spear 20%, fists 10%, dagger 7%, bow 6% |
+| 3 teams of 6, hard (3) | 4.4 min | 18 | 0 | sword 29%, spear 27%, axe 20%, fists 11%, dagger 9%, bow 5% |
+| 3 teams of 6, easy (3) | 4.9 min | 16 | 1.0 | axe 36%, sword 26%, spear 18%, fists 11%, dagger 6%, bow 3% |
+| 2 teams of 6 (3) | 5.4 min | 8 | 0 | axe 31%, spear 27%, sword 26%, fists 9% |
+| 4 teams of 4 (3) | 6.3 min | 23 | 0 | axe 39%, sword 26%, spear 15%, dagger 8% |
+| 3 teams of 2 (3) | 10.7 min | 17 | 0 | axe 44%, spear 25%, sword 17%, bow 8% |
+
+3 teams of 6, normal: 154 pieces built and 12 broken a match, 40 rolls (26 dodge a hit), 15 shipments, 69 chests. Three
+matches a row is few: Hearths in 3 teams of 2 came out 0, 1.0 and 1.0 on other maps, and 0.2 to 0.5 in 3 teams of 6.
 
 ## Next
 
 - Watch real play: is time-to-kill right with rolls, is building worth it, do forts get raided?
-- Progress lives on this device for now; with online play, XP, level and unlocks move to the InspiraPixel account and
-  the server works out the XP (the rules are already in `shared/`).
-- Milestone 2, Android: `npm init`, add Capacitor, point it at `public/`, lock landscape, test on a device.
-- Milestone 3, online: one Durable Object per match runs `src/shared/` at 20-30 ticks; seats join/leave through
-  `shared/seats.js`; send each phone only what it may see (nobody in a bush); lock the view size; move the hit-pause
-  (`G.hitstop` in `client/main.js`) to the screen only.
+- Progress lives on this device for now; XP, level and unlocks should move to the InspiraPixel account, with the server
+  working out the XP (the rules are already in `shared/`).
+- Send each phone only what it may see (nobody in a bush).
+- The rest: "Where to look next" and "Waiting on Connor" at the top.
 
 ## Rules for working on this (from the owner's other projects)
 

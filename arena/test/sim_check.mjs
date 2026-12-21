@@ -2,9 +2,13 @@
 // Then prints balance numbers: how long matches last, how close the scores are, which weapons get the kills,
 // how much gets built and burned.
 //
-//   node test/sim_check.mjs           (about two minutes)
+//   node test/sim_check.mjs           (25 matches, about a minute on 4 cores)
 //   node test/sim_check.mjs quick     (a few matches, about 20 seconds)
+//
+// The matches run side by side, one on each core (worker threads), so the slowest tick reads higher than a match alone.
 
+import { Worker, isMainThread, parentPort } from 'node:worker_threads';
+import { availableParallelism } from 'node:os';
 import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
@@ -20,11 +24,12 @@ const SETS = quick
   : [{ n: 10 }, { skill: 'hard', n: 3 }, { skill: 'easy', n: 3 }, { teams: 2, n: 3 }, { teams: 4, teamSize: 4, n: 3 }, { teamSize: 2, n: 3 }];
 
 let failures = 0;
-const fail = msg => { failures++; console.log('  FAIL', msg); };
+const fails = [];                                          // (a worker hands these to the main thread)
+const fail = msg => { failures++; if (isMainThread) console.log('  FAIL', msg); else fails.push(msg); };
 
 function run(pt, seed, inspect = true) {
   const cfg = makeConfig({ kills: 50, ...pt }), m = createMatch({ seed, cfg });
-  const ev = {}, sig = [], seen = new Map();
+  const ev = {}, sig = [], seen = new Map(), stuck = [];
   let worstTick = 0;
   while (m.phase !== 'over') {
     const t0 = performance.now();
@@ -57,7 +62,7 @@ function run(pt, seed, inspect = true) {
       if (!f.alive || !b || ['gather', 'build', 'heal'].includes(b.mode) || b.gkind === 'drop') { seen.delete(f.id); continue; }
       const s = seen.get(f.id);
       if (!s || Math.hypot(f.x - s.x, f.y - s.y) > 16) seen.set(f.id, { x: f.x, y: f.y, t: m.time });
-      else if (m.time - s.t > 25 && !s.told) { s.told = true; ev.stuck = (ev.stuck || 0) + 1; }
+      else if (m.time - s.t > 25 && !s.told) { s.told = true; stuck.push(`seed ${seed}, ${(m.time / 60).toFixed(1)} min: ${f.name} (${f.team}) at ${f.x | 0},${f.y | 0}, ${b.mode} ${b.gkind || ''}`); }
     }
     if (m.time > cfg.match.timeLimit + 60) { fail(`seed ${seed}: match never ended`); return null; }
   }
@@ -67,9 +72,38 @@ function run(pt, seed, inspect = true) {
     const P = m.cfg.match.hearthPoints, want = t.kills + (P === 'win' ? 0 : P * t.hearths) + t.bpoints;
     if (t.score !== want) fail(`seed ${seed}: team ${t.name} has ${t.score} points but ${t.kills} kills, ${t.hearths} Hearths and ${t.bpoints} building points make ${want}`);
   }
+  ev.looks = (m._looks || 0) / m.time;
+  if (ev.looks > 20) fail(`seed ${seed}: bots looked for a route ${ev.looks.toFixed(0)} times a second (each one can cost milliseconds: a match that stutters on phones)`);
   if (m.winner === -1) fail(`seed ${seed}: the match ended with no result`);
-  return { m, ev, sig: sig.join('|'), worstTick };
+  return { m, ev, sig: sig.join('|'), worstTick, stuck };
 }
+
+if (!isMainThread) {
+  parentPort.on('message', ({ id, pt, seed }) => {
+    fails.length = 0;
+    const r = run(pt, seed);
+    parentPort.postMessage({ id, fails: fails.slice(), r: r && { time: r.m.time - r.m.cfg.match.countdown, scores: r.m.teams.map(t => t.score).sort((a, b) => b - a), ev: r.ev, worstTick: r.worstTick, stuck: r.stuck } });
+  });
+} else await main();
+
+// Every match of every set, shared out over the cores. Results come back in the order the sets are listed.
+async function playAll() {
+  const jobs = [];
+  for (const set of SETS) {
+    set.pt = { teams: set.teams || 3, teamSize: set.teamSize || 6, skill: set.skill || 'normal' }; set.results = [];
+    for (let i = 0; i < set.n; i++) jobs.push({ set, i, pt: set.pt, seed: 1000 + i * 7919 + set.pt.teams * 31 + set.pt.teamSize });
+  }
+  let next = 0;
+  await Promise.all(Array.from({ length: Math.min(jobs.length, Math.max(1, availableParallelism())) }, () => new Promise((done, bad) => {
+    const w = new Worker(new URL(import.meta.url), { argv: process.argv.slice(2) });
+    const give = () => { if (next >= jobs.length) { w.terminate(); done(); return; } const id = next++; w.postMessage({ id, pt: jobs[id].pt, seed: jobs[id].seed }); };
+    w.on('error', bad);
+    w.on('message', ({ id, fails: list, r }) => { for (const f of list) fail(f); jobs[id].set.results[jobs[id].i] = r; give(); });
+    give();
+  })));
+}
+
+async function main() {
 
 // Same seed, same buttons: the same match, every time.
 {
@@ -125,16 +159,15 @@ for (const worth of [25, 'win']) {
 if (!failures) console.log('Hearths: safe for the first 2 minutes; then putting one out scores 25 for the other team, or wins the match when set to. Forts start as 4 posts');
 
 const pct = (a, b) => (b ? Math.round((100 * a) / b) + '%' : '-');
+await playAll();
 for (const set of SETS) {
-  const pt = { teams: set.teams || 3, teamSize: set.teamSize || 6, skill: set.skill || 'normal' };
-  const all = { ev: {}, time: [], tick: 0, margin: [] };
-  for (let i = 0; i < set.n; i++) {
-    const r = run(pt, 1000 + i * 7919 + pt.teams * 31 + pt.teamSize);
+  const pt = set.pt, all = { ev: {}, time: [], tick: 0, margin: [], stuck: [] };
+  for (const r of set.results) {
     if (!r) continue;
-    all.time.push(r.m.time - r.m.cfg.match.countdown);
+    all.time.push(r.time);
     all.tick = Math.max(all.tick, r.worstTick);
-    const k = r.m.teams.map(t => t.score).sort((a, b) => b - a);
-    all.margin.push(k[0] - k[1]);
+    all.margin.push(r.scores[0] - r.scores[1]);
+    all.stuck.push(...r.stuck);
     for (const [key, v] of Object.entries(r.ev)) all.ev[key] = (all.ev[key] || 0) + v;
   }
   const E = all.ev, deaths = E.death || 0, n = set.n;
@@ -144,7 +177,12 @@ for (const set of SETS) {
   console.log(`  length: avg ${(avg / 60).toFixed(1)} min (${(sorted[0] / 60).toFixed(1)}-${(sorted[sorted.length - 1] / 60).toFixed(1)}) · winning margin avg ${(all.margin.reduce((a, b) => a + b, 0) / n).toFixed(1)} kills · slowest tick ${all.tick.toFixed(2)} ms`);
   console.log(`  kills by: ${weapons}`);
   console.log(`  per match: built ${((E.build || 0) / n).toFixed(0)} · broken ${((E.pieceBreak || 0) / n).toFixed(1)} · Hearths out ${((E.hearthDown || 0) / n).toFixed(1)} · fire thrown ${((E.throw || 0) / n).toFixed(1)} · gathers ${((E.gather || 0) / n).toFixed(0)} · buildings ${((E.build_b || 0) / n).toFixed(1)} (broken ${((E.break_b || 0) / n).toFixed(1)}) · trees felled ${((E.treeFall || 0) / n).toFixed(0)} · rocks broken ${((E.rockBreak || 0) / n).toFixed(0)} · grew back ${((E.regrow || 0) / n).toFixed(0)}`);
-  console.log(`  per match: rolls ${((E.roll || 0) / n).toFixed(0)} (dodged ${((E.dodge || 0) / n).toFixed(0)}) · out of breath ${((E.exhausted || 0) / n).toFixed(0)} · shipments ${((E.shipCall || 0) / n).toFixed(1)} (stolen ${((E.stolen || 0) / n).toFixed(1)}) · chests ${((E.chest || 0) / n).toFixed(0)} · stuck bots ${E.stuck || 0}`);
+  console.log(`  per match: rolls ${((E.roll || 0) / n).toFixed(0)} (dodged ${((E.dodge || 0) / n).toFixed(0)}) · out of breath ${((E.exhausted || 0) / n).toFixed(0)} · shipments ${((E.shipCall || 0) / n).toFixed(1)} (stolen ${((E.stolen || 0) / n).toFixed(1)}) · chests ${((E.chest || 0) / n).toFixed(0)} · route searches ${((E.looks || 0) / n).toFixed(1)} a second · stuck bots ${all.stuck.length}`);
+  for (const x of all.stuck) console.log('    stuck: ' + x);
 }
+// One bot standing about in all of these matches can be a raider waiting for its team; more is a bug.
+const stuckAll = SETS.reduce((a, s) => a + s.results.reduce((x, r) => x + (r ? r.stuck.length : 0), 0), 0);
+if (stuckAll > 2) fail(`${stuckAll} bots got stuck (listed above)`);
 console.log(failures ? `\n${failures} problem(s) found` : '\nAll checks passed');
 process.exit(failures ? 1 : 0);
+}

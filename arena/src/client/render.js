@@ -3,7 +3,8 @@
 // incoming supply crates, the building preview, and markers at the screen's edge.
 
 import { T } from '../shared/map.js';
-import { WEAPONS, RARITY, TEAMS, PIECES } from '../shared/data.js';
+import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } from '../shared/data.js';
+import { firstBlock } from '../shared/physics.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
@@ -831,6 +832,18 @@ function drawAim(ctx, m, me, info, alpha) {
   const x = lerp(me.px, me.x, alpha), y = lerp(me.py, me.y, alpha) - 6, W = WEAPONS[weaponOf(me).w];
   const bow = W.kind === 'bow', a = info.angle;
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
+  const Z = info.toss;
+  if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
+    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : me.spell, far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : SPELLS.fireball.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : SPELLS.fireball.r;
+    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
+    const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
+    ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
+    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) ctx.fillRect(Math.round(x + c * d), Math.round(y + 6 + sn * d), 2, 2);
+    const ex = x + c * end, ey = y + 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
+    for (let i = 0; i < n; i++) ctx.fillRect(Math.round(ex + Math.cos((i / n) * Math.PI * 2) * r), Math.round(ey + Math.sin((i / n) * Math.PI * 2) * r), 2, 2);
+    ctx.globalAlpha = 1;
+    return;
+  }
   const len = bow ? lerp(W.minRange, W.maxRange, draw) * 0.45 : W.reach + 6;
   ctx.fillStyle = draw >= 1 ? '#ffe28a' : '#ffffff';
   ctx.globalAlpha = info.dragging ? 0.8 : 0.3;

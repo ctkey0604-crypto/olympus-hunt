@@ -1,6 +1,6 @@
 // A dropped connection in an online match, in a real browser against the local server (npx wrangler dev): the page
-// reconnects by itself and gets its own fighter back, both when the connection closes and when it just goes silent
-// (a phone that lost its signal).
+// reconnects by itself and gets its own fighter back, both when the connection closes and when the signal goes (nothing
+// arrives, and the server never hears it close); too late, or after Leave, it's the lobby.
 //   npx wrangler dev &   then   node test/rejoin_check.mjs [http://127.0.0.1:8787]
 import { createRequire } from 'node:module';
 const { chromium } = createRequire(import.meta.url)('playwright');
@@ -22,13 +22,31 @@ else {
   const s1 = await st();
   console.log('closed, then:', JSON.stringify(s1));
   if (!s1.online || s1.state !== 'play' || s1.id !== s0.id || !s1.open) fail('after the connection closed, the page should be back in the match as the same fighter');
-  await page.evaluate(() => { window.ARENA.net.ws.onmessage = null; });   // the connection goes silent
+  // the signal goes: nothing more arrives, and the server never hears this connection close
+  await page.evaluate(() => { const ws = window.ARENA.net.ws; ws.onmessage = null; ws.close = () => {}; });
   let s2 = s1;
-  for (let i = 0; i < 12; i++) { await sleep(1000); s2 = await st(); if (s2.t > s1.t + 8) break; }
-  console.log('silent, then:', JSON.stringify(s2));
-  if (!s2.online || s2.state !== 'play' || s2.id !== s0.id || s2.t < s1.t + 4) fail('after the connection went silent, the page should reconnect and the match carry on');
+  for (let i = 0; i < 14; i++) { await sleep(1000); s2 = await st(); if (s2.t > s1.t + 8) break; }
+  const people = await page.evaluate(() => window.ARENA.m.fighters.filter(f => f.ctrl === 'human').length);
+  console.log('signal lost, then:', JSON.stringify(s2), '· seats played by people:', people);
+  if (!s2.online || s2.state !== 'play' || s2.id !== s0.id || s2.t < s1.t + 4) fail('after losing the signal, the page should be back in the match as the same fighter');
+  if (people !== 1) fail(`the old connection left an idle copy of the player (${people} seats played by people, not 1)`);
+  // back too late: the server closed the match (everyone gone 15 s). Not a frozen match: the lobby, and a line that says so
+  await page.evaluate(() => { const T = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => T(f, ms === 300 ? 17000 : ms, ...a); window.ARENA.net.ws.close(); });
+  await sleep(18500);
+  const s3 = await st(), said = await page.evaluate(() => { const e = document.getElementById('lobbyMsg'); return e.hidden ? '' : e.textContent; });
+  console.log('back too late:', JSON.stringify(s3), '·', said);
+  if (s3.state !== 'title' || s3.online) fail('coming back to a match that has closed should put you in the lobby');
+  if (!said) fail('the lobby should say what happened');
+  // leaving while it's reconnecting: you stay in the lobby
+  await page.click('#playBtn');
+  for (let i = 0; i < 30 && !(await st()).online; i++) await sleep(500);
+  await page.evaluate(() => { window.ARENA.net.ws.close(); }); await sleep(600);
+  await page.evaluate(() => document.getElementById('pMenu').click()); await sleep(5000);
+  const s4 = await st();
+  console.log('left while reconnecting:', JSON.stringify(s4));
+  if (s4.state !== 'title' || s4.online) fail('Leave match during a reconnect should stay in the lobby');
 }
 if (errs.length) fail(errs.slice(0, 3).join(' | '));
 await b.close();
-console.log(problems ? `${problems} problem(s)` : 'Reconnecting works: a closed or silent connection comes back to the same fighter');
+console.log(problems ? `${problems} problem(s)` : 'Reconnecting works: a closed or lost connection comes back to the same fighter; too late or after Leave, the lobby');
 process.exit(problems ? 1 : 0);
