@@ -9,7 +9,8 @@ import { guideOn, resetGuide } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
-import { setMuted, isMuted, setMusic, isMusicOn, volume, setVolume } from './audio.js';
+import { setMuted, isMuted, volume, setVolume } from './audio.js';
+import { setMusic, isMusicOn } from './music.js';
 import { chatMode, setChatMode } from './chatbox.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
 

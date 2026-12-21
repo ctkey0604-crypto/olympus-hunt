@@ -1,0 +1,162 @@
+// PARTICLES: small moving bits, drawn as pixels. Each kind moves and looks its own way:
+//   chip    a sliver of wood or stone: tumbles, bounces, comes to rest
+//   spark   a bright streak, gone in a blink
+//   ember   floats up off a fire, swaying, and cools from yellow to red
+//   smoke   a soft puff that swells and drifts off on the wind
+//   dust    a low puff, kicked up from the ground
+//   leaf    flutters down, side to side
+//   mote    a glowing speck in a team's colour, rising
+//   star    the flash where a blow lands
+//   (none)  a plain bit that flies and falls
+// How many there may be depends on the device, and on how smoothly the game is running (setBudget).
+
+import { T } from '../shared/map.js';
+import { PIECES, TEAMS } from '../shared/data.js';
+import { sizeOf } from '../shared/build.js';
+
+export const B = { max: 600, k: 1 };                            // the most at once, and how many of the ones asked for are made
+// slow: a phone; fps: what it's managing. Fewer when it struggles, more again when it doesn't.
+export function setBudget(slow, fps) {
+  const top = slow ? 0.65 : 1, want = fps && fps < 38 ? 0.2 : fps && fps < 54 ? 0.4 : top;
+  B.k += (Math.min(top, want) - B.k) * 0.3; B.max = Math.round((slow ? 300 : 600) * Math.max(0.4, B.k / top));
+}
+const R = Math.random, any = a => a[(R() * a.length) | 0];
+const room = (P, n) => { const w = n * B.k, c = Math.floor(w) + (R() < w % 1 ? 1 : 0); return Math.max(0, Math.min(c, B.max - P.length)); };
+export const WOOD = ['#8a5a34', '#c09a63', '#6b4528', '#d8b98a'];
+export const STONE = ['#a39d91', '#77716a', '#cfc9bc'];
+export const EARTH = ['#c8b48a', '#a8946a', '#b8a47c'];
+export const LEAF = ['#5a8634', '#6d9a3e', '#35521f', '#8a9a3c'];
+export const FIRE = ['#fff0b0', '#ffd463', '#ff9a3c', '#ff7a2b'];
+export const SMOKE = ['#d3cbbd', '#b4aca0', '#958d83'];
+
+// Plain bits thrown out all round.
+export function burst(P, x, y, n, cols, speed = 60, z = 6, size = 1) {
+  for (let i = room(P, n); i > 0; i--) {
+    const a = R() * Math.PI * 2, s = speed * (0.3 + R() * 0.7);
+    P.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 30 + R() * 60, g: 220, life: 0.35 + R() * 0.35, max: 0.7, col: any(cols), s: size + (R() < 0.3 ? 1 : 0) });
+  }
+}
+// Chips, thrown towards dir (wide: how far to each side; 7 = all round).
+export function chips(P, x, y, z, n, cols, dir = 0, wide = 7, speed = 70) {
+  for (let i = room(P, n); i > 0; i--) {
+    const a = dir + (R() - 0.5) * wide, s = speed * (0.35 + R() * 0.8), l = 0.5 + R() * 0.5;
+    P.push({ k: 'chip', x, y, z: z + R() * 4, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 25 + R() * 65, g: 260, life: l, max: l, col: any(cols), s: R() < 0.5 ? 4 : 3, r: R() * 4, w: 8 + R() * 14 });
+  }
+}
+export function sparks(P, x, y, z, n, dir = 0, wide = 7, speed = 130, cols = FIRE) {
+  for (let i = room(P, n); i > 0; i--) { const a = dir + (R() - 0.5) * wide, s = speed * (0.4 + R() * 0.8), l = 0.12 + R() * 0.16; P.push({ k: 'spark', x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 10 + R() * 50, g: 160, life: l, max: l, col: any(cols), s: 1 }); }
+}
+export function dust(P, x, y, n, speed = 26, cols = EARTH, size = 3) {
+  for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, s = speed * (0.4 + R() * 0.7), l = 0.4 + R() * 0.35; P.push({ k: 'dust', x: x + Math.cos(a) * 2, y: y + Math.sin(a), z: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.55, vz: 3 + R() * 5, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6) }); }
+}
+export function smoke(P, x, y, z, n, size = 4, cols = SMOKE, spread = 3) {
+  for (let i = room(P, n); i > 0; i--) { const l = 0.9 + R() * 1; P.push({ k: 'smoke', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: 4 + R() * 6, vy: 0, vz: 13 + R() * 11, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6), r: R() * 9 }); }
+}
+export function embers(P, x, y, z, n, cols = FIRE, spread = 8, up = 24) {
+  for (let i = room(P, n); i > 0; i--) { const l = 0.7 + R() * 1.1; P.push({ k: 'ember', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: (R() - 0.5) * 8, vy: 0, vz: up * (0.6 + R() * 0.7), g: 0, life: l, max: l, col: any(cols), s: R() < 0.45 ? 2 : 1, r: R() * 9 }); }
+}
+export function leaves(P, x, y, z, n, spread = 14, cols = LEAF) {
+  for (let i = room(P, n); i > 0; i--) { const l = 1.6 + R() * 1.4; P.push({ k: 'leaf', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 3, z: z * (0.7 + R() * 0.5), vx: 3 + R() * 5, vy: 0, vz: 4, g: 40, life: l, max: l, col: any(cols), s: 2, r: R() * 9 }); }
+}
+export function motes(P, x, y, n, cols, r = 6, up = 34) {
+  for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, l = 0.6 + R() * 0.7; P.push({ k: 'mote', x: x + Math.cos(a) * r * R(), y: y + Math.sin(a) * r * 0.5 * R(), z: R() * 10, vx: Math.cos(a) * 5, vy: 0, vz: up * (0.6 + R() * 0.8), g: 0, life: l, max: l, col: any(cols), s: R() < 0.3 ? 2 : 1, r: R() * 9 }); }
+}
+export function star(P, x, y, z, col = '#ffffff', s = 4) { if (P.length < B.max) P.push({ k: 'star', x, y, z, vx: 0, vy: 0, vz: 0, g: 0, life: 0.1, max: 0.1, col, s }); }
+
+// One frame of moving.
+export function stepParts(P, dt) {
+  let j = 0;
+  for (let i = 0; i < P.length; i++) {
+    const p = P[i]; p.life -= dt; if (p.life <= 0) continue;
+    P[j++] = p;
+    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
+    if (p.k === 'smoke' || p.k === 'dust') { const d = Math.exp(-dt * (p.k === 'dust' ? 5 : 0.8)); p.vx = p.k === 'smoke' ? p.vx * d + 7 * (1 - d) : p.vx * d; p.vy *= d; }
+    else if (p.k === 'ember' || p.k === 'mote') { p.r += dt; p.x += Math.sin(p.r * 5) * 7 * dt; }
+    else if (p.k === 'leaf') { p.r += dt; if (p.z > 0) { p.x += Math.sin(p.r * 4.4) * 16 * dt; p.vz = Math.max(p.vz, -13); } }
+    if (p.z < 0) { p.z = 0; if (p.k === 'leaf') p.vx = p.vz = p.g = 0; else { p.vz *= -0.35; p.vx *= 0.6; p.vy *= 0.6; if (p.w) p.w *= 0.4; } }
+  }
+  P.length = j;
+}
+
+// A round-ish puff, s pixels across, each size and colour drawn once.
+const puffArt = new Map();
+function puff(s, col) {
+  const key = s + col; let c = puffArt.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d'), q = Math.max(1, Math.round(s * 0.3));
+  g.fillStyle = col; g.fillRect(0, q, s, s - q * 2); g.fillRect(q, 0, s - q * 2, s);
+  puffArt.set(key, c); return c;
+}
+
+// Drawing. (smoke and dust are soft: a cross of three boxes reads as round at this size)
+export function drawParts(ctx, P, seen) {
+  for (const p of P) {
+    const x = Math.round(p.x), y = Math.round(p.y - p.z);
+    if (!seen(p.x, p.y, 24)) continue;
+    const a = p.life / p.max; ctx.fillStyle = p.col;
+    if (p.k === 'smoke' || p.k === 'dust') {
+      const s = Math.max(1, Math.round(p.k === 'smoke' ? p.s * (0.7 + (1 - a) * 1.4) : p.s * (0.5 + (1 - a))));
+      ctx.globalAlpha = (p.k === 'smoke' ? 0.5 : 0.6) * Math.min(1, a * 1.5);
+      if (s < 3) ctx.fillRect(x, y, s, s); else { const c = puff(s, p.col); ctx.drawImage(c, x - (s >> 1), y - (s >> 1)); }
+    } else if (p.k === 'chip') {
+      p.r += p.w * 0.016; const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
+      const bit = d => { if (f === 0) ctx.fillRect(x - 1, y + d, p.s, d ? 1 : 2); else if (f === 2) ctx.fillRect(x + d, y - 1, d ? 1 : 2, p.s); else { ctx.fillRect(x, y + d, 2, 2); ctx.fillRect(x + (f === 1 ? 1 : -1), y - 1 + d, 2, 2); } };
+      if (B.k > 0.5) { const al = ctx.globalAlpha; ctx.fillStyle = '#1c1512'; ctx.globalAlpha = al * 0.55; bit(2); ctx.globalAlpha = al; ctx.fillStyle = p.col; } bit(0);   // (a dark edge under it, so it shows on grass)
+    } else if (p.k === 'spark') {
+      ctx.globalAlpha = Math.min(1, a * 2);
+      for (let i = 0; i < 4; i++) ctx.fillRect(Math.round(p.x - p.vx * 0.011 * i), Math.round(p.y - p.z - (p.vy - p.vz) * 0.011 * i), i < 2 ? 2 : 1, 1);
+    } else if (p.k === 'ember') {
+      ctx.globalAlpha = Math.min(1, a * 2) * (Math.sin(p.r * 23) > -0.6 ? 1 : 0.35);
+      if (a < 0.35 && p.col[1] === 'f') ctx.fillStyle = '#d9493b';
+      ctx.fillRect(x, y, p.s, p.s);
+    } else if (p.k === 'leaf') {
+      ctx.globalAlpha = Math.min(1, a * 4); if (Math.sin(p.r * 4.4) > 0) ctx.fillRect(x - 1, y, 3, 2); else { ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + 1, y - 1, 2, 1); }
+    } else if (p.k === 'mote') {
+      ctx.globalAlpha = Math.min(1, a * 1.8); ctx.fillRect(x, y, p.s, p.s); ctx.globalAlpha *= 0.25; ctx.fillRect(x - 1, y - 1, p.s + 2, p.s + 2);
+    } else if (p.k === 'star') {
+      const s = Math.round(p.s * (0.5 + a * 0.5)); ctx.globalAlpha = Math.min(1, a * 2);
+      ctx.fillRect(x - s, y, s * 2 + 1, 1); ctx.fillRect(x, y - s, 1, s * 2 + 1); ctx.fillRect(x - 1, y - 1, 3, 3);
+    } else { ctx.globalAlpha = Math.min(1, Math.max(0, a * 1.5)); ctx.fillRect(Math.round(p.x - p.s / 2), Math.round(p.y - p.z - p.s / 2), p.s, p.s); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Lapping flames, w pixels wide and up to h tall, standing at (cx, y): dark edge, then deep, bright and pale.
+// Each size and colour is drawn once, as a loop of 14 pictures; after that a flame costs one drawImage.
+const LOOP = 14, flameArt = new Map();
+function flamePics(w, h, cols) {
+  const key = w + '|' + h + '|' + cols[0]; let F = flameArt.get(key); if (F) return F;
+  F = []; const half = (w - 1) / 2, top = Math.ceil(h * 1.2) + 1, turn = Math.PI * 2 / LOOP;
+  for (let f = 0; f < LOOP; f++) {
+    const c = document.createElement('canvas'); c.width = w + 2; c.height = top; const g = c.getContext('2d'), H = [];
+    for (let i = 0; i < w; i++) {
+      const u = (i - half) / (half + 0.6), lick = 0.62 + 0.23 * Math.sin(f * turn * 2 + i * 1.15) + 0.2 * Math.sin(f * turn * 3 - i * 1.9) + 0.1 * Math.sin(f * turn * 5 + i * 3.1);
+      H.push(Math.max(1, Math.round(h * Math.max(0.1, 1 - u * u) * lick)));
+    }
+    g.fillStyle = '#1c1512'; for (let i = 0; i < w; i++) g.fillRect(i, top - H[i] - 1, 3, H[i] + 1);
+    [[1, 0], [0.68, 1], [0.36, 2]].forEach(([k, q]) => { g.fillStyle = cols[q]; for (let i = q; i < w - q; i++) { const n = Math.round(H[i] * k); if (n > 0) g.fillRect(i + 1, top - n, 1, n); } });
+    F.push(c);
+  }
+  flameArt.set(key, F); return F;
+}
+export function flames(ctx, cx, y, w, h, t, cols, seed = 0) {
+  const F = flamePics(w, Math.max(2, Math.round(h)), cols), c = F[Math.floor(t * 18 + seed * 5) % LOOP];
+  ctx.drawImage(c, Math.round(cx - w / 2) - 1, Math.round(y) - c.height);
+}
+
+// What the world gives off by itself, where you can see it: Hearths, firebombs, badly damaged pieces, leaves in the wind.
+export function worldParts(P, m, view, dt) {
+  const seen = (x, y, pad = 20) => x > view.x - pad && x < view.x + view.w + pad && y > view.y - pad && y < view.y + view.h + pad;
+  const often = rate => R() < rate * dt, TS = m.map.tile;
+  for (const b of Object.values(m.builds)) {
+    const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h * 2;
+    if (!seen(x, y)) continue;
+    if (b.kind === 'hearth') { const fl = TEAMS[b.team].flame; if (often(6)) embers(P, x, y, 14, 1, [fl[1], fl[2], fl[2]], 9, 30); if (often(2.6)) smoke(P, x, y, 24, 1, 5); }
+    else if (b.hp < b.maxHp * 0.4 && often(sizeOf(b.kind) > 1 ? 3 : 0.7)) smoke(P, x, y - 2, h + 2, 1, sizeOf(b.kind) > 1 ? 5 : 3, SMOKE, h);
+  }
+  for (const f of m.fires) if (seen(f.x, f.y)) { if (often(14)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  if (often(1.6)) {                                       // a leaf comes loose somewhere in view
+    const tx = Math.floor((view.x + R() * view.w) / TS), ty = Math.floor((view.y + R() * view.h * 1.1) / TS);
+    if (tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && m.map.tiles[ty * m.map.n + tx] === T.TREE) leaves(P, (tx + 0.5) * TS, (ty + 1) * TS, 26, 1);
+  }
+}
+export const isWood = kind => { const p = PIECES[kind]; return !!p && p.mat === 'wood'; };

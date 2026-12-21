@@ -66,10 +66,13 @@ arena/
       bots.js          bot brains: builders, guards, fighters, raids, rolls
       physics.js       moving and bumping, line of sight, doors only your team walks through
       path.js          route-finding for bots
-      loot.js · rng.js · util.js · events.js
+      net.js           what goes over the wire: only what changed, and each player's line of buttons
+      loot.js · rng.js · util.js · events.js · chat.js · progress.js · nature.js · follow.js · autobuild.js
     client/          THE SCREEN. What one person sees, hears and touches.
       main.js · input.js · render.js · body.js (the fighters' frames) · art.js · terrain.js · hud.js
-      menus.js · audio.js · font.js · sheet.js (a picture of every frame, for checking art)
+      menus.js · lobby.js · font.js · sheet.js (a picture of every frame, for checking art)
+      audio.js (every sound, made in code) · music.js · parts.js (particles, flames)
+      online.js (rooms, friends, invites) · netplay.js (hides lag in an online match) · start.js · guide.js · chatbox.js
     page/            the HTML, the CSS and the two pixel fonts
   test/              sim_check.mjs (rules, balance), play_check.mjs (the real page on a laptop and a phone)
   tools/             sprite_sheet.mjs (draws every fighter frame big)

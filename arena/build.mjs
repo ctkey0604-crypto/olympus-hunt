@@ -46,10 +46,13 @@ function load(path, stack = []) {
   stack = [...stack, path];
   const head = imports.map(im => {
     const dep = load(im.from, stack);
-    const names = im.names.split(',').map(s => s.trim()).filter(Boolean).map(s => s.replace(/\s+as\s+/, ': '));
+    const list = im.names.split(',').map(s => s.trim()).filter(Boolean), lost = list.map(s => s.split(/\s+as\s+/)[0]).filter(n => !dep.exported.includes(n));
+    if (lost.length) throw new Error(`${relative(SRC, path)} imports ${lost.join(', ')} from ${relative(SRC, im.from)}, which doesn't export that (only the first name of "export const a = 1, b = 2" counts: one name per line)`);
+    const names = list.map(s => s.replace(/\s+as\s+/, ': '));
     return `const { ${names.join(', ')} } = ${dep.id};`;
   }).join('\n');
   mod.code = `const ${id} = (() => {\n${head}\n${body}\nreturn { ${exported.join(', ')} };\n})();\n`;
+  mod.exported = exported;
   mods.set(path, mod); order.push(mod);
   return mod;
 }

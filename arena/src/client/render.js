@@ -10,6 +10,7 @@ import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/buil
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
 import { bodyFrames, place } from './body.js';
+import { drawParts, motes, dust, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
 
 const h2 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return (h ^ (h >>> 15)) >>> 0; };
@@ -465,22 +466,14 @@ export function drawWorld(V, m, cam, fx, o) {
   // ---- firebombs burning ----
   for (const fi of m.fires) {
     if (!inView(fi.x, fi.y)) continue;
-    const k = clamp(fi.t / 0.8, 0, 1), n = Math.round(fi.r * 1.6);
-    for (let i = 0; i < n; i++) {
-      const h = h2(fi.id * 31 + i, Math.floor(t * 12 + i)), a = (h % 628) / 100, d = ((h >> 10) % 100) / 100 * fi.r;
-      const fx2 = fi.x + Math.cos(a) * d, fy2 = fi.y + Math.sin(a) * d * 0.55, ht = (3 + ((h >> 4) % 8)) * k;
-      ctx.fillStyle = INK; ctx.fillRect(Math.round(fx2) - 1, Math.round(fy2 - ht) - 1, 3, Math.round(ht) + 2);
-      ctx.fillStyle = '#d9493b'; ctx.fillRect(Math.round(fx2), Math.round(fy2 - ht), 1, Math.round(ht));
-      ctx.fillStyle = h & 1 ? '#ffd463' : '#ff7a2b'; ctx.fillRect(Math.round(fx2), Math.round(fy2 - ht), 1, Math.max(1, Math.round(ht / 2)));
-    }
+    const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
+    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
+    const at = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + fi.id, d = fi.r * 0.85 * Math.sqrt((i + 0.4) / n); at.push([fi.x + Math.cos(a) * d, fi.y + Math.sin(a) * d * 0.55, i]); }
+    for (const [x, y, i] of at.sort((p, q) => p[1] - q[1])) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, ['#d9493b', '#ff8a2b', '#ffe07a'], i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) drawSlash(ctx, s);
-  for (const p of fx.parts) {
-    ctx.globalAlpha = clamp((p.life / p.max) * 1.5, 0, 1);
-    ctx.fillStyle = p.col; ctx.fillRect(Math.round(p.x - p.s / 2), Math.round(p.y - p.z - p.s / 2), p.s, p.s);
-  }
-  ctx.globalAlpha = 1;
+  drawParts(ctx, fx.parts, inView);
   for (const r of fx.rings) {
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
     ctx.globalAlpha = 1 - k; ctx.fillStyle = r.col;
@@ -600,11 +593,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
     ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); ellipse(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
-    for (let i = 0; i < 10; i++) {                         // the fire, in the team's colour: flickering columns of flame
-      const h = h2(i, Math.floor(t * 10) + b.id), fx2 = cx - 5 + (i % 5) * 2 + (h & 1), ht = Math.round((3 + (h % 7)) * k);
-      ctx.fillStyle = fl[0]; ctx.fillRect(fx2, fy - ht, 2, ht);
-      ctx.fillStyle = h & 2 ? fl[2] : fl[1]; ctx.fillRect(fx2, fy - ht, 1, Math.max(1, Math.round(ht * 0.6)));
-    }
+    flames(ctx, cx, fy, 11, 5 + 9 * k, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
     if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
       const n = 22, r = 15;
       for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 1.5; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + i); ctx.fillStyle = i % 2 ? '#ffffff' : tm.light; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(by - 7 + Math.sin(a) * r * 0.55), 1, 1); }
@@ -679,8 +668,8 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
-  if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) fx.parts.push({ x: x - 5 + Math.random() * 10, y, z: 6 + Math.random() * 8, vx: 0, vy: 0, vz: 18, g: 0, life: 0.5, max: 0.5, col: '#9bbb55', s: 1 });
-  if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) fx.parts.push({ x: x - Math.cos(f.aim) * 4, y: y, z: 1, vx: -f.mx * 10, vy: -f.my * 6, vz: 10, g: 60, life: 0.35, max: 0.35, col: '#c8b48a', s: 1 });
+  if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) motes(fx.parts, x, y, 1, ['#9bbb55', '#cfe08a'], 7, 22);
+  if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) dust(fx.parts, x - f.mx * 4, y, 1, 10, EARTH, 2);
 
   tags.push(() => {
     const top = Math.round(topY - 3);

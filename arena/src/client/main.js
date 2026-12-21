@@ -5,7 +5,7 @@
 import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
-import { hurt } from '../shared/combat.js';
+import { hurt, hiddenFrom } from '../shared/combat.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom } from '../shared/data.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
@@ -17,7 +17,9 @@ import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, fee
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
-import { play, unlockAudio, setMuted, isMuted, setSong, setMusic, isMusicOn } from './audio.js';
+import { play, unlockAudio, setMuted, isMuted, ambience } from './audio.js';
+import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
+import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL } from './art.js';
 import { bodyFrames } from './body.js';
 import { showStart } from './start.js';
@@ -220,7 +222,7 @@ function frameBody(ts) {
       // frames a second (counted over half a second) and, online, the ping
       G.fpsN = (G.fpsN || 0) + 1;
       if (G.time - (G.fpsT || 0) >= 0.5) {
-        const fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time;
+        const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
         $('perf').innerHTML = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
       }
@@ -338,22 +340,13 @@ function moveCam(dt) {
 function toWorld(cx, cy) { return { x: G.cam.x + (cx * V.dpr) / V.scale, y: G.cam.y + (cy * V.dpr) / V.scale }; }
 
 // ---------------- effects ----------------
-function burst(x, y, n, cols, speed = 60, z = 6, size = 1) {
-  const P = G.fx.parts;
-  for (let i = 0; i < n && P.length < 700; i++) {
-    const a = Math.random() * Math.PI * 2, s = speed * (0.3 + Math.random() * 0.7);
-    P.push({ x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.6, vz: 30 + Math.random() * 60, g: 220, life: 0.35 + Math.random() * 0.35, max: 0.7, col: cols[(Math.random() * cols.length) | 0], s: size + (Math.random() < 0.3 ? 1 : 0) });
-  }
-}
+const burst = (x, y, n, cols, speed, z, size) => burstIn(G.fx.parts, x, y, n, cols, speed, z, size);   // (every other kind: parts.js)
 function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
-  for (const p of fx.parts) {
-    p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt; p.life -= dt;
-    if (p.z < 0) { p.z = 0; p.vz *= -0.3; p.vx *= 0.6; p.vy *= 0.6; }
-  }
-  fx.parts = fx.parts.filter(p => p.life > 0);
+  stepParts(fx.parts, dt);
+  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
@@ -374,7 +367,7 @@ function updateFx(dt) {
     if (!fl.landed && fl.a >= FALL) {                   // it hits the ground: leaves and dust all along where it lands
       fl.landed = true;
       const TS = G.m ? G.m.map.tile : 16, x0 = (fl.tx + 0.5) * TS, y0 = (fl.ty + 1) * TS - 2;
-      for (let d = 8; d <= 40; d += 8) burst(x0 + fl.dir * d, y0, d > 20 ? 5 : 2, d > 20 ? ['#35521f', '#5a8634', '#6d9a3e', '#8a5a34'] : ['#8a5a34', '#c8b48a'], 45, 3);
+      for (let d = 8; d <= 40; d += 8) { if (d > 20) leaves(fx.parts, x0 + fl.dir * d, y0, 9, 4, 12); dust(fx.parts, x0 + fl.dir * d, y0, 2); chips(fx.parts, x0 + fl.dir * d, y0, 3, d > 20 ? 1 : 2, WOOD); }
       sfx('timber', x0, y0);
       const [v] = where(x0, y0); G.shake = Math.max(G.shake, v * 2.5);
     }
@@ -382,7 +375,54 @@ function updateFx(dt) {
   });
 }
 
+// Feet: a step every so often, on whatever they're walking on. Others' too, quieter, unless they're hidden from you.
+const STEP = { [T.DIRT]: 'stepDirt', [T.SAND]: 'stepDirt', [T.RUBBLE]: 'stepStone', [T.PEBBLES]: 'stepStone', [T.MARBLE]: 'stepStone', [T.FLOOR]: 'stepStone' };
+function footsteps() {
+  if (quiet() || G.paused) return;
+  const m = G.m, feet = G.feet || (G.feet = new Map()), gap = Budget.k < 0.6 ? Infinity : 0.09;   // (others' steps: about 11 a second between them; none on a struggling device)
+  for (const f of m.fighters) {
+    const mine = f === G.me, x = G.online ? f.px : f.x, y = G.online ? f.py : f.y;
+    let s = feet.get(f.id); if (!s) feet.set(f.id, s = { x, y, d: 0 });
+    const d = Math.hypot(x - s.x, y - s.y); s.x = x; s.y = y;
+    if (!f.alive || f.rollT > 0 || d > 12) { s.d = 0; continue; }
+    s.d += d;
+    if (s.d < (f.sprinting ? 19 : 15)) continue;
+    s.d = 0;
+    if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
+    const t = m.map.tiles[Math.floor(y / m.map.tile) * m.map.n + Math.floor(x / m.map.tile)];
+    sfx(STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
+  }
+}
+// Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
+// dangerous it is for the music (only from what you can see: it never gives away someone hiding).
+function around() {
+  const m = G.m, map = m.map, TS = map.tile;
+  if (G.state !== 'play') { ambience({ fire: 0.5, wind: 0.5, birds: false }); setDanger(0); return; }
+  const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
+  let fire = 0, firePan = 0, water = 0, waterPan = 0;
+  const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
+  for (const b of Object.values(m.builds)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
+  for (const f of m.fires) { const v = Math.min(1, near(f.x, f.y, 240) * 1.3); if (v > fire) { fire = v; firePan = side(f.x); } }
+  const tx = Math.floor(cx / TS), ty = Math.floor(cy / TS);
+  for (let y = ty - 8; y <= ty + 8; y += 2) for (let x = tx - 8; x <= tx + 8; x += 2) if (x >= 0 && y >= 0 && x < map.n && y < map.n && map.tiles[y * map.n + x] === T.WATER) { const v = near((x + 0.5) * TS, (y + 0.5) * TS, 130); if (v > water) { water = v; waterPan = side((x + 0.5) * TS); } }
+  const me = G.me; let d = 0;
+  if (me && me.alive && m.phase === 'live') {
+    let close = 0, n = 0;
+    for (const g of m.fighters) {
+      if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
+      if (Math.abs(g.x - cx) > V.w / 2 || Math.abs(g.y - cy) > V.h / 2) continue;
+      close = Math.max(close, 1 - Math.hypot(g.x - me.x, g.y - me.y) / 260); n++;
+    }
+    d = close * 0.55 + Math.min(4, n) * 0.07 + (m.time - (me.hurtT ?? -9) < 5 ? 0.3 : 0) + (m.time < (G.hitAt || 0) + 5 ? 0.15 : 0);
+    const top = Math.max(...m.teams.map(t => t.score)), left = m.cfg.match.timeLimit - (m.time - m.liveT);
+    if (top > m.cfg.match.killsToWin * 0.85 || left < 60) d = Math.max(d, 0.35) + 0.1;            // the last stretch
+  }
+  setDanger(m.phase === 'over' ? 0 : d);
+  ambience({ fire, firePan, water, waterPan, wind: 1, birds: d < 0.3 && m.phase !== 'over' });
+}
+
 // ---------------- what happened → what you see and hear ----------------
+const awayFrom = (src, x, y) => (src ? Math.atan2(y - src.y, x - src.x) : Math.random() * 7);
 const quiet = () => G.state !== 'play';
 function where(x, y) {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2, d = Math.hypot(x - cx, y - cy);
@@ -413,7 +453,17 @@ function onEvent(e) {
       const g = F(e.id), src = e.by ? F(e.by) : null;
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0;
-      burst(g.x, g.y, Math.min(12, 3 + e.amount / 4), e.cause === 'fire' ? ['#ff7a2b', '#ffd463'] : armorHit ? ['#c9d6e3', '#ffffff', '#a7c4d8'] : ['#d9493b', '#ff7a5c', '#7f2618'], 70, 8);
+      if (where(g.x, g.y)[0] > 0.05) {                     // thrown the way the blow went; steel sparks
+        const dir = awayFrom(src, g.x, g.y), n = Math.min(12, 3 + e.amount / 4);
+        if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 3, FIRE, 8, 40);
+        else {
+          star(fx.parts, g.x, g.y, 9, armorHit ? '#ffffff' : '#ffe9c9', 3 + Math.min(4, e.amount / 9));
+          if (armorHit) sparks(fx.parts, g.x, g.y, 9, n, dir, 2.2, 150, ['#ffffff', '#c9d6e3', '#ffe28a']);
+          else chips(fx.parts, g.x, g.y, 8, n, ['#d9493b', '#ff7a5c', '#7f2618'], dir, 1.9, 85);
+          if (e.broke) chips(fx.parts, g.x, g.y, 9, 12, ['#c9d6e3', '#8fa3b8', '#ffffff'], dir, 7, 100);
+        }
+      }
+      if (src && isMe(src.id)) G.hitAt = G.m.time;
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id) && e.cause !== 'fire') buzz(25);
@@ -424,7 +474,7 @@ function onEvent(e) {
     case 'death': {
       const g = F(e.id), k = e.by ? F(e.by) : null;
       fx.corpses.push({ x: g.x, y: g.y, spr: bodyFrames(g.look).dead, t: G.time });
-      burst(g.x, g.y, 18, [g.look.tunic[0], '#d9493b', '#f0e4cc'], 90, 8);
+      chips(fx.parts, g.x, g.y, 8, 14, [g.look.tunic[0], '#d9493b', '#f0e4cc'], awayFrom(k, g.x, g.y), 3, 95); motes(fx.parts, g.x, g.y, 14, TEAMS[g.team].flame, 7, 30); dust(fx.parts, g.x, g.y, 5);
       fx.rings.push({ x: g.x, y: g.y - 4, r0: 3, r1: 20, life: 0.35, max: 0.35, col: '#ffffff' });
       if (quiet()) break;
       sfx('cannon', g.x, g.y, 0.6, 0.12);
@@ -443,7 +493,7 @@ function onEvent(e) {
     case 'respawn': {
       const f = F(e.id), tm = TEAMS[f.team];
       if (where(e.x, e.y)[0] > 0.05) {                     // back out of the flames, in the team's colour
-        burst(e.x, e.y - 4, 16, tm.flame, 70, 6); fx.rings.push({ x: e.x, y: e.y, r0: 2, r1: 18, life: 0.4, max: 0.4, col: tm.flame[2] });
+        motes(fx.parts, e.x, e.y, 18, tm.flame, 9, 44); embers(fx.parts, e.x, e.y, 4, 8, tm.flame, 14, 40); fx.rings.push({ x: e.x, y: e.y, r0: 2, r1: 18, life: 0.4, max: 0.4, col: tm.flame[2] });
       }
       if (isMe(e.id)) { play('respawn'); G.viewer = me; G.death = null; if (e.camp) toast('Your Hearth is out: back at the camp', 'bad'); }
       break;
@@ -460,7 +510,7 @@ function onEvent(e) {
     }
     case 'roll': {
       const f = F(e.id); sfx('roll', f.x, f.y, 0.6);
-      for (let i = 0; i < 6; i++) G.fx.parts.push({ x: f.x + (Math.random() - 0.5) * 6, y: f.y, z: 1, vx: -(f.rdx || 0) * 22 + (Math.random() - 0.5) * 18, vy: -(f.rdy || 0) * 12 + (Math.random() - 0.5) * 8, vz: 8 + Math.random() * 10, g: 60, life: 0.35, max: 0.35, col: i % 2 ? '#c8b48a' : '#a8946a', s: 1 });   // a puff of dust as you push off
+      dust(fx.parts, f.x - (f.rdx || 0) * 3, f.y, 5, 22, EARTH, 3);        // a puff of dust as you push off
       break;
     }
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
@@ -471,21 +521,25 @@ function onEvent(e) {
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
       const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
-      burst(e.tx, e.ty - 6, 12, [col, '#ffffff'], 60, 8);
+      motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' ? 'swing' : 'heal', f.x, f.y, 0.8);
+      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
       if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
-    case 'fireball': { burst(e.x, e.y - 4, 26, ['#ff7a2b', '#ffd463', '#d9493b', '#4a3a30'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('cannon', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
-    case 'fire': burst(e.x, e.y, 14, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
+    case 'fireball': { sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
+    case 'fire': sparks(fx.parts, e.x, e.y, 3, 10, 0, 7, 110); embers(fx.parts, e.x, e.y, 3, 8, FIRE, 20, 40); burst(e.x, e.y, 8, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
-    case 'thunk': burst(e.x, e.y, 4, ['#8a6b42', '#c09a63'], 30, 2); sfx('thunk', e.x, e.y, 0.6); break;
-    case 'arrowDrop': burst(e.x, e.y, 2, ['#8a6b42'], 15, 1); break;
+    case 'thunk': chips(fx.parts, e.x, e.y, 5, 4, WOOD, 0, 7, 35); sfx('thunk', e.x, e.y, 0.6); break;
+    case 'arrowDrop': dust(fx.parts, e.x, e.y, 1, 8, EARTH, 2); break;
     case 'gather': {
-      burst(e.x, e.y, 5, e.res === 'wood' ? ['#8a5a34', '#c09a63', '#5a8634'] : ['#a39d91', '#77716a', '#cfc9bc'], 50, 4);
+      if (where(e.x, e.y)[0] > 0.05) {                     // chips fly back at whoever's cutting; stone sparks and dusts
+        const dir = Math.PI + awayFrom(F(e.id), e.x, e.y);
+        chips(fx.parts, e.x, e.y, 7, 5, e.res === 'wood' ? WOOD : STONE, dir, 2.2, 60);
+        if (e.res !== 'wood') { sparks(fx.parts, e.x, e.y, 7, 3, dir, 2.6, 110); dust(fx.parts, e.x, e.y, 1, 10, STONE, 2); }
+      }
       if (e.tx !== undefined) { const g = F(e.id); fx.wobble.set(e.ty * G.m.map.n + e.tx, { a: 0, dir: g && g.x > (e.tx + 0.5) * G.m.map.tile ? -1 : 1 }); }
-      if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) burst(e.x, e.y - 18, 3, ['#5a8634', '#6d9a3e', '#35521f'], 20, 10);   // a few leaves shaken loose
+      if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) leaves(fx.parts, e.x, e.y + 3, 28, 2);   // a few leaves shaken loose
       sfx(e.res === 'wood' ? 'chop' : 'pick', e.x, e.y, 0.8);
       if (isMe(e.id)) { if (e.amount) num(me.x, me.y - 6, `+${e.amount} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); else if (e.full) toast(`You can't carry more ${e.res}`); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
@@ -499,8 +553,8 @@ function onEvent(e) {
     }
     case 'rockBreak': {
       fx.crumbles.push(crumbleFx(G.m.map, e.tx, e.ty));
-      burst(e.x, e.y - 6, 8, ['#a39d91', '#cfc9bc'], 60, 8);
-      burst(e.x, e.y - 2, 8, ['#c8bfae', '#d8d0c0'], 30, 2);
+      chips(fx.parts, e.x, e.y, 9, 12, STONE, 0, 7, 75);
+      dust(fx.parts, e.x, e.y, 7, 30, ['#c8bfae', '#d8d0c0', '#a39d91'], 5);
       sfx('crumble', e.x, e.y, 1.1);
       const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
@@ -516,7 +570,7 @@ function onEvent(e) {
     case 'build': {
       const big = !!(PIECES[e.kind] && PIECES[e.kind].size);
       if (e.pid) fx.born.set(e.pid, G.time);             // it rises out of the ground (render.js)
-      burst(e.x, e.y + (big ? 10 : 4), big ? 20 : 8, ['#c8b48a', '#8a6b42'], big ? 70 : 40, 2); sfx('place', e.x, e.y, big ? 1 : 0.8);
+      dust(fx.parts, e.x, e.y + (big ? 14 : 7), big ? 14 : 5, big ? 48 : 26, EARTH, big ? 5 : 3); chips(fx.parts, e.x, e.y + (big ? 10 : 4), 4, big ? 8 : 3, isWood(e.kind) ? WOOD : STONE, 0, 7, 45); sfx(e.kind === 'stone' || e.kind === 'quarry' || e.kind === 'armory' ? 'placeStone' : 'place', e.x, e.y, big ? 1 : 0.8);
       if (big && !quiet() && me && e.team === me.team) { if (isMe(e.id)) toast(`${PIECES[e.kind].name} built. ${PIECES[e.kind].blurb}`, 'gold'); else feed(`${dot(e.team)}${esc(F(e.id).name)} built ${PIECES[e.kind].name === 'Armory' ? 'an' : 'a'} ${PIECES[e.kind].name.toLowerCase()}`); }
       break;
     }
@@ -525,7 +579,7 @@ function onEvent(e) {
       if (!quiet() && me && e.team === me.team) toast(`Armory level ${e.level}: ${RARITY[BUILDINGS.armory.levels[e.level - 1].r].name.toLowerCase()} weapons for everyone`, 'gold');
       break;
     }
-    case 'unbuild': { burst(e.x, e.y, 10, ['#c8b48a', '#8a6b42', '#a39d91'], 50, 4); sfx('splinter', e.x, e.y, 0.6); break; }
+    case 'unbuild': { dust(fx.parts, e.x, e.y + 6, 6, 28); chips(fx.parts, e.x, e.y, 6, 6, WOOD); sfx('splinter', e.x, e.y, 0.6); break; }
     case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
       if (where(e.x, e.y)[0] > 0.05) {                    // the building at work: a bounce, a ring, sawdust or chips, and what it made
         const col = e.res === 'wood' ? '#c09a63' : '#cfc9bc';
@@ -538,12 +592,27 @@ function onEvent(e) {
       break;
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
-    case 'pieceHit': { if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 6, 3, e.kind === 'wall' || e.kind === 'door' ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 40, 6); if (e.cause === 'melee') sfx(e.kind === 'wall' || e.kind === 'door' ? 'chop' : 'pick', e.x, e.y, 0.5); break; }
+    case 'pieceHit': {
+      const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;
+      if (where(e.x, e.y)[0] > 0.1) {
+        const dir = Math.PI + awayFrom(by, e.x, e.y);
+        if (e.cause === 'fire') embers(fx.parts, e.x, e.y, 6, 1, FIRE, 12, 30);
+        else if (e.kind === 'hearth') { sparks(fx.parts, e.x, e.y, 8, 6, dir, 3, 120, TEAMS[e.team].flame); embers(fx.parts, e.x, e.y, 10, 5, TEAMS[e.team].flame, 12, 46); }
+        else { chips(fx.parts, e.x, e.y, 9, 4, wood ? WOOD : STONE, dir, 2.4, 60); if (!wood) sparks(fx.parts, e.x, e.y, 9, 2, dir, 2.4, 110); }
+      }
+      if (e.cause === 'melee') sfx(e.kind === 'hearth' ? 'fireHit' : wood ? 'woodHit' : 'stoneHit', e.x, e.y, e.kind === 'hearth' ? 0.8 : 0.6);
+      break;
+    }
     case 'pieceBreak': {
       const wood = e.kind === 'wall' || e.kind === 'door';
-      burst(e.x, e.y - 6, 22, wood ? ['#8a5a34', '#c09a63', '#5a3a22'] : ['#a39d91', '#77716a', '#cfc9bc'], 90, 8, 2);
+      if (where(e.x, e.y)[0] > 0.05) {
+        const bigger = PIECES[e.kind].size ? 2 : 1;
+        chips(fx.parts, e.x, e.y, 9, 18 * bigger, wood ? WOOD : STONE, 0, 7, 95 * Math.sqrt(bigger)); dust(fx.parts, e.x, e.y + 5, 6 * bigger, 34 * bigger, wood ? EARTH : ['#c8bfae', '#a39d91'], 5);
+        if (e.kind === 'hearth') { sparks(fx.parts, e.x, e.y, 8, 24, 0, 7, 200, TEAMS[e.team].flame); smoke(fx.parts, e.x, e.y, 10, 14, 8, undefined, 20); motes(fx.parts, e.x, e.y, 20, TEAMS[e.team].flame, 14, 60); }
+        else if (bigger > 1) smoke(fx.parts, e.x, e.y, 10, 7, 7, undefined, 24);
+      }
       sfx(wood ? 'splinter' : 'crumble', e.x, e.y);
-      if (PIECES[e.kind].size) { burst(e.x, e.y - 10, 26, wood ? ['#8a5a34', '#c09a63'] : ['#a39d91', '#cfc9bc'], 110, 12, 2); const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 4); }
+      if (PIECES[e.kind].size) { const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 4); }
       if (quiet() || !me) break;
       if (PIECES[e.kind].size && e.byTeam >= 0) {                // a building down: points for whoever did it
         const by = G.m.teams[e.byTeam], name = PIECES[e.kind].name.toLowerCase();
@@ -564,7 +633,7 @@ function onEvent(e) {
       else feed(`${by ? dot(e.byTeam) + esc(by.name) + ' put out ' : ''}${dot(e.team)}${esc(tm.name)}’s Hearth${pts}`);
       break;
     }
-    case 'hearthUp': if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
+    case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
     case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
@@ -580,8 +649,7 @@ function onEvent(e) {
       const [v] = where(e.x, e.y);
       G.shake = Math.max(G.shake, v * 4);
       fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 28, life: 0.45, max: 0.45, col: '#c8b48a' });
-      burst(e.x, e.y, 20, ['#c8b48a', '#a39a8a', '#8a6b42'], 90, 2);
-      burst(e.x, e.y - 6, 8, ['#a87a48', '#6b4528'], 60, 8);
+      dust(fx.parts, e.x, e.y, 16, 62, EARTH, 6); chips(fx.parts, e.x, e.y, 6, 9, WOOD, 0, 7, 70);
       sfx('land', e.x, e.y, 1, 0.2);
       break;
     }

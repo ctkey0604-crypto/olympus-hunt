@@ -1,21 +1,73 @@
 # Hearthenfell · notes
 
-Updated 21 Dec 2026, version **0.8.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 21 Dec 2026, version **0.9.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## Start here (21 Dec 2026, night): for a session looking the game over
+## Start here (21 Dec 2026, late): for a session looking the game over
 
 ### Where it stands
-- **Live** at olympushunt.com/hearthenfell/: Worker version 06b794ff, 21 Dec, which says v0.3.0. **0.8.0 is on the branch
-  `claude/pensive-lamport-hycwyu`, tested, and not live**: it needs Connor's go-ahead and a Cloudflare login (see
-  "Putting it on olympushunt.com/hearthenfell").
-- **Why 0.8.0:** solo and online matches, matchmaking, friends, chat, progress and phone controls all work. What stands
-  between this and 1.0: the privacy page, sound and music, Hearths that decide matches, and a run on real phones with
-  real people.
-- **The live version still has these, all fixed in 0.8.0:** a phone that loses its signal comes back as a *different*
-  fighter and leaves an idle copy of itself standing; bots get stuck; some matches stutter.
+- **Live** at olympushunt.com/hearthenfell/: **0.8.0** (Worker version e8468364, 21 Dec).
+- **0.9.0 is on the branch `claude/pensive-lamport-hycwyu`, tested, and not live**: it needs Connor's go-ahead (see "Putting
+  it on olympushunt.com/hearthenfell").
+- **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
+  address for the privacy page, and matches that stay closer.
+
+### What 0.9.0 changes
+- **Lag** (Connor, 21 Dec: "The lag is real on internet that isn't perfect"). Your own fighter now does what you press at
+  once, attacks and rolls too, and replays the buttons the server hasn't answered yet (`client/netplay.js`; how it works
+  is in "Online play"). On a 100 ms connection that wobbles and stalls: press to swing 208 → 26 ms, press to roll
+  233 → 33 ms, other people freezing 147 → 16 times, your own fighter no longer yanked back.
+- **Hearths** fall about twice a match (Connor: twice is fine, and one that isn't defended can be farmed). Health 480 →
+  400, a firebomb does 45 a second to one (was 70), and bots raid more: 40% of raids go at the leader, 45% at the fort
+  with the thinnest defences. A fort stripped bare fell 1.63 times a match, the others 0.59 (`siege_check`).
+- **Sound, music, particles:** all new (Connor: "the style that you see fit"). The style: a campfire and a village band.
+  Sounds are made from what's hit (wood, stone, steel, fire, earth); there are footsteps by ground, fire and water you hear
+  as you get near, birds when it's calm. The lobby has a slow tune on lute and flute; in a match drums and low strings
+  join in as danger grows. Real flames with embers and smoke, chips that tumble, sparks off armour and stone, dust, leaves.
+- **Privacy page** now says what online play sends and keeps, and how to delete it. It has no contact address yet.
+- **Coming back too late** to a room that's gone says so (in 0.8.0 the lobby just appeared).
+- A match's room is now made near the first player (`nearTo` in worker.js, Cloudflare's `locationHint`). Not checked live.
+
+### What has been checked, and what hasn't
+Everything in the table under "Changing it" passes on 0.9.0, the online ones against a local server. Not covered:
+- **No real phone.** Every phone check is Chrome pretending to be one. Vibration has never been felt, Safari on an iPhone
+  never used, thumbs never tried.
+- **No real people together.** Online was tested with two scripted players on one computer, with lag faked in the page.
+- **Nobody has listened to the sound or music.** They were only measured: nothing silent, clipping or out of tune, and it
+  gets louder with danger. `node tools/record_music.mjs` records all of it to `test/listen/`.
+- Aimed firebombs and spells were tested offline only, not in an online match.
+- On a computer slowed 4x, a crowded fight with fires runs as fast as before 0.9.0 (48.5 against 49.8 frames a second, six
+  matches each, which is within the noise). Never measured on a real slow Chromebook or phone.
+
+### Where to look next, weakest first
+1. **Lopsided matches**: the winner leads by 27 points in a full match (3 teams of 6, bots only). Nothing helps a team
+   that's behind.
+2. **2 teams of 6**: almost no Hearths fall (only reachable from the Playtest tab).
+3. **The first five minutes for a new player**: the How to play list is long (it scrolls in the pause menu, even on a
+   laptop), and the guide stops after five steps. Watch someone play who never has.
+4. **Bows** get about 3-7% of kills in 3 teams of 6. They may be too weak since 16-17 Dec.
+5. **`style.css`** has piled up: later rules override earlier ones all over, which makes layout changes easy to
+   get wrong.
+
+### Waiting on Connor (don't guess)
+- [ ] **Put 0.9.0 live?**
+- [ ] **A contact address for the privacy page.** Connor only has a personal one, which must not be published.
+- [ ] **Big monitors** (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
+  title placement (they measure real positions), so it needs its own layout pass.
+- [ ] **Phones narrower than 658 px** held sideways (2016 iPhone SE, 568): the mode card covers Invite, and the HUD's scores
+  touch the mats. Supported or not?
+- [ ] **13 old test pictures** in this folder (`lock-*.png`, `on-*.png`, `seat.png`, committed 16 Dec): nothing seems to
+  use them. Delete?
+- [ ] Features not started: "reduce flashing" and bigger text; colour-blind team shapes; rebinding keys, left-handed
+  touch and button size; controllers; a match recap card; a trademark check; XP and levels on the account (they live on
+  each device); not sending enemies in bushes to every phone (a cheater could read them).
+
+**Paused, leave alone unless asked:** the Android app and Google Play (`android/`). **On hold:** the Hearthenfell banner on
+Olympus Hunt's page.
+
+## Handoff (21 Dec 2026, night): 0.8.0 (live)
 
 ### What 0.8.0 changes
 - **Reconnecting after a real signal loss.** The 21 Dec afternoon fix only worked when the server saw the old connection
@@ -45,53 +97,9 @@ handoffs below are history.**
   the guide, kill feed, chat, coins and map (they step aside now); the Friends panel in the offline copy said "coming
   soon".
 
-### What has been checked, and what hasn't
-Everything in the table under "Changing it" passes on 0.8.0, the online ones against a local server. Not covered:
-- **No real phone.** Every phone check is Chrome pretending to be one. Vibration has never been felt, Safari on an iPhone
-  never used, thumbs never tried.
-- **No real people together.** Online was tested with two scripted players on one computer, never several people on
-  different connections.
-- Aimed firebombs and spells were tested offline only, not in an online match.
-- "Look again" after landing in a dead room (`Net.on.back` in main.js) was tested on the server's side only, not in a browser.
-- Nobody has listened to the music or judged the sound effects.
-- Frame rate on a slow Chromebook or phone wasn't measured again after the stutter fix (only the rules' own time was).
-
-### Where to look next, weakest first
-1. **Hearths rarely fall**: 0 to 1 a bot-only match to 50 points, none at all in 2 teams of 6 or 4 teams of 4. It's the
-   game's main goal, so this matters most. Needs a target from Connor; ideas in "Sieges and game flow".
-2. **Lopsided matches**: the winner leads by about 16 of 50 points in 3 teams of 6, 23 in 4 teams of 4 (bots only).
-   Nothing helps a team that's behind.
-3. **The first five minutes for a new player**: the How to play list is long (it scrolls in the pause menu, even on a
-   laptop), and the guide stops after five steps. Watch someone play who never has.
-4. **Bows** get about 3-6% of kills in 3 teams of 6 (16% in the report before bows
-   were weakened on 16-17 Dec; bots also stopped carrying two of them in 0.8.0). They may be too weak now.
-5. **`style.css`** has piled up: later rules override earlier ones all over, which makes layout changes easy to
-   get wrong.
-6. **Sound, particles, music**: on Connor's list, no direction yet.
-
-### Waiting on Connor (don't guess)
-- [ ] **Put 0.8.0 live?**
-- [ ] **Privacy page** (`public/privacy.html`, from src/page/about.html) still says nothing is sent, which is wrong since
-  online play: the draft in `android/README.md` is ready but needs a contact email.
-- [ ] **How often should a Hearth fall** (1-2 a match?), and which ideas from "Sieges and game flow".
-- [ ] **Sound effects, particles, music**: an overhaul of each (Connor, 21 Dec): what style? `node tools/record_music.mjs`
-  makes recordings of today's music.
-- [ ] **Big monitors** (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
-  title placement (they measure real positions), so it needs its own layout pass.
-- [ ] **Phones narrower than 658 px** held sideways (2016 iPhone SE, 568): the mode card covers Invite, and the HUD's scores
-  touch the mats. Supported or not?
-- [ ] **13 old test pictures** in this folder (`lock-*.png`, `on-*.png`, `seat.png`, committed 16 Dec): nothing seems to
-  use them. Delete?
-- [ ] Features not started: "reduce flashing" and bigger text; colour-blind team shapes; rebinding keys, left-handed
-  touch and button size; controllers; a match recap card; a trademark check; XP and levels on the account (they live on
-  each device); not sending enemies in bushes to every phone (a cheater could read them).
-
-**Paused, leave alone unless asked:** the Android app and Google Play (`android/`). **On hold:** the Hearthenfell banner on
-Olympus Hunt's page.
-
 ## Handoff (21 Dec 2026, afternoon): the finishing audit (live)
 
-**Live** (Worker version 06b794ff, 21 Dec; live checks passed: page matches the build, online_check, mm_check,
+**Was live** as v0.3.0 (Worker version 06b794ff, 21 Dec; live checks passed: page matches the build, online_check, mm_check,
 rejoin_check against olympushunt.com; Olympus Hunt's page still answers).
 
 A full audit (every screen on a laptop, a Chromebook, a Pixel 7, an iPhone 13; also 1920x1080, 2560x1440, an iPhone held
@@ -414,7 +422,7 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
   - Bot raids: a team plans a raid every minute or two; its fighters meet outside the target fort, hack at the same
-    door or wall until there's a way in, then at the Hearth (1300 health). Hearths rarely fall: see the balance report.
+    door or wall until there's a way in, then at the Hearth (400 health). One falls about twice a match (0.9.0; `siege_check`).
   - Fists are only what's in your empty hand: everyone comes back with a weapon. The punch animation also
     shows when gathering.
 
@@ -438,8 +446,8 @@ phone). `[x]` = done.
 - [x] Build bar restyle: bigger icons, the name of each piece on phones too (phones show only the cost now, so a new
       player can't tell a door from a wall), costs in red when you can't afford them. (Done: pictures cropped and
       zoomed in whole steps, a wood or stone icon on each part of the cost, each part red when short, one row on phones.)
-- [ ] The music has never been heard by a person. **Connor: please listen.** Recordings: `test/listen/music-lobby.mp3` and
-      `music-match.mp3` (made with `tools/record_music.mjs`; not committed).
+- [ ] The music and sounds (new in 0.9.0) have never been heard by a person. **Connor: please listen.** Recordings:
+      `music-lobby.mp3`, `music-match.mp3` and `sounds.mp3` in `test/listen/` (made with `tools/record_music.mjs`; not committed).
 - [x] No app icon, no browser tab icon, no install info (a web manifest). Needed for the Play Store and for "Add to
       home screen". (Done: icons made from the Hearth emblem by `tools/make_icons.mjs`, a tab icon built into the page,
       `public/manifest.webmanifest`. A designed store icon can replace it later.)
@@ -472,8 +480,9 @@ phone). `[x]` = done.
 
 Connor, 15 Dec: "brainstorm ways coordinated attacks can more realistically defeat the enemy hearth and defences".
 
-Today, bot-only matches put out about 0 Hearths per match (about 0.8 in long runs), so points come almost all from
-takedowns and the Hearth rarely decides anything. Ideas to weigh, each judged on fun, fairness, readability on a
+**Settled 21 Dec (0.9.0):** about two Hearths fall in a full match, and a fort without defences can be farmed. The ideas
+below weren't needed for that; they're still open if sieges should feel bigger. When this was written bot-only matches put
+out about 0 per match. Ideas to weigh, each judged on fun, fairness, readability on a
 phone and how hard it is to build (to present to Connor with a pick of 3-4, then tune with sim_check to an agreed
 target such as 1-2 Hearths per match):
 - More damage to a wall or Hearth for each extra attacker hitting it at once (rewards a group, not a lone player).
@@ -490,17 +499,24 @@ target such as 1-2 Hearths per match):
 - **What works:** play with friends by inviting them from your friends list (no codes or links: Connor, 15 Dec; a
   room's code is only used inside the game); friends stand on the lobby stage; the
   leader picks the team size (and their Playtest settings) and presses Play; the server runs the match with bots in
-  every empty seat; people can join a match that's on (they take a bot's seat) and leave (a bot carries on). Your own
-  moves show at once (prediction) and are corrected from the server. Signed in with the InspiraPixel account (the one
+  every empty seat; people can join a match that's on (they take a bot's seat) and leave (a bot carries on). What
+  you do shows at once and is corrected from the server. Signed in with the InspiraPixel account (the one
   Olympus Hunt saved in the browser): friends by name, requests to accept or decline, who's online and in which
   room, invites that pop up as a card with Join.
 - **How:** Hearthenfell has its own Cloudflare Worker (`server/worker.js`, settings `wrangler.jsonc`): it serves the
   game under `/hearthenfell/`, runs one Room (Durable Object) per room and one Hub (who's online, invites), and keeps
   friends in its own D1 database. Sign-ins are checked by asking Olympus Hunt's public `/api/me`; Hearthenfell never
   reads or writes Olympus Hunt's database or code. Updates are about 1.5 KB, 20 a second (30 KB/s); joining is 120 KB.
+- **How it hides lag** (`client/netplay.js`, `shared/net.js`): every tick your page plays your own fighter with the same
+  rules the server has (`guessTick` in match.js), and numbers the buttons it sends. Each update says which number the
+  server got to; the page takes the server's fighter and plays the later buttons again on top, easing out what's left of a
+  difference. The server keeps each player's buttons in a short line, waits a moment when it runs dry and catches up after a
+  stall. Everybody else is shown a little in the past (`R.delay`, 5 to 12 ticks): the worse the connection, the further back,
+  so a late update doesn't freeze them. Aiming leads by that much (`viewLag`). Damage is only ever the server's.
 - **Checks:** `node test/net_check.mjs` (sync), and with `npx wrangler dev --var OH_API:stub` running:
   `node test/online_check.mjs` (a room, two players) and `node test/friends_check.mjs` (request, accept, online,
-  invite, remove). In the browser, `?lag=150` fakes a slow connection.
+  invite, remove). In the browser, `?lag=100,60,300,3000` fakes a bad connection:
+  100 ms there and back, up to 60 more now and then, and a 300 ms stall about every 3 s.
 - **Not yet:** progress (XP, levels) still lives on each device; hiding enemies in bushes from the data sent (today a
   clever player could read where everyone is). (Done since: quick play with strangers (matchmaking, 16 Dec);
   reconnecting after a dropped connection and a cap on new rooms (21 Dec).)
@@ -635,7 +651,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 3. Run the checks for what you touched, and all of them before a version goes live (the table below).
 4. **Look at a screenshot** before calling anything visual done: `play_check`, `hud_check` and `tools/audit.mjs` save them
    in `test/shots/` (not committed).
-5. `node tools/sprite_sheet.mjs` draws every fighter frame big; `node tools/record_music.mjs` records the music to
+5. `node tools/sprite_sheet.mjs` draws every fighter frame big; `node tools/record_music.mjs` records the music and every sound to
    `test/listen/`; `node tools/make_icons.mjs` remakes the icons from the emblem (then build again).
 
 | Check | What it's for |
@@ -644,9 +660,13 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/play_check.mjs` | the real page on a laptop and a phone: a whole match, falling, results, all five spells |
 | `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
+| `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
+| `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
+| `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 
+**Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.
 **Online checks** need the local server: `npx wrangler dev --var OH_API:stub --port 8787`, then `online_check`,
 `friends_check`, `mm_check`, `rejoin_check` (each takes another address as its first argument, such as
 `https://olympushunt.com`; `friends_check` only works against the local one). Someone gone silent: start the server with
@@ -658,7 +678,7 @@ In a page, `window.ARENA` is the running game (`G` in main.js: the match `m`, yo
 
 Rules for the source (the build explains itself if broken): imports on one line; export only with
 `export function / const / class` or `export { a, b }`; never `export let`; one name per `export const` (the
-bundler only sees the first of `export const a = 1, b = 2`). **Rules code never uses
+bundler only sees the first of `export const a = 1, b = 2`; since 0.9.0 the build stops if a name you import isn't there). **Rules code never uses
 `Math.random()` or the clock**: use `rnd(m)` (the sim check catches it).
 
 ## Tuning: which number does what
@@ -677,23 +697,27 @@ All in `src/shared/config.js` and `src/shared/data.js`.
   `map.fortClear` (the open meadow round each fort), `gather` (wood and stone per hit; `tree`/`rock`: how much one gives before it goes;
   `regrow`/`reform`: seconds to come back).
 - **Money:** `coins.kill`, `coins.chest`, `shipment.cost`, `shipment.flightTime` (how long the landing spot shows), `chests.refill`, `loot.despawn`.
+- **Sieges:** a Hearth's health is `PIECES.hearth.hp` in data.js; how much fire hurts one is `build.fire`; how often bots raid and
+  who is in bots.js. Run `siege_check` after any of them.
+- **Sound:** each sound is a few lines in `SFX` (client/audio.js), the music is client/music.js. **Particles:** the kinds and
+  how many (`setBudget`) are in client/parts.js.
 - **Bots:** `bots.skills`, `bots.humanBoost` (sharper per real player on another team). Brains in `shared/bots.js`.
 - **Progress:** `shared/progress.js`: `LEVEL_XP` (the level curve), `matchXP` (what a match is worth), `CHALLENGES`
   (the daily pool), `CHALLENGE_XP`, `FIRST_WIN_XP`. What unlocks when: `UNLOCKS` in data.js.
 
-## Balance report (`node test/sim_check.mjs`, bots only, matches to 50 points, 21 Dec, 0.8.0)
+## Balance report (`node test/sim_check.mjs`, bots only, matches to 50 points, 21 Dec, 0.9.0)
 
 | Match | Length | Lead at the end | Hearths out | Kills by weapon |
 |---|---|---|---|---|
-| 3 teams of 6 (10 matches) | 4.8 min | 16 | 0.2 | sword 33%, axe 24%, spear 20%, fists 10%, dagger 7%, bow 6% |
-| 3 teams of 6, hard (3) | 4.4 min | 18 | 0 | sword 29%, spear 27%, axe 20%, fists 11%, dagger 9%, bow 5% |
-| 3 teams of 6, easy (3) | 4.9 min | 16 | 1.0 | axe 36%, sword 26%, spear 18%, fists 11%, dagger 6%, bow 3% |
-| 2 teams of 6 (3) | 5.4 min | 8 | 0 | axe 31%, spear 27%, sword 26%, fists 9% |
-| 4 teams of 4 (3) | 6.3 min | 23 | 0 | axe 39%, sword 26%, spear 15%, dagger 8% |
-| 3 teams of 2 (3) | 10.7 min | 17 | 0 | axe 44%, spear 25%, sword 17%, bow 8% |
+| 3 teams of 6 (10 matches) | 4.1 min | 13 | 1.1 | sword 30%, axe 25%, spear 20%, fists 13%, dagger 6%, bow 6% |
+| 3 teams of 6, hard (3) | 3.7 min | 19 | 0.7 | sword 31%, axe 25%, spear 21%, fists 8%, dagger 8%, bow 7% |
+| 3 teams of 6, easy (3) | 4.0 min | 21 | 0.7 | sword 34%, axe 31%, spear 14%, fists 13%, dagger 4%, bow 3% |
+| 2 teams of 6 (3) | 5.3 min | 7 | 0 | axe 34%, spear 28%, sword 23%, fists 8%, bow 6% |
+| 4 teams of 4 (3) | 5.8 min | 18 | 0.7 | axe 36%, sword 25%, spear 16%, fists 9%, bow 7% |
+| 3 teams of 2 (3) | 8.5 min | 26 | 0.7 | axe 39%, sword 22%, spear 17%, bow 12% |
 
-3 teams of 6, normal: 154 pieces built and 12 broken a match, 40 rolls (26 dodge a hit), 15 shipments, 69 chests. Three
-matches a row is few: Hearths in 3 teams of 2 came out 0, 1.0 and 1.0 on other maps, and 0.2 to 0.5 in 3 teams of 6.
+These are half-length matches. **Full ones (`siege_check`, 32 of them, 3 teams of 6): 1.94 Hearths, 7.0 min, won by 27
+points**, at least one Hearth in every match.
 
 ## Next
 
