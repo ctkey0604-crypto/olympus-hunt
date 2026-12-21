@@ -115,6 +115,7 @@ function updateSwing(m, f, dt) {
 }
 
 function meleeHits(m, f, a, D) {
+  if (m.guess) return;                                    // (your own screen, ahead of the server: match.js guessTick)
   for (const g of m.fighters) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);

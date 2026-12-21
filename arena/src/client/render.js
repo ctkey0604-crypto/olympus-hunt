@@ -438,9 +438,9 @@ export function drawWorld(V, m, cam, fx, o) {
   if (!o.lobby) for (const tg of tags) tg();          // (behind the lobby: no names or bars, just the world)
 
   // ---- arrows and thrown jars ----
-  for (const p of m.projectiles) {
+  for (const p of o.extra && o.extra.length ? m.projectiles.concat(o.extra) : m.projectiles) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
-    if (!inView(x, y, 20)) continue;
+    if (p.hide || p.done || !inView(x, y, 20)) continue;
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');

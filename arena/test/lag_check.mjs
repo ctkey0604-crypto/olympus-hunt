@@ -1,0 +1,97 @@
+// Online play on bad connections, without a browser: the server's side (net.js, match.js) and a player's side
+// (client/netplay.js) with a made-up connection between them, always the same for the same numbers. Checks that
+//   - your own fighter does what you press at once, and the server agrees (nothing pulls you back);
+//   - everyone else moves smoothly: few stops, no jumps;
+//   - nobody plays faster than the clock, and old buttons don't pile up after a long gap;
+//   - an arrow you let go is on your screen at once, and becomes the server's.
+//   node test/lag_check.mjs          (about 15 s)
+import { makeConfig } from '../src/shared/config.js';
+import { createMatch, stepMatch } from '../src/shared/match.js';
+import { botInputs } from '../src/shared/bots.js';
+import { syncCopy, diff, keyframe, fromKeyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
+import { newPlay, hear, press, show } from '../src/client/netplay.js';
+
+let problems = 0;
+const fail = s => { problems++; console.log('  PROBLEM:', s); };
+const WAYS = {
+  good: { rtt: 40, jitter: 4 },
+  ok: { rtt: 90, jitter: 30 },
+  bad: { rtt: 130, jitter: 60, stall: 220, every: 3000 },
+  awful: { rtt: 180, jitter: 90, stall: 700, every: 5000 },
+  away: { rtt: 60, jitter: 10, away: [15000, 23000] },            // another tab for 8 s, then back
+};
+function run(name, W, secs = 40, seed = 11) {
+  let r = 1234 + seed; const R = () => (r = (r * 16807) % 2147483647) / 2147483647;
+  const pipe = () => { let last = 0; const q = []; return { put(t, o) { let at = Math.max(t, stuck(t)) + W.rtt / 2 + -Math.log(1 - R() * 0.98) * W.jitter / 2; last = Math.max(last, at); q.push({ at: last, o: JSON.stringify(o) }); }, get(t) { const out = []; while (q.length && q[0].at <= t) out.push(JSON.parse(q.shift().o)); return out; } }; };
+  const stops = []; if (W.stall) for (let t = 9000; t < 1e6; t += W.every * (0.6 + R())) stops.push([t, t + W.stall * (0.6 + 0.8 * R())]);
+  const stuck = t => { const s = stops.find(([a, b]) => t >= a && t < b); return s ? s[1] : 0; };
+  // the server
+  const m = createMatch({ seed, cfg: makeConfig({ teamSize: 6 }), people: [{ name: 'Ann' }] }), me = m.fighters.find(f => f.ctrl === 'human');
+  for (let i = 0; i < 60 * 7; i++) stepMatch(m, botInputs(m, {}));      // (past the countdown)
+  me.weapons[0] = { w: 'sword', r: 0 }; me.weapons[1] = { w: 'bow', r: 0 };
+  const L = newLine(); let sent = syncCopy(m), seen = {}, ev = []; gridEdits(m, seen);
+  const down = pipe(), up = pipe(), t0 = m.tick;
+  const copy = fromKeyframe(JSON.parse(JSON.stringify(keyframe(m)))), heard = [];
+  const G = newPlay(copy, copy.fighters.find(f => f.id === me.id), e => heard.push(e));
+  const out = { back: 0, worst: 0, steps: 0, stop: 0, seenMove: 0, jump: 0, jumpMax: 0, roll: [], swing: [], ran: 0, fix: [], shots: 0, shotGap: [], late: 0 };
+  const prev = new Map(); let plan = { mx: 0, my: 0 }, planT = 0, tap = null, clientTicks = 0, lastAt = 0, asked = null, shotT = 0;
+  const server = Math.round(secs * 60);
+  let done = 0, frame = 0;
+  for (let t = 0; t < secs * 1000; t += 1000 / 60, frame++) {
+    // server: every 50 ms, three ticks
+    for (const msg of up.get(t)) pushInput(L, msg);
+    while (done < Math.floor(t / 50) * 3) {
+      const inp = botInputs(m, {});
+      const given = me.alive ? takeInputs(L) : { spawn: 0, ...(lastInput(L) && {}) };
+      if (Array.isArray(given)) out.ran += given.length;
+      me.hp = me.maxHp;                                             // (never falls: this is about moving)
+      inp[me.id] = given; stepMatch(m, inp); ev.push(...m.events.map(e => ({ ...e }))); done++;
+      if (done % 3 === 0) { const cur = syncCopy(m); down.put(t, { t: 'd', ops: diff(sent, cur), g: gridEdits(m, seen), ev, tick: m.tick, acks: L.seq === undefined ? {} : { [me.id]: L.seq } }); sent = cur; ev = []; }
+    }
+    const off = W.away && t >= W.away[0] && t < W.away[1];          // (nothing is drawn or pressed; updates still arrive)
+    // the player: a random walk with rolls, swings, and an arrow now and then
+    const now = t / 1000 + 5;
+    for (const d of down.get(t)) { const x = G.S.x + G.ex, y = G.S.y + G.ey; hear(G, d, now); if (t > 3000 && !(W.away && t >= W.away[0] && t < W.away[1] + 500)) out.fix.push(Math.hypot(G.S.x - x, G.S.y - y)); }
+    if (off) { if (G.q.length > 41) fail('updates pile up while the page is in the background'); prev.clear(); planT = t; tap = asked = null; continue; }
+    if (W.away && t >= W.away[1] && t < W.away[1] + 1000) prev.clear();
+    if (t > planT) { const a = R() * 7; plan = { mx: Math.cos(a), my: Math.sin(a), aim: a, sprint: R() < 0.3 }; planT = t + 300 + R() * 900; const k = R(); tap = k < 0.25 ? 'roll' : k < 0.55 ? 'atk' : k < 0.62 && G.me.slot === 0 ? 'swap' : null; if (G.me.slot === 1 && k > 0.7) { shotT = t + 900; } else if (G.me.slot === 1 && k > 0.62) tap = 'swap'; }
+    const before = heard.length;
+    press(G, () => { const b = { atk: false, roll: false, swap: false, use: false, ...plan }; if (t < shotT) { b.atk = true; b.sprint = false; } else if (tap) { b[tap] = true; if (tap !== 'atk' || !asked) asked = { tap, t, ok: G.me.rollT <= 0 && !G.me.act && G.me.cd <= 0 && G.me.rollCd <= -0.04 && G.me.stamina > 5 && !G.me.exhausted && G.me.slot === 0 }; tap = null; } return b; }, o => up.put(t, o));
+    for (const e of heard.slice(before)) { if (e.id === me.id && asked && asked.ok && ((e.type === 'roll' && asked.tap === 'roll') || (e.type === 'swing' && asked.tap === 'atk'))) { out[e.type === 'roll' ? 'roll' : 'swing'].push(t - asked.t); asked = null; } if (e.type === 'shoot' && e.id === me.id) { out.shots++; if (!G.ghosts.length) fail('an arrow of yours should be on screen at once'); } }
+    if (asked && t - asked.t > 700) asked = null;
+    show(G, now, 1 / 60, 1);
+    if (t < 3000) continue;
+    for (const f of copy.fighters) {
+      if (!f.alive) { prev.delete(f.id); continue; }
+      const p = prev.get(f.id), d = p ? Math.hypot(f.px - p.x, f.py - p.y) : 0;
+      const rolling = f.rollT > 0 || (p && p.roll > 0);
+      if (p && f === G.me) { out.steps++; if (!rolling && d > 4.5) { out.back++; out.worst = Math.max(out.worst, d); } }
+      else if (p) {
+        p.v = p.v * 0.9 + d * 0.1;
+        if (p.v > 0.6) { out.seenMove++; if (d < 0.05) p.still++; else { if (p.still >= 4) out.stop++; p.still = 0; } }
+        if (!rolling && d > 6 && Math.abs(f.vx) + Math.abs(f.vy) < 1) { out.jump++; out.jumpMax = Math.max(out.jumpMax, d); }
+      }
+      prev.set(f.id, { x: f.px, y: f.py, v: p ? p.v : 0, still: p ? p.still : 0, roll: f.rollT > 0 ? 8 : Math.max(0, (p ? p.roll || 0 : 0) - 1) });
+    }
+  }
+  const q = (a, p) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)] : NaN);
+  const big = out.fix.filter(v => v > 3).length / out.fix.length * 100, min = secs / 60;
+  console.log(`${name.padEnd(6)} delay ${(G.delay * 16.7).toFixed(0)} ms · you: corrections p95 ${q(out.fix, 0.95).toFixed(2)} px, over 3 px ${big.toFixed(1)}%, worst ${q(out.fix, 1).toFixed(0)}, sudden steps ${out.back} · roll after ${q(out.roll, 0.5).toFixed(0)} ms (${out.roll.length}), swing after ${q(out.swing, 0.5).toFixed(0)} ms (${out.swing.length}), arrows ${out.shots} · others: stops ${(out.stop / min / copy.fighters.length).toFixed(1)} a minute each, jumps ${out.jump} (most ${out.jumpMax.toFixed(0)} px) · waiting buttons ${L.q.length}, played ${(out.ran / server * 100).toFixed(1)}% of the clock`);
+  if (out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
+  if (q(out.roll, 0.5) > 40) fail('a roll should start at once');
+  if (q(out.swing, 0.5) > 260) fail('a swing should start at once');
+  if (out.ran > server + 30) fail('nobody should play faster than the clock');
+  if (L.q.length > 12) fail('old buttons pile up');
+  return { ...out, big, stops: out.stop / min / copy.fighters.length, p95: q(out.fix, 0.95) };
+}
+const pick = process.argv[2];
+for (const [n, W] of Object.entries(WAYS)) {
+  if (pick && pick !== n) continue;
+  const o = run(n, W);
+  const lim = { good: [2, 0, 1], ok: [4, 0, 2], bad: [8, 4, 8], awful: [25, 60, 30], away: [4, 0, 2] }[n];
+  if (o.big > lim[0]) fail(`${n}: your fighter is corrected too often`);
+  if (o.jump > lim[1]) fail(`${n}: other people jump`);
+  if (o.stops > lim[2]) fail(`${n}: other people keep stopping`);
+}
+console.log(problems ? problems + ' problem(s)' : 'Smooth on good and bad connections');
+process.exit(problems ? 1 : 0);

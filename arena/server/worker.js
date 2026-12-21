@@ -12,14 +12,21 @@ import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { joinSeat, leaveSeat, teamForPeople } from '../src/shared/seats.js';
 import { TEAMS, lookFrom } from '../src/shared/data.js';
-import { syncCopy, diff, keyframe, gridEdits, mergeInput, takeInput } from '../src/shared/net.js';
+import { syncCopy, diff, keyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
 import { cleanChat } from '../src/shared/chat.js';
 
 const BASE = '/hearthenfell';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';               // no I or O (they look like 1 and 0)
 const newCode = () => { let c = ''; for (const b of crypto.getRandomValues(new Uint8Array(5))) c += CODE_ABC[b % CODE_ABC.length]; return c; };
 const mm = env => env.MM.get(env.MM.idFromName('mm'));
-const room = (env, code) => env.ROOMS.get(env.ROOMS.idFromName(code));
+const room = (env, code, near) => env.ROOMS.get(env.ROOMS.idFromName(code), near ? { locationHint: near } : undefined);
+// Which part of the world someone is in, as Cloudflare names them. A match's room is made near the first person in it
+// (left alone, it would be made near the matchmaker, wherever in the world that happens to run).
+function nearTo(cf) {
+  const lon = cf ? +cf.longitude : NaN;
+  if (!cf || !cf.continent || !Number.isFinite(lon)) return '';
+  return { NA: lon < -100 ? 'wnam' : 'enam', SA: 'sam', EU: lon > 20 ? 'eeur' : 'weur', AF: 'afr', OC: 'oc', AS: lon < 60 ? 'me' : 'apac' }[cf.continent] || '';
+}
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
 export default {
@@ -48,7 +55,8 @@ export default {
     }
     if (path === '/mm') {                                   // Play: find whoever else is looking for a match right now
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Expected a websocket' }, 426);
-      return mm(env).fetch(req);
+      const u2 = new URL(req.url); u2.searchParams.set('near', nearTo(req.cf));
+      return mm(env).fetch(new Request(u2, req));
     }
     if (path === '/ws') {
       const code = (url.searchParams.get('room') || '').toUpperCase();
@@ -64,14 +72,14 @@ export default {
 };
 
 const ROOMS_BY_IP = new Map();                              // address -> times it made a room in the last minute
-const STEP = 1000 / 60, SEND_EVERY = 3;                      // 60 rules steps a second, an update every 3 (20 a second)
+const STEP = 1000 / 60, EVERY = 50;                          // 60 rules steps a second; every 50 ms, the steps due and one update
 const MAX_PEOPLE = 12, NAME_MAX = 12;
 const cleanName = s => String(s || '').replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, NAME_MAX) || 'Player';
 
 export class Room {
   constructor(state, env) {
     this.state = state; this.env = env;
-    this.people = new Map();                                 // socket -> { pid, name, look, leader, fid, held, needKey }
+    this.people = new Map();                                 // socket -> { pid, name, look, leader, fid, line (their buttons), needKey }
     this.nextPid = 1; this.size = 6; this.phase = 'lobby'; this.m = null; this.timer = 0;
   }
   async fetch(req) {
@@ -84,11 +92,11 @@ export class Room {
       return json({ ok: true });
     }
     const code = url.searchParams.get('room') || '';
-    this.code = code.toUpperCase();
+    this.code = code.toUpperCase(); this.near = this.near || nearTo(req.cf);
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     server.accept();
     if (this.people.size >= MAX_PEOPLE) { server.send(JSON.stringify({ t: 'full' })); server.close(1000, 'full'); return new Response(null, { status: 101, webSocket: client }); }
-    const p = { pid: this.nextPid++, name: 'Player', look: null, leader: false, fid: 0, held: null, needKey: false, hello: false };
+    const p = { pid: this.nextPid++, name: 'Player', look: null, leader: false, fid: 0, line: newLine(), needKey: false, hello: false };
     this.people.set(server, p);
     server.addEventListener('message', e => { try { this.onMessage(server, p, JSON.parse(e.data)); } catch (err) { /* a bad message: ignore it */ } });
     const bye = () => { this.leave(server); try { server.close(1000, 'bye'); } catch (e) { /* already closed */ } };   // (answer a close, so the player's side finishes closing)
@@ -133,7 +141,7 @@ export class Room {
       this.seat(p);                                         // back into a match that's on
     } else if (msg.t === 'out' && p.fid && this.m) {        // left the match, stays in the room
       const f = this.m.fighters.find(g => g.id === p.fid); if (f && f.ctrl === 'human') leaveSeat(this.m, f);
-      p.fid = 0; p.held = null; this.tellRoom();
+      p.fid = 0; p.line = newLine(); this.tellRoom();
     } else if (msg.t === 'chat' && typeof msg.text === 'string') {
       if (p.fid && this.m) { p.say = p.say || []; if (p.say.length < 3) p.say.push({ text: msg.text.slice(0, 200), all: !!msg.all }); }   // in a match: the rules say it (chat.js)
       else if (this.phase === 'lobby') {                   // in the room between matches: straight to everyone in it
@@ -142,8 +150,7 @@ export class Room {
         if (text && p.chatT.length < 5) { p.chatT.push(now); this.everyone({ t: 'chat', pid: p.pid, name: p.name, text }); }
       }
     } else if (msg.t === 'in' && p.fid && msg.i && typeof msg.i === 'object') {
-      p.held = mergeInput(p.held, msg.i);
-      if (Number.isFinite(msg.s)) p.seq = msg.s;             // which batch of buttons this was (for the player's own prediction)
+      pushInput(p.line, msg);                               // (played in order, a tick at a time: net.js)
     }
   }
   seat(p, team, back = 0) {   // (back: the fighter this person had before a dropped connection)
@@ -162,7 +169,7 @@ export class Room {
     if (p.look) f.look = lookFrom(p.look, TEAMS[f.team]);
     f.lv = p.lv || 1;
     f.party = this.auto ? (p.party ? 1 : 0) : 1;            // people who came together: gold names (strangers from matchmaking: none)
-    p.fid = f.id; p.team = f.team; p.held = null; p.needKey = true;
+    p.fid = f.id; p.team = f.team; p.line = newLine(); p.needKey = true;
   }
   start() {
     const people = [...this.people.values()].filter(p => p.hello);
@@ -174,12 +181,13 @@ export class Room {
     this.ev = []; this.steps = 0; this.last = Date.now(); this.acc = 0; this.overAt = 0;
     this.tellRoom();
     clearInterval(this.timer);
-    this.timer = setInterval(() => this.loop(), 50);
+    this.timer = setInterval(() => this.loop(), EVERY);
   }
   loop() {
     const m = this.m; if (!m) return;
     const now = Date.now();
     this.acc += Math.min(250, now - this.last); this.last = now;
+    let due = 0;
     while (this.acc >= STEP) {
       this.acc -= STEP;
       const inputs = botInputs(m, {});
@@ -187,18 +195,20 @@ export class Room {
         if (!p.fid) continue;
         const f = m.fighters.find(g => g.id === p.fid);
         if (!f || f.ctrl !== 'human') continue;
-        const h = p.held;
-        inputs[f.id] = f.alive ? (takeInput(h) || {}) : { spawn: (h && h.spawn) || 0, pick: (h && h.pick) || 'sword' };
+        const h = f.alive ? null : lastInput(p.line);
+        inputs[f.id] = f.alive ? takeInputs(p.line) : { spawn: (h && h.spawn) || 0, pick: (h && h.pick) || 'sword' };
         if (p.say && p.say.length) inputs[f.id].say = p.say.shift();   // one chat line a tick
       }
       stepMatch(m, inputs);
       if (m.events.length) this.ev.push(...m.events.map(e => ({ ...e })));
-      this.steps++;
-      if (this.steps % SEND_EVERY === 0) this.broadcast();
+      this.steps++; due++;
     }
+    // One update each time round, for the 2, 3 or 4 steps it was. (It used to be after every 3rd step, so a timer that
+    // came round a moment early sent nothing, and that update went out 50 ms late.)
+    if (due) this.broadcast();
     // Nobody at the other end (a page says something every 2 s; a tab in the background, at least once a minute): a bot
     // takes over, instead of a fighter standing still for the rest of the match.
-    if (this.steps % 300 < SEND_EVERY) for (const [ws, p] of [...this.people]) if (p.fid && p.heard && now - p.heard > (+this.env.QUIET_MS || 90e3)) { this.leave(ws); try { ws.close(1001, 'quiet'); } catch (e) { /* gone */ } }
+    if (this.steps % 300 < due) for (const [ws, p] of [...this.people]) if (p.fid && p.heard && now - p.heard > (+this.env.QUIET_MS || 90e3)) { this.leave(ws); try { ws.close(1001, 'quiet'); } catch (e) { /* gone */ } }
     if (!this.m) return;
     if (m.phase === 'over' && !this.overAt) this.overAt = now;
     if (this.overAt && now - this.overAt > 8000) this.end();  // the results are on everyone's screen: back to the room
@@ -206,8 +216,8 @@ export class Room {
   broadcast() {
     const m = this.m, cur = syncCopy(m), ops = diff(this.sent, cur), g = gridEdits(m, this.seen);
     this.sent = cur;
-    const acks = {};                                        // the last batch of each player's buttons these steps used
-    for (const p of this.people.values()) if (p.fid && p.seq !== undefined) acks[p.fid] = p.seq;
+    const acks = {};                                        // how far into each player's buttons these steps got
+    for (const p of this.people.values()) if (p.fid && p.line.seq !== undefined) acks[p.fid] = p.line.seq;
     const ev = this.ev, base = { t: 'd', ops, g, ev, tick: m.tick, acks };
     // Team chat goes only to that team: when there's any, each team gets its own copy of the update.
     const teamLines = ev.some(e => e.type === 'chat' && e.team >= 0), byTeam = {};
@@ -231,7 +241,7 @@ export class Room {
     const people = [...this.people.values()].filter(p => p.hello);
     this.finding = true; this.phase = 'finding'; this.tellRoom();
     let go = null;
-    try { go = await (await mm(this.env).fetch('https://mm/party', { method: 'POST', body: JSON.stringify({ size: this.size, n: people.length, code: this.code }) })).json(); } catch (e) { go = null; }
+    try { go = await (await mm(this.env).fetch('https://mm/party', { method: 'POST', body: JSON.stringify({ size: this.size, n: people.length, code: this.code, near: this.near }) })).json(); } catch (e) { go = null; }
     this.finding = false; this.phase = 'lobby';
     if (!go || !go.code) { this.start(); return; }          // (no matchmaker: play here, as before)
     for (const [ws, p] of this.people) if (p.hello) this.send(ws, { t: 'move', code: go.code, team: go.team, party: this.code });
@@ -245,7 +255,7 @@ export class Room {
       this.stop(); return;
     }
     this.m = null; this.phase = 'lobby';
-    for (const p of this.people.values()) { p.fid = 0; p.held = null; }
+    for (const p of this.people.values()) { p.fid = 0; p.line = newLine(); }
     this.tellRoom();
   }
   leave(ws) {
@@ -280,12 +290,12 @@ export class Matchmaker {
     if (url.pathname === '/done') { const { code } = await req.json(); this.open = this.open.filter(o => o.code !== code); return json({ ok: true }); }
     if (url.pathname === '/party') {                       // a party's room asks (it waits for the answer)
       const o = await req.json();
-      return new Promise(res => this.add({ size: o.size, n: o.n, party: o.code, alive: () => true, reply: r => { if (r.t === 'go') res(json(r)); } }));
+      return new Promise(res => this.add({ size: o.size, n: o.n, near: o.near, party: o.code, alive: () => true, reply: r => { if (r.t === 'go') res(json(r)); } }));
     }
     const size = +url.searchParams.get('size');
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     server.accept();
-    const u = { size: [2, 4, 6].includes(size) ? size : 6, n: 1, open: true, alive: () => u.open,
+    const u = { size: [2, 4, 6].includes(size) ? size : 6, n: 1, near: url.searchParams.get('near') || '', open: true, alive: () => u.open,
       reply: r => { try { server.send(JSON.stringify(r)); } catch (e) { u.open = false; } } };
     const bye = () => { u.open = false; this.wait = this.wait.filter(w => w !== u); };
     server.addEventListener('close', bye); server.addEventListener('error', bye);
@@ -309,7 +319,7 @@ export class Matchmaker {
       const group = all.filter(u => u.size === size);
       for (let i = 0; i < group.length; i += MM_TEAMS) {     // one party per team; more parties than teams: another match
         const units = group.slice(i, i + MM_TEAMS), code = newCode();
-        try { await room(this.env, code).fetch('https://room/auto', { method: 'POST', body: JSON.stringify({ code, size }) }); }
+        try { await room(this.env, code, (units.find(u => u.near) || {}).near).fetch('https://room/auto', { method: 'POST', body: JSON.stringify({ code, size }) }); }
         catch (e) { for (const u of units) u.reply({ t: 'solo' }); continue; }
         units.forEach((u, team) => u.reply({ t: 'go', code, team, others: units.length - 1 }));
         this.open.push({ code, size, at: Date.now(), free: [...Array(MM_TEAMS).keys()].slice(units.length) });

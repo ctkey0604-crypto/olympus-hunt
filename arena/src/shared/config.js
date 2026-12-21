@@ -84,7 +84,7 @@ export const BASE_CONFIG = {
     pieceCap: 150,                 // pieces per team
     vsMelee: 0.5, vsAxe: 1, vsArrow: 0.08, vsCrate: 120,     // how much of a hit walls take
     vsHearth: 1,                   // swings hurt a Hearth fully: a few raiders inside can put it out in about 20 seconds
-    fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 70, throw: 70, speed: 220 },
+    fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 45, throw: 70, speed: 220 },
   },
 
   shipment: {

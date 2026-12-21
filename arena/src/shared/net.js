@@ -13,7 +13,8 @@ const SKIP_IN = new Set(['bot', 'prev', 'px', 'py']);
 const GRIDS = ['tiles', 'sKind', 'sTeam', 'worn'];
 const round = v => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
 // cooldowns count down past zero forever; below zero they all mean "ready", so they're sent as 0 (and stop changing)
-const COOL = new Set(['cd', 'rollCd', 'swapCd', 'shieldT', 'respawnT']);
+// (rollCd: a roll needs it a little past zero, so it stops there: combat.js)
+const COOL = { cd: 0, rollCd: -0.1, swapCd: 0, shieldT: 0, respawnT: 0 };
 
 // A plain copy of what's sent, rounded. Deep, so the server can keep it as "what everyone has now".
 function copy(v, top) {
@@ -23,7 +24,7 @@ function copy(v, top) {
   const o = {};
   for (const k of Object.keys(v)) {
     if (k[0] === '_' || (top ? SKIP_TOP.has(k) : SKIP_IN.has(k))) continue;
-    const c = COOL.has(k) && typeof v[k] === 'number' ? Math.max(0, round(v[k])) : copy(v[k]);
+    const c = k in COOL && typeof v[k] === 'number' ? Math.max(COOL[k], round(v[k])) : copy(v[k]);
     if (c !== undefined) o[k] = c;
   }
   return o;
@@ -127,24 +128,58 @@ export function applyGrids(m, edits) {
 }
 
 // ---- buttons, from a player to the server ----
-// Moving and aiming are "what's held now"; a tap (roll, swap, heal, ...) must never get lost between two sends, so taps
-// are kept until sent; build requests queue up.
+// A player sends their buttons 30 times a second, each packet for two ticks: what's held (moving, aiming) counts for
+// both, a tap (roll, swap, heal, ...) or a build request for the first. Every tick has a number, and the server plays
+// them in order, each one exactly once. So a player's own screen, which plays the same buttons with the same rules
+// straight away (client/netplay.js), ends up where the server does, however unevenly the packets arrive.
 const TAPS = ['roll', 'swap', 'heal', 'call', 'fire', 'upgrade', 'cast'];
-export function mergeInput(acc, b) {
-  const o = acc || { builds: [] };
-  for (const [k, v] of Object.entries(b)) {
-    if (k === 'build') { if (v) o.builds.push(v); continue; }
-    if (k === 'builds') { if (Array.isArray(v)) o.builds.push(...v.slice(0, 8)); continue; }   // (what a player sends: a few at most)
-    if (TAPS.includes(k)) o[k] = o[k] || !!v; else o[k] = v;
+export function ticksOf(i, s, n = 2) {
+  const out = [], builds = Array.isArray(i.builds) ? i.builds.slice(0, 8) : [i.build || null];   // (builds: a page from before 0.9)
+  for (let k = 0; k < n; k++) {
+    const b = Object.assign({}, i, { build: builds[k] || null });
+    delete b.builds;
+    if (k) for (const t of TAPS) b[t] = false;
+    out.push({ i: b, s: s - (n - 1 - k) });
   }
-  return o;
+  return out;
 }
-// The server takes one tick's buttons out of what a player sent: taps once, one build request at a time.
-export function takeInput(held) {
-  if (!held) return null;
-  const b = Object.assign({}, held);
-  b.build = held.builds && held.builds.length ? held.builds.shift() : null;
-  delete b.builds;
-  for (const k of TAPS) held[k] = false;
-  return b;
+// One person's buttons on the server: a queue of ticks.
+//   Late (a wobbly connection): their fighter waits, up to WAIT ticks, and then catches up, up to 3 ticks at a time. Nothing
+//   is guessed, so nothing gets pulled back. (bank: the ticks they are owed; nobody can play faster than the clock.)
+//   Later than that: the last buttons they held carry on, for a second, then they stand still.
+//   More waiting than they're owed: the oldest are skipped (build requests are kept), so old buttons don't pile up.
+const WAIT = 15, HOLD = 75, SPARE = 3;
+export const newLine = () => ({ q: [], held: null, seq: undefined, bank: 0, quiet: 0, late: [], low: 9, n: 0 });
+export function pushInput(L, msg) {
+  const s = Number.isFinite(msg.s) ? msg.s : undefined;
+  for (const t of ticksOf(msg.i, s === undefined ? NaN : s, msg.n === 1 ? 1 : 2)) L.q.push(t);
+  while (L.q.length > 240) skip(L);
 }
+function skip(L) { const t = L.q.shift(); if (t.i.build && L.late.length < 8) L.late.push(t.i.build); if (t.s === t.s) L.seq = t.s; L.held = t.i; }
+// The buttons to play this tick: none (waiting for them), one, or a few (catching up).
+export function takeInputs(L) {
+  L.bank = Math.min(WAIT, L.bank + 1);
+  if (!L.q.length) {
+    if (++L.quiet <= WAIT || !L.held) return [];
+    L.bank = Math.max(0, L.bank - 1);
+    const h = Object.assign({}, L.held, { build: L.late.shift() || null });
+    for (const t of TAPS) h[t] = false;
+    if (L.quiet > HOLD) { h.mx = h.my = 0; h.atk = h.use = h.sprint = false; }
+    return [h];
+  }
+  L.quiet = 0;
+  while (L.q.length > L.bank + SPARE) skip(L);
+  const out = [];
+  while (out.length < 3 && L.bank >= 1 && L.q.length) {
+    const t = L.q.shift(); L.bank--;
+    if (t.s === t.s) L.seq = t.s;
+    if (!t.i.build && L.late.length) t.i.build = L.late.shift();
+    L.held = t.i; out.push(t.i);
+  }
+  // Always a tick or more left over, for a whole second: one extra now, so their buttons aren't always that late.
+  L.low = Math.min(L.low, L.q.length);
+  if (++L.n >= 60) { if (L.low > 0) L.bank++; L.low = 9; L.n = 0; }
+  return out;
+}
+// Fallen (or not playing yet): nothing to play in order, only the latest matters.
+export function lastInput(L) { while (L.q.length) skip(L); L.late.length = 0; L.quiet = 0; return L.held; }

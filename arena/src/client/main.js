@@ -10,7 +10,6 @@ import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
-import { moveCircle } from '../shared/physics.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
@@ -24,7 +23,8 @@ import { bodyFrames } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
-import { fromKeyframe, apply, applyGrids, mergeInput } from '../shared/net.js';
+import { fromKeyframe } from '../shared/net.js';
+import { newPlay, hear, press, rest, show, viewLag } from './netplay.js';
 import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
 
 const $ = id => document.getElementById(id);
@@ -89,7 +89,9 @@ function beginMatch(m, meId) {
   setSong('match'); unlockAudio(); play('click');
   useMatch(m);
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
-  G.netIn = null; G.netN = 0; G.snapT = G.time; G.pred = null; G.srv = null; G.say = [];
+  G.say = []; Input.lag = 0;
+  G.play = null;
+  if (meId) { G.play = newPlay(m, G.me, onEvent); G.me = G.viewer = G.play.me; G.byId.set(meId, G.me); }   // (online: netplay.js)
   resetChat();
   G.mini = G.terrain.minimap(); setMiniMap(G.mini);
   G.state = 'play'; G.paused = false; G.recorded = false; G.resultsAt = 0; G.ghost = null; G.boardTap = false; G.calls = null; $('callout').hidden = true;
@@ -144,38 +146,6 @@ function finish(won) {
   G.resultsAt = G.time + 3;
 }
 
-// ---------------- online: your own fighter moves at once ----------------
-// The server runs the match, so on a real connection your moves would show up a tenth of a second late. Instead your
-// screen walks you straight away with the same rules (speed, sprint, walls), remembers where it put you after each
-// batch of buttons it sends, and when an update says which batch the server had reached, it adds the difference
-// between the server's spot and that remembered spot (so a bump or a blocked step is folded in smoothly). Rolls,
-// knockbacks and coming back after a fall come from the server as they are.
-function predictStep(m, me, inp, dt) {
-  const P = G.pred || (G.pred = { x: me.x, y: me.y, hist: new Map(), hold: 0 });
-  if (m.phase !== 'live' || me.rollT > 0 || P.hold > 0) { P.hold = Math.max(0, P.hold - dt); P.x = me.x; P.y = me.y; return; }
-  const C = m.cfg.fighter;
-  let mx = +inp.mx || 0, my = +inp.my || 0;
-  const ml = Math.hypot(mx, my); if (ml > 1) { mx /= ml; my /= ml; }
-  let sp = C.speed;
-  const a = me.act;
-  if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
-  else if (inp.sprint && ml > 0.3 && !me.exhausted && me.stamina > 0) sp *= C.sprintMul;
-  else if (me.exhausted) sp *= C.exhaustedSpeed;
-  moveCircle(m.map, P, mx * sp * dt, my * sp * dt, me.r, me.team);
-  me.px = me.x = P.x; me.py = me.y = P.y;
-}
-function reconcile(me, ack, srv) {
-  const P = G.pred; if (!P) return;
-  const at = ack !== undefined ? P.hist.get(ack) : null;
-  for (const k of P.hist.keys()) if (ack === undefined || k <= ack) P.hist.delete(k);
-  if (!me.alive || me.rollT > 0 || Math.abs(me.vx) + Math.abs(me.vy) > 1) { P.x = srv.x; P.y = srv.y; P.hist.clear(); P.hold = me.rollT > 0 ? 0.1 : 0; return; }
-  if (!at) return;
-  const dx = srv.x - at.x, dy = srv.y - at.y;
-  if (Math.hypot(dx, dy) > 24) { P.x = srv.x; P.y = srv.y; P.hist.clear(); return; }   // too far apart: trust the server
-  P.x += dx; P.y += dy;
-  for (const h of P.hist.values()) { h.x += dx; h.y += dy; }
-}
-
 // ---------------- the loop ----------------
 // A mistake in one frame must never freeze the game: it's reported (once) and the next frame carries on.
 function frame(ts) {
@@ -183,7 +153,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
-  const now = ts / 1000, dt = Math.min(0.1, now - (G.last || now));
+  const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
   const m = G.m;
   if (m) {
@@ -196,11 +166,8 @@ function frameBody(ts) {
       while (G.acc >= step && n < 6 * fast) {
         n++;
         if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
-          if (playing && !G.paused) {
-            const inp = G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick };
-            G.netIn = mergeInput(G.netIn, inp);
-            if (G.me.alive) predictStep(m, G.me, inp, step);
-            if (++G.netN % 2 === 0) { send({ t: 'in', i: G.netIn, s: G.netN }); G.netIn = null; if (G.pred) G.pred.hist.set(G.netN, { x: G.pred.x, y: G.pred.y }); }
+          if (playing && G.play) {
+            press(G.play, () => (G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick }), send);
           }
           G.acc -= step; continue;
         }
@@ -214,7 +181,8 @@ function frameBody(ts) {
       }
       if (n >= 6 * fast) G.acc = 0;
     }
-    G.alpha = G.online ? clamp((G.time - G.snapT) / 0.05, 0, 1) : running ? clamp(G.acc / step, 0, 1) : 1;   // (online: between two updates)
+    G.alpha = G.online && G.play ? 0 : running ? clamp(G.acc / step, 0, 1) : 1;
+    if (G.online && G.play) { show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
@@ -244,7 +212,7 @@ function frameBody(ts) {
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
     G.bgSkip = behind ? ((G.bgSkip || 0) + 1) % 4 : 0;
-    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
+    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
     if (behind && !G.bgSkip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
@@ -437,7 +405,7 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: RARITY[w].color });
+      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
       break;
     }
@@ -640,7 +608,7 @@ function setPause(on) {
   G.paused = on; $('pause').hidden = !on;
   if (on) closeChat();
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
-  if (on && G.online) send({ t: 'in', i: { mx: 0, my: 0, atk: false, use: false, sprint: false } });
+  if (on && G.online && G.play) rest(G.play, send);
   pauseLabels();
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pause').classList.remove('wide'); }
 }
@@ -727,9 +695,12 @@ function boot() {
   });
   // ---- online rooms ----
   Net.on.room = room => {
+    // Reconnected too late: the server has forgotten the match and its room, and this is a new, empty room by the same code.
+    if (room.phase === 'lobby' && G.state === 'play' && G.online && G.rejoin && G.rejoin.auto && !room.auto) { Net.on.back(); return; }
+    G.roomAuto = !!room.auto;
     if (G.rejoin && (G.state !== 'play' || room.phase === 'lobby')) G.rejoin = null;   // (back in the room)
     showRoom(); hubRoom(room.code);
-    if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) startTitle();   // (the match ended while you weren't looking)
+    if (G.state === 'play' && G.online && room.phase === 'lobby' && $('results').hidden) { startTitle(); tell('That match ended while you were away', 'bad'); }
   };
   // A party's leader pressed Play: the matchmaker found a match; everyone in the party goes, and comes back after.
   Net.on.move = msg => { Net.party = msg.party || ''; joinRoom(msg.code, { name: playerName(), look: lookChoices(), team: msg.team, party: msg.party }); };
@@ -745,22 +716,7 @@ function boot() {
   Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
-    if (G.me && G.srv) { G.me.x = G.srv.x; G.me.y = G.srv.y; }   // (my copy shows my predicted spot: the server's goes back first)
-    for (const f of m.fighters) { f.px = f.x; f.py = f.y; }
-    for (const p of m.projectiles) { p.px = p.x; p.py = p.y; }
-    apply(m, d.ops); applyGrids(m, d.g);
-    for (const f of m.fighters) { if (f.px === undefined) { f.px = f.x; f.py = f.y; } if (!f.prev) f.prev = {}; }
-    for (const p of m.projectiles) if (p.px === undefined) { p.px = p.x; p.py = p.y; }
-    if (m.fighters.length !== G.byId.size || m.fighters.some(f => G.byId.get(f.id) !== f)) G.byId = new Map(m.fighters.map(f => [f.id, f]));
-    if (G.me) {
-      G.me = G.byId.get(G.me.id) || G.me;
-      G.srv = { x: G.me.x, y: G.me.y };
-      reconcile(G.me, d.acks ? d.acks[G.me.id] : undefined, G.srv);
-      if (G.pred && G.me.alive) { G.me.px = G.me.x = G.pred.x; G.me.py = G.me.y = G.pred.y; }
-    }
-    m.events = d.ev || [];
-    for (const e of m.events) onEvent(e);
-    G.snapT = G.time;
+    if (G.play && G.play.m === m) hear(G.play, d, performance.now() / 1000);
   };
   // A short message: in a match, a toast; in the lobby (where the match's toasts are hidden), a line at the bottom.
   const tell = (text, kind) => {
@@ -811,7 +767,7 @@ function boot() {
     const R = G.rejoin, inMatch = G.online && G.state === 'play' && G.m && G.m.phase !== 'over';
     const inLobby = G.state === 'title';
     if ((inMatch || inLobby) && (had || R) && (!R || R.n < 8)) {
-      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: inMatch && G.me ? G.me.team : undefined, back: inMatch && G.me ? G.me.id : undefined, n: 0 };
+      const r = G.rejoin = R || { code: Net.lastCode, party: Net.party, team: inMatch && G.me ? G.me.team : undefined, back: inMatch && G.me ? G.me.id : undefined, auto: G.roomAuto, n: 0 };
       if (r.code) {
         if (!r.n) { if (inMatch) toast('Connection lost. Reconnecting…', 'bad'); else tell('Connection lost. Reconnecting…', 'bad'); }
         r.n++;

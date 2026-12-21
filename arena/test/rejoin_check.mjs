@@ -31,12 +31,24 @@ else {
   if (!s2.online || s2.state !== 'play' || s2.id !== s0.id || s2.t < s1.t + 4) fail('after losing the signal, the page should be back in the match as the same fighter');
   if (people !== 1) fail(`the old connection left an idle copy of the player (${people} seats played by people, not 1)`);
   // back too late: the server closed the match (everyone gone 15 s). Not a frozen match: the lobby, and a line that says so
-  await page.evaluate(() => { const T = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => T(f, ms === 300 ? 17000 : ms, ...a); window.ARENA.net.ws.close(); });
+  await page.evaluate(() => { const T = window.setTimeout.bind(window); window.realTimeout = T; window.setTimeout = (f, ms, ...a) => T(f, ms === 300 ? 17000 : ms, ...a); window.ARENA.net.ws.close(); });
   await sleep(18500);
   const s3 = await st(), said = await page.evaluate(() => { const e = document.getElementById('lobbyMsg'); return e.hidden ? '' : e.textContent; });
   console.log('back too late:', JSON.stringify(s3), '·', said);
   if (s3.state !== 'title' || s3.online) fail('coming back to a match that has closed should put you in the lobby');
   if (!said) fail('the lobby should say what happened');
+  // the same, when the server has forgotten the room altogether (Cloudflare drops an empty one from memory within
+  // seconds; the local server doesn't): the code then opens a new, empty room. Still the lobby, a line, and no room.
+  await page.evaluate(() => { window.setTimeout = window.realTimeout; });
+  await page.click('#playBtn');
+  for (let i = 0; i < 30 && !(await st()).online; i++) await sleep(500);
+  await page.evaluate(() => { const G = window.ARENA; G.net.ws.close(); });
+  await page.evaluate(() => new Promise(r => { const t = setInterval(() => { const G = window.ARENA; if (G.rejoin) { G.rejoin.code = Array.from({ length: 5 }, () => 'ABCDEFGHJKLMNPQRSTUVWXYZ'[Math.random() * 24 | 0]).join(''); clearInterval(t); r(); } }, 5); }));
+  await sleep(2500);
+  const s5 = await st(), said5 = await page.evaluate(() => { const e = document.getElementById('lobbyMsg'); return e.hidden ? '' : e.textContent; });
+  console.log('back to a forgotten room:', JSON.stringify(s5), '·', said5);
+  if (s5.state !== 'title' || s5.online || s5.open) fail('coming back to a room the server forgot should put you in the lobby, in no room');
+  if (!said5) fail('the lobby should say what happened (forgotten room)');
   // leaving while it's reconnecting: you stay in the lobby
   await page.click('#playBtn');
   for (let i = 0; i < 30 && !(await st()).online; i++) await sleep(500);

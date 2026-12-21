@@ -297,21 +297,31 @@ function errand(m, f, b, reach) {
 // Raiding: carry the fire to the leading team's fort and throw it at a wall (or the Hearth, if it's in reach).
 // Team plans: every minute or two a bot team decides whether to raid (usually the team that's winning). While the
 // plan lasts, its fighters who are healthy and armed head over together, so a raid has a real chance.
+// How well a fort is held: its walls (stone counts double, a watchtower for eight), and anyone home.
+function defence(m, team) {
+  const fo = m.map.forts[team]; let n = 0;
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' ? 8 : 1;
+  for (const f of m.fighters) if (f.alive && f.team === team && Math.hypot(f.x - fo.x, f.y - fo.y) < 170) n += 6;
+  return n;
+}
 function teamPlan(m, team) {
   m._plans = m._plans || {};
   let p = m._plans[team];
   if (!p || m.time > p.until) {
     const others = m.teams.filter(t => t.id !== team).sort((a, b) => b.score - a.score);
-    const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.55;   // muster near the end of the safe start
-    const target = rnd(m) < 0.7 ? others[0].id : others[Math.floor(rnd(m) * others.length)].id;
-    p = m._plans[team] = { raid, target, until: m.time + (raid ? 85 : 35 + rnd(m) * 45) };
+    const raid = m.phase === 'live' && m.time - m.liveT > m.cfg.match.safeTime - 25 && rnd(m) < 0.85;   // muster near the end of the safe start
+    // Whose fort: mostly the team in the lead; often the one with the thinnest defences, so a fort nobody looks after
+    // gets hit again and again (Connor, 21 Dec: a Hearth can be farmed if it isn't defended); now and then anyone's.
+    const lit = others.filter(t => t.hearth), pick = rnd(m), any = lit.length ? lit : others;
+    const target = (pick < 0.4 ? any[0] : pick < 0.85 ? any.slice().sort((a, b) => defence(m, a.id) - defence(m, b.id))[0] : any[Math.floor(rnd(m) * any.length)]).id;
+    p = m._plans[team] = { raid, target, until: m.time + (raid ? 95 : 25 + rnd(m) * 30), last: m.time + 170 };
     if (raid) {                                        // meet outside their fort, on our side, then go in together
       const fo = m.map.forts[target], home = m.map.forts[team], a = Math.atan2(home.y - fo.y, home.x - fo.x), d = (m.cfg.map.buildRadius + 3) * TSZ(m);
       p.stage = nearestOpen(m.map, fo.x + Math.cos(a) * d, fo.y + Math.sin(a) * d, team);
       p.go = false; p.stageT = m.time; p.breach = null; p.open = false; p.pathT = 0;
       // ...or, often, go for one of their buildings out in the open (a mill, a quarry, an outpost): quicker points
       const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost'));
-      if (soft.length && rnd(m) < 0.6) {
+      if (soft.length && rnd(m) < (m.teams[target].hearth ? 0.3 : 0.9)) {
         soft.sort((x, y) => Math.hypot(x.tx - home.tx, x.ty - home.ty) - Math.hypot(y.tx - home.tx, y.ty - home.ty));
         p.bld = { tx: soft[0].tx, ty: soft[0].ty, id: soft[0].id };
       }
@@ -372,14 +382,18 @@ function raid(m, f, b) {
     }
     if (p && p.raid && p.target === lead.id && m.time < p.until) {   // a team raid: muster, then in together
       p.team = f.team;
+      // Beaten back (nobody's left at their fort): gather outside again instead of running in one at a time.
+      if (p.go && !p.ping && m.time - p.goT > 9 && !m.fighters.some(g => g.alive && g.team === f.team && g.bot && g.bot.role === 'fighter' && Math.hypot(g.x - fo.x, g.y - fo.y) < 190)) {
+        p.go = false; p.stageT = m.time; p.until = Math.max(p.until, Math.min(p.last, m.time + 55));
+      }
       if (!p.go) {
         const here = m.fighters.filter(g => g.alive && g.team === f.team && Math.hypot(g.x - p.stage.x, g.y - p.stage.y) < 56).length;
         const pinger = p.ping ? m.fighters.find(g => g.id === p.by) : null;
         const leading = pinger && pinger.alive && (Math.hypot(pinger.x - p.stage.x, pinger.y - p.stage.y) < 90 || Math.hypot(pinger.x - fo.x, pinger.y - fo.y) < 150);
         const canHit = !hearthSafe(m) || (p.fixed && p.ping);   // (in the safe start only walls and buildings can be hit)
-        // a ping waits for the bots who are coming (up to three), not a fixed number
-        const coming = p.ping ? m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && g.bot.role !== 'builder' && g.hp + g.armor > 35).length : 3;
-        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) p.go = true;
+        // wait for whoever is coming (up to three), not a fixed number: in small teams that's one or two
+        const coming = m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && (p.ping ? g.bot.role !== 'builder' : g.bot.role === 'fighter') && g.hp + g.armor > 35).length;
+        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) { p.go = true; p.goT = m.time; }
         else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
       }
       const fixed = p.fixed ? pieceAt(m, p.fixed.tx, p.fixed.ty) : null;     // the wall a player pinged: that one
@@ -388,6 +402,7 @@ function raid(m, f, b) {
       if (!tgt) { p.pathT = 0; return null; }
       b.job = { kind: 'raid', tx: tgt.tx, ty: tgt.ty, melee: true };
       const x = (tgt.tx + 0.5) * TS, y = (tgt.ty + 0.5) * TS, a = Math.atan2(f.y - y, f.x - x);
+      if (p.last && Math.hypot(f.x - x, f.y - y) < 40) p.until = Math.max(p.until, Math.min(p.last, m.time + 12));   // somebody's at the wall or the Hearth: the raid isn't called off now
       b.goal = nearestOpen(m.map, x + Math.cos(a) * 14, y + Math.sin(a) * 14, f.team); b.gkind = 'raid';
       return 'raid';
     }

@@ -12,9 +12,22 @@ export const Net = {
 const here = p => new URL(p, location.href);
 // This page, to the server: a long random number, so a new connection from the same page takes over from its old one.
 const SID = (() => { try { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } })();
-// For testing a slow connection: ?lag=150 holds every message 150 ms each way.
-const LAG = Math.min(1000, +new URLSearchParams(location.search).get('lag') || 0);
-const later = fn => (LAG ? setTimeout(fn, LAG) : fn());
+// For testing a bad connection: ?lag=100,60,300,3000 makes every message take 50 ms each way, plus up to about 60 more at
+// random, and holds everything up for around 300 ms every 3 s or so (in order, as a real connection does: a lost piece
+// holds up all that comes after it). ?lag=100 alone: slow, but steady.
+const [LAG, JITTER, STALL, STALLS] = (new URLSearchParams(location.search).get('lag') || '').split(',').map(v => Math.max(0, Math.min(5000, +v || 0)));
+let stuckTill = 0;
+if (LAG && STALL && STALLS) setInterval(() => { if (Math.random() < 0.8) stuckTill = performance.now() + STALL * (0.5 + Math.random()); }, STALLS);
+const line = () => {
+  let last = 0;
+  return fn => {
+    if (!LAG) { fn(); return; }
+    const now = performance.now();
+    last = Math.max(last, Math.max(now, stuckTill) + LAG / 2 + (JITTER ? -Math.log(1 - Math.random() * 0.98) * JITTER / 2 : 0));
+    setTimeout(fn, last - now);
+  };
+};
+const later = line(), laterOut = line();
 
 // Is there a server behind this page? (Asked once, quietly.)
 export async function checkOnline() {
@@ -49,7 +62,7 @@ export function joinRoom(code, hello) {
   let heard = performance.now(), woke = heard;
   const beat = setInterval(() => {
     const now = performance.now(); if (now - woke > 5000) heard = Math.max(heard, now); woke = now;
-    if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c: performance.now() })); else if (ws.readyState > 1) clearInterval(beat);
+    if (ws.readyState === 1) { const c = performance.now(); laterOut(() => { if (ws.readyState === 1) ws.send(JSON.stringify({ t: 'ping', c })); }); } else if (ws.readyState > 1) clearInterval(beat);
     if (Net.ws === ws && Net.room && performance.now() - heard > 6000) { clearInterval(beat); const f = ws.onclose; ws.onclose = null; try { ws.close(); } catch (e) { /* fine */ } if (f) f(); }
   }, 2000);
   ws.onmessage = e => later(() => {
@@ -93,7 +106,7 @@ export function leaveRoom() {
   if (ws) hubRoom('');                               // (friends see you've left the room)
   if (ws) try { ws.close(); } catch (e) { /* fine */ }
 }
-export function send(o) { const ws = Net.ws, text = JSON.stringify(o); later(() => { if (ws && ws.readyState === 1) ws.send(text); }); }
+export function send(o) { const ws = Net.ws, text = JSON.stringify(o); laterOut(() => { if (ws && ws.readyState === 1) ws.send(text); }); }
 export const inRoom = () => !!(Net.ws && Net.room);
 export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you && p.leader));
 

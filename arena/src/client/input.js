@@ -41,6 +41,7 @@ export const Input = {
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null },   // aiming a firebomb or a spell from its button
+  lag: 0,                            // online: how far behind what you see is, in seconds (netplay.js): auto-aim leads by it
   wait: {}, atkT: -9, back: null,                          // presses that came a moment too early
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
   aimInfo: { manual: false, angle: 0, dragging: false, target: 0, lock: 0 },   // target: the enemy the red corners mark
@@ -266,12 +267,14 @@ function velocity(g) {
 // drawn, as in fireArrow); with a blade, a touch ahead.
 function leadAim(me, t) {
   const W = WEAPONS[weaponOf(me).w], v = velocity(t);
-  let lead = 0.05;
+  let lead = 0;
   if (W.kind === 'bow') {
     const B = WEAPONS.bow, frac = me.act && me.act.type === 'draw' ? clamp(me.act.t / B.drawTime, 0, 1) : 0, speed = B.minSpeed + (B.maxSpeed - B.minSpeed) * frac;
     lead = Math.hypot(t.x - me.x, t.y - me.y) / speed;
     lead = Math.min(0.9, Math.hypot(t.x + v.vx * lead - me.x, t.y + v.vy * lead - me.y) / speed);   // once more, from where they'll be
   }
+  else lead = 0.05;
+  lead += Input.lag;
   return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
@@ -287,7 +290,7 @@ export function tossAim(m, me, act, view) {
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
     if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
-    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), x = g.x + (v.vx * d0) / speed, y = g.y + (v.vy * d0) / speed, d = Math.hypot(x - me.x, y - me.y);
+    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), ahead = d0 / speed + Input.lag, x = g.x + v.vx * ahead, y = g.y + v.vy * ahead, d = Math.hypot(x - me.x, y - me.y);
     if (d > far || d < near || !lineClear(m.map, me.x, me.y, x, y, me.team)) continue;
     const k = jar ? Math.abs(d - F.throw) : d;
     if (k < bs) { bs = k; best = Math.atan2(y - me.y, x - me.x); }
@@ -365,7 +368,7 @@ export function sample(m, me, toWorld) {
   I.aimedSpell = me.spell === 'fireball' || me.spell === 'blink';
   // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
   const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
-  for (const [k, no] of [['roll', busy || me.rollCd > 0], ['swap', busy], ['heal', busy || a]]) {
+  for (const [k, no] of [['roll', busy || me.rollCd > -0.034], ['swap', busy], ['heal', busy || a]]) {
     if (latch[k] && no) { W[k] = { t: m.time, v: latch[k] }; latch[k] = false; }
     else if (W[k] && (!no || m.time - W[k].t > 0.3 || m.time < W[k].t)) { if (Math.abs(m.time - W[k].t) < 0.6) latch[k] = latch[k] || W[k].v; delete W[k]; }   // (older: you fell since)
   }

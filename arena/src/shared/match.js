@@ -100,26 +100,20 @@ export function stepMatch(m, inputs) {
     if (m.countdown <= 0) { m.phase = 'live'; m.liveT = m.time; emit(m, 'start', {}); }
   }
 
+  let still = null;                                       // (online: whose buttons haven't arrived yet. They wait: net.js)
   for (const f of m.fighters) {
-    const I = inputs[f.id] || NO_INPUT;
-    if (I.say && f.ctrl === 'human' && typeof I.say.text === 'string') say(m, f, I.say.text, !!I.say.all);   // chat (fallen people can talk too)
-    if (typeof I.pick === 'string' && BUILDINGS.armory.weapons.includes(I.pick)) f.pick = I.pick;   // the armory weapon you want
+    const given = inputs[f.id], list = Array.isArray(given) ? given : [given || NO_INPUT];   // (a list: a person online, catching up)
+    if (given && given.say && f.ctrl === 'human' && typeof given.say.text === 'string') say(m, f, given.say.text, !!given.say.all);   // chat (fallen people can talk too)
+    for (const I of list) if (typeof I.pick === 'string' && BUILDINGS.armory.weapons.includes(I.pick)) f.pick = I.pick;   // the armory weapon you want
     if (!f.alive) {
-      if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
+      for (const I of list) if (I.spawn !== undefined) f.spawnAt = I.spawn;   // where to come back: 0 the Hearth, or an outpost's id
       if (m.phase === 'live') { f.respawnT -= dt; if (f.respawnT <= 0) respawn(m, f); }
       continue;
     }
-    interact(m, f, I, dt);
-    if (I.call && !f.prev.call) callShipment(m, f);
-    if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
-    if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
-      const t = useTarget(m, f);
-      if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
-    }
-    actFighter(m, f, I, dt);
-    f.prev = { atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast };
+    if (!list.length) { (still || (still = new Set())).add(f); continue; }
+    for (let k = 0; k < list.length && f.alive; k++) { if (k) moveFighter(m, f, dt); doButtons(m, f, list[k], dt); }
   }
-  moveFighters(m, dt);
+  moveFighters(m, dt, still);
   updateProjectiles(m, dt);
   updateFires(m, dt);
   autoPickup(m);
@@ -132,6 +126,31 @@ export function stepMatch(m, inputs) {
     for (const d of m.drops) if (d.state === 'open') d.t += dt;
   }
   m.tick++; m.time += dt;
+}
+
+const pressed = I => ({ atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast });
+// One living fighter's buttons for one tick (the moving comes after).
+function doButtons(m, f, I, dt) {
+  interact(m, f, I, dt);
+  if (I.call && !f.prev.call) callShipment(m, f);
+  if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
+  if (I.upgrade && !f.prev.upgrade && m.phase === 'live') {   // at your armory: upgrade it
+    const t = useTarget(m, f);
+    if (t && t.kind === 'armory') tryBuild(m, f, { kind: 'armory', tx: t.o.tx, ty: t.o.ty });
+  }
+  actFighter(m, f, I, dt);
+  f.prev = pressed(I);
+}
+// Online, a person's own screen plays their buttons at once, on its own copy of their fighter (client/netplay.js): the
+// moving, rolling, swinging and stamina above, without touching anything or anyone else. w: a stand-in for the match
+// (w.guess: swings don't land). before: the buttons of the tick before, when starting from the server's copy.
+export function guessTick(w, f, I, dt, before) {
+  if (before || !f.prev) f.prev = pressed(before || {});
+  const a = f.act;
+  if (a && a.type === 'open') { if (!I.use || f.rollT > 0) f.act = null; else a.t = Math.min(a.dur, a.t + dt); }
+  actFighter(w, f, I, dt);
+  f.prev = pressed(I);
+  moveFighter(w, f, dt);
 }
 
 function respawn(m, f) {
@@ -165,28 +184,32 @@ function randomHome(m, team) {
   }
   return null;
 }
-function moveFighters(m, dt) {
-  const C = m.cfg.fighter, map = m.map, fr = Math.exp(-C.knockFriction * dt);
+function moveFighter(m, f, dt) {
+  const C = m.cfg.fighter, fr = Math.exp(-C.knockFriction * dt);
+  let vx, vy;
+  if (f.rollT > 0) {                                     // a roll: fast at first, slowing to a stop
+    const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
+    vx = f.rdx * sp; vy = f.rdy * sp;
+  } else {
+    let sp = C.speed;
+    const a = f.act;
+    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+    if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
+    if (f.sprinting) sp *= C.sprintMul;
+    else if (f.exhausted) sp *= C.exhaustedSpeed;
+    vx = f.mx * sp; vy = f.my * sp;
+  }
+  vx += f.vx; vy += f.vy;
+  moveCircle(m.map, f, vx * dt, vy * dt, f.r, f.team);
+  f.vx *= fr; f.vy *= fr;
+  if (Math.abs(f.vx) < 1) f.vx = 0;
+  if (Math.abs(f.vy) < 1) f.vy = 0;
+}
+function moveFighters(m, dt, still) {
+  const map = m.map;
   for (const f of m.fighters) {
     if (!f.alive) continue;
-    let vx, vy;
-    if (f.rollT > 0) {                                   // a roll: fast at first, slowing to a stop
-      const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
-      vx = f.rdx * sp; vy = f.rdy * sp;
-    } else {
-      let sp = C.speed;
-      const a = f.act;
-      if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
-      if (m.time < f.slowT) sp *= SPELLS.frost.slow;          // frost
-      if (f.sprinting) sp *= C.sprintMul;
-      else if (f.exhausted) sp *= C.exhaustedSpeed;
-      vx = f.mx * sp; vy = f.my * sp;
-    }
-    vx += f.vx; vy += f.vy;
-    moveCircle(map, f, vx * dt, vy * dt, f.r, f.team);
-    f.vx *= fr; f.vy *= fr;
-    if (Math.abs(f.vx) < 1) f.vx = 0;
-    if (Math.abs(f.vy) < 1) f.vy = 0;
+    if (!still || !still.has(f)) moveFighter(m, f, dt);
     f.moving = Math.hypot(f.x - f.px, f.y - f.py) > 0.2;
   }
   // Fighters don't stand inside each other (rolling slips past).
