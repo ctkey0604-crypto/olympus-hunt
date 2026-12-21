@@ -8,9 +8,10 @@ handoffs below are history.**
 ## Start here (21 Dec 2026, late): for a session looking the game over
 
 ### Where it stands
-- **Live** at olympushunt.com/hearthenfell/: **0.8.0** (Worker version e8468364, 21 Dec).
-- **0.9.0 is on the branch `claude/pensive-lamport-hycwyu`, tested, and not live**: it needs Connor's go-ahead (see "Putting
-  it on olympushunt.com/hearthenfell").
+- **Live** at olympushunt.com/hearthenfell/: **0.9.0** (Worker version 4f715dcb, 21 Dec), the same as the branch
+  `claude/pensive-lamport-hycwyu`. Live checks passed: page matches the build, online_check, mm_check, rejoin_check, a match
+  in a browser; Olympus Hunt still answers. The next version needs Connor's go-ahead (see "Putting it on
+  olympushunt.com/hearthenfell").
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
 
@@ -27,6 +28,7 @@ handoffs below are history.**
   as you get near, birds when it's calm. The lobby has a slow tune on lute and flute; in a match drums and low strings
   join in as danger grows. Real flames with embers and smoke, chips that tumble, sparks off armour and stone, dust, leaves.
 - **Privacy page** now says what online play sends and keeps, and how to delete it. It has no contact address yet.
+  Its address, olympushunt.com/hearthenfell/privacy.html, used to send people to a missing page on Olympus Hunt; fixed in worker.js.
 - **Coming back too late** to a room that's gone says so (in 0.8.0 the lobby just appeared).
 - A match's room is now made near the first player (`nearTo` in worker.js, Cloudflare's `locationHint`). Not checked live.
 
@@ -52,7 +54,6 @@ Everything in the table under "Changing it" passes on 0.9.0, the online ones aga
    get wrong.
 
 ### Waiting on Connor (don't guess)
-- [ ] **Put 0.9.0 live?**
 - [ ] **A contact address for the privacy page.** Connor only has a personal one, which must not be published.
 - [ ] **Big monitors** (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
   title placement (they measure real positions), so it needs its own layout pass.

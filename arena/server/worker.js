@@ -67,7 +67,9 @@ export default {
     // the game's files
     const u = new URL(req.url);
     u.pathname = path || '/';
-    return env.ASSETS.fetch(new Request(u, req));
+    const res = await env.ASSETS.fetch(new Request(u, req)), to = res.headers.get('Location');
+    if (!to || !to.startsWith('/') || path === url.pathname) return res;
+    return new Response(null, { status: res.status, headers: { Location: BASE + to } });   // (privacy.html -> privacy: keep people on this side of the site)
   },
 };
 
