@@ -24,6 +24,11 @@ async function screen(b, name, o) {
     if (r < 0) off += ` ${pg} ${Math.round(r)}px`;
   }
   say(!off, 'every page of the main menu can be read from its top' + off);
+  // v1.0: What's New's Back button was under the market ticker on a laptop
+  const back = await p.evaluate(async () => { renderTitle('news'); await new Promise(r => setTimeout(r, 200));
+    const b = [...document.querySelectorAll('#start .tpanel button')].find(e => e.textContent.trim() === 'Back').getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.bottom - 4);
+    return !!at && at.textContent.trim() === 'Back'; });
+  say(back, 'What’s New’s Back button shows without scrolling');
   await p.evaluate(() => renderTitle('new'));
   if (name !== 'small') say(await p.evaluate(() => $('#tgo').getBoundingClientRect().bottom <= innerHeight - 30), 'Open for business shows without scrolling');
   await p.fill('#coInput', 'Hartwell Timber'); await p.click('#tgo'); await p.waitForSelector('#app:not([hidden])');
@@ -57,6 +62,17 @@ async function screen(b, name, o) {
   await p.evaluate(() => { openModal('stocks'); UI.investTab = 'stocks'; UI.modalSig = ''; renderModal(true); }); const l2 = await lines('.tbuy .btn');
   await p.evaluate(() => { UI.investTab = 'portfolio'; closeModal(); });
   say(l1 >= 0 && l1 < 4 && l2 >= 0 && l2 < 4, 'the amounts in Market and Trade stay on one line');
+
+  // v1.0: a section folded open stays open when the window is drawn again, and one folded shut stays shut
+  const fold = await p.evaluate(async () => {
+    const r = {}, last = () => [...document.querySelectorAll('#mBody details')].pop(), wait = ms => new Promise(f => setTimeout(f, ms));
+    openModal('stocks'); UI.investTab = 'mine'; UI.modalSig = ''; renderModal(true);
+    last().querySelector('summary').click(); renderModal(true); r.open = last().open;          // drawn again in the same instant
+    last().querySelector('summary').click(); await wait(50); renderModal(true); r.shut = !last().open;
+    UI.investTab = 'portfolio'; closeModal();
+    return r;
+  });
+  say(fold.open && fold.shut, 'a section you fold open stays open when the window is drawn again');
 
   // every window: nothing off the side, open at the top
   let bad = 0;

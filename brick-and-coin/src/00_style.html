@@ -746,6 +746,8 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @media (min-width:901px) and (max-width:1060px){#boostChip{display:none}}
 .pickrow.mktq>.lab{width:auto;white-space:nowrap}
 .tbox{justify-content:safe center}   /* a page taller than the screen starts at its top: plain centring put the logo out of reach */
+@media (min-width:761px) and (min-height:541px){.tbox .wn2{height:min(560px,calc(100dvh - 370px))}}   /* v1.0: its Back button was under the ticker */
+@media (orientation:portrait) and (max-height:700px){.tbox.sub{gap:8px;padding-top:max(10px,env(safe-area-inset-top))}.tbox.sub .brand,.tbox.sub .ver{display:none}.tbox.sub .title{font-size:30px}.tbox.sub .tpanel{padding-top:10px;gap:8px}.tbox.sub .tpanel h2{font-size:28px}.tbox .wn2{height:calc(100dvh - 230px)}}
 /* phones on their side: your company's name, and Invest's list beside the one picked */
 @media (orientation:landscape) and (max-height:540px){
   .lv-area{display:none}

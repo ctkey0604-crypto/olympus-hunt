@@ -386,10 +386,18 @@ function propView(k) {
     <p class="muted" style="font-size:13px">${P.about}</p>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
+// v1.0: a section folded open stays open when the screen is drawn again (each is known by its heading). It used to fold shut
+// under whoever was reading it, and "Add a line by hand" did at every choice made in it.
+const foldKey = d => (d.dataset.i || '') + '|' + (d.querySelector('summary') || d).textContent.replace(/[\d.,$]+/g, '#');
+function drawKeep(el, html) {
+  const was = new Map([...el.querySelectorAll('details')].map(d => [foldKey(d), d.open]));
+  el.innerHTML = html;
+  if (was.size) for (const d of el.querySelectorAll('details')) { const o = was.get(foldKey(d)); if (o !== undefined && o !== d.open) d.open = o; }
+}
 function renderSide(force) {
   const v = sideView();
   if (!force && v.sig !== UI.sideSig && pressing()) return;   // v0.48: not under a finger or a mouse button that's down
-  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; el.innerHTML = '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html; updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
+  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; drawKeep(el, '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html); updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
   updateLive($('#side'));
 }
 
@@ -414,7 +422,7 @@ function renderModal(force) {
   if (!force && v.sig !== UI.modalSig && (typingIn($('#mBody')) || pressing())) { modalLive(); return; }
   if (force || v.sig !== UI.modalSig) {
     const sh = $('#modal .sheet'), top = sh.scrollTop, box = $('#loadBox'), typed = box ? box.value : '';   // v0.04: a pasted save code survives the redraw
-    $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
+    $('#mTitle').textContent = v.title; drawKeep($('#mBody'), v.html); modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
     if (typed && $('#loadBox')) $('#loadBox').value = typed;
     if (v.after) v.after();
   }

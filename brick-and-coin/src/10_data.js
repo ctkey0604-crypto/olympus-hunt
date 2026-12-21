@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.53';
+const VERSION = 'v1.0';
 // v0.53: Trading Cards are switched off for now (the owner: "remove the cards from both games for now"): no buttons, no help page,
 // no coin banners. Set it to true to bring them back. Cards, coins and gems stay in Olympus Hunt's card bank, untouched.
 const CARDS_OPEN = false;
@@ -836,6 +836,12 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v1.0', date: '2026-12-21', k: 'new note fix note note', title: 'Brick & Coin 1.0', items: [
+    '<b>The full release.</b> Millbrook opened with three parts of town and 18 products. It now has ten levels from Main Street to Tycoon Row, 21 products, five landmarks, and up to five companies of your own.',
+    '<b>Everything you’ve built carries on.</b> Your companies, cash, shares and homes are just as you left them. There’s nothing to restart.',
+    '<b>Sections stay open.</b> Ones you fold out, like Add a line by hand or How going public works, used to snap shut while you were in them.',
+    '<b>A clean-up first.</b> Phones, laptops and menus all got a big tidy-up on the way here. It’s listed under v0.53.',
+    '<b>What should come next?</b> Suggest an idea or vote for one in Community voting, or tell us in Discussion if something looks wrong. Thank you for playing.'] },
   { v: 'v0.53', date: '2026-12-21', k: 'new imp imp imp imp fix fix fix fix note', title: 'A big tidy-up', items: [
     '<b>Production on an upright phone.</b> It’s a chart now, from raw goods at the top to Gold Hill at the bottom, with every product on the screen. The old web ran off both sides.',
     '<b>Upright phones, all over.</b> Every Invest tab fits (Your companies was cut off), the Menu’s sections are a neat grid, starting a company fits on one screen, you can read your company’s name, and every amount in Market and Stocks is on one line.',

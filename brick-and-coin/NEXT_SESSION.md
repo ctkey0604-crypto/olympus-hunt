@@ -1,17 +1,17 @@
 # Brick & Coin: notes for the next session
 
-Updated 12 Dec 2026, when **v0.51** (a Director in every company) went live at brickncoin.com, the day after v0.50. He said
-"Go for it" to that push; the rule in §1 (ask before every push to `main`) still holds for the next one. Read §0 and §1 before changing
+Updated 21 Dec 2026, for **v1.0**. The rule in §1 (ask before every push to `main`) still holds for the next one. Read §0 and §1 before changing
 anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works (written up to v0.24;
 §3 below maps what came after). `BRICKNCOIN_SETUP_HANDOUT.md` is how the site was first set up.
 
 ## 0. Start here
 
-- **21 Dec 2026: v0.53, "A big tidy-up", is on branch `claude/admiring-noether-uldas4`, waiting for his yes to go live**
-  (check §1's rule, and whether `origin/main` already has it). He asked to "remove the cards from both games for now and put
-  the brickncoin add back on the banner of Olympus hunt", to "look for bugs and clean up UI and game flow", and said "I want
-  brickncoin 1.0 to be ready soon". Olympus Hunt 1.2.1 goes with it. Details in §5. **1.0 is his call:** when he says so it's
-  `VERSION` plus a What's New entry.
+- **21 Dec 2026: v0.53, "A big tidy-up", went live** with Olympus Hunt 1.2.1 (Connor: "Yes, push it live to both sites"). He
+  had asked to "remove the cards from both games for now and put the brickncoin add back on the banner of Olympus hunt" and to
+  "look for bugs and clean up UI and game flow". Details in §5.
+- **v1.0 came the same day** (Connor: "make it brickncoin 1.0"): v0.53 with the new version number, a What's New entry, and
+  start-menu pages that fit (What's New's Back button was under the ticker on a laptop). Check `VERSION` on `origin/main` to see whether it's live. The version is only ever compared for
+  being the newest (the NEW badge), so any text works.
 - **Trading Cards are switched off, not taken out:** `CARDS_OPEN = false` in `src/10_data.js` (and in Olympus Hunt's
   `game-src/94_cards.js`). Set both to `true`, bump both versions and rebuild to bring them back. The servers and the card
   bank weren't touched, so coins still add up behind the scenes. He says the achievements "aren't working properly with the
@@ -178,6 +178,10 @@ node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owne
 
 The briefs this file used to carry (the manager system, 30 Nov; quality of life for v0.36, 1 Dec; the buyouts plan) are
 all done. They're in this file's git history if you need the reasoning.
+
+**v1.0 (21 Dec): the full release.** v0.53 with a new number and its What's New entry; What's New and small phones'
+start-menu pages fit above the ticker, and fold-out sections (`<details>`) keep their state across redraws (`drawKeep` in
+`50_ui.js`; use it for any panel that has one).
 
 **v0.53 (21 Dec): a big tidy-up.** Found by tapping at random through every window on four screens and by reading
 screenshots of each one.
