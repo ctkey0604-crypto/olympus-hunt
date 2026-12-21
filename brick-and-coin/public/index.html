@@ -769,6 +769,8 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @media (min-width:901px) and (max-width:1060px){#boostChip{display:none}}
 .pickrow.mktq>.lab{width:auto;white-space:nowrap}
 .tbox{justify-content:safe center}   /* a page taller than the screen starts at its top: plain centring put the logo out of reach */
+@media (min-width:761px) and (min-height:541px){.tbox .wn2{height:min(560px,calc(100dvh - 370px))}}   /* v1.0: its Back button was under the ticker */
+@media (orientation:portrait) and (max-height:700px){.tbox.sub{gap:8px;padding-top:max(10px,env(safe-area-inset-top))}.tbox.sub .brand,.tbox.sub .ver{display:none}.tbox.sub .title{font-size:30px}.tbox.sub .tpanel{padding-top:10px;gap:8px}.tbox.sub .tpanel h2{font-size:28px}.tbox .wn2{height:calc(100dvh - 230px)}}
 /* phones on their side: your company's name, and Invest's list beside the one picked */
 @media (orientation:landscape) and (max-height:540px){
   .lv-area{display:none}
@@ -869,7 +871,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v0.53';
+const VERSION = 'v1.0';
 // v0.53: Trading Cards are switched off for now (the owner: "remove the cards from both games for now"): no buttons, no help page,
 // no coin banners. Set it to true to bring them back. Cards, coins and gems stay in Olympus Hunt's card bank, untouched.
 const CARDS_OPEN = false;
@@ -1701,6 +1703,12 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
+  { v: 'v1.0', date: '2026-12-21', k: 'new note fix note note', title: 'Brick & Coin 1.0', items: [
+    '<b>The full release.</b> Millbrook opened with three parts of town and 18 products. It now has ten levels from Main Street to Tycoon Row, 21 products, five landmarks, and up to five companies of your own.',
+    '<b>Everything you’ve built carries on.</b> Your companies, cash, shares and homes are just as you left them. There’s nothing to restart.',
+    '<b>Sections stay open.</b> Ones you fold out, like Add a line by hand or How going public works, used to snap shut while you were in them.',
+    '<b>A clean-up first.</b> Phones, laptops and menus all got a big tidy-up on the way here. It’s listed under v0.53.',
+    '<b>What should come next?</b> Suggest an idea or vote for one in Community voting, or tell us in Discussion if something looks wrong. Thank you for playing.'] },
   { v: 'v0.53', date: '2026-12-21', k: 'new imp imp imp imp fix fix fix fix note', title: 'A big tidy-up', items: [
     '<b>Production on an upright phone.</b> It’s a chart now, from raw goods at the top to Gold Hill at the bottom, with every product on the screen. The old web ran off both sides.',
     '<b>Upright phones, all over.</b> Every Invest tab fits (Your companies was cut off), the Menu’s sections are a neat grid, starting a company fits on one screen, you can read your company’s name, and every amount in Market and Stocks is on one line.',
@@ -5613,10 +5621,18 @@ function propView(k) {
     <p class="muted" style="font-size:13px">${P.about}</p>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
+// v1.0: a section folded open stays open when the screen is drawn again (each is known by its heading). It used to fold shut
+// under whoever was reading it, and "Add a line by hand" did at every choice made in it.
+const foldKey = d => (d.dataset.i || '') + '|' + (d.querySelector('summary') || d).textContent.replace(/[\d.,$]+/g, '#');
+function drawKeep(el, html) {
+  const was = new Map([...el.querySelectorAll('details')].map(d => [foldKey(d), d.open]));
+  el.innerHTML = html;
+  if (was.size) for (const d of el.querySelectorAll('details')) { const o = was.get(foldKey(d)); if (o !== undefined && o !== d.open) d.open = o; }
+}
 function renderSide(force) {
   const v = sideView();
   if (!force && v.sig !== UI.sideSig && pressing()) return;   // v0.48: not under a finger or a mouse button that's down
-  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; el.innerHTML = '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html; updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
+  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; drawKeep(el, '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html); updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
   updateLive($('#side'));
 }
 
@@ -5641,7 +5657,7 @@ function renderModal(force) {
   if (!force && v.sig !== UI.modalSig && (typingIn($('#mBody')) || pressing())) { modalLive(); return; }
   if (force || v.sig !== UI.modalSig) {
     const sh = $('#modal .sheet'), top = sh.scrollTop, box = $('#loadBox'), typed = box ? box.value : '';   // v0.04: a pasted save code survives the redraw
-    $('#mTitle').textContent = v.title; $('#mBody').innerHTML = v.html; modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
+    $('#mTitle').textContent = v.title; drawKeep($('#mBody'), v.html); modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
     if (typed && $('#loadBox')) $('#loadBox').value = typed;
     if (v.after) v.after();
   }
