@@ -123,23 +123,27 @@ export function drawParts(ctx, P, seen) {
 // Lapping flames, w pixels wide and up to h tall, standing at (cx, y): dark edge, then deep, bright and pale.
 // Each size and colour is drawn once, as a loop of 14 pictures; after that a flame costs one drawImage.
 const LOOP = 14, flameArt = new Map();
+// A flame's pictures, one per step of its flicker: each made the first time it's shown, then kept. (A fire's height
+// follows how big it's grown, or a Hearth's health, so new sizes come up mid-match: making all 14 at once was a stall.)
 function flamePics(w, h, cols) {
   const key = w + '|' + h + '|' + cols[0]; let F = flameArt.get(key); if (F) return F;
-  F = []; const half = (w - 1) / 2, top = Math.ceil(h * 1.2) + 1, turn = Math.PI * 2 / LOOP;
-  for (let f = 0; f < LOOP; f++) {
-    const c = document.createElement('canvas'); c.width = w + 2; c.height = top; const g = c.getContext('2d'), H = [];
-    for (let i = 0; i < w; i++) {
-      const u = (i - half) / (half + 0.6), lick = 0.62 + 0.23 * Math.sin(f * turn * 2 + i * 1.15) + 0.2 * Math.sin(f * turn * 3 - i * 1.9) + 0.1 * Math.sin(f * turn * 5 + i * 3.1);
-      H.push(Math.max(1, Math.round(h * Math.max(0.1, 1 - u * u) * lick)));
-    }
-    g.fillStyle = '#1c1512'; for (let i = 0; i < w; i++) g.fillRect(i, top - H[i] - 1, 3, H[i] + 1);
-    [[1, 0], [0.68, 1], [0.36, 2]].forEach(([k, q]) => { g.fillStyle = cols[q]; for (let i = q; i < w - q; i++) { const n = Math.round(H[i] * k); if (n > 0) g.fillRect(i + 1, top - n, 1, n); } });
-    F.push(c);
-  }
+  F = new Array(LOOP).fill(null); F.w = w; F.h = h; F.cols = cols;
   flameArt.set(key, F); return F;
 }
+function flamePic(F, f) {
+  if (F[f]) return F[f];
+  const { w, h, cols } = F, half = (w - 1) / 2, top = Math.ceil(h * 1.2) + 1, turn = Math.PI * 2 / LOOP;
+  const c = document.createElement('canvas'); c.width = w + 2; c.height = top; const g = c.getContext('2d'), H = [];
+  for (let i = 0; i < w; i++) {
+    const u = (i - half) / (half + 0.6), lick = 0.62 + 0.23 * Math.sin(f * turn * 2 + i * 1.15) + 0.2 * Math.sin(f * turn * 3 - i * 1.9) + 0.1 * Math.sin(f * turn * 5 + i * 3.1);
+    H.push(Math.max(1, Math.round(h * Math.max(0.1, 1 - u * u) * lick)));
+  }
+  g.fillStyle = '#1c1512'; for (let i = 0; i < w; i++) g.fillRect(i, top - H[i] - 1, 3, H[i] + 1);
+  [[1, 0], [0.68, 1], [0.36, 2]].forEach(([k, q]) => { g.fillStyle = cols[q]; for (let i = q; i < w - q; i++) { const n = Math.round(H[i] * k); if (n > 0) g.fillRect(i + 1, top - n, 1, n); } });
+  return (F[f] = c);
+}
 export function flames(ctx, cx, y, w, h, t, cols, seed = 0) {
-  const F = flamePics(w, Math.max(2, Math.round(h)), cols), c = F[Math.floor(t * 18 + seed * 5) % LOOP];
+  const F = flamePics(w, Math.max(2, Math.round(h)), cols), c = flamePic(F, Math.floor(t * 18 + seed * 5) % LOOP);
   ctx.drawImage(c, Math.round(cx - w / 2) - 1, Math.round(y) - c.height);
 }
 

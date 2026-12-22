@@ -30,39 +30,57 @@ export function pixelsOf(src) {
   return x.getImageData(0, 0, w, h).data;
 }
 
-export function makeSprite(rows, pal = PAL, outline = OUTLINE) {
-  const h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const c = mkCanvas(w + 2, h + 2), x = cx2(c);
+// A sprite's pixels, worked out in memory (one colour per character of its rows, an outline round it): far quicker than
+// a canvas call per pixel, and the picture is the same. (A fighter is about 70 frames, each also flipped and in white.)
+const RGBA = new Map(), probe = { x: null };
+function rgba(col) {
+  let v = RGBA.get(col);
+  if (v !== undefined) return v;
+  const m = /^#([0-9a-f]{6})$/i.exec(col) || /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(col);
+  if (m && m[1].length === 6) { const n = parseInt(m[1], 16); v = (0xff000000 | ((n & 0xff) << 16) | (n & 0xff00) | ((n >> 16) & 0xff)) >>> 0; }
+  else if (m) { const r = parseInt(m[1] + m[1], 16), g = parseInt(m[2] + m[2], 16), b = parseInt(m[3] + m[3], 16); v = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; }
+  else {                                                   // anything else (a named colour, rgb()): let a canvas say
+    const x = probe.x || (probe.x = cx2(mkCanvas(1, 1))); x.clearRect(0, 0, 1, 1); x.fillStyle = col; x.fillRect(0, 0, 1, 1);
+    const d = x.getImageData(0, 0, 1, 1).data; v = ((d[3] << 24) | (d[2] << 16) | (d[1] << 8) | d[0]) >>> 0;
+  }
+  RGBA.set(col, v);
+  return v;
+}
+export function spritePixels(rows, pal = PAL, outline = OUTLINE) {
+  const h = rows.length, w = Math.max(...rows.map(r => r.length)), W = w + 2, H = h + 2, px = new Uint32Array(W * H);
   const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.';
   if (outline) {
-    x.fillStyle = outline;
+    const o = rgba(outline);
     for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
       if (filled(i, j)) continue;
-      if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) x.fillRect(i + 1, j + 1, 1, 1);
+      if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) px[(j + 1) * W + i + 1] = o;
     }
   }
   for (let j = 0; j < h; j++) for (let i = 0; i < rows[j].length; i++) {
     const ch = rows[j][i]; if (ch === '.') continue;
-    x.fillStyle = pal[ch] || '#f0f'; x.fillRect(i + 1, j + 1, 1, 1);
+    px[(j + 1) * W + i + 1] = rgba(pal[ch] || '#f0f');
   }
+  return { w: W, h: H, px };
+}
+// A canvas from pixels; flip: mirrored left to right; white: every pixel that shows, white (a fighter's hit flash).
+export function pixelCanvas(P, flip = false, white = false) {
+  const c = mkCanvas(P.w, P.h), x = cx2(c), img = x.createImageData(P.w, P.h), out = new Uint32Array(img.data.buffer);
+  for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) {
+    const v = P.px[j * P.w + (flip ? P.w - 1 - i : i)];
+    out[j * P.w + i] = white && v >>> 24 ? (v & 0xff000000) | 0xffffff : v;
+  }
+  x.putImageData(img, 0, 0);
   return c;
 }
+export function makeSprite(rows, pal = PAL, outline = OUTLINE) { return pixelCanvas(spritePixels(rows, pal, outline)); }
 export function flipCanvas(src) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; }
 export function solidCanvas(src, color) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c; }
-// A pixel sprite turned by any angle, pixel by pixel (nearest pixel, so it stays crisp), on a square canvas big enough
-// for any turn, centred.
+// A pixel sprite turned by any angle (nearest pixel, so it stays crisp), on a square canvas big enough for any turn,
+// centred. The canvas turns it itself: reading the pixels back to turn them by hand was slow (24 of these per fighter).
 export function rotPixels(src, ang) {
   const w = src.width, h = src.height, S = Math.ceil(Math.hypot(w, h)) | 1, c = mkCanvas(S, S), x = cx2(c);
-  const from = pixelsOf(src), out = x.createImageData(S, S), cos = Math.cos(ang), sin = Math.sin(ang);
-  for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) {
-    const dx = X + 0.5 - S / 2, dy = y + 0.5 - S / 2;
-    const sx = Math.floor(cos * dx + sin * dy + w / 2), sy = Math.floor(-sin * dx + cos * dy + h / 2);
-    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-    const i = (sy * w + sx) * 4, o = (y * S + X) * 4;
-    if (!from[i + 3]) continue;
-    out.data[o] = from[i]; out.data[o + 1] = from[i + 1]; out.data[o + 2] = from[i + 2]; out.data[o + 3] = from[i + 3];
-  }
-  x.putImageData(out, 0, 0);
+  x.imageSmoothingEnabled = false;
+  x.translate(S / 2, S / 2); x.rotate(ang); x.drawImage(src, -w / 2, -h / 2);
   return c;
 }
 export function rotCanvas(src) { const c = mkCanvas(src.height, src.width), x = cx2(c); x.translate(src.height, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0); return c; }

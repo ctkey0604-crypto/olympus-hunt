@@ -11,7 +11,7 @@ export const WEAPONS = {
   spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.36, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
   axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.5,  moveMul: 0.4,  knock: 230, lunge: 50, sfx: 'heavy' },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
-  bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 240, maxSpeed: 440, minRange: 220, maxRange: 400,
+  bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
 };
 export const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];

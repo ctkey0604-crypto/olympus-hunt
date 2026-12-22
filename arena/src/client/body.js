@@ -7,7 +7,7 @@
 // Letters: h/H hair, s/S skin, k eyes, a/A tunic (the team's colour), t belt and trim, f sandals.
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
 
-import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels } from './art.js';
+import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePixels, pixelCanvas } from './art.js';
 
 const LEGS = {
   stand: ['...ss..ss...', '...sS..sS...', '...ff..ff...'],
@@ -233,9 +233,16 @@ const HAT_PAL = {
   crown: { u: '#e9c04f', U: '#a8842a', v: '#c0392b' },
 };
 
+// A picture made the first time it's asked for, then kept.
+const lazy = (o, k, make) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = make(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
+// One frame: its pixels are worked out now; its four pictures (n, f flipped, wn and wf white for a hit) are made the first
+// time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
+// each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
 function frame(def, pal) {
-  const n = makeSprite(def.rows, pal), f = flipCanvas(n), gw = Math.max(...def.rows.map(r => r.length));
-  return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), ox: def.ox, gw, foot: def.rows.length - 1, hand: def.hand };
+  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.rows.length - 1, hand: def.hand };
+  lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
+  lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
+  return fr;
 }
 const CACHE = {};
 export const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
@@ -256,11 +263,12 @@ export function bodyFrames(look) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
   }
-  const r0 = makeSprite(ROLL, pal), l0 = flipCanvas(r0);
-  out.roll = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(r0, (i / ROLL_STEPS) * Math.PI * 2));
-  out.rollL = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2));
-  out.dead = rotCanvas(out.side.idle.n);
-  out.ghost = solidCanvas(r0, look.tunic[0]);
+  // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
+  lazy(out, 'ball', () => makeSprite(ROLL, pal));
+  lazy(out, 'roll', () => Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(out.ball, (i / ROLL_STEPS) * Math.PI * 2)));
+  lazy(out, 'rollL', () => { const l0 = flipCanvas(out.ball); return Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2)); });
+  lazy(out, 'dead', () => rotCanvas(out.side.idle.n));
+  lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   return (CACHE[key] = out);
 }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.

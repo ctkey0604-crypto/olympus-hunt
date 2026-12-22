@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 22 Dec 2026, version **0.9.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 22 Dec 2026, version **0.9.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -15,7 +15,26 @@ handoffs below are history.**
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
 
-### What 0.9.1 changes (22 Dec; on the branch, not live until Connor says go)
+### What 0.9.2 changes (22 Dec; on the branch; 0.9.1 is live, Worker deployed 22 Dec)
+- **No stalls when someone new comes on screen** (Connor: "I get down to 15 frames per second", "run smoothly on a lot
+  of things"). Each fighter's ~70 frames were all drawn at once, ~300 small canvases, the first time that fighter was
+  seen: about 60 ms each with the processor slowed 4x. Now a frame's pixels are worked out in memory and each picture
+  (plain, flipped, white for a hit) is made the first time it's drawn (`lazy`, `spritePixels`, `pixelCanvas` in
+  body.js and art.js): about 2 ms. The same for the roll's turns and the flames' flicker (`flamePic` in parts.js).
+  Every fighter frame is pixel for pixel the same as before (tools/sprite_sheet.mjs, old against new: 0 pixels differ).
+- **The bots' fort planning** (`findSpot` in bots.js: every 2 s, each kind of building a team lacks, up to 45x45 spots)
+  built strings and arrays for every spot: about 95 ms in one step, slowed 4x, on the server too. Now lookups made once
+  per search: about 24 ms. The bots choose exactly as before (sim_check's whole report is the same).
+- Together, slowed 4x: a full match 54 → 60 fps (the screen's limit), worst frame 183 → 33 ms. A crowded fight with
+  six fires burning: 54 fps, worst 50 ms. An online match (bots on the server): 60 fps, worst 17 ms.
+- **Hits**: no spray of chips or sparks off a fighter any more (Connor: "just looks dumb"), just the white flash, a
+  small star, the number and the slash. Armour breaking still bursts; burning gives off fewer embers.
+- **Arrows fly about 1.6x faster** (Connor: "way slower than they need to"): 380 for a quick tap, 700 at full draw
+  (were 240 and 440); range unchanged. Hits are checked along the whole flight, so nothing is skipped over. Tower
+  arrows are unchanged.
+- Drawing was already only what's on screen (Connor asked); the big costs were the ones above.
+
+### What 0.9.1 changes (22 Dec; live since 22 Dec)
 - **Faster** (Connor: "I frequently get down to like 40 frames per second"). The shadows of trees, rocks, stumps and
   bushes were stamped into a view-sized layer and blended in every frame; they're painted into the ground now
   (`shadows` in terrain.js), so only fighters' shadows are drawn each frame. After a tree falls or grows back, or a rock

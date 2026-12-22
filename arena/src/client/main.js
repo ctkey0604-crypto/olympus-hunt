@@ -454,13 +454,14 @@ function onEvent(e) {
       const g = F(e.id), src = e.by ? F(e.by) : null;
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0;
-      if (where(g.x, g.y)[0] > 0.05) {                     // thrown the way the blow went; steel sparks
-        const dir = awayFrom(src, g.x, g.y), n = Math.min(12, 3 + e.amount / 4);
-        if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 3, FIRE, 8, 40);
+      // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
+      // no spray of bits off them (Connor, 22 Dec: "a lot of particles coming off the players when you hit them ...
+      // just looks dumb"). Armour breaking still bursts; burning gives off a few embers.
+      if (where(g.x, g.y)[0] > 0.05) {
+        const dir = awayFrom(src, g.x, g.y);
+        if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 1, FIRE, 8, 40);
         else {
           star(fx.parts, g.x, g.y, 9, armorHit ? '#ffffff' : '#ffe9c9', 3 + Math.min(4, e.amount / 9));
-          if (armorHit) sparks(fx.parts, g.x, g.y, 9, n, dir, 2.2, 150, ['#ffffff', '#c9d6e3', '#ffe28a']);
-          else chips(fx.parts, g.x, g.y, 8, n, ['#d9493b', '#ff7a5c', '#7f2618'], dir, 1.9, 85);
           if (e.broke) chips(fx.parts, g.x, g.y, 9, 12, ['#c9d6e3', '#8fa3b8', '#ffffff'], dir, 7, 100);
         }
       }

@@ -593,30 +593,42 @@ function findSpot(m, team, kind, pref, taken) {
   for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
   const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
   const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
-  const chests = m.chests.map(c => [Math.floor(c.x / map.tile), Math.floor(c.y / map.tile)]);
+  // (Lookups made once per search, not once per spot: this runs every 2 s for each kind of building each team lacks,
+  // over up to 45x45 spots, and on the server too; building strings and small arrays for every spot made a match stall
+  // for a moment. The spots, their order and their scores are exactly as before.)
+  const x0 = Math.round(cx - R), y0 = Math.round(cy - R), sz = sizeOf(kind);
+  const tk = new Uint8Array(n * n);
+  for (const k of taken) { const c = k.indexOf(','), x = +k.slice(0, c), y = +k.slice(c + 1); if (x >= 0 && y >= 0 && x < n && y < n) tk[y * n + x] = 1; }
+  const byChest = new Uint8Array(n * n);                 // top-left spots that would put a 2x2 beside a chest (a tile all round)
+  for (const c of m.chests) { const x = Math.floor(c.x / map.tile), y = Math.floor(c.y / map.tile); for (let yy = y - 2; yy <= y + 1; yy++) for (let xx = x - 2; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < n && yy < n) byChest[yy * n + xx] = 1; }
+  let wantSum = null;                                   // mills and quarries: how many trees (or rocks) in any 6x6 square, at once
+  if (P.near) {
+    const want = P.near === 'tree' ? T.TREE : T.ROCK, N1 = n + 1;
+    wantSum = new Int32Array(N1 * N1);
+    for (let y = 0; y < n; y++) { let row = 0; for (let x = 0; x < n; x++) { row += map.tiles[y * n + x] === want ? 1 : 0; wantSum[(y + 1) * N1 + x + 1] = wantSum[y * N1 + x + 1] + row; } }
+  }
+  const wantIn = (ax, ay, bx, by) => {                  // trees (or rocks) in tiles ax..bx-1, ay..by-1 (clipped to the map)
+    const N1 = n + 1; ax = Math.max(0, ax); ay = Math.max(0, ay); bx = Math.min(n, bx); by = Math.min(n, by);
+    return bx <= ax || by <= ay ? 0 : wantSum[by * N1 + bx] - wantSum[ay * N1 + bx] - wantSum[by * N1 + ax] + wantSum[ay * N1 + ax];
+  };
   let best = null, bs = Infinity;
-  for (let ty = Math.round(cy - R); ty <= cy + R; ty++) for (let tx = Math.round(cx - R); tx <= cx + R; tx++) {
+  for (let ty = y0; ty <= cy + R; ty++) for (let tx = x0; tx <= cx + R; tx++) {
     if (tx < 2 || ty < 2 || blocksMove(map, tx, ty, -1)) continue;   // (most spots fall here: before any real work)
-    const tiles = footprint(kind, tx, ty);
     let ok = true, dmax = 0;
-    for (const [x, y] of tiles) {
-      if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || taken.has(x + ',' + y) || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
+    for (let fy = 0; fy < sz && ok; fy++) for (let fx = 0; fx < sz; fx++) {
+      const x = tx + fx, y = ty + fy;
+      if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || tk[y * n + x] || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
       const d = cheb(x, y); dmax = Math.max(dmax, d);
       if (d <= 1) { ok = false; break; }
       if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
     }
-    if (!ok || chests.some(([x, y]) => x >= tx - 1 && x <= tx + 2 && y >= ty - 1 && y <= ty + 2)) continue;   // (beside a chest: 2x2, a tile all round)
-    if (P.near) {
-      const want = P.near === 'tree' ? T.TREE : T.ROCK;
-      let found = false;
-      for (let y = ty - 2; y < ty + 4 && !found; y++) for (let x = tx - 2; x < tx + 4 && !found; x++) if (map.tiles[y * n + x] === want) found = true;
-      if (!found) continue;
-    }
+    if (!ok || byChest[ty * n + tx]) continue;
+    if (P.near && !wantIn(tx - 2, ty - 2, tx + 4, ty + 4)) continue;
     const mid = { x: tx + 1, y: ty + 1 };
     let sc;
     if (kind === 'armory' || kind === 'tower') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
-      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || taken.has(x + ',' + y)) tight = true;
+      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
