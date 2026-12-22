@@ -1168,7 +1168,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1242,12 +1242,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.9.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.9.2 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1268,7 +1268,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.9.1";
+const ARENA_VERSION = "0.9.2";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1522,7 +1522,7 @@ const WEAPONS = {
   spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.36, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
   axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.5,  moveMul: 0.4,  knock: 230, lunge: 50, sfx: 'heavy' },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
-  bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 240, maxSpeed: 440, minRange: 220, maxRange: 400,
+  bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
 };
 const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
@@ -4200,30 +4200,42 @@ function findSpot(m, team, kind, pref, taken) {
   for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
   const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
   const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
-  const chests = m.chests.map(c => [Math.floor(c.x / map.tile), Math.floor(c.y / map.tile)]);
+  // (Lookups made once per search, not once per spot: this runs every 2 s for each kind of building each team lacks,
+  // over up to 45x45 spots, and on the server too; building strings and small arrays for every spot made a match stall
+  // for a moment. The spots, their order and their scores are exactly as before.)
+  const x0 = Math.round(cx - R), y0 = Math.round(cy - R), sz = sizeOf(kind);
+  const tk = new Uint8Array(n * n);
+  for (const k of taken) { const c = k.indexOf(','), x = +k.slice(0, c), y = +k.slice(c + 1); if (x >= 0 && y >= 0 && x < n && y < n) tk[y * n + x] = 1; }
+  const byChest = new Uint8Array(n * n);                 // top-left spots that would put a 2x2 beside a chest (a tile all round)
+  for (const c of m.chests) { const x = Math.floor(c.x / map.tile), y = Math.floor(c.y / map.tile); for (let yy = y - 2; yy <= y + 1; yy++) for (let xx = x - 2; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < n && yy < n) byChest[yy * n + xx] = 1; }
+  let wantSum = null;                                   // mills and quarries: how many trees (or rocks) in any 6x6 square, at once
+  if (P.near) {
+    const want = P.near === 'tree' ? T.TREE : T.ROCK, N1 = n + 1;
+    wantSum = new Int32Array(N1 * N1);
+    for (let y = 0; y < n; y++) { let row = 0; for (let x = 0; x < n; x++) { row += map.tiles[y * n + x] === want ? 1 : 0; wantSum[(y + 1) * N1 + x + 1] = wantSum[y * N1 + x + 1] + row; } }
+  }
+  const wantIn = (ax, ay, bx, by) => {                  // trees (or rocks) in tiles ax..bx-1, ay..by-1 (clipped to the map)
+    const N1 = n + 1; ax = Math.max(0, ax); ay = Math.max(0, ay); bx = Math.min(n, bx); by = Math.min(n, by);
+    return bx <= ax || by <= ay ? 0 : wantSum[by * N1 + bx] - wantSum[ay * N1 + bx] - wantSum[by * N1 + ax] + wantSum[ay * N1 + ax];
+  };
   let best = null, bs = Infinity;
-  for (let ty = Math.round(cy - R); ty <= cy + R; ty++) for (let tx = Math.round(cx - R); tx <= cx + R; tx++) {
+  for (let ty = y0; ty <= cy + R; ty++) for (let tx = x0; tx <= cx + R; tx++) {
     if (tx < 2 || ty < 2 || blocksMove(map, tx, ty, -1)) continue;   // (most spots fall here: before any real work)
-    const tiles = footprint(kind, tx, ty);
     let ok = true, dmax = 0;
-    for (const [x, y] of tiles) {
-      if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || taken.has(x + ',' + y) || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
+    for (let fy = 0; fy < sz && ok; fy++) for (let fx = 0; fx < sz; fx++) {
+      const x = tx + fx, y = ty + fy;
+      if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || tk[y * n + x] || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
       const d = cheb(x, y); dmax = Math.max(dmax, d);
       if (d <= 1) { ok = false; break; }
       if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
     }
-    if (!ok || chests.some(([x, y]) => x >= tx - 1 && x <= tx + 2 && y >= ty - 1 && y <= ty + 2)) continue;   // (beside a chest: 2x2, a tile all round)
-    if (P.near) {
-      const want = P.near === 'tree' ? T.TREE : T.ROCK;
-      let found = false;
-      for (let y = ty - 2; y < ty + 4 && !found; y++) for (let x = tx - 2; x < tx + 4 && !found; x++) if (map.tiles[y * n + x] === want) found = true;
-      if (!found) continue;
-    }
+    if (!ok || byChest[ty * n + tx]) continue;
+    if (P.near && !wantIn(tx - 2, ty - 2, tx + 4, ty + 4)) continue;
     const mid = { x: tx + 1, y: ty + 1 };
     let sc;
     if (kind === 'armory' || kind === 'tower') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
-      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || taken.has(x + ',' + y)) tight = true;
+      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
@@ -4613,39 +4625,57 @@ function pixelsOf(src) {
   return x.getImageData(0, 0, w, h).data;
 }
 
-function makeSprite(rows, pal = PAL, outline = OUTLINE) {
-  const h = rows.length, w = Math.max(...rows.map(r => r.length));
-  const c = mkCanvas(w + 2, h + 2), x = cx2(c);
+// A sprite's pixels, worked out in memory (one colour per character of its rows, an outline round it): far quicker than
+// a canvas call per pixel, and the picture is the same. (A fighter is about 70 frames, each also flipped and in white.)
+const RGBA = new Map(), probe = { x: null };
+function rgba(col) {
+  let v = RGBA.get(col);
+  if (v !== undefined) return v;
+  const m = /^#([0-9a-f]{6})$/i.exec(col) || /^#([0-9a-f])([0-9a-f])([0-9a-f])$/i.exec(col);
+  if (m && m[1].length === 6) { const n = parseInt(m[1], 16); v = (0xff000000 | ((n & 0xff) << 16) | (n & 0xff00) | ((n >> 16) & 0xff)) >>> 0; }
+  else if (m) { const r = parseInt(m[1] + m[1], 16), g = parseInt(m[2] + m[2], 16), b = parseInt(m[3] + m[3], 16); v = (0xff000000 | (b << 16) | (g << 8) | r) >>> 0; }
+  else {                                                   // anything else (a named colour, rgb()): let a canvas say
+    const x = probe.x || (probe.x = cx2(mkCanvas(1, 1))); x.clearRect(0, 0, 1, 1); x.fillStyle = col; x.fillRect(0, 0, 1, 1);
+    const d = x.getImageData(0, 0, 1, 1).data; v = ((d[3] << 24) | (d[2] << 16) | (d[1] << 8) | d[0]) >>> 0;
+  }
+  RGBA.set(col, v);
+  return v;
+}
+function spritePixels(rows, pal = PAL, outline = OUTLINE) {
+  const h = rows.length, w = Math.max(...rows.map(r => r.length)), W = w + 2, H = h + 2, px = new Uint32Array(W * H);
   const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.';
   if (outline) {
-    x.fillStyle = outline;
+    const o = rgba(outline);
     for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
       if (filled(i, j)) continue;
-      if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) x.fillRect(i + 1, j + 1, 1, 1);
+      if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) px[(j + 1) * W + i + 1] = o;
     }
   }
   for (let j = 0; j < h; j++) for (let i = 0; i < rows[j].length; i++) {
     const ch = rows[j][i]; if (ch === '.') continue;
-    x.fillStyle = pal[ch] || '#f0f'; x.fillRect(i + 1, j + 1, 1, 1);
+    px[(j + 1) * W + i + 1] = rgba(pal[ch] || '#f0f');
   }
+  return { w: W, h: H, px };
+}
+// A canvas from pixels; flip: mirrored left to right; white: every pixel that shows, white (a fighter's hit flash).
+function pixelCanvas(P, flip = false, white = false) {
+  const c = mkCanvas(P.w, P.h), x = cx2(c), img = x.createImageData(P.w, P.h), out = new Uint32Array(img.data.buffer);
+  for (let j = 0; j < P.h; j++) for (let i = 0; i < P.w; i++) {
+    const v = P.px[j * P.w + (flip ? P.w - 1 - i : i)];
+    out[j * P.w + i] = white && v >>> 24 ? (v & 0xff000000) | 0xffffff : v;
+  }
+  x.putImageData(img, 0, 0);
   return c;
 }
+function makeSprite(rows, pal = PAL, outline = OUTLINE) { return pixelCanvas(spritePixels(rows, pal, outline)); }
 function flipCanvas(src) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.translate(src.width, 0); x.scale(-1, 1); x.drawImage(src, 0, 0); return c; }
 function solidCanvas(src, color) { const c = mkCanvas(src.width, src.height), x = cx2(c); x.drawImage(src, 0, 0); x.globalCompositeOperation = 'source-in'; x.fillStyle = color; x.fillRect(0, 0, c.width, c.height); return c; }
-// A pixel sprite turned by any angle, pixel by pixel (nearest pixel, so it stays crisp), on a square canvas big enough
-// for any turn, centred.
+// A pixel sprite turned by any angle (nearest pixel, so it stays crisp), on a square canvas big enough for any turn,
+// centred. The canvas turns it itself: reading the pixels back to turn them by hand was slow (24 of these per fighter).
 function rotPixels(src, ang) {
   const w = src.width, h = src.height, S = Math.ceil(Math.hypot(w, h)) | 1, c = mkCanvas(S, S), x = cx2(c);
-  const from = pixelsOf(src), out = x.createImageData(S, S), cos = Math.cos(ang), sin = Math.sin(ang);
-  for (let y = 0; y < S; y++) for (let X = 0; X < S; X++) {
-    const dx = X + 0.5 - S / 2, dy = y + 0.5 - S / 2;
-    const sx = Math.floor(cos * dx + sin * dy + w / 2), sy = Math.floor(-sin * dx + cos * dy + h / 2);
-    if (sx < 0 || sy < 0 || sx >= w || sy >= h) continue;
-    const i = (sy * w + sx) * 4, o = (y * S + X) * 4;
-    if (!from[i + 3]) continue;
-    out.data[o] = from[i]; out.data[o + 1] = from[i + 1]; out.data[o + 2] = from[i + 2]; out.data[o + 3] = from[i + 3];
-  }
-  x.putImageData(out, 0, 0);
+  x.imageSmoothingEnabled = false;
+  x.translate(S / 2, S / 2); x.rotate(ang); x.drawImage(src, -w / 2, -h / 2);
   return c;
 }
 function rotCanvas(src) { const c = mkCanvas(src.height, src.width), x = cx2(c); x.translate(src.height, 0); x.rotate(Math.PI / 2); x.drawImage(src, 0, 0); return c; }
@@ -5121,12 +5151,12 @@ function groundShadow(kind, v) {
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
 })();
 
 // ---- client/body.js ----
 const __client_body_js = (() => {
-const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels } = __client_art_js;
+const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePixels, pixelCanvas } = __client_art_js;
 // THE FIGHTERS' BODIES, frame by frame, in Olympus Hunt's text-grid style (one letter = one pixel, '.' = empty,
 // outline added automatically). Five views, eight ways to face: side (drawn facing right, flipped for left), front
 // (facing you), back (facing away), and the two three-quarter views for the diagonals: fdiag (toward you and to the
@@ -5362,9 +5392,16 @@ const HAT_PAL = {
   crown: { u: '#e9c04f', U: '#a8842a', v: '#c0392b' },
 };
 
+// A picture made the first time it's asked for, then kept.
+const lazy = (o, k, make) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = make(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
+// One frame: its pixels are worked out now; its four pictures (n, f flipped, wn and wf white for a hit) are made the first
+// time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
+// each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
 function frame(def, pal) {
-  const n = makeSprite(def.rows, pal), f = flipCanvas(n), gw = Math.max(...def.rows.map(r => r.length));
-  return { n, f, wn: solidCanvas(n, '#ffffff'), wf: solidCanvas(f, '#ffffff'), ox: def.ox, gw, foot: def.rows.length - 1, hand: def.hand };
+  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.rows.length - 1, hand: def.hand };
+  lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
+  lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
+  return fr;
 }
 const CACHE = {};
 const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
@@ -5385,11 +5422,12 @@ function bodyFrames(look) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
   }
-  const r0 = makeSprite(ROLL, pal), l0 = flipCanvas(r0);
-  out.roll = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(r0, (i / ROLL_STEPS) * Math.PI * 2));
-  out.rollL = Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2));
-  out.dead = rotCanvas(out.side.idle.n);
-  out.ghost = solidCanvas(r0, look.tunic[0]);
+  // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
+  lazy(out, 'ball', () => makeSprite(ROLL, pal));
+  lazy(out, 'roll', () => Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(out.ball, (i / ROLL_STEPS) * Math.PI * 2)));
+  lazy(out, 'rollL', () => { const l0 = flipCanvas(out.ball); return Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2)); });
+  lazy(out, 'dead', () => rotCanvas(out.side.idle.n));
+  lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   return (CACHE[key] = out);
 }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
@@ -5533,23 +5571,27 @@ function drawParts(ctx, P, seen) {
 // Lapping flames, w pixels wide and up to h tall, standing at (cx, y): dark edge, then deep, bright and pale.
 // Each size and colour is drawn once, as a loop of 14 pictures; after that a flame costs one drawImage.
 const LOOP = 14, flameArt = new Map();
+// A flame's pictures, one per step of its flicker: each made the first time it's shown, then kept. (A fire's height
+// follows how big it's grown, or a Hearth's health, so new sizes come up mid-match: making all 14 at once was a stall.)
 function flamePics(w, h, cols) {
   const key = w + '|' + h + '|' + cols[0]; let F = flameArt.get(key); if (F) return F;
-  F = []; const half = (w - 1) / 2, top = Math.ceil(h * 1.2) + 1, turn = Math.PI * 2 / LOOP;
-  for (let f = 0; f < LOOP; f++) {
-    const c = document.createElement('canvas'); c.width = w + 2; c.height = top; const g = c.getContext('2d'), H = [];
-    for (let i = 0; i < w; i++) {
-      const u = (i - half) / (half + 0.6), lick = 0.62 + 0.23 * Math.sin(f * turn * 2 + i * 1.15) + 0.2 * Math.sin(f * turn * 3 - i * 1.9) + 0.1 * Math.sin(f * turn * 5 + i * 3.1);
-      H.push(Math.max(1, Math.round(h * Math.max(0.1, 1 - u * u) * lick)));
-    }
-    g.fillStyle = '#1c1512'; for (let i = 0; i < w; i++) g.fillRect(i, top - H[i] - 1, 3, H[i] + 1);
-    [[1, 0], [0.68, 1], [0.36, 2]].forEach(([k, q]) => { g.fillStyle = cols[q]; for (let i = q; i < w - q; i++) { const n = Math.round(H[i] * k); if (n > 0) g.fillRect(i + 1, top - n, 1, n); } });
-    F.push(c);
-  }
+  F = new Array(LOOP).fill(null); F.w = w; F.h = h; F.cols = cols;
   flameArt.set(key, F); return F;
 }
+function flamePic(F, f) {
+  if (F[f]) return F[f];
+  const { w, h, cols } = F, half = (w - 1) / 2, top = Math.ceil(h * 1.2) + 1, turn = Math.PI * 2 / LOOP;
+  const c = document.createElement('canvas'); c.width = w + 2; c.height = top; const g = c.getContext('2d'), H = [];
+  for (let i = 0; i < w; i++) {
+    const u = (i - half) / (half + 0.6), lick = 0.62 + 0.23 * Math.sin(f * turn * 2 + i * 1.15) + 0.2 * Math.sin(f * turn * 3 - i * 1.9) + 0.1 * Math.sin(f * turn * 5 + i * 3.1);
+    H.push(Math.max(1, Math.round(h * Math.max(0.1, 1 - u * u) * lick)));
+  }
+  g.fillStyle = '#1c1512'; for (let i = 0; i < w; i++) g.fillRect(i, top - H[i] - 1, 3, H[i] + 1);
+  [[1, 0], [0.68, 1], [0.36, 2]].forEach(([k, q]) => { g.fillStyle = cols[q]; for (let i = q; i < w - q; i++) { const n = Math.round(H[i] * k); if (n > 0) g.fillRect(i + 1, top - n, 1, n); } });
+  return (F[f] = c);
+}
 function flames(ctx, cx, y, w, h, t, cols, seed = 0) {
-  const F = flamePics(w, Math.max(2, Math.round(h)), cols), c = F[Math.floor(t * 18 + seed * 5) % LOOP];
+  const F = flamePics(w, Math.max(2, Math.round(h)), cols), c = flamePic(F, Math.floor(t * 18 + seed * 5) % LOOP);
   ctx.drawImage(c, Math.round(cx - w / 2) - 1, Math.round(y) - c.height);
 }
 
@@ -10397,13 +10439,14 @@ function onEvent(e) {
       const g = F(e.id), src = e.by ? F(e.by) : null;
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0;
-      if (where(g.x, g.y)[0] > 0.05) {                     // thrown the way the blow went; steel sparks
-        const dir = awayFrom(src, g.x, g.y), n = Math.min(12, 3 + e.amount / 4);
-        if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 3, FIRE, 8, 40);
+      // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
+      // no spray of bits off them (Connor, 22 Dec: "a lot of particles coming off the players when you hit them ...
+      // just looks dumb"). Armour breaking still bursts; burning gives off a few embers.
+      if (where(g.x, g.y)[0] > 0.05) {
+        const dir = awayFrom(src, g.x, g.y);
+        if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 1, FIRE, 8, 40);
         else {
           star(fx.parts, g.x, g.y, 9, armorHit ? '#ffffff' : '#ffe9c9', 3 + Math.min(4, e.amount / 9));
-          if (armorHit) sparks(fx.parts, g.x, g.y, 9, n, dir, 2.2, 150, ['#ffffff', '#c9d6e3', '#ffe28a']);
-          else chips(fx.parts, g.x, g.y, 8, n, ['#d9493b', '#ff7a5c', '#7f2618'], dir, 1.9, 85);
           if (e.broke) chips(fx.parts, g.x, g.y, 9, 12, ['#c9d6e3', '#8fa3b8', '#ffffff'], dir, 7, 100);
         }
       }
