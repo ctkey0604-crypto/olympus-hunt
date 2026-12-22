@@ -1038,6 +1038,12 @@ body.touch #guide small{grid-column:1/-1}
 body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 @media (max-width:1599px){#hud:has(#board:not([hidden])) :is(#mini,#perf){visibility:hidden}}
 @media (max-height:500px){#hud:has(#board:not([hidden])) #chatLog{visibility:hidden}}
+/* building on a phone: a finger held on one of your pieces fills this ring, then its panel opens (input.js) */
+#holdRing{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;--p:0;background:conic-gradient(#ebc152 calc(var(--p) * 1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);filter:drop-shadow(0 0 2px #000)}
+#holdRing.go{animation:holdFill .45s linear forwards}
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes holdFill{to{--p:100}}
+body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left third; the rest of the ground is for building (tap, drag) */
 
 </style>
 </head>
@@ -1111,6 +1117,7 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 <div id="touch" hidden>
   <div id="moveZone"></div>
   <div id="stickBase" hidden><div id="stickKnob"></div></div>
+  <div id="holdRing" hidden></div>
   <button type="button" id="tAtk" aria-label="Attack. Hold to auto-aim, drag to aim"><span id="tAtkKnob"></span><em id="tAtkLabel"></em></button>
   <button type="button" id="tRoll" class="tb">Roll</button>
   <button type="button" id="tUse" class="tb" hidden>Open</button>
@@ -1161,7 +1168,7 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1235,12 +1242,12 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.9.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.9.1 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.1.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1261,7 +1268,7 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.9.0";
+const ARENA_VERSION = "0.9.1";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -4586,6 +4593,8 @@ const PAL = {
   h: '#a7adb3', H: '#636a72', c: '#57c2b0', C: '#2c7a70', p: '#9a6bc0', P: '#5a3b78',
 };
 
+// A small hash of two numbers (where each tree's shadow sits, and the like): the same everywhere it's used.
+const h2 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return (h ^ (h >>> 15)) >>> 0; };
 function mkCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined' && !mkCanvas.dom) return new OffscreenCanvas(w, h);
   const c = document.createElement('canvas'); c.width = w; c.height = h; return c;
@@ -5112,7 +5121,7 @@ function groundShadow(kind, v) {
   });
 }
 
-return { OUTLINE, INK, PAL, mkCanvas, pixelsOf, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
 })();
 
 // ---- client/body.js ----
@@ -5627,7 +5636,7 @@ const { firstBlock } = __shared_physics_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } = __client_art_js;
+const { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2 } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
 const { drawParts, motes, dust, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
@@ -5646,7 +5655,7 @@ const { drawText, textSprite } = __client_font_js;
 
 
 
-const h2 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return (h ^ (h >>> 15)) >>> 0; };
+// (h2: a small hash of two numbers, in art.js: the ground painter uses it too)
 
 // ---------- the drawing surface: a small picture scaled up by a whole number, so every pixel is a sharp square ----------
 function createView(canvas) {
@@ -5985,27 +5994,26 @@ function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
-  // ---- ground shadows, all in one layer under everything that stands up (groundShadow in art.js) ----
+  // ---- ground shadows: trees, rocks, stumps and bushes are painted into the ground itself (terrain.js: they only change
+  // when a tree falls or grows back), so only the fighters' are drawn each frame (groundShadow in art.js) ----
   {
-    const ox = tx0 * TS, oy = ty0 * TS, w = (tx1 - tx0 + 1) * TS + 32, h = (ty1 - ty0 + 1) * TS + 16;
-    const L = o.shadeLayer || (o.shadeLayer = document.createElement('canvas'));
-    if (L.width !== w || L.height !== h) { L.width = w; L.height = h; }
-    const lx = L.getContext('2d'); lx.clearRect(0, 0, w, h);
-    const stamp = (sh, x, y, k = 1) => { if (k === 1) lx.drawImage(sh.c, Math.round(x - sh.ax - ox), Math.round(y - sh.ay - oy)); else lx.drawImage(sh.c, x - sh.ax * k - ox, y - sh.ay * k - oy, sh.c.width * k, sh.c.height * k); };
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const i = ty * map.n + tx, v = map.tiles[i];
-      if (v !== T.TREE && v !== T.ROCK && v !== T.STUMP && v !== T.BUSH) continue;
-      const hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 3) - 1, by = (ty + 1) * TS - (v === T.BUSH ? 3 : 0);
-      const grow = fx.grows.get(i), k = grow !== undefined && (v === T.TREE || v === T.ROCK) ? backOut(clamp(grow / GROW, 0, 1)) : 1;
-      stamp(groundShadow(v === T.TREE ? 'tree' : v === T.ROCK ? 'rock' : v === T.STUMP ? 'stump' : 'bush', hh % 9), cx, by, k);
+    const sh = groundShadow('fighter', 0);
+    ctx.globalAlpha = 0.3;
+    for (const [i, g] of fx.grows) {                     // a tree or rock growing back: its shadow grows with it
+      const v = map.tiles[i];
+      if (v !== T.TREE && v !== T.ROCK) continue;
+      const tx = i % map.n, ty = Math.floor(i / map.n), hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 3) - 1, by = (ty + 1) * TS;
+      if (!inView(cx, by)) continue;
+      const s = groundShadow(v === T.TREE ? 'tree' : 'rock', hh % 9), k = backOut(clamp(g / GROW, 0, 1));
+      ctx.drawImage(s.c, cx - s.ax * k, by - s.ay * k, s.c.width * k, s.c.height * k);
     }
     for (const f of m.fighters) {
       if (!f.alive) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      stamp(groundShadow('fighter', 0), x, y);
+      ctx.drawImage(sh.c, Math.round(x - sh.ax), Math.round(y - sh.ay));
     }
-    ctx.globalAlpha = 0.3; ctx.drawImage(L, ox, oy); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
   }
 
   // ---- everything that stands up, sorted top to bottom ----
@@ -6402,7 +6410,7 @@ function drawGhost(ctx, m, g, t) {
     }
     const end = g.line[g.line.length - 1], name = g.kind === 'stone' ? 'stone wall' : 'wall';
     const label = g.count ? `${g.count} ${name}${g.count > 1 ? 's' : ''} · ${g.cost}` : g.short ? 'Not enough to build' : 'Nothing fits here';
-    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : g.touch ? 'tap to build' : 'click to build';
+    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : g.touch ? 'let go to build' : 'click to build';
     tagText(ctx, label, (end.tx + 0.5) * TS, end.ty * TS - 22, g.count ? '#d8f0a8' : '#ff8a6c');
     tagText(ctx, sub, (end.tx + 0.5) * TS, end.ty * TS - 14, '#c8bca4');
     return;
@@ -6501,7 +6509,7 @@ return { createView, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrum
 // ---- client/terrain.js ----
 const __client_terrain_js = (() => {
 const { T } = __shared_map_js;
-const { mkCanvas, ellipse, pline, INK } = __client_art_js;
+const { mkCanvas, ellipse, pline, INK, groundShadow, h2 } = __client_art_js;
 // THE GROUND. Painted pixel by pixel in Olympus Hunt's speckled style, one 256-pixel square ("chunk") at a time, the
 // first time it comes into view, then kept. Borders between grass, dirt, sand and marble are roughened so the tile
 // grid never shows.
@@ -6565,10 +6573,17 @@ function makeTerrain(map) {
   };
 
   function paint(cx, cy) {
-    const c = mkCanvas(CH, CH), x = c.getContext('2d'), img = x.createImageData(CH, CH), buf = new Uint32Array(img.data.buffer);
-    const ox = cx * CH, oy = cy * CH, ringR = map.agoraR - 10;
-    for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
-      const px = ox + i, py = oy + j, g = groundAt(px, py), cols = GC[g], h = hash(seed + 5, px, py) & 255;
+    const c = mkCanvas(CH, CH);
+    paintArea(c, cx * CH, cy * CH, 0, 0, CH, CH);
+    return c;
+  }
+  // Paints the part of a square from (ax, ay) to (bx2, by2) (its own pixels): the ground, its details and the shadows
+  // on it. A whole square when it's first needed; after a change, just the patch round it, in place.
+  function paintArea(c, ox, oy, ax, ay, bx2, by2) {
+    const W = bx2 - ax, H = by2 - ay, x = c.getContext('2d'), img = x.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+    const ringR = map.agoraR - 10;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const px = ox + ax + i, py = oy + ay + j, g = groundAt(px, py), cols = GC[g], h = hash(seed + 5, px, py) & 255;
       let col;
       if (g === MARBLE) {
         const tx = Math.floor(px / TS), ty = Math.floor(py / TS), light = (tx + ty) % 2 === 0;
@@ -6587,12 +6602,17 @@ function makeTerrain(map) {
         col = h < 22 ? cols[1] : h < 36 ? cols[2] : h < 40 ? cols[3] : cols[0];
         if (g === SAND && (groundAt(px, py - 1) === WATER || groundAt(px, py + 1) === WATER)) col = C_WET;
       }
-      buf[j * CH + i] = col;
+      buf[j * W + i] = col;
     }
-    x.putImageData(img, 0, 0);
-    // Details on top, tile by tile: tufts, flowers, pebbles, cracks, ripples.
+    x.putImageData(img, ax, ay);
+    const part = W < CH || H < CH;
+    if (part) { x.save(); x.beginPath(); x.rect(ax, ay, W, H); x.clip(); }
+    // Details on top, tile by tile: tufts, flowers, pebbles, cracks, ripples. (A detail can reach a pixel or two past its
+    // tile, so a patch also does the tiles just round it, clipped.)
     const t0x = Math.floor(ox / TS), t0y = Math.floor(oy / TS);
-    for (let ty = t0y; ty < t0y + CH / TS; ty++) for (let tx = t0x; tx < t0x + CH / TS; tx++) {
+    const dx0 = Math.max(t0x, Math.floor((ox + ax) / TS) - 1), dx1 = Math.min(t0x + CH / TS - 1, Math.floor((ox + bx2 - 1) / TS) + 1);
+    const dy0 = Math.max(t0y, Math.floor((oy + ay) / TS) - 1), dy1 = Math.min(t0y + CH / TS - 1, Math.floor((oy + by2 - 1) / TS) + 1);
+    for (let ty = dy0; ty <= dy1; ty++) for (let tx = dx0; tx <= dx1; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
       if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES || t === T.STUMP) {
@@ -6614,10 +6634,36 @@ function makeTerrain(map) {
         let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#8c887f', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
       }
     }
-    return c;
+    shadows(x, ox, oy, ax, ay, bx2, by2);
+    if (part) x.restore();
   }
+  // The shadows of what stands on the ground (trees, rocks, stumps, bushes; groundShadow in art.js), painted in with it.
+  // A square's shadows (its own tiles' and its neighbours' that reach into it) go on one layer, then onto the ground at
+  // 30%, so where two overlap it's no darker.
+  // (A tree or rock growing back isn't painted in until it's grown: the screen draws its shadow growing with it.)
+  let layer = null;
+  const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
+  const api = { growing: null };
+  function shadows(x, ox, oy, ax, ay, bx2, by2) {
+    const L = layer || (layer = mkCanvas(CH, CH)), lx = L.getContext('2d');
+    lx.clearRect(ax, ay, bx2 - ax, by2 - ay);
+    let any = false;
+    const tx0 = Math.max(0, Math.floor((ox + ax - 44) / TS)), tx1 = Math.min(n - 1, Math.floor((ox + bx2 + 16) / TS));
+    const ty0 = Math.max(0, Math.floor((oy + ay - 12) / TS)), ty1 = Math.min(n - 1, Math.floor((oy + by2 + 10) / TS));
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const v = map.tiles[ty * n + tx], kind = SHADOW_OF[v];
+      if (!kind || (api.growing && api.growing.has(ty * n + tx))) continue;
+      const hh = h2(tx + seed, ty), sx = tx * TS + 8 + ((hh >> 8) % 3) - 1, sy = (ty + 1) * TS - (v === T.BUSH ? 3 : 0), sh = groundShadow(kind, hh % 9);
+      lx.drawImage(sh.c, Math.round(sx - sh.ax - ox), Math.round(sy - sh.ay - oy)); any = true;
+    }
+    if (any) { x.globalAlpha = 0.3; x.drawImage(L, ax, ay, bx2 - ax, by2 - ay, ax, ay, bx2 - ax, by2 - ay); x.globalAlpha = 1; }
+  }
+  // Squares to paint ahead of time (warmStep: one a frame), and squares to paint again after a change, newest last.
+  const order = [];
+  for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) order.push([cx, cy]);
+  let warmAt = 0;
 
-  return {
+  return Object.assign(api, {
     // Draws the ground under a camera at (camX, camY) onto ctx, w x h pixels.
     draw(ctx, camX, camY, w, h) {
       const c0 = Math.floor(camX / CH), c1 = Math.floor((camX + w) / CH), r0 = Math.floor(camY / CH), r1 = Math.floor((camY + h) / CH);
@@ -6631,22 +6677,34 @@ function makeTerrain(map) {
     },
     // Paints every chunk now (a loading screen can call this so play never stutters).
     warm() { for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) { const k = cx + ',' + cy; if (!chunks.has(k)) chunks.set(k, paint(cx, cy)); } },
-    // Paints one more square that isn't painted yet (called once a frame, so the whole map is ready before you get there).
-    warmStep() { for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) { const k = cx + ',' + cy; if (!chunks.has(k)) { chunks.set(k, paint(cx, cy)); return true; } } return false; },
+    // Paints one square not painted yet (called once a frame, so the whole map is ready before you get there; once it
+    // all is, this costs nothing).
+    warmStep() {
+      while (warmAt < order.length) { const [cx, cy] = order[warmAt++], k = cx + ',' + cy; if (!chunks.has(k)) { chunks.set(k, paint(cx, cy)); return true; } }
+      return false;
+    },
     minimap() {
       const c = mkCanvas(n, n), x = c.getContext('2d');
       for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) { x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); }
       return c;
     },
-    // The ground round a tile changed (a tree fell or grew back): paint those squares again next time they're seen.
+    // The ground round a tile changed (a tree fell or grew back, a rock broke or came back): paints just that patch again,
+    // in place, at once (its own tile, the forest floor it shades, the jittered edges, its shadow: a few tiles each way).
+    // A small patch, not whole squares: repainting those, the moment a tree fell nearby, made a frame stall.
     refresh(tx, ty) {
-      const R = SHADE_R + 1;                             // its own tile, the forest floor it shades, and the jittered edges
+      const R = SHADE_R + 1;
       for (let y = ty - SHADE_R; y <= ty + SHADE_R; y++) for (let x = tx - SHADE_R; x <= tx + SHADE_R; x++) if (x >= 0 && y >= 0 && x < n && y < n) shade[y * n + x] = -1;
-      for (const [px, py] of [[tx - R, ty - R], [tx + R, ty - R], [tx - R, ty + R], [tx + R, ty + R]]) chunks.delete(Math.floor((px * TS) / CH) + ',' + Math.floor((py * TS) / CH));
+      const X0 = Math.max(0, (tx - R) * TS), Y0 = Math.max(0, (ty - R) * TS), X1 = Math.min(map.w, (tx + R + 1) * TS), Y1 = Math.min(map.h, (ty + R + 1) * TS);
+      for (let cy = Math.floor(Y0 / CH); cy * CH < Y1; cy++) for (let cx = Math.floor(X0 / CH); cx * CH < X1; cx++) {
+        const c = chunks.get(cx + ',' + cy);
+        if (!c) continue;                               // (not painted yet: it will be, fresh)
+        const ox = cx * CH, oy = cy * CH;
+        paintArea(c, ox, oy, Math.max(0, X0 - ox), Math.max(0, Y0 - oy), Math.min(CH, X1 - ox), Math.min(CH, Y1 - oy));
+      }
     },
     // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
-  };
+  });
 }
 function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -6871,15 +6929,37 @@ function bindInput(canvas, ui) {
     if (e.pointerType !== 'mouse') return;
     I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; setMode('mouse');
     if (e.button === 0) { I.held.atk = true; I.press('atk'); I.build.lastTile = -1; }
-    if (e.button === 2) { if (I.build.on) setBuild(false); else I.press('roll'); }
+    if (e.button === 2) { if (I.build.on) I.build.rclick = { x: e.clientX, y: e.clientY }; else I.press('roll'); }   // (building: one of yours opens its panel, else stop building)
     if (e.button === 1) I.press('swap');
   });
   addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) I.held.atk = false; });
 
   // ---- touch ----
-  // In build mode, tapping the ground aims the preview there (tap the same spot again to build it).
-  const buildTap = (x, y) => { I.build.tap = { x, y }; };
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && I.build.on) buildTap(e.clientX, e.clientY); });
+  // Building on a phone, the ground is for building (the stick keeps the left third of the screen meanwhile):
+  //   a tap         builds the piece in hand right there (a building, centred on the finger)
+  //   a drag        draws a straight line of walls from where the finger landed: shown as you drag (how many, what it
+  //                 costs), built when you let go. A building follows the finger instead and goes down where you let go.
+  //   a held finger on one of your pieces opens its panel (upgrade, take down); a ring fills under it first
+  // Place still builds on the gold corners, for building with one thumb while you walk. (Before 22 Dec a tap only aimed
+  // and a second tap built, a line meant holding Place while walking, and a tap on your own piece opened its panel.)
+  const ring = ui.holdRing, DRAG = 12;
+  I.holdDone = () => { if (ring) ring.hidden = true; };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || !I.build.on || I.build.draw) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+    const own = I.ownAt ? I.ownAt(e.clientX, e.clientY) : null;   // (only a piece there as the finger lands opens)
+    I.build.draw = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() / 1000, moved: false, up: false,
+      w0: I.toWorldNow ? I.toWorldNow(e.clientX, e.clientY) : null, own: own ? own.id : null };
+    if (ring && own) { ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; ring.hidden = false; ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go'); }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const D = I.build.draw;
+    if (!D || e.pointerId !== D.id) return;
+    D.x = e.clientX; D.y = e.clientY;
+    if (!D.moved && Math.hypot(D.x - D.x0, D.y - D.y0) > DRAG) { D.moved = true; if (ring) ring.hidden = true; }
+  });
+  const endDraw = cancel => e => { const D = I.build.draw; if (!D || e.pointerId !== D.id) return; D.up = true; D.cancel = cancel; if (ring) ring.hidden = true; };
+  canvas.addEventListener('pointerup', endDraw(false)); canvas.addEventListener('pointercancel', endDraw(true));
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch'); }, true);
   // The stick: it rests at the bottom left (faint), and jumps to wherever the left thumb lands.
   const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = STICK_R;
@@ -6910,7 +6990,6 @@ function bindInput(canvas, ui) {
   });
   const endStick = e => {
     if (e.pointerId !== I.stick.id) return;
-    if (I.build.on && !I.stick.moved && performance.now() - I.stick.t0 < 300) buildTap(e.clientX, e.clientY);   // a tap, not a walk
     I.stick.id = null; I.stick.x = I.stick.y = 0; rest(); };
   zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
 
@@ -7175,15 +7254,51 @@ function sample(m, me, toWorld) {
   // skipped quietly. Pieces join up with their neighbours by themselves.
   // With a mouse or touchpad there's a way without holding: place a wall, then point further along the same row or
   // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
-  if (I.build.on && I.build.tap) {
-    const w = toWorld(I.build.tap.x, I.build.tap.y), TS = m.map.tile, B = I.build;
-    const own = pieceAt(m, Math.floor(w.x / TS), Math.floor(w.y / TS));
-    const opens = own && own.team === me.team && own.kind !== 'hearth' && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
-    const same = !opens && B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
-    B.target = { x: w.x, y: w.y }; B.tap = null;
-    B.sel = opens ? { tx: own.tx, ty: own.ty } : null;       // tapped a piece of yours: its panel (upgrade, take down)
-    if (opens) B.target = null;
-    if (same) latch.atk = true;                            // tapped the spot it's already on: build it
+  // One of your pieces at a point on the screen (for the panel: held finger, right click), or null.
+  const yours = (x, y) => { const w = toWorld(x, y), p = pieceAt(m, Math.floor(w.x / m.map.tile), Math.floor(w.y / m.map.tile)); return p && p.team === me.team && p.kind !== 'hearth' ? p : null; };
+  I.ownAt = yours;
+  I.toWorldNow = toWorld;
+  const D = I.build.draw;
+  if (D && !I.build.on) { I.build.draw = null; if (I.holdDone) I.holdDone(); }
+  else if (D) {                                            // a finger on the ground, building (see bindInput)
+    const B = I.build, TS = m.map.tile, size = sizeOf(B.piece), half = ((size - 1) * TS) / 2, lineable = B.piece === 'wall' || B.piece === 'stone';
+    const w0 = D.w0 || toWorld(D.x0, D.y0), w = toWorld(D.x, D.y);
+    const t0 = [Math.floor((w0.x - half) / TS), Math.floor((w0.y - half) / TS)], t1 = [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)];
+    if (!D.moved && !D.sel && D.own !== null && performance.now() / 1000 - D.t0 >= 0.45) {   // held still on one of yours: its panel
+      const p = yours(D.x0, D.y0);
+      if (p && p.id === D.own) { B.sel = { tx: p.tx, ty: p.ty }; D.sel = true; }
+      if (I.holdDone) I.holdDone();
+    }
+    let line = null;
+    if (D.moved && lineable) {                             // a straight line from where the finger landed, along the longer way
+      const dx = t1[0] - t0[0], dy = t1[1] - t0[1], n = Math.min(16, Math.max(Math.abs(dx), Math.abs(dy))), alongX = Math.abs(dx) >= Math.abs(dy);
+      line = [];
+      for (let i = 0; i <= n; i++) line.push(alongX ? [t0[0] + Math.sign(dx) * i, t0[1]] : [t0[0], t0[1] + Math.sign(dy) * i]);
+    }
+    B.drawPlan = line && line.length > 1 ? line : null; B.drawFrom = t0;
+    B.target = D.sel ? null : line ? null : { x: (D.moved ? w : w0).x, y: (D.moved ? w : w0).y };   // the preview under the finger
+    if (D.up) {
+      I.build.draw = null; B.drawPlan = null; B.target = null;
+      if (!D.cancel && !D.sel) {
+        const tiles = line || [D.moved ? t1 : t0];
+        B.drawQ = tiles.map(([x, y]) => [x, y, tiles.length === 1]);   // one piece says why it won't go; a line skips quietly
+        B.sel = null;
+      }
+    }
+  }
+  // what a tap or a drawn line asked for: one piece a tick (spots that are yours already, or can't take one, are passed by)
+  if (I.build.on && I.build.drawQ && I.build.drawQ.length) {
+    const B = I.build;
+    while (B.drawQ.length) {
+      const [qx, qy, say] = B.drawQ.shift(), own = pieceAt(m, qx, qy);
+      if (own && own.team === me.team && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory')) continue;
+      if (say || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
+    }
+  } else if (I.build.drawQ && !I.build.on) I.build.drawQ = null;
+  if (I.build.rclick) {                                    // right click: one of yours opens its panel; elsewhere, stop building
+    const p = yours(I.build.rclick.x, I.build.rclick.y); I.build.rclick = null;
+    if (p) I.build.sel = I.build.sel && I.build.sel.tx === p.tx && I.build.sel.ty === p.ty ? null : { tx: p.tx, ty: p.ty };
+    else if (I.build.on) setBuild(false);
   }
   // Auto-lock: a number key (or Place, or J) builds on the locked spot at once; held, it builds the next spot along
   // every 0.3 s, so walking beside your walls with the key down grows them.
@@ -7202,9 +7317,8 @@ function sample(m, me, toWorld) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
-    const [px, py] = buildTile(m, me, toWorld, 1), mine = pieceAt(m, px, py);
-    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand goes onto it directly.
-    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !replaces(B.piece, mine.kind) && !(B.piece === 'armory' && mine.kind === 'armory');
+    // (Clicking or placing on one of your own pieces doesn't open its panel any more: that's a held finger or a right
+    // click. A line started on one of your walls just carries on from it.)
     const lineable = B.piece === 'wall' || B.piece === 'stone';
     B.plan = null;
     if ((I.mode === 'mouse' || B.target) && lineable && B.chain && B.chain.kind === B.piece && m.time - B.chain.t < 12 && (!B.anchor || B.anchor === 'plan')) {
@@ -7219,8 +7333,6 @@ function sample(m, me, toWorld) {
     if (!holding) { B.anchor = null; B.axis = null; B.cur = null; }   // (a line already started keeps going, one piece a tick)
     else if (!B.anchor && B.plan) { B.anchor = 'plan'; B.sel = null; B.queue = B.plan.map(([x, y]) => [x, y, false]); B.chain = { at: [tx, ty], t: m.time, kind: B.piece }; B.plan = null; }
     else if (B.anchor === 'plan') { B.plan = null; /* holding after a line click: nothing more */ }
-    else if (!B.anchor && tapsPiece) { B.anchor = 'sel'; B.sel = { tx: mine.tx, ty: mine.ty }; }
-    else if (B.anchor === 'sel') { /* holding after opening a panel: nothing more */ }
     else if (!B.anchor) {
       B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]];
       B.chain = lineable ? { at: [tx, ty], t: m.time, kind: B.piece } : null;
@@ -7235,10 +7347,11 @@ function sample(m, me, toWorld) {
       B.last = [tx, ty];
       if (lineable) B.chain = { at: [tx, ty], t: m.time, kind: B.piece };
     }
-    B.cur = B.anchor && B.anchor !== 'sel' && B.anchor !== 'plan' ? [tx, ty] : null;
+    B.cur = B.anchor && B.anchor !== 'plan' ? [tx, ty] : null;
     while (B.queue.length) {
       const [qx, qy, first] = B.queue.shift();
-      if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
+      const own = pieceAt(m, qx, qy), already = own && own.team === me.team && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
+      if ((first && !already) || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }   // (the first spot says why it won't take a piece, unless it's yours already)
     }
   } else b.atk = I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05;
   I.latch = {};
@@ -7302,7 +7415,7 @@ const __client_hud_js = (() => {
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
 const { weaponOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
-const { buildCheck, countOf, sizeOf } = __shared_build_js;
+const { buildCheck, countOf, sizeOf, pieceAt } = __shared_build_js;
 const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
@@ -7343,6 +7456,8 @@ function pieceImg(kind, team, w, h, strict) {
   return `<img src="${url}" width="${pw * k}" height="${ph * k}" alt="">`;
 }
 // What a piece costs, a resource icon per part; red where you don't have enough.
+// Is the build preview on one of your own pieces (that the piece in hand doesn't go onto)?
+const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
 const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 function pieceURL(kind, team) {
@@ -7475,14 +7590,15 @@ function updateHud(m, me, o) {
     const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${BUILD_MENU.indexOf(o.piece) + 1} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
-    const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
+    const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
     // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
     if (o.touch) {
       const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
       const bad = g && !g.ok && g.kind !== 'select';
-      const tip = !g ? '' : g.kind === 'select' ? 'Yours: Place to upgrade or remove'
-        : bad ? g.why : g.line ? `Place builds ${g.count}` : g.locked ? 'Place builds here · Next moves it' : 'Place builds here · tap to move it';
+      const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
+      const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : 'Tap the ground to build · drag for a line';
       const cost = costs[o.piece] ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
@@ -7987,9 +8103,24 @@ function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, bi
   if (!soundOn() || A.recording) return;
   const ac = A.ac, now = ac.currentTime, R = Math.random;
   if (!W.fire || W.fire.ac !== ac) {
-    W.fire = loop((y, sr) => {                                          // a low flutter and pops of all sizes
-      let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.03; b += (a - b) * 0.05; y[i] = b * 2.4 * (0.7 + 0.3 * Math.sin(i / sr * 17) * Math.sin(i / sr * 5.3)); }
-      for (let k = 0; k < 95; k++) { const at = Math.floor(R() * (y.length - 900)), v = 0.12 + R() ** 5 * 0.8, l = 40 + R() * 260, f = 0.25 + R() * 0.6; for (let i = 0; i < l * 3; i++) y[at + i] += Math.sin(i * f) * (R() * 0.6 + 0.4) * v * Math.exp(-i / l * 2.2); }
+    // A campfire: a soft roar that breathes, a faint hiss, and crackle: clicks of noise a millisecond or so long, in
+    // little bursts, most soft, now and then a loud snap. (The clicks have no pitch: little pitched pops, as it had
+    // before, sound like water dripping.)
+    W.fire = loop((y, sr) => {
+      const n = y.length; let a = 0, b = 0, hp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, w = R() * 2 - 1;
+        a += (w - a) * 0.06; b += (a - b) * 0.06; hp += (w - hp) * 0.5;
+        const breathe = 0.65 + 0.2 * Math.sin(t * 2.1 + 1) * Math.sin(t * 0.7) + 0.15 * Math.sin(t * 5.3);
+        y[i] = (b * 3.2 + (w - hp) * 0.03) * breathe;
+      }
+      for (let t = 0; t < n - 4000;) {
+        t += Math.floor(sr * (R() < 0.4 ? 0.003 + R() * 0.022 : 0.03 + R() * 0.12));
+        const big = R() < 0.05, v = big ? 0.5 + R() * 0.4 : 0.05 + R() ** 3 * 0.35, len = big ? 60 + R() * 120 : 6 + R() * 30;
+        let lp = 0;
+        for (let i = 0; i < len * 5; i++) { const w = R() * 2 - 1; lp += (w - lp) * (big ? 0.35 : 0.7); y[t + i] += lp * v * Math.exp(-i / len); }
+      }
+      for (let i = 0; i < n; i++) y[i] *= 0.68;                       // (as loud overall as the fire was)
     }, 7);
     W.wind = loop(y => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { a += ((R() * 2 - 1) - a) * 0.05; b += (a - b) * 0.08; y[i] = b * 2.2 * (0.6 + 0.4 * Math.sin(i / y.length * Math.PI * 4)); } }, 9);
     W.water = loop((y, sr) => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.25; b += (a - b) * 0.04; y[i] = (a - b) * 0.35 * (0.6 + 0.4 * Math.sin(i / sr * 2.1) * Math.sin(i / sr * 3.7)); } for (let k = 0; k < 30; k++) { const at = Math.floor(R() * (y.length - 2000)), f = 0.1 + R() * 0.12; for (let i = 0; i < 1500; i++) y[at + i] += Math.sin(i * (f + i * 0.00004)) * 0.1 * Math.exp(-i / 350); } }, 6);
@@ -8182,7 +8313,7 @@ function howtoHTML(touch) {
     ['Move', 'Left thumb, anywhere on the left half: the stick appears under it. Push past its ring to sprint'],
     ['Attack', 'Tap or hold the red button: it goes for the enemy with red corners (the nearest in reach), or the tree or rock beside you. Drag from where your thumb lands to aim by hand. A bow draws while held, leads a runner, and shoots when you let go'],
     ['Roll', 'Roll button: the way you\'re moving, or away from your target if you stand still. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', 'Build, then pick a piece from the grid above Place. The preview locks onto the next spot along your walls (gold corners): tap Place to build it, and again for the next one (hold Place to keep going). Next moves the preview to another good spot; a tap on the ground puts it there. Tap one of your pieces to upgrade or remove it. Done to stop'],
+    ['Build', 'Build, then pick a piece from the grid above Place. Tap the ground to build there; drag your finger to draw a line of walls (it\'s built when you let go). Place builds on the gold corners, the next good spot along your walls (Next picks another), so one thumb can build while the other walks. Hold your finger on one of your pieces to upgrade or remove it. Done to stop'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
     ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
@@ -8192,7 +8323,7 @@ function howtoHTML(touch) {
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
     ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Click one of your pieces to upgrade or remove it. Right click or <kbd>B</kbd> to stop'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
@@ -8312,7 +8443,7 @@ const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team
 // Each step: what to do, how far along you are (val), and the goal.
 const STEPS = [
   { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
-  { text: t => t ? 'Tap Build, then tap Place to wall in your Hearth' : 'Press B, then 1 again and again to wall in your Hearth', goal: 3, val: (m, me) => me.built },
+  { text: t => t ? 'Tap Build, then tap the ground to wall in your Hearth' : 'Press B, then 1 again and again to wall in your Hearth', goal: 3, val: (m, me) => me.built },
   { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
   { text: t => `Take a weapon at your Armory${t ? '' : ' (E)'}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
   { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },
@@ -9854,8 +9985,8 @@ const F = id => G.byId.get(id);
 // ---------------- starting, ending ----------------
 function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.terrain = makeTerrain(m.map);
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
+  G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
   G.online = false; G.rejoin = null;
@@ -10007,14 +10138,14 @@ function frameBody(ts) {
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
       const [px, py] = buildTile(m, G.me, toWorld, 1), mine = pieceAt(m, px, py), piece = Input.build.piece;
       const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(piece)), c = buildCheck(m, G.me, piece, tx, ty);
-      const plan = Input.build.plan;
+      const plan = Input.build.drawPlan || Input.build.plan;   // (a line drawn with a finger, or pointed out with the mouse)
       if (plan) {                                        // a line to fill in from your last piece: each spot, and what it all costs
         const cost = PIECES[piece].cost, can = k2 => Object.entries(cost).every(([r, v]) => (G.me[r] || 0) >= v * k2);
         let n = 0, blocked = 0;
         const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
-        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
-      } else if (!Input.build.cur && !Input.build.lock && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
-        G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
+        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.drawPlan ? Input.build.drawFrom : Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
+      } else if (Input.mode === 'mouse' && !Input.build.cur && !Input.build.lock && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
+        G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours under the mouse: right-click it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
@@ -10171,7 +10302,8 @@ function updateFx(dt) {
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
   for (const [k, a] of fx.pulse) if (a + dt >= 0.4) fx.pulse.delete(k); else fx.pulse.set(k, a + dt);
   for (const [k, a] of fx.born) if (G.time - a > 1) fx.born.delete(k);
-  for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
+  for (const [k, a] of fx.grows) if (a + dt >= GROW) { fx.grows.delete(k); if (G.terrain) G.terrain.refresh(k % G.m.map.n, Math.floor(k / G.m.map.n)); }   // grown: its shadow goes into the ground
+  else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
   fx.falls = fx.falls.filter(fl => {
@@ -10368,13 +10500,14 @@ function onEvent(e) {
       chips(fx.parts, e.x, e.y, 9, 12, STONE, 0, 7, 75);
       dust(fx.parts, e.x, e.y, 7, 30, ['#c8bfae', '#d8d0c0', '#a39d91'], 5);
       sfx('crumble', e.x, e.y, 1.1);
+      G.terrain.refresh(e.tx, e.ty);                    // (its shadow is painted into the ground)
       const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
     }
     case 'regrow': {
       fx.grows.set(e.ty * G.m.map.n + e.tx, 0);
-      if (e.tile === T.TREE) G.terrain.refresh(e.tx, e.ty);
+      G.terrain.refresh(e.tx, e.ty);                    // (a tree's forest floor, a tree's or rock's shadow)
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 4, 6, e.tile === T.TREE ? ['#5a8634', '#6d9a3e', '#8a9a6c'] : ['#a39d91', '#77716a'], 25, 4);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
@@ -10527,7 +10660,7 @@ function boot() {
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), nextBtn: $('tNext'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
