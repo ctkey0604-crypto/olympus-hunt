@@ -42,8 +42,8 @@ const F = id => G.byId.get(id);
 // ---------------- starting, ending ----------------
 function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.terrain = makeTerrain(m.map);
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
+  G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
   G.online = false; G.rejoin = null;
@@ -195,14 +195,14 @@ function frameBody(ts) {
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
       const [px, py] = buildTile(m, G.me, toWorld, 1), mine = pieceAt(m, px, py), piece = Input.build.piece;
       const [tx, ty] = Input.build.cur || buildTile(m, G.me, toWorld, sizeOf(piece)), c = buildCheck(m, G.me, piece, tx, ty);
-      const plan = Input.build.plan;
+      const plan = Input.build.drawPlan || Input.build.plan;   // (a line drawn with a finger, or pointed out with the mouse)
       if (plan) {                                        // a line to fill in from your last piece: each spot, and what it all costs
         const cost = PIECES[piece].cost, can = k2 => Object.entries(cost).every(([r, v]) => (G.me[r] || 0) >= v * k2);
         let n = 0, blocked = 0;
         const line = plan.map(([x, y]) => { const cc = buildCheck(m, G.me, piece, x, y), ok = cc.ok && can(n + 1); if (ok) n++; else if (!cc.ok && cc.why !== 'Already built') blocked++; return { tx: x, ty: y, ok, have: cc.why === 'Already built', short: cc.ok && !ok }; });
-        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
-      } else if (!Input.build.cur && !Input.build.lock && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
-        G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours: tap it for its panel
+        G.ghost = { tx, ty, kind: piece, ok: n > 0, line, count: n, blocked, short: line.some(l => l.short), cost: Object.entries(cost).map(([r, v]) => `${v * n} ${r}`).join(' + '), team: G.me.team, from: Input.build.drawPlan ? Input.build.drawFrom : Input.build.chain && Input.build.chain.at, touch: Input.mode === 'touch' };
+      } else if (Input.mode === 'mouse' && !Input.build.cur && !Input.build.lock && mine && mine.team === G.me.team && mine.kind !== 'hearth' && !replaces(piece, mine.kind) && !(piece === 'armory' && mine.kind === 'armory'))
+        G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours under the mouse: right-click it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
     moveCam(dt);
@@ -359,7 +359,8 @@ function updateFx(dt) {
   for (const [k, w] of fx.wobble) if ((w.a += dt) >= WOBBLE) fx.wobble.delete(k);
   for (const [k, a] of fx.pulse) if (a + dt >= 0.4) fx.pulse.delete(k); else fx.pulse.set(k, a + dt);
   for (const [k, a] of fx.born) if (G.time - a > 1) fx.born.delete(k);
-  for (const [k, a] of fx.grows) if (a + dt >= GROW) fx.grows.delete(k); else fx.grows.set(k, a + dt);
+  for (const [k, a] of fx.grows) if (a + dt >= GROW) { fx.grows.delete(k); if (G.terrain) G.terrain.refresh(k % G.m.map.n, Math.floor(k / G.m.map.n)); }   // grown: its shadow goes into the ground
+  else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
   fx.falls = fx.falls.filter(fl => {
@@ -556,13 +557,14 @@ function onEvent(e) {
       chips(fx.parts, e.x, e.y, 9, 12, STONE, 0, 7, 75);
       dust(fx.parts, e.x, e.y, 7, 30, ['#c8bfae', '#d8d0c0', '#a39d91'], 5);
       sfx('crumble', e.x, e.y, 1.1);
+      G.terrain.refresh(e.tx, e.ty);                    // (its shadow is painted into the ground)
       const [v] = where(e.x, e.y); G.shake = Math.max(G.shake, v * 2);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
     }
     case 'regrow': {
       fx.grows.set(e.ty * G.m.map.n + e.tx, 0);
-      if (e.tile === T.TREE) G.terrain.refresh(e.tx, e.ty);
+      G.terrain.refresh(e.tx, e.ty);                    // (a tree's forest floor, a tree's or rock's shadow)
       if (where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 4, 6, e.tile === T.TREE ? ['#5a8634', '#6d9a3e', '#8a9a6c'] : ['#a39d91', '#77716a'], 25, 4);
       if (G.mini) G.terrain.miniTile(G.mini, e.tx, e.ty);
       break;
@@ -715,7 +717,7 @@ function boot() {
   initChat((text, all) => { if (G.state !== 'play') return; if (G.online) send({ t: 'chat', text, all }); else (G.say = G.say || []).push({ text, all }); });
   bindInput($('game'), {
     moveZone: $('moveZone'), stickBase: $('stickBase'), stickKnob: $('stickKnob'), atkBtn: $('tAtk'), atkKnob: $('tAtkKnob'),
-    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), nextBtn: $('tNext'),
+    rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
   Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };

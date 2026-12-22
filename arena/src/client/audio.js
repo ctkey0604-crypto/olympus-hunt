@@ -275,9 +275,24 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   if (!soundOn() || A.recording) return;
   const ac = A.ac, now = ac.currentTime, R = Math.random;
   if (!W.fire || W.fire.ac !== ac) {
-    W.fire = loop((y, sr) => {                                          // a low flutter and pops of all sizes
-      let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.03; b += (a - b) * 0.05; y[i] = b * 2.4 * (0.7 + 0.3 * Math.sin(i / sr * 17) * Math.sin(i / sr * 5.3)); }
-      for (let k = 0; k < 95; k++) { const at = Math.floor(R() * (y.length - 900)), v = 0.12 + R() ** 5 * 0.8, l = 40 + R() * 260, f = 0.25 + R() * 0.6; for (let i = 0; i < l * 3; i++) y[at + i] += Math.sin(i * f) * (R() * 0.6 + 0.4) * v * Math.exp(-i / l * 2.2); }
+    // A campfire: a soft roar that breathes, a faint hiss, and crackle: clicks of noise a millisecond or so long, in
+    // little bursts, most soft, now and then a loud snap. (The clicks have no pitch: little pitched pops, as it had
+    // before, sound like water dripping.)
+    W.fire = loop((y, sr) => {
+      const n = y.length; let a = 0, b = 0, hp = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr, w = R() * 2 - 1;
+        a += (w - a) * 0.06; b += (a - b) * 0.06; hp += (w - hp) * 0.5;
+        const breathe = 0.65 + 0.2 * Math.sin(t * 2.1 + 1) * Math.sin(t * 0.7) + 0.15 * Math.sin(t * 5.3);
+        y[i] = (b * 3.2 + (w - hp) * 0.03) * breathe;
+      }
+      for (let t = 0; t < n - 4000;) {
+        t += Math.floor(sr * (R() < 0.4 ? 0.003 + R() * 0.022 : 0.03 + R() * 0.12));
+        const big = R() < 0.05, v = big ? 0.5 + R() * 0.4 : 0.05 + R() ** 3 * 0.35, len = big ? 60 + R() * 120 : 6 + R() * 30;
+        let lp = 0;
+        for (let i = 0; i < len * 5; i++) { const w = R() * 2 - 1; lp += (w - lp) * (big ? 0.35 : 0.7); y[t + i] += lp * v * Math.exp(-i / len); }
+      }
+      for (let i = 0; i < n; i++) y[i] *= 0.68;                       // (as loud overall as the fire was)
     }, 7);
     W.wind = loop(y => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { a += ((R() * 2 - 1) - a) * 0.05; b += (a - b) * 0.08; y[i] = b * 2.2 * (0.6 + 0.4 * Math.sin(i / y.length * Math.PI * 4)); } }, 9);
     W.water = loop((y, sr) => { let a = 0, b = 0; for (let i = 0; i < y.length; i++) { const w = R() * 2 - 1; a += (w - a) * 0.25; b += (a - b) * 0.04; y[i] = (a - b) * 0.35 * (0.6 + 0.4 * Math.sin(i / sr * 2.1) * Math.sin(i / sr * 3.7)); } for (let k = 0; k < 30; k++) { const at = Math.floor(R() * (y.length - 2000)), f = 0.1 + R() * 0.12; for (let i = 0; i < 1500; i++) y[at + i] += Math.sin(i * (f + i * 0.00004)) * 0.1 * Math.exp(-i / 350); } }, 6);

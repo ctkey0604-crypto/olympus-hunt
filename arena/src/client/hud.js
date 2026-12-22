@@ -5,7 +5,7 @@
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
 import { weaponOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
-import { buildCheck, countOf, sizeOf } from '../shared/build.js';
+import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
 import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } from './art.js';
 
@@ -37,6 +37,8 @@ function pieceImg(kind, team, w, h, strict) {
   return `<img src="${url}" width="${pw * k}" height="${ph * k}" alt="">`;
 }
 // What a piece costs, a resource icon per part; red where you don't have enough.
+// Is the build preview on one of your own pieces (that the piece in hand doesn't go onto)?
+const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
 const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 export function pieceURL(kind, team) {
@@ -169,14 +171,15 @@ export function updateHud(m, me, o) {
     const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${BUILD_MENU.indexOf(o.piece) + 1} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
-    const why2 = g && g.kind === 'select' ? (o.touch ? 'One of yours: tap Place to upgrade or remove it' : 'One of yours: click it to upgrade or remove it') : why;
+    const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
     set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
     // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
     if (o.touch) {
       const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
       const bad = g && !g.ok && g.kind !== 'select';
-      const tip = !g ? '' : g.kind === 'select' ? 'Yours: Place to upgrade or remove'
-        : bad ? g.why : g.line ? `Place builds ${g.count}` : g.locked ? 'Place builds here · Next moves it' : 'Place builds here · tap to move it';
+      const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
+      const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : 'Tap the ground to build · drag for a line';
       const cost = costs[o.piece] ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }

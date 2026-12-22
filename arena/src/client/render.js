@@ -8,12 +8,12 @@ import { firstBlock } from '../shared/physics.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR } from './art.js';
+import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2 } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawParts, motes, dust, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
 
-const h2 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return (h ^ (h >>> 15)) >>> 0; };
+// (h2: a small hash of two numbers, in art.js: the ground painter uses it too)
 
 // ---------- the drawing surface: a small picture scaled up by a whole number, so every pixel is a sharp square ----------
 export function createView(canvas) {
@@ -352,27 +352,26 @@ export function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
 
-  // ---- ground shadows, all in one layer under everything that stands up (groundShadow in art.js) ----
+  // ---- ground shadows: trees, rocks, stumps and bushes are painted into the ground itself (terrain.js: they only change
+  // when a tree falls or grows back), so only the fighters' are drawn each frame (groundShadow in art.js) ----
   {
-    const ox = tx0 * TS, oy = ty0 * TS, w = (tx1 - tx0 + 1) * TS + 32, h = (ty1 - ty0 + 1) * TS + 16;
-    const L = o.shadeLayer || (o.shadeLayer = document.createElement('canvas'));
-    if (L.width !== w || L.height !== h) { L.width = w; L.height = h; }
-    const lx = L.getContext('2d'); lx.clearRect(0, 0, w, h);
-    const stamp = (sh, x, y, k = 1) => { if (k === 1) lx.drawImage(sh.c, Math.round(x - sh.ax - ox), Math.round(y - sh.ay - oy)); else lx.drawImage(sh.c, x - sh.ax * k - ox, y - sh.ay * k - oy, sh.c.width * k, sh.c.height * k); };
-    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
-      const i = ty * map.n + tx, v = map.tiles[i];
-      if (v !== T.TREE && v !== T.ROCK && v !== T.STUMP && v !== T.BUSH) continue;
-      const hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 3) - 1, by = (ty + 1) * TS - (v === T.BUSH ? 3 : 0);
-      const grow = fx.grows.get(i), k = grow !== undefined && (v === T.TREE || v === T.ROCK) ? backOut(clamp(grow / GROW, 0, 1)) : 1;
-      stamp(groundShadow(v === T.TREE ? 'tree' : v === T.ROCK ? 'rock' : v === T.STUMP ? 'stump' : 'bush', hh % 9), cx, by, k);
+    const sh = groundShadow('fighter', 0);
+    ctx.globalAlpha = 0.3;
+    for (const [i, g] of fx.grows) {                     // a tree or rock growing back: its shadow grows with it
+      const v = map.tiles[i];
+      if (v !== T.TREE && v !== T.ROCK) continue;
+      const tx = i % map.n, ty = Math.floor(i / map.n), hh = h2(tx + map.seed, ty), cx = tx * TS + 8 + ((hh >> 8) % 3) - 1, by = (ty + 1) * TS;
+      if (!inView(cx, by)) continue;
+      const s = groundShadow(v === T.TREE ? 'tree' : 'rock', hh % 9), k = backOut(clamp(g / GROW, 0, 1));
+      ctx.drawImage(s.c, cx - s.ax * k, by - s.ay * k, s.c.width * k, s.c.height * k);
     }
     for (const f of m.fighters) {
       if (!f.alive) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      stamp(groundShadow('fighter', 0), x, y);
+      ctx.drawImage(sh.c, Math.round(x - sh.ax), Math.round(y - sh.ay));
     }
-    ctx.globalAlpha = 0.3; ctx.drawImage(L, ox, oy); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 1;
   }
 
   // ---- everything that stands up, sorted top to bottom ----
@@ -769,7 +768,7 @@ function drawGhost(ctx, m, g, t) {
     }
     const end = g.line[g.line.length - 1], name = g.kind === 'stone' ? 'stone wall' : 'wall';
     const label = g.count ? `${g.count} ${name}${g.count > 1 ? 's' : ''} · ${g.cost}` : g.short ? 'Not enough to build' : 'Nothing fits here';
-    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : g.touch ? 'tap to build' : 'click to build';
+    const sub = g.count && g.short ? 'not enough for all' : g.count && g.blocked ? `${g.blocked} spot${g.blocked > 1 ? 's' : ''} skipped` : g.touch ? 'let go to build' : 'click to build';
     tagText(ctx, label, (end.tx + 0.5) * TS, end.ty * TS - 22, g.count ? '#d8f0a8' : '#ff8a6c');
     tagText(ctx, sub, (end.tx + 0.5) * TS, end.ty * TS - 14, '#c8bca4');
     return;

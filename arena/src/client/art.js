@@ -10,6 +10,8 @@ export const PAL = {
   h: '#a7adb3', H: '#636a72', c: '#57c2b0', C: '#2c7a70', p: '#9a6bc0', P: '#5a3b78',
 };
 
+// A small hash of two numbers (where each tree's shadow sits, and the like): the same everywhere it's used.
+export const h2 = (a, b) => { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 13; h = Math.imul(h, 0x27d4eb2f); return (h ^ (h >>> 15)) >>> 0; };
 export function mkCanvas(w, h) {
   if (typeof OffscreenCanvas !== 'undefined' && !mkCanvas.dom) return new OffscreenCanvas(w, h);
   const c = document.createElement('canvas'); c.width = w; c.height = h; return c;

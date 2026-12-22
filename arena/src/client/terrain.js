@@ -3,7 +3,7 @@
 // grid never shows.
 
 import { T } from '../shared/map.js';
-import { mkCanvas, ellipse, pline, INK } from './art.js';
+import { mkCanvas, ellipse, pline, INK, groundShadow, h2 } from './art.js';
 
 const rgb = h => { const n = parseInt(h.slice(1), 16); return (255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | (n >> 16); };   // ABGR for the pixel buffer
 const GROUNDS = {
@@ -61,10 +61,17 @@ export function makeTerrain(map) {
   };
 
   function paint(cx, cy) {
-    const c = mkCanvas(CH, CH), x = c.getContext('2d'), img = x.createImageData(CH, CH), buf = new Uint32Array(img.data.buffer);
-    const ox = cx * CH, oy = cy * CH, ringR = map.agoraR - 10;
-    for (let j = 0; j < CH; j++) for (let i = 0; i < CH; i++) {
-      const px = ox + i, py = oy + j, g = groundAt(px, py), cols = GC[g], h = hash(seed + 5, px, py) & 255;
+    const c = mkCanvas(CH, CH);
+    paintArea(c, cx * CH, cy * CH, 0, 0, CH, CH);
+    return c;
+  }
+  // Paints the part of a square from (ax, ay) to (bx2, by2) (its own pixels): the ground, its details and the shadows
+  // on it. A whole square when it's first needed; after a change, just the patch round it, in place.
+  function paintArea(c, ox, oy, ax, ay, bx2, by2) {
+    const W = bx2 - ax, H = by2 - ay, x = c.getContext('2d'), img = x.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
+    const ringR = map.agoraR - 10;
+    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+      const px = ox + ax + i, py = oy + ay + j, g = groundAt(px, py), cols = GC[g], h = hash(seed + 5, px, py) & 255;
       let col;
       if (g === MARBLE) {
         const tx = Math.floor(px / TS), ty = Math.floor(py / TS), light = (tx + ty) % 2 === 0;
@@ -83,12 +90,17 @@ export function makeTerrain(map) {
         col = h < 22 ? cols[1] : h < 36 ? cols[2] : h < 40 ? cols[3] : cols[0];
         if (g === SAND && (groundAt(px, py - 1) === WATER || groundAt(px, py + 1) === WATER)) col = C_WET;
       }
-      buf[j * CH + i] = col;
+      buf[j * W + i] = col;
     }
-    x.putImageData(img, 0, 0);
-    // Details on top, tile by tile: tufts, flowers, pebbles, cracks, ripples.
+    x.putImageData(img, ax, ay);
+    const part = W < CH || H < CH;
+    if (part) { x.save(); x.beginPath(); x.rect(ax, ay, W, H); x.clip(); }
+    // Details on top, tile by tile: tufts, flowers, pebbles, cracks, ripples. (A detail can reach a pixel or two past its
+    // tile, so a patch also does the tiles just round it, clipped.)
     const t0x = Math.floor(ox / TS), t0y = Math.floor(oy / TS);
-    for (let ty = t0y; ty < t0y + CH / TS; ty++) for (let tx = t0x; tx < t0x + CH / TS; tx++) {
+    const dx0 = Math.max(t0x, Math.floor((ox + ax) / TS) - 1), dx1 = Math.min(t0x + CH / TS - 1, Math.floor((ox + bx2 - 1) / TS) + 1);
+    const dy0 = Math.max(t0y, Math.floor((oy + ay) / TS) - 1), dy1 = Math.min(t0y + CH / TS - 1, Math.floor((oy + by2 - 1) / TS) + 1);
+    for (let ty = dy0; ty <= dy1; ty++) for (let tx = dx0; tx <= dx1; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
       if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES || t === T.STUMP) {
@@ -110,10 +122,36 @@ export function makeTerrain(map) {
         let px = R() * 16, py = R() * 16; for (let k = 0; k < 8; k++) { dot('#8c887f', px, py); px += R() * 2 - 0.7; py += R() * 2 - 1; }
       }
     }
-    return c;
+    shadows(x, ox, oy, ax, ay, bx2, by2);
+    if (part) x.restore();
   }
+  // The shadows of what stands on the ground (trees, rocks, stumps, bushes; groundShadow in art.js), painted in with it.
+  // A square's shadows (its own tiles' and its neighbours' that reach into it) go on one layer, then onto the ground at
+  // 30%, so where two overlap it's no darker.
+  // (A tree or rock growing back isn't painted in until it's grown: the screen draws its shadow growing with it.)
+  let layer = null;
+  const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
+  const api = { growing: null };
+  function shadows(x, ox, oy, ax, ay, bx2, by2) {
+    const L = layer || (layer = mkCanvas(CH, CH)), lx = L.getContext('2d');
+    lx.clearRect(ax, ay, bx2 - ax, by2 - ay);
+    let any = false;
+    const tx0 = Math.max(0, Math.floor((ox + ax - 44) / TS)), tx1 = Math.min(n - 1, Math.floor((ox + bx2 + 16) / TS));
+    const ty0 = Math.max(0, Math.floor((oy + ay - 12) / TS)), ty1 = Math.min(n - 1, Math.floor((oy + by2 + 10) / TS));
+    for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+      const v = map.tiles[ty * n + tx], kind = SHADOW_OF[v];
+      if (!kind || (api.growing && api.growing.has(ty * n + tx))) continue;
+      const hh = h2(tx + seed, ty), sx = tx * TS + 8 + ((hh >> 8) % 3) - 1, sy = (ty + 1) * TS - (v === T.BUSH ? 3 : 0), sh = groundShadow(kind, hh % 9);
+      lx.drawImage(sh.c, Math.round(sx - sh.ax - ox), Math.round(sy - sh.ay - oy)); any = true;
+    }
+    if (any) { x.globalAlpha = 0.3; x.drawImage(L, ax, ay, bx2 - ax, by2 - ay, ax, ay, bx2 - ax, by2 - ay); x.globalAlpha = 1; }
+  }
+  // Squares to paint ahead of time (warmStep: one a frame), and squares to paint again after a change, newest last.
+  const order = [];
+  for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) order.push([cx, cy]);
+  let warmAt = 0;
 
-  return {
+  return Object.assign(api, {
     // Draws the ground under a camera at (camX, camY) onto ctx, w x h pixels.
     draw(ctx, camX, camY, w, h) {
       const c0 = Math.floor(camX / CH), c1 = Math.floor((camX + w) / CH), r0 = Math.floor(camY / CH), r1 = Math.floor((camY + h) / CH);
@@ -127,22 +165,34 @@ export function makeTerrain(map) {
     },
     // Paints every chunk now (a loading screen can call this so play never stutters).
     warm() { for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) { const k = cx + ',' + cy; if (!chunks.has(k)) chunks.set(k, paint(cx, cy)); } },
-    // Paints one more square that isn't painted yet (called once a frame, so the whole map is ready before you get there).
-    warmStep() { for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) { const k = cx + ',' + cy; if (!chunks.has(k)) { chunks.set(k, paint(cx, cy)); return true; } } return false; },
+    // Paints one square not painted yet (called once a frame, so the whole map is ready before you get there; once it
+    // all is, this costs nothing).
+    warmStep() {
+      while (warmAt < order.length) { const [cx, cy] = order[warmAt++], k = cx + ',' + cy; if (!chunks.has(k)) { chunks.set(k, paint(cx, cy)); return true; } }
+      return false;
+    },
     minimap() {
       const c = mkCanvas(n, n), x = c.getContext('2d');
       for (let ty = 0; ty < n; ty++) for (let tx = 0; tx < n; tx++) { x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); }
       return c;
     },
-    // The ground round a tile changed (a tree fell or grew back): paint those squares again next time they're seen.
+    // The ground round a tile changed (a tree fell or grew back, a rock broke or came back): paints just that patch again,
+    // in place, at once (its own tile, the forest floor it shades, the jittered edges, its shadow: a few tiles each way).
+    // A small patch, not whole squares: repainting those, the moment a tree fell nearby, made a frame stall.
     refresh(tx, ty) {
-      const R = SHADE_R + 1;                             // its own tile, the forest floor it shades, and the jittered edges
+      const R = SHADE_R + 1;
       for (let y = ty - SHADE_R; y <= ty + SHADE_R; y++) for (let x = tx - SHADE_R; x <= tx + SHADE_R; x++) if (x >= 0 && y >= 0 && x < n && y < n) shade[y * n + x] = -1;
-      for (const [px, py] of [[tx - R, ty - R], [tx + R, ty - R], [tx - R, ty + R], [tx + R, ty + R]]) chunks.delete(Math.floor((px * TS) / CH) + ',' + Math.floor((py * TS) / CH));
+      const X0 = Math.max(0, (tx - R) * TS), Y0 = Math.max(0, (ty - R) * TS), X1 = Math.min(map.w, (tx + R + 1) * TS), Y1 = Math.min(map.h, (ty + R + 1) * TS);
+      for (let cy = Math.floor(Y0 / CH); cy * CH < Y1; cy++) for (let cx = Math.floor(X0 / CH); cx * CH < X1; cx++) {
+        const c = chunks.get(cx + ',' + cy);
+        if (!c) continue;                               // (not painted yet: it will be, fresh)
+        const ox = cx * CH, oy = cy * CH;
+        paintArea(c, ox, oy, Math.max(0, X0 - ox), Math.max(0, Y0 - oy), Math.min(CH, X1 - ox), Math.min(CH, Y1 - oy));
+      }
     },
     // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
-  };
+  });
 }
 function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
 export { pline };

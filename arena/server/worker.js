@@ -19,9 +19,8 @@ const BASE = '/hearthenfell';
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';               // no I or O (they look like 1 and 0)
 const newCode = () => { let c = ''; for (const b of crypto.getRandomValues(new Uint8Array(5))) c += CODE_ABC[b % CODE_ABC.length]; return c; };
 const mm = env => env.MM.get(env.MM.idFromName('mm'));
-const room = (env, code, near) => env.ROOMS.get(env.ROOMS.idFromName(code), near ? { locationHint: near } : undefined);
-// Which part of the world someone is in, as Cloudflare names them. A match's room is made near the first person in it
-// (left alone, it would be made near the matchmaker, wherever in the world that happens to run).
+// Which part of the world someone is in, as Cloudflare names them. (Rooms no longer need it: the first person's own
+// connection makes a room, near them; see Room.ask.)
 function nearTo(cf) {
   const lon = cf ? +cf.longitude : NaN;
   if (!cf || !cf.continent || !Number.isFinite(lon)) return '';
@@ -84,16 +83,30 @@ export class Room {
     this.people = new Map();                                 // socket -> { pid, name, look, leader, fid, line (their buttons), needKey }
     this.nextPid = 1; this.size = 6; this.phase = 'lobby'; this.m = null; this.timer = 0;
   }
+  // A matchmade room: its match starts now, with bots in every seat; people come in.
+  autoStart(code, size) {
+    if (this.auto) return;
+    this.code = code; this.size = [2, 4, 6].includes(size) ? size : 6; this.auto = true; this.pt = {};
+    this.start();
+    this.emptyT = setTimeout(() => { if (![...this.people.values()].some(p => p.fid)) this.stop(); }, 30000);   // nobody came: close
+  }
+  // Cloudflare starts a room where it's first asked for. The matchmaker used to make each matchmade room, so it ran near
+  // the matchmaker, or at best somewhere in the first player's part of the world (a hint): now the matchmaker only names
+  // it, and the first person's own connection makes it, at the data centre nearest them. (Live from New York, 22 Dec:
+  // 63 ms to a matchmade room against 37 to one made by the player.) A room nobody named is a private room.
+  async ask(code) {
+    if (this.auto || this.m || !/^[A-Z]{5}$/.test(code)) return;
+    try {
+      const r = await this.env.MM.get(this.env.MM.idFromName('mm')).fetch('https://mm/made?code=' + code);
+      if (r.ok) { const o = await r.json(); this.autoStart(code, o.size); }
+    } catch (e) { /* the matchmaker didn't answer: a private room */ }
+  }
   async fetch(req) {
     const url = new URL(req.url);
-    if (url.pathname === '/auto') {                         // the matchmaker made this room: start its match now; people come in
-      const o = await req.json();
-      this.code = o.code; this.size = [2, 4, 6].includes(o.size) ? o.size : 6; this.auto = true; this.pt = {};
-      this.start();
-      this.emptyT = setTimeout(() => { if (![...this.people.values()].some(p => p.fid)) this.stop(); }, 30000);   // nobody came: close
-      return json({ ok: true });
-    }
+    if (url.pathname === '/auto') { const o = await req.json(); this.autoStart(o.code, o.size); return json({ ok: true }); }   // (made by the matchmaker: kept for older ways in)
     const code = url.searchParams.get('room') || '';
+    if (!this.asked) this.asked = this.ask(code.toUpperCase());   // the first person in: is this a match the matchmaker named?
+    await this.asked;
     this.code = code.toUpperCase(); this.near = this.near || nearTo(req.cf);
     const pair = new WebSocketPair(), [client, server] = Object.values(pair);
     server.accept();
@@ -286,9 +299,13 @@ export class Room {
 // still join for a while. (Connor, 16 Dec: at school, whoever's playing at the same time should be up against him.)
 const WINDOW = 4000, MM_TEAMS = 3, LATE = 4 * 60e3;
 export class Matchmaker {
-  constructor(state, env) { this.env = env; this.wait = []; this.open = []; this.timer = 0; }
+  constructor(state, env) { this.env = env; this.wait = []; this.open = []; this.timer = 0; this.made = new Map(); }
   async fetch(req) {
     const url = new URL(req.url);
+    if (url.pathname === '/made') {                         // a room's first person came in: did we name it? (and what size)
+      const o = this.made.get(url.searchParams.get('code') || '');
+      return o ? json({ size: o.size }) : json({ no: true }, 404);
+    }
     if (url.pathname === '/done') { const { code } = await req.json(); this.open = this.open.filter(o => o.code !== code); return json({ ok: true }); }
     if (url.pathname === '/party') {                       // a party's room asks (it waits for the answer)
       const o = await req.json();
@@ -320,9 +337,9 @@ export class Matchmaker {
     for (const size of [2, 4, 6]) {
       const group = all.filter(u => u.size === size);
       for (let i = 0; i < group.length; i += MM_TEAMS) {     // one party per team; more parties than teams: another match
-        const units = group.slice(i, i + MM_TEAMS), code = newCode();
-        try { await room(this.env, code, (units.find(u => u.near) || {}).near).fetch('https://room/auto', { method: 'POST', body: JSON.stringify({ code, size }) }); }
-        catch (e) { for (const u of units) u.reply({ t: 'solo' }); continue; }
+        const units = group.slice(i, i + MM_TEAMS), code = newCode(), now = Date.now();
+        for (const [k, v] of this.made) if (now - v.at > LATE + 60e3) this.made.delete(k);
+        this.made.set(code, { size, at: now });             // named, not made: the first person in makes it, near them (Room.ask)
         units.forEach((u, team) => u.reply({ t: 'go', code, team, others: units.length - 1 }));
         this.open.push({ code, size, at: Date.now(), free: [...Array(MM_TEAMS).keys()].slice(units.length) });
       }

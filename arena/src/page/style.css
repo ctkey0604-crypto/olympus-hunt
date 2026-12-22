@@ -1017,3 +1017,9 @@ body.touch #guide small{grid-column:1/-1}
 body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 @media (max-width:1599px){#hud:has(#board:not([hidden])) :is(#mini,#perf){visibility:hidden}}
 @media (max-height:500px){#hud:has(#board:not([hidden])) #chatLog{visibility:hidden}}
+/* building on a phone: a finger held on one of your pieces fills this ring, then its panel opens (input.js) */
+#holdRing{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;--p:0;background:conic-gradient(#ebc152 calc(var(--p) * 1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);filter:drop-shadow(0 0 2px #000)}
+#holdRing.go{animation:holdFill .45s linear forwards}
+@property --p{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes holdFill{to{--p:100}}
+body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left third; the rest of the ground is for building (tap, drag) */

@@ -80,15 +80,37 @@ export function bindInput(canvas, ui) {
     if (e.pointerType !== 'mouse') return;
     I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; setMode('mouse');
     if (e.button === 0) { I.held.atk = true; I.press('atk'); I.build.lastTile = -1; }
-    if (e.button === 2) { if (I.build.on) setBuild(false); else I.press('roll'); }
+    if (e.button === 2) { if (I.build.on) I.build.rclick = { x: e.clientX, y: e.clientY }; else I.press('roll'); }   // (building: one of yours opens its panel, else stop building)
     if (e.button === 1) I.press('swap');
   });
   addEventListener('pointerup', e => { if (e.pointerType === 'mouse' && e.button === 0) I.held.atk = false; });
 
   // ---- touch ----
-  // In build mode, tapping the ground aims the preview there (tap the same spot again to build it).
-  const buildTap = (x, y) => { I.build.tap = { x, y }; };
-  canvas.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse' && I.build.on) buildTap(e.clientX, e.clientY); });
+  // Building on a phone, the ground is for building (the stick keeps the left third of the screen meanwhile):
+  //   a tap         builds the piece in hand right there (a building, centred on the finger)
+  //   a drag        draws a straight line of walls from where the finger landed: shown as you drag (how many, what it
+  //                 costs), built when you let go. A building follows the finger instead and goes down where you let go.
+  //   a held finger on one of your pieces opens its panel (upgrade, take down); a ring fills under it first
+  // Place still builds on the gold corners, for building with one thumb while you walk. (Before 22 Dec a tap only aimed
+  // and a second tap built, a line meant holding Place while walking, and a tap on your own piece opened its panel.)
+  const ring = ui.holdRing, DRAG = 12;
+  I.holdDone = () => { if (ring) ring.hidden = true; };
+  canvas.addEventListener('pointerdown', e => {
+    if (e.pointerType === 'mouse' || !I.build.on || I.build.draw) return;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* fine */ }
+    const own = I.ownAt ? I.ownAt(e.clientX, e.clientY) : null;   // (only a piece there as the finger lands opens)
+    I.build.draw = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t0: performance.now() / 1000, moved: false, up: false,
+      w0: I.toWorldNow ? I.toWorldNow(e.clientX, e.clientY) : null, own: own ? own.id : null };
+    if (ring && own) { ring.style.transform = `translate(${e.clientX}px, ${e.clientY}px)`; ring.hidden = false; ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go'); }
+  });
+  canvas.addEventListener('pointermove', e => {
+    const D = I.build.draw;
+    if (!D || e.pointerId !== D.id) return;
+    D.x = e.clientX; D.y = e.clientY;
+    if (!D.moved && Math.hypot(D.x - D.x0, D.y - D.y0) > DRAG) { D.moved = true; if (ring) ring.hidden = true; }
+  });
+  const endDraw = cancel => e => { const D = I.build.draw; if (!D || e.pointerId !== D.id) return; D.up = true; D.cancel = cancel; if (ring) ring.hidden = true; };
+  canvas.addEventListener('pointerup', endDraw(false)); canvas.addEventListener('pointercancel', endDraw(true));
   addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.pointerType === 'pen') setMode('touch'); }, true);
   // The stick: it rests at the bottom left (faint), and jumps to wherever the left thumb lands.
   const zone = ui.moveZone, base = ui.stickBase, knob = ui.stickKnob, R = STICK_R;
@@ -119,7 +141,6 @@ export function bindInput(canvas, ui) {
   });
   const endStick = e => {
     if (e.pointerId !== I.stick.id) return;
-    if (I.build.on && !I.stick.moved && performance.now() - I.stick.t0 < 300) buildTap(e.clientX, e.clientY);   // a tap, not a walk
     I.stick.id = null; I.stick.x = I.stick.y = 0; rest(); };
   zone.addEventListener('pointerup', endStick); zone.addEventListener('pointercancel', endStick);
 
@@ -384,15 +405,51 @@ export function sample(m, me, toWorld) {
   // skipped quietly. Pieces join up with their neighbours by themselves.
   // With a mouse or touchpad there's a way without holding: place a wall, then point further along the same row or
   // column and the line between shows; click and it's built (a touchpad makes holding and dragging awkward).
-  if (I.build.on && I.build.tap) {
-    const w = toWorld(I.build.tap.x, I.build.tap.y), TS = m.map.tile, B = I.build;
-    const own = pieceAt(m, Math.floor(w.x / TS), Math.floor(w.y / TS));
-    const opens = own && own.team === me.team && own.kind !== 'hearth' && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
-    const same = !opens && B.target && Math.floor(B.target.x / TS) === Math.floor(w.x / TS) && Math.floor(B.target.y / TS) === Math.floor(w.y / TS);
-    B.target = { x: w.x, y: w.y }; B.tap = null;
-    B.sel = opens ? { tx: own.tx, ty: own.ty } : null;       // tapped a piece of yours: its panel (upgrade, take down)
-    if (opens) B.target = null;
-    if (same) latch.atk = true;                            // tapped the spot it's already on: build it
+  // One of your pieces at a point on the screen (for the panel: held finger, right click), or null.
+  const yours = (x, y) => { const w = toWorld(x, y), p = pieceAt(m, Math.floor(w.x / m.map.tile), Math.floor(w.y / m.map.tile)); return p && p.team === me.team && p.kind !== 'hearth' ? p : null; };
+  I.ownAt = yours;
+  I.toWorldNow = toWorld;
+  const D = I.build.draw;
+  if (D && !I.build.on) { I.build.draw = null; if (I.holdDone) I.holdDone(); }
+  else if (D) {                                            // a finger on the ground, building (see bindInput)
+    const B = I.build, TS = m.map.tile, size = sizeOf(B.piece), half = ((size - 1) * TS) / 2, lineable = B.piece === 'wall' || B.piece === 'stone';
+    const w0 = D.w0 || toWorld(D.x0, D.y0), w = toWorld(D.x, D.y);
+    const t0 = [Math.floor((w0.x - half) / TS), Math.floor((w0.y - half) / TS)], t1 = [Math.floor((w.x - half) / TS), Math.floor((w.y - half) / TS)];
+    if (!D.moved && !D.sel && D.own !== null && performance.now() / 1000 - D.t0 >= 0.45) {   // held still on one of yours: its panel
+      const p = yours(D.x0, D.y0);
+      if (p && p.id === D.own) { B.sel = { tx: p.tx, ty: p.ty }; D.sel = true; }
+      if (I.holdDone) I.holdDone();
+    }
+    let line = null;
+    if (D.moved && lineable) {                             // a straight line from where the finger landed, along the longer way
+      const dx = t1[0] - t0[0], dy = t1[1] - t0[1], n = Math.min(16, Math.max(Math.abs(dx), Math.abs(dy))), alongX = Math.abs(dx) >= Math.abs(dy);
+      line = [];
+      for (let i = 0; i <= n; i++) line.push(alongX ? [t0[0] + Math.sign(dx) * i, t0[1]] : [t0[0], t0[1] + Math.sign(dy) * i]);
+    }
+    B.drawPlan = line && line.length > 1 ? line : null; B.drawFrom = t0;
+    B.target = D.sel ? null : line ? null : { x: (D.moved ? w : w0).x, y: (D.moved ? w : w0).y };   // the preview under the finger
+    if (D.up) {
+      I.build.draw = null; B.drawPlan = null; B.target = null;
+      if (!D.cancel && !D.sel) {
+        const tiles = line || [D.moved ? t1 : t0];
+        B.drawQ = tiles.map(([x, y]) => [x, y, tiles.length === 1]);   // one piece says why it won't go; a line skips quietly
+        B.sel = null;
+      }
+    }
+  }
+  // what a tap or a drawn line asked for: one piece a tick (spots that are yours already, or can't take one, are passed by)
+  if (I.build.on && I.build.drawQ && I.build.drawQ.length) {
+    const B = I.build;
+    while (B.drawQ.length) {
+      const [qx, qy, say] = B.drawQ.shift(), own = pieceAt(m, qx, qy);
+      if (own && own.team === me.team && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory')) continue;
+      if (say || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
+    }
+  } else if (I.build.drawQ && !I.build.on) I.build.drawQ = null;
+  if (I.build.rclick) {                                    // right click: one of yours opens its panel; elsewhere, stop building
+    const p = yours(I.build.rclick.x, I.build.rclick.y); I.build.rclick = null;
+    if (p) I.build.sel = I.build.sel && I.build.sel.tx === p.tx && I.build.sel.ty === p.ty ? null : { tx: p.tx, ty: p.ty };
+    else if (I.build.on) setBuild(false);
   }
   // Auto-lock: a number key (or Place, or J) builds on the locked spot at once; held, it builds the next spot along
   // every 0.3 s, so walking beside your walls with the key down grows them.
@@ -411,9 +468,8 @@ export function sample(m, me, toWorld) {
     const B = I.build, holding = !!(latch.atk || I.held.atk || k('atk')), single = sizeOf(B.piece) > 1 || B.piece === 'remove';
     let [tx, ty] = buildTile(m, me, toWorld, sizeOf(B.piece));
     if (B.pending) { b.build = B.pending; B.pending = null; B.sel = null; }   // a button on a piece's panel
-    const [px, py] = buildTile(m, me, toWorld, 1), mine = pieceAt(m, px, py);
-    // Tapping one of your own pieces opens its panel (upgrade, remove), unless the piece in hand goes onto it directly.
-    const tapsPiece = mine && mine.team === me.team && mine.kind !== 'hearth' && !replaces(B.piece, mine.kind) && !(B.piece === 'armory' && mine.kind === 'armory');
+    // (Clicking or placing on one of your own pieces doesn't open its panel any more: that's a held finger or a right
+    // click. A line started on one of your walls just carries on from it.)
     const lineable = B.piece === 'wall' || B.piece === 'stone';
     B.plan = null;
     if ((I.mode === 'mouse' || B.target) && lineable && B.chain && B.chain.kind === B.piece && m.time - B.chain.t < 12 && (!B.anchor || B.anchor === 'plan')) {
@@ -428,8 +484,6 @@ export function sample(m, me, toWorld) {
     if (!holding) { B.anchor = null; B.axis = null; B.cur = null; }   // (a line already started keeps going, one piece a tick)
     else if (!B.anchor && B.plan) { B.anchor = 'plan'; B.sel = null; B.queue = B.plan.map(([x, y]) => [x, y, false]); B.chain = { at: [tx, ty], t: m.time, kind: B.piece }; B.plan = null; }
     else if (B.anchor === 'plan') { B.plan = null; /* holding after a line click: nothing more */ }
-    else if (!B.anchor && tapsPiece) { B.anchor = 'sel'; B.sel = { tx: mine.tx, ty: mine.ty }; }
-    else if (B.anchor === 'sel') { /* holding after opening a panel: nothing more */ }
     else if (!B.anchor) {
       B.sel = null; B.anchor = [tx, ty]; B.last = [tx, ty]; B.axis = null; B.queue = [[tx, ty, true]];
       B.chain = lineable ? { at: [tx, ty], t: m.time, kind: B.piece } : null;
@@ -444,10 +498,11 @@ export function sample(m, me, toWorld) {
       B.last = [tx, ty];
       if (lineable) B.chain = { at: [tx, ty], t: m.time, kind: B.piece };
     }
-    B.cur = B.anchor && B.anchor !== 'sel' && B.anchor !== 'plan' ? [tx, ty] : null;
+    B.cur = B.anchor && B.anchor !== 'plan' ? [tx, ty] : null;
     while (B.queue.length) {
       const [qx, qy, first] = B.queue.shift();
-      if (first || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }
+      const own = pieceAt(m, qx, qy), already = own && own.team === me.team && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
+      if ((first && !already) || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }   // (the first spot says why it won't take a piece, unless it's yours already)
     }
   } else b.atk = I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05;
   I.latch = {};

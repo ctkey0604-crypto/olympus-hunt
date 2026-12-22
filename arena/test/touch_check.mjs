@@ -9,7 +9,7 @@
 //   timing    a roll or swing pressed a moment too early still happens; a roll standing still goes away from the lock
 //   held      after every finger is off the screen nothing is still held, even if a button lost its "let go"
 //   build     the grid is clear of the stick and every other button; each piece: tap it, Place, and it's built exactly
-//             where the preview showed; Next moves the preview and Place builds there; a tap on the ground moves it; a tap
+//             where the preview showed; Next moves the preview and Place builds there; a tap on the ground builds there; a tap
 //             on your own wall opens its panel
 //   Screenshots go to test/shots/touch-*.png.
 //
@@ -332,7 +332,8 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     const b = await ev(([tx, ty]) => { const m = window.ARENA.m, b = m.builds[ty * m.map.n + tx]; return b && b.kind; }, [g2.tx, g2.ty]);
     if (b !== 'wall') bad(tag, 'after Next, Place should build where the preview moved to'); else good(tag, 'Next moves the preview; Place builds there');
   }
-  // a tap on the ground moves the preview there; Place builds there
+  // a tap on the ground builds there at once (Connor, 22 Dec: building on a phone should be smooth; it used to take a
+  // tap to aim and a second to build). Left of the player too: the stick keeps only the left third while building.
   const spot = await ev(() => {
     const G = window.ARENA, m = G.m, f = G.me, TS = m.map.tile;
     for (const [dx, dy] of [[-3, 2], [-3, -2], [-4, 0], [-2, 3], [-3, 3]]) {
@@ -341,24 +342,20 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     }
   });
   const sp = await toScreen(spot.x, spot.y);
-  await tapAt(sp.x, sp.y); await sleep(250);
-  const g3 = await ev(() => { const g = window.ARENA.ghost; return g && { tx: g.tx, ty: g.ty, ok: g.ok, why: g.why }; });
-  if (!g3 || g3.tx !== spot.tx || g3.ty !== spot.ty) bad(tag, `a tap on the ground should move the preview there (${spot.tx},${spot.ty}; it's at ${g3 && g3.tx},${g3 && g3.ty})`);
-  else if (!g3.ok) console.log(`  · ${tag}: the tapped spot won't take a wall (${g3.why})`);
-  else {
-    const pl = await box('#tAtk');
-    await tapAt(pl.cx, pl.cy); await sleep(300);
-    const b = await ev(([tx, ty]) => { const m = window.ARENA.m, b = m.builds[ty * m.map.n + tx]; return b && b.kind; }, [spot.tx, spot.ty]);
-    if (b !== 'wall') bad(tag, 'after a tap on the ground, Place should build there'); else good(tag, 'a tap on the ground moves the preview (left half too); Place builds there');
-  }
+  await tapAt(sp.x, sp.y); await sleep(350);
+  const b3 = await ev(([tx, ty]) => { const m = window.ARENA.m, b = m.builds[ty * m.map.n + tx]; return b && b.kind; }, [spot.tx, spot.ty]);
+  if (b3 !== 'wall') bad(tag, `a tap on the ground should build a wall there (${spot.tx},${spot.ty}: ${b3})`); else good(tag, 'a tap on the ground builds there at once (left of you too)');
   await shot('5-built');
-  // a tap on a wall of yours opens its panel, and a tap on the ground closes it
+  // a tap on a wall of yours opens nothing (Connor, 22 Dec: the panel came up when he didn't want it); a finger held on
+  // it opens its panel, and a tap on the ground closes it (test/build_check.mjs goes further)
   const own = await ev(() => { const G = window.ARENA, m = G.m, f = G.me, TS = m.map.tile; const b = Object.values(m.builds).filter(b => b.team === f.team && b.kind === 'wall').sort((a, b) => Math.hypot(a.tx * TS - f.x, a.ty * TS - f.y) - Math.hypot(b.tx * TS - f.x, b.ty * TS - f.y))[0]; return { tx: b.tx, ty: b.ty, x: (b.tx + 0.5) * TS, y: (b.ty + 0.5) * TS }; });
   const os = await toScreen(own.x, own.y);
   await tapAt(os.x, os.y); await sleep(200);
+  if (await ev(() => window.ARENA.input.build.sel)) bad(tag, 'one tap on your own wall should not open its panel'); else good(tag, 'one tap on your own wall opens nothing');
+  await tapAt(os.x, os.y, 650); await sleep(200);
   const sel = await ev(() => window.ARENA.input.build.sel);
   await shot('6-panel');
-  if (!sel || sel.tx !== own.tx || sel.ty !== own.ty) bad(tag, `one tap on your own wall should open its panel (${JSON.stringify(sel)})`); else good(tag, 'one tap on your own wall opens its panel');
+  if (!sel || sel.tx !== own.tx || sel.ty !== own.ty) bad(tag, `a finger held on your own wall should open its panel (${JSON.stringify(sel)})`); else good(tag, 'a finger held on your own wall opens its panel');
   await tapAt(sp.x, sp.y + 16); await sleep(200);
   if (await ev(() => window.ARENA.input.build.sel)) bad(tag, 'a tap on the ground should close the panel'); else good(tag, 'a tap on the ground closes it');
   // Done

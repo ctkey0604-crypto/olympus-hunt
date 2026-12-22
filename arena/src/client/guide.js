@@ -10,7 +10,7 @@ const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team
 // Each step: what to do, how far along you are (val), and the goal.
 const STEPS = [
   { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
-  { text: t => t ? 'Tap Build, then tap Place to wall in your Hearth' : 'Press B, then 1 again and again to wall in your Hearth', goal: 3, val: (m, me) => me.built },
+  { text: t => t ? 'Tap Build, then tap the ground to wall in your Hearth' : 'Press B, then 1 again and again to wall in your Hearth', goal: 3, val: (m, me) => me.built },
   { text: () => 'Build an Armory: your team gets weapons', goal: 1, val: (m, me) => (hasArmory(m, me.team) ? 1 : 0) },
   { text: t => `Take a weapon at your Armory${t ? '' : ' (E)'}`, goal: 1, val: (m, me) => (me.weapons.some(w => w) ? 1 : 0) },
   { text: () => 'Take down an enemy', goal: 1, val: (m, me) => me.kills },

@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 21 Dec 2026, version **0.9.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 22 Dec 2026, version **0.9.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -14,6 +14,31 @@ handoffs below are history.**
   olympushunt.com/hearthenfell").
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
+
+### What 0.9.1 changes (22 Dec; on the branch, not live until Connor says go)
+- **Faster** (Connor: "I frequently get down to like 40 frames per second"). The shadows of trees, rocks, stumps and
+  bushes were stamped into a view-sized layer and blended in every frame; they're painted into the ground now
+  (`shadows` in terrain.js), so only fighters' shadows are drawn each frame. After a tree falls or grows back, or a rock
+  breaks, only the patch round it is repainted, in place (`paintArea`; it used to repaint whole 256 px squares,
+  sometimes several in one frame). A tree or rock growing back draws its growing shadow itself until it's grown
+  (`terrain.growing`). Measured on a laptop-sized screen with the processor slowed 4x, a full match: **40.4 → 54.2 fps**,
+  worst frame 167 → 100 ms, garbage collection 6.1% → 0.8% of the time. The same match in the old and new build, pixel by
+  pixel: only animated things differ. The bots' thinking is the next biggest cost offline (about 11%; online the server
+  does it). Sound is under 2%: the music stays the lute and flute (Connor asked for 8-bit, then: "keep the instrumental").
+- **The campfire** (Connor: "sounds like water trickling"): its crackle was little pitched pings; now clicks of noise in
+  bursts, a loud snap now and then, over a soft roar that breathes and a faint hiss, as loud overall as before.
+- **Lag in matchmade games:** the matchmaker used to make each room itself, so the room ran near the matchmaker (or in
+  the first player's part of the world, with a hint). Now it only names the room, and the first person's own connection
+  makes it (`Room.ask` asks the matchmaker once whether it named it), so it runs at the data centre nearest them.
+  Measured live from New York before the change: 63 ms to a matchmade room against 37 ms to one made by the player. Not
+  measured live after (it isn't live yet).
+- **Building, easier** (Connor: "the pop up to tear down or replace comes up when you don't want it to" and "you want
+  smooth gameplay with mobile and building mechanics in this are not that"). On a phone a tap on the ground builds there
+  at once; a drag draws a straight line of walls (shown as you drag, with the count and cost, built when you let go); a
+  finger held still on one of your pieces opens its panel (a ring fills first); Place still builds on the gold corners.
+  While building, the stick keeps the left third of the screen. With a mouse, a click on one of your pieces no longer
+  opens its panel (a line dragged from your wall just carries on): right-click it; right-click open ground to stop.
+  `test/build_check.mjs` checks all of it on a phone and a laptop.
 
 ### What 0.9.0 changes
 - **Lag** (Connor, 21 Dec: "The lag is real on internet that isn't perfect"). Your own fighter now does what you press at
@@ -266,7 +291,7 @@ opens Your progress, made by Inspirapixel) and Customize finished (sections, pic
 Settings: effect and music volume steps, screen shake, chat, fps/ping, tutorial; lobby backdrop smooth and at 60 fps;
 phone UI sweep (no text collisions).
 
-**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/touch_check.mjs`, `node test/hud_check.mjs`, `node test/chest_check.mjs`, `node test/spell_check.mjs`,
+**Tests:** `node test/sim_check.mjs quick`, `node test/play_check.mjs`, `node test/touch_check.mjs`, `node test/hud_check.mjs`, `node test/build_check.mjs`, `node test/chest_check.mjs`, `node test/spell_check.mjs`,
 `node test/adapt_check.mjs`, `node test/chat_check.mjs`, `node test/follow_check.mjs`, `node test/net_check.mjs`; with
 `npx wrangler dev` running: `online_check`, `mm_check`, `rejoin_check`, and with `npx wrangler dev --var OH_API:stub`: `friends_check`.
 
@@ -660,6 +685,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/sim_check.mjs` (about a minute on 4 cores; `quick` for fewer matches) | 25 bot-only matches: the same seed replays the same match, nobody inside anything solid, health and stamina in range, scores add up, no more than 2 bots stuck (each listed with seed, time and place), not too many route searches. Prints the balance report |
 | `node test/play_check.mjs` | the real page on a laptop and a phone: a whole match, falling, results, all five spells |
 | `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
+| `node test/build_check.mjs` | building: a tap builds, a drag draws a wall line, a held finger or a right-click opens a piece's panel (and nothing else does) |
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
