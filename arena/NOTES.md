@@ -7,7 +7,7 @@ handoffs below are history.**
 
 ## 0.10.0 (23 Dec 2026): the Mech, the Turret, an even build menu. Built, NOT live yet
 
-The live version is still 0.9.4. **Ask Connor before putting anything live** (0.10.0 has 0.9.5 in it). `npx wrangler deploy`
+The live version is 0.9.5. **Ask Connor before putting 0.10.0 live**: every version needs its own yes. `npx wrangler deploy`
 needs a Cloudflare sign-in, which a new container doesn't have: `npx wrangler login` gives a link for him to approve. Wait
 half a minute before the live checks.
 
@@ -42,7 +42,7 @@ score moves over, and below 700 px of width the clock is left out.
 - `mech_check turrets`, the same 28 charges from 14 tiles away: the Hearth went out in 86% with no Turret, 43% with one, 21% with two.
 - `siege_check`: 2.28 Hearths out a match (0.9.5 without Mechs: 1.69; it should be 1.2 to 2.8), matches 6.9 min (7.4).
 - Emulated phone, processor slowed 6x, a crowded fight: 0.9.5 13.1 ms of work a frame, 0.10.0 12.7, 0.10.0 with three Mechs in it
-  14.1; all at 58 to 59 fps. Against the live 0.9.4 in the same scene: 14.3 and 17.8 ms, 58 and 53 fps; on a quiet walk 8.5 and
+  14.1; all at 58 to 59 fps. Against 0.9.4 in the same scene: 14.3 and 17.8 ms, 58 and 53 fps; on a quiet walk 8.5 and
   10.3, both 60 fps (that is the smooth scrolling of 0.9.5, not the Mech). Runs differ by 2 ms or more.
 - Online, on an ok connection: driving a Mech is corrected by 0.12 px (p95), the same as on foot.
 - **Not measured, can't be here:** a 120 Hz screen, a slow graphics chip, and people playing it.
@@ -57,7 +57,11 @@ score moves over, and below 700 px of width the clock is left out.
 - play_check's fireball scroll failed about one run in three (0.9.5 too): it had already burst on a tree. It looks for the fire too now.
 - The `fireball` event carries its size `r`: only the Fireball scroll gets the big burst.
 
-## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. In 0.10.0, NOT live by itself
+## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. LIVE since 23 Dec
+
+Worker version dd6806fd-b547-4060-b613-28d23dc3f541, the build of commit f4aa8d2; the live page matches it, and online_check,
+mm_check and rejoin_check passed. To go back to 0.9.4: 15153242-112c-483e-a8eb-75acf662f1ef. Connor, 23 Dec: "Ill test further
+on my phone later but it feels prety smooth on my pc compared to .94". So his phone is still to be heard from.
 
 **What he asked for** (23 Dec): "the gameplay seems to be kind of choppy still on my mobile device ... I wanted to be
 smooth gameplay", "add the breakdown to the fps counter", and the bow "gives off a sound effect from a guitar". It must
@@ -105,7 +109,7 @@ run well on **all phones**; his own (120 Hz, Snapdragon 6 Gen 3) matters less.
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
 
-### What 0.9.4 changes (23 Dec; live, Worker version 15153242; live checks passed)
+### What 0.9.4 changes (23 Dec; was live until 0.9.5, Worker version 15153242)
 - **Sounds are recorded once, then played back** (Connor: "do the sound engine"). Built from scratch, a sound is 5 to
   30 parts (tones, noise, filters, envelopes) put together each time it plays, many times a second in a fight. Now each
   is recorded in the background (an OfflineAudioContext, two takes, a few seconds after sound is turned on, in spare
