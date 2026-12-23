@@ -1,10 +1,9 @@
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
-// the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
+// the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
 import { weaponOf, spellOf } from '../shared/combat.js';
-import { mechNeeds, mechOf } from '../shared/mech.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
@@ -37,6 +36,7 @@ const PIECE_URL = {};
 const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
 const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
+const saved = (cost, me) => { const all = Object.values(cost).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.entries(cost).reduce((a, [r, n]) => a + Math.min(n, me[r] || 0), 0)) / all); };   // how much of a price you have, in percent (a phone's card has no room for three numbers)
 export function pieceURL(kind, team) {
   const key = kind + team;
   if (PIECE_URL[key]) return PIECE_URL[key];
@@ -105,7 +105,6 @@ export function updateHud(m, me, o) {
   const ME = me.mech, hp = Math.max(0, ME ? ME.hp : me.hp), hpMax = ME ? ME.max : me.maxHp, ar = ME ? 0 : me.armor;   // (driving the Golem: its health, which is also how long its fire lasts)
   set('hpFill', 'width', Math.round((hp / hpMax) * 400) / 4 + '%'); set('hpGhost', 'width', Math.round((hp / hpMax) * 400) / 4 + '%');
   cls('hud', 'mech', !!ME); cls('touch', 'mech', !!ME);
-  mechChip(m, me);
   set('hpText', 'text', me.alive ? String(Math.ceil(hp)) : '');
   set('armorFill', 'width', Math.min(100, ar) + '%'); set('armorText', 'text', ar > 0 ? String(Math.ceil(ar)) : '');
   set('stamFill', 'transform', `scaleX(${Math.round((me.stamina / me.maxStamina) * 400) / 400})`);   // (it moves nearly every frame: stretched, not resized, so the page isn't laid out again)
@@ -156,15 +155,14 @@ export function updateHud(m, me, o) {
   if (o.building) {
     const costs = {};
     for (const el of $('buildPieces').children) {
-      const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, mechLeft = k === 'mech' ? mechNeeds(m, me.team) : null, mechAway = k === 'mech' && !mechLeft && (mechOf(m, me.team) || !m.cfg.mech.on), up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
-      const cost = costs[k] = up ? up.cost : mechLeft || (P ? P.cost : {}), short = !!mechLeft || Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
+      const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
+      const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
       const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
-      const lacks = Object.entries(cost).map(([r, n]) => (mechLeft ? n + '.' : (me[r] || 0) < n ? 1 : 0)).join('') + (mechAway ? 'x' : '');
+      const lacks = Object.entries(cost).map(([r, n]) => ((me[r] || 0) < n ? 1 : 0)).join('') + (k === 'mech' ? saved(cost, me) : '');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
-        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : k === 'mech' ? (mechLeft ? `${mechPct(m, me.team)}%<span> paid</span>` : mechAway ? 'out now' : 'ready') : costHTML(cost, me);
-        if (k === 'mech') { el.classList.toggle('notyet', !!mechLeft || !!mechAway); el.title = mechLeft ? 'What your team still has to put in for its Golem, at your Hearth' : 'Golem'; }
+        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : k === 'mech' ? `<span>${costHTML(cost, me)}</span><span class="sum">${short ? saved(cost, me) + '%' : 'ready'}</span>` : costHTML(cost, me);
         if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
@@ -173,7 +171,7 @@ export function updateHud(m, me, o) {
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
-    set('buildWhy', 'text', o.piece === 'mech' && costs.mech && g && !g.ok ? `Your team’s Golem still needs ${Object.entries(costs.mech).filter(([, n]) => n > 0).map(([r, n]) => `${n} ${r}`).join(', ')}: give it at your Hearth` : why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
+    set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
     // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
     if (o.touch) {
       const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
@@ -181,7 +179,7 @@ export function updateHud(m, me, o) {
       const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
       const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
         : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here, and you drive it' : 'Tap the ground to build · drag for a line';
-      const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], o.piece === 'mech' ? costs.mech : me) : '';
+      const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
   }
@@ -192,22 +190,20 @@ export function updateHud(m, me, o) {
 
   // coming back after a fall
   const dead = !me.alive && m.phase === 'live';
-  set('respawn', 'hidden', !dead);
+  set('respawn', 'hidden', !dead); cls('hud', 'down', dead);
   if (dead) {
-    // The card: who got you and with what, how they're doing, what you dropped, and when you're back.
+    // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt=""> ${WEAPONS[d.w].name.toLowerCase()}` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : ''}`;
-    const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
-    const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
-    set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
-      + `<span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span><small>${o.spawn ? 'at your outpost' : tm.hearth ? 'somewhere in your territory' : 'Your Hearth is out: at the camp'}${armory(m, me.team) ? ', with your pick from the armory' : ', with your fists (build an armory for weapons)'}</small>`);
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : ''}`;
+    const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
+    set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
     // what the armory gives you when you're back (and when you take one there)
     const a = armory(m, me.team), wkey = a ? (a.level || 1) + o.pick : '';
     if (cache.weaponPick !== wkey) {
       cache.weaponPick = wkey;
       const r = a ? BUILDINGS.armory.levels[(a.level || 1) - 1].r : 0;
-      $('weaponPick').innerHTML = a ? `<em>Armory level ${a.level || 1}: ${RARITY[r].name.toLowerCase()} weapons</em>` + BUILDINGS.armory.weapons.map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
+      $('weaponPick').innerHTML = a ? BUILDINGS.armory.weapons.map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
     const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
@@ -237,7 +233,6 @@ export function updateHud(m, me, o) {
       atArmory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
-    else if (t && t.kind === 'mech') { p = `${key}Give ${Object.entries(t.gift).map(([r, n]) => `${n} ${r}`).join(', ')} for your team’s Golem <span class="dim">· ${mechPct(m, me.team)}% paid</span>`; useLabel = 'Give'; }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
@@ -257,15 +252,6 @@ export function updateHud(m, me, o) {
   }
 }
 export { buildCheck };
-// The team's Golem, beside your mats: how much of it is paid, whether it's ready to call up, how it's doing out there.
-const mechPct = (m, team) => { const F = m.teams[team].mech, C = m.cfg.mech.cost, all = Object.values(C).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.keys(C).reduce((a, k) => a + F[k], 0)) / all); };
-function mechChip(m, me) {
-  const on = m.cfg.mech.on && m.teams[me.team].mech; set('hMechBox', 'hidden', !on); if (!on) return;
-  const out = mechOf(m, me.team), ready = m.teams[me.team].mech.ready;
-  set('hMech', 'text', out ? Math.ceil((100 * out.mech.hp) / out.mech.max) + '%' : ready ? 'Ready' : mechPct(m, me.team) + '%');
-  cls('hMechBox', 'ready', ready && !out); cls('hMechBox', 'out', !!out);
-}
-
 // ---- the panel over one of your pieces, tapped in build mode: what it is, and Upgrade / Remove ----
 export function updatePieceMenu(m, me, sel, pos) {
   const b = sel && me.alive ? m.builds[sel.ty * m.map.n + sel.tx] : null;

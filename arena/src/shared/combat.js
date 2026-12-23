@@ -42,7 +42,10 @@ export function gainCoins(m, f, n, why) {
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
-  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -m.cfg.mech.turn * dt, m.cfg.mech.turn * dt) : I.aim;   // (a Golem turns slowly: that's how you get behind it)
+  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
+    const M = m.cfg.mech, most = f.mech ? (!f.act ? M.turn : f.act.struck ? M.slamTurn : M.windTurn) * dt : Infinity;   // (a Golem takes time to turn, most of all just after a slam: that's when you get behind it)
+    f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -most, most) : I.aim;
+  }
   let mx = +I.mx || 0, my = +I.my || 0;
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
@@ -338,10 +341,7 @@ function kill(m, g, src, cause, w) {
   if (!killer && g.lastHitBy && m.time - g.lastHitT < 6) { const k = m.fighters.find(o => o.id === g.lastHitBy); if (k && k.team !== g.team) killer = k; }
   g.killedBy = killer ? killer.id : 0; g.killedWith = w || cause;
   // What they carried breaks: weapons, heals and fire are gone (so nothing piles up on the ground). Some coins spill.
-  const items = [], lost = [];
-  for (const wp of g.weapons) if (wp) lost.push({ k: 'weapon', w: wp.w, r: wp.r });
-  for (const k of ['herb', 'elixir', 'fire']) if (g.items[k]) lost.push({ k, n: g.items[k] });
-  if (g.spell) lost.push({ k: 'spell', s: g.spell });
+  const items = [];
   g.spell = ''; g.wardT = g.slowT = -9;
   const spill = Math.floor(g.coins * m.cfg.coins.dropShare);
   if (spill > 0) { items.push({ k: 'coins', n: spill }); g.coins -= spill; }
@@ -356,5 +356,5 @@ function kill(m, g, src, cause, w) {
   }
   const tm = m.teams[g.team];
   g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
-  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost });
+  emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, coins: spill });
 }

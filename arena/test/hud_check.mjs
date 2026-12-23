@@ -8,6 +8,8 @@
 //   armory    at your armory (Take and Upgrade, the row of its weapons)
 //   busy      kill feed, messages and chat lines all showing, the first-match guide too
 //   build     build mode
+//   down      the card while you're down, at its biggest (an armory's weapons, Outposts to come back at, a big message
+//             behind it): on the screen, and on nothing but the field
 //   scores    the scoreboard, with the kill feed, messages and guide behind it (none of them half covered)
 //   pause     the pause menu with Controls open, and results: the whole card on the screen, its title showing
 // Every visible HUD box is checked against every other: any two that overlap are a problem (listed with where).
@@ -160,6 +162,31 @@ async function run([tag, opts]) {
   else await page.keyboard.press('KeyB');
   await check('build');
   if (touch) await tapBox('#tBuild'); else await page.keyboard.press('KeyB');
+
+  // down: the card
+  await ev(() => {
+    const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team], a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
+    for (const [i, x] of [[1, 24], [2, -24]]) m.builds[90000 + i] = { ...a, id: 90000 + i, kind: 'outpost', tx: fo.tx + x, ty: fo.ty };
+    const k = m.fighters.find(g => g.team !== f.team); k.name = 'WWWWWWWWWWWW'; G.death = { by: k.id, w: 'axe', coins: 1234 }; f.alive = false; f.respawnT = 60; f.act = null;
+    m.teams[f.team].hearth = false; document.querySelector('#banner').hidden = false;
+  });
+  await sleep(500);
+  const fell = await ev(() => {
+    const b = document.querySelector('#respawn').getBoundingClientRect(), out = [];
+    if (b.width < 50) return ['the card did not open'];
+    if (document.querySelectorAll('#weaponPick button').length < 5 || document.querySelectorAll('#spawnPick button').length < 3) out.push('nothing to pick on it');
+    if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(`off screen [${[b.left, b.top, b.right, b.bottom].map(Math.round)}]`);
+    for (const sel of ['#banner', '#mini', '#hLeft .cnt', '#score .tm', '#clockBox', '#touch button', '#bars', '#slots .slot', '#pauseBtn', '#chatBtn']) for (const el of document.querySelectorAll(sel)) {
+      if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      const r = el.getBoundingClientRect(), w = Math.min(r.right, b.right) - Math.max(r.left, b.left), h = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
+      if (r.width > 2 && w > 1 && h > 1) out.push(`${sel}${el.id ? ' ' + el.id : ''} (${Math.round(w)}x${Math.round(h)})`);
+    }
+    return out;
+  });
+  await page.screenshot({ path: join(SHOTS, `hud-${tag}-down.png`) });
+  if (fell.length) { problems += fell.length; say(`  ✗ ${tag} down: on the card, or it on them: ${fell.join(', ')}`); } else say(`  ✓ ${tag} down: the card is on the screen, on nothing else`);
+  await ev(() => { const G = window.ARENA, f = G.me; for (const i of [1, 2]) delete G.m.builds[90000 + i]; G.m.teams[f.team].hearth = true; f.alive = true; f.hp = f.maxHp; G.death = null; document.querySelector('#banner').hidden = true; });
+  await sleep(200);
 
   // the scoreboard: nothing of the match's messages half under it
   await ev(() => { const G = window.ARENA, n = G.m.fighters; for (let i = 0; i < 4; i++) G.feed(`<b>${n[i].name}</b> took down <b>${n[i + 6].name}</b>`); G.toast('A wooden wall of yours was destroyed', 'bad'); G.boardTap = true; });

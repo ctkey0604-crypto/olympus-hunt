@@ -775,10 +775,10 @@ function nextPose(m, f, fx, o) {
 }
 // The Golem: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
 // glinting. Coming to life it rises out of the ground, then its eyes catch.
-const MECH_WHITE = new Map();
+const MECH_WHITE = new Map(), MECH_VIEW = ['side', 'fdiag', 'front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag'];
 function drawMech(ctx, m, f, x, y, fx, o, tags) {
   const t = o.time, M = m.cfg.mech, tm = TEAMS[f.team], isMe = o.me && f.id === o.me.id, a = f.act, k = clamp(f.mech.hp / f.mech.max, 0, 1);
-  const c = Math.cos(f.aim), s = Math.sin(f.aim), view = Math.abs(c) > Math.abs(s) * 0.9 ? 'side' : s > 0 ? 'front' : 'back', flip = view === 'side' && c < 0;
+  const way = Math.round(f.aim / (Math.PI / 4)) & 7, view = MECH_VIEW[way], flip = way > 2 && way < 6;   // (one of eight: right, lower right, down, …)
   const S = WEAPONS.slam, arms = a && a.type === 'swing' ? (a.t < S.windup ? (a.t > S.windup * 0.25 ? 'up' : 'rest') : a.t < S.windup + 0.4 ? 'slam' : 'rest') : 'rest';
   const leg = f.moving && !(a && a.t > S.windup) ? [1, 0, 2, 0][Math.floor(t * 5 + f.id) % 4] : 0;
   const waking = f.mech.wakeT - m.time, up = clamp((M.wake - waking) / 1.2, 0.05, 1), lit = waking < 1.2;
@@ -797,9 +797,10 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
     const fl = tm.flame, eye = lit ? fl[2] : '#4a3a30';
     ctx.fillStyle = eye;
     if (view === 'front') { ctx.fillRect(x - 4, feet - 47, 3, 1); ctx.fillRect(x + 1, feet - 47, 3, 1); if (lit) flames(ctx, x, feet - 25, 7, 3 + 6 * k, t, fl, f.id); }
+    else if (view === 'fdiag') { ctx.fillRect(flip ? x - 6 : x + 3, feet - 47, 3, 1); ctx.fillRect(flip ? x - 10 : x + 8, feet - 47, 2, 1); if (lit && arms !== 'slam') flames(ctx, x + 3 * d, feet - 25, 6, 3 + 6 * k, t, fl, f.id); }
     else if (view === 'side') ctx.fillRect(flip ? x - 14 : x + 12, feet - 48, 2, 1);
-    if (view !== 'front') {                                // the crystal: a glow that breathes, brighter glints
-      const gx = view === 'back' ? x : x - 16 * d, gy = feet - 33, p = 0.5 + 0.5 * Math.sin(t * 4 + f.id);
+    if (view !== 'front' && view !== 'fdiag') {            // the crystal: a glow that breathes, brighter glints
+      const gx = view === 'back' ? x : x - (view === 'side' ? 16 : 8) * d, gy = feet - 33, p = 0.5 + 0.5 * Math.sin(t * 4 + f.id);
       ctx.globalAlpha = 0.10 + 0.10 * p; ellipse(ctx, gx, gy, 11, 13, '#7fe9ff'); ctx.globalAlpha = 1;
       if (p > 0.8) { ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 3, gy - 4, 1, 3); ctx.fillRect(gx - 4, gy - 3, 3, 1); }
     }

@@ -87,16 +87,19 @@ export const BASE_CONFIG = {
     fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 45, throw: 70, speed: 220 },
   },
 
-  // THE GOLEM ("mech" in the code: Connor renamed it on 23 Dec, once it was built): a slow stone juggernaut a whole team pays for at its Hearth. Paid up, one of them calls it
-  // up on their own ground (the Build menu) and drives it. Nearly unstoppable from the front; the crystal on its back is
-  // its weak spot. Its fire burns down by itself, so it never lasts. The numbers were found with test/mech_check.mjs.
+  // THE GOLEM ("mech" in the code: Connor renamed it on 23 Dec, once it was built): a slow stone juggernaut. Anyone buys one
+  // for themselves in the Build menu, on their team's own ground, and drives it (PIECES.mech in data.js has the price).
+  // Nearly unstoppable from the front; the crystal on its back is its weak spot. Its fire burns down by itself, so it never
+  // lasts. It's meant to be strong (Connor). The numbers were found with test/mech_check.mjs.
   mech: {
     on: true,
-    cost: { wood: 550, stone: 250, coins: 200 },   // from the whole team (one player can carry 300 of each)
-    give: 100,                     // most of each that one press at the Hearth puts in
+    most: 0,                       // how many a team may have out at once (0: any number)
+    bots: 1,                       // bots don't call one up while their team's bots have this many out: people always can
     hp: 2600, life: 120,           // health; and how long its fire lasts if nobody touches it (it's the same bar)
     wake: 4, away: 12,             // seconds it stands there coming to life; and never this many tiles or nearer to an enemy Hearth
-    speed: 48, r: 11, turn: 1.9,   // walking speed, size, and how fast it turns (radians a second): that's how you get behind it
+    speed: 48, r: 11,              // walking speed, size
+    turn: 5, windTurn: 6, slamTurn: 1,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
+                                   // getting up from a slam: that's when you get behind it. (One slow speed was no fun with people all round you: Connor, 23 Dec)
     front: 0.4, back: 1.8, backArc: 1.05, fire: 0.8,   // how much of a hit it takes: from in front, on the crystal (this far either side of straight behind), from burning ground
     wall: 260, stone: 280, building: 150, hearth: 47,  // what one slam does to each kind of piece
     points: 8, coins: 60,          // for whoever brings it down

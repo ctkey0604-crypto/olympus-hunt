@@ -14,7 +14,7 @@ import { T, TILE_FLAGS, F } from './map.js';
 import { findPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
-import { mechNeeds, mechCheck, mechOf } from './mech.js';
+import { mechCheck } from './mech.js';
 import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } from './build.js';
 
 export function botInputs(m, out) {
@@ -182,7 +182,7 @@ function decide(m, f, b) {
   if (best && best.id !== b.tgt) { b.tgt = best.id; b.react = b.sk.react * (0.7 + rnd(m) * 0.6); }
   if (!best) b.tgt = 0;
   const eff = f.hp + f.armor, heals = f.items.herb + f.items.elixir;
-  b.callNow = !best && m.cfg.shipment.on && f.coins >= shipCost(m) && !ownDrop(m, f) && b.role !== 'builder' && rnd(m) < 0.4;
+  b.callNow = !best && m.cfg.shipment.on && f.coins >= shipCost(m) + (wantsMech(m, f, b) && m.phase === 'live' && !hearthSafe(m) ? PIECES.mech.cost.coins : 0) && !ownDrop(m, f) && b.role !== 'builder' && rnd(m) < 0.4;
   b.breach = null;
 
   let mode = null, early = null;
@@ -223,10 +223,10 @@ function decide(m, f, b) {
     if (heals && (f.hp < f.maxHp * 0.45 || (f.hp < f.maxHp - 28 && f.items.herb && b.near > 200))) mode = 'heal';
     else if (b.role !== 'builder' && hearthSafe(m) && (early = buildJob(m, f, b, true))) mode = early;   // the safe start: everyone builds
     else if (callJob(m, f, b)) mode = 'build';
-    else if (b.role === 'builder') mode = buildJob(m, f, b) || fundJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
+    else if (b.role === 'builder') mode = buildJob(m, f, b) || saveJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
-    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || fundJob(m, f, b) || patrol(m, f, b);
-    else if (b.near > 200 && fundJob(m, f, b)) mode = 'fund';
+    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || saveJob(m, f, b) || patrol(m, f, b);
+    else if (b.near > 200 && f.coins >= PIECES.mech.cost.coins * 0.6 && (early = saveJob(m, f, b))) mode = early;   // most of the coins saved: the rest is wood and stone
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
     else mode = errand(m, f, b, 200) || hunt(m, f, b);   // well kitted out: only loot what's close, then go looking for a fight
@@ -727,26 +727,17 @@ function nearestResource(m, f, b, kind) {
   return spot;
 }
 
-// ---------------- the team's Golem (mech.js) ----------------
-// Putting something in for it at the Hearth: whoever has enough to be worth the walk. Builders with nothing left to build
-// gather for it.
-function fundJob(m, f, b) {
-  const need = mechNeeds(m, f.team), fo = m.map.forts[f.team];
-  if (!need || !m.teams[f.team].hearth || hearthSafe(m)) return null;
-  const has = Object.keys(need).reduce((a, k) => a + Math.min(f[k] || 0, need[k]), 0), left = Object.values(need).reduce((a, v) => a + v, 0);
-  const d = Math.hypot(f.x - fo.x, f.y - fo.y), enough = b.mode === 'fund' ? 1 : b.role === 'fighter' ? 110 : 80;
-  if (has >= Math.min(enough, left) && d < (b.role === 'fighter' ? 330 : 700)) {
-    if (b.gkind !== 'fund' || !b.goal) { const a = rnd(m) * Math.PI * 2; b.goal = nearestOpen(m.map, fo.x + Math.cos(a) * 22, fo.y + Math.sin(a) * 22, f.team); b.gkind = 'fund'; }
-    return 'fund';
-  }
-  if (b.role !== 'builder') return null;
-  const lackW = need.wood - f.wood, lackS = need.stone - f.stone;                    // whichever it lacks most
-  if (lackW <= 0 && lackS <= 0) return null;
+// ---------------- the Golem (mech.js) ----------------
+// Saving up for one: gathering whatever it still lacks. About half of them want one; the rest spend it on other things.
+const wantsMech = (m, f, b) => { if (b.saver === undefined) b.saver = rnd(m) < 0.5; return b.saver && m.cfg.mech.on; };
+function saveJob(m, f, b) {
+  const C = PIECES.mech.cost, lackW = C.wood - f.wood, lackS = C.stone - f.stone;
+  if (hearthSafe(m) || !wantsMech(m, f, b) || (lackW <= 0 && lackS <= 0)) return null;
   return gatherJob(m, f, b, lackS >= lackW ? 'stone' : 'wood') || gatherJob(m, f, b, lackS >= lackW ? 'wood' : 'stone');
 }
-// Paid up: someone at home calls it up. (With a person on the team, it's theirs to call.)
+// Enough saved: call it up, at home. One bot a team at a time, so there's always room for a person's.
 function callJob(m, f, b) {
-  if (b.role === 'builder' || f.hp < 50 || mechCheck(m, f.team) || m.fighters.some(g => g.ctrl === 'human' && g.team === f.team)) return false;
+  if (f.hp < 50 || Object.entries(PIECES.mech.cost).some(([res, n]) => (f[res] || 0) < n) || mechCheck(m, f.team) || m.fighters.filter(g => g.mech && g.team === f.team && g.ctrl !== 'human').length >= m.cfg.mech.bots) return false;
   const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
   if (!claimOf(m, f.team, fx, fy)) return false;
   for (let r = 1; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
@@ -799,7 +790,7 @@ function driveMech(m, f, b, I, dt) {
   }
   if (piece && (piece.hearth || !who || bd > 26)) { face = angTo(f.x, f.y, piece.x, piece.y); hit = true; }
   else if (who) { face = angTo(f.x, f.y, who.x, who.y); hit = true; }
-  if (hit && Math.abs(angDiff(f.aim, face)) < 0.7) I.atk = true;
+  if (hit && Math.abs(angDiff(f.aim, face)) < 0.4 + m.cfg.mech.windTurn * WEAPONS.slam.windup * 0.6) I.atk = true;   // (it comes round while its fists go up)
   if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // an ember bolt: at their walls, or whoever is out of reach
     const h = Math.hypot(to.x - f.x, to.y - f.y), t = h < 200 ? to : far;
     if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 0.15) I.cast = !f.prev.cast; }
@@ -849,7 +840,6 @@ function act(m, f, b, I, dt) {
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
       if (far > 220 && b.near > 220 && f.stamina > 55) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);
-      else if (b.mode === 'fund') { const u = useTarget(m, f); if (u && u.kind === 'mech') { I.use = !f.prev.use; I.mx = I.my = 0; } else if (arrived) { b.goal = null; b.thinkT = 0; } }
       else if (b.mode === 'build' || b.mode === 'gather' || b.mode === 'raid') aimAt = doJob(m, f, b, I, arrived);
     }
     if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.025) I.roll = true;
@@ -1028,8 +1018,14 @@ function fight(m, f, b, I, tgt, dt) {
     }
     return { x: ax, y: ay };
   }
-  // A Golem: round to the crystal on its back, out of reach of its fists, and only then in.
+  // A Golem: out from under its fists while they go up, then in: just after a slam it can hardly turn. Else round to the
+  // crystal on its back, out of reach, and only then in.
   if (tgt.mech) {
+    const A = tgt.act, S = WEAPONS.slam, out = angTo(tgt.x, tgt.y, f.x, f.y);
+    if (A && A.type === 'swing' && !A.struck && A.t > b.sk.react * 0.5 && d < S.reach + f.r + 10) {
+      I.mx = Math.cos(out); I.my = Math.sin(out); I.sprint = f.stamina > 15; I.atk = false;
+      return { x: tgt.x, y: tgt.y };
+    }
     const back = tgt.aim + Math.PI, off = angDiff(back, angTo(tgt.x, tgt.y, f.x, f.y));
     if (Math.abs(off) > m.cfg.mech.backArc * 0.75 && d < 130) {
       const a = back + off - Math.sign(off) * Math.min(Math.abs(off), 0.8), R = WEAPONS.slam.reach + 14;

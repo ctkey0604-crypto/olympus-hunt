@@ -136,22 +136,23 @@ body.building #prompt{display:none}
 body.building.touch #banner{right:calc(var(--gr) + var(--cell) * 4 + var(--gap) * 3 + 8px)}   /* (beside the grid) */
 body.building.touch #banner.start{display:none}   /* phones: the start banner gives way to the build grid and the preview */
 
-/* coming back: who got you, what you dropped, a countdown */
+/* coming back: who got you, and a countdown (big messages wait behind it) */
+#hud.down #banner{visibility:hidden}
 #respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
-  background:rgba(16,11,8,.78);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:12px 16px 14px;box-shadow:0 6px 24px rgba(0,0,0,.45)}
+  background:rgba(16,11,8,.6);border-radius:10px;padding:10px 18px 12px;width:max-content;max-width:94vw}
+@media (max-height:500px){#respawn{top:calc(var(--top) + 56px);gap:6px;padding:6px 14px 8px}#respawnText{gap:2px}#respawn #weaponPick button{width:44px;height:38px;place-content:center}#respawn #weaponPick span{display:none}}
 #respawnText{display:grid;gap:5px;justify-items:center;text-align:center;font-size:14px;line-height:1.3}
 #respawnText em{font-style:normal}
 #respawnText .how{font-size:16px;color:var(--bone)}
 #respawnText .how .ic{width:16px;height:16px;vertical-align:-3px;image-rendering:pixelated}
-#respawnText .them{color:var(--bone-dim);font-size:13px}
-#respawnText .lost{color:#ff9a84;font-size:13px}
 #respawnText .back{font-family:var(--display);font-size:clamp(26px,calc(var(--u)*6),48px);line-height:1;margin-top:6px;text-shadow:0 2px 0 #000}
 #game{transition:filter .5s}
 #game.down,#game.down~#gameMarks{filter:grayscale(.8) brightness(.8)}
 /* your own fighter, and the markers at the edge: canvases of their own, moved by real pixels (createView in render.js) */
 #gameMe,#gameMarks{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
 #game,#gameMe{will-change:transform}   /* (moved every frame: the browser needn't sort its layers out again each time) */
-#respawnText small{display:block;font-family:var(--ui);font-size:14px;color:var(--bone);margin-top:6px;text-align:center}
+#respawnText small{display:block;font-family:var(--ui);font-size:13px;color:var(--bone-dim);margin-top:4px;text-align:center}
+#respawnText .spill{font-style:normal;font-size:13px;color:var(--bone-dim);margin-left:6px;white-space:nowrap}#respawnText .spill .ic{width:12px;height:12px;vertical-align:-2px}
 
 /* ---------------- touch controls ---------------- */
 #touch{position:fixed;inset:0;pointer-events:none}
@@ -283,7 +284,6 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
 #weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:340px}
 #weaponPick:empty{display:none}
-#weaponPick em{width:100%;text-align:center;font-style:normal;font-size:12px;color:var(--gold,#ebc152)}
 #weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
 #weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
 #weaponPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
@@ -932,7 +932,7 @@ body.building #hud{z-index:3}
 /* Phones, building: twelve cells of one size, four by three, above Place, where the right thumb reaches them, clear of the
    stick's half. The ten pieces, then Next and Done (the Build button) in the bottom-right corner; the pieces you use most
    sit nearest the thumb: wall and stone beside Next, then door and armory. Each shows its picture, a short name and its
-   cost (red: you're short; the Golem: how much of it is paid). One line over your health says what Place will do. The
+   cost (red: you're short; the Golem, three numbers: how much of it you have). One line over your health says what Place will do. The
    minimap steps aside while you build (the grid takes its corner). */
 body.touch{--cell:clamp(44px,min(calc((100vh - 172px) / 3),calc((50vw - var(--gr) - 17px) / 4)),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
 /* the score makes way for the grid on a small phone (and the narrowest ones leave the clock out while you build) */
@@ -955,10 +955,9 @@ body.touch .bp.short .nm{color:#ff8a6c}
 body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=turret]{grid-area:1/2}body.touch .bp[data-k=tower]{grid-area:1/3}body.touch .bp[data-k=outpost]{grid-area:1/4}
 body.touch .bp[data-k=quarry]{grid-area:2/1}body.touch .bp[data-k=mill]{grid-area:2/2}body.touch .bp[data-k=armory]{grid-area:2/3}body.touch .bp[data-k=door]{grid-area:2/4}
 body.touch .bp[data-k=stone]{grid-area:3/1}body.touch .bp[data-k=wall]{grid-area:3/2}
-.bp[data-k=mech]:not(.notyet){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}.bp[data-k=mech]:not(.notyet) em{color:var(--gold)}
-.bp[data-k=mech].notyet .pic{opacity:.5}
-body.touch .bp[data-k=mech] em span{display:none}
-#hMechBox.ready b{color:var(--gold)}#hMechBox.out b{color:#ff9a3c}
+.bp[data-k=mech]:not(.short,.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}
+.bp[data-k=mech] em span{display:contents}.bp[data-k=mech] em .sum{display:none}
+body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em .sum{display:inline}body.touch .bp[data-k=mech]:not(.short) .sum{color:var(--gold)}body.touch .bp[data-k=mech].short .sum{color:#ff8a6c}
 /* driving the Golem: only what it can do */
 #hud.mech :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.mech :is(#tRoll,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
 #hud.mech .bar.hp i{background:#ff9a3c}

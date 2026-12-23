@@ -522,7 +522,7 @@ function onEvent(e) {
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
         play('lose', 0.5); buzz(90); setBuild(false); G.viewer = k && k.alive ? k : G.viewer;
         G.deathCamT = G.time + Math.max(1.8, me.respawnT - 1.3); G.hitstop = Math.max(G.hitstop, 0.12); G.shake = Math.max(G.shake, 4); fx.hurt = 0.8;
-        G.death = { by: e.by, w: e.w, lost: e.lost || [], camp: !G.m.teams[me.team].hearth };
+        G.death = { by: e.by, w: e.w, coins: e.coins || 0 };
       }
       break;
     }
@@ -563,12 +563,6 @@ function onEvent(e) {
       if (isMe(e.id) && e.s !== 'bolt') toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
-    case 'mechGive': {
-      if (isMe(e.id)) { play('coins', 0.6); let i = 0; for (const [r, n] of Object.entries(e.gift)) num(me.x + (i - 1) * 12, me.y - 6 - i++ * 5, `-${n} ${r.toUpperCase()}`, '#ebc152'); for (const k of ['hWood', 'hStone', 'hCoins', 'hMech']) bump(k); }
-      else if (me && e.team === me.team && !quiet()) bump('hMech');
-      break;
-    }
-    case 'mechReady': if (!quiet() && me && e.team === me.team) { play('hearthUp', 0.8); toast('Your Golem is paid for! Pick it in Build to call it up', 'gold'); } break;
     case 'mechUp': {
       const f = F(e.id), tm = TEAMS[e.team];
       if (where(e.x, e.y)[0] > 0.02) { dust(fx.parts, e.x, e.y + 4, 18, 60, EARTH, 8); chips(fx.parts, e.x, e.y, 6, 16, STONE, 0, 7, 90); motes(fx.parts, e.x, e.y, 24, tm.flame, 18, 60); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 46, life: 0.7, max: 0.7, col: tm.flame[2] }); }
@@ -576,8 +570,9 @@ function onEvent(e) {
       if (quiet()) break;
       sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
       if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Ember: throw fire' : 'Click: slam. R: throw fire'}. Keep them off your back`, 'gold', 3.5);
-      else if (me && e.team === me.team) toast(`${f.name} drives your Golem: go with it and guard its back`, 'gold');
-      else if (me) banner('A Golem is coming!', `${esc(G.m.teams[e.team].name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3);
+      else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
+      else if (me && G.time - (G.golemT || -99) < 40) toast(`${tm.name} called up another Golem`, 'bad');   // (the big warning once in a while: a team can have several)
+      else if (me) { G.golemT = G.time; banner('A Golem is coming!', `${esc(tm.name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3); }
       break;
     }
     case 'mechDown': {
@@ -588,8 +583,8 @@ function onEvent(e) {
       const k = e.by ? F(e.by) : null, tm = G.m.teams[e.team], pts = e.points ? ` +${e.points}` : '';
       if (isMe(e.id)) toast(k ? `${k.name} brought your Golem down. You got out!` : 'Your Golem’s fire burned out', 'bad');
       else if (k && isMe(k.id)) { banner(`Golem down!${pts}`, `You broke ${esc(tm.name)}’s Golem`, 'gold', 2.6); buzz([20, 40, 60]); }
-      else if (me && k) toast(k.team === me.team ? `${k.name} brought ${tm.name}’s Golem down${pts}` : e.team === me.team ? `Your Golem is down (${f.name} got out)` : `${G.m.teams[k.team].name} brought ${tm.name}’s Golem down`, k.team === me.team ? 'gold' : e.team === me.team ? 'bad' : '');
-      else if (me) toast(e.team === me.team ? 'Your Golem’s fire burned out' : `${tm.name}’s Golem burned out`);
+      else if (me && k) toast(k.team === me.team ? `${k.name} brought ${tm.name}’s Golem down${pts}` : e.team === me.team ? `${f.name}’s Golem is down (they got out)` : `${G.m.teams[k.team].name} brought ${tm.name}’s Golem down`, k.team === me.team ? 'gold' : e.team === me.team ? 'bad' : '');
+      else if (me) toast(e.team === me.team ? `${f.name}’s Golem burned out` : `${tm.name}’s Golem burned out`);
       break;
     }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
@@ -790,7 +785,7 @@ function boot() {
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
-  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team) || 'No room for the Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {

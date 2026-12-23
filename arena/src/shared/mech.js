@@ -1,52 +1,25 @@
-// THE GOLEM ("mech" in the code: its first name). A team pays for it together at its Hearth (wood, stone and coins, a bit at a time). Paid up, one of them calls
-// it up from the Build menu, on the team's own ground (an outpost's counts), and drives it: that fighter IS the Golem
-// until it falls (f.mech), so everything that knows fighters (bots, the online copy, the camera) knows it too.
-// It walks slowly over trees, rocks and its own walls, breaks everyone else's, and turns slower than a person can run round
-// it: hits on the crystal on its back count most. Its fire burns down by itself. When it falls, the driver climbs out.
-// The numbers: mech in config.js.
+// THE GOLEM ("mech" in the code: its first name). Anyone buys one for themselves from the Build menu with their own wood, stone
+// and coins, on their team's own ground (an outpost's counts), and drives it: that fighter IS the Golem until it falls
+// (f.mech), so everything that knows fighters (bots, the online copy, the camera) knows it too.
+// It walks slowly over trees, rocks and its own walls and breaks everyone else's. It can hardly turn just after a slam:
+// that's when to get behind it, where hits on its crystal count most. Its fire burns down by itself. When it falls, the
+// driver climbs out. The numbers: mech in config.js; its price: PIECES.mech in data.js.
 
 import { angDiff } from './util.js';
 import { moveCircle, nearestOpen } from './physics.js';
 import { emit } from './events.js';
 import { fell } from './nature.js';
 
-export const newFund = () => ({ wood: 0, stone: 0, coins: 0, ready: false });
-export const mechOf = (m, team) => m.fighters.find(f => f.mech && f.team === team);
-// What the team's next Golem still needs: { wood, stone, coins }, or null when it's paid for (or there are none).
-export function mechNeeds(m, team) {
-  const M = m.cfg.mech, F = m.teams[team].mech;
-  if (!M || !M.on || !F || F.ready) return null;
-  const out = {};
-  for (const k of Object.keys(M.cost)) out[k] = Math.max(0, M.cost[k] - F[k]);
-  return out;
-}
-// What one press at the Hearth would put in from this fighter, or null if they have nothing it needs.
-export function mechGift(m, f) {
-  const need = mechNeeds(m, f.team);
-  if (!need || f.mech) return null;
-  let any = 0; const out = {};
-  for (const k of Object.keys(need)) { const n = Math.min(m.cfg.mech.give, need[k], Math.floor(f[k] || 0)); if (n > 0) { out[k] = n; any += n; } }
-  return any ? out : null;
-}
-export function giveMech(m, f) {
-  const gift = mechGift(m, f), tm = m.teams[f.team], F = tm.mech;
-  if (!gift) return;
-  for (const [k, n] of Object.entries(gift)) { f[k] -= n; F[k] += n; }
-  emit(m, 'mechGive', { id: f.id, team: f.team, gift });
-  if (Object.keys(m.cfg.mech.cost).every(k => F[k] >= m.cfg.mech.cost[k])) { F.ready = true; emit(m, 'mechReady', { id: f.id, team: f.team }); }
-}
-// Why this team can't call one up now ('' if it can). Where is up to buildCheck, as for any building.
+// Why this team can't have (another) one now ('' if it can). The price and the place are up to buildCheck, as for any piece.
 export function mechCheck(m, team) {
-  const M = m.cfg.mech, F = m.teams[team].mech;
-  if (!M || !M.on || !F) return 'No Golems in this match';
-  if (!F.ready) return 'Pay for it first, at your Hearth';
+  const M = m.cfg.mech;
+  if (!M || !M.on) return 'No Golems in this match';
   if (m.time - m.liveT < m.cfg.match.safeTime) return 'Not while the Hearths are safe';
-  if (mechOf(m, team)) return 'Your team’s Golem is already out';
+  if (M.most && m.fighters.filter(f => f.mech && f.team === team).length >= M.most) return M.most === 1 ? 'Your team has a Golem out already' : `Your team has ${M.most} Golems out already`;
   return '';
 }
 export function callMech(m, f, x, y) {
   const M = m.cfg.mech;
-  m.teams[f.team].mech = newFund();
   f.mech = { hp: M.hp, max: M.hp, boltT: m.time + M.wake, wakeT: m.time + M.wake };
   Object.assign(f, { x, y, px: x, py: y, vx: 0, vy: 0, r: M.r, act: null, rollT: 0, sprinting: false, exhausted: false, shieldT: 0, cd: M.wake });
   emit(m, 'mechUp', { id: f.id, team: f.team, x, y });

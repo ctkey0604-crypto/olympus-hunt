@@ -1,11 +1,50 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.10.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.10.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
+## 0.10.1 (23 Dec 2026): a Golem that turns, that anyone can buy, seen from eight sides; a smaller death card. NOT LIVE YET
+
+**What Connor said** after playing 0.10.0: "its slow on turning and fustrating", "when enymeys crowd you"; "its ok if its strong
+thats kinda the point"; "to simplify the game flow each player shoud be able to independently be able to buy a golem"; "when you
+die it says you droped when you realy dont drop anything can you make the death screens slightly more minimalistic"; "make
+the diagonal work on the gollem". 0.10.0 is live until he says yes to this one.
+
+- **Turning** has three speeds now (`turn`, `windTurn`, `slamTurn` in `mech`, config.js; used in `actFighter`): 5 radians a second
+  walking (it was 1.9 always), 6 while its fists go up, so a slam lands where you point, and 1 just after a slam: that is when
+  to get behind it. Bots know both sides of that: drivers start a slam while still coming round, and people on foot step out
+  from under the fists and then go for the crystal.
+- **Anyone buys one**, from Build, with their own things: 200 wood, 100 stone, 200 coins (`PIECES.mech.cost`). The team's fund,
+  paying in at the Hearth and the counter beside your mats are gone. Where and when: as before. **No limit a team**
+  (`mech.most` 0; set it to 1 or 2 if people overdo it). `mech.bots` 1: a team's bots have one out at a time.
+  Half the bots save for one (`saveJob`), and those keep 200 coins back when they buy shipments.
+- **Eight sides:** it was drawn from the front, side and back only, so on a diagonal it looked sideways. Two new pictures
+  (`fdiag`, `bdiag` in `mechSprite`), mirrored for the left. Walking and slamming on a diagonal always worked.
+- **The death card:** who got you, the countdown, the coins that spilled (the `death` event carries `coins`, no longer a list of
+  what broke), your weapon and where to come back. Big messages wait while it's up. With an armory and an Outpost the old one
+  ran off the bottom of a phone; `hud_check` has a `down` situation now.
+
+**Measured with bots** (they show only part of it: people save, drive and gang up better):
+- `mech_check crowd`, 3 or 4 enemies round it: facing away from the nearest one 99% of the time → 22%; coming round to one 3.3 s →
+  0.6 s; slams that hit 14% → 27%; takedowns 0.2 → 3.3. Hits on it are still 92% from behind. **It wins those fights now:** brought
+  down within a minute in 78% → 0%. Three or four people with fists and blades should bring Turrets or friends (Connor: strong is the point).
+- `mech_check turrets`: the Hearth went out in 86% with no Turret, 36% with one, 23% with two (0.10.0: 86, 43, 21).
+- `mech_check 24`: 1.5 Golems a match, the first after 5.5 min; each stands 44 s, 72% brought down, 28% put a Hearth out. Points
+  gained in the next 75 s: last team 24, leaders 5. `siege_check` 2.38 Hearths out a match (1.2 to 2.8 is right).
+- **As if everyone kept buying them** (a third of the price, any number of bots): 7 a match, nearly 5 at once, 9 at the most. The
+  last team still gained more from them than the leaders (11 against 7), Hearths fell 3.5 times a match, matches took 5.7 min
+  instead of 6.7. A limit of 2 or 1 a team changed little, so there is none.
+- 250 of each was too dear: 0.4 a match. Coins spill at every fall, wood and stone don't.
+- Emulated phone slowed 6x: with three Golems 13.1 ms of work a frame, the same as 0.10.0; with eight 15.5 ms, 59 fps.
+- Failed once with many checks running at once, passed alone: build_check (a line of walls), touch_check (a held bow at a runner: 6 of 6
+  after that, 0.10.0 too), sound_check (more music with enemies close, right at its limit).
+- **Not measured, can't be here:** people playing it, a 120 Hz screen, a slow graphics chip.
+
 ## 0.10.0 (23 Dec 2026): the Golem, the Turret, an even build menu. LIVE since 23 Dec
+
+(How it was then. Paying together, slow turning and one Golem a team are gone: see 0.10.1.)
 
 Worker version d54a3b34-8ae2-4c60-bca5-144089d9358f, the build of commit ada995c. The live page matches it; online_check,
 mm_check and rejoin_check passed on the live site, a match was opened there on an emulated phone without errors, and Olympus
@@ -840,10 +879,10 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/play_check.mjs` | the real page on a laptop and a phone: a whole match, falling, results, all five spells |
 | `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
 | `node test/build_check.mjs` | building: a tap builds, a drag draws a wall line, a held finger or a right-click opens a piece's panel (and nothing else does) |
-| `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
+| `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 9 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
-| `node test/mech_check.mjs [matches\|rules\|turrets]` (32 matches: about 1.5 minutes) | the Golem's rules; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
+| `node test/mech_check.mjs [matches\|rules\|turrets\|crowd]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |

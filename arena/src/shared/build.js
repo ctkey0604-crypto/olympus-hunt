@@ -194,7 +194,7 @@ export function tryBuild(m, f, req) {
     emit(m, 'unbuild', { id: f.id, kind: b.kind, team: b.team, x: at.x, y: at.y });
     return true;
   }
-  if (req.kind === 'mech') { callMech(m, f, (req.tx + 1) * m.map.tile, (req.ty + 1) * m.map.tile); return true; }
+  if (req.kind === 'mech') { for (const [res, n2] of Object.entries(PIECES.mech.cost)) f[res] -= n2; callMech(m, f, (req.tx + 1) * m.map.tile, (req.ty + 1) * m.map.tile); return true; }
   const P = PIECES[req.kind];
   if (req.kind === 'armory' && c.upgrade) {          // a better armory: better weapons for the whole team
     const a = c.piece, L = BUILDINGS.armory.levels[c.level - 1];

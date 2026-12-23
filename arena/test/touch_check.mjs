@@ -269,7 +269,7 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
 
   // ---------------- building ----------------
   // back home, rich
-  await ev(() => { const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team]; f.x = f.px = fo.x + 34; f.y = f.py = fo.y + 30; f.wood = f.stone = 9999; f.coins = 9999; m.teams[f.team].mech.ready = true; m.liveT = Math.min(m.liveT, m.time - m.cfg.match.safeTime - 1); });
+  await ev(() => { const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team]; f.x = f.px = fo.x + 34; f.y = f.py = fo.y + 30; f.wood = f.stone = 9999; f.coins = 9999; m.liveT = Math.min(m.liveT, m.time - m.cfg.match.safeTime - 1); });
   await sleep(200);
   const bb = await box('#tBuild');
   await tapAt(bb.cx, bb.cy); await sleep(400);

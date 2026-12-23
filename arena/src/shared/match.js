@@ -16,7 +16,7 @@ import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 import { updateFollow } from './follow.js';
 import { say } from './chat.js';
-import { newFund, mechGift, giveMech, updateMechs } from './mech.js';
+import { updateMechs } from './mech.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -29,7 +29,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   };
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
-    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0, mech: newFund() });   // score: kills plus Hearths plus buildings
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths plus buildings
     for (const p of fort.posts) addPiece(m, p.tx, p.ty, 'wall', fort.team);   // just four corner posts: the team builds the rest, any way it likes
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
@@ -311,10 +311,6 @@ export function useTarget(m, f) {
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
   }
-  if (!best && m.phase === 'live' && m.teams[f.team].hearth) {   // your Hearth: put something in for the team's Golem
-    const fo = m.map.forts[f.team], gift = Math.hypot(f.x - fo.x, f.y - fo.y) < R + 10 ? mechGift(m, f) : null;
-    if (gift) best = { kind: 'mech', o: fo, gift };
-  }
   return best;
 }
 
@@ -343,8 +339,7 @@ function interact(m, f, I, dt) {
     const slot = !f.weapons[f.slot] ? f.slot : !f.weapons[f.slot ^ 1] ? f.slot ^ 1 : f.slot;
     f.weapons[slot] = { ...tgt.item }; f.slot = slot;
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
-  } else if (tgt.kind === 'mech') giveMech(m, f);
-  else if (tgt.kind === 'chest') {
+  } else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {
     tgt.o.by = f.id;

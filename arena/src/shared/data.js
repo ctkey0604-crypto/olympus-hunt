@@ -69,8 +69,8 @@ export const PIECES = {
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
   turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
              blurb: 'Its embers stop a Golem, and burst among anyone who comes near' },
-  mech:    { kind: 11, name: 'Golem',       size: 2, cost: {}, hp: 1, mat: 'stone',      // (never stands on the map as a piece: it becomes the one who called it up)
-             blurb: 'Your team’s stone giant, and you drive it. Its weak spot is the crystal on its back' },
+  mech:    { kind: 11, name: 'Golem',      size: 2, cost: { wood: 200, stone: 100, coins: 200 }, hp: 1, mat: 'stone',      // (never stands on the map as a piece: it becomes the one who called it up)
+             blurb: 'A stone giant, and you drive it. Its weak spot is the crystal on its back' },
 };
 export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech'];   // (tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.

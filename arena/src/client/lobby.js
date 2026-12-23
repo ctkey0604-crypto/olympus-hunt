@@ -251,8 +251,8 @@ const TIPS = [
   'Build an Outpost near an enemy fort: your team comes back right there for the raid.',
   'Push into an enemy fort and keep at it: your teammates will come and help.',
   'Firebombs burn wooden walls down fast. Stone takes longer.',
-  'Give wood, stone and coins at your Hearth: once it is paid for, one of you drives the Golem.',
-  'A Golem turns slowly. Get behind it and hit the crystal on its back.',
+  'Save up wood, stone and coins, and buy a Golem from Build: you drive it.',
+  'A Golem can hardly turn just after a slam. Get behind it and hit the crystal on its back.',
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);
