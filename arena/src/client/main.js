@@ -8,6 +8,7 @@ import { botInputs } from '../shared/bots.js';
 import { hurt, hiddenFrom } from '../shared/combat.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom } from '../shared/data.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
+import { mechCheck } from '../shared/mech.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
@@ -407,6 +408,12 @@ function footsteps() {
     const d = Math.hypot(x - s.x, y - s.y); s.x = x; s.y = y;
     if (!f.alive || f.rollT > 0 || d > 12) { s.d = 0; continue; }
     s.d += d;
+    if (f.mech) {                                         // a Mech: you feel it before you see it
+      if (s.d < 19) continue;
+      s.d = 0; const [v] = where(x, y); if (v < 0.05) continue;
+      sfx('mechStep', x, y, mine ? 0.5 : 0.8); dust(G.fx.parts, x, y + 4, 2, 22, EARTH, 4); if (!mine) G.shake = Math.max(G.shake, v * 1.2);
+      continue;
+    }
     if (s.d < (f.sprinting ? 19 : 15)) continue;
     s.d = 0;
     if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
@@ -450,7 +457,7 @@ function where(x, y) {
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
-const wIcon = w => (WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -468,12 +475,13 @@ function onEvent(e) {
       const f = F(e.id), w = f.act ? f.act.r : 0;
       fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
+      if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
     }
     case 'hit': {
       const g = F(e.id), src = e.by ? F(e.by) : null;
       fx.flashes.set(e.id, 0.09);
-      const armorHit = e.armor > 0;
+      const armorHit = e.armor > 0 || (e.mech && !e.back);
       // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
       // no spray of bits off them (Connor, 22 Dec: "a lot of particles coming off the players when you hit them ...
       // just looks dumb"). Armour breaking still bursts; burning gives off a few embers.
@@ -486,7 +494,13 @@ function onEvent(e) {
         }
       }
       if (src && isMe(src.id)) G.hitAt = G.m.time;
-      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
+      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, e.back ? '#7fe9ff' : isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
+      if (e.mech) {                                      // a Mech: stone from the front, its crystal ringing from behind
+        if (e.back && where(g.x, g.y)[0] > 0.05) sparks(fx.parts, g.x - Math.cos(g.aim) * 10, g.y - Math.sin(g.aim) * 8, 26, 6, 0, 7, 110, ['#bdf6ff', '#4cc9e8', '#ffffff']);
+        if (e.cause !== 'fire') sfx(e.back ? 'crystal' : 'stoneHit', g.x, g.y, 0.8);
+        if (isMe(e.id) && e.back) G.shake = Math.max(G.shake, 2);
+        break;
+      }
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id) && e.cause !== 'fire') buzz(25);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
@@ -545,11 +559,46 @@ function onEvent(e) {
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
       motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
-      if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
+      sfx(e.s === 'fireball' || e.s === 'bolt' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
+      if (isMe(e.id) && e.s !== 'bolt') toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
-    case 'fireball': { sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
+    case 'mechGive': {
+      if (isMe(e.id)) { play('coins', 0.6); let i = 0; for (const [r, n] of Object.entries(e.gift)) num(me.x + (i - 1) * 12, me.y - 6 - i++ * 5, `-${n} ${r.toUpperCase()}`, '#ebc152'); for (const k of ['hWood', 'hStone', 'hCoins', 'hMech']) bump(k); }
+      else if (me && e.team === me.team && !quiet()) bump('hMech');
+      break;
+    }
+    case 'mechReady': if (!quiet() && me && e.team === me.team) { play('hearthUp', 0.8); toast('Your Mech is paid for! Pick it in Build to call it up', 'gold'); } break;
+    case 'mechUp': {
+      const f = F(e.id), tm = TEAMS[e.team];
+      if (where(e.x, e.y)[0] > 0.02) { dust(fx.parts, e.x, e.y + 4, 18, 60, EARTH, 8); chips(fx.parts, e.x, e.y, 6, 16, STONE, 0, 7, 90); motes(fx.parts, e.x, e.y, 24, tm.flame, 18, 60); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 46, life: 0.7, max: 0.7, col: tm.flame[2] }); }
+      if (isMe(e.id)) setBuild(false);
+      if (quiet()) break;
+      sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
+      if (isMe(e.id)) banner('You drive the Mech!', `${Input.mode === 'touch' ? 'Red button: slam. Ember: throw fire' : 'Click: slam. R: throw fire'}. Keep them off your back`, 'gold', 3.5);
+      else if (me && e.team === me.team) toast(`${f.name} drives your Mech: go with it and guard its back`, 'gold');
+      else if (me) banner('A Mech is coming!', `${esc(G.m.teams[e.team].name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3);
+      break;
+    }
+    case 'mechDown': {
+      const f = F(e.id);
+      if (where(e.x, e.y)[0] > 0.02) { chips(fx.parts, e.x, e.y, 16, 30, STONE, 0, 7, 130); sparks(fx.parts, e.x, e.y, 20, 18, 0, 7, 190, ['#bdf6ff', '#4cc9e8', '#ffffff']); smoke(fx.parts, e.x, e.y, 14, 14, 10, undefined, 26); dust(fx.parts, e.x, e.y + 4, 14, 60, ['#c8bfae', '#d8d0c0', '#a39d91'], 7); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 50, life: 0.5, max: 0.5, col: '#bdf6ff' }); }
+      if (quiet()) break;
+      sfx('mechDown', e.x, e.y, 1, 0.3); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 7);
+      const k = e.by ? F(e.by) : null, tm = G.m.teams[e.team], pts = e.points ? ` +${e.points}` : '';
+      if (isMe(e.id)) toast(k ? `${k.name} brought your Mech down. You got out!` : 'Your Mech’s fire burned out', 'bad');
+      else if (k && isMe(k.id)) { banner(`Mech down!${pts}`, `You broke ${esc(tm.name)}’s Mech`, 'gold', 2.6); buzz([20, 40, 60]); }
+      else if (me && k) toast(k.team === me.team ? `${k.name} brought ${tm.name}’s Mech down${pts}` : e.team === me.team ? `Your Mech is down (${f.name} got out)` : `${G.m.teams[k.team].name} brought ${tm.name}’s Mech down`, k.team === me.team ? 'gold' : e.team === me.team ? 'bad' : '');
+      else if (me) toast(e.team === me.team ? 'Your Mech’s fire burned out' : `${tm.name}’s Mech burned out`);
+      break;
+    }
+    case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
+    case 'fireball': {
+      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s, or a Mech’s)
+        sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
+        break;
+      }
+      sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
     case 'fire': sparks(fx.parts, e.x, e.y, 3, 10, 0, 7, 110); embers(fx.parts, e.x, e.y, 3, 8, FIRE, 20, 40); burst(e.x, e.y, 8, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': chips(fx.parts, e.x, e.y, 5, 4, WOOD, 0, 7, 35); sfx('thunk', e.x, e.y, 0.6); break;
@@ -730,7 +779,7 @@ function pauseLabels() {
 function checkRotate() {
   $('rotate').hidden = !(G.state === 'play' && Input.mode === 'touch' && innerHeight > innerWidth && !G.rotateOk);
 }
-const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase === 'live' && $('results').hidden && !G.paused;
+const canBuild = () => G.state === 'play' && G.me && G.me.alive && !G.me.mech && G.m.phase === 'live' && $('results').hidden && !G.paused;
 
 function boot() {
   Net.lv = myLevel().level; setInterval(() => { Net.lv = myLevel().level; }, 5000);   // (online: your level goes with you, for the bots)
@@ -741,7 +790,7 @@ function boot() {
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
-  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team) || 'No room for the Mech here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -757,9 +806,9 @@ function boot() {
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
-    const digit = /^Digit([1-9])$/.exec(e.code);
+    const digit = /^Digit([0-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
-      const i = +digit[1] - 1;
+      const i = (+digit[1] + 9) % 10;                      // (0 is the tenth)
       if (Input.build.on) {
         // the piece you already hold: build it (on the locked spot, or where the mouse points); another piece: pick it
         // (its locked spot shows first, so what a key does is always on screen before you press it)

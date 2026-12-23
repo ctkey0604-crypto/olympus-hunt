@@ -8,10 +8,14 @@ import { T } from './map.js';
 import { spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { pieceAt, pieceDamage, damagePiece, startFire } from './build.js';
-import { hitNature } from './nature.js';
+import { hitNature, fell } from './nature.js';
+import { hurtMech } from './mech.js';
 
 export { emit };
-export const weaponOf = f => f.weapons[f.slot] || { w: 'fists', r: 0 };
+const SLAM = { w: 'slam', r: 0 };
+export const weaponOf = f => (f.mech ? SLAM : f.weapons[f.slot] || { w: 'fists', r: 0 });
+// The spell in hand: a scroll, or a Mech's ember bolt.
+export const spellOf = f => (f.mech ? 'bolt' : f.spell);
 export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 export const rolling = f => f.rollT > 0;
 // The part of a roll where nothing can hurt you.
@@ -23,7 +27,7 @@ export function rollSafe(m, f) {
 
 // Is `target` hidden from `viewer` (someone in a bush, not close, not just attacking or hit)?
 export function hiddenFrom(m, target, viewer) {
-  if (!target.inBush || m.time < target.revealT) return false;
+  if (!target.inBush || target.mech || m.time < target.revealT) return false;
   if (viewer && viewer.team === target.team) return false;
   if (viewer && Math.hypot(viewer.x - target.x, viewer.y - target.y) < m.cfg.fighter.bushSeeRange) return false;
   return true;
@@ -38,13 +42,20 @@ export function gainCoins(m, f, n, why) {
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
-  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = I.aim;
+  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -m.cfg.mech.turn * dt, m.cfg.mech.turn * dt) : I.aim;   // (a Mech turns slowly: that's how you get behind it)
   let mx = +I.mx || 0, my = +I.my || 0;
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   f.mx = mx; f.my = my;
   if (m.phase === 'countdown') { f.mx = f.my = 0; f.sprinting = false; return; }
 
+  if (f.mech) {                                             // driving a Mech: walk, slam, and an ember bolt now and then
+    f.sprinting = false;
+    if (I.atk && !f.act && f.cd <= 0) f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 };
+    if (pressed('cast') && !f.act && m.time >= f.mech.boltT) castSpell(m, f);
+    if (f.act) updateSwing(m, f, dt);
+    return;
+  }
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   const committed = a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup;   // past the windup, a swing can't be cancelled
 
@@ -124,7 +135,7 @@ function meleeHits(m, f, a, D) {
     if (g.rollT > 0 && inArc && d > D.reach + g.r && d < D.reach + g.r + 22 && !(a.dodged || (a.dodged = [])).includes(g.id)) { a.dodged.push(g.id); emit(m, 'dodge', { id: g.id, clear: true }); }
     if (d > D.reach + g.r) continue;
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
-    if (!lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
+    if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
     const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
     if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
@@ -132,7 +143,7 @@ function meleeHits(m, f, a, D) {
   // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
   // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to
   // you is hit, not skipped over.
-  const TS = m.map.tile, far = Math.min(D.reach, 22) + 2;
+  const TS = m.map.tile, far = a.w === 'slam' ? D.reach : Math.min(D.reach, 22) + 2;
   for (const k of [0, -0.5, 0.5, -1, 1]) {
     const an = a.aim + (k * D.arc) / 2, c = Math.cos(an), s = Math.sin(an);
     for (const dist of [far * 0.45, far * 0.72, far]) {
@@ -143,6 +154,7 @@ function meleeHits(m, f, a, D) {
       if (!a.tiles.includes(key)) {
         a.tiles.push(key);
         if (b) { if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee'); }
+        else if (a.w === 'slam') fell(m, f, tx, ty);
         else if (!a.gathered) { a.gathered = true; hitNature(m, f, tx, ty, a.w, px, py); }
       }
       break;
@@ -162,22 +174,23 @@ function fireArrow(m, f, a, frac) {
 }
 // A spell scroll, read: used up at once.
 function castSpell(m, f) {
-  const s = f.spell, S = SPELLS[s]; if (!S) return;
-  f.spell = ''; f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
+  const s = spellOf(f), S = SPELLS[s]; if (!S) return;
+  if (f.mech) f.mech = Object.assign({}, f.mech, { boltT: m.time + m.cfg.mech.boltEvery }); else f.spell = '';
+  f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
   const c = Math.cos(f.aim), sn = Math.sin(f.aim), x0 = f.x, y0 = f.y;
   if (s === 'mend') { const before = f.hp; f.hp = Math.min(f.maxHp, f.hp + S.heal); emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item: 'mend' }); }
   else if (s === 'ward') f.wardT = m.time + S.time;
   else if (s === 'frost') { for (const g of m.fighters) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) g.slowT = m.time + S.time; }
   else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
-  else if (s === 'fireball') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
-    owner: f.id, team: f.team, life: S.range / S.speed, dodged: [] });
+  else if (s === 'fireball' || s === 'bolt') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
+    owner: f.id, team: f.team, life: S.range / S.speed, dodged: [], s });
   emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {
-  const S = SPELLS.fireball, TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
-  emit(m, 'fireball', { x, y, team: p.team });
-  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, S.dmg, owner, 'fire', 'fireball');
+  const S = p.s === 'ember' ? BUILDINGS.turret : SPELLS[p.s || 'fireball'], TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'fireball', { x, y, team: p.team, r: S.r });
+  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', p.s || 'fireball');
   const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
   for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
     const b = pieceAt(m, tx, ty);
@@ -188,7 +201,7 @@ function fireballBurst(m, p, x, y, blk) {
     const mat = PIECES[b.kind].mat;
     damagePiece(m, b, b.kind === 'hearth' ? S.hearth : mat === 'stone' ? S.stone : mat === 'wood' && (b.kind === 'wall' || b.kind === 'door') ? S.wood : S.building, owner, 'fire');
   }
-  startFire(m, x, y, p.team, p.owner);
+  if (!p.s || p.s === 'fireball') startFire(m, x, y, p.team, p.owner);
 }
 function throwFire(m, f) {
   if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
@@ -209,6 +222,14 @@ export function towerShot(m, b, x, y, g) {
   emit(m, 'shoot', { tower: b.id, x, y, frac: 0.5 });
 }
 
+// A turret's ember: lobbed over the walls to where they're heading, and it bursts there.
+export function turretShot(m, b, x, y, g) {
+  const T = BUILDINGS.turret, lead = Math.hypot(g.x - x, g.y - y) / T.speed;
+  const tx = g.x + g.mx * (g.moving ? 25 : 0) * lead, ty = g.y + g.my * (g.moving ? 25 : 0) * lead, d = Math.max(1, Math.hypot(tx - x, ty - y));
+  m.projectiles.push({ id: m.nextId++, kind: 'fireball', x, y, px: x, py: y, vx: ((tx - x) / d) * T.speed, vy: ((ty - y) / d) * T.speed, high: true, owner: b.by, team: b.team, life: d / T.speed, dodged: [], s: 'ember' });
+  emit(m, 'ember', { x, y, team: b.team });
+}
+
 export function updateProjectiles(m, dt) {
   const keep = [];
   for (const p of m.projectiles) {
@@ -224,8 +245,8 @@ export function updateProjectiles(m, dt) {
       continue;
     }
     p.x = nx; p.y = ny; p.life -= dt;
-    if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight
-      const hit = m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
+    if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight (a turret's ember is lobbed: only where it lands)
+      const hit = !p.high && m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
       if (hit || p.life <= 0) fireballBurst(m, p, p.x, p.y, null); else keep.push(p);
       continue;
     }
@@ -291,6 +312,7 @@ function finishHeal(m, f) {
 // Damage. Armor takes it first. A roll's safe moment and the shield you come back with stop it. Returns the damage done.
 export function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (!g.alive || m.phase === 'over') return 0;
+  if (g.mech) return hurtMech(m, g, amount, src, cause, w, kx, ky);
   if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
   if (m.time < g.shieldT) return 0;
   if (m.time < g.wardT) amount *= SPELLS.ward.take;           // a ward: half damage

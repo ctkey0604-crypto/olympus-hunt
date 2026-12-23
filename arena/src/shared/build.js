@@ -6,6 +6,7 @@
 import { PIECES, BUILD_MENU, BUILDINGS } from './data.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { emit } from './events.js';
+import { mechCheck, callMech } from './mech.js';
 
 export const tileOf = (m, x, y) => [Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)];
 export function pieceAt(m, tx, ty) {
@@ -75,6 +76,7 @@ export const enemyClaim = (m, team, tx, ty) => m.teams.some(t => t.id !== team &
 // How much of a hit a piece takes, by what hit it.
 export function pieceDamage(m, b, cause, w, amount) {
   const B = m.cfg.build, mat = PIECES[b.kind].mat;
+  if (w === 'slam') { const M = m.cfg.mech; return mat === 'hearth' ? M.hearth : isBuilding(b.kind) ? M.building : mat === 'stone' ? M.stone : M.wall; }
   if (cause === 'melee') return amount * (mat === 'hearth' ? B.vsHearth : w === 'axe' ? B.vsAxe : B.vsMelee);
   if (cause === 'arrow') return amount * B.vsArrow;
   if (cause === 'crate') return B.vsCrate;
@@ -117,6 +119,8 @@ export function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
+  if (f.mech) return { ok: false, why: 'Not while you drive the Mech' };
+  if (kind === 'mech') { const no = mechCheck(m, f.team); if (no) return { ok: false, why: no }; }
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
     if (!b) return { ok: false, why: 'Point at one of your pieces' };
@@ -147,6 +151,7 @@ export function buildCheck(m, f, kind, tx, ty) {
   }
   else if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
   else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
+  if (kind === 'mech') for (const fo of map.forts) if (fo.team !== f.team && Math.max(Math.abs(tx - fo.tx), Math.abs(ty - fo.ty)) <= m.cfg.mech.away) return { ok: false, why: 'Too close to their Hearth' };
   if (tiles.some(([x, y]) => map.tiles[y * n + x] === T.MARBLE)) return { ok: false, why: 'Nobody builds in the middle' };
   for (const c of m.chests) { const ctx = Math.floor(c.x / TS), cty = Math.floor(c.y / TS); if (tiles.some(([x, y]) => Math.abs(x - ctx) <= 1 && Math.abs(y - cty) <= 1)) return { ok: false, why: 'Too close to a chest' }; }
   if (tiles.some(([x, y]) => Math.max(Math.abs(x - fort.tx), Math.abs(y - fort.ty)) <= 1)) return { ok: false, why: 'Keep the Hearth clear' };
@@ -161,7 +166,7 @@ export function buildCheck(m, f, kind, tx, ty) {
   if (!upgrade) {
     const x0 = tx * TS, y0 = ty * TS, x1 = (tx + s) * TS, y1 = (ty + s) * TS;
     for (const g of m.fighters) {
-      if (!g.alive) continue;
+      if (!g.alive || (g === f && kind === 'mech')) continue;
       const nx = Math.max(x0, Math.min(g.x, x1)), ny = Math.max(y0, Math.min(g.y, y1));
       if (Math.hypot(g.x - nx, g.y - ny) < g.r) return { ok: false, why: g === f ? 'You’re standing there' : 'Someone’s in the way' };
     }
@@ -189,6 +194,7 @@ export function tryBuild(m, f, req) {
     emit(m, 'unbuild', { id: f.id, kind: b.kind, team: b.team, x: at.x, y: at.y });
     return true;
   }
+  if (req.kind === 'mech') { callMech(m, f, (req.tx + 1) * m.map.tile, (req.ty + 1) * m.map.tile); return true; }
   const P = PIECES[req.kind];
   if (req.kind === 'armory' && c.upgrade) {          // a better armory: better weapons for the whole team
     const a = c.piece, L = BUILDINGS.armory.levels[c.level - 1];

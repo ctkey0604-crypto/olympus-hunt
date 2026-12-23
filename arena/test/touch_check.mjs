@@ -269,7 +269,7 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
 
   // ---------------- building ----------------
   // back home, rich
-  await ev(() => { const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team]; f.x = f.px = fo.x + 34; f.y = f.py = fo.y + 30; f.wood = f.stone = 9999; f.coins = 9999; });
+  await ev(() => { const G = window.ARENA, m = G.m, f = G.me, fo = m.map.forts[f.team]; f.x = f.px = fo.x + 34; f.y = f.py = fo.y + 30; f.wood = f.stone = 9999; f.coins = 9999; m.teams[f.team].mech.ready = true; m.liveT = Math.min(m.liveT, m.time - m.cfg.match.safeTime - 1); });
   await sleep(200);
   const bb = await box('#tBuild');
   await tapAt(bb.cx, bb.cy); await sleep(400);
@@ -287,7 +287,9 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     if (overlap(c, zone)) { gridOk = false; bad(tag, `${c.k}: under the stick's area`); }
     for (const [s, b] of Object.entries(others)) if (s !== '#mini' && overlap(c, b)) { gridOk = false; bad(tag, `${c.k}: overlaps ${s}`); }
   }
-  if (gridOk) good(tag, `the 8 pieces: ${Math.round(cells[0].w)} px each, clear of the stick and every button`);
+  { const d = [...cells, { k: 'Next', ...others['#tNext'] }, { k: 'Done', ...others['#tBuild'] }], row = [...new Set(d.map(c => Math.round(c.y)))], col = [...new Set(d.map(c => Math.round(c.x)))];   // one even grid, Next and Done included
+    if (d.some(c => Math.abs(c.w - d[0].w) > 0.6 || Math.abs(c.h - d[0].h) > 0.6) || row.length * col.length !== d.length) { gridOk = false; bad(tag, `the cells should be one size in one even grid: ${row.length} rows, ${col.length} columns, ${d.length} cells`); } }
+  if (gridOk) good(tag, `the ${cells.length} pieces: ${Math.round(cells[0].w)} px each, clear of the stick and every button`);
   // each piece: tap it, Place, and it's built where the preview showed
   const nudge = { mill: 'tree', quarry: 'rock' };
   for (const c of cells) {
@@ -313,6 +315,12 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     const pl = await box('#tAtk');
     await tapAt(pl.cx, pl.cy); await sleep(300);
     const got = await ev(([tx, ty]) => { const m = window.ARENA.m, b = m.builds[ty * m.map.n + tx]; return b ? { kind: b.kind, tx: b.tx, ty: b.ty, team: b.team, level: b.level } : null; }, [g.tx, g.ty]);
+    if (c.k === 'mech') {                                  // (it doesn't stand there: you become it)
+      const f = await ev(() => { const f = window.ARENA.me, on = !!f.mech; f.mech = null; f.r = window.ARENA.m.cfg.fighter.radius; f.cd = 0; return on; });
+      if (f) good(tag, 'mech: Place calls it up'); else bad(tag, 'mech: Place should call it up');
+      await sleep(200); const b2 = await box('#tBuild'); await tapAt(b2.cx, b2.cy); await sleep(300);
+      continue;
+    }
     if (!got || got.kind !== c.k || got.tx !== g.tx || got.ty !== g.ty) bad(tag, `${c.k}: Place should build where the preview was (${g.tx},${g.ty}); found ${JSON.stringify(got)}`);
     else good(tag, `${c.k}: Place built it where the preview showed${g.upgrade ? ' (an upgrade)' : ''}`);
   }

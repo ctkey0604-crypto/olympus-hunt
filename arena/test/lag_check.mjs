@@ -9,6 +9,7 @@ import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { syncCopy, diff, keyframe, fromKeyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
+import { callMech } from '../src/shared/mech.js';
 import { newPlay, hear, press, show } from '../src/client/netplay.js';
 
 let problems = 0;
@@ -18,6 +19,7 @@ const WAYS = {
   ok: { rtt: 90, jitter: 30 },
   bad: { rtt: 130, jitter: 60, stall: 220, every: 3000 },
   awful: { rtt: 180, jitter: 90, stall: 700, every: 5000 },
+  mech: { rtt: 90, jitter: 30, mech: true },                      // the ok connection, driving a Mech
   away: { rtt: 60, jitter: 10, away: [15000, 23000] },            // another tab for 8 s, then back
 };
 function run(name, W, secs = 40, seed = 11) {
@@ -29,6 +31,7 @@ function run(name, W, secs = 40, seed = 11) {
   const m = createMatch({ seed, cfg: makeConfig({ teamSize: 6 }), people: [{ name: 'Ann' }] }), me = m.fighters.find(f => f.ctrl === 'human');
   for (let i = 0; i < 60 * 7; i++) stepMatch(m, botInputs(m, {}));      // (past the countdown)
   me.weapons[0] = { w: 'sword', r: 0 }; me.weapons[1] = { w: 'bow', r: 0 };
+  if (W.mech) callMech(m, me, me.x, me.y);
   const L = newLine(); let sent = syncCopy(m), seen = {}, ev = []; gridEdits(m, seen);
   const down = pipe(), up = pipe(), t0 = m.tick;
   const copy = fromKeyframe(JSON.parse(JSON.stringify(keyframe(m)))), heard = [];
@@ -44,7 +47,7 @@ function run(name, W, secs = 40, seed = 11) {
       const inp = botInputs(m, {});
       const given = me.alive ? takeInputs(L) : { spawn: 0, ...(lastInput(L) && {}) };
       if (Array.isArray(given)) out.ran += given.length;
-      me.hp = me.maxHp;                                             // (never falls: this is about moving)
+      me.hp = me.maxHp; if (me.mech) me.mech.hp = me.mech.max;                                             // (never falls: this is about moving)
       inp[me.id] = given; stepMatch(m, inp); ev.push(...m.events.map(e => ({ ...e }))); done++;
       if (done % 3 === 0) { const cur = syncCopy(m); down.put(t, { t: 'd', ops: diff(sent, cur), g: gridEdits(m, seen), ev, tick: m.tick, acks: L.seq === undefined ? {} : { [me.id]: L.seq } }); sent = cur; ev = []; }
     }
@@ -77,9 +80,9 @@ function run(name, W, secs = 40, seed = 11) {
   const q = (a, p) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)] : NaN);
   const big = out.fix.filter(v => v > 3).length / out.fix.length * 100, min = secs / 60;
   console.log(`${name.padEnd(6)} delay ${(G.delay * 16.7).toFixed(0)} ms · you: corrections p95 ${q(out.fix, 0.95).toFixed(2)} px, over 3 px ${big.toFixed(1)}%, worst ${q(out.fix, 1).toFixed(0)}, sudden steps ${out.back} · roll after ${q(out.roll, 0.5).toFixed(0)} ms (${out.roll.length}), swing after ${q(out.swing, 0.5).toFixed(0)} ms (${out.swing.length}), arrows ${out.shots} · others: stops ${(out.stop / min / copy.fighters.length).toFixed(1)} a minute each, jumps ${out.jump} (most ${out.jumpMax.toFixed(0)} px) · waiting buttons ${L.q.length}, played ${(out.ran / server * 100).toFixed(1)}% of the clock`);
-  if (out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
+  if (W.mech ? !me.mech || out.swing.length < 3 || out.roll.length : out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
   if (q(out.roll, 0.5) > 40) fail('a roll should start at once');
-  if (q(out.swing, 0.5) > 260) fail('a swing should start at once');
+  if (q(out.swing, 0.5) > (W.mech ? 700 : 260)) fail('a swing should start at once');   // (counted when it lands: a Mech's windup is 550 ms)
   if (out.ran > server + 30) fail('nobody should play faster than the clock');
   if (L.q.length > 12) fail('old buttons pile up');
   return { ...out, big, stops: out.stop / min / copy.fighters.length, p95: q(out.fix, 0.95) };
@@ -88,7 +91,7 @@ const pick = process.argv[2];
 for (const [n, W] of Object.entries(WAYS)) {
   if (pick && pick !== n) continue;
   const o = run(n, W);
-  const lim = { good: [2, 0, 1], ok: [4, 0, 2], bad: [8, 4, 8], awful: [25, 60, 30], away: [4, 0, 2] }[n];
+  const lim = { good: [2, 0, 1], ok: [4, 0, 2], mech: [4, 0, 2], bad: [8, 4, 8], awful: [25, 60, 30], away: [4, 0, 2] }[n];
   if (o.big > lim[0]) fail(`${n}: your fighter is corrected too often`);
   if (o.jump > lim[1]) fail(`${n}: other people jump`);
   if (o.stops > lim[2]) fail(`${n}: other people keep stopping`);

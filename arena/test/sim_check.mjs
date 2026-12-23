@@ -12,7 +12,7 @@ import { availableParallelism } from 'node:os';
 import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
-import { blocksMove } from '../src/shared/physics.js';
+import { blocksMove, legs } from '../src/shared/physics.js';
 import { PIECES } from '../src/shared/data.js';
 import { damagePiece } from '../src/shared/build.js';
 import { joinSeat, leaveSeat, humansOn, teamForPeople } from '../src/shared/seats.js';
@@ -47,7 +47,7 @@ function run(pt, seed, inspect = true) {
       for (const f of m.fighters) {
         if (!f.alive) continue;
         if (!Number.isFinite(f.x) || !Number.isFinite(f.y)) { fail(`seed ${seed}: ${f.name}'s position is not a number`); return null; }
-        if (blocksMove(m.map, Math.floor(f.x / 16), Math.floor(f.y / 16), f.team)) fail(`seed ${seed} t${m.time.toFixed(1)}: ${f.name} stands inside something solid at ${f.x | 0},${f.y | 0}`);
+        if (blocksMove(m.map, Math.floor(f.x / 16), Math.floor(f.y / 16), legs(f))) fail(`seed ${seed} t${m.time.toFixed(1)}: ${f.name} stands inside something solid at ${f.x | 0},${f.y | 0}`);
         if (f.hp > f.maxHp + 0.01 || f.armor > cfg.fighter.maxArmor + 0.01 || f.stamina < 0 || f.stamina > f.maxStamina + 0.01) fail(`seed ${seed}: ${f.name} hp ${f.hp} armor ${f.armor} stamina ${f.stamina} out of range`);
       }
       // the map's quick lookup must agree with the pieces the match keeps

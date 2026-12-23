@@ -1,0 +1,53 @@
+// THE MECH on a phone and on a keyboard, in the built page: pay at the Hearth with the Give button (E), pick it in Build,
+// call it up, see that only its own buttons are left, walk, slam, throw an ember, and be wrecked. Pictures in test/shots.
+//   node test/mech_play_check.mjs
+import { createRequire } from 'node:module';
+import { mkdirSync } from 'node:fs';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const url = new URL('../public/index.html', import.meta.url).href, shots = new URL('./shots/', import.meta.url).pathname; mkdirSync(shots, { recursive: true });
+let bad = 0; const check = (ok, s) => { console.log((ok ? 'ok   ' : 'FAIL ') + s); if (!ok) bad++; };
+const b = await chromium.launch();
+async function go(name, opts) {
+  const touch = !!opts.hasTouch, p = await (await b.newContext({ ...opts })).newPage(), W = ms => p.waitForTimeout(ms);
+  p.on('pageerror', e => check(false, name + ': page error ' + e.message));
+  await p.goto(url); await W(900);
+  for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { if (touch) await p.tap('#startScreen'); else await p.keyboard.press('Space'); await W(700); }
+  await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');
+  await p.evaluate(() => {
+    const G = window.ARENA, m = G.m, me = G.me, fo = m.map.forts[me.team]; m.phase = 'live'; m.countdown = 0; m.time = 500; m.liveT = 300;
+    for (const f of m.fighters) if (f !== me) { f.alive = false; f.respawnT = 1e9; }
+    me.alive = true; me.x = me.px = fo.x; me.y = me.py = fo.y + 26; me.wood = 300; me.stone = 300; me.coins = 300; me.items.fire = 2;
+  });
+  await W(400);
+  const st = () => p.evaluate(() => { const { m, me } = window.ARENA, F = m.teams[me.team].mech; return { fund: F, mech: me.mech, wood: me.wood, t: m.time, x: me.x, y: me.y, swings: me.swings, chip: document.querySelector('#hMech').textContent, vis: [...document.querySelectorAll('#touch button, #slots, #pack button')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => e.id), hp: document.querySelector('#hpText').textContent }; });
+  const press = async (sel, key) => { if (touch) await p.tap(sel); else await p.keyboard.press(key, { delay: 60 }); await W(250); };
+  await p.screenshot({ path: `${shots}mech_${name}_1give.png` });
+  await press('#tUse', 'KeyE'); let s = await st();
+  check(s.fund.wood === 100 && s.wood === 200, `${name}: one press puts 100 of each in (beside the mats: ${s.chip})`);
+  for (let i = 0; i < 9 && !(await st()).fund.ready; i++) { await p.evaluate(() => { const { me } = window.ARENA; me.wood = me.stone = me.coins = 300; }); await press('#tUse', 'KeyE'); }
+  s = await st(); check(s.fund.ready && s.chip === 'Ready', `${name}: paid up: ${s.chip}`);
+  await press('#tBuild', 'KeyB');
+  if (touch) await p.tap('.bp[data-k=mech]'); else await p.keyboard.press('Digit0'); await W(500);
+  await p.screenshot({ path: `${shots}mech_${name}_2build.png` });
+  if (touch) await p.tap('#tAtk'); else await p.keyboard.press('Digit0', { delay: 60 }); await W(700);
+  s = await st(); check(!!s.mech, `${name}: called up from Build`);
+  await p.screenshot({ path: `${shots}mech_${name}_3wake.png` }); await W(3800);
+  s = await st(); console.log('     on screen: ' + s.vis.join(' ') + ' · health ' + s.hp);
+  check(!s.vis.some(i => ['tRoll', 'tSwap', 'tHeal', 'tFire', 'tBuild', 'tShip', 'slots', 'itBuild'].includes(i)) && s.vis.includes(touch ? 'tSpell' : 'itSpell'), `${name}: only its own buttons`);
+  if (touch) await p.tap('#tSpell'); else await p.keyboard.press('KeyR'); await W(150);
+  s = await st(); check(s.mech.boltT > 0 && await p.evaluate(() => window.ARENA.m.projectiles.some(q => q.s === 'bolt')), `${name}: ember bolt`);
+  await p.screenshot({ path: `${shots}mech_${name}_4bolt.png` }); await W(900);
+  const at = await st();
+  if (touch) { const c = await p.context().newCDPSession(p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 250 }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 215, y: 250 }] }); await W(1200); await p.screenshot({ path: `${shots}mech_${name}_5walk.png` }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+  else { await p.keyboard.down('KeyD'); await W(1200); await p.screenshot({ path: `${shots}mech_${name}_5walk.png` }); await p.keyboard.up('KeyD'); }
+  s = await st(); const v = (s.x - at.x) / (s.t - at.t); check(v > 25 && v < 52, `${name}: walks ${v.toFixed(0)} px a second`);
+  const n0 = (await st()).swings; if (touch) await p.tap('#tAtk'); else await p.keyboard.press('KeyJ', { delay: 60 }); await W(330);
+  await p.screenshot({ path: `${shots}mech_${name}_6raise.png` }); await W(330); await p.screenshot({ path: `${shots}mech_${name}_7slam.png` }); s = await st(); check(s.swings === n0 + 1, `${name}: slams`);
+  await p.evaluate(() => { const { me, m } = window.ARENA; const f = m.fighters.find(g => g.team !== me.team); f.alive = true; f.x = me.x - 40; f.y = me.y; me.mech.hp = 700; });
+  await W(1200); await p.screenshot({ path: `${shots}mech_${name}_8hurt.png` });
+  await p.evaluate(() => { window.ARENA.me.mech.hp = 0.1; }); await W(400); await p.screenshot({ path: `${shots}mech_${name}_9down.png` });
+  s = await st(); check(!s.mech && (await p.evaluate(() => window.ARENA.me.alive)) && s.vis.includes(touch ? 'tRoll' : 'itBuild'), `${name}: wrecked, on foot again with the usual buttons`);
+}
+await Promise.all([go('pixel', devices['Pixel 7 landscape']), go('se', { ...devices['iPhone SE landscape'], defaultBrowserType: undefined }), go('desk', { viewport: { width: 1366, height: 768 } })]);
+await b.close();
+console.log(bad ? bad + ' problem(s)' : 'The Mech plays on a phone and a keyboard'); process.exit(bad ? 1 : 0);

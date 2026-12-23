@@ -1,6 +1,6 @@
 // How often Hearths fall, in whole matches of bots with the real rules (3 teams of 6, to the real points target):
 //   - about twice a match between teams that all defend (Connor, 21 Dec 2026: twice is fine);
-//   - a team without walls, doors and towers is farmed: its Hearth falls clearly more often than the others'.
+//   - a team without walls, doors, towers and turrets is farmed: its Hearth falls clearly more often than the others'.
 //   node test/siege_check.mjs [matches] [teamSize]      (about a minute with 32 matches; fewer say little, it varies a lot)
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
@@ -13,7 +13,7 @@ function run({ seed, bare, pt }) {
   const m = createMatch({ seed, cfg: makeConfig(pt) }), downs = m.teams.map(() => 0);
   while (m.phase !== 'over' && m.time < 2000) {
     stepMatch(m, botInputs(m, {}));
-    if (bare && m.tick % 120 === 0 && m.time > 100) for (const b of Object.values(m.builds)) if (b.team === 0 && ['wall', 'stone', 'door', 'tower'].includes(b.kind)) removePiece(m, b);
+    if (bare && m.tick % 120 === 0 && m.time > 100) for (const b of Object.values(m.builds)) if (b.team === 0 && ['wall', 'stone', 'door', 'tower', 'turret'].includes(b.kind)) removePiece(m, b);
     for (const e of m.events) if (e.type === 'hearthDown') downs[e.team]++;
   }
   const s = m.teams.map(t => t.score).sort((a, b) => b - a);

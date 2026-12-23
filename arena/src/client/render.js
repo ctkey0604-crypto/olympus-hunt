@@ -5,12 +5,12 @@
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } from '../shared/data.js';
 import { firstBlock } from '../shared/physics.js';
-import { hiddenFrom, weaponOf } from '../shared/combat.js';
+import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } from './art.js';
+import { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } from './art.js';
 import { bodyFrames, place } from './body.js';
-import { drawParts, motes, dust, flames, EARTH } from './parts.js';
+import { drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
 
 // (h2: a small hash of two numbers, in art.js: the ground painter uses it too)
@@ -24,7 +24,7 @@ import { drawText, textSprite } from './font.js';
 //   marks  the markers at the screen's edge (they stay put while the world moves); redrawn only when they change
 const LIST = [];                                         // (what stands up this frame: the same array every time)
 // how far each kind of thing reaches from its foot: to the side, and up
-const REACH = { f: [26, 34], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
+const REACH = { f: [26, 34], mech: [36, 72], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
 const MW = 128, MH = 112, MX = 64, MY = 84;
 export function createView(canvas, mine, marks) {
   const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
@@ -291,6 +291,7 @@ export function drawWorld(V, m, cam, fx, o) {
   // so what covers the fighter covers it all the same.
   const own = o.own && o.me && o.me.alive && o.viewer === o.me ? o.me : null, mc = own ? V.mctx : null;
   let mx = 0, my = 0, near = null;
+  const big = own && own.mech ? 16 : 0;                 // (driving a Mech, there's more of you for things to stand in front of)
   V.show(V.mine, !!own);
   if (own) {
     const ex = lerp(own.px, own.x, alpha), ey = lerp(own.py, own.y, alpha);
@@ -298,7 +299,7 @@ export function drawWorld(V, m, cam, fx, o) {
     V.put(V.mine, Math.round((ex - cam.x) * S) - MX * S, Math.round((ey - cam.y) * S) - MY * S);
     mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, MW, MH);
     mc.setTransform(1, 0, 0, 1, MX - mx, MY - my);
-    near = (x, y, pad = 30, up = pad) => x > mx - 30 - pad && x < mx + 30 + pad && y > my - 40 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
+    near = (x, y, pad = 30, up = pad) => x > mx - 30 - big - pad && x < mx + 30 + big + pad && y > my - 40 - big * 2 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
@@ -385,7 +386,7 @@ export function drawWorld(V, m, cam, fx, o) {
   // ---- ground shadows: trees, rocks, stumps and bushes are painted into the ground itself (terrain.js: they only change
   // when a tree falls or grows back), so only the fighters' are drawn each frame (groundShadow in art.js) ----
   {
-    const sh = groundShadow('fighter', 0);
+    const small = groundShadow('fighter', 0), wide = groundShadow('mech', 0);
     ctx.globalAlpha = 0.3;
     for (const [i, g] of fx.grows) {                     // a tree or rock growing back: its shadow grows with it
       const v = map.tiles[i];
@@ -399,9 +400,9 @@ export function drawWorld(V, m, cam, fx, o) {
       if (!f.alive || f === own) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      fighterShadow(ctx, map, sh, x, y, fx.grows);
+      fighterShadow(ctx, map, f.mech ? wide : small, x, y, fx.grows);
     }
-    if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, sh, mx, my, fx.grows); mc.globalAlpha = 1; }
+    if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, own.mech ? wide : small, mx, my, fx.grows); mc.globalAlpha = 1; }
     ctx.globalAlpha = 1;
   }
 
@@ -423,7 +424,7 @@ export function drawWorld(V, m, cam, fx, o) {
   for (const f of m.fighters) {
     if (!f.alive) continue;
     const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
-    if (!inView(x, y)) continue;
+    if (!inView(x, y, 30, f.mech ? 50 : 30)) continue;
     if (viewer && f !== viewer && hiddenFrom(m, f, viewer)) continue;
     list.push({ y, k: 'f', o: f, x });
   }
@@ -441,9 +442,9 @@ export function drawWorld(V, m, cam, fx, o) {
     if (!own) continue;
     // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
     const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
-    const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k] || REACH.other;
-    if (past) { if (dx < R[0] + 28 && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
-    else if (dx < R[0] + 8 && my - e.y < 8) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
+    const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k === 'f' && e.o.mech ? 'mech' : e.k] || REACH.other;
+    if (past) { if (dx < R[0] + 28 + big && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
+    else if (dx < R[0] + 8 + big && my - e.y < 8 + big) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
   if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
     if (tg.own && own) { mc.globalCompositeOperation = 'source-over'; tg.draw(mc); continue; }
@@ -464,7 +465,7 @@ export function drawWorld(V, m, cam, fx, o) {
   for (const c of own ? [ctx, mc] : [ctx]) {
     if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, W, H); }
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
-    if (me && me.alive && me.hp < 30) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+    if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }
   edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
 }
@@ -626,7 +627,7 @@ function drawLock(ctx, m, id, alpha, t) {
   const f = m.fighters.find(g => g.id === id);
   if (!f || !f.alive) return;
   const x = Math.round(lerp(f.px, f.x, alpha)), y = Math.round(lerp(f.py, f.y, alpha)), p = Math.round((Math.sin(t * 6) + 1) * 0.75);
-  const x0 = x - 10 - p, x1 = x + 9 + p, y0 = y - 25 - p, y1 = y + 3 + p, L = 4;
+  const G2 = f.mech ? 12 : 0, x0 = x - 10 - G2 - p, x1 = x + 9 + G2 + p, y0 = y - 25 - G2 * 2.5 - p, y1 = y + 3 + G2 / 3 + p, L = 4;
   const corners = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]];
   for (const [pass, col] of [[1, '#140d0b'], [0, '#ff5a45']])
     for (const [cx, cy, sx, sy] of corners) {
@@ -699,8 +700,12 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
+    if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
+      flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
+      const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
+    }
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
-    if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
+    if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
     return;
   }
   if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
@@ -768,8 +773,56 @@ function nextPose(m, f, fx, o) {
   pose.ang = st.ang;
   return (st.pose = pose);
 }
+// The Mech: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
+// glinting. Coming to life it rises out of the ground, then its eyes catch.
+const MECH_WHITE = new Map();
+function drawMech(ctx, m, f, x, y, fx, o, tags) {
+  const t = o.time, M = m.cfg.mech, tm = TEAMS[f.team], isMe = o.me && f.id === o.me.id, a = f.act, k = clamp(f.mech.hp / f.mech.max, 0, 1);
+  const c = Math.cos(f.aim), s = Math.sin(f.aim), view = Math.abs(c) > Math.abs(s) * 0.9 ? 'side' : s > 0 ? 'front' : 'back', flip = view === 'side' && c < 0;
+  const S = WEAPONS.slam, arms = a && a.type === 'swing' ? (a.t < S.windup ? (a.t > S.windup * 0.25 ? 'up' : 'rest') : a.t < S.windup + 0.4 ? 'slam' : 'rest') : 'rest';
+  const leg = f.moving && !(a && a.t > S.windup) ? [1, 0, 2, 0][Math.floor(t * 5 + f.id) % 4] : 0;
+  const waking = f.mech.wakeT - m.time, up = clamp((M.wake - waking) / 1.2, 0.05, 1), lit = waking < 1.2;
+  const spr = mechSprite(view, arms, leg, tm.color, tm.shade, tm.light); let img = spr.c;
+  if ((fx.flashes.get(f.id) || 0) > 0) { img = MECH_WHITE.get(spr.c); if (!img) {                       // (half white: something this big, hit this often, would strobe the screen)
+      img = document.createElement('canvas'); img.width = spr.c.width; img.height = spr.c.height;
+      const g = img.getContext('2d'); g.drawImage(spr.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, 0, img.width, img.height); MECH_WHITE.set(spr.c, img);
+    } }
+  x = Math.round(x) + (waking > 0 && up < 1 && Math.floor(t * 30) % 2 ? 1 : 0); y = Math.round(y);
+  const h = Math.max(1, Math.round(img.height * up)), feet = y + 5, d = flip ? -1 : 1;
+  ctx.globalAlpha = 1;
+  if (isMe) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#ebc152'; for (let i = 0; i < 28; i++) { const q = (i / 28) * Math.PI * 2; ctx.fillRect(Math.round(x + Math.cos(q) * 17), Math.round(y + 2 + Math.sin(q) * 7), 1, 1); } ctx.globalAlpha = 1; }
+  if (flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, img.width, h, -spr.ax, feet - Math.min(h, spr.ay), img.width, h); ctx.restore(); }
+  else ctx.drawImage(img, 0, 0, img.width, h, x - spr.ax, feet - Math.min(h, spr.ay), img.width, h);
+  if (up >= 1) {
+    const fl = tm.flame, eye = lit ? fl[2] : '#4a3a30';
+    ctx.fillStyle = eye;
+    if (view === 'front') { ctx.fillRect(x - 4, feet - 47, 3, 1); ctx.fillRect(x + 1, feet - 47, 3, 1); if (lit) flames(ctx, x, feet - 25, 7, 3 + 6 * k, t, fl, f.id); }
+    else if (view === 'side') ctx.fillRect(flip ? x - 14 : x + 12, feet - 48, 2, 1);
+    if (view !== 'front') {                                // the crystal: a glow that breathes, brighter glints
+      const gx = view === 'back' ? x : x - 16 * d, gy = feet - 33, p = 0.5 + 0.5 * Math.sin(t * 4 + f.id);
+      ctx.globalAlpha = 0.10 + 0.10 * p; ellipse(ctx, gx, gy, 11, 13, '#7fe9ff'); ctx.globalAlpha = 1;
+      if (p > 0.8) { ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 3, gy - 4, 1, 3); ctx.fillRect(gx - 4, gy - 3, 3, 1); }
+    }
+    if (k < 0.66) { pline(ctx, x - 7 * d, feet - 40, x - 4 * d, feet - 34, INK); pline(ctx, x - 4 * d, feet - 34, x - 7 * d, feet - 29, INK); }
+    if (k < 0.33) { pline(ctx, x + 7 * d, feet - 41, x + 5 * d, feet - 33, INK); pline(ctx, x + 5 * d, feet - 33, x + 8 * d, feet - 22, INK); }
+  }
+  if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 12 + ((t * 13 + f.id) % 24)), Math.round(y - 34 + ((t * 7) % 30)), 1, 1); }
+  if (a && a.type === 'swing' && !a.struck) {              // where its fists are coming down, for everyone: get out of there
+    const q = clamp(a.t / S.windup, 0, 1), n = 18, mine = o.me && f.team === o.me.team;
+    ctx.globalAlpha = 0.2 + 0.5 * q; ctx.fillStyle = mine ? '#ffffff' : '#ff7a5c';
+    for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * S.reach), Math.round(y - 3 + Math.sin(an) * S.reach * 0.85), mine ? 1 : 2, mine ? 1 : 2); }
+    ctx.globalAlpha = 1;
+  }
+  if (!tags) return;
+  if (k < 0.3 && Math.floor(t * 8 + f.id) % 4 === 0) smoke(fx.parts, x, feet - 40, 4, 1, 5, undefined, 24);
+  tag(tags, x, feet - 60, c2 => {
+    if (!isMe) bar(c2, x, feet - 60, 34, k, tm.light);
+    if (!isMe && o.me && f.team === o.me.team) drawText(c2, f.name, x, feet - 69, tm.light);
+  }, isMe);
+}
 // (tags null: drawn a second time this frame, just as the first time)
 function drawFighter(ctx, m, f, x, y, fx, o, tags) {
+  if (f.mech) { drawMech(ctx, m, f, x, y, fx, o, tags); return; }
   const t = o.time, F = bodyFrames(f.look), pose = tags || !fx.pose.has(f.id) ? nextPose(m, f, fx, o) : fx.pose.get(f.id).pose;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
   ctx.globalAlpha = 1;
@@ -970,7 +1023,7 @@ function oneGhost(ctx, m, g, t, a) {
 // fighter), the rest on the world.
 function drawAim(ctx, m, me, info, alpha, part) {
   const mine = part && part[2], x = mine ? part[0] : lerp(me.px, me.x, alpha), y = (mine ? part[1] : lerp(me.py, me.y, alpha)) - 6, W = WEAPONS[weaponOf(me).w];
-  const bow = W.kind === 'bow', a = info.angle;
+  const bow = W.kind === 'bow', a = me.mech && !info.toss ? me.aim : info.angle;   // (a Mech turns after your aim, slowly: the way it really faces)
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
   const dot = (dx, dy, s) => {
     if (part && (Math.abs(dx) < MX - 3 && dy > 9 - MY && dy < MH - MY + 3) !== mine) return;
@@ -978,8 +1031,8 @@ function drawAim(ctx, m, me, info, alpha, part) {
   };
   const Z = info.toss;
   if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
-    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : me.spell, far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : SPELLS.fireball.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : SPELLS.fireball.r;
-    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
+    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : spellOf(me), B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'], far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : B.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : B.r;
+    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'bolt' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
     const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
     ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
     for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) dot(c * d, 6 + sn * d, 2);

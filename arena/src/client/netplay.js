@@ -14,7 +14,7 @@
 
 import { apply, applyGrids, ticksOf } from '../shared/net.js';
 import { guessTick } from '../shared/match.js';
-import { moveCircle, firstBlock } from '../shared/physics.js';
+import { moveCircle, firstBlock, legs } from '../shared/physics.js';
 
 const EVERY = 3;                       // ticks between two updates
 const LATE_MAX = 9, CARRY = 6;         // the most extra delay, and how long people carry on by themselves
@@ -77,7 +77,8 @@ function step(R, i) {
   if (S.rollT <= 0) for (const g of R.m.fighters) {
     if (g === R.me || !g.alive || g.rollT > 0) continue;
     const dx = S.x - g.px, dy = S.y - g.py, min = S.r + g.r, d = Math.hypot(dx, dy);
-    if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) / 2, (dy / d) * (min - d) / 2, S.r, S.team);
+    const k = S.mech ? (g.mech ? 0.5 : 0) : g.mech ? 1 : 0.5;   // (nobody shoves a Mech: match.js)
+    if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) * k, (dy / d) * (min - d) * k, S.r, legs(S));
   }
   S.moving = Math.hypot(S.x - x, S.y - y) > 0.2;
 }
@@ -150,7 +151,7 @@ function along(R, k, f, T, out) {
   if (T <= R.t1) { const a = Math.max(0, (T - R.t0) / n); out.x = k.ax + (k.bx - k.ax) * a; out.y = k.ay + (k.by - k.ay) * a; return; }
   out.x = k.bx; out.y = k.by;
   const more = Math.min(CARRY, T - R.t1), vx = (k.bx - k.ax) / n, vy = (k.by - k.ay) / n;
-  if (f.alive && (vx || vy)) moveCircle(R.m.map, out, vx * more, vy * more, f.r, f.team);   // (carrying on, but not through walls)
+  if (f.alive && (vx || vy)) moveCircle(R.m.map, out, vx * more, vy * more, f.r, legs(f));   // (carrying on, but not through walls)
 }
 
 // ---- every frame: where everyone is on screen ----

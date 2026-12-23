@@ -57,7 +57,7 @@ await session('laptop', { viewport: { width: 1280, height: 720 }, deviceScaleFac
     await page.waitForFunction(() => { const f = window.ARENA.me; return f.alive && !f.act && f.rollT <= 0; });
     const b = await page.evaluate(s => { const f = window.ARENA.me; f.maxHp = 125; f.hp = 40; f.spell = s; return { x: f.x, y: f.y }; }, s);
     await page.keyboard.press('KeyR'); await sleep(120);
-    const a = await page.evaluate(s => { const G = window.ARENA, f = G.me; return { left: f.spell, hp: f.hp, ward: f.wardT > G.m.time, x: f.x, y: f.y, ball: G.m.projectiles.some(p => p.kind === 'fireball' && p.owner === f.id) }; }, s);
+    const a = await page.evaluate(s => { const G = window.ARENA, f = G.me; return { left: f.spell, hp: f.hp, ward: f.wardT > G.m.time, x: f.x, y: f.y, ball: G.m.projectiles.some(p => p.kind === 'fireball' && p.owner === f.id) || G.m.fires.some(q => q.owner === f.id) }; }, s);   // (in flight, or already burst on a tree: it leaves a fire)
     const did = s === 'mend' ? a.hp > 90 : s === 'ward' ? a.ward : s === 'blink' ? Math.hypot(a.x - b.x, a.y - b.y) > 12 : s === 'fireball' ? a.ball : true;
     if (a.left || !did) { problems++; console.log(`laptop: reading a ${s} scroll with R didn't work`, JSON.stringify({ b, a })); }
     if (s === 'frost') await shot('3-frost');

@@ -158,8 +158,12 @@ export const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
 ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
-export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff' };
+export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
+// The Mech's own: its fist, its ember bolt, and the giant itself, small.
+ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
+ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
+ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
 export function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k === 'spell' ? 'spell_' + item.s : item.k]; }
 const URLS = {};
 // The same icons as pictures for the HUD (scaled up crisp by CSS).
@@ -469,6 +473,7 @@ function stones(x, l, t, r, b) {
   x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
 }
 export function buildingSprite(kind, col, shade, light) {
+  if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
   return cached('bld' + kind + col, 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
@@ -504,6 +509,12 @@ export function buildingSprite(kind, col, shade, light) {
       roof(x, L - 1, R + 1, B - 62, B - 54, col, shade, light);
       box(x, mid - 3, B - 33, mid + 3, B - 22, col); x.fillStyle = shade; x.fillRect(mid - 3, B - 24, 6, 2); x.fillStyle = light; x.fillRect(mid - 1, B - 31, 2, 3);
       x.fillStyle = INK; x.fillRect(mid - 1, B - 50, 3, 6); x.fillStyle = '#d9a27a'; x.fillRect(mid, B - 51, 1, 2);   // the archer
+    } else if (kind === 'turret') {                    // a stone plinth and pillar, a bowl in the team's colour, an ember floating over it
+      stones(x, L + 3, B - 10, R - 3, B); stones(x, L + 8, B - 28, R - 8, B - 10);
+      box(x, L + 8, B - 22, R - 8, B - 18, col); x.fillStyle = shade; x.fillRect(L + 8, B - 19, 16, 1);
+      for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
+      box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
+      ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
     } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
       for (let k = 0; k <= 14; k++) {
         const w = Math.round(k * 0.95), y = B - 18 + k;
@@ -557,5 +568,61 @@ export function groundShadow(kind, v) {
     else if (kind === 'stump') ellipse(x, sx + 2, sy + 1, 6, 2, ink);
     else if (kind === 'bush') ellipse(x, sx + 3, sy + 1, 9, 3, ink);
     else if (kind === 'fighter') ellipse(x, sx + 1, sy + 1, 5, 2, ink);
+    else if (kind === 'mech') ellipse(x, sx + 2, sy + 1, 15, 5, ink);
+  });
+}
+
+// THE MECH: a giant of cut stone with the team's fire in its chest and its colours on its shoulders. Three views (front,
+// back, side facing right), arms at rest, raised, or down in a slam, and three leg positions (standing, one, the other).
+// The crystal on its back is its weak spot, so it's drawn big and bright, and its tips show from the front too. Its feet
+// stand at 30, 56. The fire and the crystal's glow are drawn over it every frame (render.js).
+export const MECH_AX = 30, MECH_AY = 56;
+export function mechSprite(view, arms, leg, col, shade, light) {
+  return cached('mech' + view + arms + leg + col, 60, 62, MECH_AX, MECH_AY, (x, cx, by) => {
+    const MID = '#a99d86', DARK = '#8f8470', HI = '#c9bea6', DEEP = '#6f6554';
+    const slab = (l, t, r, b, fill = MID) => { box(x, l, t, r, b, fill); x.fillStyle = HI; x.fillRect(l, t, r - l, 1); x.fillRect(l, t, 1, b - t); x.fillStyle = fill === MID ? DARK : DEEP; x.fillRect(r - 2, t + 1, 2, b - t - 1); x.fillRect(l + 1, b - 2, r - l - 1, 2); };
+    const crystal = (px, py, w, h) => {                   // a tall cut gem, light on its left
+      for (let k = 0; k <= h; k++) { const q = Math.round(w * (k < h * 0.35 ? k / (h * 0.35) : 1 - (k - h * 0.35) / (h * 0.65))); x.fillStyle = INK; x.fillRect(px - q - 1, py + k - (k < h / 2 ? 1 : 0), q * 2 + 3, 2); }
+      for (let k = 0; k <= h; k++) { const q = Math.round(w * (k < h * 0.35 ? k / (h * 0.35) : 1 - (k - h * 0.35) / (h * 0.65))); x.fillStyle = '#bdf6ff'; x.fillRect(px - q, py + k, q, 1); x.fillStyle = '#4cc9e8'; x.fillRect(px, py + k, q + 1, 1); }
+      x.fillStyle = '#ffffff'; x.fillRect(px - 1, py + Math.round(h * 0.2), 1, Math.round(h * 0.3));
+    };
+    const fist = (l, t) => { slab(l, t, l + 11, t + 10); x.fillStyle = INK; for (let k = 3; k < 10; k += 3) x.fillRect(l + k, t + 6, 1, 3); };
+    const up = [0, 3, 0][leg], up2 = [0, 0, 3][leg];
+    if (view === 'side') {
+      const fwd = [0, 4, -3][leg];
+      slab(cx - 4 - fwd, by - 16 - up2, cx + 6 - fwd, by - up2, DARK);                                // the far leg
+      crystal(cx - 16, by - 45, 7, 26);
+      slab(cx + 3, by - 53, cx + 15, by - 41); x.fillStyle = INK; x.fillRect(cx + 9, by - 49, 6, 3);    // head, looking right
+      if (arms === 'up') slab(cx + 8, by - 52, cx + 15, by - 34, DARK);
+      else if (arms === 'slam') { slab(cx + 10, by - 34, cx + 24, by - 26, DARK); fist(cx + 17, by - 18); }
+      slab(cx - 12, by - 42, cx + 12, by - 14);
+      x.fillStyle = DARK; x.fillRect(cx - 9, by - 27, 7, 1); x.fillRect(cx + 5, by - 31, 1, 6);
+      box(x, cx - 12, by - 20, cx + 12, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 12, by - 17, 24, 1);
+      slab(cx - 7 + fwd, by - 16 - up, cx + 4 + fwd, by - up);                                         // the near leg
+      if (arms === 'up') { slab(cx + 1, by - 50, cx + 10, by - 36, DARK); fist(cx + 5, by - 54); }
+      else if (arms === 'slam') { slab(cx + 1, by - 37, cx + 17, by - 28, DARK); slab(cx + 12, by - 30, cx + 21, by - 12, DARK); fist(cx + 13, by - 13); }
+      else { slab(cx - 5, by - 37, cx + 5, by - 20, DARK); fist(cx - 5 - Math.round(fwd / 2), by - 22); }
+      box(x, cx - 9, by - 45, cx + 7, by - 36, col); x.fillStyle = light; x.fillRect(cx - 9, by - 45, 16, 1); x.fillStyle = shade; x.fillRect(cx - 9, by - 38, 16, 2);
+      return;
+    }
+    const back = view === 'back', A = arms === 'up' ? by - 54 : arms === 'slam' ? by - 14 : by - 24;
+    if (!back) { crystal(cx - 9, by - 50, 3, 10); crystal(cx + 9, by - 50, 3, 10); }                  // the crystal's tips, over its shoulders
+    slab(cx - 11, by - 16 - up, cx - 1, by - up); slab(cx + 1, by - 16 - up2, cx + 11, by - up2);
+    if (back && arms === 'slam') { fist(cx - 15, by - 26); fist(cx + 4, by - 26); }
+    if (!back) slab(cx - 6, by - 52, cx + 6, by - 41);
+    slab(cx - 14, by - 42, cx + 14, by - 14);
+    if (back) slab(cx - 5, by - 50, cx + 5, by - 42, DARK);
+    x.fillStyle = DARK; x.fillRect(cx - 13, by - 30, 6, 1); x.fillRect(cx + 7, by - 33, 6, 1); x.fillRect(cx - 9, by - 24, 1, 5);
+    box(x, cx - 14, by - 20, cx + 14, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 14, by - 17, 28, 1);
+    if (!back) {
+      x.fillStyle = INK; x.fillRect(cx - 4, by - 48, 3, 3); x.fillRect(cx + 1, by - 48, 3, 3);
+      box(x, cx - 6, by - 36, cx + 6, by - 24, '#2a1e19'); x.fillStyle = DEEP; x.fillRect(cx - 6, by - 36, 12, 1);
+    } else { box(x, cx - 8, by - 40, cx + 8, by - 20, DEEP); crystal(cx, by - 45, 8, 26); }
+    if (!(back && arms === 'slam')) for (const s of [-1, 1]) {
+      const l = s < 0 ? cx - 24 : cx + 14, in_ = arms === 'slam' ? -s * 8 : 0;
+      if (arms === 'up') slab(l + 1, by - 50, l + 9, by - 34, DARK); else slab(l + 1 + in_ / 2, by - 36, l + 9 + in_ / 2, A + 2, DARK);
+      fist(l - (s < 0 ? 1 : 0) + in_, A);
+    }
+    for (const s of [-1, 1]) { const l = s < 0 ? cx - 24 : cx + 12; box(x, l, by - 43, l + 12, by - 35, col); x.fillStyle = light; x.fillRect(l, by - 43, 12, 1); x.fillStyle = shade; x.fillRect(l, by - 37, 12, 2); }
   });
 }

@@ -9,11 +9,12 @@
 import { rnd, rndRange, pickWeighted } from './rng.js';
 import { clamp, lerp, angTo, angDiff } from './util.js';
 import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
-import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps } from './physics.js';
+import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } from './physics.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { findPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
+import { mechNeeds, mechCheck, mechOf } from './mech.js';
 import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } from './build.js';
 
 export function botInputs(m, out) {
@@ -74,6 +75,7 @@ function think(m, f) {
     b.aimA += clamp(angDiff(b.aimA, b.idleA), -b.sk.turn * dt, b.sk.turn * dt);
     I.aim = b.aimA; return I;
   }
+  if (f.mech) { driveMech(m, f, b, I, dt); return I; }
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); habit(m, f, b); }
   const calm = b.near > 170 && m.time - f.hurtT > 2 && b.mode !== 'fight' && b.mode !== 'retreat' && b.mode !== 'raid';
@@ -171,6 +173,8 @@ function decide(m, f, b) {
     if ((Math.abs(g.x - f.x) > view.x || Math.abs(g.y - f.y) > view.y) && !(inFort && b.role !== 'fighter')) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
     near = Math.min(near, d);
+    // A Mech: no use going at one alone, unless it's at our own gates.
+    if (g.mech && !inFort && d > 60 && m.fighters.filter(h => h.alive && h.team === f.team && Math.hypot(h.x - g.x, h.y - g.y) < 150).length < 3) continue;
     const score = d - (100 - g.hp - g.armor * 0.5) * 0.6 - (g.id === b.tgt ? 50 : 0) - (g.team === lead.id ? 25 : 0) - (inFort ? 80 : 0);
     if (score < bestScore) { bestScore = score; best = g; }
   }
@@ -195,7 +199,8 @@ function decide(m, f, b) {
     const plan = m._plans && m._plans[f.team], onRaid = b.mode === 'raid' && plan && plan.raid && m.time < plan.until && eff > 45;
     const helping = plan && plan.ping && plan.helpers && plan.helpers[f.id] !== undefined && m.time >= plan.helpers[f.id];   // one of the teammates coming to help a player's push (follow.js)
     const pinged = helping && plan.raid && m.time < plan.until && b.role !== 'builder' && eff > 35;
-    if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
+    if (best.mech && eff > 35) mode = 'fight';                                   // a Mech in reach: everyone on it
+    else if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
     else if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);     // at the wall or the Hearth: keep hacking
     else if (onRaid && !attacked && d > 40) mode = raid(m, f, b);                // on the way with the team: don't stop for every fight
     else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
@@ -217,9 +222,11 @@ function decide(m, f, b) {
   if (!mode) {
     if (heals && (f.hp < f.maxHp * 0.45 || (f.hp < f.maxHp - 28 && f.items.herb && b.near > 200))) mode = 'heal';
     else if (b.role !== 'builder' && hearthSafe(m) && (early = buildJob(m, f, b, true))) mode = early;   // the safe start: everyone builds
-    else if (b.role === 'builder') mode = buildJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
+    else if (callJob(m, f, b)) mode = 'build';
+    else if (b.role === 'builder') mode = buildJob(m, f, b) || fundJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
-    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || patrol(m, f, b);
+    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || fundJob(m, f, b) || patrol(m, f, b);
+    else if (b.near > 200 && fundJob(m, f, b)) mode = 'fund';
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
     else mode = errand(m, f, b, 200) || hunt(m, f, b);   // well kitted out: only loot what's close, then go looking for a fight
@@ -300,7 +307,7 @@ function errand(m, f, b, reach) {
 // How well a fort is held: its walls (stone counts double, a watchtower for eight), and anyone home.
 function defence(m, team) {
   const fo = m.map.forts[team]; let n = 0;
-  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' ? 8 : 1;
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' || b.kind === 'turret' ? 8 : 1;
   for (const f of m.fighters) if (f.alive && f.team === team && Math.hypot(f.x - fo.x, f.y - fo.y) < 170) n += 6;
   return n;
 }
@@ -469,10 +476,12 @@ function teamBuildPlan(m, team) {
   for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
   if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
     const have = k => countOf(m, team, k), wish = [];
+    if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Mech is out: up goes its answer
     if (!have('armory')) wish.push('armory');
     if (!have('mill')) wish.push('mill');
     if (!have('tower')) wish.push('tower');
     if (!have('quarry')) wish.push('quarry');
+    if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
@@ -586,7 +595,7 @@ function teamCanLeave(m, team, core) {
   return false;
 }
 // Somewhere a 2x2 building of this kind fits and does its job.
-function findSpot(m, team, kind, pref, taken) {
+export function findSpot(m, team, kind, pref, taken) {
   const map = m.map, n = map.n, fo = map.forts[team], P = PIECES[kind];
   const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
   let near = null;
@@ -626,13 +635,13 @@ function findSpot(m, team, kind, pref, taken) {
     if (P.near && !wantIn(tx - 2, ty - 2, tx + 4, ty + 4)) continue;
     const mid = { x: tx + 1, y: ty + 1 };
     let sc;
-    if (kind === 'armory' || kind === 'tower') {        // inside the walls, with a tile of room all round (never blocking a door)
+    if (kind === 'armory' || kind === 'tower' || kind === 'turret') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
       for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
-    else if (kind === 'tower') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
+    else if (kind === 'tower' || kind === 'turret') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
     else if (kind === 'outpost') sc = Math.hypot(mid.x - cx, mid.y - cy);
     else { if (dmax === pref) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }   // mills and quarries: off the ring
     if (sc < bs) { bs = sc; best = { tx, ty }; }
@@ -718,6 +727,88 @@ function nearestResource(m, f, b, kind) {
   return spot;
 }
 
+// ---------------- the team's Mech (mech.js) ----------------
+// Putting something in for it at the Hearth: whoever has enough to be worth the walk. Builders with nothing left to build
+// gather for it.
+function fundJob(m, f, b) {
+  const need = mechNeeds(m, f.team), fo = m.map.forts[f.team];
+  if (!need || !m.teams[f.team].hearth || hearthSafe(m)) return null;
+  const has = Object.keys(need).reduce((a, k) => a + Math.min(f[k] || 0, need[k]), 0), left = Object.values(need).reduce((a, v) => a + v, 0);
+  const d = Math.hypot(f.x - fo.x, f.y - fo.y), enough = b.mode === 'fund' ? 1 : b.role === 'fighter' ? 110 : 80;
+  if (has >= Math.min(enough, left) && d < (b.role === 'fighter' ? 330 : 700)) {
+    if (b.gkind !== 'fund' || !b.goal) { const a = rnd(m) * Math.PI * 2; b.goal = nearestOpen(m.map, fo.x + Math.cos(a) * 22, fo.y + Math.sin(a) * 22, f.team); b.gkind = 'fund'; }
+    return 'fund';
+  }
+  if (b.role !== 'builder') return null;
+  const lackW = need.wood - f.wood, lackS = need.stone - f.stone;                    // whichever it lacks most
+  if (lackW <= 0 && lackS <= 0) return null;
+  return gatherJob(m, f, b, lackS >= lackW ? 'stone' : 'wood') || gatherJob(m, f, b, lackS >= lackW ? 'wood' : 'stone');
+}
+// Paid up: someone at home calls it up. (With a person on the team, it's theirs to call.)
+function callJob(m, f, b) {
+  if (b.role === 'builder' || f.hp < 50 || mechCheck(m, f.team) || m.fighters.some(g => g.ctrl === 'human' && g.team === f.team)) return false;
+  const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
+  if (!claimOf(m, f.team, fx, fy)) return false;
+  for (let r = 1; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
+    if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || !buildCheck(m, f, 'mech', fx + ox, fy + oy).ok) continue;
+    b.job = { kind: 'build', piece: 'mech', tx: fx + ox, ty: fy + oy }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
+    return true;
+  }
+  return false;
+}
+// Driving it: to a lit enemy Hearth, the shortest way there is, through whatever stands in between; its own team comes along.
+function driveMech(m, f, b, I, dt) {
+  const TS = TSZ(m);
+  b.mt = (b.mt || 0) - dt; b.path2T = (b.path2T || 0) - dt; b.stuckT -= dt; b.nudge -= dt; b.near = 0;
+  if (b.mt <= 0) {                                       // where to, looked at again every 2 s
+    b.mt = 2;
+    const lit = m.map.forts.filter(o => o.team !== f.team && m.teams[o.team].hearth);
+    const away = o => Math.hypot(o.x - f.x, o.y - f.y) - m.teams[o.team].score * 4;
+    if (!b.siege || !lit.some(o => o.team === b.siege.team)) { b.siege = lit.sort((p, q) => away(p) - away(q))[0] || null; b.path = null; b.path2T = 0; }
+    if (b.siege) {
+      const fo = b.siege;
+      m._plans = m._plans || {};
+      m._plans[f.team] = { raid: true, target: fo.team, until: m.time + 8, last: m.time + 8, stage: { x: f.x, y: f.y }, go: true, goT: m.time, breach: null, open: false, pathT: 0, team: f.team };
+    }
+  }
+  const to = b.siege ? { x: b.siege.x, y: b.siege.y } : { x: m.map.cx, y: m.map.cy };
+  if (b.path2T <= 0 && m._paths > 0) { m._paths--; b.path2T = 3; b.path = findPath(m.map, f.x, f.y, to.x, to.y, f.r, legs(f)); b.pi = 0; }
+  let go = to;
+  if (b.path) { while (b.pi < b.path.length - 1 && Math.hypot(b.path[b.pi].x - f.x, b.path[b.pi].y - f.y) < 12) b.pi++; go = b.path[b.pi] || to; }
+  let a = angTo(f.x, f.y, go.x, go.y);
+  if (b.stuckT <= 0) { if (Math.hypot(f.x - b.sx, f.y - b.sy) < 5 && !f.act) { b.nudge = 0.7; b.nudgeA = a + (rnd(m) < 0.5 ? 1.4 : -1.4); } b.sx = f.x; b.sy = f.y; b.stuckT = 1.2; }
+  // What to hit: someone within its fists' reach, the Hearth, or the piece in the way.
+  let face = a, hit = false, far = null;
+  const R = WEAPONS.slam.reach;
+  let bd = R + 6, who = null, fd = 200;
+  for (const g of m.fighters) {
+    if (!g.alive || g.team === f.team || hiddenFrom(m, g, f)) continue;
+    const d = Math.hypot(g.x - f.x, g.y - f.y);
+    if (d < bd) { bd = d; who = g; }
+    if (d > 60 && d < fd) { fd = d; far = g; }
+  }
+  let piece = null, pd = Infinity;
+  const cx = Math.floor(f.x / TS), cy = Math.floor(f.y / TS);
+  for (let ty = cy - 3; ty <= cy + 3; ty++) for (let tx = cx - 3; tx <= cx + 3; tx++) {
+    const p = pieceAt(m, tx, ty);
+    if (!p || p.team === f.team) continue;
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS, d = Math.hypot(x - f.x, y - f.y), off = Math.abs(angDiff(a, angTo(f.x, f.y, x, y)));
+    if (d > R + 4 || (p.kind !== 'hearth' && off > 0.9)) continue;
+    const v = d - (p.kind === 'hearth' ? 100 : 0) + off * 14;
+    if (v < pd) { pd = v; piece = { x, y, hearth: p.kind === 'hearth' }; }
+  }
+  if (piece && (piece.hearth || !who || bd > 26)) { face = angTo(f.x, f.y, piece.x, piece.y); hit = true; }
+  else if (who) { face = angTo(f.x, f.y, who.x, who.y); hit = true; }
+  if (hit && Math.abs(angDiff(f.aim, face)) < 0.7) I.atk = true;
+  if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // an ember bolt: at their walls, or whoever is out of reach
+    const h = Math.hypot(to.x - f.x, to.y - f.y), t = h < 200 ? to : far;
+    if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 0.15) I.cast = !f.prev.cast; }
+  }
+  if (b.nudge > 0) a = b.nudgeA;
+  if (!(piece && piece.hearth)) { I.mx = Math.cos(a); I.my = Math.sin(a); }
+  I.aim = b.aimA = face;
+}
+
 // ---------------- acting, every tick ----------------
 
 function act(m, f, b, I, dt) {
@@ -758,6 +849,7 @@ function act(m, f, b, I, dt) {
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
       if (far > 220 && b.near > 220 && f.stamina > 55) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);
+      else if (b.mode === 'fund') { const u = useTarget(m, f); if (u && u.kind === 'mech') { I.use = !f.prev.use; I.mx = I.my = 0; } else if (arrived) { b.goal = null; b.thinkT = 0; } }
       else if (b.mode === 'build' || b.mode === 'gather' || b.mode === 'raid') aimAt = doJob(m, f, b, I, arrived);
     }
     if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.025) I.roll = true;
@@ -935,6 +1027,17 @@ function fight(m, f, b, I, tgt, dt) {
       }
     }
     return { x: ax, y: ay };
+  }
+  // A Mech: round to the crystal on its back, out of reach of its fists, and only then in.
+  if (tgt.mech) {
+    const back = tgt.aim + Math.PI, off = angDiff(back, angTo(tgt.x, tgt.y, f.x, f.y));
+    if (Math.abs(off) > m.cfg.mech.backArc * 0.75 && d < 130) {
+      const a = back + off - Math.sign(off) * Math.min(Math.abs(off), 0.8), R = WEAPONS.slam.reach + 14;
+      I.mx = tgt.x + Math.cos(a) * R - f.x; I.my = tgt.y + Math.sin(a) * R - f.y;
+      const l = Math.hypot(I.mx, I.my) || 1; I.mx /= l; I.my /= l;
+      if (f.stamina > 45) I.sprint = true;
+      return { x: tgt.x, y: tgt.y };
+    }
   }
   const want = D.reach + tgt.r - 4;
   if (!clear && d > want) steer(m, f, b, I, tgt.x, tgt.y, dt, 0);

@@ -5,17 +5,18 @@
 
 import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
-import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } from './physics.js';
+import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs } from './physics.js';
 import { F } from './map.js';
 import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
-import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } from './combat.js';
+import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot } from './combat.js';
 import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 import { updateFollow } from './follow.js';
 import { say } from './chat.js';
+import { newFund, mechGift, giveMech, updateMechs } from './mech.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -28,7 +29,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   };
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
-    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths plus buildings
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0, mech: newFund() });   // score: kills plus Hearths plus buildings
     for (const p of fort.posts) addPiece(m, p.tx, p.ty, 'wall', fort.team);   // just four corner posts: the team builds the rest, any way it likes
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
@@ -59,7 +60,7 @@ function makeFighter(m, o) {
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
-    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
+    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
   };
 }
 // A bot's look: random choices from the customizing lists.
@@ -119,6 +120,7 @@ export function stepMatch(m, inputs) {
   autoPickup(m);
   if (m.phase === 'live') {
     updateDrops(m, dt);
+    updateMechs(m, dt);
     updateWorld(m);
     updateFollow(m);
     checkWin(m);
@@ -131,6 +133,7 @@ export function stepMatch(m, inputs) {
 const pressed = I => ({ atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast });
 // One living fighter's buttons for one tick (the moving comes after).
 function doButtons(m, f, I, dt) {
+  if (f.mech) { actFighter(m, f, I, dt); f.prev = pressed(I); return; }   // (its hands are too big for anything else)
   interact(m, f, I, dt);
   if (I.call && !f.prev.call) callShipment(m, f);
   if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
@@ -164,7 +167,7 @@ function respawn(m, f) {
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
-  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, alive: true, hp: f.maxHp, armor: 0, stamina: C.stamina, exhausted: false,
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
@@ -191,7 +194,7 @@ function moveFighter(m, f, dt) {
     const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
     vx = f.rdx * sp; vy = f.rdy * sp;
   } else {
-    let sp = C.speed;
+    let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
     if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
@@ -200,7 +203,7 @@ function moveFighter(m, f, dt) {
     vx = f.mx * sp; vy = f.my * sp;
   }
   vx += f.vx; vy += f.vy;
-  moveCircle(m.map, f, vx * dt, vy * dt, f.r, f.team);
+  moveCircle(m.map, f, vx * dt, vy * dt, f.r, legs(f));
   f.vx *= fr; f.vy *= fr;
   if (Math.abs(f.vx) < 1) f.vx = 0;
   if (Math.abs(f.vy) < 1) f.vy = 0;
@@ -220,12 +223,12 @@ function moveFighters(m, dt, still) {
       const b = fs[j]; if (!b.alive || a.rollT > 0 || b.rollT > 0) continue;
       const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 >= min * min) continue;
-      const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
-      a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+      const d = Math.sqrt(d2) || 0.01, push = min - d, ka = a.mech ? (b.mech ? 0.5 : 0) : b.mech ? 1 : 0.5, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
+      a.x -= ux * push * ka; a.y -= uy * push * ka; b.x += ux * push * (1 - ka); b.y += uy * push * (1 - ka);   // (nobody shoves a Mech)
     }
   }
   for (const f of fs) if (f.alive) {
-    moveCircle(map, f, 0, 0, f.r, f.team);
+    moveCircle(map, f, 0, 0, f.r, legs(f));
     f.inBush = (flagsAt(map, f.x, f.y) & F.HIDE) !== 0;
   }
 }
@@ -238,7 +241,7 @@ function autoPickup(m) {
     let gone = false;
     if (m.phase !== 'countdown' && m.time - l.t >= 0.3) {
       for (const f of m.fighters) {
-        if (!f.alive || (l.lock === f.id && m.time < l.lockT)) continue;
+        if (!f.alive || f.mech || (l.lock === f.id && m.time < l.lockT)) continue;
         if (Math.hypot(f.x - l.x, f.y - l.y) > f.r + 7) continue;
         if (takeAuto(m, f, l)) { gone = true; break; }
       }
@@ -284,6 +287,7 @@ function takeAuto(m, f, l) {
 // What "use" would do for this fighter right now (also used by the screen for the prompt): the closest weapon on
 // the ground, chest or landed shipment within reach.
 export function useTarget(m, f) {
+  if (f.mech) return null;
   const R = m.cfg.fighter.useRange;
   let best = null, bd = R;
   for (const l of m.loot) {
@@ -306,6 +310,10 @@ export function useTarget(m, f) {
     const TS = m.map.tile, nx = Math.max(b.tx * TS, Math.min(f.x, (b.tx + 2) * TS)), ny = Math.max(b.ty * TS, Math.min(f.y, (b.ty + 2) * TS));
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
+  }
+  if (!best && m.phase === 'live' && m.teams[f.team].hearth) {   // your Hearth: put something in for the team's Mech
+    const fo = m.map.forts[f.team], gift = Math.hypot(f.x - fo.x, f.y - fo.y) < R + 10 ? mechGift(m, f) : null;
+    if (gift) best = { kind: 'mech', o: fo, gift };
   }
   return best;
 }
@@ -335,7 +343,8 @@ function interact(m, f, I, dt) {
     const slot = !f.weapons[f.slot] ? f.slot : !f.weapons[f.slot ^ 1] ? f.slot ^ 1 : f.slot;
     f.weapons[slot] = { ...tgt.item }; f.slot = slot;
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
-  } else if (tgt.kind === 'chest') {
+  } else if (tgt.kind === 'mech') giveMech(m, f);
+  else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {
     tgt.o.by = f.id;
@@ -404,7 +413,7 @@ function openDrop(m, f, d) {
 
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
-// The buildings at work: mills and quarries hand out wood and stone, watchtowers shoot.
+// The buildings at work: mills and quarries hand out wood and stone, watchtowers and turrets shoot.
 function updateBuildings(m, dt) {
   const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
   for (const tm of m.teams) for (const b of buildingsOf(m, tm.id)) {
@@ -413,15 +422,16 @@ function updateBuildings(m, dt) {
       for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
       emit(m, 'income', { id: b.id, team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
-    if (b.kind === 'tower') {
+    if (b.kind === 'tower' || b.kind === 'turret') {
+      const D = B[b.kind];
       b.cd = (b.cd || 0) - dt;
       if (b.cd > 0) continue;
-      const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top
-      let tgt = null, bd = B.tower.range;
-      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d < bd) { bd = d; tgt = g; } }
+      const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top, the brazier burns up there
+      let tgt = null, bd = Infinity;
+      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.mech && b.kind === 'turret' ? 1000 : 0); if (v < bd) { bd = v; tgt = g; } }
       if (!tgt) { b.cd = 0.3; continue; }
-      towerShot(m, b, x, y, tgt);
-      b.cd = B.tower.every;
+      (b.kind === 'tower' ? towerShot : turretShot)(m, b, x, y, tgt);
+      b.cd = D.every;
     }
   }
 }
@@ -439,7 +449,7 @@ function updateWorld(m) {
     if (had) continue;
     addPiece(m, fort.tx, fort.ty, 'hearth', tm.id, 0.6);
     tm.hearth = true;
-    for (const g of m.fighters) if (g.alive) moveCircle(m.map, g, 0, 0, g.r, g.team);   // nobody stands inside it
+    for (const g of m.fighters) if (g.alive) moveCircle(m.map, g, 0, 0, g.r, legs(g));   // nobody stands inside it
     emit(m, 'hearthUp', { team: tm.id, x: fort.x, y: fort.y });
   }
 }

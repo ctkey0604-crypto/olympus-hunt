@@ -15,7 +15,7 @@
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
 
 import { WEAPONS, BUILD_MENU, SPELLS } from '../shared/data.js';
-import { hiddenFrom, weaponOf } from '../shared/combat.js';
+import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 import { autoSpots } from '../shared/autobuild.js';
@@ -305,10 +305,10 @@ function leadAim(me, t) {
 // (led a little, as they move), else the nearest enemy piece in reach, else the way you face. A blink goes the way you
 // last walked, never into whoever the red button is locked onto.
 export function tossAim(m, me, act, view) {
-  const s = act === 'fire' ? 'fire' : me.spell, F = m.cfg.build.fire;
-  if (s !== 'fire' && s !== 'fireball') return Input.face;
+  const s = act === 'fire' ? 'fire' : spellOf(me), F = m.cfg.build.fire, B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'];
+  if (s !== 'fire' && s !== 'fireball' && s !== 'bolt') return Input.face;
   // (a jar flies over people and lands a set way off: someone near that spot. A fireball bursts on whoever it meets.)
-  const jar = s === 'fire', speed = jar ? F.speed : SPELLS.fireball.speed, far = jar ? F.throw + F.radius : SPELLS.fireball.range - 10, near = jar ? F.throw - F.radius - 8 : 0;
+  const jar = s === 'fire', speed = jar ? F.speed : B.speed, far = jar ? F.throw + F.radius : B.range - 10, near = jar ? F.throw - F.radius - 8 : 0;
   let best = null, bs = Infinity;
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
@@ -388,7 +388,7 @@ export function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
-  I.aimedSpell = me.spell === 'fireball' || me.spell === 'blink';
+  I.aimedSpell = ['fireball', 'blink', 'bolt'].includes(spellOf(me));
   // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
   const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
   for (const [k, no] of [['roll', busy || me.rollCd > -0.034], ['swap', busy], ['heal', busy || a]]) {

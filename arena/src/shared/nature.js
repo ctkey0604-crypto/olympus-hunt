@@ -28,14 +28,19 @@ export function hitNature(m, f, tx, ty, w, x, y) {
   emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max, tx, ty });
   if (edge(map, tx, ty)) return true;
   map.worn[i] = Math.min(65535, map.worn[i] + n);
-  if (map.worn[i] < (v === T.TREE ? G.tree : G.rock)) return true;
+  if (map.worn[i] >= (v === T.TREE ? G.tree : G.rock)) fell(m, f, tx, ty);
+  return true;
+}
+// (also what a Mech does to whatever it walks into or hits)
+export function fell(m, f, tx, ty) {
+  const map = m.map, G = m.cfg.gather, i = ty * map.n + tx, v = map.tiles[i];
+  if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n || (v !== T.TREE && v !== T.ROCK) || edge(map, tx, ty)) return;
   // It goes: the tree falls away from whoever cut it, the rock breaks apart.
   map.tiles[i] = v === T.TREE ? T.STUMP : T.PEBBLES;
   map.worn[i] = 0;
   const TS = map.tile, cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
   m.regrow.push({ i, tile: v, t: m.time + (v === T.TREE ? G.regrow : G.reform) });
   emit(m, v === T.TREE ? 'treeFall' : 'rockBreak', { id: f.id, tx, ty, x: cx, y: cy + TS / 2, dir: f.x <= cx ? 1 : -1 });
-  return true;
 }
 
 // Stumps grow back into trees, pebbles back into rocks. If something is standing there, it waits a little longer.

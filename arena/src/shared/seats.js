@@ -30,9 +30,9 @@ export function joinSeat(m, name, team = teamForPeople(m), back = 0) {
   const seats = botSeats(m, team);
   if (!seats.length) return null;
   const mine = back ? seats.find(s => s.id === back) : null;
-  const f = mine || seats.find(s => !s.alive) || seats[0];
+  const f = mine || seats.find(s => !s.alive) || seats.find(s => !s.mech) || seats[0];
   f.ctrl = 'human'; f.name = name; f.bot = null;
-  if (!mine && f.alive && m.phase === 'live') { f.alive = false; f.respawnT = 0.5; f.act = null; }
+  if (!mine && f.alive && m.phase === 'live') { f.alive = false; f.respawnT = 0.5; f.act = null; f.mech = null; }
   return f;
 }
 // A person leaves: a bot takes the seat right where it is and carries on.

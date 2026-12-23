@@ -1,15 +1,63 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.9.5** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.10.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. Built, NOT live yet
+## 0.10.0 (23 Dec 2026): the Mech, the Turret, an even build menu. Built, NOT live yet
 
-The live version is still 0.9.4. **Ask Connor before putting 0.9.5 live.** `npx wrangler deploy` needs a Cloudflare
-sign-in, which a new container doesn't have: `npx wrangler login` gives a link for him to approve. Wait half a minute
-before the live checks.
+The live version is still 0.9.4. **Ask Connor before putting anything live** (0.10.0 has 0.9.5 in it). `npx wrangler deploy`
+needs a Cloudflare sign-in, which a new container doesn't have: `npx wrangler login` gives a link for him to approve. Wait
+half a minute before the live checks.
+
+**What Connor decided** (23 Dec): "just want it to be a juggernaut" that can "deal significant damage to forts while still
+being balanced"; nobody comes back to life at it; one player drives it and it carries nobody; magic, not guns; a weak spot
+on its back; the team pays and it should "cost a lot" (no iron); "deployed not automatically built", "only deploy it in
+your own territory", "Outposts do count"; balancing is up to us. Then: "maybe add a turret too so the mech doesn't stick
+out too much", "so that the turret will be the answer for mechs", and "resize the build menu so it looks more uniform".
+
+**The Mech** (`shared/mech.js`, numbers in `mech` in config.js)
+- Paid for at the Hearth with Use (100 of each thing a press): 550 wood, 250 stone, 200 coins for the whole team. Then
+  anyone picks it in Build. Not while the Hearths are safe, not within 12 tiles of an enemy Hearth, one a team at a time.
+- **Whoever calls it up IS the Mech** (`f.mech`, null otherwise): so bots, the camera and the online copy know it already.
+  `legs(f)` (team + 100) goes to `moveCircle`/`blocksMove`/`findPath` in place of the team, so it steps over its own walls,
+  and trees and rocks go down, the same in the online prediction.
+- 2600 health that also burns down by itself in 120 s. Hits from in front count 0.4, on the crystal behind 1.8. It turns
+  slowly, so a person can get round it. It slams (three for a stone wall) and throws an ember bolt every 7 s. When it falls
+  the driver climbs out alive, and whoever brought it down gets 8 points and 60 coins.
+- Bots pay in, call it up (only in teams with no people: a person decides for theirs), drive it at a Hearth, and go for its back.
+
+**The Turret** (`PIECES.turret`, `BUILDINGS.turret`, `turretShot`): 40 wood, 80 stone, two a team. A slow ember over the walls,
+at a Mech first (190 a hit, whichever side), else at the nearest enemy (15, and you can walk out of it). It hurts nothing
+built, so an Outpost with Turrets isn't a way to take a fort. Bots build one, and a second when a Mech is out.
+
+**The build menu:** on a phone twelve cells of one size, four by three (ten pieces, Next, Done), so the Mech no longer sticks out;
+with a mouse ten cards in a row, key 0 is the tenth. Every picture fills the same box. While you build on a small phone the
+score moves over, and below 700 px of width the clock is left out.
+
+**Measured with bots** (three teams of six; bots show only part of it, people will use both better):
+- `mech_check 32`: 1.97 Mechs a match, the first after 5.0 min; each stands 45 s; 69% are brought down, 35% put a Hearth
+  out. Points gained on the others in the next 75 s: 25 for the last team, 2 for the leaders. So it helps a team catch up.
+- `mech_check turrets`, the same 28 charges from 14 tiles away: the Hearth went out in 86% with no Turret, 43% with one, 21% with two.
+- `siege_check`: 2.28 Hearths out a match (0.9.5 without Mechs: 1.69; it should be 1.2 to 2.8), matches 6.9 min (7.4).
+- Emulated phone, processor slowed 6x, a crowded fight: 0.9.5 13.1 ms of work a frame, 0.10.0 12.7, 0.10.0 with three Mechs in it
+  14.1; all at 58 to 59 fps. Against the live 0.9.4 in the same scene: 14.3 and 17.8 ms, 58 and 53 fps; on a quiet walk 8.5 and
+  10.3, both 60 fps (that is the smooth scrolling of 0.9.5, not the Mech). Runs differ by 2 ms or more.
+- Online, on an ok connection: driving a Mech is corrected by 0.12 px (p95), the same as on foot.
+- **Not measured, can't be here:** a 120 Hz screen, a slow graphics chip, and people playing it.
+
+**Traps:**
+- Mechs called up next to an enemy fort put Hearths out twice as often: hence the 12 tiles and the 4 s of waking up.
+- Dear in stone it came too late to matter; cheap, Hearths fell nearly 3 times a match. After any change run `siege_check`,
+  `mech_check 32` and `mech_check turrets`.
+- `castSpell` replaces `f.mech` with a copy; never write into it from code the online prediction runs.
+- `bench_view` used to let the waiting page draw on, and could count its work instead: now it freezes it. Older numbers from it
+  were taken in turns, so they compare fairly, but a turn with very low "busy" and low fps was that mistake.
+- play_check's fireball scroll failed about one run in three (0.9.5 too): it had already burst on a tree. It looks for the fire too now.
+- The `fireball` event carries its size `r`: only the Fireball scroll gets the big burst.
+
+## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. In 0.10.0, NOT live by itself
 
 **What he asked for** (23 Dec): "the gameplay seems to be kind of choppy still on my mobile device ... I wanted to be
 smooth gameplay", "add the breakdown to the fps counter", and the bow "gives off a sound effect from a guitar". It must
@@ -188,13 +236,8 @@ the HUD stays). With graphics acceleration on, the browser already does the pixe
   touch and button size; controllers; a match recap card; a trademark check; XP and levels on the account (they live on
   each device); not sending enemies in bushes to every phone (a cheater could read them).
 
-**Ideas for later (Connor, 23 Dec):** something big a team works towards, magical rather than a gun: "like a tank or a
-Big Mech", mainly "a way of bringing all your teammates to one area of the map easier". Talked about: a stone golem
-with the team's fire in its chest that teammates ride across the map and that can break walls (a siege engine and a
-ride in one), or a war beast to ride, or a waystone to step through. Not designed or started.
-
-**Paused, leave alone unless asked:** the Android app and Google Play (`android/`). **On hold:** the Hearthenfell banner on
-Olympus Hunt's page.
+(The "something big a team works towards" of 23 Dec is the Mech, in 0.10.0. Asked, not answered: would "Golem" suit it better
+than "Mech"? Only the name would change.)
 
 ## Handoff (21 Dec 2026, night): 0.8.0 (live)
 
@@ -792,12 +835,14 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
+| `node test/mech_check.mjs [matches\|rules\|turrets]` (32 matches: about 1.5 minutes) | the Mech's rules; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
+| `node test/mech_play_check.mjs` | the Mech in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
-| `node tools/bench_view.mjs <old.html> <new.html> [--calm] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
+| `node tools/bench_view.mjs <old.html> <new.html> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
 
 **Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.
 **Online checks** need the local server: `npx wrangler dev --var OH_API:stub --port 8787`, then `online_check`,
@@ -829,6 +874,7 @@ All in `src/shared/config.js` and `src/shared/data.js`.
   (how hard each hit hurts a piece), `build.fire` (firebombs), `map.buildRadius` (how far from the Hearth you may build),
   `map.fortClear` (the open meadow round each fort), `gather` (wood and stone per hit; `tree`/`rock`: how much one gives before it goes;
   `regrow`/`reform`: seconds to come back).
+- **The Mech and the Turret:** `mech` in config.js, `BUILDINGS.turret` and `PIECES.turret` in data.js.
 - **Money:** `coins.kill`, `coins.chest`, `shipment.cost`, `shipment.flightTime` (how long the landing spot shows), `chests.refill`, `loot.despawn`.
 - **Sieges:** a Hearth's health is `PIECES.hearth.hp` in data.js; how much fire hurts one is `build.fire`; how often bots raid and
   who is in bots.js. Run `siege_check` after any of them.

@@ -13,6 +13,8 @@ export const WEAPONS = {
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
+  // The Mech's fists (nobody carries it): a long windup you can see coming. What it does to walls is in config.js.
+  slam:   { name: 'Mech', kind: 'melee', dmg: 42, reach: 38, arc: 2.2, windup: 0.55, active: 0.1, recover: 0.75, moveMul: 0.45, knock: 260, lunge: 20, sfx: 'slam' },
 };
 export const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
 // How much a bot values each weapon (before rarity). Fists are almost nothing.
@@ -34,6 +36,7 @@ export const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
+  bolt:     { name: 'Ember bolt',      short: 'Ember',    dmg: 24, r: 26, speed: 240, range: 210, wood: 110, stone: 80, building: 60, hearth: 15, blurb: 'The Mech throws fire from its chest' },   // (the Mech's own, never a scroll)
 };
 export const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
@@ -64,12 +67,20 @@ export const PIECES = {
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
+  turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
+             blurb: 'Its embers stop a Mech, and burst among anyone who comes near' },
+  mech:    { kind: 11, name: 'Mech',       size: 2, cost: {}, hp: 1, mat: 'stone',      // (never stands on the map as a piece: it becomes the one who called it up)
+             blurb: 'Your team’s stone giant, and you drive it. Its weak spot is the crystal on its back' },
 };
-export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost'];   // (tap one of yours to upgrade or remove it)
+export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech'];   // (tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 export const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
+  // turrets: a slow ember over the walls, at a Mech first, else the nearest enemy. It bursts where they were: keep moving.
+  // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Mech,
+  // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
+  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 190, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {

@@ -30,7 +30,7 @@ export function updateGuide(m, me, touch, now) {
     return;
   }
   const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  if (el.hidden === me.alive) el.hidden = !me.alive;
+  if (el.hidden === (me.alive && !me.mech)) el.hidden = !(me.alive && !me.mech);
   if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
   const key = i + ':' + v + ':' + touch;
   if (el.dataset.key !== key) {

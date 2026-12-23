@@ -196,6 +196,13 @@ const SFX = {
   blast:  (d, t) => { thud(d, t, 1, 80, 0.45); flame(d, t, 0.9, 0.6); noise(d, t, 0.4, 0.5, 'lowpass', 1600, 150); },
   hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
   hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
+  // the Mech
+  slam:   (d, t) => { thud(d, t, 1, 62, 0.5); noise(d, t, 0.45, 0.5, 'lowpass', 1200, 110); stone(d, t, 0.6, 520); bits(d, t + 0.08, 0.25, 5, 430, 0.06); },
+  mechStep: (d, t) => { thud(d, t, 0.8, 58, 0.26); noise(d, t, 0.14, 0.3, 'lowpass', 700, 160); stone(d, t + 0.03, 0.16, 420); },
+  mechUp: (d, t) => { noise(d, t, 1.6, 0.4, 'lowpass', 260, 700, 0.7, 0.5); bits(d, t + 0.15, 0.3, 9, 380, 0.11); thud(d, t + 1.1, 1, 60, 0.5); horn(d, t + 1.1, 33, 1.3, 0.26); flame(d, t + 1.2, 0.7, 0.9); },
+  mechDown: (d, t) => { steel(d, t, 0.5, 1900, 0.7); thud(d, t, 1, 55, 0.7); noise(d, t, 1.1, 0.6, 'lowpass', 1400, 90); bits(d, t + 0.1, 0.45, 12, 420, 0.08); thud(d, t + 0.35, 0.8, 70, 0.4); },
+  ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
+  crystal: (d, t) => { steel(d, t, 0.45, 2300, 0.4); steel(d, t + 0.03, 0.25, 3100, 0.3); thud(d, t, 0.45, 120, 0.12); },
   // shipments
   launch: (d, t) => { pluck(d, t, 33, 0.9, 'mute'); knock(d, t + 0.02, 0.5, 190, 0.12); air(d, t + 0.05, 0.4, 500, 1500, 0.3); },
   whistle:(d, t) => { tone(d, t, 1.2, 0.07, 'sine', 1700, 520, 0.2); noise(d, t, 1.2, 0.14, 'bandpass', 2000, 700, 2.5, 0.4); },
