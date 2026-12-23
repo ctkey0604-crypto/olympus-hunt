@@ -15,7 +15,7 @@ handoffs below are history.**
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
 
-### What 0.9.4 changes (23 Dec; on the branch; 0.9.3 is live, Worker version 88176fa1)
+### What 0.9.4 changes (23 Dec; live, Worker version 15153242; live checks passed)
 - **Sounds are recorded once, then played back** (Connor: "do the sound engine"). Built from scratch, a sound is 5 to
   30 parts (tones, noise, filters, envelopes) put together each time it plays, many times a second in a fight. Now each
   is recorded in the background (an OfflineAudioContext, two takes, a few seconds after sound is turned on, in spare
@@ -26,7 +26,8 @@ handoffs below are history.**
   time, and much less for the audio thread (the work that crackles on a weak phone). The plucked strings and drum hits
   are kept across contexts now (a buffer plays in any).
 - (Test note: right after a deploy, rejoin_check twice crashed once and passed on a rerun: Cloudflare drops open
-  connections as the new version starts, and the test script doesn't handle that. The game reconnects.)
+  connections as the new version starts, and the test script doesn't handle that. The game reconnects. Run the live
+  checks half a minute after deploying: then it passes first time.)
 
 ### What 0.9.3 changes (23 Dec; live since 23 Dec, Worker version 88176fa1)
 Lighter, with the picture exactly the same (Connor: "making it a lighter game ... not compromising on any fidelity").
