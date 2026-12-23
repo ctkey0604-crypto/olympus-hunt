@@ -5,12 +5,16 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.1 (23 Dec 2026): a Golem that turns, that anyone can buy, seen from eight sides; a smaller death card. NOT LIVE YET
+## 0.10.1 (23 Dec 2026): a Golem that turns, that anyone can buy, seen from eight sides; a smaller death card. LIVE since 23 Dec
+
+Worker version c4af7b15-ad52-4c23-8f18-3c5b2a5b991a, the build of commit 62150d0, put live on Connor's yes. The live page matches
+it; online_check, mm_check and rejoin_check passed on the live site. To go back to 0.10.0:
+d54a3b34-8ae2-4c60-bca5-144089d9358f. Not heard yet: how it plays on his phone, and with real people.
 
 **What Connor said** after playing 0.10.0: "its slow on turning and fustrating", "when enymeys crowd you"; "its ok if its strong
 thats kinda the point"; "to simplify the game flow each player shoud be able to independently be able to buy a golem"; "when you
 die it says you droped when you realy dont drop anything can you make the death screens slightly more minimalistic"; "make
-the diagonal work on the gollem". 0.10.0 is live until he says yes to this one.
+the diagonal work on the gollem".
 
 - **Turning** has three speeds now (`turn`, `windTurn`, `slamTurn` in `mech`, config.js; used in `actFighter`): 5 radians a second
   walking (it was 1.9 always), 6 while its fists go up, so a slam lands where you point, and 1 just after a slam: that is when
@@ -42,7 +46,7 @@ the diagonal work on the gollem". 0.10.0 is live until he says yes to this one.
   after that, 0.10.0 too), sound_check (more music with enemies close, right at its limit).
 - **Not measured, can't be here:** people playing it, a 120 Hz screen, a slow graphics chip.
 
-## 0.10.0 (23 Dec 2026): the Golem, the Turret, an even build menu. LIVE since 23 Dec
+## 0.10.0 (23 Dec 2026): the Golem, the Turret, an even build menu. Was live on 23 Dec, until 0.10.1
 
 (How it was then. Paying together, slow turning and one Golem a team are gone: see 0.10.1.)
 
