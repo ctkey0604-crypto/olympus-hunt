@@ -16,14 +16,15 @@ for (const m of src['main.js'].match(/const STEP = \{[^}]*\}/)[0].matchAll(/'(\w
 const lost = [...want].filter(n => !have.has(n) && !/^(hearth|wood|stone|quarry|armory|tower|wall|door|fireball|mend|frost|blink|melee)$/.test(n));
 check(want.size > 30 && !lost.length, `${want.size} sounds asked for, all of them exist${lost.length ? ': not ' + lost.join(', ') : ''}`);
 
-// ---- a real match, measured where it leaves for the speakers ----
-const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] }), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errs = [];
+// ---- a real match, measured where it leaves for the speakers (the real ones: each sound is also recorded in the background,
+// in a context of its own; --disable-audio-output plays to nowhere, for a computer without a sound card) ----
+const b = await chromium.launch({ args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] }), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errs = [];
 p.on('pageerror', e => errs.push(String(e)));
 await p.addInitScript(() => {
   localStorage.setItem('arena.guide', 'done');
   const join0 = AudioNode.prototype.connect;
   AudioNode.prototype.connect = function (to, ...rest) {
-    if (to instanceof AudioDestinationNode && !(this instanceof AnalyserNode)) { const an = window.EAR = to.context.createAnalyser(); an.fftSize = 32768; join0.call(this, an); return join0.call(an, to); }
+    if (to instanceof AudioDestinationNode && to.context instanceof AudioContext && !(this instanceof AnalyserNode)) { const an = window.EAR = to.context.createAnalyser(); an.fftSize = 32768; join0.call(this, an); return join0.call(an, to); }
     return join0.call(this, to, ...rest);
   };
   let n = 0; const mk = BaseAudioContext.prototype.createBufferSource; BaseAudioContext.prototype.createBufferSource = function () { n++; window.STARTED = n; return mk.call(this); };

@@ -1,71 +1,51 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.9.4** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.9.5** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## Do this next (handoff, 23 Dec 2026): smooth on every phone, the fps breakdown, the bow sound
+## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. Built, NOT live yet
 
-0.9.4 is live. **Nothing below is started in the code**: it was looked into and designed, not built. Connor asked for all
-of it on 23 Dec: "the gameplay seems to be kind of choppy still on my mobile device ... I wanted to be smooth gameplay",
-"add the breakdown to the fps counter", and the bow "gives off a sound effect from a guitar". It must run well on **all
-phones**; his own (120 Hz, 1080x2392, Snapdragon 6 Gen 3, 8 GB) matters less.
+The live version is still 0.9.4. **Ask Connor before putting 0.9.5 live.** `npx wrangler deploy` needs a Cloudflare
+sign-in, which a new container doesn't have: `npx wrangler login` gives a link for him to approve. Wait half a minute
+before the live checks.
 
-**Why it looks choppy (from reading the code; not yet confirmed on a real phone):**
-- The camera is rounded to whole art pixels (`Math.round(cam.x)` at the top of `drawWorld`), and one art pixel is about
-  5 real ones on a phone. Walking is 70 px/s, 1.17 art pixels a frame at 60 Hz: the whole screen steps 5, 5, 5, 5, 5, 10
-  real pixels, a hitch ten times a second at a perfect 60 fps. At 120 Hz it steps 5, 0, 5, 5, 0...
-- At 120 Hz a frame has 8.3 ms. A mid-range phone makes some and misses others, so frames alternate 8 and 17 ms, and
-  drawing 120 a second heats the phone, which then slows down.
-- Measured, emulated phone in a live online match (`node tools/phone_trace.mjs 4`): 60 fps at 4x slowdown, about 5 ms of
-  script and 3 of canvas commit a frame, 0.6 of restyling; at 10x, 29 fps, 95th percentile 67 ms, 17 ms script. The
-  emulator is 60 Hz with no real graphics chip, so it can't show the 120 Hz problem or a slow GPU.
+**What he asked for** (23 Dec): "the gameplay seems to be kind of choppy still on my mobile device ... I wanted to be
+smooth gameplay", "add the breakdown to the fps counter", and the bow "gives off a sound effect from a guitar". It must
+run well on **all phones**; his own (120 Hz, Snapdragon 6 Gen 3) matters less.
 
-**1. Smooth scrolling (the big one).** Keep the canvas at art resolution (cost and look stay the same) and move it by the
-fraction instead:
-- `createView`: canvas one art pixel bigger each way (`V.w + 1`, `V.h + 1`; `V.w`/`V.h` stay the view size for everyone
-  else). `drawWorld`: `camX = Math.floor(cam.x)`, then CSS `translate3d` by `-Math.round((cam.x - camX) * V.scale) /
-  V.dpr` px (whole real pixels, so art stays crisp). `getContext('2d', { alpha: false })` is safe there too.
-- `style.css` has `#game{transition:filter .4s,transform .4s}` (about line 346): the transform part must go.
-- Your own fighter would then wobble by up to one art pixel, since it stands on the world's grid. Give the viewer's
-  fighter its own small canvas (about 128x112 art pixels, feet at 64, 84), placed at whole real pixels from its exact
-  position: body, weapon, its shadow (`destination-over`, 0.3) and its bar. What comes after it in the sorted list, and
-  every pass after the list (arrows, fires, slashes, parts, rings, numbers, ghost, lock, aim, flash, vignettes), is drawn
-  on the main canvas as now **and** again on the small one with `source-atop`, so whatever covers the fighter covers it
-  exactly the same. Only items within about 75 px across and 110 below need the second drawing.
-- Second drawings must not move anything on: `drawFighter`'s weapon spring and its `motes`/`dust`, `drawParts`' chip spin
-  (`p.r +=`), and the name stacking in `tags.boxes`. `tags` close over `ctx`: pass it in instead.
-- Leave the small canvas out (draw as now) behind the lobby and results (`soften` copies `V.canvas`), and when the
-  fighter you're watching is down.
-- `edgeMarkers` are fixed to the screen, so on a moving canvas they'd shake: put them on a third canvas that is only
-  redrawn when they change, and hidden when there are none. `#game.down` greys the canvas: grey that one too.
-- Check: with the camera and fighter on whole pixels, old and new screenshots must match exactly; then log real-pixel
-  steps a frame while walking (they should differ by at most 1) and the fighter's place on screen (it should stand still).
+**What's built:**
+- **Smooth scrolling** (`createView`, `drawWorld` in render.js). The camera used to go in whole art pixels, about 4 or 5
+  real ones: a jerk several times a second even at a perfect 60 fps. Now the picture is one pixel bigger than the screen
+  and the canvas is moved by what's left over, in whole real pixels (`V.put`). Your own fighter is on a small canvas of
+  its own (`#gameMe`), or it would shake against the moving world; whatever is drawn after it and near it is drawn there
+  again with `source-atop` (`drawOver`, `drawItem`). The markers at the screen's edge are on a third one (`#gameMarks`).
+- **Even frames** (`pace.js`): on a screen of 110 Hz or more that misses over 10% of frames for 2 s, every second frame
+  is drawn (a steady 60); full speed is tried again after 20 s, then 40, 80... 60 and 90 Hz are never halved.
+- **The breakdown** (`perf.js`): tap the fps counter. It measures only while open; Copy puts everything on the clipboard,
+  the phone's model and graphics chip too. **If Connor says it's still choppy, ask for that text first.**
+- **The bow**: a snap, a low thump that falls too fast to be a note, and air. `launch` (a shipment thrown) still uses the
+  plucked string: ask him.
+- **Lighter**: the numbers and bars are written about 30 times a second and only when they change; the stamina bar and
+  the Build button's glow no longer repaint; the browser isn't asked for the screen's size mid-frame; body frames,
+  shadows and edge markers are kept; things off the screen are skipped; the lobby's background is drawn 15 times a second.
 
-**2. Even frames.** A small module (say `pace.js`, testable in node with made-up timestamps): find the screen's period
-from the frame callbacks (a low percentile; it can change, battery saver drops 120 to 60). On a screen of 110 Hz or more
-that misses over 10% of frames for 2 seconds, draw every second one (a steady 60); try full speed again after 20 s,
-waiting twice as long after each failure. Never halve a 60 or 90 Hz screen.
+**Measured** (emulated phone, 60 Hz, no graphics chip):
+- Walking, the picture is never more than 0.72 real pixels off an even step, and your fighter stays put on the screen.
+- Same picture as 0.9.4 when both are on whole pixels: 38 of 40 moments within 3 of 255; the others are specks and the red
+  low-health edge, which no longer tints the markers.
+- Milliseconds of work a frame, processor slowed 6x (0.9.4, then 0.9.5): quiet walk 8.5, 9.7; a crowded fight about 13 to 15,
+  15.5 to 17. **So 0.9.5 costs slightly more**, all of it for moving the picture (7.3 with that switched off). Part of it is the
+  emulator painting on the processor, which a phone should do on its graphics chip (expected, not measured).
+- **Not measured, can't be here:** a 120 Hz screen (`pace.js` is only tested with made-up times) and a slow graphics chip.
 
-**3. The breakdown.** Tap `#perf` (the HUD ignores touches: give it `pointer-events:auto` and a bigger touch area) for a
-small panel, with a Copy button so Connor can paste it: fps, the screen's rate and pacing; slowest and uneven frames; ms
-a frame for drawing, HUD, connection (`ws.onmessage` in online.js, `press`, `show`) and the rest of the script; the
-browser's own part (a MessageChannel message sent at the end of the frame, timed, only while open); ping and how late
-updates come (`R.delay`); phone model (`navigator.userAgentData.getHighEntropyValues`), graphics chip (WebGL renderer;
-SwiftShader or llvmpipe means no acceleration), screen and canvas sizes; and one plain line saying what's holding it back.
-Frames missed while script and browser are both short point at the graphics chip.
-
-**4. The bow.** `bow` in audio.js is `pluck(... 45, 0.6, 'mute')`, a real plucked string: that's the guitar. Use a short
-snap of the string (band-passed noise, about 20 ms), a low thump that drops fast, so it has no note (about 190 to 85 Hz
-in 55 ms), and air for the arrow leaving. Send Connor an old and new recording to hear. `launch` (a shipment thrown) uses
-the same plucked string at note 33: he hasn't mentioned it, so ask.
-
-**5. Then make it lighter for weak phones.** Something restyles 2 or 3 elements nearly every frame (`UpdateLayoutTree`):
-find it and only write what changed. Then the script itself (`drawWorld` is about half).
-
-**Going live:** ask Connor each time. `npx wrangler deploy` needs a Cloudflare sign-in, which a new container doesn't
-have: `npx wrangler login` gives a link for him to approve. Wait half a minute before the live checks.
+**Traps:**
+- A second drawing must not move anything on (weapon springs, dust, name stacking): `drawFighter` with `tags` null.
+- No CSS transition on `#game`'s transform: the picture would trail behind the camera.
+- For a fair benchmark: the same map, sounds finished recording, nothing else running, builds in turns
+  (`bench_view.mjs` does all that). Single runs differ by 2 ms or more.
+- touch_check's "held bow shot at a runner" failed once with four checks running at once, and passed five times after.
 
 ## Start here (21 Dec 2026, late): for a session looking the game over
 
@@ -812,9 +792,12 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
+| `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
+| `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
+| `node tools/bench_view.mjs <old.html> <new.html> [--calm] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
 
 **Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.
 **Online checks** need the local server: `npx wrangler dev --var OH_API:stub --port 8787`, then `online_check`,

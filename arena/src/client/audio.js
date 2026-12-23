@@ -164,7 +164,8 @@ const SFX = {
   hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
   armor:  (d, t) => { steel(d, t, 0.42, 1150, 0.28); thud(d, t, 0.3, 170, 0.08); },
   shatter:(d, t) => { steel(d, t, 0.5, 820, 0.5); steel(d, t + 0.05, 0.35, 1430, 0.4); bits(d, t + 0.08, 0.22, 5, 1900, 0.05); thud(d, t, 0.4, 130, 0.14); },
-  bow:    (d, t) => { pluck(d, t, 45, 0.6, 'mute'); air(d, t + 0.01, 0.35, 2400, 1100, 0.16, 1.4); },
+  // the string's snap against the bow (noise, no note), a thump that drops too fast to be one, and the arrow's air leaving
+  bow:    (d, t) => { noise(d, t, 0.022, 1.3, 'bandpass', 2100, 1300, 0.7); noise(d, t + 0.002, 0.05, 0.5, 'lowpass', 900, 260, 0.7); tone(d, t, 0.055, 0.6, 'sine', 190, 85, 0.002); air(d, t + 0.012, 0.6, 3400, 1300, 0.17, 1.1); },
   draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
   thunk:  (d, t) => { knock(d, t, 0.4, 330, 0.07); tone(d, t + 0.01, 0.22, 0.09, 'triangle', 190, 180); },
   dash:   (d, t) => air(d, t, 0.4, 900, 2400, 0.16, 0.9),

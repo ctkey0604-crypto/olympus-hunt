@@ -70,7 +70,8 @@ export function stepParts(P, dt) {
     const p = P[i]; p.life -= dt; if (p.life <= 0) continue;
     P[j++] = p;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
-    if (p.k === 'smoke' || p.k === 'dust') { const d = Math.exp(-dt * (p.k === 'dust' ? 5 : 0.8)); p.vx = p.k === 'smoke' ? p.vx * d + 7 * (1 - d) : p.vx * d; p.vy *= d; }
+    if (p.k === 'chip') p.r += p.w * dt;                // tumbling
+    else if (p.k === 'smoke' || p.k === 'dust') { const d = Math.exp(-dt * (p.k === 'dust' ? 5 : 0.8)); p.vx = p.k === 'smoke' ? p.vx * d + 7 * (1 - d) : p.vx * d; p.vy *= d; }
     else if (p.k === 'ember' || p.k === 'mote') { p.r += dt; p.x += Math.sin(p.r * 5) * 7 * dt; }
     else if (p.k === 'leaf') { p.r += dt; if (p.z > 0) { p.x += Math.sin(p.r * 4.4) * 16 * dt; p.vz = Math.max(p.vz, -13); } }
     if (p.z < 0) { p.z = 0; if (p.k === 'leaf') p.vx = p.vz = p.g = 0; else { p.vz *= -0.35; p.vx *= 0.6; p.vy *= 0.6; if (p.w) p.w *= 0.4; } }
@@ -91,14 +92,14 @@ function puff(s, col) {
 export function drawParts(ctx, P, seen) {
   for (const p of P) {
     const x = Math.round(p.x), y = Math.round(p.y - p.z);
-    if (!seen(p.x, p.y, 24)) continue;
+    if (!seen(p.x, p.y - p.z, 12)) continue;
     const a = p.life / p.max; ctx.fillStyle = p.col;
     if (p.k === 'smoke' || p.k === 'dust') {
       const s = Math.max(1, Math.round(p.k === 'smoke' ? p.s * (0.7 + (1 - a) * 1.4) : p.s * (0.5 + (1 - a))));
       ctx.globalAlpha = (p.k === 'smoke' ? 0.5 : 0.6) * Math.min(1, a * 1.5);
       if (s < 3) ctx.fillRect(x, y, s, s); else { const c = puff(s, p.col); ctx.drawImage(c, x - (s >> 1), y - (s >> 1)); }
     } else if (p.k === 'chip') {
-      p.r += p.w * 0.016; const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
+      const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
       const bit = d => { if (f === 0) ctx.fillRect(x - 1, y + d, p.s, d ? 1 : 2); else if (f === 2) ctx.fillRect(x + d, y - 1, d ? 1 : 2, p.s); else { ctx.fillRect(x, y + d, 2, 2); ctx.fillRect(x + (f === 1 ? 1 : -1), y - 1 + d, 2, 2); } };
       if (B.k > 0.5) { const al = ctx.globalAlpha; ctx.fillStyle = '#1c1512'; ctx.globalAlpha = al * 0.55; bit(2); ctx.globalAlpha = al; ctx.fillStyle = p.col; } bit(0);   // (a dark edge under it, so it shows on grass)
     } else if (p.k === 'spark') {

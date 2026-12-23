@@ -27,10 +27,12 @@ import { dip, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
 import { fromKeyframe } from '../shared/net.js';
 import { newPlay, hear, press, rest, show, viewLag } from './netplay.js';
+import { newPace, pace, frameTime } from './pace.js';
+import { Perf, clock, took, frameStart, frameEnd, showPerf, initPerf } from './perf.js';
 import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
 
 const $ = id => document.getElementById(id);
-const V = createView($('game'));
+const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
 const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
@@ -38,6 +40,7 @@ const G = {
   rotateOk: false, miniT: 0, alpha: 1, ghost: null, deathCamT: 0,
 };
 const F = id => G.byId.get(id);
+const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing it again, even the same, makes the browser work the page's styles out again)
 
 // ---------------- starting, ending ----------------
 function useMatch(m) {
@@ -151,7 +154,11 @@ function finish(won) {
 // ---------------- the loop ----------------
 // A mistake in one frame must never freeze the game: it's reported (once) and the next frame carries on.
 function frame(ts) {
-  try { frameBody(ts); } catch (e) { if (!G.frameErr) { G.frameErr = true; console.error(e); } }
+  if (pace(Pace, ts)) {                                  // (a fast screen this device can't keep up with: every second one)
+    frameStart(ts);
+    try { frameBody(ts); } catch (e) { if (!G.frameErr) { G.frameErr = true; console.error(e); } }
+    frameEnd(frameTime(Pace));
+  }
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
@@ -169,7 +176,9 @@ function frameBody(ts) {
         n++;
         if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
           if (playing && G.play) {
+            const t = clock();
             press(G.play, () => (G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick }), send);
+            took('net', t);
           }
           G.acc -= step; continue;
         }
@@ -184,7 +193,7 @@ function frameBody(ts) {
       if (n >= 6 * fast) G.acc = 0;
     }
     G.alpha = G.online && G.play ? 0 : running ? clamp(G.acc / step, 0, 1) : 1;
-    if (G.online && G.play) { show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
+    if (G.online && G.play) { const t = clock(); show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); took('net', t); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
@@ -213,20 +222,26 @@ function frameBody(ts) {
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
-    G.bgSkip = behind ? ((G.bgSkip || 0) + 1) % 4 : 0;
-    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
-    if (behind && !G.bgSkip) soften(V);
+    const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
+    if (behind && !skip) G.bgT = G.time;
+    if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
+    took('draw', tDraw);
+    if (behind && !skip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
+      const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
       G.fpsN = (G.fpsN || 0) + 1;
       if (G.time - (G.fpsT || 0) >= 0.5) {
         const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
-        $('perf').innerHTML = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+        const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+        if (G.perfLine !== line) $('perf').innerHTML = G.perfLine = line;
+        if (Perf.on) showPerf({ pace: Pace, view: V, online: G.online, ping: p, behind: G.online && G.play ? (G.play.delay / 60) * 1000 : 0, version: ARENA_VERSION });
       }
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
+      // (the numbers and bars: about 30 times a second is as good as 60 or 120)
+      if (G.time - (G.hudT || 0) > 0.024 || G.hudUp !== G.me.alive) { G.hudT = G.time; G.hudUp = G.me.alive; updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 }); }
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
       if (sel) {
@@ -239,12 +254,12 @@ function frameBody(ts) {
       updateGuide(m, G.me, Input.mode === 'touch', G.time);
       // the scoreboard: while Tab is held, or tapped open on a phone (tap the scores at the top)
       const showBoard = (G.boardKey || G.boardTap) && m.phase !== 'countdown' && $('results').hidden && !G.paused;
-      $('board').hidden = !showBoard;
+      hide($('board'), !showBoard);
       if (showBoard && G.time - (G.boardT || 0) > 0.4) { G.boardT = G.time; $('boardTeams').style.setProperty('--n', m.teams.length); $('boardTeams').innerHTML = teamTables(m, G.me, true); }
       const c = $('count');
       if (m.phase === 'countdown') {
         // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
-        c.hidden = false;
+        hide(c, false);
         const n = String(Math.ceil(m.countdown));
         if (!c.firstChild || c.dataset.match !== String(m.seed)) {
           c.dataset.match = String(m.seed);
@@ -257,9 +272,10 @@ function frameBody(ts) {
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
-      } else { c.hidden = true; c.dataset.match = ''; }
-      $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard);
+      } else if (!c.hidden) { c.hidden = true; c.dataset.match = ''; }
+      hide($('touch'), !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard));
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
+      took('hud', tHud);
     }
   }
 }
@@ -332,10 +348,14 @@ function camTarget() {
   y = map.h < V.h ? (map.h - V.h) / 2 : clamp(y, -24, map.h - V.h + 24);
   return { x, y };
 }
-function snapCam() { G.alpha = 1; const t = camTarget(); G.cam.x = t.x; G.cam.y = t.y; }
+function snapCam() { G.alpha = 1; const t = camTarget(); G.cam.x = t.x; G.cam.y = t.y; G.camTo = t; }
+// The camera eases towards what it follows. Worked out for a target that moved evenly since the last frame, so how far it
+// trails doesn't depend on how long the frame took: your fighter holds still on the screen as you walk, uneven frames or not.
 function moveCam(dt) {
-  const t = camTarget(), k = 1 - Math.exp(-dt * (G.state === 'title' ? 3 : G.viewer && G.viewer.fixed ? 4 : 10));
-  G.cam.x += (t.x - G.cam.x) * k; G.cam.y += (t.y - G.cam.y) * k;
+  if (dt <= 0) return;
+  const t = camTarget(), was = G.camTo || t, r = G.state === 'title' ? 3 : G.viewer && G.viewer.fixed ? 4 : 10, e = Math.exp(-dt * r);
+  for (const a of ['x', 'y']) { const lag = (t[a] - was[a]) / dt / r; G.cam[a] = t[a] - lag - (was[a] - G.cam[a] - lag) * e; }
+  G.camTo = t;
 }
 function toWorld(cx, cy) { return { x: G.cam.x + (cx * V.dpr) / V.scale, y: G.cam.y + (cy * V.dpr) / V.scale }; }
 
@@ -850,7 +870,7 @@ function boot() {
     if (G.online && G.state === 'play' && !(G.m && G.m.phase === 'over')) startTitle();
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
-  autoJoin();
+  autoJoin(); initPerf();
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
@@ -902,6 +922,7 @@ function boot() {
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
+  G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
   window.ARENA = G; G.input = Input; G.net = Net;   // for tests and tinkering in the browser console
 }
 boot();

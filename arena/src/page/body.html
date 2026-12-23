@@ -1,4 +1,6 @@
 <canvas id="game" aria-label="The arena"></canvas>
+<canvas id="gameMe" aria-hidden="true" hidden></canvas>
+<canvas id="gameMarks" aria-hidden="true" hidden></canvas>
 <div id="rotate" aria-live="polite"><div><b>Turn your phone sideways</b><span>Hearthenfell plays held sideways</span></div></div>
 <canvas id="lobbyBg" aria-hidden="true" hidden></canvas>
 
@@ -11,9 +13,10 @@
   </div>
   <div id="hRight">
     <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
-    <div id="perf" aria-hidden="true"></div>
+    <button type="button" id="perf" aria-label="Frames a second. Opens the details"></button>
     <div id="feed" aria-live="polite"></div>
   </div>
+  <div id="perfBox" hidden><div><b>What takes the time</b><button type="button" id="perfCopy">Copy</button><button type="button" id="perfX">Close</button></div><p></p><dl></dl></div>
   <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
   <div id="guide" hidden></div>
   <div id="callout" hidden></div>

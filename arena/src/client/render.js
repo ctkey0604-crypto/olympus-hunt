@@ -8,7 +8,7 @@ import { firstBlock } from '../shared/physics.js';
 import { hiddenFrom, weaponOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2 } from './art.js';
+import { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawParts, motes, dust, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
@@ -16,8 +16,18 @@ import { drawText, textSprite } from './font.js';
 // (h2: a small hash of two numbers, in art.js: the ground painter uses it too)
 
 // ---------- the drawing surface: a small picture scaled up by a whole number, so every pixel is a sharp square ----------
-export function createView(canvas) {
-  const V = { canvas, ctx: canvas.getContext('2d'), w: 480, h: 270, scale: 1, dpr: 1 };
+// One pixel of the picture is about 5 real ones on a phone, so a camera that moved by whole picture pixels went in jerks.
+// The picture is one pixel bigger than the screen each way, and the whole canvas is moved by what's left over, in real
+// pixels (put): as smooth as the screen can show, at the same cost and with every pixel as sharp.
+//   mine   your own fighter, on a small canvas of its own: on the world's grid it would shake by up to one picture pixel
+//          against the moving world, right in the middle of the screen. Feet at (MX, MY).
+//   marks  the markers at the screen's edge (they stay put while the world moves); redrawn only when they change
+const LIST = [];                                         // (what stands up this frame: the same array every time)
+// how far each kind of thing reaches from its foot: to the side, and up
+const REACH = { f: [26, 34], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
+const MW = 128, MH = 112, MX = 64, MY = 84;
+export function createView(canvas, mine, marks) {
+  const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
   V.resize = () => {
     const dpr = window.devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
     const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
@@ -27,10 +37,15 @@ export function createView(canvas) {
     if (ph / s > 300) s++;
     V.scale = s; V.dpr = dpr;
     V.w = Math.ceil(pw / s); V.h = Math.ceil(ph / s);
-    canvas.width = V.w; canvas.height = V.h;
-    canvas.style.width = (V.w * s) / dpr + 'px'; canvas.style.height = (V.h * s) / dpr + 'px';
-    V.ctx.imageSmoothingEnabled = false;
+    for (const [c, w, h] of [[canvas, V.w + 1, V.h + 1], [mine, MW, MH], [marks, V.w, V.h]]) {
+      c.width = w; c.height = h; c.style.width = (w * s) / dpr + 'px'; c.style.height = (h * s) / dpr + 'px';
+      c.getContext('2d').imageSmoothingEnabled = false;
+    }
+    V.marksKey = '';
   };
+  // Moves a canvas to a real pixel of the screen (only written when it changes).
+  V.put = (c, x, y) => { if (c.atX === x && c.atY === y && c.atD === V.dpr) return; c.atX = x; c.atY = y; c.atD = V.dpr; c.style.transform = `translate3d(${x / V.dpr}px,${y / V.dpr}px,0)`; };
+  V.show = (c, on) => { if (c.hidden === on) c.hidden = !on; };
   V.resize();
   return V;
 }
@@ -267,14 +282,29 @@ function drawCrumble(ctx, map, cr) {
 }
 
 export function drawWorld(V, m, cam, fx, o) {
-  const ctx = V.ctx, W = V.w, H = V.h, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile;
+  const ctx = V.ctx, W = V.w + 1, H = V.h + 1, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
   o.fx = fx;
-  const camX = Math.round(cam.x), camY = Math.round(cam.y);
+  const camX = Math.floor(cam.x), camY = Math.floor(cam.y);
+  V.put(V.canvas, -Math.round((cam.x - camX) * S), -Math.round((cam.y - camY) * S));
+  // Your own fighter's canvas (mc), while you're playing and up: at whole picture pixels on it, the canvas itself at its
+  // exact place. Whatever is drawn after the fighter is drawn there again, only onto what's already there (source-atop),
+  // so what covers the fighter covers it all the same.
+  const own = o.own && o.me && o.me.alive && o.viewer === o.me ? o.me : null, mc = own ? V.mctx : null;
+  let mx = 0, my = 0, near = null;
+  V.show(V.mine, !!own);
+  if (own) {
+    const ex = lerp(own.px, own.x, alpha), ey = lerp(own.py, own.y, alpha);
+    mx = Math.round(ex); my = Math.round(ey);
+    V.put(V.mine, Math.round((ex - cam.x) * S) - MX * S, Math.round((ey - cam.y) * S) - MY * S);
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, MW, MH);
+    mc.setTransform(1, 0, 0, 1, MX - mx, MY - my);
+    near = (x, y, pad = 30, up = pad) => x > mx - 30 - pad && x < mx + 30 + pad && y > my - 40 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
   o.terrain.draw(ctx, camX, camY, W, H);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
-  const inView = (x, y, pad = 30) => x > camX - pad && x < camX + W + pad && y > camY - pad && y < camY + H + pad + 20;
+  const inView = (x, y, pad = 30, up = pad) => x > camX - pad && x < camX + W + pad && y > camY - up && y < camY + H + up + 20;
 
   const tx0 = Math.max(0, Math.floor(camX / TS) - 2), tx1 = Math.min(map.n - 1, Math.floor((camX + W) / TS) + 2);
   const ty0 = Math.max(0, Math.floor(camY / TS) - 1), ty1 = Math.min(map.n - 1, Math.floor((camY + H) / TS) + 4);
@@ -366,26 +396,18 @@ export function drawWorld(V, m, cam, fx, o) {
       ctx.drawImage(s.c, cx - s.ax * k, by - s.ay * k, s.c.width * k, s.c.height * k);
     }
     for (const f of m.fighters) {
-      if (!f.alive) continue;
+      if (!f.alive || f === own) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      const fx0 = Math.round(x - sh.ax), fy0 = Math.round(y - sh.ay);
-      // Standing in a tree's (rock's, bush's) shadow, the overlap is cut out of theirs first: shadows were always one
-      // layer, so where two overlap it's no darker. (Only for someone near one: everyone else, straight on.)
-      const near = shadeNear(map, fx0, fy0, sh.c.width, sh.c.height, fx.grows);
-      if (!near.length) { ctx.drawImage(sh.c, fx0, fy0); continue; }
-      const L = shadeCut(sh.c), lx = L.getContext('2d');
-      lx.globalCompositeOperation = 'copy'; lx.drawImage(sh.c, 0, 0); lx.globalCompositeOperation = 'destination-out';
-      for (const s of near) lx.drawImage(s.c, s.x - fx0, s.y - fy0);
-      lx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(L, fx0, fy0);
+      fighterShadow(ctx, map, sh, x, y, fx.grows);
     }
+    if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, sh, mx, my, fx.grows); mc.globalAlpha = 1; }
     ctx.globalAlpha = 1;
   }
 
   // ---- everything that stands up, sorted top to bottom ----
-  const list = o.list || (o.list = []);
-  list.length = 0;
+  const list = LIST; list.length = 0;
+  o.x0 = camX; o.x1 = camX + W; o.y1 = camY + H;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = ty * map.n + tx, v = map.tiles[i];
     if (v === T.TREE || v === T.ROCK || v === T.WALL || v === T.BUSH || v === T.STUMP) list.push({ y: (ty + 1) * TS - (v === T.BUSH ? 3 : 0), k: v, tx, ty });
@@ -406,50 +428,97 @@ export function drawWorld(V, m, cam, fx, o) {
     list.push({ y, k: 'f', o: f, x });
   }
   list.sort((a, b) => a.y - b.y);
-  const tags = [];
+  const tags = [];                                     // names and bars, over everybody: { x, y, own, draw(ctx) }
+  let past = false;                                    // (past your own fighter in the list: what comes now is in front of it)
   for (const e of list) {
-    if (e.k === 'f') { drawFighter(ctx, m, e.o, e.x, e.y, fx, o, tags); continue; }
-    if (e.k === 'chest') { const s = CHESTS[e.o.kind][e.o.opened ? 'open' : 'shut']; ctx.drawImage(s, Math.round(e.o.x - s.width / 2), Math.round(e.o.y - s.height + 4)); continue; }
-    if (e.k === 'crate') { const d = e.o, s = d.state === 'open' ? CRATE_OPEN : CRATE_SPR; ctx.globalAlpha = d.state === 'open' ? clamp(1 - (d.t - 5) / 3, 0, 1) : 1; ctx.drawImage(s, Math.round(d.x - s.width / 2), Math.round(d.y - s.height + 4)); ctx.globalAlpha = 1; if (d.state === 'crate' && d.by) bar(ctx, d.x, d.y - 16, 16, progressOf(m, d.by), '#5b9bd5'); continue; }
-    if (e.k === 'tent') { const tm = TEAMS[e.o.team], s = tentSprite(tm.color, tm.shade); ctx.drawImage(s.c, Math.round(e.o.camp.x - s.ax), Math.round(e.o.camp.y + 6 - s.ay)); continue; }
-    if (e.k === 'piece') { drawPiece(ctx, m, e.o, t, o, tags); continue; }
-    if (e.k === 'fall') { drawFall(ctx, map, e.o, viewer); continue; }
-    if (e.k === 'crumble') { drawCrumble(ctx, map, e.o); continue; }
-    const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS, i = e.ty * map.n + e.tx;
-    let s;
-    if (e.k === T.TREE) s = treeSprite(h % 9);
-    else if (e.k === T.ROCK) s = rockSprite(h % 9);
-    else if (e.k === T.BUSH) s = bushSprite(h % 8);
-    else if (e.k === T.STUMP) s = stumpSprite(h % 9);
-    else if (e.k === T.PEBBLES) s = pebblesSprite(h % 9);
-    else {
-      const wall = (x, y) => map.tiles[y * map.n + x] === T.WALL;
-      const mask = (e.ty > 0 && wall(e.tx, e.ty - 1) ? 1 : 0) | (e.tx < map.n - 1 && wall(e.tx + 1, e.ty) ? 2 : 0) | (e.ty < map.n - 1 && wall(e.tx, e.ty + 1) ? 4 : 0) | (e.tx > 0 && wall(e.tx - 1, e.ty) ? 8 : 0);
-      s = wallSprite(mask, h % 8);
-      ctx.drawImage(s.c, e.tx * TS - s.ax, by - s.ay); continue;
+    if (own && e.o === own) {
+      drawTrail(ctx, own, fx);
+      mc.globalCompositeOperation = 'source-over'; drawFighter(mc, m, own, mx, my, fx, o, tags); past = true;
+      continue;
     }
-    let fade = 1;      // a tree's leaves go see-through when the one you're watching walks behind them
-    if (e.k === T.TREE && viewer && viewer.alive && viewer.y < by - 2 && viewer.y > by - 40 && Math.abs(viewer.x - bx) < 14) fade = 0.45;
-    if (fade < 1) ctx.globalAlpha = fade;
-    // A hit makes a tree or rock shiver for a moment; one growing back swells up from the ground.
-    const wob = fx.wobble.get(i), shake = wob ? Math.round(Math.sin(wob.a * 60) * 1.5 * (1 - wob.a / WOBBLE)) * wob.dir : 0;
-    const cx = bx + ((h >> 8) % 3) - 1 + shake, grow = fx.grows.get(i);
-    if (grow !== undefined && (e.k === T.TREE || e.k === T.ROCK)) {
-      const k = backOut(clamp(grow / GROW, 0, 1));
-      ctx.save(); ctx.translate(cx, by); ctx.scale(k, k); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
-    } else {
-      ctx.drawImage(s.c, Math.round(cx - s.ax), by - s.ay);
-      if (fade < 1) { ctx.globalAlpha = 1; ctx.drawImage(s.c, 0, s.ay - 8, s.c.width, 10, Math.round(cx - s.ax), by - 8, s.c.width, 10); }   // only the leaves go see-through
-      if (e.k === T.TREE || e.k === T.ROCK) wear(ctx, e.k, h % 9, Math.round(cx), by, map.worn[i] / (e.k === T.TREE ? m.cfg.gather.tree : m.cfg.gather.rock), h);
-    }
-    ctx.globalAlpha = 1;
+    if (e.k === 'f') drawTrail(ctx, e.o, fx);
+    drawItem(ctx, m, e, fx, o, tags);
+    if (!own) continue;
+    // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
+    const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
+    const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k] || REACH.other;
+    if (past) { if (dx < R[0] + 28 && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
+    else if (dx < R[0] + 8 && my - e.y < 8) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
-  if (!o.lobby) for (const tg of tags) tg();          // (behind the lobby: no names or bars, just the world)
+  if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
+    if (tg.own && own) { mc.globalCompositeOperation = 'source-over'; tg.draw(mc); continue; }
+    tg.draw(ctx);
+    if (own && near(tg.x, tg.y, 34, 10)) { mc.globalCompositeOperation = 'source-atop'; tg.draw(mc); }
+  }
+  drawOver(ctx, m, fx, o, inView);
+  const me = o.me, aim = me && me.alive && o.aimLine && !o.ghost;
+  if (aim) drawAim(ctx, m, me, o.aimLine, alpha, own ? [mx, my, false] : null);
+  if (own) {
+    mc.globalCompositeOperation = 'source-atop'; drawOver(mc, m, fx, o, near);
+    if (aim) { mc.globalCompositeOperation = 'source-over'; drawAim(mc, m, me, o.aimLine, alpha, [mx, my, true]); }
+    mc.globalCompositeOperation = 'source-atop';
+  }
 
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (own) mc.setTransform(1, 0, 0, 1, camX + MX - mx, camY + MY - my);   // (the same place on the screen)
+  for (const c of own ? [ctx, mc] : [ctx]) {
+    if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, W, H); }
+    if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
+    if (me && me.alive && me.hp < 30) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+  }
+  edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
+}
+
+// One thing that stands up, from the sorted list. (tags: where names and bars go; null the second time round, on your
+// fighter's own canvas: nothing may move on or be added then.)
+function drawItem(ctx, m, e, fx, o, tags) {
+  const t = o.time, map = m.map, TS = map.tile, viewer = o.viewer;
+  if (e.k === 'f') { drawFighter(ctx, m, e.o, e.x, e.y, fx, o, tags); return; }
+  if (e.k === 'chest') { const s = CHESTS[e.o.kind][e.o.opened ? 'open' : 'shut']; ctx.drawImage(s, Math.round(e.o.x - s.width / 2), Math.round(e.o.y - s.height + 4)); return; }
+  if (e.k === 'crate') { const d = e.o, s = d.state === 'open' ? CRATE_OPEN : CRATE_SPR; ctx.globalAlpha = d.state === 'open' ? clamp(1 - (d.t - 5) / 3, 0, 1) : 1; ctx.drawImage(s, Math.round(d.x - s.width / 2), Math.round(d.y - s.height + 4)); ctx.globalAlpha = 1; if (d.state === 'crate' && d.by) bar(ctx, d.x, d.y - 16, 16, progressOf(m, d.by), '#5b9bd5'); return; }
+  if (e.k === 'tent') { const tm = TEAMS[e.o.team], s = tentSprite(tm.color, tm.shade); ctx.drawImage(s.c, Math.round(e.o.camp.x - s.ax), Math.round(e.o.camp.y + 6 - s.ay)); return; }
+  if (e.k === 'piece') { drawPiece(ctx, m, e.o, t, o, tags); return; }
+  if (e.k === 'fall') { drawFall(ctx, map, e.o, viewer); return; }
+  if (e.k === 'crumble') { drawCrumble(ctx, map, e.o); return; }
+  const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS, i = e.ty * map.n + e.tx;
+  let s;
+  if (e.k === T.TREE) s = treeSprite(h % 9);
+  else if (e.k === T.ROCK) s = rockSprite(h % 9);
+  else if (e.k === T.BUSH) s = bushSprite(h % 8);
+  else if (e.k === T.STUMP) s = stumpSprite(h % 9);
+  else if (e.k === T.PEBBLES) s = pebblesSprite(h % 9);
+  else {
+    const wall = (x, y) => map.tiles[y * map.n + x] === T.WALL;
+    const mask = (e.ty > 0 && wall(e.tx, e.ty - 1) ? 1 : 0) | (e.tx < map.n - 1 && wall(e.tx + 1, e.ty) ? 2 : 0) | (e.ty < map.n - 1 && wall(e.tx, e.ty + 1) ? 4 : 0) | (e.tx > 0 && wall(e.tx - 1, e.ty) ? 8 : 0);
+    s = wallSprite(mask, h % 8);
+    ctx.drawImage(s.c, e.tx * TS - s.ax, by - s.ay); return;
+  }
+  if (bx + 60 < o.x0 || bx - 60 > o.x1 || by - s.ay > o.y1) return;   // (off the screen: the rows below it are only looked at for the tall trees in them)
+  let fade = 1;      // a tree's leaves go see-through when the one you're watching walks behind them
+  if (e.k === T.TREE && viewer && viewer.alive && viewer.y < by - 2 && viewer.y > by - 40 && Math.abs(viewer.x - bx) < 14) fade = 0.45;
+  if (fade < 1) ctx.globalAlpha = fade;
+  // A hit makes a tree or rock shiver for a moment; one growing back swells up from the ground.
+  const wob = fx.wobble.get(i), shake = wob ? Math.round(Math.sin(wob.a * 60) * 1.5 * (1 - wob.a / WOBBLE)) * wob.dir : 0;
+  const cx = bx + ((h >> 8) % 3) - 1 + shake, grow = fx.grows.get(i);
+  if (grow !== undefined && (e.k === T.TREE || e.k === T.ROCK)) {
+    const k = backOut(clamp(grow / GROW, 0, 1));
+    ctx.save(); ctx.translate(cx, by); ctx.scale(k, k); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
+  } else {
+    ctx.drawImage(s.c, Math.round(cx - s.ax), by - s.ay);
+    if (fade < 1) { ctx.globalAlpha = 1; ctx.drawImage(s.c, 0, s.ay - 8, s.c.width, 10, Math.round(cx - s.ax), by - 8, s.c.width, 10); }   // only the leaves go see-through
+    if (e.k === T.TREE || e.k === T.ROCK) wear(ctx, e.k, h % 9, Math.round(cx), by, map.worn[i] / (e.k === T.TREE ? m.cfg.gather.tree : m.cfg.gather.rock), h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Everything over the fighters: arrows, fires, sparks, numbers, crates coming in, the building preview, the aim lock.
+// see(x, y, pad): is it anywhere it could show?
+function drawOver(ctx, m, fx, o, see) {
+  const t = o.time, alpha = o.alpha, me = o.me;
   // ---- arrows and thrown jars ----
-  for (const p of o.extra && o.extra.length ? m.projectiles.concat(o.extra) : m.projectiles) {   // (extra: online, yours, before the server's shows up)
+  for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
-    if (p.hide || p.done || !inView(x, y, 20)) continue;
+    if (p.hide || p.done || !see(x, y, 20)) continue;
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -473,36 +542,52 @@ export function drawWorld(V, m, cam, fx, o) {
   }
   // ---- firebombs burning ----
   for (const fi of m.fires) {
-    if (!inView(fi.x, fi.y)) continue;
+    if (!see(fi.x, fi.y, fi.r * 1.4, fi.r + 12)) continue;
     const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
     const F = fireArt(fi, n);
     ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
-    for (const [x, y, i] of F.at) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
+    for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
-  for (const s of fx.slashes) drawSlash(ctx, s);
-  drawParts(ctx, fx.parts, inView);
+  for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
+  drawParts(ctx, fx.parts, see);
   for (const r of fx.rings) {
+    if (!see(r.x, r.y, r.r1 + 4)) continue;
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
     ctx.globalAlpha = 1 - k; ctx.fillStyle = r.col;
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; ctx.fillRect(Math.round(r.x + Math.cos(a) * rad), Math.round(r.y + Math.sin(a) * rad * 0.6), 1, 1); }
     ctx.globalAlpha = 1;
   }
-  for (const n of fx.nums) { const k = n.t / n.max; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ctx, n.text, n.x + (n.dx || 0) * k, n.y - 22 - k * 10, n.col); ctx.globalAlpha = 1; }
+  for (const n of fx.nums) { if (!see(n.x, n.y - 27, 40, 14)) continue; const k = n.t / n.max; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ctx, n.text, n.x + (n.dx || 0) * k, n.y - 22 - k * 10, n.col); ctx.globalAlpha = 1; }
 
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
-  const me = o.me;
   if (me && me.alive && o.targetId && !o.ghost) drawLock(ctx, m, o.targetId, alpha, t);
-  if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (!o.lobby) edgeMarkers(ctx, V, m, camX, camY, me, t);
-  if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
-  if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
-  if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
 }
 
+// A fighter's shadow. Standing in a tree's (rock's, bush's) shadow, the overlap is left out of theirs: shadows were
+// always one layer, so where two overlap it's no darker. (Only for someone near one, row by row; everyone else, straight
+// on. Cutting it out on a canvas meant changing and copying one for every such fighter, every frame.)
+function fighterShadow(ctx, map, sh, x, y, grows) {
+  const fx0 = Math.round(x - sh.ax), fy0 = Math.round(y - sh.ay), M = shadeMask(sh.c), w = sh.c.width;
+  const near = shadeNear(map, fx0 + M.x0, fy0 + M.y0, M.x1 - M.x0, M.y1 - M.y0, grows);
+  if (!near.length) { ctx.drawImage(sh.c, fx0, fy0); return; }
+  const taken = (px, py) => { for (const s of near) { const c = s.c, a = px - s.x, b = py - s.y; if (a >= 0 && b >= 0 && a < c.width && b < c.height && shadeMask(c).on[b * c.width + a]) return true; } return false; };
+  ctx.fillStyle = '#000';
+  for (let j = M.y0; j < M.y1; j++) for (let i = M.x0, from = -1; i <= M.x1; i++) {
+    const on = i < M.x1 && M.on[j * w + i] && !taken(fx0 + i, fy0 + j);
+    if (on && from < 0) from = i; else if (!on && from >= 0) { ctx.fillRect(fx0 + from, fy0 + j, i - from, 1); from = -1; }
+  }
+}
+// Which pixels of a shadow's picture are filled (they're all solid black), and the box round them.
+const MASKS = new Map();
+function shadeMask(c) {
+  let M = MASKS.get(c); if (M) return M;
+  const px = pixelsOf(c), w = c.width, h = c.height, on = new Uint8Array(w * h);
+  M = { on, x0: w, y0: h, x1: 0, y1: 0 };
+  for (let i = 0; i < on.length; i++) if (px[i * 4 + 3] > 127) { const x = i % w, y = (i / w) | 0; on[i] = 1; M.x0 = Math.min(M.x0, x); M.x1 = Math.max(M.x1, x + 1); M.y0 = Math.min(M.y0, y); M.y1 = Math.max(M.y1, y + 1); }
+  MASKS.set(c, M); return M;
+}
 // The shadows painted into the ground (terrain.js, shadows) that overlap a box: the same shapes, in the same places.
 const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
 function shadeNear(map, bx, by, bw, bh, growing) {
@@ -518,8 +603,6 @@ function shadeNear(map, bx, by, bw, bh, growing) {
   }
   return out;
 }
-let shadeCanvas = null;
-const shadeCut = like => { const c = shadeCanvas || (shadeCanvas = document.createElement('canvas')); if (c.width !== like.width || c.height !== like.height) { c.width = like.width; c.height = like.height; } return c; };
 
 // Where a burning firebomb's flames stand, back to front: worked out once, since a fire doesn't move (it was worked out
 // and sorted again every frame). (Its glow and scorch stay drawn a row at a time: a picture of them, drawn see-through,
@@ -557,8 +640,9 @@ function drawLock(ctx, m, id, alpha, t) {
 function vignette(ctx, W, H, col) {
   const r = Math.hypot(W, H) / 2, g = ctx.createRadialGradient(W / 2, H / 2, r * 0.55, W / 2, H / 2, r);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, col);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W + 1, H + 1);
 }
+const tag = (tags, x, y, draw, own = false) => { if (tags) tags.push({ x, y, draw, own }); };
 function bar(ctx, x, y, w, k, col) {
   x = Math.round(x - w / 2); y = Math.round(y);
   ctx.fillStyle = INK; ctx.fillRect(x - 1, y - 1, w + 2, 4);
@@ -616,7 +700,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
-    if (t - b.hitT < 3) tags.push(() => bar(ctx, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
+    if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
     return;
   }
   if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
@@ -647,17 +731,33 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   if (b.hp < b.maxHp * 0.5 && b.kind !== 'hearth') { pline(ctx, x0 + 4, by - 14, x0 + 8, by - 8, INK); pline(ctx, x0 + 8, by - 8, x0 + 6, by - 4, INK); }
   if (t - b.hitT < 3 || (b.kind === 'hearth' && b.hp < b.maxHp)) {
     const top = b.kind === 'hearth' ? by - 46 : by - 32;
-    tags.push(() => bar(ctx, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
+    tag(tags, cx, top, c => bar(c, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
   }
 }
 
-function drawFighter(ctx, m, f, x, y, fx, o, tags) {
-  const t = o.time, F = bodyFrames(f.look);
+// Where a roll has just been: a fading trail behind it.
+function drawTrail(ctx, f, fx) {
+  const trail = fx.trails.get(f.id); if (!trail) return;
+  const s = bodyFrames(f.look).ghost;
+  for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(s, Math.round(p.x - s.width / 2), Math.round(p.y - s.height)); }
+  ctx.globalAlpha = 1;
+}
+// The gold ring at your feet, drawn once.
+let ringArt = null;
+function ring() {
+  if (ringArt) return ringArt;
+  const c = ringArt = document.createElement('canvas'), g = c.getContext('2d'); c.width = 17; c.height = 9;
+  g.globalAlpha = 0.55; g.fillStyle = '#ebc152';
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.fillRect(Math.round(8 + Math.cos(a) * 7), Math.round(4 + Math.sin(a) * 3), 1, 1); }
+  return c;
+}
+// How a fighter stands this frame. The weapon hangs on a damped spring from the hand: it follows the target angle with a
+// little weight and overshoot. (Once a frame: this moves it on.)
+function nextPose(m, f, fx, o) {
   let st = fx.pose.get(f.id);
-  if (!st) { st = { dir: null, flip: null, ang: null, vel: 0 }; fx.pose.set(f.id, st); }
-  const pose = poseOf(m, f, t, st);
+  if (!st) { st = { dir: null, flip: null, ang: null, vel: 0, pose: null }; fx.pose.set(f.id, st); }
+  const pose = poseOf(m, f, o.time, st);
   st.dir = pose.dir; st.flip = pose.flip;
-  // The weapon hangs on a damped spring from the hand: it follows the target angle with a little weight and overshoot.
   const dt = Math.min(0.05, o.dt || 1 / 60);
   if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
   else {
@@ -666,11 +766,14 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
   }
   pose.ang = st.ang;
+  return (st.pose = pose);
+}
+// (tags null: drawn a second time this frame, just as the first time)
+function drawFighter(ctx, m, f, x, y, fx, o, tags) {
+  const t = o.time, F = bodyFrames(f.look), pose = tags || !fx.pose.has(f.id) ? nextPose(m, f, fx, o) : fx.pose.get(f.id).pose;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
-  const trail = fx.trails.get(f.id);
-  if (trail) for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(F.ghost, Math.round(p.x - F.ghost.width / 2), Math.round(p.y - F.ghost.height)); }
   ctx.globalAlpha = 1;
-  if (isMe) { ctx.globalAlpha = 0.55; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y + 1 + Math.sin(a) * 3), 1, 1); } ctx.globalAlpha = 1; }
+  if (isMe) ctx.drawImage(ring(), Math.round(x) - 8, Math.round(y) - 3);
   if (f.inBush) ctx.globalAlpha = 0.6;
   if (m.time < f.wardT) { ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 8); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + t; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 7 + Math.sin(a) * 9), 1, 1); } ctx.globalAlpha = 1; }   // a ward: a gold shimmer
   if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 5 + ((t * 13 + f.id) % 10)), Math.round(y - 14 + ((t * 7) % 12)), 1, 1); }   // frost: ice glints
@@ -710,10 +813,12 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
+  if (!tags) return;
   if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) motes(fx.parts, x, y, 1, ['#9bbb55', '#cfe08a'], 7, 22);
   if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) dust(fx.parts, x - f.mx * 4, y, 1, 10, EARTH, 2);
 
-  tags.push(() => {
+  let ny = null;                                       // (where the name went: worked out once, for both canvases)
+  tag(tags, x, topY - 8, ctx => {
     const top = Math.round(topY - 3);
     if (a && (a.type === 'use' || a.type === 'open')) bar(ctx, x, top - 5, a.kind === 'drop' ? 18 : 12, a.t / a.dur, a.type === 'use' ? '#9bbb55' : a.kind === 'drop' ? '#5b9bd5' : '#ebc152');
     if (isMe) return;
@@ -722,10 +827,12 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
       const party = !!(o.viewer && f.party && f.party === o.viewer.party);
       if (f.hp < f.maxHp) bar(ctx, x, top - 4, 12, f.hp / f.maxHp, tc.light);
       const w = textSprite(f.name, party ? '#ebc152' : tc.light).width, boxes = tags.boxes || (tags.boxes = []);
-      let ny = top - (f.hp < f.maxHp ? 11 : 8);
-      const lx = x + (party ? 3 : 0) - w / 2 - (party ? 7 : 1), rx = x + (party ? 3 : 0) + w / 2 + 1;
-      for (let i = 0; i < 4 && boxes.some(b => lx < b[1] && rx > b[0] && Math.abs(ny - b[2]) < 7); i++) ny -= 7;   // teammates side by side: names stack instead of running together
-      boxes.push([lx, rx, ny]);
+            const lx = x + (party ? 3 : 0) - w / 2 - (party ? 7 : 1), rx = x + (party ? 3 : 0) + w / 2 + 1;
+      if (ny === null) {
+        ny = top - (f.hp < f.maxHp ? 11 : 8);
+        for (let i = 0; i < 4 && boxes.some(b => lx < b[1] && rx > b[0] && Math.abs(ny - b[2]) < 7); i++) ny -= 7;   // teammates side by side: names stack instead of running together
+        boxes.push([lx, rx, ny]);
+      }
       drawText(ctx, f.name, x + (party ? 3 : 0), ny, party ? '#ebc152' : tc.light);
       if (party) {                                       // a little gold diamond: in your party
         const px = Math.round(x + 3 - w / 2 - 5), py = Math.round(ny + 2);
@@ -744,7 +851,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
       if (f.armor > 0) { ctx.fillStyle = '#c9d6e3'; ctx.fillRect(bx, by2 + 2, Math.round(bw * Math.min(1, f.armor / 100)), 1); }
       if (target) drawText(ctx, f.name, x, by2 - 8, tc.light);        // just the one you're after: a crowd of names is clutter
     }
-  });
+  }, isMe);
 }
 function drawSlash(ctx, s) {
   const k = s.age / s.max, D = WEAPONS[s.w];
@@ -859,47 +966,60 @@ function oneGhost(ctx, m, g, t, a) {
   } else { s = wallSprite(0, 1, tm.color); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   ctx.globalAlpha = 1;
 }
-function drawAim(ctx, m, me, info, alpha) {
-  const x = lerp(me.px, me.x, alpha), y = lerp(me.py, me.y, alpha) - 6, W = WEAPONS[weaponOf(me).w];
+// part: [x, y, mine] of your fighter's own canvas. The dots that fit on it are drawn there (they hold still against the
+// fighter), the rest on the world.
+function drawAim(ctx, m, me, info, alpha, part) {
+  const mine = part && part[2], x = mine ? part[0] : lerp(me.px, me.x, alpha), y = (mine ? part[1] : lerp(me.py, me.y, alpha)) - 6, W = WEAPONS[weaponOf(me).w];
   const bow = W.kind === 'bow', a = info.angle;
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
+  const dot = (dx, dy, s) => {
+    if (part && (Math.abs(dx) < MX - 3 && dy > 9 - MY && dy < MH - MY + 3) !== mine) return;
+    ctx.fillRect(Math.round(x + dx), Math.round(y + dy), s, s);
+  };
   const Z = info.toss;
   if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
     const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : me.spell, far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : SPELLS.fireball.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : SPELLS.fireball.r;
     const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
     const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
     ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
-    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) ctx.fillRect(Math.round(x + c * d), Math.round(y + 6 + sn * d), 2, 2);
-    const ex = x + c * end, ey = y + 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
-    for (let i = 0; i < n; i++) ctx.fillRect(Math.round(ex + Math.cos((i / n) * Math.PI * 2) * r), Math.round(ey + Math.sin((i / n) * Math.PI * 2) * r), 2, 2);
+    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) dot(c * d, 6 + sn * d, 2);
+    const ex = c * end, ey = 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
+    for (let i = 0; i < n; i++) dot(ex + Math.cos((i / n) * Math.PI * 2) * r, ey + Math.sin((i / n) * Math.PI * 2) * r, 2);
     ctx.globalAlpha = 1;
     return;
   }
   const len = bow ? lerp(W.minRange, W.maxRange, draw) * 0.45 : W.reach + 6;
   ctx.fillStyle = draw >= 1 ? '#ffe28a' : '#ffffff';
   ctx.globalAlpha = info.dragging ? 0.8 : 0.3;
-  for (let r = 10; r < len; r += bow ? 5 : 4) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1);
+  for (let r = 10; r < len; r += bow ? 5 : 4) dot(Math.cos(a) * r, Math.sin(a) * r, 1);
   ctx.globalAlpha = 1;
 }
 // Markers at the edge of the screen for what matters off-screen: shipments (blue), teammates, and your Hearth when
 // it's under attack (red).
-function edgeMarkers(ctx, V, m, camX, camY, me, t) {
-  if (!me || m.phase === 'over') return;
+function edgeMarkers(V, m, camX, camY, me, t) {
   const W = V.w, H = V.h, cx = camX + W / 2, cy = camY + H / 2, used = [];
   const mark = (x, y, col, label) => {
     if (x > camX + 8 && x < camX + W - 8 && y > camY + 8 && y < camY + H - 8) return;
     const a = Math.atan2(y - cy, x - cx);
     let ex = clamp(W / 2 + Math.cos(a) * W, 12, W - 12), ey = clamp(H / 2 + Math.sin(a) * H, 30, H - 34);
     for (const u of used) if (Math.abs(u[0] - ex) < 16 && Math.abs(u[1] - ey) < 16) { if (ex < 20 || ex > W - 20) ey += 18; else ex += 18; }
-    used.push([ex, ey]);
-    ctx.fillStyle = INK; ctx.fillRect(Math.round(ex) - 3, Math.round(ey) - 3, 7, 7);
-    ctx.fillStyle = col; ctx.fillRect(Math.round(ex) - 2, Math.round(ey) - 2, 5, 5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), 1, 1);
-    if (label) drawText(ctx, label, ex, ey + (ey > H / 2 ? -11 : 5), col);
+    used.push([Math.round(ex), Math.round(ey), Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), col, label, label ? Math.round(ex - (label.length * 4 + 1) / 2) : 0]);
   };
-  for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152',   // your team's crates only: the rest is clutter
- Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
-  const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
-  if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
+  if (me && m.phase !== 'over') {
+    for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
+    const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
+    if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
+  }
+  V.show(V.marks, used.length > 0);
+  const key = used.join(';');
+  if (key === V.marksKey || !used.length) return;
+  V.marksKey = key;
+  const c = V.kctx; c.clearRect(0, 0, W, H);
+  for (const [x, y, dx, dy, col, label, lx] of used) {
+    c.fillStyle = INK; c.fillRect(x - 3, y - 3, 7, 7);
+    c.fillStyle = col; c.fillRect(x - 2, y - 2, 5, 5);
+    c.fillStyle = '#ffffff'; c.fillRect(dx, dy, 1, 1);
+    if (label) drawText(c, label, lx, y + (y > H / 2 ? -11 : 5), col, 'left');
+  }
 }
 export { PIECES };

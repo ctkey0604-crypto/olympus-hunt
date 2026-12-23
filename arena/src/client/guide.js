@@ -22,7 +22,7 @@ export function resetGuide() { Records.guide = 0; saveRecords(); }
 export function updateGuide(m, me, touch, now) {
   const el = $('guide');
   const i = Records.guide || 0;
-  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { el.hidden = true; return; }
+  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { if (!el.hidden) el.hidden = true; return; }
   if (i === STEPS.length) {                          // all done: a last word, then gone for good
     el.hidden = false;
     if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
@@ -30,7 +30,7 @@ export function updateGuide(m, me, touch, now) {
     return;
   }
   const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  el.hidden = !me.alive;
+  if (el.hidden === me.alive) el.hidden = !me.alive;
   if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
   const key = i + ':' + v + ':' + touch;
   if (el.dataset.key !== key) {

@@ -49,6 +49,7 @@ export const Input = {
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
+  vw: 0, vh: 0,                      // the screen's size, kept (asking the browser mid-frame makes it lay the page out)
   press(a, v = true) { this.latch[a] = v; },
 };
 export function setBuild(on, piece) {
@@ -59,7 +60,8 @@ export function setBuild(on, piece) {
 }
 
 export function bindInput(canvas, ui) {
-  const I = Input;
+  const I = Input, size = () => { I.vw = innerWidth; I.vh = innerHeight; };
+  size(); addEventListener('resize', size);
   addEventListener('keydown', e => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (I.onKey && I.onKey(e)) { e.preventDefault(); return; }
@@ -517,7 +519,7 @@ export function sample(m, me, toWorld) {
   } else if (I.mode === 'touch' && S.release !== null) {
     b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
-    const a0 = toWorld(0, 0), a1 = toWorld(innerWidth, innerHeight), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
+    const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
     const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
     info.lock = t ? t.id : 0;
     const attacking = b.atk || I.held.atk;
@@ -542,7 +544,7 @@ export function sample(m, me, toWorld) {
   const q = Z.q;
   if (q) {
     if (!q.sent && (!(busy || a) || m.time - q.t > 0.3)) {
-      if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(innerWidth, innerHeight); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
+      if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
       b[q.act] = true; q.sent = true; q.t = m.time;
     }
     if (q.sent && q.aim !== undefined) b.aim = q.aim;

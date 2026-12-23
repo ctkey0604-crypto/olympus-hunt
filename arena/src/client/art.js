@@ -88,10 +88,14 @@ export function rotCanvas(src) { const c = mkCanvas(src.height, src.width), x = 
 // ---- drawing helpers that keep pixels crisp ----
 export function ellipse(x, cx, cy, rx, ry, col) {
   x.fillStyle = col;
+  let was = -1, top = 0, n = 0;                         // (rows of the same width go down as one block)
   for (let dy = -ry; dy <= ry; dy++) {
     const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
-    x.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2 + 1, 1);
+    if (w === was) { n++; continue; }
+    if (n) x.fillRect(Math.round(cx - was), top, was * 2 + 1, n);
+    was = w; top = Math.round(cy + dy); n = 1;
   }
+  if (n) x.fillRect(Math.round(cx - was), top, was * 2 + 1, n);
 }
 // A one-pixel line (Bresenham), so lines at any angle stay pixel-sharp.
 export function pline(x, x0, y0, x1, y1, col) {

@@ -258,13 +258,18 @@ function frame(def, pal) {
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
   return fr;
 }
-const CACHE = {};
+const CACHE = {}, BY_LOOK = new WeakMap();
 export const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
 const HAT_VIEW = { fdiag: 'front', bdiag: 'back' };    // hair styles and headwear treat a three-quarter view as front or back
 // Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front, back, fdiag, bdiag (stand, walk
 // and run only), roll: [4], dead, ghost }
 // look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
 export function bodyFrames(look) {
+  let F = BY_LOOK.get(look);                           // (asked several times a fighter a frame: no need to spell the look out each time)
+  if (!F) BY_LOOK.set(look, F = framesOf(look));
+  return F;
+}
+function framesOf(look) {
   const hat = look.hat || 'none', key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body, hat].join('|');
   if (CACHE[key]) return CACHE[key];
   const own = look.outfit || [look.trim || '#5a3a22', '#3a2416'], hp = HAT_PAL[hat] || {};

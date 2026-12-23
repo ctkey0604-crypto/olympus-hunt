@@ -1,0 +1,55 @@
+// How long a frame takes on a slow phone, for a fair comparison of two builds: the same busy moment of the same match,
+// held still, with your fighter pushed to and fro so the camera moves. The two are measured in turns, on an otherwise idle
+// computer. (An emulated phone: no real graphics chip, 60 Hz.)
+// The middle turn counts, not the average: something else on the computer slows one now and then.
+//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--calm: a quiet walk, nobody near]
+import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : +process.argv.splice(i, 2)[1]; };
+const calm = process.argv.includes('--calm') && !!process.argv.splice(process.argv.indexOf('--calm'), 1), rate = opt('rate', 6), turns = opt('turns', 5), secs = opt('secs', 2), files = process.argv.slice(2), mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], sleep = ms => new Promise(r => setTimeout(r, ms));
+const b = await chromium.launch();
+async function open(file) {
+  const ctx = await b.newContext({ ...devices['Pixel 7 landscape'] }), p = await ctx.newPage();
+  p.on('pageerror', e => console.log('ERROR', e.message));
+  await p.addInitScript(() => { let s = 5; window.same = true; Math.random = () => { if (window.same) return 0.3; s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
+  await p.goto(pathToFileURL(file).href ); await sleep(900);
+  for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen'); await sleep(700); }
+  await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');
+  await p.evaluate(() => { window.same = false; });                // (until here Math.random gave one number: the same map in every build)
+  await p.waitForFunction(() => window.ARENA.soundTest.TAKES.size > 40, null, { timeout: 30000 });   // (the sounds are recorded in the background first)
+  await p.touchscreen.tap(300, 200);
+  await p.evaluate(calm => {
+    const G = window.ARENA, m = G.m, me = G.me; m.phase = 'live'; m.countdown = 0; m.liveT = m.time;
+    const h = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team), x0 = h.tx * 16 + 8, y0 = h.ty * 16 + 40;
+    m.fighters.forEach((f, i) => { const a = i * 2.4, d = 14 + 5 * i; f.x = f.px = x0 + Math.cos(a) * d; f.y = f.py = y0 + Math.sin(a) * d * 0.6; f.moving = true; f.shieldT = 0; if (calm && f !== me) { f.x = f.px = x0 + 900; } });
+    if (!calm) [[-60, 0], [50, 30], [10, -40]].forEach(([x, y], i) => m.fires.push({ id: 900 + i, x: x0 + x, y: y0 + y, r: 22, t: 1, team: 1, by: 0 }));
+    const x = me.x, y = me.y; let n = 0;
+    window.hfPause(); document.getElementById('pause').style.display = 'none'; G.recs = [];
+    const go = () => { n++; me.x = me.px = x + Math.sin(n / 40) * 40; me.y = me.py = y + Math.cos(n / 55) * 25; requestAnimationFrame(go); }; go();
+  }, calm);
+  return { ctx, p, cdp: await ctx.newCDPSession(p), turns: [], by: {} };
+}
+const S = []; for (const f of files) S.push(await open(f));
+for (let k = 0; k < turns; k++) for (const s of S) {
+  await s.p.bringToFront(); await s.cdp.send('Emulation.setCPUThrottlingRate', { rate }); await sleep(400);
+  s.by = {};
+  const ev = [], add = d => ev.push(...d.value); s.cdp.on('Tracing.dataCollected', add);
+  await s.cdp.send('Tracing.start', { transferMode: 'ReportEvents', traceConfig: { includedCategories: ['devtools.timeline', 'toplevel'] } });
+  const t = await s.p.evaluate(s => new Promise(d => { const t = []; let l = 0; const t0 = performance.now(); const go = n => { if (l) t.push(n - l); l = n; n - t0 < s * 1000 ? requestAnimationFrame(go) : d(t); }; requestAnimationFrame(go); }), secs);
+  const done = new Promise(r => s.cdp.once('Tracing.tracingComplete', r)); await s.cdp.send('Tracing.end'); await done; s.cdp.off('Tracing.dataCollected', add);
+  await s.cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+  const pid = ev.filter(e => e.name === 'FireAnimationFrame').reduce((m, e) => (m[e.pid + ':' + e.tid] = (m[e.pid + ':' + e.tid] || 0) + 1, m), {}), main = Object.entries(pid).sort((a, b) => b[1] - a[1])[0][0], stack = [];
+  for (const e of ev.filter(e => e.ph === 'X' && e.dur && e.pid + ':' + e.tid === main).sort((x, y) => x.ts - y.ts || y.dur - x.dur)) {
+    while (stack.length && stack[stack.length - 1].end <= e.ts) stack.pop();
+    if (stack.length) s.by[stack[stack.length - 1].name] -= e.dur;
+    s.by[e.name] = (s.by[e.name] || 0) + e.dur; stack.push({ end: e.ts + e.dur, name: e.name });
+  }
+  const n = t.length, by = Object.fromEntries(Object.entries(s.by).map(([k, v]) => [k, v / 1000 / n])); t.sort((a, b) => a - b);
+  s.turns.push({ by, fps: 1000 * n / t.reduce((a, v) => a + v, 0), p95: t[Math.floor(n * 0.95)], all: Object.values(by).reduce((a, v) => a + v, 0) });
+}
+S.forEach((s, i) => {
+  const keys = Object.keys(s.turns[0].by).sort((a, b) => s.turns[0].by[b] - s.turns[0].by[a]).slice(0, 7);
+  console.log(`${files[i].split('/').slice(-3).join('/')}: ${mid(s.turns.map(t => t.fps)).toFixed(1)} fps, 95th percentile ${mid(s.turns.map(t => t.p95)).toFixed(0)} ms, busy ${mid(s.turns.map(t => t.all)).toFixed(1)} ms a frame: ` + keys.map(k => `${k} ${mid(s.turns.map(t => t.by[k] || 0)).toFixed(2)}`).join(' · '));
+});
+await b.close();

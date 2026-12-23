@@ -12,7 +12,9 @@ import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, remove
 const $ = id => document.getElementById(id);
 // The HUD's size: as designed on a phone held sideways, a step bigger on a laptop or Chromebook and more on a big
 // monitor (1.2 at 1280x720, 1.28 at 1366x768, at most 1.6), so its text reads the same at arm's length.
+let screenW = 0;                                         // (kept: asking the browser for it lays the page out again, and it's wanted every frame)
 export function sizeHud() {
+  screenW = innerWidth;
   const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(1.6, innerHeight / 600, innerWidth / 1066));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   return z;
@@ -77,11 +79,11 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
 
 // Your mats sit beside the pause buttons when they fit, and drop to a row under them when they'd reach the scores
 // (a narrow screen, a big pile of coins). Checked a few times a second: a forced layout, but a small one.
-let matsT = 0;
-function fitMats() {
+let matsT = 0, matsFor = '';
+function fitMats(key) {
   const now = performance.now();
-  if (now - matsT < 250) return;
-  matsT = now;
+  if (now - matsT < (key === matsFor ? 3000 : 250)) return;   // (only when a number or the screen changed; and now and then, in case)
+  matsT = now; matsFor = key;
   const B = document.body, had = B.classList.contains('mats-low');
   if (had) B.classList.remove('mats-low');
   const a = $('hLeft').getBoundingClientRect(), b = $('score').getBoundingClientRect();
@@ -102,14 +104,14 @@ export function updateHud(m, me, o) {
   set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
   cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
-  fitMats();
+  fitMats(me.coins + '|' + me.wood + '|' + me.stone + '|' + lead + '|' + screenW);
 
   // health, armor, stamina
   const hp = Math.max(0, me.hp), ar = me.armor;
   set('hpFill', 'width', (hp / me.maxHp) * 100 + '%'); set('hpGhost', 'width', (hp / me.maxHp) * 100 + '%');
   set('hpText', 'text', me.alive ? String(Math.ceil(hp)) : '');
   set('armorFill', 'width', Math.min(100, ar) + '%'); set('armorText', 'text', ar > 0 ? String(Math.ceil(ar)) : '');
-  set('stamFill', 'width', (me.stamina / me.maxStamina) * 100 + '%');
+  set('stamFill', 'transform', `scaleX(${Math.round((me.stamina / me.maxStamina) * 400) / 400})`);   // (it moves nearly every frame: stretched, not resized, so the page isn't laid out again)
   cls('stamBar', 'tired', me.exhausted);
   cls('hpFill', 'low', false); $('hpFill').parentElement.classList.toggle('low', hp < 30 && me.alive);
   // weapons
