@@ -1,9 +1,45 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.10.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.10.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.10.2 (23 Dec 2026): a fire blast worth pressing, bots that get hit, a new voice for the Golem. NOT live yet
+
+**What Connor said** after playing 0.10.1: "The bots are unrealistically good a dodging the golem and the embers are real boring
+to shoot like not a lot is going on when you press r", and "update the sound effects for the gollem as well". **Next, he
+asked:** make facing one way while walking another less clunky, for people on foot (its own version, after this one).
+
+- **Bots and the slam:** every bot ran from under every slam. Now it gets one chance a slam (`b.slam`, `b.clear` in `fight`,
+  bots.js): `mech.seen` (0.2) plus how well it dodges (0.02 to 0.45). `dodgeSwings` leaves Golems alone, so nothing rolls twice.
+- **The fire blast** (R, was "ember bolt"; `SPELLS.bolt`, data.js): press, and its chest fills with fire for 0.4 s while it comes
+  round to where you aimed (`act.type` 'blast', `updateBlast` in combat.js; predicted online like a swing). Then a kick
+  backwards and a big ball of fire: 34 px burst, people thrown back, trees and rocks felled, the ground alight, and five cinders
+  that fly over walls and burn where they land. Every 7 s, as before.
+- **How it's drawn:** the bursts are seven pictures a size, made once (`boomPic`, render.js), not particles. The first version used
+  so many particles that it filled a phone's whole budget (300). `disc()` does the same for the ground under every fire.
+- **On a phone** the blast's button sat where the scroll's is: far from the thumb, and on a small iPhone on top of the Golem. While
+  you drive it's now beside the red button, and bigger. `mech_play_check` checks it.
+- **Turning:** `windTurn` 6 → 8, `slamTurn` 1 → 1.6. With bots standing their ground it was facing the wrong way again (59%).
+- **Sounds:** steps, waking up, fists going up (new: the `raise` event, so people hear a slam coming), slam, a hit on its
+  stone, a hit on its crystal, going down, and charge, launch and burst. Three materials (`boom`, `grind`, `glass`, audio.js).
+  A phone's speaker plays little under 250 Hz, and only 1% of the old step was above that; now 16%. **Nobody has heard them yet.**
+
+**Measured with bots:**
+- `mech_check dodge` (new, with limits): the bot a slam is meant for is hit 62% of the time one on one, 67% with four about (0.10.1: 11%
+  and 50%).
+- `mech_check crowd`: facing away 33% (22% in 0.10.1), coming round 1.0 s (0.6 s), slams that hit 76% (27%), takedowns 5.5 (3.3).
+- `mech_check turrets 48`: the Hearth went out in 84% with no Turret, 34% with one, 16% with two (0.10.1: 86, 36, 23). Turrets hit a Golem harder for that
+  (`BUILDINGS.turret.mech` 190 → 225): at 190 the new blast made it 44 and 28.
+- `mech_check 40`, both versions, the same maps: 1.45 Golems a match (1.6), 2.1 takedowns each (0.9), 75% brought down (74%), 18% put a Hearth out (24%):
+  bots stop to fight whoever they can now hit. Points gained in the next 75 s: last team 13, leaders 7. Hearths out a match 2.45 (2.40). `siege_check` 2.53 (1.2 to 2.8 is right).
+- Tried and dropped: bot drivers who ignore people near the Hearth (no clear difference).
+- As if everyone kept buying them: 6 a match, nearly 4 at once, 2.9 Hearths out, 5.5 min.
+- Emulated phone slowed 6x, three Golems in a fight: 9.7 ms a frame (0.10.1: 11.8). All three firing as often as they can: 12.0 ms, 60 fps. Five times as
+  often as they can: 16.4 ms, 54 fps (18.8 ms before the particles were cut).
+- All checks pass, the online ones on a local server. smooth_check failed once with other work running, passed alone.
+- **Not measured, can't be here:** whether it's fun, how the sounds sound, real people dodging, a 120 Hz screen, a slow graphics chip.
 
 ## 0.10.1 (23 Dec 2026): a Golem that turns, that anyone can buy, seen from eight sides; a smaller death card. LIVE since 23 Dec
 
@@ -886,7 +922,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 9 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
-| `node test/mech_check.mjs [matches\|rules\|turrets\|crowd]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
+| `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |

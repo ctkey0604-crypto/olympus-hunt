@@ -23,7 +23,7 @@ const GUESS_MAX = 90;                  // no word from the server for this long:
 // What your own screen decides about your fighter; everything else (health, coins, what you carry) is the server's.
 const MINE = ['vx', 'vy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'exhausted', 'sprinting', 'slot', 'moving'];
 // What you do is heard and seen at once; the server's word of the same thing, a moment later, is then skipped.
-const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
+const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'charge', 'raise', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
 
 const clone = o => JSON.parse(JSON.stringify(o));
 

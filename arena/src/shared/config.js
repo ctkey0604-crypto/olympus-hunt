@@ -98,12 +98,13 @@ export const BASE_CONFIG = {
     hp: 2600, life: 120,           // health; and how long its fire lasts if nobody touches it (it's the same bar)
     wake: 4, away: 12,             // seconds it stands there coming to life; and never this many tiles or nearer to an enemy Hearth
     speed: 48, r: 11,              // walking speed, size
-    turn: 5, windTurn: 6, slamTurn: 1,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
+    turn: 5, windTurn: 8, slamTurn: 1.6,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
                                    // getting up from a slam: that's when you get behind it. (One slow speed was no fun with people all round you: Connor, 23 Dec)
     front: 0.4, back: 1.8, backArc: 1.05, fire: 0.8,   // how much of a hit it takes: from in front, on the crystal (this far either side of straight behind), from burning ground
     wall: 260, stone: 280, building: 150, hearth: 47,  // what one slam does to each kind of piece
     points: 8, coins: 60,          // for whoever brings it down
-    boltEvery: 7,                  // seconds between ember bolts
+    seen: 0.2,                     // bots: the chance of getting out from under a slam, on top of how well they dodge
+    boltEvery: 7,                  // seconds between fire blasts
   },
 
   shipment: {

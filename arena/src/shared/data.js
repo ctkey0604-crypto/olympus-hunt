@@ -36,7 +36,10 @@ export const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
-  bolt:     { name: 'Ember bolt',      short: 'Ember',    dmg: 24, r: 26, speed: 240, range: 210, wood: 110, stone: 80, building: 60, hearth: 15, blurb: 'The Golem throws fire from its chest' },   // (the Golem's own, never a scroll)
+  // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
+  // fire: people near are hurt and thrown back, trees and rocks go down, and cinders fly out over the walls and burn where they land.
+  bolt:     { name: 'Fire blast',      short: 'Blast',    dmg: 30, r: 34, speed: 300, range: 230, wood: 120, stone: 85, building: 65, hearth: 15, windup: 0.4, recover: 0.25, moveMul: 0.35, kick: 120, knock: 170, fire: { r: 14, t: 2.4, hot: 0.5 },
+    cinder: { n: 5, dmg: 8, r: 15, time: 0.45, near: 26, far: 46, wood: 20, stone: 10, building: 10, hearth: 2, fire: { r: 9, t: 1.6, hot: 0.5 } }, blurb: 'The Golem throws a ball of fire from its chest' },
 };
 export const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
@@ -80,7 +83,7 @@ export const BUILDINGS = {
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
   // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
-  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 190, wood: 0, stone: 0, building: 0, hearth: 0 },
+  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 225, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {

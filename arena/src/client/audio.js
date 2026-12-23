@@ -94,6 +94,12 @@ const bits = (d, t, vol, n, f, gap = 0.05) => { for (let i = 0; i < n; i++) { co
 // Flames catching or gusting.
 const flame = (d, t, vol, dur) => { noise(d, t, dur, vol, 'bandpass', 350, 1300, 0.5, dur * 0.25); noise(d, t, dur * 0.8, vol * 0.5, 'lowpass', 300, 120, 0.7, dur * 0.1); };
 
+// The Golem's: a great weight coming down (with enough above 200 Hz for a phone to play it), stone grinding on stone, and
+// its crystal: glass, a pure cold ring with a slow beat in it.
+const boom = (d, t, vol, f, dur) => { thud(d, t, vol * 0.72, f, dur); tone(d, t, dur * 0.6, vol * 0.7, 'triangle', f * 5.2, f * 2.2, 0.002); tone(d, t, dur * 0.3, vol * 0.3, 'square', f * 3.1, f * 1.4, 0.002); };
+const grind = (d, t, vol, dur, f0, f1) => { const n = Math.max(2, Math.round(dur / 0.055)); for (let i = 0; i < n; i++) { const k = i / n, f = f0 + (f1 - f0) * k; noise(d, t + dur * k + Math.random() * 0.02, 0.05 + Math.random() * 0.05, vol * (0.55 + 0.45 * Math.random()), 'bandpass', f * (1.6 + Math.random()), f * 1.4, 2.2, 0.012); } noise(d, t, dur, vol * 0.5, 'lowpass', f0 * 1.6, f1 * 1.6, 0.8, dur * 0.3); };
+const glass = (d, t, vol, n, dur) => { const f = hz(n); for (const [k, v, l] of [[1, 1, 1], [1.006, 0.7, 0.9], [2.32, 0.45, 0.6], [4.25, 0.25, 0.35]]) if (f * k < 12000) tone(d, t, dur * l, vol * v * 0.55, 'sine', f * k, f * k * 0.998, 0.003); };
+
 // A plucked string, worked out sample by sample (a burst of noise going round and round a loop, a little duller each
 // time: Karplus and Strong's trick), once per note, then kept.
 const STRINGS = new Map();
@@ -197,12 +203,29 @@ const SFX = {
   hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
   hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
   // the Golem
-  slam:   (d, t) => { thud(d, t, 1, 62, 0.5); noise(d, t, 0.45, 0.5, 'lowpass', 1200, 110); stone(d, t, 0.6, 520); bits(d, t + 0.08, 0.25, 5, 430, 0.06); },
-  mechStep: (d, t) => { thud(d, t, 0.8, 58, 0.26); noise(d, t, 0.14, 0.3, 'lowpass', 700, 160); stone(d, t + 0.03, 0.16, 420); },
-  mechUp: (d, t) => { noise(d, t, 1.6, 0.4, 'lowpass', 260, 700, 0.7, 0.5); bits(d, t + 0.15, 0.3, 9, 380, 0.11); thud(d, t + 1.1, 1, 60, 0.5); horn(d, t + 1.1, 33, 1.3, 0.26); flame(d, t + 1.2, 0.7, 0.9); },
-  mechDown: (d, t) => { steel(d, t, 0.5, 1900, 0.7); thud(d, t, 1, 55, 0.7); noise(d, t, 1.1, 0.6, 'lowpass', 1400, 90); bits(d, t + 0.1, 0.45, 12, 420, 0.08); thud(d, t + 0.35, 0.8, 70, 0.4); },
+// (each one the same three things: its weight, stone grinding on stone, and the crystal's cold ring. A phone's speaker plays
+  // nothing under about 200 Hz, so the weight has a body above that too: see boom)
+  golemRaise: (d, t) => { grind(d, t, 0.5, 0.42, 260, 520); tone(d, t, 0.5, 0.26, 'triangle', 62, 150, 0.3); air(d, t + 0.2, 0.4, 240, 900, 0.34, 0.8); },   // its fists going up: heard before they land
+  slam:   (d, t) => { boom(d, t, 0.9, 60, 0.55); noise(d, t + 0.012, 0.5, 0.45, 'lowpass', 1600, 110); stone(d, t + 0.006, 0.85, 460); stone(d, t + 0.04, 0.6, 640); noise(d, t, 0.22, 0.5, 'bandpass', 1500, 420, 0.7); bits(d, t + 0.09, 0.32, 8, 400, 0.055); glass(d, t + 0.01, 0.1, 74, 0.5); },
+  mechStep: (d, t) => { grind(d, t, 0.2, 0.1, 340, 260); boom(d, t + 0.07, 0.8, 62, 0.24); stone(d, t + 0.08, 0.26, 380); noise(d, t + 0.08, 0.16, 0.3, 'lowpass', 900, 160); glass(d, t + 0.08, 0.035, 81, 0.25); },
+  mechUp: (d, t) => {                                      // stones roll together, the crystal lights, its fire catches, and it roars
+    grind(d, t, 0.45, 1.15, 220, 420); noise(d, t, 1.3, 0.35, 'lowpass', 240, 800, 0.7, 0.9);
+    [0.12, 0.36, 0.56, 0.72, 0.85, 0.96].forEach((at, i) => { stone(d, t + at, 0.3 + i * 0.07, 340 + i * 50); thud(d, t + at, 0.25 + i * 0.08, 90, 0.12); });
+    [62, 69, 74, 81].forEach((n, i) => glass(d, t + 0.75 + i * 0.09, 0.16, n, 1.1));
+    boom(d, t + 1.15, 1, 56, 0.7); flame(d, t + 1.15, 0.9, 1.1); horn(d, t + 1.18, 33, 1.3, 0.3); horn(d, t + 1.2, 40, 1.15, 0.13);
+  },
+  golemHit: (d, t) => { stone(d, t, 0.85, 560); thud(d, t, 0.22, 140, 0.1); bits(d, t + 0.03, 0.14, 3, 700, 0.04); },     // its stone: not much gets through
+  crystal: (d, t) => { noise(d, t, 0.03, 0.8, 'highpass', 3600); glass(d, t, 0.42, 86, 0.65); glass(d, t + 0.02, 0.26, 93, 0.45); bits(d, t + 0.05, 0.2, 5, 2600, 0.045); thud(d, t, 0.5, 150, 0.14); },   // and its crystal: this is the place
+  mechDown: (d, t) => {                                    // the crystal bursts, the light runs out of it, and it comes down in pieces
+    noise(d, t, 0.05, 0.7, 'highpass', 3000); [93, 88, 81, 74].forEach((n, i) => glass(d, t + i * 0.05, 0.22, n, 0.9)); bits(d, t + 0.05, 0.3, 9, 2500, 0.05);
+    tone(d, t + 0.05, 0.9, 0.3, 'triangle', 330, 48, 0.02); flame(d, t + 0.1, 0.5, 0.7);
+    [[0.3, 0.6, 85], [0.52, 0.75, 72], [0.8, 1, 50]].forEach(([at, v, f]) => { boom(d, t + at, v, f, at > 0.7 ? 0.8 : 0.3); stone(d, t + at, v * 0.7, 420); });
+    noise(d, t + 0.3, 1.4, 0.5, 'lowpass', 1500, 100, 0.7, 0.4); bits(d, t + 0.85, 0.4, 14, 420, 0.07);
+  },
   ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
-  crystal: (d, t) => { steel(d, t, 0.45, 2300, 0.4); steel(d, t + 0.03, 0.25, 3100, 0.3); thud(d, t, 0.45, 120, 0.12); },
+  golemCharge: (d, t) => { noise(d, t, 0.42, 0.5, 'bandpass', 260, 2400, 0.8, 0.36); tone(d, t, 0.42, 0.3, 'triangle', 70, 210, 0.3); flame(d, t + 0.05, 0.4, 0.45); glass(d, t + 0.12, 0.12, 81, 0.4); },   // its fire blast: drawn in,
+  golemFire: (d, t) => { boom(d, t, 1, 72, 0.4); flame(d, t, 0.9, 0.7); noise(d, t, 0.5, 0.6, 'lowpass', 2600, 180); stone(d, t + 0.02, 0.35, 480); },                                                      // let go,
+  golemBlast: (d, t) => { boom(d, t, 1, 52, 0.8); thud(d, t + 0.05, 0.7, 88, 0.4); flame(d, t, 1, 1.1); noise(d, t, 0.9, 0.7, 'lowpass', 2000, 90); bits(d, t + 0.14, 0.4, 9, 460, 0.055); },            // and landing
   // shipments
   launch: (d, t) => { pluck(d, t, 33, 0.9, 'mute'); knock(d, t + 0.02, 0.5, 190, 0.12); air(d, t + 0.05, 0.4, 500, 1500, 0.3); },
   whistle:(d, t) => { tone(d, t, 1.2, 0.07, 'sine', 1700, 520, 0.2); noise(d, t, 1.2, 0.14, 'bandpass', 2000, 700, 2.5, 0.4); },

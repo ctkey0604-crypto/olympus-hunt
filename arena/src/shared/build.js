@@ -245,8 +245,10 @@ function linkCorners(m, f, b) {
 }
 
 // Firebombs: a jar bursts into flames that burn wooden walls fast, stone slowly, and enemies standing in it.
-export function startFire(m, x, y, team, owner) {
+// small: a Golem's, { r, t, hot }: smaller, shorter, and this much of the harm.
+export function startFire(m, x, y, team, owner, small = null) {
   const B = m.cfg.build.fire;
+  if (small) { m.fires.push({ id: m.nextId++, x, y, r: small.r, t: small.t, max: small.t, team, owner, acc: 0, hot: small.hot }); return; }
   m.fires.push({ id: m.nextId++, x, y, r: B.radius, t: B.time, max: B.time, team, owner, acc: 0 });
   emit(m, 'fire', { x, y, team });
 }

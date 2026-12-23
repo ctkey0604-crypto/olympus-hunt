@@ -7,6 +7,7 @@ import { firstBlock, lineClear, tileAt, moveCircle } from './physics.js';
 import { T } from './map.js';
 import { spawnLoot } from './loot.js';
 import { emit } from './events.js';
+import { rnd } from './rng.js';
 import { pieceAt, pieceDamage, damagePiece, startFire } from './build.js';
 import { hitNature, fell } from './nature.js';
 import { hurtMech } from './mech.js';
@@ -14,7 +15,7 @@ import { hurtMech } from './mech.js';
 export { emit };
 const SLAM = { w: 'slam', r: 0 };
 export const weaponOf = f => (f.mech ? SLAM : f.weapons[f.slot] || { w: 'fists', r: 0 });
-// The spell in hand: a scroll, or a Golem's ember bolt.
+// The spell in hand: a scroll, or a Golem's fire blast.
 export const spellOf = f => (f.mech ? 'bolt' : f.spell);
 export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 export const rolling = f => f.rollT > 0;
@@ -42,7 +43,8 @@ export function gainCoins(m, f, n, why) {
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
-  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
+  if (f.act && f.act.type === 'blast') f.aim += clamp(angDiff(f.aim, f.act.aim), -m.cfg.mech.windTurn * dt, m.cfg.mech.windTurn * dt);   // (charging: round to where you aimed when you pressed)
+  else if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
     const M = m.cfg.mech, most = f.mech ? (!f.act ? M.turn : f.act.struck ? M.slamTurn : M.windTurn) * dt : Infinity;   // (a Golem takes time to turn, most of all just after a slam: that's when you get behind it)
     f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -most, most) : I.aim;
   }
@@ -52,11 +54,11 @@ export function actFighter(m, f, I, dt) {
   f.mx = mx; f.my = my;
   if (m.phase === 'countdown') { f.mx = f.my = 0; f.sprinting = false; return; }
 
-  if (f.mech) {                                             // driving a Golem: walk, slam, and an ember bolt now and then
+  if (f.mech) {                                             // driving a Golem: walk, slam, and a fire blast now and then
     f.sprinting = false;
-    if (I.atk && !f.act && f.cd <= 0) f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 };
-    if (pressed('cast') && !f.act && m.time >= f.mech.boltT) castSpell(m, f);
-    if (f.act) updateSwing(m, f, dt);
+    if (I.atk && !f.act && f.cd <= 0) { f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 }; emit(m, 'raise', { id: f.id }); }
+    if (pressed('cast') && !f.act && m.time >= f.mech.boltT) { f.act = { type: 'blast', t: 0, aim: Number.isFinite(I.aim) ? I.aim : f.aim, struck: false }; emit(m, 'charge', { id: f.id }); }
+    if (f.act && f.act.type === 'blast') updateBlast(m, f, dt); else if (f.act) updateSwing(m, f, dt);
     return;
   }
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
@@ -175,6 +177,16 @@ function fireArrow(m, f, a, frac) {
   f.revealT = m.time + m.cfg.fighter.revealTime;
   emit(m, 'shoot', { id: f.id, frac });
 }
+// A Golem's fire blast: it charges, a moment longer if it still has to come round, and lets go with a kick backwards.
+function updateBlast(m, f, dt) {
+  const a = f.act, S = SPELLS.bolt;
+  a.t += dt;
+  if (!a.struck && a.t >= S.windup && (Math.abs(angDiff(f.aim, a.aim)) < 0.12 || a.t >= S.windup + 0.2)) {
+    a.struck = true; a.t = S.windup; castSpell(m, f);
+    f.vx -= Math.cos(f.aim) * S.kick; f.vy -= Math.sin(f.aim) * S.kick;
+  }
+  if (a.struck && a.t >= S.windup + S.recover) f.act = null;
+}
 // A spell scroll, read: used up at once.
 function castSpell(m, f) {
   const s = spellOf(f), S = SPELLS[s]; if (!S) return;
@@ -191,12 +203,13 @@ function castSpell(m, f) {
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {
-  const S = p.s === 'ember' ? BUILDINGS.turret : SPELLS[p.s || 'fireball'], TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
-  emit(m, 'fireball', { x, y, team: p.team, r: S.r });
-  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', p.s || 'fireball');
+  const S = p.s === 'ember' ? BUILDINGS.turret : p.s === 'cinder' ? SPELLS.bolt.cinder : SPELLS[p.s || 'fireball'], by = p.s === 'cinder' ? 'bolt' : p.s || 'fireball', TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'fireball', { x, y, team: p.team, r: S.r, s: p.s || 'fireball' });
+  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) { const a = angTo(x, y, g.x, g.y), k = S.knock || 0; hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', by, Math.cos(a) * k, Math.sin(a) * k); }
   const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
   for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
     const b = pieceAt(m, tx, ty);
+    if (!b && p.s === 'bolt' && owner && Math.hypot((tx + 0.5) * TS - x, (ty + 0.5) * TS - y) < 24) fell(m, owner, tx, ty);
     if (!b || b.team === p.team || seen.has(b.id)) continue;
     const near = (blk && blk.tx === tx && blk.ty === ty) || Math.hypot((tx + 0.5) * TS - x, (ty + 0.5) * TS - y) < S.r + 8;
     if (!near) continue;
@@ -204,7 +217,14 @@ function fireballBurst(m, p, x, y, blk) {
     const mat = PIECES[b.kind].mat;
     damagePiece(m, b, b.kind === 'hearth' ? S.hearth : mat === 'stone' ? S.stone : mat === 'wood' && (b.kind === 'wall' || b.kind === 'door') ? S.wood : S.building, owner, 'fire');
   }
-  if (!p.s || p.s === 'fireball') startFire(m, x, y, p.team, p.owner);
+  if (!p.s || p.s === 'fireball') startFire(m, x, y, p.team, p.owner); else if (S.fire) startFire(m, x, y, p.team, p.owner, S.fire);
+  if (p.s === 'bolt') {                                    // the cinders: out all round, over walls, down a moment later
+    const C = S.cinder, a0 = rnd(m) * Math.PI * 2;
+    for (let i = 0; i < C.n; i++) {
+      const a = a0 + ((i + rnd(m) * 0.6) / C.n) * Math.PI * 2, d = C.near + rnd(m) * (C.far - C.near);
+      m.projectiles.push({ id: m.nextId++, kind: 'fireball', x, y, px: x, py: y, vx: (Math.cos(a) * d) / C.time, vy: (Math.sin(a) * d) / C.time, high: true, owner: p.owner, team: p.team, life: C.time, dodged: [], s: 'cinder' });
+    }
+  }
 }
 function throwFire(m, f) {
   if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
@@ -282,13 +302,13 @@ export function updateFires(m, dt) {
     if (fi.acc < 0.25) continue;
     fi.acc -= 0.25;
     const owner = m.fighters.find(o => o.id === fi.owner) || null;
-    for (const g of m.fighters) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25, owner, 'fire', 'fire');
+    for (const g of m.fighters) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25 * (fi.hot || 1), owner, 'fire', 'fire');
     const r = Math.ceil((fi.r + 8) / TS), cx = Math.floor(fi.x / TS), cy = Math.floor(fi.y / TS);
     for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
       const b = pieceAt(m, tx, ty);
       if (!b || b.team === fi.team) continue;
       if (Math.hypot((tx + 0.5) * TS - fi.x, (ty + 0.5) * TS - fi.y) > fi.r + 9) continue;
-      damagePiece(m, b, pieceDamage(m, b, 'fire', null, 0.25), owner, 'fire');
+      damagePiece(m, b, pieceDamage(m, b, 'fire', null, 0.25) * (fi.hot || 1), owner, 'fire');
     }
   }
   m.fires = m.fires.filter(fi => fi.t > 0);

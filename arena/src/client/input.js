@@ -313,7 +313,7 @@ export function tossAim(m, me, act, view) {
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
     if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
-    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), ahead = d0 / speed + Input.lag, x = g.x + v.vx * ahead, y = g.y + v.vy * ahead, d = Math.hypot(x - me.x, y - me.y);
+    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), ahead = d0 / speed + Input.lag + (s === 'bolt' ? B.windup : 0), x = g.x + v.vx * ahead, y = g.y + v.vy * ahead, d = Math.hypot(x - me.x, y - me.y);
     if (d > far || d < near || !lineClear(m.map, me.x, me.y, x, y, me.team)) continue;
     const k = jar ? Math.abs(d - F.throw) : d;
     if (k < bs) { bs = k; best = Math.atan2(y - me.y, x - me.x); }
@@ -540,10 +540,10 @@ export function sample(m, me, toWorld) {
   const Z = I.toss, early = latch.fire || latch.cast;
   if (Z.go) { Z.q = { act: Z.go.act, aim: Z.go.aim, t: m.time, sent: false }; Z.go = null; }
   else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: I.mode === 'mouse' || (act === 'cast' && !I.aimedSpell) ? undefined : null, t: m.time, sent: false }; }
-  if (Z.q && Math.abs(m.time - Z.q.t) > 1) Z.q = null;       // (you fell since)
+  if (Z.q && Math.abs(m.time - Z.q.t) > 1.6) Z.q = null;       // (you fell since)
   const q = Z.q;
   if (q) {
-    if (!q.sent && (!(busy || a) || m.time - q.t > 0.3)) {
+    if (!q.sent && (!(busy || a) || m.time - q.t > (me.mech ? 1.4 : 0.3))) {   // (a Golem's slam takes that long)
       if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
       b[q.act] = true; q.sent = true; q.t = m.time;
     }

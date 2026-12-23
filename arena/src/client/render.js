@@ -358,7 +358,7 @@ export function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
   // scorch marks and the ground under fires
-  for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; ellipse(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
+  for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; disc(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
   // where a supply crate is about to land: its shadow, growing as it comes
   for (const d of m.drops) if (d.state === 'flying' && inView(d.x, d.y, 30)) drawLanding(ctx, m, d, t);
   // loot on the ground: a coloured glow by rarity; Rare and Legendary twinkle
@@ -520,6 +520,14 @@ function drawOver(ctx, m, fx, o, see) {
   for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
     if (p.hide || p.done || !see(x, y, 20)) continue;
+    if (p.s === 'bolt') { drawBlast(ctx, p, x, y, t); continue; }
+    if (p.s === 'cinder') {                                // a cinder, thrown up out of the burst and coming down
+      const k = clamp(p.life / SPELLS.bolt.cinder.time, 0, 1), up = Math.sin(k * Math.PI) * 20 + 3, X = Math.round(x), Y = Math.round(y - up);
+      ellipse(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
+      ctx.fillStyle = '#d9493b'; ctx.fillRect(Math.round(x - p.vx * 0.05) - 1, Y + (k > 0.5 ? 4 : -4), 2, 2); ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x - p.vx * 0.025) - 1, Y + (k > 0.5 ? 2 : -2), 3, 3);
+      ctx.fillStyle = INK; ctx.fillRect(X - 3, Y - 2, 6, 4); ctx.fillRect(X - 2, Y - 3, 4, 6); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.fillStyle = '#fff0b0'; ctx.fillRect(X - 1, Y - 1, 2, 2);
+      continue;
+    }
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -544,14 +552,15 @@ function drawOver(ctx, m, fx, o, see) {
   // ---- firebombs burning ----
   for (const fi of m.fires) {
     if (!see(fi.x, fi.y, fi.r * 1.4, fi.r + 12)) continue;
-    const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
+    const k = clamp(fi.t / 0.8, 0, 1) * clamp((fi.max + 0.1 - fi.t) * 5, 0.3, 1), n = fi.hot ? 3 : 8;   // (it catches quickly, and dies down at the end)
     const F = fireArt(fi, n);
-    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); disc(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
   drawParts(ctx, fx.parts, see);
+  for (const b of fx.booms) if (see(b.x, b.y, b.r + 8)) { const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N))); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
   for (const r of fx.rings) {
     if (!see(r.x, r.y, r.r1 + 4)) continue;
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
@@ -609,6 +618,13 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 // and sorted again every frame). (Its glow and scorch stay drawn a row at a time: a picture of them, drawn see-through,
 // rounds a shade differently.)
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
+// An ellipse of a size that's drawn a lot (the ground under a fire): its picture, made once. (ellipse() draws it row by row)
+const DISCS = new Map();
+function disc(ctx, x, y, rx, ry, col) {
+  const key = col + rx + ',' + ry; let c = DISCS.get(key);
+  if (!c) { if (DISCS.size > 40) DISCS.clear(); c = document.createElement('canvas'); c.width = Math.ceil(rx) * 2 + 3; c.height = Math.ceil(ry) * 2 + 3; ellipse(c.getContext('2d'), c.width >> 1, c.height >> 1, rx, ry, col); DISCS.set(key, c); }
+  ctx.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
+}
 function fireArt(fi, n = 8) {
   let F = FIRE_ART.get(fi.id);
   if (F && F.x === fi.x && F.y === fi.y && F.r === fi.r) return F;
@@ -773,6 +789,45 @@ function nextPose(m, f, fx, o) {
   pose.ang = st.ang;
   return (st.pose = pose);
 }
+// A Golem's ball of fire: a boiling ball out of its chest, coming down to run low over the ground, flames streaming off it
+// and its light on the grass. Four pictures of the ball, each drawn once.
+const BLAST = [];
+function blastBall(i) {
+  if (BLAST[i]) return BLAST[i];
+  const c = document.createElement('canvas'); c.width = c.height = 21; const g = c.getContext('2d');
+  const blob = (r, col, wob, dx = 0, dy = 0) => { g.fillStyle = col; for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) { const a = Math.atan2(y, x), q = r + wob * Math.sin(a * 5 + i * 1.57) + wob * 0.6 * Math.sin(a * 3 - i * 1.57); if (Math.hypot(x, y) <= q) g.fillRect(10 + x + dx, 10 + y + dy, 1, 1); } };
+  blob(9.2, INK, 0.7); blob(8.1, '#d9493b', 0.7); blob(6.7, '#ff7a2b', 0.8); blob(4.8, '#ffd463', 0.8, i % 2 ? 1 : 0, -1); blob(2.6, '#fff6d0', 0.5, i % 2 ? 0 : 1, -1);
+  return (BLAST[i] = c);
+}
+// A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
+const BOOM_N = 7, BOOMS = new Map();
+function boomPic(r, i) {
+  const key = r * 10 + i; let c = BOOMS.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = Math.ceil(r * 2.5) | 1; c.height = Math.ceil(r * 1.9) | 1; const g = c.getContext('2d'), cx = c.width >> 1, cy = c.height >> 1, n = r > 20 ? 11 : 7;
+  const out = [0.3, 0.52, 0.66, 0.76, 0.84, 0.9, 0.95][i], big = [0.42, 0.44, 0.38, 0.31, 0.23, 0.15, 0.08][i];
+  // [how much bigger than the bloom, its colour]: the ink edge first, the hottest last
+  const L = [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
+  for (const [k, col] of L) {
+    if (i > 2 && (col === '#fff6d0' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
+    if (i < 3) ellipse(g, cx, cy, r * (out + 0.1 + k), r * (out + 0.1 + k) * 0.72, col);   // (whole in the middle, until it tears)
+    for (let q = 0; q < n; q++) {
+      const a = (q / n) * Math.PI * 2 + 0.35 * Math.sin(q * 5.1 + r), d = r * out * (0.8 + 0.25 * Math.sin(q * 2.7 + 1)), w = r * (big * (0.8 + 0.3 * Math.sin(q * 3.9)) + k); if (w <= 0.6) continue;
+      ellipse(g, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.72 - i * r * 0.02, w, w * 0.9, col);
+    }
+  }
+  BOOMS.set(key, c); return c;
+}
+const BLAST_TAIL = ['#ffd463', '#ff9a3c', '#ff7a2b', '#ff7a2b', '#d9493b', '#d9493b', '#7a3326'];
+function drawBlast(ctx, p, x, y, t) {
+  const S = SPELLS.bolt, sp = Math.hypot(p.vx, p.vy) || 1, c = p.vx / sp, s = p.vy / sp, gone = S.range - p.life * sp, yy = y - 8 - 14 * clamp(1 - gone / 70, 0, 1), f = Math.floor(t * 24);
+  ctx.globalAlpha = 0.2; disc(ctx, x, y, 24, 14, '#ff8a3c'); ctx.globalAlpha = 0.35; ellipse(ctx, x, y, 8, 3, '#1c1512'); ctx.globalAlpha = 1;
+  for (let i = BLAST_TAIL.length; i >= 1; i--) {
+    const back = i * 5.2, w = Math.max(2, 14 - i * 1.7), wag = Math.sin(t * 34 + i * 1.7) * (0.6 + i * 0.45); if (back > gone + 6) continue;
+    const X = Math.round(x - c * back - s * wag - w / 2), Y = Math.round(yy - s * back + c * wag - w / 2 - i * 0.4), q = Math.max(1, Math.round(w * 0.25)), W = Math.round(w);
+    ctx.fillStyle = BLAST_TAIL[i - 1]; ctx.fillRect(X + q, Y, W - q * 2, W); ctx.fillRect(X, Y + q, W, W - q * 2);
+  }
+  ctx.drawImage(blastBall(f & 3), Math.round(x) - 10, Math.round(yy) - 10);
+}
 // The Golem: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
 // glinting. Coming to life it rises out of the ground, then its eyes catch.
 const MECH_WHITE = new Map(), MECH_VIEW = ['side', 'fdiag', 'front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag'];
@@ -787,12 +842,21 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
       img = document.createElement('canvas'); img.width = spr.c.width; img.height = spr.c.height;
       const g = img.getContext('2d'); g.drawImage(spr.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, 0, img.width, img.height); MECH_WHITE.set(spr.c, img);
     } }
-  x = Math.round(x) + (waking > 0 && up < 1 && Math.floor(t * 30) % 2 ? 1 : 0); y = Math.round(y);
+  // The fire blast: its chest fills with light while it charges (it shudders at the end), and it rocks back as it lets go.
+  const bl = a && a.type === 'blast' ? a : null, q0 = bl && !bl.struck ? clamp(bl.t / SPELLS.bolt.windup, 0.05, 1) : 0, rock = bl && bl.struck ? 1 - clamp((bl.t - SPELLS.bolt.windup) / SPELLS.bolt.recover, 0, 1) : 0;
+  x = Math.round(x - Math.cos(f.aim) * 4 * rock) + ((waking > 0 && up < 1) || q0 > 0.55 ? Math.floor(t * 30) % 2 : 0); y = Math.round(y - Math.sin(f.aim) * 3 * rock);
   const h = Math.max(1, Math.round(img.height * up)), feet = y + 5, d = flip ? -1 : 1;
   ctx.globalAlpha = 1;
   if (isMe) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#ebc152'; for (let i = 0; i < 28; i++) { const q = (i / 28) * Math.PI * 2; ctx.fillRect(Math.round(x + Math.cos(q) * 17), Math.round(y + 2 + Math.sin(q) * 7), 1, 1); } ctx.globalAlpha = 1; }
   if (flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, img.width, h, -spr.ax, feet - Math.min(h, spr.ay), img.width, h); ctx.restore(); }
   else ctx.drawImage(img, 0, 0, img.width, h, x - spr.ax, feet - Math.min(h, spr.ay), img.width, h);
+  if (q0) {                                               // light on the ground, and sparks drawn in to its chest from all round
+    const cx = x + Math.round(Math.cos(f.aim) * 9), cy = feet - 28;
+    ctx.globalAlpha = 0.12 + 0.2 * q0; ellipse(ctx, x + Math.cos(f.aim) * 12, feet - 4 + Math.sin(f.aim) * 8, 18 + 14 * q0, 9 + 7 * q0, '#ff8a3c');
+    if (view !== 'back' && view !== 'bdiag') { ctx.globalAlpha = 0.25 + 0.45 * q0; ellipse(ctx, cx, cy, 5 + 7 * q0, 5 + 7 * q0, '#ff9a3c'); ctx.globalAlpha = 0.5 + 0.5 * q0; ellipse(ctx, cx, cy, 2 + 5 * q0, 2 + 5 * q0, '#ffd463'); ellipse(ctx, cx, cy, 1 + 2.5 * q0, 1 + 2.5 * q0, '#fff6d0'); }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) { const an = i * 2.4 + f.id, d = 34 * (1 - ((t * 2.6 + i * 0.37) % 1)); ctx.fillStyle = d < 12 ? '#fff0b0' : i % 2 ? '#ffd463' : '#ff9a3c'; ctx.fillRect(Math.round(cx + Math.cos(an) * d), Math.round(cy + Math.sin(an) * d * 0.8), 2, d < 20 ? 2 : 1); }
+  }
   if (up >= 1) {
     const fl = tm.flame, eye = lit ? fl[2] : '#4a3a30';
     ctx.fillStyle = eye;

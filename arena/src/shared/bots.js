@@ -791,9 +791,9 @@ function driveMech(m, f, b, I, dt) {
   if (piece && (piece.hearth || !who || bd > 26)) { face = angTo(f.x, f.y, piece.x, piece.y); hit = true; }
   else if (who) { face = angTo(f.x, f.y, who.x, who.y); hit = true; }
   if (hit && Math.abs(angDiff(f.aim, face)) < 0.4 + m.cfg.mech.windTurn * WEAPONS.slam.windup * 0.6) I.atk = true;   // (it comes round while its fists go up)
-  if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // an ember bolt: at their walls, or whoever is out of reach
+  if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // a fire blast: at their walls, or whoever is out of reach
     const h = Math.hypot(to.x - f.x, to.y - f.y), t = h < 200 ? to : far;
-    if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 0.15) I.cast = !f.prev.cast; }
+    if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 1.5) I.cast = !f.prev.cast; }
   }
   if (b.nudge > 0) a = b.nudgeA;
   if (!(piece && piece.hearth)) { I.mx = Math.cos(a); I.my = Math.sin(a); }
@@ -1018,11 +1018,14 @@ function fight(m, f, b, I, tgt, dt) {
     }
     return { x: ax, y: ay };
   }
-  // A Golem: out from under its fists while they go up, then in: just after a slam it can hardly turn. Else round to the
-  // crystal on its back, out of reach, and only then in.
+  // A Golem: out from under its fists while they go up, if it sees the slam coming (once a slam, better bots more often:
+  // running from every one of them made it no fun to drive), then in: just after a slam it can hardly turn. Else round to
+  // the crystal on its back, out of reach, and only then in.
   if (tgt.mech) {
     const A = tgt.act, S = WEAPONS.slam, out = angTo(tgt.x, tgt.y, f.x, f.y);
-    if (A && A.type === 'swing' && !A.struck && A.t > b.sk.react * 0.5 && d < S.reach + f.r + 10) {
+    const fists = A && A.type === 'swing' && !A.struck && d < S.reach + f.r + 10;
+    if (fists && A.t > b.sk.react * 0.5 && b.slam !== A) { b.slam = A; b.clear = rnd(m) < m.cfg.mech.seen + b.sk.dodge; }
+    if (fists && b.slam === A && b.clear) {
       I.mx = Math.cos(out); I.my = Math.sin(out); I.sprint = f.stamina > 15; I.atk = false;
       return { x: tgt.x, y: tgt.y };
     }
@@ -1056,7 +1059,7 @@ function fight(m, f, b, I, tgt, dt) {
 // Seeing an enemy wind up a swing nearby, a skilled bot may roll out of the way, if it has the stamina.
 function dodgeSwings(m, f, b, I, tgt, d) {
   const a = tgt.act;
-  if (!a || a.type !== 'swing' || a.struck || a === b.lastSwing) return;
+  if (!a || a.type !== 'swing' || a.struck || a === b.lastSwing || tgt.mech) return;   // (a Golem's slam: see above)
   if (d > WEAPONS[a.w].reach + 16) return;
   if (a.t < b.sk.react * 0.45) return;                 // it takes a moment to see a swing coming: quick ones often land
   b.lastSwing = a;

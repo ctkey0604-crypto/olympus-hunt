@@ -34,7 +34,7 @@ import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './cha
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], booms: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -368,7 +368,7 @@ function updateFx(dt) {
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
   if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
-  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0);
+  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
   if (G.m) for (const f of G.m.fighters) {
@@ -497,7 +497,7 @@ function onEvent(e) {
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, e.back ? '#7fe9ff' : isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.mech) {                                      // a Golem: stone from the front, its crystal ringing from behind
         if (e.back && where(g.x, g.y)[0] > 0.05) sparks(fx.parts, g.x - Math.cos(g.aim) * 10, g.y - Math.sin(g.aim) * 8, 26, 6, 0, 7, 110, ['#bdf6ff', '#4cc9e8', '#ffffff']);
-        if (e.cause !== 'fire') sfx(e.back ? 'crystal' : 'stoneHit', g.x, g.y, 0.8);
+        if (e.cause !== 'fire') sfx(e.back ? 'crystal' : 'golemHit', g.x, g.y, 0.8);
         if (isMe(e.id) && e.back) G.shake = Math.max(G.shake, 2);
         break;
       }
@@ -554,13 +554,21 @@ function onEvent(e) {
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
+    case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
+    case 'charge': sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
       const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
+      if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
+        const c = Math.cos(f.aim), sn = Math.sin(f.aim), x = f.x + c * 14, y = f.y + sn * 9, [v] = where(x, y);
+        if (v > 0.03) { fx.booms.push({ x, y: y - 20, r: 13, life: 0.16, max: 0.16 }); sparks(fx.parts, x, y, 20, 10, f.aim, 1.1, 230); embers(fx.parts, x, y, 18, 5, FIRE, 14, 34); smoke(fx.parts, x, y, 18, 4, 7, undefined, 12); dust(fx.parts, f.x - c * 8, f.y + 5, 6, 48, EARTH, 6); fx.rings.push({ x, y: y - 14, r0: 4, r1: 26, life: 0.25, max: 0.25, col: '#ffd463' }); }
+        sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
+        break;
+      }
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
       motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' || e.s === 'bolt' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
-      if (isMe(e.id) && e.s !== 'bolt') toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
+      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
+      if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
     case 'mechUp': {
@@ -569,7 +577,7 @@ function onEvent(e) {
       if (isMe(e.id)) setBuild(false);
       if (quiet()) break;
       sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
-      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Ember: throw fire' : 'Click: slam. R: throw fire'}. Keep them off your back`, 'gold', 3.5);
+      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
       else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
       else if (me && G.time - (G.golemT || -99) < 40) toast(`${tm.name} called up another Golem`, 'bad');   // (the big warning once in a while: a team can have several)
       else if (me) { G.golemT = G.time; banner('A Golem is coming!', `${esc(tm.name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3); }
@@ -589,7 +597,17 @@ function onEvent(e) {
     }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
     case 'fireball': {
-      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s, or a Golem’s)
+      if (e.s === 'bolt') {                              // a Golem's: the biggest there is
+        const [v] = where(e.x, e.y);
+        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r, life: 0.36, max: 0.36 }); sparks(fx.parts, e.x, e.y, 7, 18, 0, 7, 260); embers(fx.parts, e.x, e.y, 6, 12, FIRE, 40, 52); smoke(fx.parts, e.x, e.y, 9, 7, 10, undefined, 34); burst(e.x, e.y - 4, 6, ['#ff7a2b', '#ffd463', '#d9493b'], 150, 8, 2); chips(fx.parts, e.x, e.y, 4, 7, EARTH, 0, 7, 130); for (const [q, t] of [[1, 0.32], [1.5, 0.5]]) fx.rings.push({ x: e.x, y: e.y - 2, r0: 6, r1: e.r * q, life: t, max: t, col: q > 1 ? '#ff9a3c' : '#fff0b0' }); }
+        sfx('golemBlast', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 7); if (v > 0.6) buzz(35);
+        break;
+      }
+      if (e.s === 'cinder') {                            // one of its cinders comes down
+        if (where(e.x, e.y)[0] > 0.03) { fx.booms.push({ x: e.x, y: e.y - 3, r: 10, life: 0.2, max: 0.2 }); sparks(fx.parts, e.x, e.y, 4, 3, 0, 7, 130); embers(fx.parts, e.x, e.y, 4, 2, FIRE, 10, 36); } sfx('fireHit', e.x, e.y, 0.45);
+        break;
+      }
+      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s)
         sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
         break;
       }

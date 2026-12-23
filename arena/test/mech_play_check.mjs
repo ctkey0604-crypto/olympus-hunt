@@ -35,8 +35,10 @@ async function go(name, opts) {
   await p.screenshot({ path: `${shots}mech_${name}_3wake.png` }); await W(3800);
   s = await st(); console.log('     on screen: ' + s.vis.join(' ') + ' · health ' + s.hp);
   check(!s.vis.some(i => ['tRoll', 'tSwap', 'tHeal', 'tFire', 'tBuild', 'tShip', 'slots', 'itBuild'].includes(i)) && s.vis.includes(touch ? 'tSpell' : 'itSpell'), `${name}: only its own buttons`);
-  if (touch) await p.tap('#tSpell'); else await p.keyboard.press('KeyR'); await W(150);
-  s = await st(); check(s.mech.boltT > 0 && await p.evaluate(() => window.ARENA.m.projectiles.some(q => q.s === 'bolt')), `${name}: ember bolt`);
+  if (touch) { const g = await p.evaluate(() => { const q = i => { const r = document.querySelector(i).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }, a = q('#tSpell'), b = q('#tAtk'); return Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2]; }); check(g > 4 && g < 40, `${name}: the blast button is by the thumb, ${g.toFixed(0)} px from the red one`); }
+  if (touch) await p.tap('#tSpell'); else await p.keyboard.press('KeyR'); await W(250); await p.screenshot({ path: `${shots}mech_${name}_4charge.png` });
+  check((await p.evaluate(() => window.ARENA.me.act?.type)) === 'blast', `${name}: charging as soon as it's pressed`); await W(330);
+  s = await st(); check(s.mech.boltT > 0 && await p.evaluate(() => window.ARENA.m.projectiles.some(q => q.s === 'bolt')), `${name}: fire blast`);
   await p.screenshot({ path: `${shots}mech_${name}_4bolt.png` }); await W(900);
   const at = await st();
   if (touch) { const c = await p.context().newCDPSession(p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 250 }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 215, y: 250 }] }); await W(1200); await p.screenshot({ path: `${shots}mech_${name}_5walk.png` }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }

@@ -160,7 +160,8 @@ export function worldParts(P, m, view, dt) {
     if (b.kind === 'hearth') { const fl = TEAMS[b.team].flame; if (often(6)) embers(P, x, y, 14, 1, [fl[1], fl[2], fl[2]], 9, 30); if (often(2.6)) smoke(P, x, y, 24, 1, 5); }
     else if (b.hp < b.maxHp * 0.4 && often(sizeOf(b.kind) > 1 ? 3 : 0.7)) smoke(P, x, y - 2, h + 2, 1, sizeOf(b.kind) > 1 ? 5 : 3, SMOKE, h);
   }
-  for (const f of m.fires) if (seen(f.x, f.y)) { if (often(14)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  for (const f of m.fires) if (seen(f.x, f.y)) { const k = f.hot ? 0.16 : 1; if (often(14 * k)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7 * k)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  for (const p of m.projectiles) if (p.s === 'bolt' && seen(p.x, p.y)) { if (often(30)) embers(P, p.x, p.y, 10, 1, FIRE, 10, 16); if (often(16)) smoke(P, p.x, p.y, 11, 1, 5, SMOKE, 6); }   // (a Golem's ball of fire)
   if (often(1.6)) {                                       // a leaf comes loose somewhere in view
     const tx = Math.floor((view.x + R() * view.w) / TS), ty = Math.floor((view.y + R() * view.h * 1.1) / TS);
     if (tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && m.map.tiles[ty * m.map.n + tx] === T.TREE) leaves(P, (tx + 0.5) * TS, (ty + 1) * TS, 26, 1);

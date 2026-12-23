@@ -6,6 +6,7 @@
 //   node test/mech_check.mjs 12 '{}' only 12                called up 12 tiles from an enemy Hearth, as if from an outpost there    rules: only the rules
 //   node test/mech_check.mjs 8 '{"bots":6,"cost":{"wood":60,"stone":30,"coins":120}}' only     as if everyone on every team kept buying them
 //   node test/mech_check.mjs crowd [fights] ['{"turn":4}']   3 or 4 enemies round it in the open, and a driver who faces the nearest one and keeps swinging
+//   node test/mech_check.mjs dodge [fights] ['{"seen":0.1}']   how often a slam hits the bot it's meant for, one on one and against four
 //   node test/mech_check.mjs turrets [charges] ['{"mech":120}']   the same charge at the same fort with 0, 1 and 2 Turrets (other numbers for the Turret)
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
@@ -76,7 +77,7 @@ if (!isMainThread) parentPort.on('message', job => parentPort.postMessage(job.tu
 else {
   let problems = 0; const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) problems++; };
   rules(check);
-  if (process.argv[2] === 'crowd') crowdTest(check); else if (process.argv[2] === 'turrets') await turretTest(check); else if (process.argv[2] !== 'rules') await balance();
+  if (process.argv[2] === 'crowd') crowdTest(check); else if (process.argv[2] === 'dodge') dodgeTest(check); else if (process.argv[2] === 'turrets') await turretTest(check); else if (process.argv[2] !== 'rules') await balance();
   console.log(problems ? problems + ' problem(s)' : 'The Golem works');
   process.exit(problems ? 1 : 0);
 }
@@ -127,7 +128,9 @@ function rules(check) {
   step(m, f, { atk: true, aim: 0 }, 60); check(foe.hp < foe.maxHp - 30, `its fists hurt (${foe.maxHp - foe.hp})`);
   { const m2 = fresh(), g = m2.fighters[0]; g.mech = { hp: M.hp, max: M.hp, boltT: 0 }; g.r = M.r; g.x = m2.map.cx; g.y = m2.map.cy + 40; g.aim = 0; const tx = Math.floor((g.x + 30) / 16), ty = Math.floor((g.y - 4) / 16), w = addPiece(m2, tx, ty, 'stone', 1); let n = 0; while (pieceAt(m2, tx, ty) && n++ < 12) { const k = g.swings; while (g.swings === k) stepMatch(m2, { [g.id]: { atk: true, aim: 0 } }); } check(w.hp <= 0 && n >= 2 && n <= 4, `a stone wall takes ${n} slams`); }
   step(m, f, {}, 90);
-  { const e2 = step(m, f, { cast: true, aim: 0 }); step(m, f, {}); const e3 = step(m, f, { cast: true, aim: 0 }); check(e2.some(e => e.type === 'cast' && e.s === 'bolt') && !e3.some(e => e.type === 'cast'), 'an ember bolt, then a wait for the next'); }
+  { f.x = m.map.cx; f.y = m.map.cy + 40; step(m, f, { aim: 0 }, 60); const x0 = f.x, y0 = f.y, e2 = step(m, f, { cast: true, aim: 2.2 }), q = step(m, f, { aim: 0 }, 18), off = step(m, f, { aim: 0 }, 12); const p = m.projectiles.find(o => o.s === 'bolt');
+    check(e2.some(e => e.type === 'charge') && !q.some(e => e.type === 'cast') && off.some(e => e.type === 'cast' && e.s === 'bolt') && p && Math.abs(Math.atan2(p.vy, p.vx) - 2.2) < 0.2, 'a fire blast: it charges first, coming round to where it was aimed, then lets go');
+    const e4 = step(m, f, { aim: 0 }, 100), b = e4.filter(e => e.type === 'fireball'); check(b.filter(e => e.s === 'bolt').length === 1 && b.filter(e => e.s === 'cinder').length === 5 && Math.hypot(f.x - x0, f.y - y0) > 4, 'it kicks back, it bursts, and five cinders land round it'); check(!step(m, f, { cast: true, aim: 0 }, 30).some(e => e.type === 'cast'), 'then a wait for the next'); step(m, f, {}); }
   { // a turret: an ember over the walls, at the Golem first; it hurts people and Golems, and nothing built
     const m2 = fresh(), g = m2.fighters[0], TS = 16, tx = Math.floor(m2.map.cx / TS), ty = Math.floor(m2.map.cy / TS) + 12, [e1, e2] = m2.fighters.filter(q => q.team === 1);
     const t = addPiece(m2, tx, ty, 'turret', 0), near = addPiece(m2, tx + 5, ty, 'stone', 1); m2.liveT = 499;
@@ -180,6 +183,34 @@ function crowdTest(check) {
   const back = sum(u => u.back) / sum(u => u.all);
   check(off < 0.4 && W[W.length >> 1] < 1.1 && W[Math.floor(W.length * 0.9)] < 1.8, 'with people all round, it comes round to them in about a second (0.10.0, which was no fun: 3.3 s, 99% facing away)');
   check(hits > 0.2, 'and enough slams land'); check(back > 0.6, 'and its crystal can still be reached: most of what they do is from behind');
+}
+// How well bots get out of the way: a plain driver walks at the nearest one and swings when it's in reach. How often is the one
+// it goes for hit? (0.10.1: 11% one on one. "The bots are unrealistically good a dodging the golem": Connor, 23 Dec)
+function dodgeTest(check) {
+  const n = +process.argv[3] || 60, tune = JSON.parse(process.argv[4] || '{}'), res = {};
+  for (const many of [1, 4]) {
+    let slams = 0, hits = 0, ran = 0;
+    for (let k = 0; k < n; k++) {
+      const cfg = makeConfig({}); Object.assign(cfg.mech, tune); const m = createMatch({ seed: 5000 + k * 37, cfg }), TS = m.map.tile;
+      m.phase = 'live'; m.time = 500; m.liveT = 200; for (const f of m.fighters) { f.alive = false; f.respawnT = 1e9; }
+      const f = m.fighters[0], T = 1 + (k % 2), foes = m.fighters.filter(g => g.team === T).sort((a, b) => ((a.id * 7 + k) % 11) - ((b.id * 7 + k) % 11)).slice(0, many), at = m.map.forts[0], cx = at.x, cy = at.y + 5 * TS;
+      f.alive = true; callMech(m, f, cx, cy); f.mech.wakeT = f.mech.boltT = 0; f.cd = 0;
+      foes.forEach((g, i) => { const a = 1 + (i / many) * 6.28; Object.assign(g, { alive: true, hp: g.maxHp, shieldT: 0, x: cx + Math.cos(a) * 60, y: cy + Math.sin(a) * 60, px: cx, py: cy }); g.weapons[0] = { w: ['sword', 'axe', 'spear'][(i + k) % 3], r: 1 }; g.slot = 0; });
+      let aim = null, got = false;
+      for (let i = 0; i < 60 * 15 && f.mech; i++) {
+        const I = botInputs(m, {}); let t = null, d = 1e9; for (const g of foes) if (g.alive) { const q = Math.hypot(g.x - f.x, g.y - f.y); if (q < d) { d = q; t = g; } } if (!t) break;
+        for (const g of foes) g.hp = g.maxHp;
+        const a = Math.atan2(t.y - f.y, t.x - f.x), was = f.act; I[f.id] = { mx: d > 20 ? Math.cos(a) : 0, my: d > 20 ? Math.sin(a) : 0, aim: a, atk: d < 38 };
+        stepMatch(m, I);
+        if (f.act && f.act !== was) { aim = t; got = false; slams++; }
+        for (const v of m.events) if (v.type === 'hit' && v.w === 'slam' && aim && v.id === aim.id && !got) { got = true; hits++; }
+        if (was && !f.act && aim && !got && Math.hypot(aim.x - f.x, aim.y - f.y) > 38) ran++;
+      }
+    }
+    res[many] = hits / slams; console.log(`${many} bot${many > 1 ? 's' : ' '}: ${slams} slams, the one aimed at was hit ${Math.round(100 * hits / slams)}% of the time`);
+  }
+  if (process.argv[4]) return;
+  check(res[1] > 0.5 && res[1] < 0.9 && res[4] > 0.45, 'bots are hit by about as many slams as people would be: they still get out from under some');
 }
 async function turretTest(check) {
   const out = [];
