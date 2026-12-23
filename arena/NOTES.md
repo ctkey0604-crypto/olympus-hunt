@@ -5,11 +5,13 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.0 (23 Dec 2026): the Golem, the Turret, an even build menu. Built, NOT live yet
+## 0.10.0 (23 Dec 2026): the Golem, the Turret, an even build menu. LIVE since 23 Dec
 
-The live version is 0.9.5. **Ask Connor before putting 0.10.0 live**: every version needs its own yes. `npx wrangler deploy`
-needs a Cloudflare sign-in, which a new container doesn't have: `npx wrangler login` gives a link for him to approve. Wait
-half a minute before the live checks.
+Worker version d54a3b34-8ae2-4c60-bca5-144089d9358f, the build of commit ada995c. The live page matches it; online_check,
+mm_check and rejoin_check passed on the live site, a match was opened there on an emulated phone without errors, and Olympus
+Hunt still answers. To go back to 0.9.5: dd6806fd-b547-4060-b613-28d23dc3f541. **Every version needs Connor's own yes.** A
+new container isn't signed in to Cloudflare: `npx wrangler login --device` prints a link and a code (good for 5 minutes).
+Not heard yet: how it plays on his phone, and with real people.
 
 **What Connor decided** (23 Dec): "just want it to be a juggernaut" that can "deal significant damage to forts while still
 being balanced"; nobody comes back to life at it; one player drives it and it carries nobody; magic, not guns; a weak spot
@@ -60,7 +62,7 @@ score moves over, and below 700 px of width the clock is left out.
 - play_check's fireball scroll failed about one run in three (0.9.5 too): it had already burst on a tree. It looks for the fire too now.
 - The `fireball` event carries its size `r`: only the Fireball scroll gets the big burst.
 
-## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. LIVE since 23 Dec
+## 0.9.5 (23 Dec 2026): smooth scrolling, even frames, the fps breakdown, the bow. Was live on 23 Dec, until 0.10.0
 
 Worker version dd6806fd-b547-4060-b613-28d23dc3f541, the build of commit f4aa8d2; the live page matches it, and online_check,
 mm_check and rejoin_check passed. To go back to 0.9.4: 15153242-112c-483e-a8eb-75acf662f1ef. Connor, 23 Dec: "Ill test further
