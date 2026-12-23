@@ -102,7 +102,7 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 .bar.hp i{background:var(--blood);box-shadow:inset 0 -3px 0 #0004;transition:width .12s steps(3)}
 .bar.hp s{background:#fff6d8;transition:width .5s .25s}
 .bar.armor i{background:#a7c4d8;box-shadow:inset 0 -2px 0 #0003}
-.bar.stam i{background:#ebc152;box-shadow:inset 0 -2px 0 #0003}
+.bar.stam i{width:100%;transform-origin:left;background:#ebc152;box-shadow:inset 0 -2px 0 #0003}
 .bar.stam.tired i{background:#8a6a3a}
 .bar.stam.tired{animation:shake .3s steps(2) 2}
 @keyframes shake{50%{transform:translateX(2px)}}
@@ -169,7 +169,10 @@ body.building.touch #banner.start{display:none}   /* phones: the start banner gi
 #respawnText .lost{color:#ff9a84;font-size:13px}
 #respawnText .back{font-family:var(--display);font-size:clamp(26px,calc(var(--u)*6),48px);line-height:1;margin-top:6px;text-shadow:0 2px 0 #000}
 #game{transition:filter .5s}
-#game.down{filter:grayscale(.8) brightness(.8)}
+#game.down,#game.down~#gameMarks{filter:grayscale(.8) brightness(.8)}
+/* your own fighter, and the markers at the edge: canvases of their own, moved by real pixels (createView in render.js) */
+#gameMe,#gameMarks{position:fixed;left:0;top:0;image-rendering:pixelated;image-rendering:crisp-edges;pointer-events:none}
+#game,#gameMe{will-change:transform}   /* (moved every frame: the browser needn't sort its layers out again each time) */
 #respawnText small{display:block;font-family:var(--ui);font-size:14px;color:var(--bone);margin-top:6px;text-align:center}
 
 /* ---------------- touch controls ---------------- */
@@ -318,8 +321,12 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #pmActs button.no small{color:#ff8a6c}
 #tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:13px}   /* at your armory it takes Ship's place */
 #touch:has(#tUp:not([hidden])) #tShip{display:none}
-@keyframes buildHint{0%,100%{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}50%{box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa}}
-#itBuild.hint,#tBuild.hint{animation:buildHint 1.1s ease-in-out infinite}
+/* (the glow is a picture that fades in and out: a changing shadow would be painted again every frame, blur and all) */
+@keyframes buildHint{0%,100%{opacity:0}50%{opacity:1}}
+#itBuild.hint,#tBuild.hint{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
+#itBuild.hint{position:relative}
+#itBuild.hint::after,#tBuild.hint::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa;pointer-events:none;will-change:opacity;animation:buildHint 1.1s ease-in-out infinite}
+#stickBase.live,#stickBase.live #stickKnob{will-change:transform}   /* under your thumb: moved without painting it again */
 #pieceMenu.below{transform:translate(-50%,0)}
 #menu.panel-open .party{transform:translateX(calc(-1 * min(190px,24vw)));transition:transform .25s}.party{transition:transform .25s}
 #modePick{display:flex;gap:4px}
@@ -364,7 +371,7 @@ body.building #armoryPick{display:none}
 @media (max-height:500px){.lobby-info{display:none}.lobby-play{min-width:0;padding:6px 8px;gap:4px}#playBtn{font-size:28px;padding:8px 20px}.logo .sub{display:none}#emblem{width:40px}.squad{display:none}}
 @media (max-height:500px){.lobby-nav button{padding:6px 8px;font-size:12px}.lobby-top h1{font-size:34px}.pslot.me canvas{width:124px}.pslot.me b{font-size:15px}.lobby-top{flex-wrap:nowrap}}
 /* ---- the lobby, more finished: a quiet backdrop, a stage, silhouettes, a bigger logo, icons ---- */
-#game{transition:filter .4s,transform .4s}
+#game{transition:filter .4s}
 #game.lobbybg{filter:none}
 .lobby-brand{gap:6px}
 .lobby-brand #brand{opacity:.7;margin-left:4px}
@@ -728,11 +735,29 @@ body.chatting #guide{visibility:hidden}
 #lobbyMsg{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:7;padding:7px 14px;background:#130d0bf0;color:var(--bone);font:13px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;pointer-events:none;animation:guideIn .25s ease-out;max-width:90vw;text-align:center}
 
 /* frames a second and ping: small and dim under the minimap (Settings can hide it) */
-#perf{font:10px/1 var(--ui);color:var(--bone-mute);opacity:.75;letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
+#perf{position:relative;pointer-events:auto;touch-action:manipulation;border:0;background:none;padding:0;text-shadow:inherit;font:10px/1 var(--ui);color:var(--bone-mute);opacity:.75;letter-spacing:.02em;margin-top:-4px;white-space:nowrap}
+#perf::after{content:'';position:absolute;inset:-9px -6px -16px -16px}   /* a finger's size to tap, without taking any more room */
+/* tapped: what takes the time (perf.js) */
+#perfBox{position:absolute;right:calc(var(--rgt) + clamp(92px,calc(var(--u)*24),140px) + 8px);top:calc(var(--top) + 18px);z-index:4;width:264px;padding:7px 9px;pointer-events:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);font:11px/1.35 var(--ui);color:var(--bone-dim);text-shadow:none}
+#perfBox div{display:flex;gap:6px;align-items:center}
+#perfBox b{flex:1;font-weight:400;color:var(--gold);font-size:12px}
+#perfBox button{border:0;border-radius:3px;padding:6px 9px;background:#2a1e19;color:var(--bone);font:11px/1 var(--ui)}
+#perfBox p{margin:5px 0;color:var(--bone)}
+#perfBox dl{display:grid;grid-template-columns:auto 1fr;gap:0 9px;margin:0}
+#perfBox dt{white-space:nowrap}
+#perfBox dd{margin:0;color:var(--bone);overflow-wrap:anywhere}
 #perf b{font-weight:400;color:var(--bone-dim)}
 #perf .weak{color:#e8874a}
 #perf .bad{color:#ff7a5c}
-body.noperf #perf{display:none}
+body.noperf :is(#perf,#perfBox){display:none}
+/* phones: in the left strip, in place of the kill feed; thumbs go straight through it (only its two buttons take a tap),
+   and the last rows, about the device, are only in what Copy gives */
+body.touch #perfBox{right:auto;left:var(--lft);top:calc(var(--top) + 40px);width:218px;padding:5px 7px;font-size:10px;line-height:1.25;pointer-events:none;background:#130d0bcc}
+body.touch.mats-low #perfBox{top:calc(var(--top) + 64px)}
+body.touch #perfBox button{pointer-events:auto;padding:8px 10px}
+body.touch #perfBox .device{display:none}
+body.touch:has(#perfBox:not([hidden])) #hud{z-index:3}
+body.touch:has(#perfBox:not([hidden])) #feed{visibility:hidden}
 #settingsPanel .lk{grid-template-columns:100px minmax(0,1fr)}
 
 /* ---- the lobby, finished (16 Dec): a meadow with your Hearth in front of you, your name or an invitation to pick one,
@@ -959,7 +984,7 @@ body.touch #buildTip em i img{width:10px;height:10px}
 body.touch #buildTip em i.no{color:#ff5f4a}
 body.touch #buildTip span{color:var(--bone-dim);overflow:hidden;text-overflow:ellipsis}
 body.touch #buildTip span.bad{color:#ffb38a}
-body.touch.building #mini,body.touch.building #perf{visibility:hidden}
+body.touch.building :is(#mini,#perf,#perfBox){visibility:hidden}
 body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:center;font-size:12px;line-height:1.25}   /* a long message (a building's blurb) wraps instead of running off both edges */
 
 /* ---- Phones: where everything goes, so nothing sits on anything else, whatever you carry ----
@@ -1049,6 +1074,8 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 </head>
 <body>
 <canvas id="game" aria-label="The arena"></canvas>
+<canvas id="gameMe" aria-hidden="true" hidden></canvas>
+<canvas id="gameMarks" aria-hidden="true" hidden></canvas>
 <div id="rotate" aria-live="polite"><div><b>Turn your phone sideways</b><span>Hearthenfell plays held sideways</span></div></div>
 <canvas id="lobbyBg" aria-hidden="true" hidden></canvas>
 
@@ -1061,9 +1088,10 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
   </div>
   <div id="hRight">
     <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
-    <div id="perf" aria-hidden="true"></div>
+    <button type="button" id="perf" aria-label="Frames a second. Opens the details"></button>
     <div id="feed" aria-live="polite"></div>
   </div>
+  <div id="perfBox" hidden><div><b>What takes the time</b><button type="button" id="perfCopy">Copy</button><button type="button" id="perfX">Close</button></div><p></p><dl></dl></div>
   <div id="board" hidden><div class="board-head"><b>Scoreboard</b><small>takedowns · falls</small></div><div id="boardTeams"></div></div>
   <div id="guide" hidden></div>
   <div id="callout" hidden></div>
@@ -1168,7 +1196,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.4</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.5</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1242,12 +1270,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.9.4 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.9.5 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.4.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.5.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1268,7 +1296,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.9.4";
+const ARENA_VERSION = "0.9.5";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -4683,10 +4711,14 @@ function rotCanvas(src) { const c = mkCanvas(src.height, src.width), x = cx2(c);
 // ---- drawing helpers that keep pixels crisp ----
 function ellipse(x, cx, cy, rx, ry, col) {
   x.fillStyle = col;
+  let was = -1, top = 0, n = 0;                         // (rows of the same width go down as one block)
   for (let dy = -ry; dy <= ry; dy++) {
     const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (dy / (ry + 0.5)) ** 2)));
-    x.fillRect(Math.round(cx - w), Math.round(cy + dy), w * 2 + 1, 1);
+    if (w === was) { n++; continue; }
+    if (n) x.fillRect(Math.round(cx - was), top, was * 2 + 1, n);
+    was = w; top = Math.round(cy + dy); n = 1;
   }
+  if (n) x.fillRect(Math.round(cx - was), top, was * 2 + 1, n);
 }
 // A one-pixel line (Bresenham), so lines at any angle stay pixel-sharp.
 function pline(x, x0, y0, x1, y1, col) {
@@ -5417,13 +5449,18 @@ function frame(def, pal) {
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
   return fr;
 }
-const CACHE = {};
+const CACHE = {}, BY_LOOK = new WeakMap();
 const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
 const HAT_VIEW = { fdiag: 'front', bdiag: 'back' };    // hair styles and headwear treat a three-quarter view as front or back
 // Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front, back, fdiag, bdiag (stand, walk
 // and run only), roll: [4], dead, ghost }
 // look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
 function bodyFrames(look) {
+  let F = BY_LOOK.get(look);                           // (asked several times a fighter a frame: no need to spell the look out each time)
+  if (!F) BY_LOOK.set(look, F = framesOf(look));
+  return F;
+}
+function framesOf(look) {
   const hat = look.hat || 'none', key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body, hat].join('|');
   if (CACHE[key]) return CACHE[key];
   const own = look.outfit || [look.trim || '#5a3a22', '#3a2416'], hp = HAT_PAL[hat] || {};
@@ -5532,7 +5569,8 @@ function stepParts(P, dt) {
     const p = P[i]; p.life -= dt; if (p.life <= 0) continue;
     P[j++] = p;
     p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vz -= p.g * dt;
-    if (p.k === 'smoke' || p.k === 'dust') { const d = Math.exp(-dt * (p.k === 'dust' ? 5 : 0.8)); p.vx = p.k === 'smoke' ? p.vx * d + 7 * (1 - d) : p.vx * d; p.vy *= d; }
+    if (p.k === 'chip') p.r += p.w * dt;                // tumbling
+    else if (p.k === 'smoke' || p.k === 'dust') { const d = Math.exp(-dt * (p.k === 'dust' ? 5 : 0.8)); p.vx = p.k === 'smoke' ? p.vx * d + 7 * (1 - d) : p.vx * d; p.vy *= d; }
     else if (p.k === 'ember' || p.k === 'mote') { p.r += dt; p.x += Math.sin(p.r * 5) * 7 * dt; }
     else if (p.k === 'leaf') { p.r += dt; if (p.z > 0) { p.x += Math.sin(p.r * 4.4) * 16 * dt; p.vz = Math.max(p.vz, -13); } }
     if (p.z < 0) { p.z = 0; if (p.k === 'leaf') p.vx = p.vz = p.g = 0; else { p.vz *= -0.35; p.vx *= 0.6; p.vy *= 0.6; if (p.w) p.w *= 0.4; } }
@@ -5553,14 +5591,14 @@ function puff(s, col) {
 function drawParts(ctx, P, seen) {
   for (const p of P) {
     const x = Math.round(p.x), y = Math.round(p.y - p.z);
-    if (!seen(p.x, p.y, 24)) continue;
+    if (!seen(p.x, p.y - p.z, 12)) continue;
     const a = p.life / p.max; ctx.fillStyle = p.col;
     if (p.k === 'smoke' || p.k === 'dust') {
       const s = Math.max(1, Math.round(p.k === 'smoke' ? p.s * (0.7 + (1 - a) * 1.4) : p.s * (0.5 + (1 - a))));
       ctx.globalAlpha = (p.k === 'smoke' ? 0.5 : 0.6) * Math.min(1, a * 1.5);
       if (s < 3) ctx.fillRect(x, y, s, s); else { const c = puff(s, p.col); ctx.drawImage(c, x - (s >> 1), y - (s >> 1)); }
     } else if (p.k === 'chip') {
-      p.r += p.w * 0.016; const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
+      const f = Math.floor(p.r) & 3; ctx.globalAlpha = Math.min(1, a * 3);
       const bit = d => { if (f === 0) ctx.fillRect(x - 1, y + d, p.s, d ? 1 : 2); else if (f === 2) ctx.fillRect(x + d, y - 1, d ? 1 : 2, p.s); else { ctx.fillRect(x, y + d, 2, 2); ctx.fillRect(x + (f === 1 ? 1 : -1), y - 1 + d, 2, 2); } };
       if (B.k > 0.5) { const al = ctx.globalAlpha; ctx.fillStyle = '#1c1512'; ctx.globalAlpha = al * 0.55; bit(2); ctx.globalAlpha = al; ctx.fillStyle = p.col; } bit(0);   // (a dark edge under it, so it shows on grass)
     } else if (p.k === 'spark') {
@@ -5694,7 +5732,7 @@ const { firstBlock } = __shared_physics_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2 } = __client_art_js;
+const { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
 const { drawParts, motes, dust, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
@@ -5716,8 +5754,18 @@ const { drawText, textSprite } = __client_font_js;
 // (h2: a small hash of two numbers, in art.js: the ground painter uses it too)
 
 // ---------- the drawing surface: a small picture scaled up by a whole number, so every pixel is a sharp square ----------
-function createView(canvas) {
-  const V = { canvas, ctx: canvas.getContext('2d'), w: 480, h: 270, scale: 1, dpr: 1 };
+// One pixel of the picture is about 5 real ones on a phone, so a camera that moved by whole picture pixels went in jerks.
+// The picture is one pixel bigger than the screen each way, and the whole canvas is moved by what's left over, in real
+// pixels (put): as smooth as the screen can show, at the same cost and with every pixel as sharp.
+//   mine   your own fighter, on a small canvas of its own: on the world's grid it would shake by up to one picture pixel
+//          against the moving world, right in the middle of the screen. Feet at (MX, MY).
+//   marks  the markers at the screen's edge (they stay put while the world moves); redrawn only when they change
+const LIST = [];                                         // (what stands up this frame: the same array every time)
+// how far each kind of thing reaches from its foot: to the side, and up
+const REACH = { f: [26, 34], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
+const MW = 128, MH = 112, MX = 64, MY = 84;
+function createView(canvas, mine, marks) {
+  const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
   V.resize = () => {
     const dpr = window.devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
     const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
@@ -5727,10 +5775,15 @@ function createView(canvas) {
     if (ph / s > 300) s++;
     V.scale = s; V.dpr = dpr;
     V.w = Math.ceil(pw / s); V.h = Math.ceil(ph / s);
-    canvas.width = V.w; canvas.height = V.h;
-    canvas.style.width = (V.w * s) / dpr + 'px'; canvas.style.height = (V.h * s) / dpr + 'px';
-    V.ctx.imageSmoothingEnabled = false;
+    for (const [c, w, h] of [[canvas, V.w + 1, V.h + 1], [mine, MW, MH], [marks, V.w, V.h]]) {
+      c.width = w; c.height = h; c.style.width = (w * s) / dpr + 'px'; c.style.height = (h * s) / dpr + 'px';
+      c.getContext('2d').imageSmoothingEnabled = false;
+    }
+    V.marksKey = '';
   };
+  // Moves a canvas to a real pixel of the screen (only written when it changes).
+  V.put = (c, x, y) => { if (c.atX === x && c.atY === y && c.atD === V.dpr) return; c.atX = x; c.atY = y; c.atD = V.dpr; c.style.transform = `translate3d(${x / V.dpr}px,${y / V.dpr}px,0)`; };
+  V.show = (c, on) => { if (c.hidden === on) c.hidden = !on; };
   V.resize();
   return V;
 }
@@ -5967,14 +6020,29 @@ function drawCrumble(ctx, map, cr) {
 }
 
 function drawWorld(V, m, cam, fx, o) {
-  const ctx = V.ctx, W = V.w, H = V.h, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile;
+  const ctx = V.ctx, W = V.w + 1, H = V.h + 1, t = o.time, alpha = o.alpha, map = m.map, TS = map.tile, S = V.scale;
   o.fx = fx;
-  const camX = Math.round(cam.x), camY = Math.round(cam.y);
+  const camX = Math.floor(cam.x), camY = Math.floor(cam.y);
+  V.put(V.canvas, -Math.round((cam.x - camX) * S), -Math.round((cam.y - camY) * S));
+  // Your own fighter's canvas (mc), while you're playing and up: at whole picture pixels on it, the canvas itself at its
+  // exact place. Whatever is drawn after the fighter is drawn there again, only onto what's already there (source-atop),
+  // so what covers the fighter covers it all the same.
+  const own = o.own && o.me && o.me.alive && o.viewer === o.me ? o.me : null, mc = own ? V.mctx : null;
+  let mx = 0, my = 0, near = null;
+  V.show(V.mine, !!own);
+  if (own) {
+    const ex = lerp(own.px, own.x, alpha), ey = lerp(own.py, own.y, alpha);
+    mx = Math.round(ex); my = Math.round(ey);
+    V.put(V.mine, Math.round((ex - cam.x) * S) - MX * S, Math.round((ey - cam.y) * S) - MY * S);
+    mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, MW, MH);
+    mc.setTransform(1, 0, 0, 1, MX - mx, MY - my);
+    near = (x, y, pad = 30, up = pad) => x > mx - 30 - pad && x < mx + 30 + pad && y > my - 40 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
+  }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
   o.terrain.draw(ctx, camX, camY, W, H);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
-  const inView = (x, y, pad = 30) => x > camX - pad && x < camX + W + pad && y > camY - pad && y < camY + H + pad + 20;
+  const inView = (x, y, pad = 30, up = pad) => x > camX - pad && x < camX + W + pad && y > camY - up && y < camY + H + up + 20;
 
   const tx0 = Math.max(0, Math.floor(camX / TS) - 2), tx1 = Math.min(map.n - 1, Math.floor((camX + W) / TS) + 2);
   const ty0 = Math.max(0, Math.floor(camY / TS) - 1), ty1 = Math.min(map.n - 1, Math.floor((camY + H) / TS) + 4);
@@ -6066,26 +6134,18 @@ function drawWorld(V, m, cam, fx, o) {
       ctx.drawImage(s.c, cx - s.ax * k, by - s.ay * k, s.c.width * k, s.c.height * k);
     }
     for (const f of m.fighters) {
-      if (!f.alive) continue;
+      if (!f.alive || f === own) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      const fx0 = Math.round(x - sh.ax), fy0 = Math.round(y - sh.ay);
-      // Standing in a tree's (rock's, bush's) shadow, the overlap is cut out of theirs first: shadows were always one
-      // layer, so where two overlap it's no darker. (Only for someone near one: everyone else, straight on.)
-      const near = shadeNear(map, fx0, fy0, sh.c.width, sh.c.height, fx.grows);
-      if (!near.length) { ctx.drawImage(sh.c, fx0, fy0); continue; }
-      const L = shadeCut(sh.c), lx = L.getContext('2d');
-      lx.globalCompositeOperation = 'copy'; lx.drawImage(sh.c, 0, 0); lx.globalCompositeOperation = 'destination-out';
-      for (const s of near) lx.drawImage(s.c, s.x - fx0, s.y - fy0);
-      lx.globalCompositeOperation = 'source-over';
-      ctx.drawImage(L, fx0, fy0);
+      fighterShadow(ctx, map, sh, x, y, fx.grows);
     }
+    if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, sh, mx, my, fx.grows); mc.globalAlpha = 1; }
     ctx.globalAlpha = 1;
   }
 
   // ---- everything that stands up, sorted top to bottom ----
-  const list = o.list || (o.list = []);
-  list.length = 0;
+  const list = LIST; list.length = 0;
+  o.x0 = camX; o.x1 = camX + W; o.y1 = camY + H;
   for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
     const i = ty * map.n + tx, v = map.tiles[i];
     if (v === T.TREE || v === T.ROCK || v === T.WALL || v === T.BUSH || v === T.STUMP) list.push({ y: (ty + 1) * TS - (v === T.BUSH ? 3 : 0), k: v, tx, ty });
@@ -6106,50 +6166,97 @@ function drawWorld(V, m, cam, fx, o) {
     list.push({ y, k: 'f', o: f, x });
   }
   list.sort((a, b) => a.y - b.y);
-  const tags = [];
+  const tags = [];                                     // names and bars, over everybody: { x, y, own, draw(ctx) }
+  let past = false;                                    // (past your own fighter in the list: what comes now is in front of it)
   for (const e of list) {
-    if (e.k === 'f') { drawFighter(ctx, m, e.o, e.x, e.y, fx, o, tags); continue; }
-    if (e.k === 'chest') { const s = CHESTS[e.o.kind][e.o.opened ? 'open' : 'shut']; ctx.drawImage(s, Math.round(e.o.x - s.width / 2), Math.round(e.o.y - s.height + 4)); continue; }
-    if (e.k === 'crate') { const d = e.o, s = d.state === 'open' ? CRATE_OPEN : CRATE_SPR; ctx.globalAlpha = d.state === 'open' ? clamp(1 - (d.t - 5) / 3, 0, 1) : 1; ctx.drawImage(s, Math.round(d.x - s.width / 2), Math.round(d.y - s.height + 4)); ctx.globalAlpha = 1; if (d.state === 'crate' && d.by) bar(ctx, d.x, d.y - 16, 16, progressOf(m, d.by), '#5b9bd5'); continue; }
-    if (e.k === 'tent') { const tm = TEAMS[e.o.team], s = tentSprite(tm.color, tm.shade); ctx.drawImage(s.c, Math.round(e.o.camp.x - s.ax), Math.round(e.o.camp.y + 6 - s.ay)); continue; }
-    if (e.k === 'piece') { drawPiece(ctx, m, e.o, t, o, tags); continue; }
-    if (e.k === 'fall') { drawFall(ctx, map, e.o, viewer); continue; }
-    if (e.k === 'crumble') { drawCrumble(ctx, map, e.o); continue; }
-    const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS, i = e.ty * map.n + e.tx;
-    let s;
-    if (e.k === T.TREE) s = treeSprite(h % 9);
-    else if (e.k === T.ROCK) s = rockSprite(h % 9);
-    else if (e.k === T.BUSH) s = bushSprite(h % 8);
-    else if (e.k === T.STUMP) s = stumpSprite(h % 9);
-    else if (e.k === T.PEBBLES) s = pebblesSprite(h % 9);
-    else {
-      const wall = (x, y) => map.tiles[y * map.n + x] === T.WALL;
-      const mask = (e.ty > 0 && wall(e.tx, e.ty - 1) ? 1 : 0) | (e.tx < map.n - 1 && wall(e.tx + 1, e.ty) ? 2 : 0) | (e.ty < map.n - 1 && wall(e.tx, e.ty + 1) ? 4 : 0) | (e.tx > 0 && wall(e.tx - 1, e.ty) ? 8 : 0);
-      s = wallSprite(mask, h % 8);
-      ctx.drawImage(s.c, e.tx * TS - s.ax, by - s.ay); continue;
+    if (own && e.o === own) {
+      drawTrail(ctx, own, fx);
+      mc.globalCompositeOperation = 'source-over'; drawFighter(mc, m, own, mx, my, fx, o, tags); past = true;
+      continue;
     }
-    let fade = 1;      // a tree's leaves go see-through when the one you're watching walks behind them
-    if (e.k === T.TREE && viewer && viewer.alive && viewer.y < by - 2 && viewer.y > by - 40 && Math.abs(viewer.x - bx) < 14) fade = 0.45;
-    if (fade < 1) ctx.globalAlpha = fade;
-    // A hit makes a tree or rock shiver for a moment; one growing back swells up from the ground.
-    const wob = fx.wobble.get(i), shake = wob ? Math.round(Math.sin(wob.a * 60) * 1.5 * (1 - wob.a / WOBBLE)) * wob.dir : 0;
-    const cx = bx + ((h >> 8) % 3) - 1 + shake, grow = fx.grows.get(i);
-    if (grow !== undefined && (e.k === T.TREE || e.k === T.ROCK)) {
-      const k = backOut(clamp(grow / GROW, 0, 1));
-      ctx.save(); ctx.translate(cx, by); ctx.scale(k, k); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
-    } else {
-      ctx.drawImage(s.c, Math.round(cx - s.ax), by - s.ay);
-      if (fade < 1) { ctx.globalAlpha = 1; ctx.drawImage(s.c, 0, s.ay - 8, s.c.width, 10, Math.round(cx - s.ax), by - 8, s.c.width, 10); }   // only the leaves go see-through
-      if (e.k === T.TREE || e.k === T.ROCK) wear(ctx, e.k, h % 9, Math.round(cx), by, map.worn[i] / (e.k === T.TREE ? m.cfg.gather.tree : m.cfg.gather.rock), h);
-    }
-    ctx.globalAlpha = 1;
+    if (e.k === 'f') drawTrail(ctx, e.o, fx);
+    drawItem(ctx, m, e, fx, o, tags);
+    if (!own) continue;
+    // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
+    const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
+    const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k] || REACH.other;
+    if (past) { if (dx < R[0] + 28 && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
+    else if (dx < R[0] + 8 && my - e.y < 8) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
-  if (!o.lobby) for (const tg of tags) tg();          // (behind the lobby: no names or bars, just the world)
+  if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
+    if (tg.own && own) { mc.globalCompositeOperation = 'source-over'; tg.draw(mc); continue; }
+    tg.draw(ctx);
+    if (own && near(tg.x, tg.y, 34, 10)) { mc.globalCompositeOperation = 'source-atop'; tg.draw(mc); }
+  }
+  drawOver(ctx, m, fx, o, inView);
+  const me = o.me, aim = me && me.alive && o.aimLine && !o.ghost;
+  if (aim) drawAim(ctx, m, me, o.aimLine, alpha, own ? [mx, my, false] : null);
+  if (own) {
+    mc.globalCompositeOperation = 'source-atop'; drawOver(mc, m, fx, o, near);
+    if (aim) { mc.globalCompositeOperation = 'source-over'; drawAim(mc, m, me, o.aimLine, alpha, [mx, my, true]); }
+    mc.globalCompositeOperation = 'source-atop';
+  }
 
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  if (own) mc.setTransform(1, 0, 0, 1, camX + MX - mx, camY + MY - my);   // (the same place on the screen)
+  for (const c of own ? [ctx, mc] : [ctx]) {
+    if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, W, H); }
+    if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
+    if (me && me.alive && me.hp < 30) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+  }
+  edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
+}
+
+// One thing that stands up, from the sorted list. (tags: where names and bars go; null the second time round, on your
+// fighter's own canvas: nothing may move on or be added then.)
+function drawItem(ctx, m, e, fx, o, tags) {
+  const t = o.time, map = m.map, TS = map.tile, viewer = o.viewer;
+  if (e.k === 'f') { drawFighter(ctx, m, e.o, e.x, e.y, fx, o, tags); return; }
+  if (e.k === 'chest') { const s = CHESTS[e.o.kind][e.o.opened ? 'open' : 'shut']; ctx.drawImage(s, Math.round(e.o.x - s.width / 2), Math.round(e.o.y - s.height + 4)); return; }
+  if (e.k === 'crate') { const d = e.o, s = d.state === 'open' ? CRATE_OPEN : CRATE_SPR; ctx.globalAlpha = d.state === 'open' ? clamp(1 - (d.t - 5) / 3, 0, 1) : 1; ctx.drawImage(s, Math.round(d.x - s.width / 2), Math.round(d.y - s.height + 4)); ctx.globalAlpha = 1; if (d.state === 'crate' && d.by) bar(ctx, d.x, d.y - 16, 16, progressOf(m, d.by), '#5b9bd5'); return; }
+  if (e.k === 'tent') { const tm = TEAMS[e.o.team], s = tentSprite(tm.color, tm.shade); ctx.drawImage(s.c, Math.round(e.o.camp.x - s.ax), Math.round(e.o.camp.y + 6 - s.ay)); return; }
+  if (e.k === 'piece') { drawPiece(ctx, m, e.o, t, o, tags); return; }
+  if (e.k === 'fall') { drawFall(ctx, map, e.o, viewer); return; }
+  if (e.k === 'crumble') { drawCrumble(ctx, map, e.o); return; }
+  const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS, i = e.ty * map.n + e.tx;
+  let s;
+  if (e.k === T.TREE) s = treeSprite(h % 9);
+  else if (e.k === T.ROCK) s = rockSprite(h % 9);
+  else if (e.k === T.BUSH) s = bushSprite(h % 8);
+  else if (e.k === T.STUMP) s = stumpSprite(h % 9);
+  else if (e.k === T.PEBBLES) s = pebblesSprite(h % 9);
+  else {
+    const wall = (x, y) => map.tiles[y * map.n + x] === T.WALL;
+    const mask = (e.ty > 0 && wall(e.tx, e.ty - 1) ? 1 : 0) | (e.tx < map.n - 1 && wall(e.tx + 1, e.ty) ? 2 : 0) | (e.ty < map.n - 1 && wall(e.tx, e.ty + 1) ? 4 : 0) | (e.tx > 0 && wall(e.tx - 1, e.ty) ? 8 : 0);
+    s = wallSprite(mask, h % 8);
+    ctx.drawImage(s.c, e.tx * TS - s.ax, by - s.ay); return;
+  }
+  if (bx + 60 < o.x0 || bx - 60 > o.x1 || by - s.ay > o.y1) return;   // (off the screen: the rows below it are only looked at for the tall trees in them)
+  let fade = 1;      // a tree's leaves go see-through when the one you're watching walks behind them
+  if (e.k === T.TREE && viewer && viewer.alive && viewer.y < by - 2 && viewer.y > by - 40 && Math.abs(viewer.x - bx) < 14) fade = 0.45;
+  if (fade < 1) ctx.globalAlpha = fade;
+  // A hit makes a tree or rock shiver for a moment; one growing back swells up from the ground.
+  const wob = fx.wobble.get(i), shake = wob ? Math.round(Math.sin(wob.a * 60) * 1.5 * (1 - wob.a / WOBBLE)) * wob.dir : 0;
+  const cx = bx + ((h >> 8) % 3) - 1 + shake, grow = fx.grows.get(i);
+  if (grow !== undefined && (e.k === T.TREE || e.k === T.ROCK)) {
+    const k = backOut(clamp(grow / GROW, 0, 1));
+    ctx.save(); ctx.translate(cx, by); ctx.scale(k, k); ctx.drawImage(s.c, -s.ax, -s.ay); ctx.restore();
+  } else {
+    ctx.drawImage(s.c, Math.round(cx - s.ax), by - s.ay);
+    if (fade < 1) { ctx.globalAlpha = 1; ctx.drawImage(s.c, 0, s.ay - 8, s.c.width, 10, Math.round(cx - s.ax), by - 8, s.c.width, 10); }   // only the leaves go see-through
+    if (e.k === T.TREE || e.k === T.ROCK) wear(ctx, e.k, h % 9, Math.round(cx), by, map.worn[i] / (e.k === T.TREE ? m.cfg.gather.tree : m.cfg.gather.rock), h);
+  }
+  ctx.globalAlpha = 1;
+}
+
+// Everything over the fighters: arrows, fires, sparks, numbers, crates coming in, the building preview, the aim lock.
+// see(x, y, pad): is it anywhere it could show?
+function drawOver(ctx, m, fx, o, see) {
+  const t = o.time, alpha = o.alpha, me = o.me;
   // ---- arrows and thrown jars ----
-  for (const p of o.extra && o.extra.length ? m.projectiles.concat(o.extra) : m.projectiles) {   // (extra: online, yours, before the server's shows up)
+  for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
-    if (p.hide || p.done || !inView(x, y, 20)) continue;
+    if (p.hide || p.done || !see(x, y, 20)) continue;
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -6173,36 +6280,52 @@ function drawWorld(V, m, cam, fx, o) {
   }
   // ---- firebombs burning ----
   for (const fi of m.fires) {
-    if (!inView(fi.x, fi.y)) continue;
+    if (!see(fi.x, fi.y, fi.r * 1.4, fi.r + 12)) continue;
     const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
     const F = fireArt(fi, n);
     ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
-    for (const [x, y, i] of F.at) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
+    for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
-  for (const s of fx.slashes) drawSlash(ctx, s);
-  drawParts(ctx, fx.parts, inView);
+  for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
+  drawParts(ctx, fx.parts, see);
   for (const r of fx.rings) {
+    if (!see(r.x, r.y, r.r1 + 4)) continue;
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
     ctx.globalAlpha = 1 - k; ctx.fillStyle = r.col;
     for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2; ctx.fillRect(Math.round(r.x + Math.cos(a) * rad), Math.round(r.y + Math.sin(a) * rad * 0.6), 1, 1); }
     ctx.globalAlpha = 1;
   }
-  for (const n of fx.nums) { const k = n.t / n.max; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ctx, n.text, n.x + (n.dx || 0) * k, n.y - 22 - k * 10, n.col); ctx.globalAlpha = 1; }
+  for (const n of fx.nums) { if (!see(n.x, n.y - 27, 40, 14)) continue; const k = n.t / n.max; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; drawText(ctx, n.text, n.x + (n.dx || 0) * k, n.y - 22 - k * 10, n.col); ctx.globalAlpha = 1; }
 
   for (const d of m.drops) if (d.state === 'flying' && d.t < FLY) drawFlyingCrate(ctx, m, d);
   if (o.ghost) drawGhost(ctx, m, o.ghost, t);
-  const me = o.me;
   if (me && me.alive && o.targetId && !o.ghost) drawLock(ctx, m, o.targetId, alpha, t);
-  if (me && me.alive && o.aimLine && !o.ghost) drawAim(ctx, m, me, o.aimLine, alpha);
-
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  if (!o.lobby) edgeMarkers(ctx, V, m, camX, camY, me, t);
-  if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
-  if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
-  if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
 }
 
+// A fighter's shadow. Standing in a tree's (rock's, bush's) shadow, the overlap is left out of theirs: shadows were
+// always one layer, so where two overlap it's no darker. (Only for someone near one, row by row; everyone else, straight
+// on. Cutting it out on a canvas meant changing and copying one for every such fighter, every frame.)
+function fighterShadow(ctx, map, sh, x, y, grows) {
+  const fx0 = Math.round(x - sh.ax), fy0 = Math.round(y - sh.ay), M = shadeMask(sh.c), w = sh.c.width;
+  const near = shadeNear(map, fx0 + M.x0, fy0 + M.y0, M.x1 - M.x0, M.y1 - M.y0, grows);
+  if (!near.length) { ctx.drawImage(sh.c, fx0, fy0); return; }
+  const taken = (px, py) => { for (const s of near) { const c = s.c, a = px - s.x, b = py - s.y; if (a >= 0 && b >= 0 && a < c.width && b < c.height && shadeMask(c).on[b * c.width + a]) return true; } return false; };
+  ctx.fillStyle = '#000';
+  for (let j = M.y0; j < M.y1; j++) for (let i = M.x0, from = -1; i <= M.x1; i++) {
+    const on = i < M.x1 && M.on[j * w + i] && !taken(fx0 + i, fy0 + j);
+    if (on && from < 0) from = i; else if (!on && from >= 0) { ctx.fillRect(fx0 + from, fy0 + j, i - from, 1); from = -1; }
+  }
+}
+// Which pixels of a shadow's picture are filled (they're all solid black), and the box round them.
+const MASKS = new Map();
+function shadeMask(c) {
+  let M = MASKS.get(c); if (M) return M;
+  const px = pixelsOf(c), w = c.width, h = c.height, on = new Uint8Array(w * h);
+  M = { on, x0: w, y0: h, x1: 0, y1: 0 };
+  for (let i = 0; i < on.length; i++) if (px[i * 4 + 3] > 127) { const x = i % w, y = (i / w) | 0; on[i] = 1; M.x0 = Math.min(M.x0, x); M.x1 = Math.max(M.x1, x + 1); M.y0 = Math.min(M.y0, y); M.y1 = Math.max(M.y1, y + 1); }
+  MASKS.set(c, M); return M;
+}
 // The shadows painted into the ground (terrain.js, shadows) that overlap a box: the same shapes, in the same places.
 const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
 function shadeNear(map, bx, by, bw, bh, growing) {
@@ -6218,8 +6341,6 @@ function shadeNear(map, bx, by, bw, bh, growing) {
   }
   return out;
 }
-let shadeCanvas = null;
-const shadeCut = like => { const c = shadeCanvas || (shadeCanvas = document.createElement('canvas')); if (c.width !== like.width || c.height !== like.height) { c.width = like.width; c.height = like.height; } return c; };
 
 // Where a burning firebomb's flames stand, back to front: worked out once, since a fire doesn't move (it was worked out
 // and sorted again every frame). (Its glow and scorch stay drawn a row at a time: a picture of them, drawn see-through,
@@ -6257,8 +6378,9 @@ function drawLock(ctx, m, id, alpha, t) {
 function vignette(ctx, W, H, col) {
   const r = Math.hypot(W, H) / 2, g = ctx.createRadialGradient(W / 2, H / 2, r * 0.55, W / 2, H / 2, r);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, col);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W + 1, H + 1);
 }
+const tag = (tags, x, y, draw, own = false) => { if (tags) tags.push({ x, y, draw, own }); };
 function bar(ctx, x, y, w, k, col) {
   x = Math.round(x - w / 2); y = Math.round(y);
   ctx.fillStyle = INK; ctx.fillRect(x - 1, y - 1, w + 2, 4);
@@ -6316,7 +6438,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
-    if (t - b.hitT < 3) tags.push(() => bar(ctx, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
+    if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
     return;
   }
   if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
@@ -6347,17 +6469,33 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   if (b.hp < b.maxHp * 0.5 && b.kind !== 'hearth') { pline(ctx, x0 + 4, by - 14, x0 + 8, by - 8, INK); pline(ctx, x0 + 8, by - 8, x0 + 6, by - 4, INK); }
   if (t - b.hitT < 3 || (b.kind === 'hearth' && b.hp < b.maxHp)) {
     const top = b.kind === 'hearth' ? by - 46 : by - 32;
-    tags.push(() => bar(ctx, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
+    tag(tags, cx, top, c => bar(c, cx, top, b.kind === 'hearth' ? 22 : 14, b.hp / b.maxHp, b.kind === 'hearth' ? tm.flame[1] : tm.light));
   }
 }
 
-function drawFighter(ctx, m, f, x, y, fx, o, tags) {
-  const t = o.time, F = bodyFrames(f.look);
+// Where a roll has just been: a fading trail behind it.
+function drawTrail(ctx, f, fx) {
+  const trail = fx.trails.get(f.id); if (!trail) return;
+  const s = bodyFrames(f.look).ghost;
+  for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(s, Math.round(p.x - s.width / 2), Math.round(p.y - s.height)); }
+  ctx.globalAlpha = 1;
+}
+// The gold ring at your feet, drawn once.
+let ringArt = null;
+function ring() {
+  if (ringArt) return ringArt;
+  const c = ringArt = document.createElement('canvas'), g = c.getContext('2d'); c.width = 17; c.height = 9;
+  g.globalAlpha = 0.55; g.fillStyle = '#ebc152';
+  for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; g.fillRect(Math.round(8 + Math.cos(a) * 7), Math.round(4 + Math.sin(a) * 3), 1, 1); }
+  return c;
+}
+// How a fighter stands this frame. The weapon hangs on a damped spring from the hand: it follows the target angle with a
+// little weight and overshoot. (Once a frame: this moves it on.)
+function nextPose(m, f, fx, o) {
   let st = fx.pose.get(f.id);
-  if (!st) { st = { dir: null, flip: null, ang: null, vel: 0 }; fx.pose.set(f.id, st); }
-  const pose = poseOf(m, f, t, st);
+  if (!st) { st = { dir: null, flip: null, ang: null, vel: 0, pose: null }; fx.pose.set(f.id, st); }
+  const pose = poseOf(m, f, o.time, st);
   st.dir = pose.dir; st.flip = pose.flip;
-  // The weapon hangs on a damped spring from the hand: it follows the target angle with a little weight and overshoot.
   const dt = Math.min(0.05, o.dt || 1 / 60);
   if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
   else {
@@ -6366,11 +6504,14 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
   }
   pose.ang = st.ang;
+  return (st.pose = pose);
+}
+// (tags null: drawn a second time this frame, just as the first time)
+function drawFighter(ctx, m, f, x, y, fx, o, tags) {
+  const t = o.time, F = bodyFrames(f.look), pose = tags || !fx.pose.has(f.id) ? nextPose(m, f, fx, o) : fx.pose.get(f.id).pose;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
-  const trail = fx.trails.get(f.id);
-  if (trail) for (const p of trail) { ctx.globalAlpha = p.a * 0.4; ctx.drawImage(F.ghost, Math.round(p.x - F.ghost.width / 2), Math.round(p.y - F.ghost.height)); }
   ctx.globalAlpha = 1;
-  if (isMe) { ctx.globalAlpha = 0.55; for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 7), Math.round(y + 1 + Math.sin(a) * 3), 1, 1); } ctx.globalAlpha = 1; }
+  if (isMe) ctx.drawImage(ring(), Math.round(x) - 8, Math.round(y) - 3);
   if (f.inBush) ctx.globalAlpha = 0.6;
   if (m.time < f.wardT) { ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 8); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + t; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 7 + Math.sin(a) * 9), 1, 1); } ctx.globalAlpha = 1; }   // a ward: a gold shimmer
   if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 5 + ((t * 13 + f.id) % 10)), Math.round(y - 14 + ((t * 7) % 12)), 1, 1); }   // frost: ice glints
@@ -6410,10 +6551,12 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
+  if (!tags) return;
   if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) motes(fx.parts, x, y, 1, ['#9bbb55', '#cfe08a'], 7, 22);
   if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) dust(fx.parts, x - f.mx * 4, y, 1, 10, EARTH, 2);
 
-  tags.push(() => {
+  let ny = null;                                       // (where the name went: worked out once, for both canvases)
+  tag(tags, x, topY - 8, ctx => {
     const top = Math.round(topY - 3);
     if (a && (a.type === 'use' || a.type === 'open')) bar(ctx, x, top - 5, a.kind === 'drop' ? 18 : 12, a.t / a.dur, a.type === 'use' ? '#9bbb55' : a.kind === 'drop' ? '#5b9bd5' : '#ebc152');
     if (isMe) return;
@@ -6422,10 +6565,12 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
       const party = !!(o.viewer && f.party && f.party === o.viewer.party);
       if (f.hp < f.maxHp) bar(ctx, x, top - 4, 12, f.hp / f.maxHp, tc.light);
       const w = textSprite(f.name, party ? '#ebc152' : tc.light).width, boxes = tags.boxes || (tags.boxes = []);
-      let ny = top - (f.hp < f.maxHp ? 11 : 8);
-      const lx = x + (party ? 3 : 0) - w / 2 - (party ? 7 : 1), rx = x + (party ? 3 : 0) + w / 2 + 1;
-      for (let i = 0; i < 4 && boxes.some(b => lx < b[1] && rx > b[0] && Math.abs(ny - b[2]) < 7); i++) ny -= 7;   // teammates side by side: names stack instead of running together
-      boxes.push([lx, rx, ny]);
+            const lx = x + (party ? 3 : 0) - w / 2 - (party ? 7 : 1), rx = x + (party ? 3 : 0) + w / 2 + 1;
+      if (ny === null) {
+        ny = top - (f.hp < f.maxHp ? 11 : 8);
+        for (let i = 0; i < 4 && boxes.some(b => lx < b[1] && rx > b[0] && Math.abs(ny - b[2]) < 7); i++) ny -= 7;   // teammates side by side: names stack instead of running together
+        boxes.push([lx, rx, ny]);
+      }
       drawText(ctx, f.name, x + (party ? 3 : 0), ny, party ? '#ebc152' : tc.light);
       if (party) {                                       // a little gold diamond: in your party
         const px = Math.round(x + 3 - w / 2 - 5), py = Math.round(ny + 2);
@@ -6444,7 +6589,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
       if (f.armor > 0) { ctx.fillStyle = '#c9d6e3'; ctx.fillRect(bx, by2 + 2, Math.round(bw * Math.min(1, f.armor / 100)), 1); }
       if (target) drawText(ctx, f.name, x, by2 - 8, tc.light);        // just the one you're after: a crowd of names is clutter
     }
-  });
+  }, isMe);
 }
 function drawSlash(ctx, s) {
   const k = s.age / s.max, D = WEAPONS[s.w];
@@ -6559,48 +6704,61 @@ function oneGhost(ctx, m, g, t, a) {
   } else { s = wallSprite(0, 1, tm.color); ctx.drawImage(s.c, x0 - s.ax, by - s.ay); }
   ctx.globalAlpha = 1;
 }
-function drawAim(ctx, m, me, info, alpha) {
-  const x = lerp(me.px, me.x, alpha), y = lerp(me.py, me.y, alpha) - 6, W = WEAPONS[weaponOf(me).w];
+// part: [x, y, mine] of your fighter's own canvas. The dots that fit on it are drawn there (they hold still against the
+// fighter), the rest on the world.
+function drawAim(ctx, m, me, info, alpha, part) {
+  const mine = part && part[2], x = mine ? part[0] : lerp(me.px, me.x, alpha), y = (mine ? part[1] : lerp(me.py, me.y, alpha)) - 6, W = WEAPONS[weaponOf(me).w];
   const bow = W.kind === 'bow', a = info.angle;
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
+  const dot = (dx, dy, s) => {
+    if (part && (Math.abs(dx) < MX - 3 && dy > 9 - MY && dy < MH - MY + 3) !== mine) return;
+    ctx.fillRect(Math.round(x + dx), Math.round(y + dy), s, s);
+  };
   const Z = info.toss;
   if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
     const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : me.spell, far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : SPELLS.fireball.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : SPELLS.fireball.r;
     const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
     const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
     ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
-    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) ctx.fillRect(Math.round(x + c * d), Math.round(y + 6 + sn * d), 2, 2);
-    const ex = x + c * end, ey = y + 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
-    for (let i = 0; i < n; i++) ctx.fillRect(Math.round(ex + Math.cos((i / n) * Math.PI * 2) * r), Math.round(ey + Math.sin((i / n) * Math.PI * 2) * r), 2, 2);
+    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) dot(c * d, 6 + sn * d, 2);
+    const ex = c * end, ey = 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
+    for (let i = 0; i < n; i++) dot(ex + Math.cos((i / n) * Math.PI * 2) * r, ey + Math.sin((i / n) * Math.PI * 2) * r, 2);
     ctx.globalAlpha = 1;
     return;
   }
   const len = bow ? lerp(W.minRange, W.maxRange, draw) * 0.45 : W.reach + 6;
   ctx.fillStyle = draw >= 1 ? '#ffe28a' : '#ffffff';
   ctx.globalAlpha = info.dragging ? 0.8 : 0.3;
-  for (let r = 10; r < len; r += bow ? 5 : 4) ctx.fillRect(Math.round(x + Math.cos(a) * r), Math.round(y + Math.sin(a) * r), 1, 1);
+  for (let r = 10; r < len; r += bow ? 5 : 4) dot(Math.cos(a) * r, Math.sin(a) * r, 1);
   ctx.globalAlpha = 1;
 }
 // Markers at the edge of the screen for what matters off-screen: shipments (blue), teammates, and your Hearth when
 // it's under attack (red).
-function edgeMarkers(ctx, V, m, camX, camY, me, t) {
-  if (!me || m.phase === 'over') return;
+function edgeMarkers(V, m, camX, camY, me, t) {
   const W = V.w, H = V.h, cx = camX + W / 2, cy = camY + H / 2, used = [];
   const mark = (x, y, col, label) => {
     if (x > camX + 8 && x < camX + W - 8 && y > camY + 8 && y < camY + H - 8) return;
     const a = Math.atan2(y - cy, x - cx);
     let ex = clamp(W / 2 + Math.cos(a) * W, 12, W - 12), ey = clamp(H / 2 + Math.sin(a) * H, 30, H - 34);
     for (const u of used) if (Math.abs(u[0] - ex) < 16 && Math.abs(u[1] - ey) < 16) { if (ex < 20 || ex > W - 20) ey += 18; else ex += 18; }
-    used.push([ex, ey]);
-    ctx.fillStyle = INK; ctx.fillRect(Math.round(ex) - 3, Math.round(ey) - 3, 7, 7);
-    ctx.fillStyle = col; ctx.fillRect(Math.round(ex) - 2, Math.round(ey) - 2, 5, 5);
-    ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), 1, 1);
-    if (label) drawText(ctx, label, ex, ey + (ey > H / 2 ? -11 : 5), col);
+    used.push([Math.round(ex), Math.round(ey), Math.round(ex + Math.cos(a) * 2), Math.round(ey + Math.sin(a) * 2), col, label, label ? Math.round(ex - (label.length * 4 + 1) / 2) : 0]);
   };
-  for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152',   // your team's crates only: the rest is clutter
- Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');
-  const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
-  if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
+  if (me && m.phase !== 'over') {
+    for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
+    const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
+    if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
+  }
+  V.show(V.marks, used.length > 0);
+  const key = used.join(';');
+  if (key === V.marksKey || !used.length) return;
+  V.marksKey = key;
+  const c = V.kctx; c.clearRect(0, 0, W, H);
+  for (const [x, y, dx, dy, col, label, lx] of used) {
+    c.fillStyle = INK; c.fillRect(x - 3, y - 3, 7, 7);
+    c.fillStyle = col; c.fillRect(x - 2, y - 2, 5, 5);
+    c.fillStyle = '#ffffff'; c.fillRect(dx, dy, 1, 1);
+    if (label) drawText(c, label, lx, y + (y > H / 2 ? -11 : 5), col, 'left');
+  }
 }
 
 
@@ -6999,6 +7157,7 @@ const Input = {
   onKey: null,                       // menus and shortcuts (Escape, M, ...)
   onBuild: null,                     // build mode switched on/off
   enabled: false,
+  vw: 0, vh: 0,                      // the screen's size, kept (asking the browser mid-frame makes it lay the page out)
   press(a, v = true) { this.latch[a] = v; },
 };
 function setBuild(on, piece) {
@@ -7009,7 +7168,8 @@ function setBuild(on, piece) {
 }
 
 function bindInput(canvas, ui) {
-  const I = Input;
+  const I = Input, size = () => { I.vw = innerWidth; I.vh = innerHeight; };
+  size(); addEventListener('resize', size);
   addEventListener('keydown', e => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
     if (I.onKey && I.onKey(e)) { e.preventDefault(); return; }
@@ -7467,7 +7627,7 @@ function sample(m, me, toWorld) {
   } else if (I.mode === 'touch' && S.release !== null) {
     b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
-    const a0 = toWorld(0, 0), a1 = toWorld(innerWidth, innerHeight), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
+    const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
     const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
     info.lock = t ? t.id : 0;
     const attacking = b.atk || I.held.atk;
@@ -7492,7 +7652,7 @@ function sample(m, me, toWorld) {
   const q = Z.q;
   if (q) {
     if (!q.sent && (!(busy || a) || m.time - q.t > 0.3)) {
-      if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(innerWidth, innerHeight); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
+      if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
       b[q.act] = true; q.sent = true; q.t = m.time;
     }
     if (q.sent && q.aim !== undefined) b.aim = q.aim;
@@ -7532,7 +7692,9 @@ const armory = (m, team) => Object.values(m.builds).find(b => b.team === team &&
 const $ = id => document.getElementById(id);
 // The HUD's size: as designed on a phone held sideways, a step bigger on a laptop or Chromebook and more on a big
 // monitor (1.2 at 1280x720, 1.28 at 1366x768, at most 1.6), so its text reads the same at arm's length.
+let screenW = 0;                                         // (kept: asking the browser for it lays the page out again, and it's wanted every frame)
 function sizeHud() {
+  screenW = innerWidth;
   const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(1.6, innerHeight / 600, innerWidth / 1066));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
   return z;
@@ -7597,11 +7759,11 @@ function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
 
 // Your mats sit beside the pause buttons when they fit, and drop to a row under them when they'd reach the scores
 // (a narrow screen, a big pile of coins). Checked a few times a second: a forced layout, but a small one.
-let matsT = 0;
-function fitMats() {
+let matsT = 0, matsFor = '';
+function fitMats(key) {
   const now = performance.now();
-  if (now - matsT < 250) return;
-  matsT = now;
+  if (now - matsT < (key === matsFor ? 3000 : 250)) return;   // (only when a number or the screen changed; and now and then, in case)
+  matsT = now; matsFor = key;
   const B = document.body, had = B.classList.contains('mats-low');
   if (had) B.classList.remove('mats-low');
   const a = $('hLeft').getBoundingClientRect(), b = $('score').getBoundingClientRect();
@@ -7622,14 +7784,14 @@ function updateHud(m, me, o) {
   set('target', 'text', m.phase === 'over' ? 'match over' : safeLeft > 0 ? 'Hearths safe ' + fmtTime(safeLeft) : 'first to ' + m.cfg.match.killsToWin);
   cls('target', 'safe', safeLeft > 0);
   set('hCoins', 'text', String(me.coins)); set('hWood', 'text', String(me.wood)); set('hStone', 'text', String(me.stone));
-  fitMats();
+  fitMats(me.coins + '|' + me.wood + '|' + me.stone + '|' + lead + '|' + screenW);
 
   // health, armor, stamina
   const hp = Math.max(0, me.hp), ar = me.armor;
   set('hpFill', 'width', (hp / me.maxHp) * 100 + '%'); set('hpGhost', 'width', (hp / me.maxHp) * 100 + '%');
   set('hpText', 'text', me.alive ? String(Math.ceil(hp)) : '');
   set('armorFill', 'width', Math.min(100, ar) + '%'); set('armorText', 'text', ar > 0 ? String(Math.ceil(ar)) : '');
-  set('stamFill', 'width', (me.stamina / me.maxStamina) * 100 + '%');
+  set('stamFill', 'transform', `scaleX(${Math.round((me.stamina / me.maxStamina) * 400) / 400})`);   // (it moves nearly every frame: stretched, not resized, so the page isn't laid out again)
   cls('stamBar', 'tired', me.exhausted);
   cls('hpFill', 'low', false); $('hpFill').parentElement.classList.toggle('low', hp < 30 && me.alive);
   // weapons
@@ -8093,7 +8255,8 @@ const SFX = {
   hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
   armor:  (d, t) => { steel(d, t, 0.42, 1150, 0.28); thud(d, t, 0.3, 170, 0.08); },
   shatter:(d, t) => { steel(d, t, 0.5, 820, 0.5); steel(d, t + 0.05, 0.35, 1430, 0.4); bits(d, t + 0.08, 0.22, 5, 1900, 0.05); thud(d, t, 0.4, 130, 0.14); },
-  bow:    (d, t) => { pluck(d, t, 45, 0.6, 'mute'); air(d, t + 0.01, 0.35, 2400, 1100, 0.16, 1.4); },
+  // the string's snap against the bow (noise, no note), a thump that drops too fast to be one, and the arrow's air leaving
+  bow:    (d, t) => { noise(d, t, 0.022, 1.3, 'bandpass', 2100, 1300, 0.7); noise(d, t + 0.002, 0.05, 0.5, 'lowpass', 900, 260, 0.7); tone(d, t, 0.055, 0.6, 'sine', 190, 85, 0.002); air(d, t + 0.012, 0.6, 3400, 1300, 0.17, 1.1); },
   draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
   thunk:  (d, t) => { knock(d, t, 0.4, 330, 0.07); tone(d, t + 0.01, 0.22, 0.09, 'triangle', 190, 180); },
   dash:   (d, t) => air(d, t, 0.4, 900, 2400, 0.16, 0.9),
@@ -8602,7 +8765,7 @@ function resetGuide() { Records.guide = 0; saveRecords(); }
 function updateGuide(m, me, touch, now) {
   const el = $('guide');
   const i = Records.guide || 0;
-  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { el.hidden = true; return; }
+  if (!me || m.phase !== 'live' || i >= STEPS.length + 1) { if (!el.hidden) el.hidden = true; return; }
   if (i === STEPS.length) {                          // all done: a last word, then gone for good
     el.hidden = false;
     if (G.last !== i) { G.last = i; G.doneT = now; el.className = 'done'; el.innerHTML = `<small>FIRST MATCH</small><b>You've got it!</b><span>Win on points: takedowns, wrecked buildings and enemy Hearths.</span>`; }
@@ -8610,7 +8773,7 @@ function updateGuide(m, me, touch, now) {
     return;
   }
   const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  el.hidden = !me.alive;
+  if (el.hidden === me.alive) el.hidden = !me.alive;
   if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
   const key = i + ':' + v + ':' + touch;
   if (el.dataset.key !== key) {
@@ -8863,14 +9026,129 @@ function setChatMode(v) { Settings.chat = v; saveSettings(); if (v === 'off') { 
 return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, setChatMode };
 })();
 
+// ---- client/perf.js ----
+const __client_perf_js = (() => {
+
+// WHERE THE TIME GOES. Tap the frames-a-second counter: a small panel with what each frame spends on what, the slowest and
+// uneven ones, the connection, the phone and its graphics chip, and one plain line on what's holding it back. Copy puts all
+// of it on the clipboard. While it's shut, nothing is measured.
+
+const $ = id => document.getElementById(id);
+const Perf = { on: false, now: null, recs: [], net: 0, info: null };
+const SPAN = 5000;                                       // what the panel looks back over (ms)
+
+// Timing a piece of work: const t = clock(); ...; took('draw', t);   kinds: draw, hud, net; the rest of a frame's script is "other"
+const clock = () => (Perf.on ? performance.now() : 0);
+function took(kind, t) { if (Perf.on && t && Perf.now) Perf.now[kind] += performance.now() - t; }
+function tookMessage(t) { if (Perf.on && t) Perf.net += performance.now() - t; }   // (messages come between frames)
+
+// A frame's record runs from its start to the next one's, so a slow one holds what made it slow.
+function frameStart(ts) {
+  if (!Perf.on) return;
+  const p = Perf.now;
+  if (p) { p.gap = ts - p.ts; p.net += Perf.net; if (p.gap < 1000) Perf.recs.push(p); }
+  Perf.net = 0;
+  while (Perf.recs.length && ts - Perf.recs[0].ts > SPAN) Perf.recs.shift();
+  Perf.now = { ts, t0: performance.now(), gap: 0, draw: 0, hud: 0, net: 0, other: 0, browser: 0, want: 0 };
+}
+// The browser's own part (styles, layout, handing the picture over) comes straight after ours: a message sent now is only
+// answered once that's done.
+let chan = null;
+function frameEnd(want) {
+  const p = Perf.now; if (!Perf.on || !p) return;
+  const t = performance.now();
+  p.want = want; p.other = Math.max(0, t - p.t0 - p.draw - p.hud - p.net);
+  if (!chan) { chan = new MessageChannel(); chan.port1.onmessage = e => { const [q, at] = chan.wait.shift() || []; if (q) q.browser = performance.now() - at; }; chan.wait = []; }
+  chan.wait.push([p, t]); chan.port2.postMessage(0);
+}
+
+const PARTS = [['draw', 'Drawing'], ['hud', 'Buttons and bars'], ['net', 'Connection'], ['other', 'Rest of the game'], ['browser', 'The browser']];
+// Adds the frames up. (No page needed: test/smooth_check.mjs)
+function addUp(recs) {
+  const n = recs.length || 1, sum = f => recs.reduce((a, r) => a + f(r), 0), work = r => r.draw + r.hud + r.net + r.other + r.browser;
+  const late = recs.filter(r => r.gap > r.want * 1.5), avg = {};
+  for (const [k] of PARTS) avg[k] = sum(r => r[k]) / n;
+  const busy = late.filter(r => work(r) > r.want * 0.8), most = {};
+  for (const [k] of PARTS) most[k] = busy.reduce((a, r) => a + r[k], 0);
+  return { n, fps: (1000 * n) / (sum(r => r.gap) || 1), slowest: Math.max(0, ...recs.map(r => r.gap)), late: late.length / n, busy: busy.length / (late.length || 1), avg, all: sum(work) / n,
+    most: PARTS.slice().sort((a, b) => most[b[0]] - most[a[0]])[0][1] };
+}
+// One plain line: what's holding it back. s: addUp's; x: { soft (no graphics acceleration), half, top (the screen's Hz), ping, behind }
+function verdict(s, x) {
+  const net = x.ping > 150 ? ` The connection is slow, though (${x.ping} ms).` : x.behind > 150 ? ' The connection is uneven, though: other players show late.' : '';
+  if (s.late < 0.03) return (x.half ? `Smooth. A steady ${Math.round(x.top / 2)}, since this device kept missing at ${x.top}.` : 'Smooth.') + net;
+  if (x.soft) return 'This browser isn’t using the graphics chip. Turn on graphics acceleration in its settings.' + net;
+  if (s.busy > 0.5) return `The processor can’t keep up. The most time goes on: ${s.most.toLowerCase()}.` + net;
+  return 'Frames are late though the processor has time to spare: most likely the graphics chip, or the device slowing down because it’s hot.' + net;
+}
+
+function graphics() {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl'); if (!gl) return 'none';
+    const e = gl.getExtension('WEBGL_debug_renderer_info'), r = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), l = gl.getExtension('WEBGL_lose_context');
+    if (l) l.loseContext();
+    return r.replace(/^ANGLE \((.*)\)$/, '$1');
+  } catch (e) { return 'unknown'; }
+}
+async function look() {
+  const ua = navigator.userAgent, I = Perf.info = { chip: graphics(), phone: (/\(([^)]*)\)/.exec(ua) || ['', 'unknown'])[1], browser: (/(Firefox|SamsungBrowser|Edg|Chrome|Version)\/[\d.]+/.exec(ua) || ['unknown'])[0] };
+  I.soft = /swiftshader|llvmpipe|software|basic render|^none$/i.test(I.chip);
+  try { const h = await navigator.userAgentData.getHighEntropyValues(['model', 'platformVersion']); I.phone = [h.model, h.platform, h.platformVersion].filter(Boolean).join(' '); } catch (e) { /* not in this browser */ }
+  I.phone += ` · ${navigator.hardwareConcurrency || '?'} cores${navigator.deviceMemory ? ` · ${navigator.deviceMemory} GB` : ''}`;
+}
+let text = '';
+// Writes the panel (twice a second, while it's open). o: { pace, view, online, ping, behind, version }
+function showPerf(o) {
+  const box = $('perfBox'), I = Perf.info || {}, P = o.pace, hz = p => Math.round(1000 / p);
+  if (!Perf.on || Perf.recs.length < 10) return;
+  const s = addUp(Perf.recs), f = v => v.toFixed(1), V = o.view, want = P.period * (P.half ? 2 : 1);
+  const rows = [
+    ['Frames', `${Math.round(s.fps)} a second · screen ${hz(P.period)} Hz${P.half ? ', every second one drawn' : ''}`],
+    ['Slowest', `${Math.round(s.slowest)} ms · late: ${Math.round(s.late * 100)}%`],
+    ...PARTS.map(([k, name]) => [name, f(s.avg[k]) + ' ms']),
+    ['All of it', `${f(s.all)} of ${f(want)} ms a frame`],
+    ...(o.online ? [['Ping', `${o.ping || '…'} ms · others shown ${Math.round(o.behind)} ms late`]] : []),
+    ['Device', I.phone || '…'], ['Graphics', I.chip || '…'],
+    ['Picture', `${V.w}×${V.h}, ${V.scale} times bigger · screen ${Math.round(innerWidth * V.dpr)}×${Math.round(innerHeight * V.dpr)}`],
+  ];
+  const line = verdict(s, { soft: I.soft, half: P.half, top: hz(P.period), ping: o.online ? o.ping : 0, behind: o.online ? o.behind : 0 });
+  text = [`Hearthenfell ${o.version}, the last ${SPAN / 1000} seconds`, ...rows.map(r => r.join(': ')), 'Browser: ' + (I.browser || '?'), line].join('\n');
+  const list = box.querySelector('dl');
+  while (list.children.length > rows.length * 2) list.lastChild.remove();
+  rows.forEach((r, i) => r.forEach((v, j) => { let el = list.children[i * 2 + j]; if (!el) el = list.appendChild(document.createElement(j ? 'dd' : 'dt')); el.className = i >= rows.length - 3 ? 'device' : ''; if (el.textContent !== v) el.textContent = v; }));
+  const p = box.querySelector('p'); if (p.textContent !== line) p.textContent = line;
+}
+function openPerf(on) {
+  Perf.on = on; Perf.recs = []; Perf.now = null; Perf.net = 0; $('perfBox').hidden = !on;
+  if (on && !Perf.info) look();
+}
+async function copyIt() {
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {                    // (an older browser, or not allowed: the old way)
+    const a = document.createElement('textarea'); a.value = text; a.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.appendChild(a); a.select();
+    try { ok = document.execCommand('copy'); } catch (err) { /* no */ } a.remove();
+  }
+  const b = $('perfCopy'); b.textContent = ok ? 'Copied' : 'Couldn’t copy'; setTimeout(() => { b.textContent = 'Copy'; }, 1500);
+}
+function initPerf() {
+  $('perf').addEventListener('click', () => { openPerf(!Perf.on); $('perf').blur(); });
+  $('perfX').addEventListener('click', () => { openPerf(false); $('perfX').blur(); });
+  $('perfCopy').addEventListener('click', () => { copyIt(); $('perfCopy').blur(); });
+}
+
+return { Perf, clock, took, tookMessage, frameStart, frameEnd, addUp, verdict, showPerf, openPerf, initPerf };
+})();
+
 // ---- client/online.js ----
 const __client_online_js = (() => {
-
+const { clock, tookMessage } = __client_perf_js;
 // ONLINE ROOMS, the player's side: talking to Hearthenfell's server (server/worker.js) over a websocket.
 // A room is found by a 5-letter code (or an invite link: ...?join=CODE). Everyone in it shows on the lobby stage; the
 // first one in leads and presses Play; the server runs the match and sends what changed (shared/net.js).
 // Online play needs the website: opened as a file or inside a Claude artifact there's no server, and the Play online
 // panel says so.
+
+
 
 const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
@@ -8935,6 +9213,7 @@ function joinRoom(code, hello) {
   }, 2000);
   ws.onmessage = e => later(() => {
     heard = performance.now();
+    const t = clock();
     let msg; try { msg = JSON.parse(e.data); } catch (err) { return; }
     if (msg.t === 'room') { Net.room = msg; Net.you = msg.you; if (Net.on.room) Net.on.room(msg); }
     else if (msg.t === 'key' && Net.on.key) Net.on.key(msg);
@@ -8943,6 +9222,7 @@ function joinRoom(code, hello) {
     else if (msg.t === 'back' && Net.on.back) Net.on.back();          // a matchmaker's match is over: back to the lobby
     else if (msg.t === 'pong' && Number.isFinite(msg.c)) Net.ping = Math.round(Net.ping ? Net.ping * 0.6 + (performance.now() - msg.c) * 0.4 : performance.now() - msg.c);   // the round trip, smoothed
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
+    tookMessage(t);
   });
   ws.onclose = () => { if (Net.ws !== ws) return; Net.ws = null; const had = !!Net.room; Net.room = null; if (Net.on.closed) Net.on.closed(had); };
   return ws;
@@ -10060,6 +10340,52 @@ const viewLag = (R, ping) => Math.min(0.35, ping / 1000 + R.delay / 60);
 return { newPlay, hear, press, rest, show, viewLag };
 })();
 
+// ---- client/pace.js ----
+const __client_pace_js = (() => {
+
+// EVEN FRAMES. A 120 Hz screen gives a frame 8.3 ms. A mid-range phone makes some and misses others, so the picture comes
+// at 8, 17, 8, 17 ms: choppier to look at than a steady 60, and drawing 120 a second heats the phone until it slows
+// down. So: on a fast screen (110 Hz or more) that keeps missing, draw every second one instead, and try full speed again
+// later. A 60 or 90 Hz screen is never halved.
+// Nothing here reads a clock: it's given each frame callback's own time in ms (test/smooth_check.mjs makes them up).
+
+const FAST = 1000 / 110;                                 // a screen quicker than this may be halved
+const LOOK = 2000, MISSED = 0.1;                         // missing more than a tenth of its frames over this long (ms): halve
+const RETRY = 20000, RETRY_MAX = 640000, GOOD = 60000;   // full speed again after this, twice as long after each failure; this long without one: forgiven
+
+const newPace = () => ({ last: 0, gaps: [], at: 0, period: 1000 / 60, top: 1000 / 60, half: false, drawn: 0, t: 0, want: 0, lost: 0, wait: RETRY, until: 0, since: 0 });
+
+// A frame callback at ts. True: draw this one.
+function pace(P, ts) {
+  const gap = ts - P.last;
+  if (P.last && gap < 1) return false;                   // (the same moment twice)
+  P.last = ts;
+  if (gap > 250 || !P.drawn) { P.drawn = ts; P.t = P.want = P.lost = 0; if (!P.since) P.since = ts; return true; }   // the first, or back from another tab: nothing to learn from
+  // The screen's own time between frames: the short end of the last two seconds or so (a missed frame only makes gaps
+  // longer). It's looked at again all the time: battery saver takes a 120 Hz screen down to 60.
+  P.gaps[P.at++ % 160] = gap;
+  if (P.at % 20 === 0) { const s = P.gaps.slice().sort((a, b) => a - b); P.period = s[Math.floor(s.length * 0.15)]; P.top = Math.min(P.top, P.period); }
+  if (P.period > FAST) P.half = false;
+  else if (P.half) { if (ts >= P.until) { P.half = false; P.since = ts; P.t = P.want = P.lost = 0; } }
+  else {
+    const n = Math.max(1, Math.round(gap / P.period));
+    P.t += gap; P.want += n; P.lost += n - 1;
+    if (ts - P.since > GOOD) P.wait = RETRY;
+    if (P.t >= LOOK) {
+      if (P.lost > P.want * MISSED) { P.half = true; P.until = ts + P.wait; P.wait = Math.min(RETRY_MAX, P.wait * 2); }
+      P.t = P.want = P.lost = 0;
+    }
+  }
+  if (P.half && ts - P.drawn < P.period * 1.5) return false;   // (by the time since the last one drawn, not by counting: a callback that never came would put it out of step)
+  P.drawn = ts;
+  return true;
+}
+// How long a drawn frame should last right now (ms).
+const frameTime = P => P.period * (P.half ? 2 : 1);
+
+return { newPace, pace, frameTime };
+})();
+
 // ---- client/main.js ----
 const __client_main_js = (() => {
 const { makeConfig } = __shared_config_js;
@@ -10087,6 +10413,8 @@ const { dip, reveal } = __client_fade_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } = __client_online_js;
 const { fromKeyframe } = __shared_net_js;
 const { newPlay, hear, press, rest, show, viewLag } = __client_netplay_js;
+const { newPace, pace, frameTime } = __client_pace_js;
+const { Perf, clock, took, frameStart, frameEnd, showPerf, initPerf } = __client_perf_js;
 const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_chatbox_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
@@ -10119,8 +10447,10 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_c
 
 
 
+
+
 const $ = id => document.getElementById(id);
-const V = createView($('game'));
+const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
 const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
@@ -10128,6 +10458,7 @@ const G = {
   rotateOk: false, miniT: 0, alpha: 1, ghost: null, deathCamT: 0,
 };
 const F = id => G.byId.get(id);
+const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing it again, even the same, makes the browser work the page's styles out again)
 
 // ---------------- starting, ending ----------------
 function useMatch(m) {
@@ -10241,7 +10572,11 @@ function finish(won) {
 // ---------------- the loop ----------------
 // A mistake in one frame must never freeze the game: it's reported (once) and the next frame carries on.
 function frame(ts) {
-  try { frameBody(ts); } catch (e) { if (!G.frameErr) { G.frameErr = true; console.error(e); } }
+  if (pace(Pace, ts)) {                                  // (a fast screen this device can't keep up with: every second one)
+    frameStart(ts);
+    try { frameBody(ts); } catch (e) { if (!G.frameErr) { G.frameErr = true; console.error(e); } }
+    frameEnd(frameTime(Pace));
+  }
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
@@ -10259,7 +10594,9 @@ function frameBody(ts) {
         n++;
         if (G.online) {                                    // online: the server runs the match; we send our buttons (30 a second)
           if (playing && G.play) {
+            const t = clock();
             press(G.play, () => (G.me.alive ? sample(m, G.me, toWorld) : { spawn: Input.spawn || 0, pick: Input.pick }), send);
+            took('net', t);
           }
           G.acc -= step; continue;
         }
@@ -10274,7 +10611,7 @@ function frameBody(ts) {
       if (n >= 6 * fast) G.acc = 0;
     }
     G.alpha = G.online && G.play ? 0 : running ? clamp(G.acc / step, 0, 1) : 1;
-    if (G.online && G.play) { show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
+    if (G.online && G.play) { const t = clock(); show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); took('net', t); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
     if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
@@ -10303,20 +10640,26 @@ function frameBody(ts) {
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
-    G.bgSkip = behind ? ((G.bgSkip || 0) + 1) % 4 : 0;
-    if (!G.bgSkip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden });
-    if (behind && !G.bgSkip) soften(V);
+    const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
+    if (behind && !skip) G.bgT = G.time;
+    if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
+    took('draw', tDraw);
+    if (behind && !skip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
     $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
     if (playing) {
+      const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
       G.fpsN = (G.fpsN || 0) + 1;
       if (G.time - (G.fpsT || 0) >= 0.5) {
         const fps = G.fps = Math.round(G.fpsN / (G.time - (G.fpsT || G.time - 0.5))); G.fpsN = 0; G.fpsT = G.time; setBudget(matchMedia('(pointer: coarse)').matches, G.paused ? 0 : fps);
         const p = Net.ping, cls = v => (v ? ` class="${v}"` : '');
-        $('perf').innerHTML = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+        const line = `<b${cls(fps < 30 ? 'bad' : fps < 50 ? 'weak' : '')}>${fps}</b> fps` + (G.online ? ` · <b${cls(p > 200 ? 'bad' : p > 110 ? 'weak' : '')}>${p || '…'}</b> ms` : '');
+        if (G.perfLine !== line) $('perf').innerHTML = G.perfLine = line;
+        if (Perf.on) showPerf({ pace: Pace, view: V, online: G.online, ping: p, behind: G.online && G.play ? (G.play.delay / 60) * 1000 : 0, version: ARENA_VERSION });
       }
-      updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 });
+      // (the numbers and bars: about 30 times a second is as good as 60 or 120)
+      if (G.time - (G.hudT || 0) > 0.024 || G.hudUp !== G.me.alive) { G.hudT = G.time; G.hudUp = G.me.alive; updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 }); }
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
       if (sel) {
@@ -10329,12 +10672,12 @@ function frameBody(ts) {
       updateGuide(m, G.me, Input.mode === 'touch', G.time);
       // the scoreboard: while Tab is held, or tapped open on a phone (tap the scores at the top)
       const showBoard = (G.boardKey || G.boardTap) && m.phase !== 'countdown' && $('results').hidden && !G.paused;
-      $('board').hidden = !showBoard;
+      hide($('board'), !showBoard);
       if (showBoard && G.time - (G.boardT || 0) > 0.4) { G.boardT = G.time; $('boardTeams').style.setProperty('--n', m.teams.length); $('boardTeams').innerHTML = teamTables(m, G.me, true); }
       const c = $('count');
       if (m.phase === 'countdown') {
         // The team reveal: a band in your team's colour, your team's name big, who's with you, the goal, and the count.
-        c.hidden = false;
+        hide(c, false);
         const n = String(Math.ceil(m.countdown));
         if (!c.firstChild || c.dataset.match !== String(m.seed)) {
           c.dataset.match = String(m.seed);
@@ -10347,9 +10690,10 @@ function frameBody(ts) {
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
-      } else { c.hidden = true; c.dataset.match = ''; }
-      $('touch').hidden = !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard);
+      } else if (!c.hidden) { c.hidden = true; c.dataset.match = ''; }
+      hide($('touch'), !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard));
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
+      took('hud', tHud);
     }
   }
 }
@@ -10422,10 +10766,14 @@ function camTarget() {
   y = map.h < V.h ? (map.h - V.h) / 2 : clamp(y, -24, map.h - V.h + 24);
   return { x, y };
 }
-function snapCam() { G.alpha = 1; const t = camTarget(); G.cam.x = t.x; G.cam.y = t.y; }
+function snapCam() { G.alpha = 1; const t = camTarget(); G.cam.x = t.x; G.cam.y = t.y; G.camTo = t; }
+// The camera eases towards what it follows. Worked out for a target that moved evenly since the last frame, so how far it
+// trails doesn't depend on how long the frame took: your fighter holds still on the screen as you walk, uneven frames or not.
 function moveCam(dt) {
-  const t = camTarget(), k = 1 - Math.exp(-dt * (G.state === 'title' ? 3 : G.viewer && G.viewer.fixed ? 4 : 10));
-  G.cam.x += (t.x - G.cam.x) * k; G.cam.y += (t.y - G.cam.y) * k;
+  if (dt <= 0) return;
+  const t = camTarget(), was = G.camTo || t, r = G.state === 'title' ? 3 : G.viewer && G.viewer.fixed ? 4 : 10, e = Math.exp(-dt * r);
+  for (const a of ['x', 'y']) { const lag = (t[a] - was[a]) / dt / r; G.cam[a] = t[a] - lag - (was[a] - G.cam[a] - lag) * e; }
+  G.camTo = t;
 }
 function toWorld(cx, cy) { return { x: G.cam.x + (cx * V.dpr) / V.scale, y: G.cam.y + (cy * V.dpr) / V.scale }; }
 
@@ -10940,7 +11288,7 @@ function boot() {
     if (G.online && G.state === 'play' && !(G.m && G.m.phase === 'over')) startTitle();
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
-  autoJoin();
+  autoJoin(); initPerf();
   initLobby(Settings, saveSettings);
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
@@ -10992,6 +11340,7 @@ function boot() {
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
+  G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
   window.ARENA = G; G.input = Input; G.net = Net;   // for tests and tinkering in the browser console
 }
 boot();
