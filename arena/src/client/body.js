@@ -233,8 +233,22 @@ const HAT_PAL = {
   crown: { u: '#e9c04f', U: '#a8842a', v: '#c0392b' },
 };
 
-// A picture made the first time it's asked for, then kept.
-const lazy = (o, k, make) => Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = make(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
+// A picture made the first time it's asked for, then kept. Those not asked for yet are also made in the browser's spare
+// moments (between frames, a few at a time), so a fight seldom has to make one mid-frame.
+const SPARE = [];
+const lazy = (o, k, make) => {
+  Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = make(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
+  SPARE.push([o, k]); spare();
+};
+let spareOn = false;
+function spare() {
+  if (spareOn || typeof requestIdleCallback !== 'function') return;
+  spareOn = true;
+  requestIdleCallback(function step(dl) {
+    while (SPARE.length && dl.timeRemaining() > 2) { const [o, k] = SPARE.pop(); void o[k]; }   // (reading it makes it, once)
+    if (SPARE.length) requestIdleCallback(step, { timeout: 2000 }); else spareOn = false;
+  }, { timeout: 2000 });
+}
 // One frame: its pixels are worked out now; its four pictures (n, f flipped, wn and wf white for a hit) are made the first
 // time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
 // each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.

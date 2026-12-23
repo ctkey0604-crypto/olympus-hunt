@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 22 Dec 2026, version **0.9.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.9.3** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -15,7 +15,21 @@ handoffs below are history.**
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
 
-### What 0.9.2 changes (22 Dec; on the branch; 0.9.1 is live, Worker deployed 22 Dec)
+### What 0.9.3 changes (23 Dec; on the branch; 0.9.2 is live, Worker version 0cb7ebd2)
+Lighter, with the picture exactly the same (Connor: "making it a lighter game ... not compromising on any fidelity").
+- Fighter pictures not drawn yet are made in the browser's spare moments (`spare` in body.js), so a fight seldom makes
+  one mid-frame.
+- A firebomb's flame spots are worked out once per fire, not sorted every frame; flames are found by a number, not a
+  string built per flame per frame (`fireArt` in render.js, `flamePics` in parts.js).
+- Fixed from 0.9.1: a fighter standing in a tree's shadow got a darker patch where the two overlapped (shadows were one
+  layer before). The overlap is cut out first now (`shadeNear`, `shadeCut`): around a fighter in a tree's, rock's or
+  bush's shadow, 0 pixels differ from 0.9.0.
+- Tried and dropped: drawing a fire's glow and scorch from a picture (it rounds a shade differently, up to 6 of 255).
+- Steady busy scene (18 fighters, six fires, processor slowed 6x), three runs each: 46.9 → 48.7 fps. The big gains were
+  0.9.1 and 0.9.2. What's left, by size: the bots' thinking offline (~5%; online it's the server's), sound (~3-5% in a
+  fight: every sound is built from scratch each time), the frames' pictures (~300 small canvases a fighter).
+
+### What 0.9.2 changes (22 Dec; live since 23 Dec, Worker version 0cb7ebd2)
 - **No stalls when someone new comes on screen** (Connor: "I get down to 15 frames per second", "run smoothly on a lot
   of things"). Each fighter's ~70 frames were all drawn at once, ~300 small canvases, the first time that fighter was
   seen: about 60 ms each with the processor slowed 4x. Now a frame's pixels are worked out in memory and each picture

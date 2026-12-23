@@ -126,9 +126,11 @@ const LOOP = 14, flameArt = new Map();
 // A flame's pictures, one per step of its flicker: each made the first time it's shown, then kept. (A fire's height
 // follows how big it's grown, or a Hearth's health, so new sizes come up mid-match: making all 14 at once was a stall.)
 function flamePics(w, h, cols) {
-  const key = w + '|' + h + '|' + cols[0]; let F = flameArt.get(key); if (F) return F;
+  let byCols = flameArt.get(cols);                     // (by the colours list itself, then a number: no string built per flame per frame)
+  if (!byCols) { if (flameArt.size > 32) flameArt.clear(); flameArt.set(cols, byCols = new Map()); }   // (online, a colours list can arrive anew: never let it pile up)
+  const key = w * 1000 + h; let F = byCols.get(key); if (F) return F;
   F = new Array(LOOP).fill(null); F.w = w; F.h = h; F.cols = cols;
-  flameArt.set(key, F); return F;
+  byCols.set(key, F); return F;
 }
 function flamePic(F, f) {
   if (F[f]) return F[f];

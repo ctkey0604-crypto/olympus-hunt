@@ -369,7 +369,16 @@ export function drawWorld(V, m, cam, fx, o) {
       if (!f.alive) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      ctx.drawImage(sh.c, Math.round(x - sh.ax), Math.round(y - sh.ay));
+      const fx0 = Math.round(x - sh.ax), fy0 = Math.round(y - sh.ay);
+      // Standing in a tree's (rock's, bush's) shadow, the overlap is cut out of theirs first: shadows were always one
+      // layer, so where two overlap it's no darker. (Only for someone near one: everyone else, straight on.)
+      const near = shadeNear(map, fx0, fy0, sh.c.width, sh.c.height, fx.grows);
+      if (!near.length) { ctx.drawImage(sh.c, fx0, fy0); continue; }
+      const L = shadeCut(sh.c), lx = L.getContext('2d');
+      lx.globalCompositeOperation = 'copy'; lx.drawImage(sh.c, 0, 0); lx.globalCompositeOperation = 'destination-out';
+      for (const s of near) lx.drawImage(s.c, s.x - fx0, s.y - fy0);
+      lx.globalCompositeOperation = 'source-over';
+      ctx.drawImage(L, fx0, fy0);
     }
     ctx.globalAlpha = 1;
   }
@@ -466,9 +475,9 @@ export function drawWorld(V, m, cam, fx, o) {
   for (const fi of m.fires) {
     if (!inView(fi.x, fi.y)) continue;
     const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
+    const F = fireArt(fi, n);
     ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
-    const at = []; for (let i = 0; i < n; i++) { const a = i * 2.4 + fi.id, d = fi.r * 0.85 * Math.sqrt((i + 0.4) / n); at.push([fi.x + Math.cos(a) * d, fi.y + Math.sin(a) * d * 0.55, i]); }
-    for (const [x, y, i] of at.sort((p, q) => p[1] - q[1])) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, ['#d9493b', '#ff8a2b', '#ffe07a'], i * 3 + fi.id);
+    for (const [x, y, i] of F.at) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) drawSlash(ctx, s);
@@ -492,6 +501,40 @@ export function drawWorld(V, m, cam, fx, o) {
   if (fx.flash > 0) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; ctx.fillRect(0, 0, W, H); }
   if (fx.hurt > 0) vignette(ctx, W, H, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
   if (me && me.alive && me.hp < 30) vignette(ctx, W, H, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+}
+
+// The shadows painted into the ground (terrain.js, shadows) that overlap a box: the same shapes, in the same places.
+const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
+function shadeNear(map, bx, by, bw, bh, growing) {
+  const TS = map.tile, n = map.n, out = [];
+  const tx0 = Math.max(0, Math.floor((bx - 40) / TS)), tx1 = Math.min(n - 1, Math.floor((bx + bw + 16) / TS));
+  const ty0 = Math.max(0, Math.floor((by - 12) / TS)), ty1 = Math.min(n - 1, Math.floor((by + bh + 10) / TS));
+  for (let ty = ty0; ty <= ty1; ty++) for (let tx = tx0; tx <= tx1; tx++) {
+    const v = map.tiles[ty * n + tx], kind = SHADOW_OF[v];
+    if (!kind || (growing && growing.has(ty * n + tx))) continue;   // (growing back: not in the ground yet)
+    const hh = h2(tx + map.seed, ty), sh = groundShadow(kind, hh % 9);
+    const sx = Math.round(tx * TS + 8 + ((hh >> 8) % 3) - 1 - sh.ax), sy = Math.round((ty + 1) * TS - (v === T.BUSH ? 3 : 0) - sh.ay);
+    if (sx < bx + bw && sx + sh.c.width > bx && sy < by + bh && sy + sh.c.height > by) out.push({ c: sh.c, x: sx, y: sy });
+  }
+  return out;
+}
+let shadeCanvas = null;
+const shadeCut = like => { const c = shadeCanvas || (shadeCanvas = document.createElement('canvas')); if (c.width !== like.width || c.height !== like.height) { c.width = like.width; c.height = like.height; } return c; };
+
+// Where a burning firebomb's flames stand, back to front: worked out once, since a fire doesn't move (it was worked out
+// and sorted again every frame). (Its glow and scorch stay drawn a row at a time: a picture of them, drawn see-through,
+// rounds a shade differently.)
+const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
+function fireArt(fi, n = 8) {
+  let F = FIRE_ART.get(fi.id);
+  if (F && F.x === fi.x && F.y === fi.y && F.r === fi.r) return F;
+  if (FIRE_ART.size > 64) FIRE_ART.clear();
+  const at = [];
+  for (let i = 0; i < n; i++) { const a = i * 2.4 + fi.id, d = fi.r * 0.85 * Math.sqrt((i + 0.4) / n); at.push([fi.x + Math.cos(a) * d, fi.y + Math.sin(a) * d * 0.55, i]); }
+  at.sort((p, q) => p[1] - q[1]);
+  F = { x: fi.x, y: fi.y, r: fi.r, at };
+  FIRE_ART.set(fi.id, F);
+  return F;
 }
 
 // The aim lock: red corners round the enemy your attack button goes for (they tighten in a little now and then, like the
