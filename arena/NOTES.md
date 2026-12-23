@@ -125,6 +125,15 @@ Everything in the table under "Changing it" passes on 0.9.0, the online ones aga
 5. **`style.css`** has piled up: later rules override earlier ones all over, which makes layout changes easy to
    get wrong.
 
+**Using more CPU cores (looked at 23 Dec, not built).** On olympushunt.com nearly every match runs on the server: Play
+goes through matchmaking, which sends even a solo player into a server match (a team of one plus bots; the client's
+`solo` answer is never sent any more). Matches run in the page only when the server can't be reached, from a file, or
+in Dev mode. So running offline matches in a Web Worker would barely touch real play. In an online match (18 fighters,
+CPU slowed 6x, 44 fps) the page spends about half its script time drawing (`drawWorld`), about 9% on the connection
+(`ws.onmessage`, `hear`, `press`, `show`, `play`), 3% on the HUD and 2% on effects. The only big multi-core option left
+is drawing on a second core (OffscreenCanvas): a large rewrite (sprites, terrain and the match copy move to a worker,
+the HUD stays). With graphics acceleration on, the browser already does the pixel work off the main thread.
+
 ### Waiting on Connor (don't guess)
 - [ ] **A contact address for the privacy page.** Connor only has a personal one, which must not be published.
 - [ ] **Big monitors** (1920x1080 and up): the lobby stays laptop-sized in the middle. Zooming it broke the stage and
@@ -136,6 +145,11 @@ Everything in the table under "Changing it" passes on 0.9.0, the online ones aga
 - [ ] Features not started: "reduce flashing" and bigger text; colour-blind team shapes; rebinding keys, left-handed
   touch and button size; controllers; a match recap card; a trademark check; XP and levels on the account (they live on
   each device); not sending enemies in bushes to every phone (a cheater could read them).
+
+**Ideas for later (Connor, 23 Dec):** something big a team works towards, magical rather than a gun: "like a tank or a
+Big Mech", mainly "a way of bringing all your teammates to one area of the map easier". Talked about: a stone golem
+with the team's fire in its chest that teammates ride across the map and that can break walls (a siege engine and a
+ride in one), or a war beast to ride, or a waystone to step through. Not designed or started.
 
 **Paused, leave alone unless asked:** the Android app and Google Play (`android/`). **On hold:** the Hearthenfell banner on
 Olympus Hunt's page.
