@@ -9,7 +9,8 @@ anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for 
 - **21 Dec 2026: v0.53, "A big tidy-up", went live** with Olympus Hunt 1.2.1 (Connor: "Yes, push it live to both sites"). He
   had asked to "remove the cards from both games for now and put the brickncoin add back on the banner of Olympus hunt" and to
   "look for bugs and clean up UI and game flow". Details in §5.
-- **v0.54, "Sideways again, and a better upright view" (23 Dec), is on the branch, not live, until Connor says so.** On 21 Dec
+- **v0.54, "Sideways again, and a better upright view" (23 Dec), went live** (Connor: "yes, push v0.54 live to
+  brickncoin.com"; that yes was for this release only). On 21 Dec
   Connor asked for "brickncoin 1.0", but what was built under that number was v0.53 with a new label. Connor tried the game on a phone
   and said it's "stuck in that format right side up", "really buggy and crammed" and "nowhere near finished": phones should
   play sideways again, and the upright view needed fixing too. So the 1.0 number was taken back, and its few fixes are in
