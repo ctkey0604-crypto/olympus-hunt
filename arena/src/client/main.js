@@ -17,7 +17,7 @@ import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, fee
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
-import { play, unlockAudio, setMuted, isMuted, ambience } from './audio.js';
+import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL } from './art.js';
@@ -901,6 +901,7 @@ function boot() {
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
+  G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
   window.ARENA = G; G.input = Input; G.net = Net;   // for tests and tinkering in the browser console
 }
 boot();

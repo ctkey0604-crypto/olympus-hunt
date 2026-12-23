@@ -48,7 +48,7 @@ const later = [];                                       // (music.js: what to st
 export const onSound = fn => later.push(fn);
 // Browsers only allow sound after a tap or key press: call this from one.
 export function unlockAudio(then) {
-  const go = () => { for (const f of later) f(); if (typeof then === 'function') then(); };   // (then: something to play once sound is on)
+  const go = () => { for (const f of later) f(); if (typeof then === 'function') then(); setTimeout(recordAll, 3000); };   // (then: something to play once sound is on; a little later, every sound recorded, in spare moments)
   if (ensure() && A.ac.state === 'suspended') A.ac.resume().then(go, () => {}); else go();
 }
 // Another tab, or a locked phone: quiet until you're back. (A tab in the background can't keep time, so the music would stutter.)
@@ -100,7 +100,7 @@ const STRINGS = new Map();
 export function string(n, kind = 'lute') {
   const key = kind + n;
   let b = STRINGS.get(key);
-  if (b && b.ac === A.ac) return b;
+  if (b) return b;                                      // (a buffer plays in any context: kept for the page's and for recordings)
   const sr = 22050, f = hz(n), N = Math.max(8, Math.round(sr / f - 0.5)), bass = kind === 'bass', dur = bass ? 1.8 : kind === 'mute' ? 0.35 : 2.2, len = Math.floor(sr * dur);
   const buf = A.ac.createBuffer(1, len, sr), y = buf.getChannelData(0);
   const damp = kind === 'mute' ? 0.93 : bass ? 0.992 : 0.996, S = Math.min(0.5, 0.5 * Math.sqrt(330 / f)), soft = bass ? 0.25 : 0.55;
@@ -127,7 +127,7 @@ export function pluck(d, t, n, vol, kind = 'lute', dur = 0) {
 const HITS = new Map();
 export function hit(d, t, kind, vol) {
   let b = HITS.get(kind);
-  if (!b || b.ac !== A.ac) {
+  if (!b) {
     const sr = 22050, [dur, f0, f1, tone1, grit, hp] = { low: [0.3, 92, 50, 1, 0.3, 0], mid: [0.24, 125, 72, 1, 0.35, 0], high: [0.16, 165, 110, 0.9, 0.5, 0], big: [0.6, 64, 38, 1, 0.25, 0], shake: [0.07, 1, 1, 0, 1, 1] }[kind];
     const n = Math.floor(sr * dur), buf = A.ac.createBuffer(1, n, sr), y = buf.getChannelData(0);
     let ph = 0, lp = 0;
@@ -251,10 +251,56 @@ export function play(name, vol = 1, pan = 0) {
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
   if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 0.2 * (1 - Math.min(1, vol))) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
-  vary = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14;
-  try { SFX[name](g, now + 0.005); } finally { vary = 1; }
+  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
+  if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
+    const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
+    src.connect(g); src.start(now + 0.005);
+    src.onended = () => g.disconnect();
+  } else {                                               // not yet: built from scratch as before (and recorded for next time)
+    vary = v;
+    try { SFX[name](g, now + 0.005); } finally { vary = 1; }
+    record(name);
+  }
   return true;
 }
+
+// ---- every sound recorded once, then played back ----
+// Built from scratch, one sound is 5 to 30 parts (tones, noise, filters, envelopes) put together and taken apart again
+// each time: many times a second in a fight, on a phone too. So each is recorded once, off to the side (an offline
+// recording, two takes so a repeat isn't the same), and played back after that; how far, which side and the room are
+// still added each time, as before. Until its recording is ready a sound is built as before, so nothing is ever missing.
+const TAKES = new Map(), toRecord = [];
+const LONG = {};                                         // (a sound found to run long: how long to record it)
+let recording = false;
+function record(name) {
+  if (A.recording || TAKES.has(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
+  toRecord.push(name); nextRecording();
+}
+async function nextRecording() {
+  if (recording || !toRecord.length || !A.ac) return;
+  recording = true;
+  const name = toRecord.shift();
+  try { TAKES.set(name, [await take(name), await take(name)]); } catch (e) { /* this browser can't: built each time, as before */ }
+  recording = false;
+  if (toRecord.length) (typeof requestIdleCallback === 'function' ? requestIdleCallback : setTimeout)(nextRecording);
+}
+async function take(name) {
+  const live = A.ac, sr = live.sampleRate, secs = LONG[name] || 0.9, off = new OfflineAudioContext(1, Math.ceil(sr * secs), sr);
+  A.ac = off;                                            // (the materials build on A.ac: for a moment, the recording)
+  try { vary = 1; SFX[name](off.destination, 0.005); } finally { A.ac = live; vary = 1; }
+  const buf = await off.startRendering(), y = buf.getChannelData(0);
+  let peak = 0; for (let i = 0; i < y.length; i++) peak = Math.max(peak, Math.abs(y[i]));
+  // still sounding at the end of the recording: record it again, longer (never cut a sound short)
+  let tail = 0; for (let i = Math.max(0, y.length - Math.floor(sr * 0.05)); i < y.length; i++) tail = Math.max(tail, Math.abs(y[i]));
+  if (tail > peak * 0.0005 && secs < 4) { LONG[name] = Math.min(4, secs * 2.5); return take(name); }
+  let end = y.length; while (end > 1 && Math.abs(y[end - 1]) < peak * 0.0005) end--;   // (no longer than it can be heard)
+  const out = new AudioBuffer({ length: Math.max(1, end), numberOfChannels: 1, sampleRate: sr });
+  out.copyToChannel(y.subarray(0, Math.max(1, end)), 0);
+  return out;
+}
+export const SOUND_TEST = { TAKES, LONG };                // (tests: how long each recording is)
+// Records every sound in the background, one at a time in spare moments, once sound is on (unlockAudio).
+export function recordAll() { for (const n of Object.keys(SFX)) record(n); }
 
 // One sound at a set time, for a recording (tools/record_music.mjs).
 export function recordSound(name, t) { vary = 1; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); }

@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.9.3** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.9.4** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -15,7 +15,20 @@ handoffs below are history.**
 - **What stands between this and 1.0:** a run on real phones with real people, somebody listening to the sound, a contact
   address for the privacy page, and matches that stay closer.
 
-### What 0.9.3 changes (23 Dec; on the branch; 0.9.2 is live, Worker version 0cb7ebd2)
+### What 0.9.4 changes (23 Dec; on the branch; 0.9.3 is live, Worker version 88176fa1)
+- **Sounds are recorded once, then played back** (Connor: "do the sound engine"). Built from scratch, a sound is 5 to
+  30 parts (tones, noise, filters, envelopes) put together each time it plays, many times a second in a fight. Now each
+  is recorded in the background (an OfflineAudioContext, two takes, a few seconds after sound is turned on, in spare
+  moments) and played back with one part; the pitch wobble, how far, which side and the room are still added each time
+  (`play`, `take`, `record` in audio.js). Until its recording is ready a sound is built as before. A recording that's
+  still sounding at its end is made again, longer (up to 4 s), so nothing is cut short (60 sounds, from 0.06 s to
+  3.2 s, all as long as with a 6-second recording). In a fight, sound went from about 6% to 4% of the main thread's
+  time, and much less for the audio thread (the work that crackles on a weak phone). The plucked strings and drum hits
+  are kept across contexts now (a buffer plays in any).
+- (Test note: right after a deploy, rejoin_check twice crashed once and passed on a rerun: Cloudflare drops open
+  connections as the new version starts, and the test script doesn't handle that. The game reconnects.)
+
+### What 0.9.3 changes (23 Dec; live since 23 Dec, Worker version 88176fa1)
 Lighter, with the picture exactly the same (Connor: "making it a lighter game ... not compromising on any fidelity").
 - Fighter pictures not drawn yet are made in the browser's spare moments (`spare` in body.js), so a fight seldom makes
   one mid-frame.
