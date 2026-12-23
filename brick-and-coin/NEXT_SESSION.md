@@ -1,6 +1,6 @@
 # Brick & Coin: notes for the next session
 
-Updated 21 Dec 2026, for **v1.0**. The rule in §1 (ask before every push to `main`) still holds for the next one. Read §0 and §1 before changing
+Updated 23 Dec 2026, for **v0.54**. The rule in §1 (ask before every push to `main`) still holds for the next one. Read §0 and §1 before changing
 anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for how the game works (written up to v0.24;
 §3 below maps what came after). `BRICKNCOIN_SETUP_HANDOUT.md` is how the site was first set up.
 
@@ -9,9 +9,15 @@ anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for 
 - **21 Dec 2026: v0.53, "A big tidy-up", went live** with Olympus Hunt 1.2.1 (Connor: "Yes, push it live to both sites"). He
   had asked to "remove the cards from both games for now and put the brickncoin add back on the banner of Olympus hunt" and to
   "look for bugs and clean up UI and game flow". Details in §5.
-- **v1.0 came the same day** (Connor: "make it brickncoin 1.0"): v0.53 with the new version number, a What's New entry, and
-  start-menu pages that fit (What's New's Back button was under the ticker on a laptop). Check `VERSION` on `origin/main` to see whether it's live. The version is only ever compared for
-  being the newest (the NEW badge), so any text works.
+- **v0.54, "Sideways again, and a better upright view" (23 Dec), is on the branch, not live, until Connor says so.** On 21 Dec
+  Connor asked for "brickncoin 1.0", but what was built under that number was v0.53 with a new label. Connor tried the game on a phone
+  and said it's "stuck in that format right side up", "really buggy and crammed" and "nowhere near finished": phones should
+  play sideways again, and the upright view needed fixing too. So the 1.0 number was taken back, and its few fixes are in
+  v0.54. **Don't call anything 1.0 until Connor has played it on a phone and says it's ready.** Check `VERSION` on
+  `origin/main` to see what's live. The version is only ever compared for being the newest (the NEW badge), so any text works.
+- **How it got stuck upright:** v0.52 first played upright phones turned over in a frame, then dropped that an hour later for
+  "follow the phone". A phone with its rotation locked could then only show the upright view, and that had only been tested
+  at 390x844, a screen without the browser's own bars. A real phone leaves about 390x664 upright and 750x342 sideways.
 - **Trading Cards are switched off, not taken out:** `CARDS_OPEN = false` in `src/10_data.js` (and in Olympus Hunt's
   `game-src/94_cards.js`). Set both to `true`, bump both versions and rebuild to bring them back. The servers and the card
   bank weren't touched, so coins still add up behind the scenes. He says the achievements "aren't working properly with the
@@ -54,7 +60,8 @@ anything. `BRICK_AND_COIN_HANDOFF.md` (same folder) is the deeper reference for 
   database unless he says yes. Never edit data in the live D1 database without his yes in the chat. Never ask him for
   passwords or tokens.
 - Old saves must keep loading: new fields get defaults in `adopt()` / `adoptCo()` (`30_sim.js`); never change `SAVE_KEY`.
-- He plays on a phone a lot: test a sideways phone (844x390, touch) as well as a laptop.
+- He plays on a phone a lot: test one with the browser's bars taken off (sideways 750x342, upright 390x664, small 360x560),
+  not just the bare 844x390, and look at the screenshots. `test/phone_check.js` does the touching.
 - Commits: use Claude's identity (`git config user.email noreply@anthropic.com`, `user.name Claude`) so GitHub shows them as
   Verified. One commit for `src/` (+ tests, notes), one for the built `public/index.html`.
 
@@ -131,6 +138,7 @@ node brick-and-coin/test/shop_check.js               # v0.35 Business shop, Mark
 node brick-and-coin/test/offers_check.js             # v0.30 offers between players (game side)
 node brick-and-coin/test/managers_check.js           # managers: stars, speed, rules, salary, slots; v0.51 several Directors and their balance
 node brick-and-coin/test/qol_check.js                # v0.36 tear down, Undo, charts, profitSteady, banners
+node brick-and-coin/test/phone_check.js              # v0.54 the game by touch at real phone sizes: turned, upright, tutorial, zoom
 node brick-and-coin/test/ticker_check.js             # v0.40 the news ticker scrolls (laptop and sideways phone)
 node brick-and-coin/test/saves_check.js              # v0.48 earlier saves (add a server URL as 2nd arg for the server side)
 node brick-and-coin/test/press_check.js              # v0.49 panels don't rebuild under a finger
@@ -179,9 +187,26 @@ node brick-and-coin/test/community_check.js URL      # v0.50 Community, the owne
 The briefs this file used to carry (the manager system, 30 Nov; quality of life for v0.36, 1 Dec; the buyouts plan) are
 all done. They're in this file's git history if you need the reasoning.
 
-**v1.0 (21 Dec): the full release.** v0.53 with a new number and its What's New entry; What's New and small phones'
-start-menu pages fit above the ticker, and fold-out sections (`<details>`) keep their state across redraws (`drawKeep` in
-`50_ui.js`; use it for any panel that has one).
+**v0.54 (23 Dec): sideways again, and a better upright view.** `src/12_view.js` (new) decides which way up the game is drawn.
+- **Playing sideways on any phone.** An upright phone gets the page turned a quarter in CSS (`:root.turned`), so it works with
+  auto-rotate off and on an iPhone, which has no lock a web page can use. Android also goes full screen and locks sideways on
+  the first tap (`viewStart`). `VIEW.want` ('side' or 'up') is kept in localStorage, set by the turn button (`flipView`).
+- **Rules for anything new:** sizes come from `VIEW.W`/`VIEW.H`, never `innerWidth`; positions from `boxOf(el)` and `ptOf(e)`,
+  never `getBoundingClientRect`/`clientX`; in the styles use `var(--vw)`/`var(--vh)` and `var(--sat)` and so on, never
+  `vw`/`dvh`/`env()`. While the page is turned (or a keyboard is open) the @media size rules are answered in JS
+  (`mediaHolds`), so a new kind of size rule needs a case there. Swipes and sliders are handled there too while turned.
+- Two fingers zoom the map (`CAM.z`, `zoomMap`). Turning the phone keeps the map's spot, the open panel and the window.
+- Building panels on a phone put Upgrade, Buy and Renovate right under the name (`.s-act`); `showSpot(i)` slides the map until
+  a lot is clear of the panel and the tutorial's card; `.panel` on `#mapwrap` means a panel is open.
+- Phone layout is one block at the end of `00_style.html` ("v0.54: phones, sideways and upright"). The top bar shows short
+  numbers (`.pl`); a tap on the level says the rest. Windows' opening words fold to a line or two (`foldIntro`).
+- Fold-out sections keep their state across redraws (`drawKeep` in `50_ui.js`; use it for any panel that has one).
+- Not tested on a real iPhone or Android phone, only in Chromium with touch.
+- Laptops too: the map was sized before the news strip came in under it, and the browser could scroll `#mapwrap` out from
+  under a click (a `ResizeObserver` and `overflow:clip` fix that).
+- `simco_check`'s "value is what it's worth" and `playtest`'s piano profit use the live world's prices and can miss for a few
+  minutes (a town company that has just opened is worth $0 for a moment, and isn't for sale then). Run them again before
+  looking for a bug, and run `playtest` on its own: a busy machine makes it miss.
 
 **v0.53 (21 Dec): a big tidy-up.** Found by tapping at random through every window on four screens and by reading
 screenshots of each one.

@@ -25,9 +25,11 @@ function lineGoods(a, b) {   // what a can send b: what a makes, the goods b's f
 // the names on the map: one tap to switch. Only with two or more companies
 function renderCobar() {
   const el = $('#cobar'); if (!el) return;
-  const l = allCos(), sig = l.length < 2 ? '' : l.map(c => c.company + (c === S ? '*' : '')).join('|') + (UI.sheet && isPhone() ? 's' : '');
-  if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !sig || (UI.sheet && isPhone());
+  const l = allCos(), sig = l.length < 2 ? '' : l.map(c => c.company + (c === S ? '*' : '')).join('|') + ((UI.sheet || UI.tear) && isPhone() ? 's' : '') + modeNow();
+  if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = l.length < 2 || ((UI.sheet || UI.tear) && isPhone());
+  $('#mapwrap').classList.toggle('cos', !el.hidden);
   el.innerHTML = l.length < 2 ? '' : l.map((c, i) => `<button type="button" data-act="gogo" data-i="${i}" aria-pressed="${c === S}" title="${esc(c.company)}">${esc(c.company)}</button>`).join('') + '<button type="button" data-act="group" title="Your companies" aria-label="Your companies">☰</button>';
+  const on = el.querySelector('[aria-pressed=true]'); if (on) el.scrollLeft = Math.max(0, on.offsetLeft - 40);   // v0.54: one line on a phone, which slides
 }
 Object.assign(MODAL, {
   // v0.24: three tabs. Companies: a short list, and one company's settings at a time. Supply lines: what's moving, and the lines

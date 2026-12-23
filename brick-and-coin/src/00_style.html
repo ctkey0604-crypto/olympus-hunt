@@ -18,11 +18,20 @@
   --font-num:"Inspirapixel Digits","Pixelify Sans",ui-monospace,monospace;
   --rad:6px; --rad-sm:4px;
   color-scheme:dark;
+  /* v0.54: the screen as the game sees it (12_view.js): a hundredth of its width and height, and its safe edges */
+  --vw:1vw; --vh:1vh; --sat:env(safe-area-inset-top,0px); --sar:env(safe-area-inset-right,0px); --sab:env(safe-area-inset-bottom,0px); --sal:env(safe-area-inset-left,0px);
 }
+@supports (height:1dvh){:root{--vh:1dvh}}
+/* a phone whose screen is upright, playing sideways: the page is drawn turned a quarter (its left edge is the phone's top) */
+:root.turned{--sat:env(safe-area-inset-right,0px); --sar:env(safe-area-inset-bottom,0px); --sab:env(safe-area-inset-left,0px); --sal:env(safe-area-inset-top,0px); overflow:hidden}
+:root.turned body{position:fixed;left:0;top:0;width:calc(100*var(--vw));height:calc(100*var(--vh));transform-origin:0 0;transform:translateX(calc(100*var(--vh))) rotate(90deg)}
+:root.turned *{touch-action:none!important}
 *{box-sizing:border-box;font-variant-ligatures:none}   /* v0.31: Pixelify Sans draws "fi" as a broken glyph ("proAt") */
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow-x:hidden}
-body{background:var(--glaze);color:var(--bone);font:15px/1.35 var(--font-ui);overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+body{background:var(--glaze);color:var(--bone);font:15px/1.35 var(--font-ui);overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y;overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}   /* v0.54: an iPhone held sideways made the letters bigger by itself; a long press picked out text */
+input,textarea,.cm-post,.savebox{-webkit-user-select:text;user-select:text}
 button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 img.px,canvas{image-rendering:pixelated;image-rendering:crisp-edges}
@@ -91,9 +100,9 @@ p{margin:0}
 details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>summary::-webkit-details-marker{display:none}details.card>summary::before{content:'▸ ';color:var(--bone-dim)}details.card[open]>summary::before{content:'▾ '}
 
 /* layout */
-#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100vh;height:100dvh;width:100%;overflow:hidden}
+#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:calc(100*var(--vh));width:100%;overflow:hidden}
 #app>*{min-width:0}
-#top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:var(--glaze-2);box-shadow:0 2px 0 var(--line);position:relative;z-index:5}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:max(8px,var(--sat)) max(14px,var(--sar)) 8px max(14px,var(--sal));background:var(--glaze-2);box-shadow:0 2px 0 var(--line);position:relative;z-index:5}
 .tb-stats{display:flex;flex-wrap:wrap;gap:10px 22px}
 .tb-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
 .icon-btn{padding:4px 6px}
@@ -111,6 +120,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .sub{font-size:11px;color:var(--bone-dim)}
 #main{display:flex;min-height:0}
 #mapwrap{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden;background:#0b0706}
+#app,#mapwrap{overflow:clip}   /* v0.54: "hidden" can still be scrolled by the browser itself, which slid the town out from under a click */
 #stage{position:absolute;left:0;top:0}
 #map{display:block;cursor:pointer;touch-action:none}
 #map.dragging{cursor:grabbing}
@@ -154,7 +164,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .sheet-bar .grab{width:44px;height:5px;border-radius:3px;background:var(--line);position:absolute;left:50%;top:6px;transform:translateX(-50%)}
 #nav .sm{display:none}
 #side{width:350px;flex:none;overflow-y:auto;background:var(--glaze-2);box-shadow:-2px 0 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
-#bottom{background:var(--glaze-2);box-shadow:0 -2px 0 var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:5}
+#bottom{background:var(--glaze-2);box-shadow:0 -2px 0 var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(14px,var(--sar)) max(8px,var(--sab)) max(14px,var(--sal));position:relative;z-index:5}
 #ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap;overflow:hidden}
 /* v0.40: the news scrolls: the latest headlines in a loop (two copies side by side, moved by half), still when they all fit */
 #ticker .tk-track{display:flex;width:max-content;will-change:transform}
@@ -222,7 +232,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(8,5,4,.82);display:grid;place-items:center;z-index:10;padding:12px}
-.sheet{width:min(1120px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--glaze);border-radius:8px;box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);padding:16px 20px 20px}
+.sheet{width:min(1120px,100%);max-height:calc(calc(100*var(--vh)) - 24px);overflow:auto;background:var(--glaze);border-radius:8px;box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);padding:16px 20px 20px}
 .m-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;position:sticky;top:-16px;background:var(--glaze);padding:6px 0;z-index:1}
 .m-head h2{font:400 44px/.85 var(--font-display);color:var(--gold)}
 .m-sub{font-size:14px;color:var(--bone-dim);margin:-6px 0 14px}
@@ -347,18 +357,17 @@ canvas.st-chart.smooth{image-rendering:auto}
 
 /* toasts */
 /* v0.52: Trading Cards open over the game in a frame (63_cards.js) */
-#cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
 #cardsLayer[hidden]{display:none}
 #cardsLayer iframe{display:block;width:100%;height:100%;border:0}
 /* Trading Cards are always upright on a phone: held sideways, the page is drawn turned a quarter, so it reads right side up
    with the phone held upright, whatever the phone's rotation settings (12 Dec 2026, Connor). Inside, the page sees an upright screen. */
 @media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
   #cardsLayer{padding:0}
-  #cardsLayer iframe{position:absolute;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform:translateY(100vh) translateY(0) rotate(-90deg);transform-origin:0 0}
+  #cardsLayer iframe{position:absolute;top:0;left:0;width:calc(100*var(--vh));height:calc(100*var(--vw));transform:translateY(calc(100*var(--vh))) rotate(-90deg);transform-origin:0 0}
 }
-@supports (height:100dvh){@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){#cardsLayer iframe{transform:translateY(100dvh) rotate(-90deg)}}}
-#toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:30;pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 24px))}
-#toasts.low{top:auto;bottom:calc(18px + env(safe-area-inset-bottom,0px))}   /* v0.53: under an open window's text, not over it */
+#toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:30;pointer-events:none;width:max-content;max-width:min(560px,calc(calc(100*var(--vw)) - 24px))}
+#toasts.low{top:auto;bottom:calc(18px + var(--sab))}   /* v0.53: under an open window's text, not over it */
 .toast{text-align:center}
 .toast{background:var(--glaze-2);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);border-radius:var(--rad);padding:8px 14px;font-size:14px;animation:tin .2s ease-out}
 .toast.good{box-shadow:0 0 0 2px #000,0 0 0 4px var(--olive)}
@@ -383,14 +392,14 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 
 /* ---------------- phones held upright (behind the rotate screen) ---------------- */
 @media (max-width:900px) and (orientation:portrait){
-  #app{height:100vh;height:100dvh}
-  #top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"co act" "cash cash" "stats stats";gap:4px 8px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));padding-bottom:8px}
+  #app{height:calc(100*var(--vh))}
+  #top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"co co act" "cash stats stats";gap:6px 12px;padding-top:max(6px,var(--sat));padding-left:max(10px,var(--sal));padding-right:max(10px,var(--sar));padding-bottom:8px}
   .tb-co{grid-area:co;flex-wrap:nowrap;min-width:0;overflow:hidden}
   #coName{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   #boostChip{display:none}
   .tb-cash{grid-area:cash}
-  .tb-cash>div{flex-direction:row;align-items:baseline;gap:10px}
-  #cash{font-size:26px}
+  .tb-cash{gap:6px}.tb-cash img{width:27px;height:27px}
+  #cash{font-size:23px}#ppm{font-size:11px;line-height:1.1}
   .tb-stats{grid-area:stats;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   .tb-stat{min-width:0}
   .tb-stat .sub{display:none}
@@ -404,7 +413,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .sheet-bar{display:flex}
   .goal-pill{display:flex}
   .dist{display:inline-flex}
-  #bottom{gap:6px;padding-top:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  #bottom{gap:6px;padding-top:6px;padding-left:max(8px,var(--sal));padding-right:max(8px,var(--sar))}
   #ticker{flex-basis:100%;font-size:12px}
   #ticker .chip{font-size:10px;padding:3px 4px}
   #nav{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
@@ -416,7 +425,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .btn.small{min-height:36px;padding:8px 12px}
   .seg button{padding:9px 11px}
   .modal{padding:0}
-  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:max(10px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom))}
+  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:max(10px,var(--sat)) 12px max(20px,var(--sab))}
   .m-head{top:-10px}
   .m-head h2{font-size:36px}
   .m-head kbd{display:none}
@@ -450,7 +459,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 /* ---------------- phones on their side: short landscape screens ---------------- */
 @media (orientation:landscape) and (max-height:540px){
   #app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top" "nav main";position:relative}
-  #top{grid-area:top;display:flex;flex-wrap:nowrap;gap:14px;padding:max(4px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left))}
+  #top{grid-area:top;display:flex;flex-wrap:nowrap;gap:14px;padding:max(4px,var(--sat)) max(10px,var(--sar)) 5px max(10px,var(--sal))}
   #coName,#boostChip{display:none}
   .tb-co{flex:none;min-height:36px;padding:0 6px;margin:0 -6px}
   .co-more{font-size:18px}
@@ -467,7 +476,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .tb-actions{margin:0}
   .tb-actions .btn{min-height:32px;padding:5px 9px}
   #main{grid-area:main;position:relative}
-  #bottom{grid-area:nav;position:static;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;padding:6px 4px max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:6px;box-shadow:2px 0 0 var(--line);overflow-y:auto}
+  #bottom{grid-area:nav;position:static;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;padding:6px 4px max(6px,var(--sab)) max(6px,var(--sal));gap:6px;box-shadow:2px 0 0 var(--line);overflow-y:auto}
   #nav{display:flex;flex-direction:column;gap:6px;width:auto}
   #nav .btn{padding:0;min-height:0;width:44px;height:44px;border-radius:10px}
   #nav .btn img{margin:0;width:30px;height:30px}
@@ -477,7 +486,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   #ticker .chip{font-size:9px;padding:2px 4px}
   #main{display:flex}
   #mapwrap{height:100%}
-  #side{position:absolute;top:0;right:0;bottom:0;width:min(380px,48vw);max-height:none;z-index:4;border-radius:12px 0 0 12px;box-shadow:-2px 0 0 var(--line),-12px 0 30px rgba(0,0,0,.6);transform:translateX(105%);visibility:hidden;transition:transform .22s ease-out,visibility 0s linear .22s;padding:0 12px max(14px,env(safe-area-inset-bottom)) 12px;padding-right:max(12px,env(safe-area-inset-right))}
+  #side{position:absolute;top:0;right:0;bottom:0;width:min(380px,calc(48*var(--vw)));max-height:none;z-index:4;border-radius:12px 0 0 12px;box-shadow:-2px 0 0 var(--line),-12px 0 30px rgba(0,0,0,.6);transform:translateX(105%);visibility:hidden;transition:transform .22s ease-out,visibility 0s linear .22s;padding:0 12px max(14px,var(--sab)) 12px;padding-right:max(12px,var(--sar))}
   #side.open{transform:none;visibility:visible;transition:transform .22s ease-out,visibility 0s}
   .sheet-bar{display:flex}
   .sheet-bar .grab{display:none}
@@ -492,7 +501,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .side-head h2{font-size:26px}
   .big-prev{width:78px;height:102px;margin:-14px -4px -8px -6px}
   .modal{padding:0}
-  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:8px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:8px max(14px,var(--sar)) max(14px,var(--sab)) max(14px,var(--sal))}
   .m-head{top:-8px;margin-bottom:6px}
   .m-head h2{font-size:32px}
   .m-head kbd{display:none}
@@ -531,7 +540,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @keyframes tpan{to{background-position:100% 40%}}
 @media (prefers-reduced-motion:reduce){.ttown{animation:none;background-position:50% 40%}}
 .tshade{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 46%,rgba(11,7,6,.55),rgba(11,7,6,.9) 75%),linear-gradient(180deg,rgba(11,7,6,.6),transparent 30%,transparent 70%,rgba(11,7,6,.8))}
-.tbox{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:max(16px,env(safe-area-inset-top)) 16px 58px;overflow-y:auto;text-align:center}
+.tbox{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:max(16px,var(--sat)) 16px 58px;overflow-y:auto;text-align:center}
 .thead{display:flex;flex-direction:column;align-items:center;gap:10px}
 .thead .brand{text-shadow:0 2px 0 #000,0 0 12px #000}
 .thead .ver{background:rgba(11,7,6,.82);padding:3px 9px;border-radius:var(--rad-sm);color:var(--bone-dim)}
@@ -553,7 +562,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .tbtn{position:relative}
 .tbtn .tnew{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px}
 /* v0.50: What's New as release notes: the releases down the side, the one picked beside them */
-.wn2{width:100%;display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;text-align:left;height:min(60vh,560px)}
+.wn2{width:100%;display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;text-align:left;height:min(calc(60*var(--vh)),560px)}
 .wn-rail{overflow-y:auto;padding:2px 6px 2px 2px;border-right:2px solid var(--line)}
 .wn-rail ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .wn-grp{font:600 11px/1 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--bone-mute);margin:10px 0 4px 8px}
@@ -573,9 +582,9 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .wn-h{display:block;color:var(--bone);font-weight:600;font-size:15px;margin-bottom:3px}
 .wn-item p{color:var(--bone-dim);font-size:14px;line-height:1.45}.wn-item p b{color:var(--bone);font-weight:600}
 .mpane .wn2{height:auto;max-height:none}
-.mpane .wn-rail,.mpane .wn-body{max-height:60vh}
+.mpane .wn-rail,.mpane .wn-body{max-height:calc(60*var(--vh))}
 @media (max-width:760px),(orientation:landscape) and (max-height:540px){
-  .wn2{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px;height:calc(100dvh - 190px);min-height:150px}
+  .wn2{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px;height:calc(calc(100*var(--vh)) - 190px);min-height:150px}
   .wn-rail{border-right:0;border-bottom:2px solid var(--line);overflow-x:auto;overflow-y:hidden;padding:0 0 6px}
   .wn-rail ul{flex-direction:row;gap:4px}
   .wn-grp{display:none}
@@ -600,7 +609,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .cm-tabs[data-tab="ideas"] .cm-slide{transform:translateX(100%)}
 @media (prefers-reduced-motion:reduce){.cm-slide{transition:none}}
 .cm-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%}
-.cm-pane{display:flex;flex-direction:column;gap:12px;max-height:min(52vh,520px);overflow-y:auto;padding:4px 8px 4px 4px}
+.cm-pane{display:flex;flex-direction:column;gap:12px;max-height:min(calc(52*var(--vh)),520px);overflow-y:auto;padding:4px 8px 4px 4px}
 .modal .cm-pane{max-height:none;overflow:visible}
 .cm-lead{color:var(--bone-dim);font-size:14px}
 .cm-err{color:var(--pink);font-size:14px}
@@ -655,7 +664,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .ow-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bone-mute);vertical-align:1px}.ow-dot.s2{background:var(--olive)}.ow-dot.s1{background:var(--gold)}
 .ow-note{font-size:12px}
 .ow-bak h3 .btn{margin-left:auto}
-.tmarket{position:absolute;left:0;right:0;bottom:0;min-height:36px;display:flex;align-items:center;gap:14px;padding:6px max(14px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(11,7,6,.9);box-shadow:0 -2px 0 var(--line);font-size:13px;white-space:nowrap;overflow:hidden}
+.tmarket{position:absolute;left:0;right:0;bottom:0;min-height:36px;display:flex;align-items:center;gap:14px;padding:6px max(14px,var(--sar)) max(6px,var(--sab)) max(14px,var(--sal));background:rgba(11,7,6,.9);box-shadow:0 -2px 0 var(--line);font-size:13px;white-space:nowrap;overflow:hidden}
 .tmarket .tq{display:inline-flex;align-items:center;gap:6px}
 .tmarket .tq img{width:18px;height:18px}
 .tmarket .tnews{overflow:hidden;text-overflow:ellipsis;color:var(--bone-dim);min-width:0}
@@ -695,11 +704,11 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .hpage .hart img{width:78px;height:102px}
 }
 @media (orientation:landscape) and (max-height:540px){
-  .tbox{flex-direction:row;flex-wrap:wrap;gap:8px 24px;padding:8px max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left))}
+  .tbox{flex-direction:row;flex-wrap:wrap;gap:8px 24px;padding:8px max(14px,var(--sar)) 40px max(14px,var(--sal))}
   .tbox.sub{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start}
   .tbox.sub .brand,.tbox.sub .ver{display:none}
   .tbox.sub .title{font-size:30px}
-  .tmenu{width:min(300px,46vw);gap:6px}
+  .tmenu{width:min(300px,calc(46*var(--vw)));gap:6px}
   .tbtn{font-size:20px;padding:6px 12px 7px}
   .tbtn small{font-size:11px}
   .tgrid{gap:6px}.tgrid .tbtn{font-size:18px;padding:6px 8px 7px}.tgrid .tbtn .tnew{top:-6px;right:-4px;font-size:9px;padding:2px 3px}
@@ -717,10 +726,10 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @media (max-width:700px) and (orientation:portrait){.mwrap{grid-template-columns:1fr}.mnav{position:static;flex-direction:row;flex-wrap:wrap}}
 
 /* ---------------- Inspirapixel splash: the same as Olympus Hunt's ---------------- */
-#splash{position:fixed;inset:0;z-index:9999;background:#0b0706;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,5vh,44px);cursor:pointer;transition:opacity .45s ease}
+#splash{position:fixed;inset:0;z-index:9999;background:#0b0706;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,calc(5*var(--vh)),44px);cursor:pointer;transition:opacity .45s ease}
 #splash.out{opacity:0}
 #splashArt{image-rendering:pixelated;image-rendering:crisp-edges}
-#splashTap{margin:0;min-height:1.5em;font-family:var(--font-ui);font-size:clamp(14px,2.3vh,19px);letter-spacing:.12em;color:var(--bone-dim);opacity:0;transition:opacity .7s ease}
+#splashTap{margin:0;min-height:1.5em;font-family:var(--font-ui);font-size:clamp(14px,calc(2.3*var(--vh)),19px);letter-spacing:.12em;color:var(--bone-dim);opacity:0;transition:opacity .7s ease}
 #splashTap.on{opacity:1;animation:splashTap 2s ease-in-out .8s infinite}
 @keyframes splashTap{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#splashTap.on{animation:none}}
@@ -746,13 +755,13 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @media (min-width:901px) and (max-width:1060px){#boostChip{display:none}}
 .pickrow.mktq>.lab{width:auto;white-space:nowrap}
 .tbox{justify-content:safe center}   /* a page taller than the screen starts at its top: plain centring put the logo out of reach */
-@media (min-width:761px) and (min-height:541px){.tbox .wn2{height:min(560px,calc(100dvh - 370px))}}   /* v1.0: its Back button was under the ticker */
-@media (orientation:portrait) and (max-height:700px){.tbox.sub{gap:8px;padding-top:max(10px,env(safe-area-inset-top))}.tbox.sub .brand,.tbox.sub .ver{display:none}.tbox.sub .title{font-size:30px}.tbox.sub .tpanel{padding-top:10px;gap:8px}.tbox.sub .tpanel h2{font-size:28px}.tbox .wn2{height:calc(100dvh - 230px)}}
+@media (min-width:761px) and (min-height:541px){.tbox .wn2{height:min(560px,calc(calc(100*var(--vh)) - 370px))}}   /* v0.54: its Back button was under the ticker */
+@media (orientation:portrait) and (max-height:700px){.tbox.sub{gap:8px;padding-top:max(10px,var(--sat))}.tbox.sub .brand,.tbox.sub .ver{display:none}.tbox.sub .title{font-size:30px}.tbox.sub .tpanel{padding-top:10px;gap:8px}.tbox.sub .tpanel h2{font-size:28px}.tbox .wn2{height:calc(calc(100*var(--vh)) - 230px)}}
 /* phones on their side: your company's name, and Invest's list beside the one picked */
 @media (orientation:landscape) and (max-height:540px){
   .lv-area{display:none}
   .tb-stats{gap:10px}.tb-stat:first-child{flex:1.25}#ppm{font-size:11px}
-  #coName{display:block;font-size:20px;line-height:1.1;max-width:min(130px,15.5vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #coName{display:block;font-size:20px;line-height:1.1;max-width:min(130px,calc(15.5*var(--vw)));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .st-wrap{grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:14px}
   .map-tool{padding:6px}.map-tool .mt-l{display:none}
 }
@@ -772,7 +781,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .pickrow.mktq{display:block}.pickrow.mktq>.lab{display:block;margin-bottom:4px}
   .pickrow.mktq .seg{display:grid;grid-template-columns:repeat(8,auto)}.pickrow.mktq .seg button{padding-left:2px;padding-right:2px}
   .tbuy{gap:6px}.tbuy .btn{padding-left:7px;padding-right:7px}
-  .tbox .wn2{height:calc(100dvh - 330px)}
+  .tbox .wn2{height:calc(calc(100*var(--vh)) - 330px)}
   .mnav .btn,.mnav .mtab{width:100%;min-height:40px;padding:6px 4px;font-size:13px;text-align:center;justify-content:center}
   .mnav .mtab{background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);border-radius:var(--rad)}
   .mnav .mtab[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--gold);background:var(--glaze-3)}
@@ -786,4 +795,91 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .hpage .hart img{width:78px;height:102px;margin-top:-14px}.hpage .hart img.ico{width:60px;height:60px;margin:0}
   .hdots{gap:4px;flex-wrap:wrap;justify-content:center}.hdots i{width:7px;height:7px}
 }
+
+/* ---------------- v0.54: phones, sideways and upright ---------------- */
+.pl,.sb-t{display:none}
+.tturn{align-self:center;display:inline-flex;align-items:center;gap:8px;background:rgba(19,13,11,.8);border:0;border-radius:var(--rad);padding:8px 12px;color:var(--bone-dim);font-size:13px;cursor:pointer}
+@media (max-width:900px) and (orientation:portrait),(orientation:landscape) and (max-height:540px){
+  /* the numbers with a small picture: the words were cut off */
+  .tb-stat>.lbl,.tb-stat>.lbl.lvs{display:none}
+  .pl{display:flex;align-items:center;gap:3px;font-size:12px;line-height:1;white-space:nowrap;min-width:0}
+  .pl b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.pi{display:flex;flex:none}.pi img{width:16px;height:16px}
+  .tb-stat{gap:4px;min-width:0}
+  /* a panel: its name in the bar beside Close, and a smaller picture */
+  .sheet-bar{align-items:center;gap:10px;justify-content:space-between;padding:10px 0 6px;margin:0;min-height:52px;flex:none;touch-action:none}
+  .sheet-bar .sb-t{display:block;font:400 26px/1 var(--font-display);color:var(--gold);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #side .side-head h2{display:none}
+  /* what you came to press is near the top: Upgrade, Buy and Renovate were under a screenful of numbers */
+  #side>.sheet-bar,#side>.side-head{order:-4}#side>.status,#side>.bar,#side>.s-fix{order:-3}#side>.s-act{order:-2}
+  .web-detail .kv{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .web-detail .side-head h2{font-size:26px!important}.web-detail .side-head{order:-2}.wd-act{order:-1}.wd-act .chip{white-space:normal;line-height:1.25}
+  #side .big-prev,.web-detail .big-prev{width:52px;height:68px;margin:-12px 0 -2px}
+  #side{gap:10px}#side .btn,.mpane .btn{white-space:normal;line-height:1.15}
+  /* opening words: a line or two, a tap for the rest */
+  .m-sub{position:relative;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:13px;margin:0 0 10px}
+  .m-sub.all{display:block;overflow:visible;cursor:pointer}
+  .m-sub.cut{padding-right:52px;cursor:pointer}.m-sub.cut::after{content:"More";position:absolute;right:0;bottom:0;color:var(--gold);text-decoration:underline;padding:4px 0 0 14px}
+  .m-head{align-items:center}
+  .m-head .btn:focus-visible{outline:0}
+  .st-row .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb-actions .btn{min-height:38px;padding-top:4px;padding-bottom:4px}
+  input[type=range]{height:32px}
+  .zlabel.off{visibility:hidden}
+  /* your companies' names: one line that slides, clear of the goal */
+  .cobar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:2px;gap:5px;top:6px}
+  .cobar::-webkit-scrollbar{display:none}
+  .cobar button{flex:none;max-width:130px;padding:8px 9px;font-size:12px}.cobar button:last-child{position:sticky;right:0}
+  .gtabs{display:flex;flex-wrap:nowrap}.gtabs button{flex:1 1 auto;padding:9px 5px}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .m-sub{-webkit-line-clamp:1;line-clamp:1;font-size:12px;margin:-2px 0 8px}.m-sub.cut::after{padding-top:0}
+  .m-head h2{font-size:28px}.m-head{margin-bottom:4px}
+  .tb-cash>div{flex-direction:column;gap:0;align-items:flex-start}#cash{font-size:21px;line-height:1}#ppm{line-height:1.1}
+  .tb-stats{gap:12px}.tb-stats>.tb-stat:last-child{display:flex}
+  .tb-stat,.tb-stat:first-child{flex:1 1 auto;max-width:170px}
+  .tb-actions{gap:6px;margin-left:auto}
+  /* the six buttons share the height there is, so none is out of sight behind a browser's bars */
+  #bottom{overflow:hidden;z-index:3}   /* (under the side panel: the news ran over its last lines) */
+  .web-wrap{flex-wrap:nowrap;gap:16px}.web-detail{flex:1 1 0;min-width:0;gap:8px}
+  .stat-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+  .tbox.sub .thead{display:none}
+  .panel .coach{max-width:calc(100% - min(380px,48*var(--vw)) - 14px)}   /* beside the panel, not under it */
+  .cobar{right:6px;max-width:calc(50% - 6px)}.cos .goal-pill,.cos .coach{max-width:calc(50% - 18px)}
+  .gtabs button{flex:0 1 auto;padding:8px 14px}
+  .mnav>.btn{display:none}.mtab{padding:8px 7px;font-size:12px}   /* Resume does what Close does */
+  .sets{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;width:min(640px,100%)}.sets>p{grid-column:1/-1;margin:0}
+  #nav{height:100%;flex-wrap:nowrap;gap:5px;justify-content:flex-start}
+  #nav .btn{flex:0 1 44px;min-height:30px;height:auto}
+  #nav .btn img{width:auto;height:min(30px,80%)}
+  .tturn{flex:1 0 100%}
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:760px){
+  #top{gap:10px}#soundBtn,#fullBtn{display:none}   /* both are in Menu, Settings */
+  .mrow .trend{display:none}
+  .mrow{grid-template-columns:minmax(96px,1fr) 58px 50px 44px 132px 176px;grid-template-areas:"good sell chg have flow acts"}
+}
+#lvPl i{font-style:normal}
+@media (orientation:landscape) and (max-height:540px) and (max-width:700px){.tb-stats>.tb-stat:last-child{display:none}}   /* (storage is in the HQ and the Market) */
+@media (orientation:landscape) and (max-height:540px) and (max-width:640px){#lvPl i{display:none}   /* the gold chip beside the name says the level */
+
+  #coName{max-width:calc(17*var(--vw));font-size:18px}.tb-stats{gap:10px}
+  .st-wrap{grid-template-columns:minmax(0,6fr) minmax(0,8fr);gap:10px}
+  .mrow{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"good sell chg have" "flow acts acts acts";row-gap:6px;column-gap:14px;padding:8px 2px}
+  .mrow.mhead{display:none}.mrow .have::before{content:"Have ";color:var(--bone-dim)}
+}
+@media (max-width:900px) and (orientation:portrait){
+  #soundBtn,#fullBtn{display:none}   /* both are in Menu, Settings */
+  .tb-stats{align-self:center;grid-template-columns:repeat(3,auto);gap:9px}
+  .dist button{white-space:nowrap}.mk-w{display:none}
+  #side{max-height:62%}.panel .coach .c-row.sk{display:none}
+  .cobar{left:8px;right:8px;max-width:none}.cos .goal-pill,.cos .coach{top:52px}
+  .m-head h2{font-size:30px}
+  .itabs{gap:3px}.itabs button{padding:9px 4px}
+}
+@media (max-width:380px) and (orientation:portrait){.dist button{padding:9px 5px;font-size:11px}.tb-stats{grid-template-columns:repeat(2,auto)}.tb-stats>.tb-stat:last-child{display:none}.tb-cash img{width:22px;height:22px}#cash{font-size:21px}}
+@media (max-width:430px) and (orientation:portrait){.pl{font-size:11px}.pi img{width:14px;height:14px}}
+@media (max-width:900px) and (max-height:620px) and (orientation:portrait){
+  .tbox.sub .thead{display:none}.pick{padding:3px 10px}.pick .pk-txt{gap:1px}.start-form{gap:6px}.start-form .muted{font-size:12px!important}.tpanel h2{font-size:24px!important}
+  #ticker{display:none}
+}   /* a short screen: the room goes to the town (the news is on the main menu, and prices show it) */
 </style>

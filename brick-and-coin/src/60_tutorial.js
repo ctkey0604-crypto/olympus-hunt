@@ -97,12 +97,13 @@ function updateCoach() {
   const txt = st.text(), sig = S.tut + '|' + txt;
   if (el.dataset.sig !== sig) {
     el.dataset.sig = sig;
-    el.innerHTML = `<p class="c-txt">${txt}</p><div class="c-row"><span class="c-step">Tutorial ${S.tut + 1} of ${TUT.length}</span>${st.btn
+    el.innerHTML = `<p class="c-txt">${txt}</p><div class="c-row${st.btn ? '' : ' sk'}"><span class="c-step">Tutorial ${S.tut + 1} of ${TUT.length}</span>${st.btn
       ? `<button type="button" class="btn small gold" data-act="tutdone">${st.btn}</button>`
       : '<button type="button" class="c-skip" data-act="tutdone">Skip tutorial</button>'}</div>`;
   }
   if (el.hidden) { el.hidden = false; renderGoalPill(); }
-  TUTLOT = st.lot ? st.lot() : -1;
+  const was = TUTLOT; TUTLOT = st.lot ? st.lot() : -1;
+  if (TUTLOT >= 0 && TUTLOT !== was && isPhone() && !UI.sheet) showSpot(TUTLOT);   // v0.54: the card used to cover the building it pointed at
   setCoachHi(st.el ? st.el() : null);
 }
 // the bouncing arrow over the lot to tap (drawn on the town canvas)

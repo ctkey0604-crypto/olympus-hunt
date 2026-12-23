@@ -11,13 +11,14 @@
       <div><b id="cash" class="disp"></b><span id="ppm"></span></div>
     </div>
     <div class="tb-stats">
-      <div class="tb-stat" title="New areas of town open as your company grows: its value, plus all you’ve put into your HQ, storage and research"><span class="lbl nwl">Net worth <b id="nw"></b></span><span class="lbl lvs" id="lvShort"></span><div class="bar" role="img" id="lvBarWrap"><i id="lvBar"></i></div><span class="sub" id="lvNext"></span></div>
-      <button class="tb-stat tb-btn" data-act="tbfact" type="button"><span class="lbl">Factories <b id="cap"></b></span><div class="bar"><i id="capBar"></i></div><span class="sub" id="capNote"></span></button>
-      <button class="tb-stat tb-btn" data-act="hq" type="button"><span class="lbl">Storage <b id="wh"></b></span><div class="bar"><i id="whBar"></i></div><span class="sub">in your warehouse</span></button>
+      <button class="tb-stat tb-btn" data-act="lvinfo" type="button" title="New areas of town open as your company grows: its value, plus all you’ve put into your HQ, storage and research"><span class="lbl nwl">Net worth <b id="nw"></b></span><span class="lbl lvs" id="lvShort"></span><span class="pl"><span class="pi" data-pi="trophy"></span><b id="lvPl"></b></span><div class="bar" role="img" id="lvBarWrap"><i id="lvBar"></i></div><span class="sub" id="lvNext"></span></button>
+      <button class="tb-stat tb-btn" data-act="tbfact" type="button"><span class="lbl">Factories <b id="cap"></b></span><span class="pl"><span class="pi" data-pi="gear"></span><b id="capPl"></b></span><div class="bar"><i id="capBar"></i></div><span class="sub" id="capNote"></span></button>
+      <button class="tb-stat tb-btn" data-act="hq" type="button"><span class="lbl">Storage <b id="wh"></b></span><span class="pl"><span class="pi" data-pi="crate"></span><b id="whPl"></b></span><div class="bar"><i id="whBar"></i></div><span class="sub">in your warehouse</span></button>
     </div>
     <div class="tb-actions">
       <button class="btn ghost small icon-btn" data-act="sound" type="button" id="soundBtn" aria-label="Sound" title="Sound on/off"><span id="soundIcon"></span></button>
-      <button class="btn ghost small icon-btn" data-act="full" type="button" aria-label="Full screen" title="Full screen"><span id="fullIcon"></span></button>
+      <button class="btn ghost small icon-btn" data-act="full" type="button" id="fullBtn" aria-label="Full screen" title="Full screen"><span id="fullIcon"></span></button>
+      <button class="btn ghost small icon-btn" data-act="flip" type="button" id="turnBtn" hidden><span id="turnIcon"></span></button>
       <button class="btn ghost small" data-act="menu" type="button">Menu</button>
     </div>
   </header>
@@ -46,7 +47,6 @@
     <div id="mBody"></div>
   </div>
 </div>
-<div id="rotate" role="alert"><div class="ph" aria-hidden="true"></div><b>Turn your phone sideways</b><p>Brick &amp; Coin plays in landscape. Rotate your phone to keep going.</p><button class="btn gold" type="button" data-act="turn">Turn sideways</button><p class="rot-why" hidden></p></div>
 <div id="start" class="start"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="cardsLayer" hidden></div>

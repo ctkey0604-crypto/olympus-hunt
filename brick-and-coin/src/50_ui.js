@@ -154,13 +154,13 @@ function updateTop() {
   { const t = `LV ${S.level}<span class="lv-area"> · ${LEVELS[S.level].name.toUpperCase()}</span>`, e = $('#lvChip'); if (e.dataset.t !== t) { e.dataset.t = t; e.innerHTML = t; } }   // v0.53: phones show just the level, so the name has room
   const bc = $('#boostChip'), bp = boostPct(); bc.hidden = bp <= 0; if (bp > 0) bc.textContent = `Startup boost +${bp}%`;
   $('#cash').textContent = money(S.cash, false); $('#cash').style.color = S.cash < 0 ? 'var(--pink)' : '';   // red when in debt
-  const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
+  const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + (isPhone() ? moneyS(v) + '/min' : money(v) + '/min profit'); pp.className = v >= 0 ? 'olive' : 'red';
   const nw = netWorth(); $('#nw').textContent = money(nw, false);
   const L = S.level, bar = $('#lvBar');
-  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; }
-  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; $('#lvShort').textContent = `Level ${TOP_LEVEL}: Tycoon`; }
+  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; $('#lvPl').innerHTML = `<i>LV ${L + 1}: </i>${Math.floor(clamp((lv - a) / (b - a), 0, 1) * 100)}%`; }
+  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; $('#lvShort').textContent = `Level ${TOP_LEVEL}: Tycoon`; $('#lvPl').textContent = 'Tycoon'; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
-  $('#cap').textContent = `${capUsed()} / ${capMax()}`;
+  $('#cap').textContent = `${capUsed()} / ${capMax()}`; $('#capPl').textContent = `${capUsed()}/${capMax()}`;   // v0.54: phones have room for the numbers, not the words
   { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on && mainCo().orders ? mainCo().orders.list.filter(o => !o.took && !o.seen && WT <= o.due).length : 0;   /* v0.31: open, not taken, not seen (it counted every one since you last looked) */ ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
   const cb = $('#capBar'); cb.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; cb.classList.toggle('over', capUsed() > capMax());
   // v0.09: say what needs doing: over the limit, factories waiting for materials, or an HQ that's full
@@ -170,7 +170,7 @@ function updateTop() {
     : capUsed() >= capMax() && !hqMaxed() ? `Full: ${hqQuote(1).slots > 1 ? `+${hqQuote(1).slots} at your HQ` : 'add a slot'}, ${money(hqUpgradeCost())}`
     : 'one per building level';
   note.classList.toggle('red', capUsed() > capMax() || waiting > 0);
-  $('#wh').textContent = `${qty(whUsed())} / ${whMax()}`;
+  $('#wh').textContent = `${qty(whUsed())} / ${whMax()}`; $('#whPl').textContent = whMax() < 1000 ? `${Math.floor(whUsed())}/${whMax()}` : `${Math.floor(whUsed() / whMax() * 100)}%`;
   const wb = $('#whBar'); wb.style.width = Math.min(100, whUsed() / whMax() * 100) + '%'; wb.classList.toggle('over', whUsed() >= whMax());
 }
 
@@ -195,12 +195,12 @@ function homeView() {
   return { sig, html: `
     ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it, at full speed. The others run as fast as their managers: half speed with none, up to full speed with a ★★★ Director.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
-      ${g ? `<p>${g.text}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
+      ${g ? `<p>${noKeys(g.text)}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
         <span class="muted" style="font-size:12px" data-live="ghint"></span><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
       <p class="muted" style="font-size:12px">Auto keeps what your own factories need and sells the rest, but holds it back while the price is well below normal and sells it once the price recovers. Sell sells everything. Keep stores it all.</p></section>
     <section class="card"><h3>How to play</h3>
-      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around. The <b>hammer</b> at the bottom right tears buildings down.</p>
+      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around${isTouch() ? ', with two fingers to zoom' : ''}. The <b>hammer</b> at the bottom right tears buildings down.</p>
       <p class="tip">Open <b>Production</b> to unlock new products, <b>Market</b> to trade goods, <b>Invest</b> for stocks and real estate.</p>
       <p class="tip">Grow your <b>company</b> to open new areas of town and deeper products.</p></section>` };
 }
@@ -281,8 +281,8 @@ function bldView(i, l) {
   const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}|${nKind}`;
   let fix = '';
   if (stallKind === 'needs') { const miss = Object.keys(P.rec).filter(q => (S.inv[q] || 0) < P.rec[q]); const canMake = miss.filter(q => S.unlocked[q]).map(q => PRODUCTS[q].bld);
-    fix = `<section class="card"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
-  if (stallKind === 'full') fix = `<section class="card"><h3>Storage is full</h3><button class="btn gold" type="button" data-act="flow" data-p="${l.b}" data-v="auto">Sell the extra automatically</button></section>`;
+    fix = `<section class="card s-fix"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
+  if (stallKind === 'full') fix = `<section class="card s-fix"><h3>Storage is full</h3><button class="btn gold" type="button" data-act="flow" data-p="${l.b}" data-v="auto">Sell the extra automatically</button></section>`;
   const pips = Array.from({ length: bldMax() }, (_, k) => `<i class="${k < l.lv ? 'on' : ''}"></i>`).join('');
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview(l.b, l.lv)}" alt=""><div><h2>${P.bld}</h2>
@@ -305,8 +305,8 @@ function bldView(i, l) {
       <p class="muted" style="font-size:12px">${flowOf(l.b) === 'auto' ? 'Keeps what your own factories need, sells the rest.' : flowOf(l.b) === 'sell' ? 'Sells everything as it is made.' : 'Stores everything. The factory stops when storage is full.'}</p>
       ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((factoryMarkup() - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
-    ${full ? hqFullCard() : ''}
-    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown', 'a taller tower', 'a taller tower', 'two side turrets', 'taller turrets', 'a gold spire', 'the tallest spire'][l.lv - 1]} next.</span>` : bldMax() < MAX_BLD_TOP ? `<span class="chip gold">Max level for now</span><span class="muted" style="font-size:12px">${S.level < 5 ? 'From Level 5, every level lets buildings grow one level taller' : `Level ${S.level + 1} lets it grow to Lv ${bldMax() + 1}`}.</span>` : '<span class="chip gold">Max level: the tallest in Millbrook</span>'}
+    ${full ? `<div class="s-act">${hqFullCard()}</div>` : ''}
+    ${up ? `<button class="btn s-act" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown', 'a taller tower', 'a taller tower', 'two side turrets', 'taller turrets', 'a gold spire', 'the tallest spire'][l.lv - 1]} next.</span>` : bldMax() < MAX_BLD_TOP ? `<span class="chip gold">Max level for now</span><span class="muted" style="font-size:12px">${S.level < 5 ? 'From Level 5, every level lets buildings grow one level taller' : `Level ${S.level + 1} lets it grow to Lv ${bldMax() + 1}`}.</span>` : '<span class="chip gold">Max level: the tallest in Millbrook</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
     <div class="trade"><button class="btn ghost" type="button" data-act="demolish" style="flex:1">Tear down · ${money(l.spent * TEAR_DOWN, false)} back</button>${nKind > 1 ? `<button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${l.b}" style="flex:1">${conf ? `Tap again: all ${nKind}` : `All ${nKind} of them`}</button>` : ''}</div>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
@@ -375,18 +375,18 @@ function propView(k) {
       <span>Pays for itself in</span><span data-live="pback:${k}"></span>
       ${pr.own ? `<span>You paid</span><b>${money(pr.paid, false)}</b><span>Gain if sold</span><b data-live="pgain:${k}" data-base=""></b>` : ''}</div></section>
     ${pr.own ? `
-      ${reno ? `<button class="btn" type="button" data-act="preno" data-k="${k}" data-cost="${Math.ceil(renoCost(k))}">Renovate · ${money(renoCost(k), false)}</button>
+      ${reno ? `<button class="btn s-act" type="button" data-act="preno" data-k="${k}" data-cost="${Math.ceil(renoCost(k))}">Renovate · ${money(renoCost(k), false)}</button>
         <span class="muted" style="font-size:12px">Rent +${RENO_RENT * 100}%, value +${RENO_VALUE * 100}% of the base price, and it gets ${pr.reno === 1 ? 'a picket fence and flowers' : 'a lamp post and a gold flag'}.</span>` : '<span class="chip gold">Fully renovated</span>'}
       <button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="psell" data-k="${k}">${conf ? 'Tap again to sell for ' : 'Sell for '}<span data-live="psp:${k}"></span></button>`
     : locked ? `<p class="why">Reach Level ${P.lvl} (${LEVELS[P.lvl].name}) to buy this one.</p>`
-    : `<button class="btn gold" type="button" data-act="pbuy" data-k="${k}" data-cost="${Math.ceil(propBuyPrice(k))}">Buy for <span data-live="pbp:${k}"></span></button>
+    : `<button class="btn gold s-act" type="button" data-act="pbuy" data-k="${k}" data-cost="${Math.ceil(propBuyPrice(k))}">Buy for <span data-live="pbp:${k}"></span></button>
        <span class="muted" style="font-size:12px">Includes a ${PROP_BUY_FEE * 100}% closing fee. Selling later has a ${PROP_SELL_FEE * 100}% fee.</span>`}
     <section class="card"><h3>Housing market <span data-live="hchg:1h" data-base=""></span></h3>
       <p class="muted" style="font-size:13px">Home prices over the last hour. They drift up slowly, slide when the stock market turns, and jump on boom or slump news. Rent stays the same either way.</p></section>
     <p class="muted" style="font-size:13px">${P.about}</p>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
-// v1.0: a section folded open stays open when the screen is drawn again (each is known by its heading). It used to fold shut
+// v0.54: a section folded open stays open when the screen is drawn again (each is known by its heading). It used to fold shut
 // under whoever was reading it, and "Add a line by hand" did at every choice made in it.
 const foldKey = d => (d.dataset.i || '') + '|' + (d.querySelector('summary') || d).textContent.replace(/[\d.,$]+/g, '#');
 function drawKeep(el, html) {
@@ -397,7 +397,7 @@ function drawKeep(el, html) {
 function renderSide(force) {
   const v = sideView();
   if (!force && v.sig !== UI.sideSig && pressing()) return;   // v0.48: not under a finger or a mouse button that's down
-  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; drawKeep(el, '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html); updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
+  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; drawKeep(el, `<div class="sheet-bar"><span class="grab"></span><b class="sb-t">${(v.html.match(/<h2>([\s\S]*?)<\/h2>/) || ['', esc(S.company)])[1]}</b><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>` + v.html); updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
   updateLive($('#side'));
 }
 
@@ -425,10 +425,20 @@ function renderModal(force) {
     $('#mTitle').textContent = v.title; drawKeep($('#mBody'), v.html); modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
     if (typed && $('#loadBox')) $('#loadBox').value = typed;
     if (v.after) v.after();
+    foldIntro();
   }
   modalLive();
   if (UI.modal === 'stocks') drawStockChart();
 }
+// v0.54: on a phone, a window's opening words took a third of the screen: the first line or two show, and a tap shows the rest
+function foldIntro() {
+  for (const p of document.querySelectorAll('#mBody .m-sub')) {
+    p.classList.remove('cut', 'all'); if (!isPhone()) continue;
+    if (UI.introOpen === introKey()) p.classList.add('all'); else if (p.scrollHeight > p.clientHeight + 3) p.classList.add('cut');
+  }
+}
+const introKey = () => UI.modal + (UI.modal === 'stocks' ? UI.investTab : '');
+document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('#mBody .m-sub.cut, #mBody .m-sub.all'); if (!p || e.target.closest('button, a')) return; UI.introOpen = p.classList.contains('cut') ? introKey() : ''; foldIntro(); });
 const WEBPOS = { wood: [-110, 72], wheat: [10, 72], ore: [130, 72], planks: [-135, 128], charcoal: [185, 128], flour: [10, 128],
   chair: [-120, 188], paper: [-75, 188], bread: [-5, 188], pasta: [35, 188], iron: [165, 188], nails: [125, 188],
   sofa: [-130, 248], books: [-95, 248], lunchbox: [-40, 248], canned: [70, 248], steel: [150, 248], tools: [190, 248],
@@ -438,14 +448,15 @@ const WEB = 680, WC = WEB / 2;   // the web's size and middle (v0.04: grew from 
 const TREE = { wheat: [1, 0], wood: [2.5, 0], ore: [3.5, 0], flour: [1, 1], charcoal: [2.5, 1], planks: [4.5, 1],   // placed so no line runs behind another product
   bread: [0, 2], paper: [1, 2], pasta: [2, 2], iron: [3, 2], nails: [4, 2], chair: [5, 2],
   lunchbox: [0, 3], books: [1, 3], canned: [2, 3], steel: [3, 3], tools: [4, 3], sofa: [5, 3], hamper: [1, 4], car: [3.5, 4], piano: [4.5, 4] };
-const TREE_LBL = [[1, 0], [2, 2], [3, 3], [4, 4]], TREE_ROW = 104, treeY = r => 56 + r * TREE_ROW;
-function treeW() { return innerWidth <= 620 && innerHeight > innerWidth ? innerWidth - 24 : 0; }   // its width, or 0 for the web
+const TREE_LBL = [[1, 0], [2, 2], [3, 3], [4, 4]], // v0.54: the rows share the height there is, so a phone shows the whole chart. Sideways it has the left side, with the product picked beside it
+  treeRow = () => isFlat() ? clamp((VIEW.H - 130) / 4.6, 56, 80) : clamp((VIEW.H - 210) / 4.7, 74, 104), treeY = r => (isFlat() ? 26 : 56) + r * treeRow();
+function treeW() { return isFlat() ? Math.round(Math.min(430, VIEW.W * .54)) : VIEW.W <= 620 && VIEW.H > VIEW.W ? VIEW.W - 24 : 0; }   // its width, or 0 for the web
 function webXY(p) {
   const tw = treeW(); if (tw) { const [c, r] = TREE[p]; return [(c + .5) * tw / 6, treeY(r)]; } const [a, r] = WEBPOS[p], t = a * Math.PI / 180; return [WC + Math.cos(t) * r, WC + Math.sin(t) * r]; }
 const MODAL = {
   prod() {
     const act = activeProducts(), sel = UI.webSel || S.start;
-    const tw = treeW(), sig = `prod|${tw}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${S.level}|${sel}`;
+    const tw = treeW(), sig = `prod|${tw}|${tw ? Math.round(treeRow()) : ''}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${S.level}|${sel}`;
     let lines = '';
     for (const p of PIDS) for (const q in PRODUCTS[p].rec) {
       const [x1, y1] = webXY(q), [x2, y2] = webXY(p), on = S.unlocked[p] && S.unlocked[q];
@@ -458,7 +469,7 @@ const MODAL = {
       const tag = own ? '' : avail ? money(researchCost(p), false) : (P.ring > S.level ? 'LV ' + P.ring : '');
       return `<button type="button" class="node ${cls} ${sel === p ? 'sel' : ''}" style="left:${x}px;top:${y}px" data-act="webnode" data-p="${p}" aria-label="${P.name}${own ? ', unlocked' : ''}">${iconImg(p, 36)}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
     }).join('');
-    const ringLbl = tw ? TREE_LBL.map(([l, r]) => `<span class="ringlbl" style="left:${tw / 2}px;top:${treeY(r) - 42}px">LV ${l} · ${LEVELS[l].name.toUpperCase()}</span>`).join('') : [[100, 'LV 1 · MAIN STREET'], [188, 'LV 2 · MARKET ROW'], [248, 'LV 3 · INDUSTRIAL PARK'], [305, 'LV 4 · GOLD HILL']].map(([r, t]) => `<span class="ringlbl" style="left:${WC}px;top:${WC + r}px">${t}</span>`).join('');
+    const ringLbl = tw && isFlat() ? '' : tw ? TREE_LBL.map(([l, r]) => `<span class="ringlbl" style="left:${tw / 2}px;top:${treeY(r) - Math.min(42, treeRow() / 2 - 8)}px">LV ${l} · ${LEVELS[l].name.toUpperCase()}</span>`).join('') : [[100, 'LV 1 · MAIN STREET'], [188, 'LV 2 · MARKET ROW'], [248, 'LV 3 · INDUSTRIAL PARK'], [305, 'LV 4 · GOLD HILL']].map(([r, t]) => `<span class="ringlbl" style="left:${WC}px;top:${WC + r}px">${t}</span>`).join('');
     // detail pane
     const P = PRODUCTS[sel], own = S.unlocked[sel], err = canUnlock(sel), cost = researchCost(sel);
     const usedBy = consumersOf(sel).map(q => `${iconImg(q, 18)} ${PRODUCTS[q].name}`).join(', ') || 'Sold to customers only';
@@ -472,9 +483,9 @@ const MODAL = {
         <span>Build cost</span><b>${money(buildCost(sel), false)}</b>
         <span>Used to make</span><span>${usedBy}</span></div></section>
       <p class="muted" style="font-size:13px">${BLURB[sel]}</p>
-      ${own ? `<span class="chip ${act.has(sel) ? 'gold' : 'olive'}" style="align-self:flex-start">${act.has(sel) ? 'Running' : 'Unlocked: click an empty lot to build it'}</span>`
+      <div class="wd-act">${own ? `<span class="chip ${act.has(sel) ? 'gold' : 'olive'}">${act.has(sel) ? 'Running' : `Unlocked: ${isTouch() ? 'tap' : 'click'} an empty lot to build it`}</span>`
         : (err === '' || err === 'Not enough cash') ? `<button class="btn" type="button" data-act="unlock" data-p="${sel}" data-cost="${cost}">Unlock ${P.name} · ${money(cost, false)}</button>`
-        : `<p class="why">${err}</p>`}
+        : `<p class="why">${err}</p>`}</div>
       <p class="muted" style="font-size:12px">You can run ${MAX_ACTIVE_PRODUCTS} products at once (${act.size} now), so pick a direction. Lines show what each product is made from.</p>`;
     return { sig, title: 'Production', html: `
       <p class="m-sub">${tw ? 'Raw goods are at the top. Every level opens the next row, and the lower rows need goods from other branches. Tap one to see what it takes.' : 'Start in the middle, grow outward. Every level opens the next ring, and the outer rings need goods from other branches.'}</p>
@@ -484,7 +495,7 @@ const MODAL = {
         ${tw ? '' : `<div style="position:absolute;left:${WC}px;top:${WC}px;transform:translate(-50%,-50%);text-align:center;font-size:12px;color:var(--bone-dim)">${iconImg('house', 36)}<br>${esc(S.company)}</div>`}
         ${nodes}</div></div>
         <div class="web-detail">${detail}</div></div>`,
-      after() { if (tw) return; const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (innerWidth <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
+      after() { if (tw) return; const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (VIEW.W <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
   },
   market() {
     // v0.48: "Your goods" holds still: a good you had once stays listed while the Market is open (inputs your factories buy and
@@ -506,7 +517,7 @@ const MODAL = {
       <p class="m-sub">Prices move with the news, the same for every player. Dumping a big pile, or many players selling (“players”), pushes a price down for a few minutes. Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; your factories pay ${Math.round((factoryMarkup() - 1) * 100)}% more for their materials.</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
-        <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
+        <span class="muted" style="font-size:13px"><span class="mk-w">Storage </span><b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
       <div class="pickrow mktq"><span class="lab">At a time</span><div class="seg wrap" role="group" aria-label="How many to buy or sell at a time">${MKT_QS.map(v => `<button type="button" data-act="mktq" data-v="${v}" aria-pressed="${String(v) === String(mq)}">${v === 'max' ? 'Max' : qty(v)}</button>`).join('')}</div></div>
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
@@ -677,10 +688,14 @@ function placeToasts() {
   const top = $('#top'), box = $('#toasts'), inGame = top && !$('#app').hidden && top.offsetHeight;
   // v0.53: with a window open they sit at the bottom, not over what you're reading; otherwise clear of the tutorial's card
   const low = !!(inGame && UI.modal); box.classList.toggle('low', low);
+  // v0.54: beside a sideways phone's panel, not over it (they covered its Close button)
+  const sd = $('#side'), by = inGame && !low && isFlat() && UI.sheet && sd.offsetWidth ? VIEW.W - sd.offsetWidth : 0, x0 = by ? $('#mapwrap').offsetLeft + $('#main').offsetLeft : 0;
+  box.style.left = by ? (x0 + by) / 2 + 'px' : ''; box.style.maxWidth = by ? by - x0 - 16 + 'px' : '';
   if (low) { box.style.top = ''; return; }
-  let y = inGame ? top.offsetTop + top.offsetHeight + 10 : 12; const co = $('#coach');
-  if (inGame && !co.hidden && box.children.length) {
-    const c = co.getBoundingClientRect(), b = box.getBoundingClientRect();
+  let y = inGame ? top.offsetTop + top.offsetHeight + 10 : 12;
+  if (inGame && box.children.length) for (const co of [$('#coach'), $('#goalPill'), $('#cobar')]) {   // v0.54: the goal line and the companies' names too
+    if (co.hidden || !co.offsetHeight || co.offsetTop > 120) continue;
+    const c = boxOf(co), b = boxOf(box);
     if (b.left < c.right + 8 && b.right > c.left - 8) y = Math.max(y, co.offsetTop + $('#main').offsetTop + co.offsetHeight + 12);
   }
   box.style.top = y + 'px';
@@ -772,6 +787,9 @@ function renderNav() {
   $('#nav').innerHTML = b('prod', 'gear', 'Production', 'Produce', 'P') + b('market', 'crate', 'Market', 'Market', 'M') + b('stocks', 'bars', 'Invest', 'Invest', 'S') + b('orders', 'hamper', 'Orders', 'Orders', 'O') + b('board', 'trophy', 'Leaderboard', 'Ranks', 'L') + b('hq', 'house', 'HQ', 'HQ', 'H');
   $('#coinIcon').innerHTML = iconImg('coin', 36, 'Cash');
   $('#fullIcon').innerHTML = iconImg('full', 27);
+  $('#fullBtn').hidden = isHandset() && !canFull();   // v0.54: an iPhone has no full screen to go to
+  { const t = $('#turnBtn'), up = VIEW.want === 'side'; t.hidden = !isHandset(); t.title = up ? 'Play upright' : 'Play sideways'; t.setAttribute('aria-label', t.title); $('#turnIcon').innerHTML = iconImg('turn', 27); }
+  document.querySelectorAll('#top .pi').forEach(e => { e.innerHTML = iconImg(e.dataset.pi, 16); });
   renderSoundBtn();
 }
 function renderSoundBtn() {
@@ -789,7 +807,8 @@ const HELP = [
   { art: () => bigArt(buildingPreview('wood', 2)), t: 'Build', p: [
     'Tap an <b>empty lot</b> in town and pick a building.',
     '<b>Raw producers</b> (wood, wheat, ore) need nothing: they make goods and sell them for you, so your cash goes up on its own.',
-    'Tap a building to <b>upgrade</b> it. Each level is faster, and the building grows.'] },
+    'Tap a building to <b>upgrade</b> it. Each level is faster, and the building grows.',
+    ...(isTouch() ? ['<b>Drag</b> the map to look around, and use <b>two fingers</b> to zoom. ' + (isHandset() ? 'The game plays sideways; the <b>turn button</b> at the top switches it to upright and back.' : '')] : [])] },
   { art: () => bigArt(buildingPreview('planks', 3)), t: 'Make better goods', p: [
     'Open <b>Production</b> (P) to unlock new products.',
     '<b>Factories</b> turn goods into better goods: wood → planks → chairs → furniture → grand pianos.',
@@ -858,11 +877,12 @@ const HELP = [
     'Extra copies of a card are <b>spares</b>. Sell them in the <b>Shop</b> for <b>gems</b>, which buy <b>power-ups</b> (Rush, New orders, Overtime and Golden Hour, for Brick & Coin; others for Olympus Hunt) and forge cards you’re missing. A power-up arrives in your company within a few seconds.',
     'In <b>Trades</b> you can swap spares with other players, card for card. Both sides have to be close in value.'] }] : []),
 ];
+const noKeys = t => isTouch() ? t.replace(/ \(or press [^)]*\)| \([A-Z]\)/g, '') : t;   // v0.54: a phone has no P to press
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
 function helpHTML() {
   const n = HELP.length, k = UI.helpPg = clamp(UI.helpPg, 0, n - 1), h = HELP[k];
-  return `<div class="hpage"><div class="hart">${h.art()}</div><div><h3>${h.t}</h3>${h.p.map(x => `<p>${x}</p>`).join('')}</div></div>
+  return `<div class="hpage"><div class="hart">${h.art()}</div><div><h3>${h.t}</h3>${h.p.map(x => `<p>${noKeys(x)}</p>`).join('')}</div></div>
     <div class="hnav"><button class="btn ghost small" type="button" data-act="helppg" data-v="-1" ${k === 0 ? 'disabled' : ''}>Back</button>
       <span class="hdots" role="img" aria-label="Page ${k + 1} of ${n}">${HELP.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</span>
       <button class="btn small" type="button" data-act="helppg" data-v="1" ${k === n - 1 ? 'disabled' : ''}>Next</button></div>`;
@@ -873,7 +893,8 @@ function settingsHTML() {
   return `<div class="sets">
     <div class="setrow"><span>Music</span>${onOff('musicOn')}<input type="range" min="0" max="10" step="1" value="${Math.round(A.music * 10)}" data-set="music" aria-label="Music volume"></div>
     <div class="setrow"><span>Sound effects</span>${onOff('sfxOn')}<input type="range" min="0" max="10" step="1" value="${Math.round(A.sfx * 10)}" data-set="sfx" aria-label="Sound effects volume"></div>
-    <div class="setrow"><span>Full screen</span><button class="btn ghost small" type="button" data-act="full">${document.fullscreenElement || document.webkitFullscreenElement ? 'Leave full screen' : 'Go full screen'}</button></div>
+    ${isHandset() ? `<div class="setrow"><span>Hold your phone</span><div class="seg" role="group" aria-label="Which way up to play">${[['side', 'Sideways'], ['up', 'Upright']].map(([v, l]) => `<button type="button" data-act="${VIEW.want === v ? '' : 'flip'}" aria-pressed="${VIEW.want === v}">${l}</button>`).join('')}</div></div>` : ''}
+    ${isHandset() && !canFull() ? '' : `<div class="setrow"><span>Full screen</span><button class="btn ghost small" type="button" data-act="full">${document.fullscreenElement || document.webkitFullscreenElement ? 'Leave full screen' : 'Go full screen'}</button></div>`}
     <p class="muted" style="font-size:12px">Each part of town has its own tune. Sound settings are kept on this device.</p></div>`;
 }
 function playTime(sec) { const m = Math.floor(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
@@ -971,7 +992,8 @@ function renderTitle(page) {
     ${cardsOn() ? `<button type="button" class="tbtn" data-act="cards">Trading Cards<small>${esc(cardsLine())}</small></button>` : ''}
     ${NET.token || bakLocalList().length ? '<button type="button" class="tbtn" data-act="tpage" data-v="saves">Earlier saves<small>Get back a company that was replaced</small></button>' : ''}
     ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button>${cmOwner() ? ' · <button type="button" class="linkbtn" data-act="tpage" data-v="owner">Dashboard</button>' : ''}</div>`
-      : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}</nav>`;
+      : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}
+    ${isHandset() ? `<button type="button" class="tturn" data-act="flip">${iconImg('turn', 18)} ${VIEW.want === 'side' ? 'Play holding the phone upright' : 'Play sideways'}</button>` : ''}</nav>`;
   const box = $('#tbox');
   box.className = 'tbox' + (pg === 'home' ? '' : ' sub');
   box.innerHTML = head + (pg === 'home' ? home : `<section class="tpanel${pg === 'owner' || pg === 'news' ? ' wide' : ''}">${TPAGES[pg]()}</section>`);
@@ -1029,7 +1051,7 @@ function renderTitleMarket() {
 function paintTitleTown() {
   const el = $('#ttown'); if (!el) return;
   if (!TITLE_TOWN) TITLE_TOWN = townPostcard();
-  const k = Math.max(1, Math.floor(innerHeight / 300));
+  const k = Math.max(1, Math.floor(VIEW.H / 300));
   el.style.backgroundImage = `url(${TITLE_TOWN})`; el.style.backgroundSize = `${WORLD_W * k}px ${WORLD_H * k}px`;
 }
 function townPostcard() {

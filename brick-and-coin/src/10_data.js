@@ -4,7 +4,7 @@
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v1.0';
+const VERSION = 'v0.54';
 // v0.53: Trading Cards are switched off for now (the owner: "remove the cards from both games for now"): no buttons, no help page,
 // no coin banners. Set it to true to bring them back. Cards, coins and gems stay in Olympus Hunt's card bank, untouched.
 const CARDS_OPEN = false;
@@ -386,6 +386,22 @@ full:`
 .w............w.
 .w............w.
 .wwww......wwww.`,
+turn:`
+................
+.wwwwww.........
+.w....w..www....
+.w....w....ww...
+.w....w.....w...
+.w....w...w.w.w.
+.w....w....www..
+.w....w.....w...
+.w..............
+.w..wwwwwwwwwww.
+.w..w.........w.
+.wwww.........w.
+....w.........w.
+....w.........w.
+....wwwwwwwwwww.`,
 sound:`
 ................
 ................
@@ -836,12 +852,18 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v1.0', date: '2026-12-21', k: 'new note fix note note', title: 'Brick & Coin 1.0', items: [
-    '<b>The full release.</b> Millbrook opened with three parts of town and 18 products. It now has ten levels from Main Street to Tycoon Row, 21 products, five landmarks, and up to five companies of your own.',
-    '<b>Everything you’ve built carries on.</b> Your companies, cash, shares and homes are just as you left them. There’s nothing to restart.',
-    '<b>Sections stay open.</b> Ones you fold out, like Add a line by hand or How going public works, used to snap shut while you were in them.',
-    '<b>A clean-up first.</b> Phones, laptops and menus all got a big tidy-up on the way here. It’s listed under v0.53.',
-    '<b>What should come next?</b> Suggest an idea or vote for one in Community voting, or tell us in Discussion if something looks wrong. Thank you for playing.'] },
+  { v: 'v0.54', date: '2026-12-23', k: 'new imp new imp imp imp fix fix fix fix fix', title: 'Sideways again, and a better upright view', items: [
+    '<b>Phones play sideways again,</b> whatever your phone’s rotation is set to. Hold it sideways and play, even with auto-rotate off or an iPhone’s orientation lock on. On Android, starting to play goes full screen too. Turn your phone at any time and you carry on where you were, with the same window open.',
+    '<b>Rather hold it upright?</b> Tap the turn button (at the top of the screen, on the main menu, or in Settings), and tap it again to go back. The upright view has been redone: the top bar is shorter, so you see more of your town, and nothing on it is cut off.',
+    '<b>Zoom the map with two fingers.</b> A second finger used to make it jump.',
+    '<b>Production sideways.</b> The whole chart is on the screen, with the product you tap beside it. Held upright, tapping a product brings its details up; they used to open out of sight.',
+    '<b>Windows and panels on a phone.</b> The opening words fold down to a line or two (tap More for the rest), the Market fits every phone, and a building’s panel has its name beside Close. Swipe the panel’s bar to put it away.',
+    '<b>Upgrade and Buy are at the top of a building’s panel</b> on a phone. You had to scroll past a screenful of numbers to reach them.',
+    '<b>Things that sat on top of each other.</b> Your companies’ names covered your goal, the tutorial’s card covered the building it pointed at, banners covered a panel’s Close button, and the news ran over its last lines.',
+    '<b>Phones with a short screen.</b> The HQ button hid behind some browsers’ bars, Open for business was under the market prices, and opening the keyboard could rearrange the whole game.',
+    '<b>The HQ button shows your HQ.</b> It used to open the panel and leave the map wherever it was.',
+    '<b>Clicks that missed.</b> On a laptop the town could shift as you clicked it, so nothing happened, most often just after starting.',
+    '<b>Sections stay open.</b> Ones you fold out, like Add a line by hand or How going public works, used to snap shut while you were in them.'] },
   { v: 'v0.53', date: '2026-12-21', k: 'new imp imp imp imp fix fix fix fix note', title: 'A big tidy-up', items: [
     '<b>Production on an upright phone.</b> It’s a chart now, from raw goods at the top to Gold Hill at the bottom, with every product on the screen. The old web ran off both sides.',
     '<b>Upright phones, all over.</b> Every Invest tab fits (Your companies was cut off), the Menu’s sections are a neat grid, starting a company fits on one screen, you can read your company’s name, and every amount in Market and Stocks is on one line.',

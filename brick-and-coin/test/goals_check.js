@@ -75,10 +75,10 @@ let fails = 0; const ok = (c, m) => { console.log((c ? '  ok    ' : '  FAIL  ') 
   // on a sideways phone: the pill and the top bar
   await p.evaluate(() => { running = false; WT = 1e6; worldReset(); newGame('Pill Co', 'wood'); S.tut = TUT_DONE; S.level = 2; S.gdone = GOALS.slice(0, GOALS.findIndex(g => g.id === 'lv3')).map(g => g.id); S.goal = S.gdone.length; S.cash = 30000; begin(false); });
   await p.waitForTimeout(600);
-  const t = await p.evaluate(() => ({ pill: $('#goalPill').innerText.replace(/\s+/g, ' '), lv: $('#lvShort').innerText, lvShown: getComputedStyle($('#lvShort')).display !== 'none', nwHidden: getComputedStyle(document.querySelector('.lbl.nwl')).display === 'none' }));
+  const t = await p.evaluate(() => ({ pill: $('#goalPill').innerText.replace(/\s+/g, ' '), lv: $('#lvPl').innerText, lvShown: !!$('#lvPl').offsetWidth, said: (document.querySelector('[data-act=lvinfo]').click(), [...document.querySelectorAll('.toast')].pop().innerText), nwHidden: getComputedStyle(document.querySelector('.lbl.nwl')).display === 'none' }));
   console.log(JSON.stringify(t));
   ok(/Open Industrial Park: \$[\d.]+k of \$100k/.test(t.pill), `the goal pill shows how far a level goal has got (${t.pill})`);
-  ok(t.lvShown && t.nwHidden && /^Level 3: \$[\d.]+k of \$100k$/.test(t.lv), `on a sideways phone the top bar's label says what levels count (${t.lv})`);
+  ok(t.lvShown && t.nwHidden && /^LV 3: \d+%$/.test(t.lv) && /Level 3 opens at \$100,000\. You’re at \$[\d,]+/.test(t.said), `on a sideways phone the top bar shows how far the next level is, and a tap says what counts (${t.lv})`);
   await p.screenshot({ path: path.join(OUT, 'goals-phone.png') });
   ok(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.join(' | ') : ''));
   await b.close(); console.log(fails ? `\n${fails} failed` : '\nAll good.'); process.exit(fails ? 1 : 0);

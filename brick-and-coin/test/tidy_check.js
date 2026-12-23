@@ -13,7 +13,8 @@ const SCREENS = {
 const WINDOWS = ['menu', 'prod', 'market', 'board', 'orders', 'group', 'community', 'inv:portfolio', 'inv:stocks', 'inv:re', 'inv:players', 'inv:sale', 'inv:mine'];
 
 async function screen(b, name, o) {
-  const p = await (await b.newContext(o)).newPage(), say = (c, m) => ok(c, `[${name}] ${m}`);
+  const c = await b.newContext(o); if (o.viewport.height > o.viewport.width) await c.addInitScript(() => localStorage.setItem('inspirapixel_bizgame_view', 'up'));   // v0.54: upright by choice (it plays sideways otherwise: phone_check.js)
+  const p = await c.newPage(), say = (c, m) => ok(c, `[${name}] ${m}`);
   const phone = !!o.hasTouch, up = o.viewport.height > o.viewport.width;
   p.on('pageerror', e => say(false, 'page error: ' + e.message));
   await p.goto('file://' + page + '?nosplash'); await p.waitForSelector('#start .title');
@@ -24,7 +25,7 @@ async function screen(b, name, o) {
     if (r < 0) off += ` ${pg} ${Math.round(r)}px`;
   }
   say(!off, 'every page of the main menu can be read from its top' + off);
-  // v1.0: What's New's Back button was under the market ticker on a laptop
+  // v0.54: What's New's Back button was under the market ticker on a laptop
   const back = await p.evaluate(async () => { renderTitle('news'); await new Promise(r => setTimeout(r, 200));
     const b = [...document.querySelectorAll('#start .tpanel button')].find(e => e.textContent.trim() === 'Back').getBoundingClientRect(), at = document.elementFromPoint(b.left + b.width / 2, b.bottom - 4);
     return !!at && at.textContent.trim() === 'Back'; });
@@ -32,6 +33,9 @@ async function screen(b, name, o) {
   await p.evaluate(() => renderTitle('new'));
   if (name !== 'small') say(await p.evaluate(() => $('#tgo').getBoundingClientRect().bottom <= innerHeight - 30), 'Open for business shows without scrolling');
   await p.fill('#coInput', 'Hartwell Timber'); await p.click('#tgo'); await p.waitForSelector('#app:not([hidden])');
+  // v0.54: the map was sized before the news strip came in under it, and the browser could scroll it out from under a click
+  await p.waitForTimeout(300);
+  say(await p.evaluate(() => { const w = $('#mapwrap'), extra = canvas.offsetHeight - w.clientHeight; w.scrollTop = 50; $('#app').scrollTop = 50; const slid = w.scrollTop + $('#app').scrollTop; return extra >= 0 && extra <= CAM.s + 1 && slid === 0; }), 'the map fits its space, and can’t slide out from under a click');
 
   // no dead ends: broke, with nothing built
   const aid = await p.evaluate(() => {
@@ -63,7 +67,7 @@ async function screen(b, name, o) {
   await p.evaluate(() => { UI.investTab = 'portfolio'; closeModal(); });
   say(l1 >= 0 && l1 < 4 && l2 >= 0 && l2 < 4, 'the amounts in Market and Trade stay on one line');
 
-  // v1.0: a section folded open stays open when the window is drawn again, and one folded shut stays shut
+  // v0.54: a section folded open stays open when the window is drawn again, and one folded shut stays shut
   const fold = await p.evaluate(async () => {
     const r = {}, last = () => [...document.querySelectorAll('#mBody details')].pop(), wait = ms => new Promise(f => setTimeout(f, ms));
     openModal('stocks'); UI.investTab = 'mine'; UI.modalSig = ''; renderModal(true);

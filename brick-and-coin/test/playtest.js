@@ -257,7 +257,7 @@ let URL;
   check(kept > 0, `Keep stores the goods (${kept} wood)`);
   await page.keyboard.press('m');
   await page.click('[data-act=sell][data-p=wood][data-q=all]');
-  check(await page.evaluate(() => !(S.inv.wood > 0)), 'Market: Sell all empties storage');
+  check(await page.evaluate(k => (S.inv.wood || 0) < Math.min(3, k / 2), kept), 'Market: Sell all empties storage');   // (a log or two can come in before the look)
   const w0 = await page.evaluate(() => S.inv.wood || 0);
   await page.click('[data-act=buy][data-p=wood]');
   check(await page.evaluate(w0 => (S.inv.wood || 0) >= w0 + 10, w0), 'Market: Buy 10 adds 10');
@@ -633,7 +633,10 @@ let URL;
 
   console.log('Phone upright 390x844');
   ({ ctx, page } = await open(browser, 'portrait', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }));
-  check(!(await page.isVisible('#rotate')) && await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'plays upright (v0.52): no rotate screen, nothing sticks out');
+  // v0.54: sideways by default (the page turns itself), upright by choice; phone_check.js covers both properly
+  check(await page.evaluate(() => VIEW.turned && VIEW.W === 844 && VIEW.H === 390 && document.documentElement.scrollWidth <= innerWidth), 'an upright phone plays sideways, and nothing sticks out');
+  await page.evaluate(() => flipView());
+  check(await page.evaluate(() => !VIEW.turned && VIEW.W === 390 && document.documentElement.scrollWidth <= innerWidth), 'the turn button switches it to upright, and nothing sticks out');
   await ctx.close();
 
   console.log('Short laptop window 880x456');

@@ -37,7 +37,7 @@ const SPLASH = (() => {
     x += rows[0].length + 1;
   }
   const W = x - 1;
-  let s = Math.max(2, Math.min(12, Math.floor(Math.min(innerWidth * 0.72 / W, innerHeight * 0.3 / ROWS))));
+  let s = Math.max(2, Math.min(12, Math.floor(Math.min(VIEW.W * 0.72 / W, VIEW.H * 0.3 / ROWS))));
   s -= s % 2;                                        // the dot pixels are half a letter pixel, so keep s even
   const h = s / 2;
   cv.width = W * s; cv.height = ROWS * s;
@@ -111,6 +111,7 @@ const SPLASH = (() => {
     if (ready) leave(); else skipped = true;        // a press mid-animation jumps to the finished logo and its prompt
   };
   for (const ev of EVS) addEventListener(ev, onInput, true);
+  addEventListener('touchend', viewStart, { once: true });   // v0.54: that first press may also go full screen, sideways (Android)
 
   const frame = now => {
     if (!t0) t0 = now;

@@ -14,10 +14,10 @@ function noteInput() {
   idleFrom = null; AWAY_RATE = 1; RENT_RATE = 1;
 }
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, noteInput, { passive: true, capture: true });
-const CAM = { x: TX, y: TY, s: 2, tx: null, ty: null, vw: MAP_W, vh: MAP_H, set: false };
+const CAM = { z: 1, x: TX, y: TY, s: 2, tx: null, ty: null, vw: MAP_W, vh: MAP_H, set: false };
 const popAcc = {};
-const isPhone = () => (innerWidth <= 900 && innerHeight > innerWidth) || (innerWidth > innerHeight && innerHeight <= 540);   // upright phone, or a phone on its side
-const isFlat = () => innerWidth > innerHeight && innerHeight <= 540;
+const isPhone = () => (VIEW.W <= 900 && VIEW.H > VIEW.W) || (VIEW.W > VIEW.H && VIEW.H <= 540);   // upright phone, or a phone on its side
+const isFlat = () => VIEW.W > VIEW.H && VIEW.H <= 540;
 
 /* ---------- camera ---------- */
 function clampCam() {
@@ -28,7 +28,7 @@ function centerOn(wx, wy, smooth) {
   if (smooth) { CAM.tx = wx - CAM.vw / 2; CAM.ty = wy - CAM.vh / 2; }
   else { CAM.x = wx - CAM.vw / 2; CAM.y = wy - CAM.vh / 2; CAM.tx = CAM.ty = null; clampCam(); }
 }
-function camHome() { if (isPhone()) centerOn(TX + 240, TY + 146); else centerOn(TX + MAP_W / 2, TY + 136); }
+function camHome() { if (isPhone()) centerOn(TX + 240 - (isFlat() && tutActive() ? 34 : 0), TY + 146 - (tutActive() ? 14 : 0));   /* v0.54: clear of the tutorial's card */ else centerOn(TX + MAP_W / 2, TY + 136); }
 function resize() {
   const wrap = $('#mapwrap'), cw = Math.max(50, wrap.clientWidth), ch = Math.max(50, wrap.clientHeight);
   let s;
@@ -36,6 +36,7 @@ function resize() {
   else if (isPhone()) s = clamp(Math.min(cw / 220, ch / 190), 1.5, 2.6);           // big enough to tap a lot with a thumb
   else { const fit = Math.min(cw / (MAP_W + 6), ch / (MAP_H + 6)); s = fit >= 1 ? Math.max(1, Math.floor(fit + .12)) : fit; }   // whole pixels look sharpest; crop a sliver rather than shrink
   const keepX = CAM.x + CAM.vw / 2, keepY = CAM.y + CAM.vh / 2;
+  if (isPhone()) { const least = Math.max(1, cw / WORLD_W, ch / WORLD_H); CAM.z = clamp(CAM.z, least / s, Math.max(1, 4 / s)); s *= CAM.z; }   // v0.54: as far as two fingers have zoomed it
   CAM.s = Math.max(.5, s);
   CAM.vw = Math.ceil(cw / CAM.s); CAM.vh = Math.ceil(ch / CAM.s);
   canvas.width = CAM.vw; canvas.height = CAM.vh;
@@ -44,6 +45,8 @@ function resize() {
   if (!CAM.set) { camHome(); CAM.set = true; } else centerOn(keepX, keepY);
   renderZoneLabels();
 }
+// v0.54: the map's space can change without the window changing (the news strip appearing under it): fit it again
+if (window.ResizeObserver) { let was = ''; new ResizeObserver(() => { const w = $('#mapwrap'), now = w.clientWidth + 'x' + w.clientHeight; if (!running || !w.clientWidth || now === was) return; was = now; const { tx, ty } = CAM, hw = CAM.vw / 2, hh = CAM.vh / 2; resize(); if (tx != null) centerOn(tx + hw, ty + hh, true); }).observe($('#mapwrap')); }
 function stepCamera(dt) {
   if (CAM.tx == null) return;
   const k = Math.min(1, dt * 9);
@@ -123,7 +126,7 @@ function render(t) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const ov = $('#overlay'), tr = `translate(${offX() * CAM.s}px,${offY() * CAM.s}px)`;
-  if (ov.style.transform !== tr) ov.style.transform = tr;
+  if (ov.style.transform !== tr) { ov.style.transform = tr; signsFit(); }
   // which area is in the middle of the view (for the jump buttons)
   const mid = CAM.x + CAM.vw / 2 - TX, midY = CAM.y + CAM.vh / 2 - TY, b = midY > HILL.y + 20 ? 3 : mid < 165 ? 0 : mid < 318 ? 1 : 2;
   for (const btn of document.querySelectorAll('.dist button')) btn.classList.toggle('on', +btn.dataset.b === b);
@@ -139,7 +142,15 @@ function renderZoneLabels() {
       html += `<div class="zlabel" style="left:${x * CAM.s}px;top:${y * CAM.s}px">${ZONE_NAME[b].toUpperCase()}<small>Opens at Level ${L} · ${money(LEVELS[L].nw, false)}</small></div>`;
   }
   $('#overlay').querySelectorAll('.zlabel').forEach(e => e.remove());
-  $('#overlay').insertAdjacentHTML('beforeend', html);
+  $('#overlay').insertAdjacentHTML('beforeend', html); signsFit();
+}
+// v0.54: a sign half off the map's edge read as a bug on a phone ("T ROW, el 2"): it shows once nearly all of it is in view
+function signsFit() {
+  if (!isPhone()) return; const w = CAM.vw * CAM.s, h = CAM.vh * CAM.s, ox = offX() * CAM.s, oy = offY() * CAM.s, tool = isFlat() ? 62 : 58, foot = isFlat() ? 24 : 4;   // (the hammer's corner, and the news strip along the bottom)
+  for (const e of document.querySelectorAll('#overlay .zlabel')) {
+    const x = parseFloat(e.style.left) + ox, y = parseFloat(e.style.top) + oy, half = (e._w || (e._w = e.offsetWidth)) / 2, up = (e._h || (e._h = e.offsetHeight)) / 2;
+    e.classList.toggle('off', x - half < -10 || x + half > w + 10 || (y + up > h - foot - tool && (y + up > h - foot || x + half > w - tool)));
+  }
 }
 function floatText(i, text) {
   const { x, y } = lotXY(i), el = document.createElement('div');
@@ -148,27 +159,33 @@ function floatText(i, text) {
 }
 function renderGoalPill() {
   const g = curGoal(mainCo()), el = $('#goalPill'), P = goalProgress(g), h = S === mainCo() ? hintTxt(saveHint()) : '';   // v0.31: level goals say how far you've got, and what you're saving for
-  const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
+  const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(noKeys(g.text))}`) : '<b>All goals done!</b>';
   const key = txt + '|' + h;
   if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }
   el.hidden = (!!UI.sheet && isPhone()) || !!UI.tear || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
 }
 
 /* ---------- bottom sheet (phones) ---------- */
-function setSheet(open) { UI.sheet = open; $('#side').classList.toggle('open', open); renderGoalPill(); }
+function setSheet(open) { UI.sheet = open; $('#side').classList.toggle('open', open); $('#mapwrap').classList.toggle('panel', open); renderGoalPill(); }
+{ let at = null; const side = $('#side');
+  side.addEventListener('touchstart', e => { at = e.touches.length === 1 && e.target.closest('.sheet-bar') && !e.target.closest('button') ? ptOf(e.touches[0]) : null; }, { passive: true });
+  side.addEventListener('touchend', e => { if (!at) return; const q = ptOf(e.changedTouches[0]), d = isFlat() ? q.x - at.x : q.y - at.y; at = null; if (d > 36) { sfx('tap'); selectLot(-1); } });
+}
 function selectLot(i) {
   UI.sel = i >= 0 ? { i } : null; UI.confirm = ''; UI.rep = null;
   renderSide(true);
   if (isPhone()) {
     setSheet(i >= 0);
-    // keep the tapped lot visible above the sheet
-    if (i >= 0 && isFlat()) {   // v0.36: up and down too (a building picked from a list, or the top bar's Factories, could be out of sight)
-      const { x, y } = spotXY(i), visW = CAM.vw - $('#side').offsetWidth / CAM.s, sx = TX + x + LOT / 2, sy = TY + y + LOT / 2;
-      const ox = sx - CAM.x > visW - 24 || sx - CAM.x < 24, oy = sy - CAM.y > CAM.vh - 30 || sy - CAM.y < 24;
-      if (ox || oy) centerOn(ox ? sx + CAM.vw / 2 - visW / 2 : CAM.x + CAM.vw / 2, oy ? sy : CAM.y + CAM.vh / 2, true);
-    }
-    else if (i >= 0) { const { x, y } = spotXY(i), sheetH = $('#side').offsetHeight / CAM.s, visH = CAM.vh - Math.min(sheetH, CAM.vh * .7); const sy = TY + y + LOT / 2; if (sy - CAM.y > visH - 24) centerOn(TX + x + LOT / 2, sy + CAM.vh / 2 - visH / 2, true); }
-  }
+    if (i >= 0) showSpot(i);
+  } else if (i >= 0) showSpot(i, 0);   // a laptop: only if it's out of sight
+}
+// on a phone: slide the map until this lot can be seen, clear of an open panel and of the tutorial's card
+function showSpot(i, edge = 24) {
+  const { x, y } = spotXY(i), flat = isFlat(), side = UI.sheet ? $('#side') : null, sx = TX + x + LOT / 2, sy = TY + y + LOT / 2;
+  const W = CAM.vw - (side && flat ? side.offsetWidth / CAM.s : 0), H = CAM.vh - (side && !flat ? Math.min(side.offsetHeight / CAM.s, CAM.vh * .7) : 0);
+  const top = $('#coach').hidden ? 0 : (flat ? 78 : side ? 58 : 100) / CAM.s;
+  const ox = sx - CAM.x > W - edge || sx - CAM.x < edge, oy = sy - CAM.y > H - edge || sy - CAM.y < (edge ? top + edge + 2 : 0);
+  if (ox || oy) centerOn(ox ? sx + CAM.vw / 2 - W / 2 : CAM.x + CAM.vw / 2, oy ? sy + CAM.vh / 2 - (top + H) / 2 : CAM.y + CAM.vh / 2, true);
 }
 
 /* ---------- loop ---------- */
@@ -207,60 +224,67 @@ LOG.onLevel = L => {
 /* ---------- input: tap to select, drag to look around ---------- */
 let drag = null;
 function lotAt(ev) {
-  const r = canvas.getBoundingClientRect(), x = (ev.clientX - r.left) / CAM.s - offX(), y = (ev.clientY - r.top) / CAM.s - offY();
+  const r = boxOf(canvas), q = ptOf(ev), x = (q.x - r.left) / CAM.s - offX(), y = (q.y - r.top) / CAM.s - offY();
   for (let i = 0; i < LOTS; i++) { const p = lotXY(i); if (x >= p.x - 2 && x < p.x + LOT + 2 && y >= p.y - 2 && y < p.y + LOT + 2) return i; }
   for (let k = 0; k < PLOTS.length; k++) { const p = PLOTS[k]; if (x >= p.x - 2 && x < p.x + PLOT + 2 && y >= p.y - 6 && y < p.y + PLOT + 2) return 100 + k; }
   for (let k = 0; k < LANDMARKS.length; k++) { const L = LANDMARKS[k]; if (lmOpen(L) && x >= L.x - 2 && x < L.x + LM_W + 2 && y >= LM_Y - 2 && y < LM_Y + LM_H + 8) return 200 + k; }   // v0.23
   return -1;
 }
+// v0.54: two fingers zoom (a second finger used to make the map jump to it)
+const FING = new Map(); let pinch = null;
+function pinchNow() { const [a, b] = [...FING.values()], r = boxOf(canvas); return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; }
+function zoomMap(z, px, py, wx, wy) {   // keep the spot of town (wx, wy) under the point (px, py) of the map
+  CAM.z = z; CAM.tx = CAM.ty = null; resize(); CAM.x = wx - px / CAM.s; CAM.y = wy - py / CAM.s; clampCam();
+}
 canvas.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
-  drag = { x: e.clientX, y: e.clientY, cx: CAM.x, cy: CAM.y, moved: false };
+  if (e.pointerType === 'touch') { if (e.isPrimary) FING.clear(); FING.set(e.pointerId, ptOf(e)); }
   CAM.tx = CAM.ty = null;
+  if (FING.size === 2) { const n = pinchNow(); drag = null; pinch = { d: n.d, z: CAM.z, wx: CAM.x + n.x / CAM.s, wy: CAM.y + n.y / CAM.s }; }
+  else if (FING.size < 2) { const q = ptOf(e); drag = { x: q.x, y: q.y, cx: CAM.x, cy: CAM.y, moved: false }; }
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 });
 canvas.addEventListener('pointermove', e => {
+  if (FING.has(e.pointerId)) FING.set(e.pointerId, ptOf(e));
+  if (pinch && FING.size === 2) { const n = pinchNow(); zoomMap(pinch.z * n.d / pinch.d, n.x, n.y, pinch.wx, pinch.wy); return; }
   if (drag) {
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    const q = ptOf(e), dx = q.x - drag.x, dy = q.y - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 8) { drag.moved = true; canvas.classList.add('dragging'); }
     if (drag.moved) { CAM.x = drag.cx - dx / CAM.s; CAM.y = drag.cy - dy / CAM.s; clampCam(); }
   }
   if (e.pointerType === 'mouse') HOVER = drag && drag.moved ? -1 : lotAt(e);
 });
-canvas.addEventListener('pointerup', e => { if (drag && !drag.moved) { const i = lotAt(e); if (UI.tear) tearTap(i); else { if (i >= 0) sfx('select'); selectLot(i); } } drag = null; canvas.classList.remove('dragging'); });
-canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.remove('dragging'); });
+function fingerUp(e) {   // a finger lifted: the one still down carries on dragging, and never counts as a tap
+  FING.delete(e.pointerId); if (!pinch) return false;
+  if (FING.size < 2) { pinch = null; const q = [...FING.values()][0]; drag = q ? { x: q.x, y: q.y, cx: CAM.x, cy: CAM.y, moved: true } : null; }
+  return true;
+}
+canvas.addEventListener('pointerup', e => { if (fingerUp(e)) return; if (drag && !drag.moved) { const i = lotAt(e); if (UI.tear) tearTap(i); else { if (i >= 0) sfx('select'); selectLot(i); } } drag = null; canvas.classList.remove('dragging'); });
+canvas.addEventListener('pointercancel', e => { FING.delete(e.pointerId); pinch = null; drag = null; canvas.classList.remove('dragging'); });
 canvas.addEventListener('pointerleave', () => { HOVER = -1; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += e.deltaX / CAM.s; CAM.y += e.deltaY / CAM.s; clampCam(); }, { passive: false });
 
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
-  const isFull = d.fullscreenElement || d.webkitFullscreenElement;
-  const fail = () => toast('Full screen is blocked here. Open the game in its own browser tab, or on iPhone use Share → Add to Home Screen.', 'bad', 5000);
+  const fail = () => toast(isHandset() ? 'Full screen isn’t available in this browser. On an iPhone, use Share → Add to Home Screen, then open it from there.' : 'Full screen is blocked here. Open the game in its own browser tab.', 'bad', 5000);
   try {
-    if (isFull) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!req) return fail();
-    const p = req.call(el, { navigationUI: 'hide' });
-    const lock = () => { try { const o = screen.orientation; if (o && o.unlock) o.unlock(); } catch (e) {} };   // v0.52: free to turn either way (it used to lock landscape)
-    if (p && p.then) p.then(lock, fail); else lock();
+    if (fullNow()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    if (!canFull()) return fail();
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(viewLock, fail); else viewLock();   // v0.54: on a phone, sideways again (12_view.js)
   } catch (e) { fail(); }
 }
-// v0.52: held upright, the game turns itself sideways: full screen, locked to landscape (Android does it even with
-// auto-rotate off). Where a phone won't allow it (iPhone, some in-app browsers), the rotate screen says what to switch on.
-function turnSideways() {
-  const d = document, el = d.documentElement, why = document.querySelector('#rotate .rot-why');
-  const say = () => { why.hidden = false; why.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    ? 'iPhone can’t turn it for you: swipe down for Control Center, switch off Portrait Orientation Lock, then turn your phone.'
-    : 'Couldn’t turn it from here. Switch on Auto-rotate in your phone’s quick settings, then turn your phone.'; };
-  try {
-    const req = el.requestFullscreen || el.webkitRequestFullscreen, full = d.fullscreenElement || d.webkitFullscreenElement;
-    const go = full || !req ? Promise.resolve() : req.call(el, { navigationUI: 'hide' });
-    Promise.resolve(go).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : Promise.reject()).catch(turnOver);
-  } catch (e) { turnOver(); }
-  function turnOver() { if (window.top !== window || !/^https?:$/.test(location.protocol)) return say(); try { saveLocal(); } catch (e) {} location.replace('/turned.html' + location.search); }
+// v0.54: the turn button: from sideways to upright and back, kept on this device
+function flipView() {
+  const up = VIEW.want === 'side'; VIEW.want = up ? 'up' : 'side';
+  try { localStorage.setItem(VIEW_KEY, VIEW.want); } catch (e) {}
+  viewLock(); viewFit(); dispatchEvent(new Event('resize'));
+  setTimeout(() => {
+    const flat = VIEW.W > VIEW.H;
+    toast(up ? (flat ? 'Now turn your phone upright' : 'Playing upright. The same button turns it back') : VIEW.turned ? 'Playing sideways: turn your phone' : flat ? 'Playing sideways' : 'Now turn your phone sideways', '', 3000);
+  }, up ? 500 : 60);
 }
-document.getElementById('rotate').addEventListener('click', e => { if (!e.target.closest('[data-act]')) turnSideways(); });   // a tap anywhere on it
-['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(() => { viewFit(); dispatchEvent(new Event('resize')); UI.modalSig = ''; if (!running && UI.tpage === 'settings') renderTitle(); }, 60)));
 
 // actions with their own sound (played once they succeed); every other button just clicks
 const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
@@ -337,7 +361,7 @@ function act(el) {
     case 'shopall': { const k = el.dataset.v, q = shopAllQuote(k); err = shopBuyAll(k); if (!err) { toast(`${SHOP[k].name}: ${q.n} compan${q.n === 1 ? 'y' : 'ies'} upgraded for ${money(q.cost, false)}`, 'good'); sfx('coins'); } break; }
     case 'mktq': mainCo().mktQ = el.dataset.v === 'max' ? 'max' : +el.dataset.v; break;   // v0.35: how many the Market's Buy and Sell move
     case 'pubsell': pubAct(pubTrade(UI.pubSel, 'sell', +el.dataset.v), 'sell'); return;
-    case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
+    case 'usesave': { viewStart(); const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
     // v0.34: this copy was behind another tab or device (the "Saved somewhere else" page): load the newer one, or keep this one
     case 'clashload': { const e = $('#clashErr'); if (e) e.textContent = 'Loading…';
       netFetchSave().then(() => { if (!NET.cloud || !NET.cloud.company) throw new Error('There’s no company saved online any more.'); if (S) bakLocalPush(serialize(), 'older'); LOCAL_ID = saveId(NET.cloud); NET.clash = null; UI.confirm = ''; NET.base = NET.cloudAt; adopt(JSON.parse(JSON.stringify(NET.cloud))); begin(true); })
@@ -366,7 +390,8 @@ function act(el) {
     case 'cards': cardsOpen(); return;                     // v0.52: Trading Cards
     case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
-    case 'turn': turnSideways(); return;   // v0.52
+    case 'flip': flipView(); return;   // v0.54
+    case 'lvinfo': toast(S.level < TOP_LEVEL ? `Level ${S.level + 1} opens at ${money(LEVELS[S.level + 1].nw, false)}. You’re at ${money(levelValue(), false)}: your company’s value, plus all you’ve put into your HQ, storage and research` : `Level ${TOP_LEVEL}: the Tycoon of Millbrook`, '', 4500); return;
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;
     case 'market': openModal('market'); return;
     case 'stocks': openInvest(); return;
@@ -408,7 +433,12 @@ function act(el) {
     case 'flow': S.flow[p] = el.dataset.v; break;
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }
     case 'unlock': err = unlock(p); if (!err) toast(`${PRODUCTS[p].name} unlocked`, 'good'); break;
-    case 'webnode': UI.webSel = p; break;
+    case 'webnode': UI.webSel = p;
+      if (treeW() && !isFlat()) setTimeout(() => {   // v0.54: on an upright phone its details are under the chart: bring them up (a tap seemed to do nothing)
+        const sh = $('#modal .sheet'), d = $('.web-detail'); if (!d) return;
+        const y = d.offsetTop - sh.clientHeight * .52; if (sh.scrollTop < y) sh.scrollTo({ top: y, behavior: 'smooth' });
+      }, 30);
+      break;
     case 'sell': err = manualSell(p, el.dataset.q === 'all' || el.dataset.q === 'max' ? Infinity : +el.dataset.q); break;
     case 'buy': { const q = el.dataset.q === 'max' ? maxBuy(p) : +el.dataset.q; err = q > 0 ? manualBuy(p, q) : whUsed() >= whMax() ? 'Storage full' : 'Not enough cash'; if (!err && el.dataset.q === 'max') toast(`Bought ${qty(q)} ${PRODUCTS[p].name}`, 'good'); break; }   // v0.35: Max
     case 'mktf': UI.mktFilter = el.dataset.v; break;
@@ -439,7 +469,7 @@ function act(el) {
     }
     case 'reset': if (UI.confirm === 'reset') { UI.confirm = ''; saveLocal(); bakLocalNow('over'); LOCAL_ID = ''; /* v0.48: kept under Earlier saves */ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} netClearSave(); running = false; closeModal(); S = ROOT = null; showTitle('new'); return; } UI.confirm = 'reset'; break;
     case 'pick': UI.startPick = p; for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', b.dataset.p === p); return;
-    case 'continue': {   // no save before begin(): saving stamps the time, and time away is worked out from it
+    case 'continue': { viewStart();   // no save before begin(): saving stamps the time, and time away is worked out from it
       const go = () => { if (running) return; el.disabled = false; refreshTitleSave(); const o = TITLE_SAVE; if (o === 'both') { renderTitle('pick'); return; } if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } };
       if (NET.token && NET_API) { el.disabled = true; netFetchSave().then(go, go); } else go();   // v0.34: the server's latest copy first (another device may have played since)
       return; }
@@ -501,8 +531,19 @@ document.addEventListener('keydown', e => {
   const pan = { arrowleft: [-40, 0], arrowright: [40, 0], arrowup: [0, -40], arrowdown: [0, 40] }[k];
   if (pan && !UI.modal) { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += pan[0]; CAM.y += pan[1]; clampCam(); }
 });
-let wasMode = isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk';
-addEventListener('resize', () => { if (!running) return; const md = isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk'; if (md !== wasMode) { wasMode = md; setSheet(false); CAM.set = false; UI.sideSig = ''; renderSide(true); renderNav(); } resize(); });
+let wasMode = isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk';   // (set again by begin())
+const modeNow = () => isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk';
+addEventListener('resize', () => {
+  if (!running) return;
+  const md = modeNow();
+  if (md !== wasMode) {   // the phone was turned: the same spot of town, the same building and the same window, laid out anew
+    const mx = CAM.x + CAM.vw / 2, my = CAM.y + CAM.vh / 2, open = UI.sheet && !!UI.sel, i = open ? UI.sel.i : -1;
+    wasMode = md; FING.clear(); pinch = drag = null; CAM.z = 1; UI.sideSig = ''; renderNav(); setSheet(false); resize(); centerOn(mx, my);
+    if (open) selectLot(i); else renderSide(true);
+    if (UI.modal && !typingIn($('#mBody'))) { UI.modalSig = ''; renderModal(true); }
+    renderCobar(); renderGoalPill(); placeToasts();
+  } else resize();
+});
 document.addEventListener('visibilitychange', () => {
   if (!running) return;
   if (document.hidden) { hiddenAt = nowMs(); saveLocal(); netSaveNow(true); }
@@ -530,7 +571,7 @@ function startNew() {
   if (ex && UI.confirm !== 'tnew') { UI.confirm = 'tnew'; sfx('tap'); $('#tgo').textContent = `Tap again to replace ${ex.company}`; $('#tgo').classList.replace('gold', 'danger'); return; }
   UI.confirm = '';
   NET.base = NET.cloudAt; NET.clash = null; NET.fresh = true;   // v0.34: a new company replaces the one online, on purpose (v0.48: kept as an earlier save)
-  bakLocalNow('new'); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); netHit('new'); begin(false);
+  bakLocalNow('new'); viewStart(); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); netHit('new'); begin(false);
 }
 // v0.07: log in or create an account from the starting menu's Play Online page
 async function doLogin(create) {
@@ -563,7 +604,7 @@ function begin(loaded) {
   mainCo().settings = AUD.set;   // sound settings belong to the device (SOUND_KEY); the save keeps a copy for older versions
   clearInterval(titleTimer);
   $('#start').hidden = true; $('#app').hidden = false;
-  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
+  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; CAM.z = 1; wasMode = modeNow(); $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
   musicStart();
   WT = worldNow(); worldReset(); simBuysTake(null); prefillGoodsHist(); renderTicker();   // v0.50: the made-up companies you've bought
   lastInput = nowMs(); idleFrom = null;
@@ -587,7 +628,7 @@ function boot() {
   netHit('visit');   // v0.50: once a day per browser, for the owner's dashboard
   SPLASH.done.then(() => { if (!running) musicStart(); });   // the menu music once the splash has gone (that press lets the browser play sound)
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (running) resize(); });
-  addEventListener('resize', () => { if (!running && !$('#start').hidden) paintTitleTown(); });
+  addEventListener('resize', () => { if (!running && !$('#start').hidden) { paintTitleTown(); if (UI.tpage === 'home' || UI.tpage === 'settings') renderTitle(); } });
 }
 // test hook for automated playtests
 window.__game = { get S() { return S; }, CAM, step, build, upgrade, unlock, upgradeHQ, upgradeWH, netWorth, price, buyAsset, sellAsset, playerRank, capUsed, capMax, efficiency, profitPerMin, AUD, sfx, TUT,
