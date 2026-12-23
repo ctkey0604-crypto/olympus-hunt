@@ -981,6 +981,8 @@ body.touch .bp[data-k=stone]{grid-area:3/1}body.touch .bp[data-k=wall]{grid-area
 body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em .sum{display:inline}body.touch .bp[data-k=mech]:not(.short) .sum{color:var(--gold)}body.touch .bp[data-k=mech].short .sum{color:#ff8a6c}
 /* driving the Golem: only what it can do */
 #hud.mech :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.mech :is(#tRoll,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
+#touch.mech #tSpell{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px));width:66px;height:66px;font-size:12px;box-shadow:inset 0 0 0 3px #ff9a3ccc!important}   /* the fire blast: by your thumb, where Roll was */
+#touch.mech #tSpell .bi{height:26px}
 #hud.mech .bar.hp i{background:#ff9a3c}
 #buildTip{display:none}
 body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
@@ -1203,7 +1205,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1277,12 +1279,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.10.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.10.2 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1303,7 +1305,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.10.1";
+const ARENA_VERSION = "0.10.2";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1446,12 +1448,13 @@ const BASE_CONFIG = {
     hp: 2600, life: 120,           // health; and how long its fire lasts if nobody touches it (it's the same bar)
     wake: 4, away: 12,             // seconds it stands there coming to life; and never this many tiles or nearer to an enemy Hearth
     speed: 48, r: 11,              // walking speed, size
-    turn: 5, windTurn: 6, slamTurn: 1,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
+    turn: 5, windTurn: 8, slamTurn: 1.6,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
                                    // getting up from a slam: that's when you get behind it. (One slow speed was no fun with people all round you: Connor, 23 Dec)
     front: 0.4, back: 1.8, backArc: 1.05, fire: 0.8,   // how much of a hit it takes: from in front, on the crystal (this far either side of straight behind), from burning ground
     wall: 260, stone: 280, building: 150, hearth: 47,  // what one slam does to each kind of piece
     points: 8, coins: 60,          // for whoever brings it down
-    boltEvery: 7,                  // seconds between ember bolts
+    seen: 0.2,                     // bots: the chance of getting out from under a slam, on top of how well they dodge
+    boltEvery: 7,                  // seconds between fire blasts
   },
 
   shipment: {
@@ -1601,7 +1604,10 @@ const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
-  bolt:     { name: 'Ember bolt',      short: 'Ember',    dmg: 24, r: 26, speed: 240, range: 210, wood: 110, stone: 80, building: 60, hearth: 15, blurb: 'The Golem throws fire from its chest' },   // (the Golem's own, never a scroll)
+  // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
+  // fire: people near are hurt and thrown back, trees and rocks go down, and cinders fly out over the walls and burn where they land.
+  bolt:     { name: 'Fire blast',      short: 'Blast',    dmg: 30, r: 34, speed: 300, range: 230, wood: 120, stone: 85, building: 65, hearth: 15, windup: 0.4, recover: 0.25, moveMul: 0.35, kick: 120, knock: 170, fire: { r: 14, t: 2.4, hot: 0.5 },
+    cinder: { n: 5, dmg: 8, r: 15, time: 0.45, near: 26, far: 46, wood: 20, stone: 10, building: 10, hearth: 2, fire: { r: 9, t: 1.6, hot: 0.5 } }, blurb: 'The Golem throws a ball of fire from its chest' },
 };
 const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
 const ITEMS = {
@@ -1645,7 +1651,7 @@ const BUILDINGS = {
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
   // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
-  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 190, wood: 0, stone: 0, building: 0, hearth: 0 },
+  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 225, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
@@ -2621,8 +2627,10 @@ function linkCorners(m, f, b) {
 }
 
 // Firebombs: a jar bursts into flames that burn wooden walls fast, stone slowly, and enemies standing in it.
-function startFire(m, x, y, team, owner) {
+// small: a Golem's, { r, t, hot }: smaller, shorter, and this much of the harm.
+function startFire(m, x, y, team, owner, small = null) {
   const B = m.cfg.build.fire;
+  if (small) { m.fires.push({ id: m.nextId++, x, y, r: small.r, t: small.t, max: small.t, team, owner, acc: 0, hot: small.hot }); return; }
   m.fires.push({ id: m.nextId++, x, y, r: B.radius, t: B.time, max: B.time, team, owner, acc: 0 });
   emit(m, 'fire', { x, y, team });
 }
@@ -2638,6 +2646,7 @@ const { firstBlock, lineClear, tileAt, moveCircle } = __shared_physics_js;
 const { T } = __shared_map_js;
 const { spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
+const { rnd } = __shared_rng_js;
 const { pieceAt, pieceDamage, damagePiece, startFire } = __shared_build_js;
 const { hitNature, fell } = __shared_nature_js;
 const { hurtMech } = __shared_mech_js;
@@ -2655,9 +2664,10 @@ const { hurtMech } = __shared_mech_js;
 
 
 
+
 const SLAM = { w: 'slam', r: 0 };
 const weaponOf = f => (f.mech ? SLAM : f.weapons[f.slot] || { w: 'fists', r: 0 });
-// The spell in hand: a scroll, or a Golem's ember bolt.
+// The spell in hand: a scroll, or a Golem's fire blast.
 const spellOf = f => (f.mech ? 'bolt' : f.spell);
 const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 const rolling = f => f.rollT > 0;
@@ -2685,7 +2695,8 @@ function gainCoins(m, f, n, why) {
 function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
-  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
+  if (f.act && f.act.type === 'blast') f.aim += clamp(angDiff(f.aim, f.act.aim), -m.cfg.mech.windTurn * dt, m.cfg.mech.windTurn * dt);   // (charging: round to where you aimed when you pressed)
+  else if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
     const M = m.cfg.mech, most = f.mech ? (!f.act ? M.turn : f.act.struck ? M.slamTurn : M.windTurn) * dt : Infinity;   // (a Golem takes time to turn, most of all just after a slam: that's when you get behind it)
     f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -most, most) : I.aim;
   }
@@ -2695,11 +2706,11 @@ function actFighter(m, f, I, dt) {
   f.mx = mx; f.my = my;
   if (m.phase === 'countdown') { f.mx = f.my = 0; f.sprinting = false; return; }
 
-  if (f.mech) {                                             // driving a Golem: walk, slam, and an ember bolt now and then
+  if (f.mech) {                                             // driving a Golem: walk, slam, and a fire blast now and then
     f.sprinting = false;
-    if (I.atk && !f.act && f.cd <= 0) f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 };
-    if (pressed('cast') && !f.act && m.time >= f.mech.boltT) castSpell(m, f);
-    if (f.act) updateSwing(m, f, dt);
+    if (I.atk && !f.act && f.cd <= 0) { f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 }; emit(m, 'raise', { id: f.id }); }
+    if (pressed('cast') && !f.act && m.time >= f.mech.boltT) { f.act = { type: 'blast', t: 0, aim: Number.isFinite(I.aim) ? I.aim : f.aim, struck: false }; emit(m, 'charge', { id: f.id }); }
+    if (f.act && f.act.type === 'blast') updateBlast(m, f, dt); else if (f.act) updateSwing(m, f, dt);
     return;
   }
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
@@ -2818,6 +2829,16 @@ function fireArrow(m, f, a, frac) {
   f.revealT = m.time + m.cfg.fighter.revealTime;
   emit(m, 'shoot', { id: f.id, frac });
 }
+// A Golem's fire blast: it charges, a moment longer if it still has to come round, and lets go with a kick backwards.
+function updateBlast(m, f, dt) {
+  const a = f.act, S = SPELLS.bolt;
+  a.t += dt;
+  if (!a.struck && a.t >= S.windup && (Math.abs(angDiff(f.aim, a.aim)) < 0.12 || a.t >= S.windup + 0.2)) {
+    a.struck = true; a.t = S.windup; castSpell(m, f);
+    f.vx -= Math.cos(f.aim) * S.kick; f.vy -= Math.sin(f.aim) * S.kick;
+  }
+  if (a.struck && a.t >= S.windup + S.recover) f.act = null;
+}
 // A spell scroll, read: used up at once.
 function castSpell(m, f) {
   const s = spellOf(f), S = SPELLS[s]; if (!S) return;
@@ -2834,12 +2855,13 @@ function castSpell(m, f) {
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {
-  const S = p.s === 'ember' ? BUILDINGS.turret : SPELLS[p.s || 'fireball'], TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
-  emit(m, 'fireball', { x, y, team: p.team, r: S.r });
-  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', p.s || 'fireball');
+  const S = p.s === 'ember' ? BUILDINGS.turret : p.s === 'cinder' ? SPELLS.bolt.cinder : SPELLS[p.s || 'fireball'], by = p.s === 'cinder' ? 'bolt' : p.s || 'fireball', TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'fireball', { x, y, team: p.team, r: S.r, s: p.s || 'fireball' });
+  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) { const a = angTo(x, y, g.x, g.y), k = S.knock || 0; hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', by, Math.cos(a) * k, Math.sin(a) * k); }
   const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
   for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
     const b = pieceAt(m, tx, ty);
+    if (!b && p.s === 'bolt' && owner && Math.hypot((tx + 0.5) * TS - x, (ty + 0.5) * TS - y) < 24) fell(m, owner, tx, ty);
     if (!b || b.team === p.team || seen.has(b.id)) continue;
     const near = (blk && blk.tx === tx && blk.ty === ty) || Math.hypot((tx + 0.5) * TS - x, (ty + 0.5) * TS - y) < S.r + 8;
     if (!near) continue;
@@ -2847,7 +2869,14 @@ function fireballBurst(m, p, x, y, blk) {
     const mat = PIECES[b.kind].mat;
     damagePiece(m, b, b.kind === 'hearth' ? S.hearth : mat === 'stone' ? S.stone : mat === 'wood' && (b.kind === 'wall' || b.kind === 'door') ? S.wood : S.building, owner, 'fire');
   }
-  if (!p.s || p.s === 'fireball') startFire(m, x, y, p.team, p.owner);
+  if (!p.s || p.s === 'fireball') startFire(m, x, y, p.team, p.owner); else if (S.fire) startFire(m, x, y, p.team, p.owner, S.fire);
+  if (p.s === 'bolt') {                                    // the cinders: out all round, over walls, down a moment later
+    const C = S.cinder, a0 = rnd(m) * Math.PI * 2;
+    for (let i = 0; i < C.n; i++) {
+      const a = a0 + ((i + rnd(m) * 0.6) / C.n) * Math.PI * 2, d = C.near + rnd(m) * (C.far - C.near);
+      m.projectiles.push({ id: m.nextId++, kind: 'fireball', x, y, px: x, py: y, vx: (Math.cos(a) * d) / C.time, vy: (Math.sin(a) * d) / C.time, high: true, owner: p.owner, team: p.team, life: C.time, dodged: [], s: 'cinder' });
+    }
+  }
 }
 function throwFire(m, f) {
   if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
@@ -2925,13 +2954,13 @@ function updateFires(m, dt) {
     if (fi.acc < 0.25) continue;
     fi.acc -= 0.25;
     const owner = m.fighters.find(o => o.id === fi.owner) || null;
-    for (const g of m.fighters) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25, owner, 'fire', 'fire');
+    for (const g of m.fighters) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25 * (fi.hot || 1), owner, 'fire', 'fire');
     const r = Math.ceil((fi.r + 8) / TS), cx = Math.floor(fi.x / TS), cy = Math.floor(fi.y / TS);
     for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
       const b = pieceAt(m, tx, ty);
       if (!b || b.team === fi.team) continue;
       if (Math.hypot((tx + 0.5) * TS - fi.x, (ty + 0.5) * TS - fi.y) > fi.r + 9) continue;
-      damagePiece(m, b, pieceDamage(m, b, 'fire', null, 0.25), owner, 'fire');
+      damagePiece(m, b, pieceDamage(m, b, 'fire', null, 0.25) * (fi.hot || 1), owner, 'fire');
     }
   }
   m.fires = m.fires.filter(fi => fi.t > 0);
@@ -3430,7 +3459,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -4584,9 +4613,9 @@ function driveMech(m, f, b, I, dt) {
   if (piece && (piece.hearth || !who || bd > 26)) { face = angTo(f.x, f.y, piece.x, piece.y); hit = true; }
   else if (who) { face = angTo(f.x, f.y, who.x, who.y); hit = true; }
   if (hit && Math.abs(angDiff(f.aim, face)) < 0.4 + m.cfg.mech.windTurn * WEAPONS.slam.windup * 0.6) I.atk = true;   // (it comes round while its fists go up)
-  if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // an ember bolt: at their walls, or whoever is out of reach
+  if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // a fire blast: at their walls, or whoever is out of reach
     const h = Math.hypot(to.x - f.x, to.y - f.y), t = h < 200 ? to : far;
-    if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 0.15) I.cast = !f.prev.cast; }
+    if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 1.5) I.cast = !f.prev.cast; }
   }
   if (b.nudge > 0) a = b.nudgeA;
   if (!(piece && piece.hearth)) { I.mx = Math.cos(a); I.my = Math.sin(a); }
@@ -4811,11 +4840,14 @@ function fight(m, f, b, I, tgt, dt) {
     }
     return { x: ax, y: ay };
   }
-  // A Golem: out from under its fists while they go up, then in: just after a slam it can hardly turn. Else round to the
-  // crystal on its back, out of reach, and only then in.
+  // A Golem: out from under its fists while they go up, if it sees the slam coming (once a slam, better bots more often:
+  // running from every one of them made it no fun to drive), then in: just after a slam it can hardly turn. Else round to
+  // the crystal on its back, out of reach, and only then in.
   if (tgt.mech) {
     const A = tgt.act, S = WEAPONS.slam, out = angTo(tgt.x, tgt.y, f.x, f.y);
-    if (A && A.type === 'swing' && !A.struck && A.t > b.sk.react * 0.5 && d < S.reach + f.r + 10) {
+    const fists = A && A.type === 'swing' && !A.struck && d < S.reach + f.r + 10;
+    if (fists && A.t > b.sk.react * 0.5 && b.slam !== A) { b.slam = A; b.clear = rnd(m) < m.cfg.mech.seen + b.sk.dodge; }
+    if (fists && b.slam === A && b.clear) {
       I.mx = Math.cos(out); I.my = Math.sin(out); I.sprint = f.stamina > 15; I.atk = false;
       return { x: tgt.x, y: tgt.y };
     }
@@ -4849,7 +4881,7 @@ function fight(m, f, b, I, tgt, dt) {
 // Seeing an enemy wind up a swing nearby, a skilled bot may roll out of the way, if it has the stamina.
 function dodgeSwings(m, f, b, I, tgt, d) {
   const a = tgt.act;
-  if (!a || a.type !== 'swing' || a.struck || a === b.lastSwing) return;
+  if (!a || a.type !== 'swing' || a.struck || a === b.lastSwing || tgt.mech) return;   // (a Golem's slam: see above)
   if (d > WEAPONS[a.w].reach + 16) return;
   if (a.t < b.sk.react * 0.45) return;                 // it takes a moment to see a swing coming: quick ones often land
   b.lastSwing = a;
@@ -5040,7 +5072,7 @@ ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
 const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
-// The Golem's own: its fist, its ember bolt, and the giant itself, small.
+// The Golem's own: its fist, its fire blast, and the giant itself, small.
 ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
 ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
 ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
@@ -6021,7 +6053,8 @@ function worldParts(P, m, view, dt) {
     if (b.kind === 'hearth') { const fl = TEAMS[b.team].flame; if (often(6)) embers(P, x, y, 14, 1, [fl[1], fl[2], fl[2]], 9, 30); if (often(2.6)) smoke(P, x, y, 24, 1, 5); }
     else if (b.hp < b.maxHp * 0.4 && often(sizeOf(b.kind) > 1 ? 3 : 0.7)) smoke(P, x, y - 2, h + 2, 1, sizeOf(b.kind) > 1 ? 5 : 3, SMOKE, h);
   }
-  for (const f of m.fires) if (seen(f.x, f.y)) { if (often(14)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  for (const f of m.fires) if (seen(f.x, f.y)) { const k = f.hot ? 0.16 : 1; if (often(14 * k)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7 * k)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  for (const p of m.projectiles) if (p.s === 'bolt' && seen(p.x, p.y)) { if (often(30)) embers(P, p.x, p.y, 10, 1, FIRE, 10, 16); if (often(16)) smoke(P, p.x, p.y, 11, 1, 5, SMOKE, 6); }   // (a Golem's ball of fire)
   if (often(1.6)) {                                       // a leaf comes loose somewhere in view
     const tx = Math.floor((view.x + R() * view.w) / TS), ty = Math.floor((view.y + R() * view.h * 1.1) / TS);
     if (tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && m.map.tiles[ty * m.map.n + tx] === T.TREE) leaves(P, (tx + 0.5) * TS, (ty + 1) * TS, 26, 1);
@@ -6458,7 +6491,7 @@ function drawWorld(V, m, cam, fx, o) {
     ctx.globalAlpha = 1;
   }
   // scorch marks and the ground under fires
-  for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; ellipse(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
+  for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; disc(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
   // where a supply crate is about to land: its shadow, growing as it comes
   for (const d of m.drops) if (d.state === 'flying' && inView(d.x, d.y, 30)) drawLanding(ctx, m, d, t);
   // loot on the ground: a coloured glow by rarity; Rare and Legendary twinkle
@@ -6620,6 +6653,14 @@ function drawOver(ctx, m, fx, o, see) {
   for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
     if (p.hide || p.done || !see(x, y, 20)) continue;
+    if (p.s === 'bolt') { drawBlast(ctx, p, x, y, t); continue; }
+    if (p.s === 'cinder') {                                // a cinder, thrown up out of the burst and coming down
+      const k = clamp(p.life / SPELLS.bolt.cinder.time, 0, 1), up = Math.sin(k * Math.PI) * 20 + 3, X = Math.round(x), Y = Math.round(y - up);
+      ellipse(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
+      ctx.fillStyle = '#d9493b'; ctx.fillRect(Math.round(x - p.vx * 0.05) - 1, Y + (k > 0.5 ? 4 : -4), 2, 2); ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x - p.vx * 0.025) - 1, Y + (k > 0.5 ? 2 : -2), 3, 3);
+      ctx.fillStyle = INK; ctx.fillRect(X - 3, Y - 2, 6, 4); ctx.fillRect(X - 2, Y - 3, 4, 6); ctx.fillStyle = '#ff9a3c'; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.fillStyle = '#fff0b0'; ctx.fillRect(X - 1, Y - 1, 2, 2);
+      continue;
+    }
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
@@ -6644,14 +6685,15 @@ function drawOver(ctx, m, fx, o, see) {
   // ---- firebombs burning ----
   for (const fi of m.fires) {
     if (!see(fi.x, fi.y, fi.r * 1.4, fi.r + 12)) continue;
-    const k = clamp(fi.t / 0.8, 0, 1) * clamp((4.6 - fi.t) * 5, 0.3, 1), n = 8;   // (it catches quickly, and dies down at the end)
+    const k = clamp(fi.t / 0.8, 0, 1) * clamp((fi.max + 0.1 - fi.t) * 5, 0.3, 1), n = fi.hot ? 3 : 8;   // (it catches quickly, and dies down at the end)
     const F = fireArt(fi, n);
-    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); ellipse(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.16 + 0.05 * Math.sin(t * 11 + fi.id); disc(ctx, fi.x, fi.y, fi.r * 1.35, fi.r * 0.8, '#ffb347'); ctx.globalAlpha = 1;
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, FIRE_COLS, i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
   drawParts(ctx, fx.parts, see);
+  for (const b of fx.booms) if (see(b.x, b.y, b.r + 8)) { const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N))); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
   for (const r of fx.rings) {
     if (!see(r.x, r.y, r.r1 + 4)) continue;
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
@@ -6709,6 +6751,13 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 // and sorted again every frame). (Its glow and scorch stay drawn a row at a time: a picture of them, drawn see-through,
 // rounds a shade differently.)
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
+// An ellipse of a size that's drawn a lot (the ground under a fire): its picture, made once. (ellipse() draws it row by row)
+const DISCS = new Map();
+function disc(ctx, x, y, rx, ry, col) {
+  const key = col + rx + ',' + ry; let c = DISCS.get(key);
+  if (!c) { if (DISCS.size > 40) DISCS.clear(); c = document.createElement('canvas'); c.width = Math.ceil(rx) * 2 + 3; c.height = Math.ceil(ry) * 2 + 3; ellipse(c.getContext('2d'), c.width >> 1, c.height >> 1, rx, ry, col); DISCS.set(key, c); }
+  ctx.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
+}
 function fireArt(fi, n = 8) {
   let F = FIRE_ART.get(fi.id);
   if (F && F.x === fi.x && F.y === fi.y && F.r === fi.r) return F;
@@ -6873,6 +6922,45 @@ function nextPose(m, f, fx, o) {
   pose.ang = st.ang;
   return (st.pose = pose);
 }
+// A Golem's ball of fire: a boiling ball out of its chest, coming down to run low over the ground, flames streaming off it
+// and its light on the grass. Four pictures of the ball, each drawn once.
+const BLAST = [];
+function blastBall(i) {
+  if (BLAST[i]) return BLAST[i];
+  const c = document.createElement('canvas'); c.width = c.height = 21; const g = c.getContext('2d');
+  const blob = (r, col, wob, dx = 0, dy = 0) => { g.fillStyle = col; for (let y = -10; y <= 10; y++) for (let x = -10; x <= 10; x++) { const a = Math.atan2(y, x), q = r + wob * Math.sin(a * 5 + i * 1.57) + wob * 0.6 * Math.sin(a * 3 - i * 1.57); if (Math.hypot(x, y) <= q) g.fillRect(10 + x + dx, 10 + y + dy, 1, 1); } };
+  blob(9.2, INK, 0.7); blob(8.1, '#d9493b', 0.7); blob(6.7, '#ff7a2b', 0.8); blob(4.8, '#ffd463', 0.8, i % 2 ? 1 : 0, -1); blob(2.6, '#fff6d0', 0.5, i % 2 ? 0 : 1, -1);
+  return (BLAST[i] = c);
+}
+// A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
+const BOOM_N = 7, BOOMS = new Map();
+function boomPic(r, i) {
+  const key = r * 10 + i; let c = BOOMS.get(key); if (c) return c;
+  c = document.createElement('canvas'); c.width = Math.ceil(r * 2.5) | 1; c.height = Math.ceil(r * 1.9) | 1; const g = c.getContext('2d'), cx = c.width >> 1, cy = c.height >> 1, n = r > 20 ? 11 : 7;
+  const out = [0.3, 0.52, 0.66, 0.76, 0.84, 0.9, 0.95][i], big = [0.42, 0.44, 0.38, 0.31, 0.23, 0.15, 0.08][i];
+  // [how much bigger than the bloom, its colour]: the ink edge first, the hottest last
+  const L = [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
+  for (const [k, col] of L) {
+    if (i > 2 && (col === '#fff6d0' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
+    if (i < 3) ellipse(g, cx, cy, r * (out + 0.1 + k), r * (out + 0.1 + k) * 0.72, col);   // (whole in the middle, until it tears)
+    for (let q = 0; q < n; q++) {
+      const a = (q / n) * Math.PI * 2 + 0.35 * Math.sin(q * 5.1 + r), d = r * out * (0.8 + 0.25 * Math.sin(q * 2.7 + 1)), w = r * (big * (0.8 + 0.3 * Math.sin(q * 3.9)) + k); if (w <= 0.6) continue;
+      ellipse(g, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.72 - i * r * 0.02, w, w * 0.9, col);
+    }
+  }
+  BOOMS.set(key, c); return c;
+}
+const BLAST_TAIL = ['#ffd463', '#ff9a3c', '#ff7a2b', '#ff7a2b', '#d9493b', '#d9493b', '#7a3326'];
+function drawBlast(ctx, p, x, y, t) {
+  const S = SPELLS.bolt, sp = Math.hypot(p.vx, p.vy) || 1, c = p.vx / sp, s = p.vy / sp, gone = S.range - p.life * sp, yy = y - 8 - 14 * clamp(1 - gone / 70, 0, 1), f = Math.floor(t * 24);
+  ctx.globalAlpha = 0.2; disc(ctx, x, y, 24, 14, '#ff8a3c'); ctx.globalAlpha = 0.35; ellipse(ctx, x, y, 8, 3, '#1c1512'); ctx.globalAlpha = 1;
+  for (let i = BLAST_TAIL.length; i >= 1; i--) {
+    const back = i * 5.2, w = Math.max(2, 14 - i * 1.7), wag = Math.sin(t * 34 + i * 1.7) * (0.6 + i * 0.45); if (back > gone + 6) continue;
+    const X = Math.round(x - c * back - s * wag - w / 2), Y = Math.round(yy - s * back + c * wag - w / 2 - i * 0.4), q = Math.max(1, Math.round(w * 0.25)), W = Math.round(w);
+    ctx.fillStyle = BLAST_TAIL[i - 1]; ctx.fillRect(X + q, Y, W - q * 2, W); ctx.fillRect(X, Y + q, W, W - q * 2);
+  }
+  ctx.drawImage(blastBall(f & 3), Math.round(x) - 10, Math.round(yy) - 10);
+}
 // The Golem: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
 // glinting. Coming to life it rises out of the ground, then its eyes catch.
 const MECH_WHITE = new Map(), MECH_VIEW = ['side', 'fdiag', 'front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag'];
@@ -6887,12 +6975,21 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
       img = document.createElement('canvas'); img.width = spr.c.width; img.height = spr.c.height;
       const g = img.getContext('2d'); g.drawImage(spr.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, 0, img.width, img.height); MECH_WHITE.set(spr.c, img);
     } }
-  x = Math.round(x) + (waking > 0 && up < 1 && Math.floor(t * 30) % 2 ? 1 : 0); y = Math.round(y);
+  // The fire blast: its chest fills with light while it charges (it shudders at the end), and it rocks back as it lets go.
+  const bl = a && a.type === 'blast' ? a : null, q0 = bl && !bl.struck ? clamp(bl.t / SPELLS.bolt.windup, 0.05, 1) : 0, rock = bl && bl.struck ? 1 - clamp((bl.t - SPELLS.bolt.windup) / SPELLS.bolt.recover, 0, 1) : 0;
+  x = Math.round(x - Math.cos(f.aim) * 4 * rock) + ((waking > 0 && up < 1) || q0 > 0.55 ? Math.floor(t * 30) % 2 : 0); y = Math.round(y - Math.sin(f.aim) * 3 * rock);
   const h = Math.max(1, Math.round(img.height * up)), feet = y + 5, d = flip ? -1 : 1;
   ctx.globalAlpha = 1;
   if (isMe) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#ebc152'; for (let i = 0; i < 28; i++) { const q = (i / 28) * Math.PI * 2; ctx.fillRect(Math.round(x + Math.cos(q) * 17), Math.round(y + 2 + Math.sin(q) * 7), 1, 1); } ctx.globalAlpha = 1; }
   if (flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, img.width, h, -spr.ax, feet - Math.min(h, spr.ay), img.width, h); ctx.restore(); }
   else ctx.drawImage(img, 0, 0, img.width, h, x - spr.ax, feet - Math.min(h, spr.ay), img.width, h);
+  if (q0) {                                               // light on the ground, and sparks drawn in to its chest from all round
+    const cx = x + Math.round(Math.cos(f.aim) * 9), cy = feet - 28;
+    ctx.globalAlpha = 0.12 + 0.2 * q0; ellipse(ctx, x + Math.cos(f.aim) * 12, feet - 4 + Math.sin(f.aim) * 8, 18 + 14 * q0, 9 + 7 * q0, '#ff8a3c');
+    if (view !== 'back' && view !== 'bdiag') { ctx.globalAlpha = 0.25 + 0.45 * q0; ellipse(ctx, cx, cy, 5 + 7 * q0, 5 + 7 * q0, '#ff9a3c'); ctx.globalAlpha = 0.5 + 0.5 * q0; ellipse(ctx, cx, cy, 2 + 5 * q0, 2 + 5 * q0, '#ffd463'); ellipse(ctx, cx, cy, 1 + 2.5 * q0, 1 + 2.5 * q0, '#fff6d0'); }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < 14; i++) { const an = i * 2.4 + f.id, d = 34 * (1 - ((t * 2.6 + i * 0.37) % 1)); ctx.fillStyle = d < 12 ? '#fff0b0' : i % 2 ? '#ffd463' : '#ff9a3c'; ctx.fillRect(Math.round(cx + Math.cos(an) * d), Math.round(cy + Math.sin(an) * d * 0.8), 2, d < 20 ? 2 : 1); }
+  }
   if (up >= 1) {
     const fl = tm.flame, eye = lit ? fl[2] : '#4a3a30';
     ctx.fillStyle = eye;
@@ -7837,7 +7934,7 @@ function tossAim(m, me, act, view) {
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
     if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
-    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), ahead = d0 / speed + Input.lag, x = g.x + v.vx * ahead, y = g.y + v.vy * ahead, d = Math.hypot(x - me.x, y - me.y);
+    const v = velocity(g), d0 = Math.hypot(g.x - me.x, g.y - me.y), ahead = d0 / speed + Input.lag + (s === 'bolt' ? B.windup : 0), x = g.x + v.vx * ahead, y = g.y + v.vy * ahead, d = Math.hypot(x - me.x, y - me.y);
     if (d > far || d < near || !lineClear(m.map, me.x, me.y, x, y, me.team)) continue;
     const k = jar ? Math.abs(d - F.throw) : d;
     if (k < bs) { bs = k; best = Math.atan2(y - me.y, x - me.x); }
@@ -8064,10 +8161,10 @@ function sample(m, me, toWorld) {
   const Z = I.toss, early = latch.fire || latch.cast;
   if (Z.go) { Z.q = { act: Z.go.act, aim: Z.go.aim, t: m.time, sent: false }; Z.go = null; }
   else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: I.mode === 'mouse' || (act === 'cast' && !I.aimedSpell) ? undefined : null, t: m.time, sent: false }; }
-  if (Z.q && Math.abs(m.time - Z.q.t) > 1) Z.q = null;       // (you fell since)
+  if (Z.q && Math.abs(m.time - Z.q.t) > 1.6) Z.q = null;       // (you fell since)
   const q = Z.q;
   if (q) {
-    if (!q.sent && (!(busy || a) || m.time - q.t > 0.3)) {
+    if (!q.sent && (!(busy || a) || m.time - q.t > (me.mech ? 1.4 : 0.3))) {   // (a Golem's slam takes that long)
       if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
       b[q.act] = true; q.sent = true; q.t = m.time;
     }
@@ -8599,6 +8696,12 @@ const bits = (d, t, vol, n, f, gap = 0.05) => { for (let i = 0; i < n; i++) { co
 // Flames catching or gusting.
 const flame = (d, t, vol, dur) => { noise(d, t, dur, vol, 'bandpass', 350, 1300, 0.5, dur * 0.25); noise(d, t, dur * 0.8, vol * 0.5, 'lowpass', 300, 120, 0.7, dur * 0.1); };
 
+// The Golem's: a great weight coming down (with enough above 200 Hz for a phone to play it), stone grinding on stone, and
+// its crystal: glass, a pure cold ring with a slow beat in it.
+const boom = (d, t, vol, f, dur) => { thud(d, t, vol * 0.72, f, dur); tone(d, t, dur * 0.6, vol * 0.7, 'triangle', f * 5.2, f * 2.2, 0.002); tone(d, t, dur * 0.3, vol * 0.3, 'square', f * 3.1, f * 1.4, 0.002); };
+const grind = (d, t, vol, dur, f0, f1) => { const n = Math.max(2, Math.round(dur / 0.055)); for (let i = 0; i < n; i++) { const k = i / n, f = f0 + (f1 - f0) * k; noise(d, t + dur * k + Math.random() * 0.02, 0.05 + Math.random() * 0.05, vol * (0.55 + 0.45 * Math.random()), 'bandpass', f * (1.6 + Math.random()), f * 1.4, 2.2, 0.012); } noise(d, t, dur, vol * 0.5, 'lowpass', f0 * 1.6, f1 * 1.6, 0.8, dur * 0.3); };
+const glass = (d, t, vol, n, dur) => { const f = hz(n); for (const [k, v, l] of [[1, 1, 1], [1.006, 0.7, 0.9], [2.32, 0.45, 0.6], [4.25, 0.25, 0.35]]) if (f * k < 12000) tone(d, t, dur * l, vol * v * 0.55, 'sine', f * k, f * k * 0.998, 0.003); };
+
 // A plucked string, worked out sample by sample (a burst of noise going round and round a loop, a little duller each
 // time: Karplus and Strong's trick), once per note, then kept.
 const STRINGS = new Map();
@@ -8702,12 +8805,29 @@ const SFX = {
   hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
   hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
   // the Golem
-  slam:   (d, t) => { thud(d, t, 1, 62, 0.5); noise(d, t, 0.45, 0.5, 'lowpass', 1200, 110); stone(d, t, 0.6, 520); bits(d, t + 0.08, 0.25, 5, 430, 0.06); },
-  mechStep: (d, t) => { thud(d, t, 0.8, 58, 0.26); noise(d, t, 0.14, 0.3, 'lowpass', 700, 160); stone(d, t + 0.03, 0.16, 420); },
-  mechUp: (d, t) => { noise(d, t, 1.6, 0.4, 'lowpass', 260, 700, 0.7, 0.5); bits(d, t + 0.15, 0.3, 9, 380, 0.11); thud(d, t + 1.1, 1, 60, 0.5); horn(d, t + 1.1, 33, 1.3, 0.26); flame(d, t + 1.2, 0.7, 0.9); },
-  mechDown: (d, t) => { steel(d, t, 0.5, 1900, 0.7); thud(d, t, 1, 55, 0.7); noise(d, t, 1.1, 0.6, 'lowpass', 1400, 90); bits(d, t + 0.1, 0.45, 12, 420, 0.08); thud(d, t + 0.35, 0.8, 70, 0.4); },
+// (each one the same three things: its weight, stone grinding on stone, and the crystal's cold ring. A phone's speaker plays
+  // nothing under about 200 Hz, so the weight has a body above that too: see boom)
+  golemRaise: (d, t) => { grind(d, t, 0.5, 0.42, 260, 520); tone(d, t, 0.5, 0.26, 'triangle', 62, 150, 0.3); air(d, t + 0.2, 0.4, 240, 900, 0.34, 0.8); },   // its fists going up: heard before they land
+  slam:   (d, t) => { boom(d, t, 0.9, 60, 0.55); noise(d, t + 0.012, 0.5, 0.45, 'lowpass', 1600, 110); stone(d, t + 0.006, 0.85, 460); stone(d, t + 0.04, 0.6, 640); noise(d, t, 0.22, 0.5, 'bandpass', 1500, 420, 0.7); bits(d, t + 0.09, 0.32, 8, 400, 0.055); glass(d, t + 0.01, 0.1, 74, 0.5); },
+  mechStep: (d, t) => { grind(d, t, 0.2, 0.1, 340, 260); boom(d, t + 0.07, 0.8, 62, 0.24); stone(d, t + 0.08, 0.26, 380); noise(d, t + 0.08, 0.16, 0.3, 'lowpass', 900, 160); glass(d, t + 0.08, 0.035, 81, 0.25); },
+  mechUp: (d, t) => {                                      // stones roll together, the crystal lights, its fire catches, and it roars
+    grind(d, t, 0.45, 1.15, 220, 420); noise(d, t, 1.3, 0.35, 'lowpass', 240, 800, 0.7, 0.9);
+    [0.12, 0.36, 0.56, 0.72, 0.85, 0.96].forEach((at, i) => { stone(d, t + at, 0.3 + i * 0.07, 340 + i * 50); thud(d, t + at, 0.25 + i * 0.08, 90, 0.12); });
+    [62, 69, 74, 81].forEach((n, i) => glass(d, t + 0.75 + i * 0.09, 0.16, n, 1.1));
+    boom(d, t + 1.15, 1, 56, 0.7); flame(d, t + 1.15, 0.9, 1.1); horn(d, t + 1.18, 33, 1.3, 0.3); horn(d, t + 1.2, 40, 1.15, 0.13);
+  },
+  golemHit: (d, t) => { stone(d, t, 0.85, 560); thud(d, t, 0.22, 140, 0.1); bits(d, t + 0.03, 0.14, 3, 700, 0.04); },     // its stone: not much gets through
+  crystal: (d, t) => { noise(d, t, 0.03, 0.8, 'highpass', 3600); glass(d, t, 0.42, 86, 0.65); glass(d, t + 0.02, 0.26, 93, 0.45); bits(d, t + 0.05, 0.2, 5, 2600, 0.045); thud(d, t, 0.5, 150, 0.14); },   // and its crystal: this is the place
+  mechDown: (d, t) => {                                    // the crystal bursts, the light runs out of it, and it comes down in pieces
+    noise(d, t, 0.05, 0.7, 'highpass', 3000); [93, 88, 81, 74].forEach((n, i) => glass(d, t + i * 0.05, 0.22, n, 0.9)); bits(d, t + 0.05, 0.3, 9, 2500, 0.05);
+    tone(d, t + 0.05, 0.9, 0.3, 'triangle', 330, 48, 0.02); flame(d, t + 0.1, 0.5, 0.7);
+    [[0.3, 0.6, 85], [0.52, 0.75, 72], [0.8, 1, 50]].forEach(([at, v, f]) => { boom(d, t + at, v, f, at > 0.7 ? 0.8 : 0.3); stone(d, t + at, v * 0.7, 420); });
+    noise(d, t + 0.3, 1.4, 0.5, 'lowpass', 1500, 100, 0.7, 0.4); bits(d, t + 0.85, 0.4, 14, 420, 0.07);
+  },
   ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
-  crystal: (d, t) => { steel(d, t, 0.45, 2300, 0.4); steel(d, t + 0.03, 0.25, 3100, 0.3); thud(d, t, 0.45, 120, 0.12); },
+  golemCharge: (d, t) => { noise(d, t, 0.42, 0.5, 'bandpass', 260, 2400, 0.8, 0.36); tone(d, t, 0.42, 0.3, 'triangle', 70, 210, 0.3); flame(d, t + 0.05, 0.4, 0.45); glass(d, t + 0.12, 0.12, 81, 0.4); },   // its fire blast: drawn in,
+  golemFire: (d, t) => { boom(d, t, 1, 72, 0.4); flame(d, t, 0.9, 0.7); noise(d, t, 0.5, 0.6, 'lowpass', 2600, 180); stone(d, t + 0.02, 0.35, 480); },                                                      // let go,
+  golemBlast: (d, t) => { boom(d, t, 1, 52, 0.8); thud(d, t + 0.05, 0.7, 88, 0.4); flame(d, t, 1, 1.1); noise(d, t, 0.9, 0.7, 'lowpass', 2000, 90); bits(d, t + 0.14, 0.4, 9, 460, 0.055); },            // and landing
   // shipments
   launch: (d, t) => { pluck(d, t, 33, 0.9, 'mute'); knock(d, t + 0.02, 0.5, 190, 0.12); air(d, t + 0.05, 0.4, 500, 1500, 0.3); },
   whistle:(d, t) => { tone(d, t, 1.2, 0.07, 'sine', 1700, 520, 0.2); noise(d, t, 1.2, 0.14, 'bandpass', 2000, 700, 2.5, 0.4); },
@@ -10578,7 +10698,7 @@ const GUESS_MAX = 90;                  // no word from the server for this long:
 // What your own screen decides about your fighter; everything else (health, coins, what you carry) is the server's.
 const MINE = ['vx', 'vy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'exhausted', 'sprinting', 'slot', 'moving'];
 // What you do is heard and seen at once; the server's word of the same thing, a moment later, is then skipped.
-const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
+const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'charge', 'raise', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
 
 const clone = o => JSON.parse(JSON.stringify(o));
 
@@ -10880,7 +11000,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_c
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ slashes: [], parts: [], rings: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ slashes: [], parts: [], rings: [], booms: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -11214,7 +11334,7 @@ function updateFx(dt) {
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
   if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
-  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0);
+  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
   if (G.m) for (const f of G.m.fighters) {
@@ -11343,7 +11463,7 @@ function onEvent(e) {
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, e.back ? '#7fe9ff' : isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.mech) {                                      // a Golem: stone from the front, its crystal ringing from behind
         if (e.back && where(g.x, g.y)[0] > 0.05) sparks(fx.parts, g.x - Math.cos(g.aim) * 10, g.y - Math.sin(g.aim) * 8, 26, 6, 0, 7, 110, ['#bdf6ff', '#4cc9e8', '#ffffff']);
-        if (e.cause !== 'fire') sfx(e.back ? 'crystal' : 'stoneHit', g.x, g.y, 0.8);
+        if (e.cause !== 'fire') sfx(e.back ? 'crystal' : 'golemHit', g.x, g.y, 0.8);
         if (isMe(e.id) && e.back) G.shake = Math.max(G.shake, 2);
         break;
       }
@@ -11400,13 +11520,21 @@ function onEvent(e) {
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
+    case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
+    case 'charge': sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
       const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
+      if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
+        const c = Math.cos(f.aim), sn = Math.sin(f.aim), x = f.x + c * 14, y = f.y + sn * 9, [v] = where(x, y);
+        if (v > 0.03) { fx.booms.push({ x, y: y - 20, r: 13, life: 0.16, max: 0.16 }); sparks(fx.parts, x, y, 20, 10, f.aim, 1.1, 230); embers(fx.parts, x, y, 18, 5, FIRE, 14, 34); smoke(fx.parts, x, y, 18, 4, 7, undefined, 12); dust(fx.parts, f.x - c * 8, f.y + 5, 6, 48, EARTH, 6); fx.rings.push({ x, y: y - 14, r0: 4, r1: 26, life: 0.25, max: 0.25, col: '#ffd463' }); }
+        sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
+        break;
+      }
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
       motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' || e.s === 'bolt' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
-      if (isMe(e.id) && e.s !== 'bolt') toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
+      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
+      if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
     case 'mechUp': {
@@ -11415,7 +11543,7 @@ function onEvent(e) {
       if (isMe(e.id)) setBuild(false);
       if (quiet()) break;
       sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
-      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Ember: throw fire' : 'Click: slam. R: throw fire'}. Keep them off your back`, 'gold', 3.5);
+      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
       else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
       else if (me && G.time - (G.golemT || -99) < 40) toast(`${tm.name} called up another Golem`, 'bad');   // (the big warning once in a while: a team can have several)
       else if (me) { G.golemT = G.time; banner('A Golem is coming!', `${esc(tm.name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3); }
@@ -11435,7 +11563,17 @@ function onEvent(e) {
     }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
     case 'fireball': {
-      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s, or a Golem’s)
+      if (e.s === 'bolt') {                              // a Golem's: the biggest there is
+        const [v] = where(e.x, e.y);
+        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r, life: 0.36, max: 0.36 }); sparks(fx.parts, e.x, e.y, 7, 18, 0, 7, 260); embers(fx.parts, e.x, e.y, 6, 12, FIRE, 40, 52); smoke(fx.parts, e.x, e.y, 9, 7, 10, undefined, 34); burst(e.x, e.y - 4, 6, ['#ff7a2b', '#ffd463', '#d9493b'], 150, 8, 2); chips(fx.parts, e.x, e.y, 4, 7, EARTH, 0, 7, 130); for (const [q, t] of [[1, 0.32], [1.5, 0.5]]) fx.rings.push({ x: e.x, y: e.y - 2, r0: 6, r1: e.r * q, life: t, max: t, col: q > 1 ? '#ff9a3c' : '#fff0b0' }); }
+        sfx('golemBlast', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 7); if (v > 0.6) buzz(35);
+        break;
+      }
+      if (e.s === 'cinder') {                            // one of its cinders comes down
+        if (where(e.x, e.y)[0] > 0.03) { fx.booms.push({ x: e.x, y: e.y - 3, r: 10, life: 0.2, max: 0.2 }); sparks(fx.parts, e.x, e.y, 4, 3, 0, 7, 130); embers(fx.parts, e.x, e.y, 4, 2, FIRE, 10, 36); } sfx('fireHit', e.x, e.y, 0.45);
+        break;
+      }
+      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s)
         sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
         break;
       }
