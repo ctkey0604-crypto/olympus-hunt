@@ -5,7 +5,9 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.3 (23 Dec 2026): facing one way and walking another, without the clunk. NOT live yet
+## 0.10.3 (23 Dec 2026): facing one way and walking another, without the clunk. LIVE (23 Dec 2026)
+
+Live as Worker version `53638f15-995e-48e9-87f9-d844aac9a7ca` (with all of 0.10.2). Rollback to 0.10.1: `npx wrangler rollback c4af7b15-ad52-4c23-8f18-3c5b2a5b991a`.
 
 **What Connor said:** "make the movment natral ... like you can point you character one way like the golem and it will be able to
 move in another", then: "our character will be able to face one way while walking another well thats just that thing i want
@@ -38,7 +40,7 @@ easing: with `ease` 40 it was 2.31, with no easing at all 2.03 (so 32 matches ar
 **Not measured, can't be here:** how it feels in the hand, above all on a real phone. If it feels slow to start or stop, raise `ease` (40);
 if the turn does, raise `TURN` (32).
 
-## 0.10.2 (23 Dec 2026): a fire blast worth pressing, bots that get hit, a new voice for the Golem. NOT live yet
+## 0.10.2 (23 Dec 2026): a fire blast worth pressing, bots that get hit, a new voice for the Golem. Live as part of 0.10.3
 
 **What Connor said** after playing 0.10.1: "The bots are unrealistically good a dodging the golem and the embers are real boring
 to shoot like not a lot is going on when you press r", and "update the sound effects for the gollem as well". **Next, he
