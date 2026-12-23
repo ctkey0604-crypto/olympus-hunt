@@ -21,7 +21,7 @@ export function mechCheck(m, team) {
 export function callMech(m, f, x, y) {
   const M = m.cfg.mech;
   f.mech = { hp: M.hp, max: M.hp, boltT: m.time + M.wake, wakeT: m.time + M.wake };
-  Object.assign(f, { x, y, px: x, py: y, vx: 0, vy: 0, r: M.r, act: null, rollT: 0, sprinting: false, exhausted: false, shieldT: 0, cd: M.wake });
+  Object.assign(f, { x, y, px: x, py: y, vx: 0, vy: 0, wx: 0, wy: 0, r: M.r, act: null, rollT: 0, sprinting: false, exhausted: false, shieldT: 0, cd: M.wake });
   emit(m, 'mechUp', { id: f.id, team: f.team, x, y });
 }
 // A hit on it. kx, ky: the way the blow pushes, so it came from the other side. Returns the damage done.

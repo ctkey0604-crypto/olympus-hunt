@@ -1,9 +1,35 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.10.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.10.3** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.10.3 (23 Dec 2026): facing one way and walking another, without the clunk. NOT live yet
+
+**What Connor said:** "make the movment natral ... like you can point you character one way like the golem and it will be able to
+move in another", then: "our character will be able to face one way while walking another well thats just that thing i want
+that to be less clunky". You could always do it; four things made it clunky:
+
+- **Turning popped** from picture to picture. The body now comes round to the aim in about 0.1 s, past the views in between
+  (`st.face`, `TURN` in `nextPose`, render.js). Only the picture: the aim, and so every hit, is still at once.
+- **The legs stepped forwards whatever you did.** They're drawn by themselves now (`GAIT` and `fr.on` in body.js put any body on any
+  legs): they step the way you walk, and backwards when you back away (`stride`, render.js). A real stride of four pictures
+  instead of two, moved on by the ground covered, so feet don't slide.
+- **They froze in a swing.** They walk on through it, and through drawing a bow, healing and opening.
+- **Speed came and went in one jump.** Now nine tenths of the way in 0.09 s (`fighter.ease`, config.js; `wx`, `wy` on a fighter, played ahead
+  online like the rest: netplay.js `MINE`). Top speed is the same. A roll runs out into the walk.
+- **On a phone** a run is face first now, even with someone near; a walk keeps facing them, so you can back away and circle.
+- The Golem's walking is untouched (he likes it).
+- `test/walk_check.mjs` checks all of it: 32 ways of walking and facing, turning, a swing on the move, a phone.
+- A trap: a stepped clock (tests) gets a moved mouse or finger only with the page's next real frame: wait a moment after moving it.
+
+**Measured:** all checks pass, the online ones on a local server; corrections online as small as before (`lag_check`). Emulated phone slowed
+6x: 11.6 ms a frame (0.10.2: 11.1, within the noise), 59 fps. Bot fights: `siege_check` 1.88 Hearths out a match (0.10.2: 2.53). Most likely luck, not the
+easing: with `ease` 40 it was 2.31, with no easing at all 2.03 (so 32 matches are good to about 0.3). `mech_check dodge` 64% and 65%,
+`crowd` 31% facing away, `turrets` 64% with one and 18% with two (none at all: 100%).
+**Not measured, can't be here:** how it feels in the hand, above all on a real phone. If it feels slow to start or stop, raise `ease` (40);
+if the turn does, raise `TURN` (32).
 
 ## 0.10.2 (23 Dec 2026): a fire blast worth pressing, bots that get hit, a new voice for the Golem. NOT live yet
 
@@ -922,6 +948,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 9 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
+| `node test/walk_check.mjs` (about 15 s) | speed comes and goes smoothly; the body comes round to the aim; the legs step the way you walk, also in a swing; a phone's run is face first |
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |

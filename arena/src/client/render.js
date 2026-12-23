@@ -146,12 +146,24 @@ const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 3
 // it's flipped (the views are drawn turned to the right).
 const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true], ['side', true], ['bdiag', true], ['back', false], ['bdiag', false]];
 const OCT_STEP = Math.PI / 4;
-// Which body frame a fighter shows, and where its weapon points. st remembers the last facing, so it doesn't flicker:
-// it only turns once the aim is well into the next eighth.
+// The nearest eighth to an angle, staying with the last one until it's well into the next (no flicker in between).
+function eighth(was, a) { return was === undefined || was === null || Math.abs(angDiff(was * OCT_STEP, a)) > OCT_STEP / 2 + 0.14 ? ((Math.round(a / OCT_STEP) % 8) + 8) % 8 : was; }
+// The legs: they step the way you walk, whatever way you face or swing. Walking away from where you face they step
+// backwards, facing nearly your way. (st.walk: how far through the stride, by the ground covered: feet don't slide.)
+function stride(f, st, out) {
+  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.back = false; st.loct = null; st.walk = 1; return out; }
+  const go = Math.atan2(f.my, f.mx), rel = Math.abs(angDiff(st.face, go));
+  if (st.back ? rel < 1.75 : rel > 2.05) { st.back = !st.back; st.loct = null; }
+  st.loct = eighth(st.loct, st.back ? go + Math.PI : go);
+  const [dir, flip] = OCT[st.loct], run = f.sprinting ? 1 : 0, n = Math.floor(st.walk) & 3;
+  out.how = dir === 'side' ? run : dir === 'front' || dir === 'back' ? 2 + run : 4;
+  out.step = st.back ? 3 - n : n; out.other = flip !== out.flip;
+  return out;
+}
+// Which body frame a fighter shows, and where its weapon points. st remembers the last facing.
 function poseOf(m, f, t, st) {
-  const C = m.cfg.fighter, s = Math.sin(f.aim), c = Math.cos(f.aim);
-  const want = ((Math.round(f.aim / OCT_STEP) % 8) + 8) % 8;
-  if (st.oct === undefined || st.oct === null || Math.abs(angDiff(st.oct * OCT_STEP, f.aim)) > OCT_STEP / 2 + 0.14) st.oct = want;
+  const C = m.cfg.fighter, s = Math.sin(f.aim), c = Math.cos(f.aim), look = st.face;   // (look: the way the body has turned so far, on its way round to the aim)
+  st.oct = eighth(st.oct, look);
   let [dir, flip] = OCT[st.oct];
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   // A swing or a drawn bow turns to the nearest straight view (the attacks are drawn side on, toward you and away).
@@ -159,7 +171,7 @@ function poseOf(m, f, t, st) {
     if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; }
   }
   const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
-  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, f.aim, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0 };
+  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, other: false };
   // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
   // updates online), held to the rules' own count when they part (a pause, a late update).
   if (f.rollT > 0) {
@@ -189,15 +201,13 @@ function poseOf(m, f, t, st) {
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
       else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
-    return out;
+    return stride(f, st, out);
   }
-  if (a && a.type === 'draw') { out.frame = 'hit'; out.w = 'bow'; out.r = a.r; out.ang = f.aim; out.k = 900; out.draw = clamp(a.t / D.drawTime, 0, 1); return out; }
-  if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return out; }
+  if (a && a.type === 'draw') { stride(f, st, out); out.frame = 'hit'; out.w = 'bow'; out.r = a.r; out.ang = f.aim; out.k = 900; out.draw = clamp(a.t / D.drawTime, 0, 1); return out; }
+  if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return stride(f, st, out); }
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
-  if (f.moving) {
-    const k = Math.floor(t * (f.sprinting ? 12 : 8) + f.id) % 2;
-    out.frame = f.sprinting ? (k ? 'runA' : 'runB') : dir === 'side' ? (k ? 'walk' : 'idle') : (k ? 'walk' : 'walk2');   // (the side view steps from standing; the others stride leg to leg)
-  }
+  stride(f, st, out);
+  if (out.how === 1 && !st.back) out.frame = 'runA';         // (leaning into a run)
   return out;
 }
 
@@ -774,12 +784,23 @@ function ring() {
 }
 // How a fighter stands this frame. The weapon hangs on a damped spring from the hand: it follows the target angle with a
 // little weight and overshoot. (Once a frame: this moves it on.)
-function nextPose(m, f, fx, o) {
+const TURN = 24;                                         // how quickly the body follows the aim (higher: quicker)
+function nextPose(m, f, fx, o, x, y) {
   let st = fx.pose.get(f.id);
   if (!st) { st = { dir: null, flip: null, ang: null, vel: 0, pose: null }; fx.pose.set(f.id, st); }
+  const dt = Math.min(0.05, o.dt || 1 / 60), a = f.act;
+  // Turning: the body comes round to where you aim in about a tenth of a second (straight there for a blow or a shot);
+  // right about, it comes round facing you. The aim itself is always at once: this is only what you see.
+  if (st.face === undefined || f.rollT > 0) st.face = f.aim;
+  const off = angDiff(st.face, f.aim), far = Math.abs(off) > 2.7;
+  if (far && !st.round) st.round = angDiff(st.face, DOWN) >= 0 ? 1 : -1; else if (Math.abs(off) < 1.2) st.round = 0;
+  const left = st.round && Math.sign(off) !== st.round ? off + st.round * Math.PI * 2 : off, k = 1 - Math.exp(-dt * (a && (a.type === 'swing' || a.type === 'draw') ? 60 : TURN));
+  st.face = angDiff(0, st.face + left * k);
+  // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two pictures a step).
+  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 9.5 : 7.5)) % 4; }
+  st.x = x; st.y = y;
   const pose = poseOf(m, f, o.time, st);
   st.dir = pose.dir; st.flip = pose.flip;
-  const dt = Math.min(0.05, o.dt || 1 / 60);
   if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
   else {
     const k = pose.k, damp = 2 * Math.sqrt(k) * 0.72, diff = angDiff(st.ang, pose.ang);
@@ -888,7 +909,7 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
 // (tags null: drawn a second time this frame, just as the first time)
 function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   if (f.mech) { drawMech(ctx, m, f, x, y, fx, o, tags); return; }
-  const t = o.time, F = bodyFrames(f.look), pose = tags || !fx.pose.has(f.id) ? nextPose(m, f, fx, o) : fx.pose.get(f.id).pose;
+  const t = o.time, F = bodyFrames(f.look), pose = tags || !fx.pose.has(f.id) ? nextPose(m, f, fx, o, x, y) : fx.pose.get(f.id).pose;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
   ctx.globalAlpha = 1;
   if (isMe) ctx.drawImage(ring(), Math.round(x) - 8, Math.round(y) - 3);
@@ -912,7 +933,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     ctx.drawImage(s, bx, by);
     topY = by - 1;
   } else {
-    const fr = F[pose.dir][pose.frame] || F[pose.dir].idle;
+    const body = F[pose.dir][pose.frame] || F[pose.dir].idle, fr = pose.how >= 0 ? body.on(pose.how, pose.step, pose.other) : body;
     const p = place(fr, Math.round(x), Math.round(y), pose.flip);
     const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points

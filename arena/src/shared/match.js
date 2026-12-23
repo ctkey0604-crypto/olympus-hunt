@@ -55,7 +55,7 @@ function makeFighter(m, o) {
   const C = m.cfg.fighter;
   return {
     id: m.nextId++, name: o.name, team: o.team, ctrl: 'bot', look: o.look,
-    x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
+    x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, wx: 0, wy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
@@ -167,7 +167,7 @@ function respawn(m, f) {
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
-  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
@@ -193,6 +193,7 @@ function moveFighter(m, f, dt) {
   if (f.rollT > 0) {                                     // a roll: fast at first, slowing to a stop
     const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
     vx = f.rdx * sp; vy = f.rdy * sp;
+    if (!f.mech) { f.wx = vx; f.wy = vy; }                 // (and out of it into a walk, with no jerk)
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
@@ -201,6 +202,11 @@ function moveFighter(m, f, dt) {
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
     vx = f.mx * sp; vy = f.my * sp;
+    if (!f.mech) {                                       // on foot: up to speed, down again and round corners in a moment, never in one jump
+      const k = 1 - Math.exp(-C.ease * dt), x = f.wx || 0, y = f.wy || 0;
+      f.wx = Math.abs(vx - x) < 1 ? vx : x + (vx - x) * k; f.wy = Math.abs(vy - y) < 1 ? vy : y + (vy - y) * k;
+      vx = f.wx; vy = f.wy;
+    }
   }
   vx += f.vx; vy += f.vy;
   moveCircle(m.map, f, vx * dt, vy * dt, f.r, legs(f));

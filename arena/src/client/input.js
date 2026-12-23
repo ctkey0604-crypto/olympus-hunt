@@ -523,7 +523,8 @@ export function sample(m, me, toWorld) {
     const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
     info.lock = t ? t.id : 0;
     const attacking = b.atk || I.held.atk;
-    if (t && (attacking || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) b.aim = leadAim(me, t);
+    const running = sprint && ml > 0.1 && !attacking && !me.act && !me.mech && me.stamina > 0 && !me.exhausted;   // (a run is face first; to back away facing them, walk)
+    if (t && !running && (attacking || I.mode !== 'touch' || Math.hypot(t.x - me.x, t.y - me.y) < 200)) b.aim = leadAim(me, t);
     else {
       b.aim = ml > 0.1 ? I.face : me.aim;
       const h = !t && attacking && ml <= 0.1 && !I.build.on ? hitAssist(m, me, b.aim) : null;   // standing still: the tree, rock or wall beside you

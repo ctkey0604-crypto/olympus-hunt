@@ -37,6 +37,7 @@ export const BASE_CONFIG = {
     radius: 5,
     speed: 70,
     sprintMul: 1.6,                // sprinting speed
+    ease: 26,                      // how quickly you get up to speed, stop and change direction (nine tenths of the way in 0.09 s; higher: snappier)
     hp: 125,                       // (was 100: fights were over a touch too fast)
     maxArmor: 100,
     stamina: 100,
