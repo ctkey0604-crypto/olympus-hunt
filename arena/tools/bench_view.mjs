@@ -2,7 +2,7 @@
 // held still, with your fighter pushed to and fro so the camera moves. The two are measured in turns, on an otherwise idle
 // computer. (An emulated phone: no real graphics chip, 60 Hz.)
 // The middle turn counts, not the average: something else on the computer slows one now and then.
-//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--calm: a quiet walk, nobody near] [--mechs: three Mechs in the fight, in builds that have them; or only for one file: path/index.html+mechs]
+//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--calm: a quiet walk, nobody near] [--mechs: three Golems in the fight, in builds that have them; or only for one file: path/index.html+mechs]
 // The pages waiting their turn are frozen: they used to go on drawing, and in a slow turn their work was counted as this one's.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';

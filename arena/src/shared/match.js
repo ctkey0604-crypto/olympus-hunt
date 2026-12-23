@@ -224,7 +224,7 @@ function moveFighters(m, dt, still) {
       const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 >= min * min) continue;
       const d = Math.sqrt(d2) || 0.01, push = min - d, ka = a.mech ? (b.mech ? 0.5 : 0) : b.mech ? 1 : 0.5, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
-      a.x -= ux * push * ka; a.y -= uy * push * ka; b.x += ux * push * (1 - ka); b.y += uy * push * (1 - ka);   // (nobody shoves a Mech)
+      a.x -= ux * push * ka; a.y -= uy * push * ka; b.x += ux * push * (1 - ka); b.y += uy * push * (1 - ka);   // (nobody shoves a Golem)
     }
   }
   for (const f of fs) if (f.alive) {
@@ -311,7 +311,7 @@ export function useTarget(m, f) {
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
   }
-  if (!best && m.phase === 'live' && m.teams[f.team].hearth) {   // your Hearth: put something in for the team's Mech
+  if (!best && m.phase === 'live' && m.teams[f.team].hearth) {   // your Hearth: put something in for the team's Golem
     const fo = m.map.forts[f.team], gift = Math.hypot(f.x - fo.x, f.y - fo.y) < R + 10 ? mechGift(m, f) : null;
     if (gift) best = { kind: 'mech', o: fo, gift };
   }

@@ -14,7 +14,7 @@ import { hurtMech } from './mech.js';
 export { emit };
 const SLAM = { w: 'slam', r: 0 };
 export const weaponOf = f => (f.mech ? SLAM : f.weapons[f.slot] || { w: 'fists', r: 0 });
-// The spell in hand: a scroll, or a Mech's ember bolt.
+// The spell in hand: a scroll, or a Golem's ember bolt.
 export const spellOf = f => (f.mech ? 'bolt' : f.spell);
 export const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 export const rolling = f => f.rollT > 0;
@@ -42,14 +42,14 @@ export function gainCoins(m, f, n, why) {
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
-  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -m.cfg.mech.turn * dt, m.cfg.mech.turn * dt) : I.aim;   // (a Mech turns slowly: that's how you get behind it)
+  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -m.cfg.mech.turn * dt, m.cfg.mech.turn * dt) : I.aim;   // (a Golem turns slowly: that's how you get behind it)
   let mx = +I.mx || 0, my = +I.my || 0;
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   f.mx = mx; f.my = my;
   if (m.phase === 'countdown') { f.mx = f.my = 0; f.sprinting = false; return; }
 
-  if (f.mech) {                                             // driving a Mech: walk, slam, and an ember bolt now and then
+  if (f.mech) {                                             // driving a Golem: walk, slam, and an ember bolt now and then
     f.sprinting = false;
     if (I.atk && !f.act && f.cd <= 0) f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 };
     if (pressed('cast') && !f.act && m.time >= f.mech.boltT) castSpell(m, f);

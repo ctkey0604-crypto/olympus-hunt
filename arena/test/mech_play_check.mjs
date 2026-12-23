@@ -1,4 +1,4 @@
-// THE MECH on a phone and on a keyboard, in the built page: pay at the Hearth with the Give button (E), pick it in Build,
+// THE GOLEM on a phone and on a keyboard, in the built page: pay at the Hearth with the Give button (E), pick it in Build,
 // call it up, see that only its own buttons are left, walk, slam, throw an ember, and be wrecked. Pictures in test/shots.
 //   node test/mech_play_check.mjs
 import { createRequire } from 'node:module';
@@ -50,4 +50,4 @@ async function go(name, opts) {
 }
 await Promise.all([go('pixel', devices['Pixel 7 landscape']), go('se', { ...devices['iPhone SE landscape'], defaultBrowserType: undefined }), go('desk', { viewport: { width: 1366, height: 768 } })]);
 await b.close();
-console.log(bad ? bad + ' problem(s)' : 'The Mech plays on a phone and a keyboard'); process.exit(bad ? 1 : 0);
+console.log(bad ? bad + ' problem(s)' : 'The Golem plays on a phone and a keyboard'); process.exit(bad ? 1 : 0);

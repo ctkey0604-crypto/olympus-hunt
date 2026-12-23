@@ -35,7 +35,7 @@ const PIECE_URL = {};
 // What a piece costs, a resource icon per part; red where you don't have enough.
 // Is the build preview on one of your own pieces (that the piece in hand doesn't go onto)?
 const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
-const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Mech' };   // names that fit a phone's build grid
+const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 export function pieceURL(kind, team) {
   const key = kind + team;
@@ -102,7 +102,7 @@ export function updateHud(m, me, o) {
   fitMats(me.coins + '|' + me.wood + '|' + me.stone + '|' + lead + '|' + screenW);
 
   // health, armor, stamina
-  const ME = me.mech, hp = Math.max(0, ME ? ME.hp : me.hp), hpMax = ME ? ME.max : me.maxHp, ar = ME ? 0 : me.armor;   // (driving the Mech: its health, which is also how long its fire lasts)
+  const ME = me.mech, hp = Math.max(0, ME ? ME.hp : me.hp), hpMax = ME ? ME.max : me.maxHp, ar = ME ? 0 : me.armor;   // (driving the Golem: its health, which is also how long its fire lasts)
   set('hpFill', 'width', Math.round((hp / hpMax) * 400) / 4 + '%'); set('hpGhost', 'width', Math.round((hp / hpMax) * 400) / 4 + '%');
   cls('hud', 'mech', !!ME); cls('touch', 'mech', !!ME);
   mechChip(m, me);
@@ -164,7 +164,7 @@ export function updateHud(m, me, o) {
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
         el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : k === 'mech' ? (mechLeft ? `${mechPct(m, me.team)}%<span> paid</span>` : mechAway ? 'out now' : 'ready') : costHTML(cost, me);
-        if (k === 'mech') { el.classList.toggle('notyet', !!mechLeft || !!mechAway); el.title = mechLeft ? 'What your team still has to put in for its Mech, at your Hearth' : 'Mech'; }
+        if (k === 'mech') { el.classList.toggle('notyet', !!mechLeft || !!mechAway); el.title = mechLeft ? 'What your team still has to put in for its Golem, at your Hearth' : 'Golem'; }
         if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
@@ -173,7 +173,7 @@ export function updateHud(m, me, o) {
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
-    set('buildWhy', 'text', o.piece === 'mech' && costs.mech && g && !g.ok ? `Your team’s Mech still needs ${Object.entries(costs.mech).filter(([, n]) => n > 0).map(([r, n]) => `${n} ${r}`).join(', ')}: give it at your Hearth` : why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
+    set('buildWhy', 'text', o.piece === 'mech' && costs.mech && g && !g.ok ? `Your team’s Golem still needs ${Object.entries(costs.mech).filter(([, n]) => n > 0).map(([r, n]) => `${n} ${r}`).join(', ')}: give it at your Hearth` : why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
     // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
     if (o.touch) {
       const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
@@ -237,7 +237,7 @@ export function updateHud(m, me, o) {
       atArmory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
-    else if (t && t.kind === 'mech') { p = `${key}Give ${Object.entries(t.gift).map(([r, n]) => `${n} ${r}`).join(', ')} for your team’s Mech <span class="dim">· ${mechPct(m, me.team)}% paid</span>`; useLabel = 'Give'; }
+    else if (t && t.kind === 'mech') { p = `${key}Give ${Object.entries(t.gift).map(([r, n]) => `${n} ${r}`).join(', ')} for your team’s Golem <span class="dim">· ${mechPct(m, me.team)}% paid</span>`; useLabel = 'Give'; }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
@@ -257,7 +257,7 @@ export function updateHud(m, me, o) {
   }
 }
 export { buildCheck };
-// The team's Mech, beside your mats: how much of it is paid, whether it's ready to call up, how it's doing out there.
+// The team's Golem, beside your mats: how much of it is paid, whether it's ready to call up, how it's doing out there.
 const mechPct = (m, team) => { const F = m.teams[team].mech, C = m.cfg.mech.cost, all = Object.values(C).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.keys(C).reduce((a, k) => a + F[k], 0)) / all); };
 function mechChip(m, me) {
   const on = m.cfg.mech.on && m.teams[me.team].mech; set('hMechBox', 'hidden', !on); if (!on) return;
@@ -307,7 +307,7 @@ export function drawMini(m, me, t) {
     if (!m.teams[f.team].hearth && Math.floor(t * 3) % 2) { x.fillStyle = '#d9493b'; x.fillRect(Math.round(f.x * k) - 2, Math.round(f.y * k) - 2, 5, 5); }
   }
   for (const d of m.drops) if (d.state !== 'open') { x.fillStyle = Math.floor(t * 4) % 2 ? '#e6f2ff' : '#5b9bd5'; x.fillRect(Math.round(d.x * k) - 2, Math.round(d.y * k) - 2, 5, 5); }
-  for (const f of m.fighters) if (f.alive && f.mech) {      // a Mech: too big to hide from anyone's map
+  for (const f of m.fighters) if (f.alive && f.mech) {      // a Golem: too big to hide from anyone's map
     const px = Math.round(f.x * k), py = Math.round(f.y * k);
     x.fillStyle = '#000'; x.fillRect(px - 4, py - 4, 9, 9); x.fillStyle = f.team !== me.team && Math.floor(t * 3) % 2 ? '#ffffff' : TEAMS[f.team].light; x.fillRect(px - 3, py - 3, 7, 7); x.fillStyle = '#ff8a2b'; x.fillRect(px - 1, py - 1, 3, 3);
   }

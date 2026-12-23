@@ -160,7 +160,7 @@ ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
 export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
-// The Mech's own: its fist, its ember bolt, and the giant itself, small.
+// The Golem's own: its fist, its ember bolt, and the giant itself, small.
 ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
 ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
 ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
@@ -572,7 +572,7 @@ export function groundShadow(kind, v) {
   });
 }
 
-// THE MECH: a giant of cut stone with the team's fire in its chest and its colours on its shoulders. Three views (front,
+// THE GOLEM: a giant of cut stone with the team's fire in its chest and its colours on its shoulders. Three views (front,
 // back, side facing right), arms at rest, raised, or down in a slam, and three leg positions (standing, one, the other).
 // The crystal on its back is its weak spot, so it's drawn big and bright, and its tips show from the front too. Its feet
 // stand at 30, 56. The fire and the crystal's glow are drawn over it every frame (render.js).

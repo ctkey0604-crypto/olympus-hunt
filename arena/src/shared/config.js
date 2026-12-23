@@ -87,7 +87,7 @@ export const BASE_CONFIG = {
     fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 45, throw: 70, speed: 220 },
   },
 
-  // THE MECH (Connor, 23 Dec): a slow stone juggernaut a whole team pays for at its Hearth. Paid up, one of them calls it
+  // THE GOLEM ("mech" in the code: Connor renamed it on 23 Dec, once it was built): a slow stone juggernaut a whole team pays for at its Hearth. Paid up, one of them calls it
   // up on their own ground (the Build menu) and drives it. Nearly unstoppable from the front; the crystal on its back is
   // its weak spot. Its fire burns down by itself, so it never lasts. The numbers were found with test/mech_check.mjs.
   mech: {

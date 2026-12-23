@@ -1,5 +1,5 @@
-// THE MECH. A team pays for it together at its Hearth (wood, stone and coins, a bit at a time). Paid up, one of them calls
-// it up from the Build menu, on the team's own ground (an outpost's counts), and drives it: that fighter IS the Mech
+// THE GOLEM ("mech" in the code: its first name). A team pays for it together at its Hearth (wood, stone and coins, a bit at a time). Paid up, one of them calls
+// it up from the Build menu, on the team's own ground (an outpost's counts), and drives it: that fighter IS the Golem
 // until it falls (f.mech), so everything that knows fighters (bots, the online copy, the camera) knows it too.
 // It walks slowly over trees, rocks and its own walls, breaks everyone else's, and turns slower than a person can run round
 // it: hits on the crystal on its back count most. Its fire burns down by itself. When it falls, the driver climbs out.
@@ -12,7 +12,7 @@ import { fell } from './nature.js';
 
 export const newFund = () => ({ wood: 0, stone: 0, coins: 0, ready: false });
 export const mechOf = (m, team) => m.fighters.find(f => f.mech && f.team === team);
-// What the team's next Mech still needs: { wood, stone, coins }, or null when it's paid for (or there are none).
+// What the team's next Golem still needs: { wood, stone, coins }, or null when it's paid for (or there are none).
 export function mechNeeds(m, team) {
   const M = m.cfg.mech, F = m.teams[team].mech;
   if (!M || !M.on || !F || F.ready) return null;
@@ -38,10 +38,10 @@ export function giveMech(m, f) {
 // Why this team can't call one up now ('' if it can). Where is up to buildCheck, as for any building.
 export function mechCheck(m, team) {
   const M = m.cfg.mech, F = m.teams[team].mech;
-  if (!M || !M.on || !F) return 'No Mechs in this match';
+  if (!M || !M.on || !F) return 'No Golems in this match';
   if (!F.ready) return 'Pay for it first, at your Hearth';
   if (m.time - m.liveT < m.cfg.match.safeTime) return 'Not while the Hearths are safe';
-  if (mechOf(m, team)) return 'Your team’s Mech is already out';
+  if (mechOf(m, team)) return 'Your team’s Golem is already out';
   return '';
 }
 export function callMech(m, f, x, y) {

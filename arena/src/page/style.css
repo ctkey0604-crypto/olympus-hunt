@@ -932,7 +932,7 @@ body.building #hud{z-index:3}
 /* Phones, building: twelve cells of one size, four by three, above Place, where the right thumb reaches them, clear of the
    stick's half. The ten pieces, then Next and Done (the Build button) in the bottom-right corner; the pieces you use most
    sit nearest the thumb: wall and stone beside Next, then door and armory. Each shows its picture, a short name and its
-   cost (red: you're short; the Mech: how much of it is paid). One line over your health says what Place will do. The
+   cost (red: you're short; the Golem: how much of it is paid). One line over your health says what Place will do. The
    minimap steps aside while you build (the grid takes its corner). */
 body.touch{--cell:clamp(44px,min(calc((100vh - 172px) / 3),calc((50vw - var(--gr) - 17px) / 4)),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
 /* the score makes way for the grid on a small phone (and the narrowest ones leave the clock out while you build) */
@@ -959,7 +959,7 @@ body.touch .bp[data-k=stone]{grid-area:3/1}body.touch .bp[data-k=wall]{grid-area
 .bp[data-k=mech].notyet .pic{opacity:.5}
 body.touch .bp[data-k=mech] em span{display:none}
 #hMechBox.ready b{color:var(--gold)}#hMechBox.out b{color:#ff9a3c}
-/* driving the Mech: only what it can do */
+/* driving the Golem: only what it can do */
 #hud.mech :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.mech :is(#tRoll,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
 #hud.mech .bar.hp i{background:#ff9a3c}
 #buildTip{display:none}

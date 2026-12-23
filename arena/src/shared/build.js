@@ -119,7 +119,7 @@ export function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
-  if (f.mech) return { ok: false, why: 'Not while you drive the Mech' };
+  if (f.mech) return { ok: false, why: 'Not while you drive the Golem' };
   if (kind === 'mech') { const no = mechCheck(m, f.team); if (no) return { ok: false, why: no }; }
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);

@@ -31,7 +31,7 @@ export function hitNature(m, f, tx, ty, w, x, y) {
   if (map.worn[i] >= (v === T.TREE ? G.tree : G.rock)) fell(m, f, tx, ty);
   return true;
 }
-// (also what a Mech does to whatever it walks into or hits)
+// (also what a Golem does to whatever it walks into or hits)
 export function fell(m, f, tx, ty) {
   const map = m.map, G = m.cfg.gather, i = ty * map.n + tx, v = map.tiles[i];
   if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n || (v !== T.TREE && v !== T.ROCK) || edge(map, tx, ty)) return;

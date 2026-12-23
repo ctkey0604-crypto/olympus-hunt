@@ -291,7 +291,7 @@ export function drawWorld(V, m, cam, fx, o) {
   // so what covers the fighter covers it all the same.
   const own = o.own && o.me && o.me.alive && o.viewer === o.me ? o.me : null, mc = own ? V.mctx : null;
   let mx = 0, my = 0, near = null;
-  const big = own && own.mech ? 16 : 0;                 // (driving a Mech, there's more of you for things to stand in front of)
+  const big = own && own.mech ? 16 : 0;                 // (driving a Golem, there's more of you for things to stand in front of)
   V.show(V.mine, !!own);
   if (own) {
     const ex = lerp(own.px, own.x, alpha), ey = lerp(own.py, own.y, alpha);
@@ -773,7 +773,7 @@ function nextPose(m, f, fx, o) {
   pose.ang = st.ang;
   return (st.pose = pose);
 }
-// The Mech: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
+// The Golem: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
 // glinting. Coming to life it rises out of the ground, then its eyes catch.
 const MECH_WHITE = new Map();
 function drawMech(ctx, m, f, x, y, fx, o, tags) {
@@ -1023,7 +1023,7 @@ function oneGhost(ctx, m, g, t, a) {
 // fighter), the rest on the world.
 function drawAim(ctx, m, me, info, alpha, part) {
   const mine = part && part[2], x = mine ? part[0] : lerp(me.px, me.x, alpha), y = (mine ? part[1] : lerp(me.py, me.y, alpha)) - 6, W = WEAPONS[weaponOf(me).w];
-  const bow = W.kind === 'bow', a = me.mech && !info.toss ? me.aim : info.angle;   // (a Mech turns after your aim, slowly: the way it really faces)
+  const bow = W.kind === 'bow', a = me.mech && !info.toss ? me.aim : info.angle;   // (a Golem turns after your aim, slowly: the way it really faces)
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
   const dot = (dx, dy, s) => {
     if (part && (Math.abs(dx) < MX - 3 && dy > 9 - MY && dy < MH - MY + 3) !== mine) return;

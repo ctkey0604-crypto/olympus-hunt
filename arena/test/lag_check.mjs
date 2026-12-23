@@ -19,7 +19,7 @@ const WAYS = {
   ok: { rtt: 90, jitter: 30 },
   bad: { rtt: 130, jitter: 60, stall: 220, every: 3000 },
   awful: { rtt: 180, jitter: 90, stall: 700, every: 5000 },
-  mech: { rtt: 90, jitter: 30, mech: true },                      // the ok connection, driving a Mech
+  mech: { rtt: 90, jitter: 30, mech: true },                      // the ok connection, driving a Golem
   away: { rtt: 60, jitter: 10, away: [15000, 23000] },            // another tab for 8 s, then back
 };
 function run(name, W, secs = 40, seed = 11) {
@@ -82,7 +82,7 @@ function run(name, W, secs = 40, seed = 11) {
   console.log(`${name.padEnd(6)} delay ${(G.delay * 16.7).toFixed(0)} ms · you: corrections p95 ${q(out.fix, 0.95).toFixed(2)} px, over 3 px ${big.toFixed(1)}%, worst ${q(out.fix, 1).toFixed(0)}, sudden steps ${out.back} · roll after ${q(out.roll, 0.5).toFixed(0)} ms (${out.roll.length}), swing after ${q(out.swing, 0.5).toFixed(0)} ms (${out.swing.length}), arrows ${out.shots} · others: stops ${(out.stop / min / copy.fighters.length).toFixed(1)} a minute each, jumps ${out.jump} (most ${out.jumpMax.toFixed(0)} px) · waiting buttons ${L.q.length}, played ${(out.ran / server * 100).toFixed(1)}% of the clock`);
   if (W.mech ? !me.mech || out.swing.length < 3 || out.roll.length : out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
   if (q(out.roll, 0.5) > 40) fail('a roll should start at once');
-  if (q(out.swing, 0.5) > (W.mech ? 700 : 260)) fail('a swing should start at once');   // (counted when it lands: a Mech's windup is 550 ms)
+  if (q(out.swing, 0.5) > (W.mech ? 700 : 260)) fail('a swing should start at once');   // (counted when it lands: a Golem's windup is 550 ms)
   if (out.ran > server + 30) fail('nobody should play faster than the clock');
   if (L.q.length > 12) fail('old buttons pile up');
   return { ...out, big, stops: out.stop / min / copy.fighters.length, p95: q(out.fix, 0.95) };

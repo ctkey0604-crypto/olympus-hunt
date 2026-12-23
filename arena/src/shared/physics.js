@@ -6,7 +6,7 @@ import { TILE_FLAGS, F, T } from './map.js';
 
 export const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, HEARTH: 5 };   // 6-10: the 2x2 buildings
 
-// Who's walking, for everything below that asks for a team: the team, or for someone driving a Mech, the team + BIG.
+// Who's walking, for everything below that asks for a team: the team, or for someone driving a Golem, the team + BIG.
 const BIG = 100;
 export const legs = f => (f.mech ? BIG + f.team : f.team);
 
@@ -18,7 +18,7 @@ export const flagsAt = (map, x, y) => flagsAtTile(map, Math.floor(x / map.tile),
 export function blocksMove(map, tx, ty, team = -1) {
   if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n) return true;
   const i = ty * map.n + tx;
-  if (team >= BIG) {                                      // a Mech: trees and rocks go down under it, and it steps over its own team's walls
+  if (team >= BIG) {                                      // a Golem: trees and rocks go down under it, and it steps over its own team's walls
     const v = map.tiles[i], k = map.sKind[i];
     if (TILE_FLAGS[v] & F.SOLID && !((v === T.TREE || v === T.ROCK) && Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) >= 2)) return true;
     return k !== 0 && !(k <= S.DOOR && map.sTeam[i] === team - BIG);

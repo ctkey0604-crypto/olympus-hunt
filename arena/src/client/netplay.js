@@ -77,7 +77,7 @@ function step(R, i) {
   if (S.rollT <= 0) for (const g of R.m.fighters) {
     if (g === R.me || !g.alive || g.rollT > 0) continue;
     const dx = S.x - g.px, dy = S.y - g.py, min = S.r + g.r, d = Math.hypot(dx, dy);
-    const k = S.mech ? (g.mech ? 0.5 : 0) : g.mech ? 1 : 0.5;   // (nobody shoves a Mech: match.js)
+    const k = S.mech ? (g.mech ? 0.5 : 0) : g.mech ? 1 : 0.5;   // (nobody shoves a Golem: match.js)
     if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) * k, (dy / d) * (min - d) * k, S.r, legs(S));
   }
   S.moving = Math.hypot(S.x - x, S.y - y) > 0.2;

@@ -5,7 +5,7 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.0 (23 Dec 2026): the Mech, the Turret, an even build menu. Built, NOT live yet
+## 0.10.0 (23 Dec 2026): the Golem, the Turret, an even build menu. Built, NOT live yet
 
 The live version is 0.9.5. **Ask Connor before putting 0.10.0 live**: every version needs its own yes. `npx wrangler deploy`
 needs a Cloudflare sign-in, which a new container doesn't have: `npx wrangler login` gives a link for him to approve. Wait
@@ -17,10 +17,13 @@ on its back; the team pays and it should "cost a lot" (no iron); "deployed not a
 your own territory", "Outposts do count"; balancing is up to us. Then: "maybe add a turret too so the mech doesn't stick
 out too much", "so that the turret will be the answer for mechs", and "resize the build menu so it looks more uniform".
 
-**The Mech** (`shared/mech.js`, numbers in `mech` in config.js)
+**The name:** it was built as "the Mech". Connor had it renamed to **the Golem** before it went live: a stone giant suits this game,
+and "Mech" sounds like science fiction. **The code still says `mech`** (`f.mech`, mech.js, mech_check): only what players read changed.
+
+**The Golem** (`shared/mech.js`, numbers in `mech` in config.js)
 - Paid for at the Hearth with Use (100 of each thing a press): 550 wood, 250 stone, 200 coins for the whole team. Then
   anyone picks it in Build. Not while the Hearths are safe, not within 12 tiles of an enemy Hearth, one a team at a time.
-- **Whoever calls it up IS the Mech** (`f.mech`, null otherwise): so bots, the camera and the online copy know it already.
+- **Whoever calls it up IS the Golem** (`f.mech`, null otherwise): so bots, the camera and the online copy know it already.
   `legs(f)` (team + 100) goes to `moveCircle`/`blocksMove`/`findPath` in place of the team, so it steps over its own walls,
   and trees and rocks go down, the same in the online prediction.
 - 2600 health that also burns down by itself in 120 s. Hits from in front count 0.4, on the crystal behind 1.8. It turns
@@ -29,26 +32,26 @@ out too much", "so that the turret will be the answer for mechs", and "resize th
 - Bots pay in, call it up (only in teams with no people: a person decides for theirs), drive it at a Hearth, and go for its back.
 
 **The Turret** (`PIECES.turret`, `BUILDINGS.turret`, `turretShot`): 40 wood, 80 stone, two a team. A slow ember over the walls,
-at a Mech first (190 a hit, whichever side), else at the nearest enemy (15, and you can walk out of it). It hurts nothing
-built, so an Outpost with Turrets isn't a way to take a fort. Bots build one, and a second when a Mech is out.
+at a Golem first (190 a hit, whichever side), else at the nearest enemy (15, and you can walk out of it). It hurts nothing
+built, so an Outpost with Turrets isn't a way to take a fort. Bots build one, and a second when a Golem is out.
 
-**The build menu:** on a phone twelve cells of one size, four by three (ten pieces, Next, Done), so the Mech no longer sticks out;
+**The build menu:** on a phone twelve cells of one size, four by three (ten pieces, Next, Done), so the Golem no longer sticks out;
 with a mouse ten cards in a row, key 0 is the tenth. Every picture fills the same box. While you build on a small phone the
 score moves over, and below 700 px of width the clock is left out.
 
 **Measured with bots** (three teams of six; bots show only part of it, people will use both better):
-- `mech_check 32`: 1.97 Mechs a match, the first after 5.0 min; each stands 45 s; 69% are brought down, 35% put a Hearth
+- `mech_check 32`: 1.97 Golems a match, the first after 5.0 min; each stands 45 s; 69% are brought down, 35% put a Hearth
   out. Points gained on the others in the next 75 s: 25 for the last team, 2 for the leaders. So it helps a team catch up.
 - `mech_check turrets`, the same 28 charges from 14 tiles away: the Hearth went out in 86% with no Turret, 43% with one, 21% with two.
-- `siege_check`: 2.28 Hearths out a match (0.9.5 without Mechs: 1.69; it should be 1.2 to 2.8), matches 6.9 min (7.4).
-- Emulated phone, processor slowed 6x, a crowded fight: 0.9.5 13.1 ms of work a frame, 0.10.0 12.7, 0.10.0 with three Mechs in it
+- `siege_check`: 2.28 Hearths out a match (0.9.5 without Golems: 1.69; it should be 1.2 to 2.8), matches 6.9 min (7.4).
+- Emulated phone, processor slowed 6x, a crowded fight: 0.9.5 13.1 ms of work a frame, 0.10.0 12.7, 0.10.0 with three Golems in it
   14.1; all at 58 to 59 fps. Against 0.9.4 in the same scene: 14.3 and 17.8 ms, 58 and 53 fps; on a quiet walk 8.5 and
-  10.3, both 60 fps (that is the smooth scrolling of 0.9.5, not the Mech). Runs differ by 2 ms or more.
-- Online, on an ok connection: driving a Mech is corrected by 0.12 px (p95), the same as on foot.
+  10.3, both 60 fps (that is the smooth scrolling of 0.9.5, not the Golem). Runs differ by 2 ms or more.
+- Online, on an ok connection: driving a Golem is corrected by 0.12 px (p95), the same as on foot.
 - **Not measured, can't be here:** a 120 Hz screen, a slow graphics chip, and people playing it.
 
 **Traps:**
-- Mechs called up next to an enemy fort put Hearths out twice as often: hence the 12 tiles and the 4 s of waking up.
+- Golems called up next to an enemy fort put Hearths out twice as often: hence the 12 tiles and the 4 s of waking up.
 - Dear in stone it came too late to matter; cheap, Hearths fell nearly 3 times a match. After any change run `siege_check`,
   `mech_check 32` and `mech_check turrets`.
 - `castSpell` replaces `f.mech` with a copy; never write into it from code the online prediction runs.
@@ -240,8 +243,7 @@ the HUD stays). With graphics acceleration on, the browser already does the pixe
   touch and button size; controllers; a match recap card; a trademark check; XP and levels on the account (they live on
   each device); not sending enemies in bushes to every phone (a cheater could read them).
 
-(The "something big a team works towards" of 23 Dec is the Mech, in 0.10.0. Asked, not answered: would "Golem" suit it better
-than "Mech"? Only the name would change.)
+(The "something big a team works towards" of 23 Dec is the Golem, in 0.10.0.)
 
 ## Handoff (21 Dec 2026, night): 0.8.0 (live)
 
@@ -839,8 +841,8 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 8 situations |
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
-| `node test/mech_check.mjs [matches\|rules\|turrets]` (32 matches: about 1.5 minutes) | the Mech's rules; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
-| `node test/mech_play_check.mjs` | the Mech in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
+| `node test/mech_check.mjs [matches\|rules\|turrets]` (32 matches: about 1.5 minutes) | the Golem's rules; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
+| `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
@@ -878,7 +880,7 @@ All in `src/shared/config.js` and `src/shared/data.js`.
   (how hard each hit hurts a piece), `build.fire` (firebombs), `map.buildRadius` (how far from the Hearth you may build),
   `map.fortClear` (the open meadow round each fort), `gather` (wood and stone per hit; `tree`/`rock`: how much one gives before it goes;
   `regrow`/`reform`: seconds to come back).
-- **The Mech and the Turret:** `mech` in config.js, `BUILDINGS.turret` and `PIECES.turret` in data.js.
+- **The Golem and the Turret:** `mech` in config.js, `BUILDINGS.turret` and `PIECES.turret` in data.js.
 - **Money:** `coins.kill`, `coins.chest`, `shipment.cost`, `shipment.flightTime` (how long the landing spot shows), `chests.refill`, `loot.despawn`.
 - **Sieges:** a Hearth's health is `PIECES.hearth.hp` in data.js; how much fire hurts one is `build.fire`; how often bots raid and
   who is in bots.js. Run `siege_check` after any of them.

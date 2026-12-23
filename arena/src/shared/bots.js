@@ -173,7 +173,7 @@ function decide(m, f, b) {
     if ((Math.abs(g.x - f.x) > view.x || Math.abs(g.y - f.y) > view.y) && !(inFort && b.role !== 'fighter')) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
     near = Math.min(near, d);
-    // A Mech: no use going at one alone, unless it's at our own gates.
+    // A Golem: no use going at one alone, unless it's at our own gates.
     if (g.mech && !inFort && d > 60 && m.fighters.filter(h => h.alive && h.team === f.team && Math.hypot(h.x - g.x, h.y - g.y) < 150).length < 3) continue;
     const score = d - (100 - g.hp - g.armor * 0.5) * 0.6 - (g.id === b.tgt ? 50 : 0) - (g.team === lead.id ? 25 : 0) - (inFort ? 80 : 0);
     if (score < bestScore) { bestScore = score; best = g; }
@@ -199,7 +199,7 @@ function decide(m, f, b) {
     const plan = m._plans && m._plans[f.team], onRaid = b.mode === 'raid' && plan && plan.raid && m.time < plan.until && eff > 45;
     const helping = plan && plan.ping && plan.helpers && plan.helpers[f.id] !== undefined && m.time >= plan.helpers[f.id];   // one of the teammates coming to help a player's push (follow.js)
     const pinged = helping && plan.raid && m.time < plan.until && b.role !== 'builder' && eff > 35;
-    if (best.mech && eff > 35) mode = 'fight';                                   // a Mech in reach: everyone on it
+    if (best.mech && eff > 35) mode = 'fight';                                   // a Golem in reach: everyone on it
     else if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
     else if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);     // at the wall or the Hearth: keep hacking
     else if (onRaid && !attacked && d > 40) mode = raid(m, f, b);                // on the way with the team: don't stop for every fight
@@ -476,7 +476,7 @@ function teamBuildPlan(m, team) {
   for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
   if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
     const have = k => countOf(m, team, k), wish = [];
-    if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Mech is out: up goes its answer
+    if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Golem is out: up goes its answer
     if (!have('armory')) wish.push('armory');
     if (!have('mill')) wish.push('mill');
     if (!have('tower')) wish.push('tower');
@@ -727,7 +727,7 @@ function nearestResource(m, f, b, kind) {
   return spot;
 }
 
-// ---------------- the team's Mech (mech.js) ----------------
+// ---------------- the team's Golem (mech.js) ----------------
 // Putting something in for it at the Hearth: whoever has enough to be worth the walk. Builders with nothing left to build
 // gather for it.
 function fundJob(m, f, b) {
@@ -1028,7 +1028,7 @@ function fight(m, f, b, I, tgt, dt) {
     }
     return { x: ax, y: ay };
   }
-  // A Mech: round to the crystal on its back, out of reach of its fists, and only then in.
+  // A Golem: round to the crystal on its back, out of reach of its fists, and only then in.
   if (tgt.mech) {
     const back = tgt.aim + Math.PI, off = angDiff(back, angTo(tgt.x, tgt.y, f.x, f.y));
     if (Math.abs(off) > m.cfg.mech.backArc * 0.75 && d < 130) {
