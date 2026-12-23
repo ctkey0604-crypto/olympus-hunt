@@ -41,11 +41,20 @@
   --font-num:"Inspirapixel Digits","Pixelify Sans",ui-monospace,monospace;
   --rad:6px; --rad-sm:4px;
   color-scheme:dark;
+  /* v0.54: the screen as the game sees it (12_view.js): a hundredth of its width and height, and its safe edges */
+  --vw:1vw; --vh:1vh; --sat:env(safe-area-inset-top,0px); --sar:env(safe-area-inset-right,0px); --sab:env(safe-area-inset-bottom,0px); --sal:env(safe-area-inset-left,0px);
 }
+@supports (height:1dvh){:root{--vh:1dvh}}
+/* a phone whose screen is upright, playing sideways: the page is drawn turned a quarter (its left edge is the phone's top) */
+:root.turned{--sat:env(safe-area-inset-right,0px); --sar:env(safe-area-inset-bottom,0px); --sab:env(safe-area-inset-left,0px); --sal:env(safe-area-inset-top,0px); overflow:hidden}
+:root.turned body{position:fixed;left:0;top:0;width:calc(100*var(--vw));height:calc(100*var(--vh));transform-origin:0 0;transform:translateX(calc(100*var(--vh))) rotate(90deg)}
+:root.turned *{touch-action:none!important}
 *{box-sizing:border-box;font-variant-ligatures:none}   /* v0.31: Pixelify Sans draws "fi" as a broken glyph ("proAt") */
 [hidden]{display:none!important}
 html,body{height:100%;margin:0;overflow-x:hidden}
-body{background:var(--glaze);color:var(--bone);font:15px/1.35 var(--font-ui);overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:manipulation;overscroll-behavior:none}
+body{background:var(--glaze);color:var(--bone);font:15px/1.35 var(--font-ui);overflow:hidden;-webkit-tap-highlight-color:transparent;touch-action:pan-x pan-y;overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;text-size-adjust:100%;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}   /* v0.54: an iPhone held sideways made the letters bigger by itself; a long press picked out text */
+input,textarea,.cm-post,.savebox{-webkit-user-select:text;user-select:text}
 button,input,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--gold);outline-offset:2px}
 img.px,canvas{image-rendering:pixelated;image-rendering:crisp-edges}
@@ -114,9 +123,9 @@ p{margin:0}
 details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>summary::-webkit-details-marker{display:none}details.card>summary::before{content:'▸ ';color:var(--bone-dim)}details.card[open]>summary::before{content:'▾ '}
 
 /* layout */
-#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:100vh;height:100dvh;width:100%;overflow:hidden}
+#app{display:grid;grid-template-rows:auto minmax(0,1fr) auto;grid-template-columns:minmax(0,1fr);height:calc(100*var(--vh));width:100%;overflow:hidden}
 #app>*{min-width:0}
-#top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:max(8px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 8px max(14px,env(safe-area-inset-left));background:var(--glaze-2);box-shadow:0 2px 0 var(--line);position:relative;z-index:5}
+#top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:max(8px,var(--sat)) max(14px,var(--sar)) 8px max(14px,var(--sal));background:var(--glaze-2);box-shadow:0 2px 0 var(--line);position:relative;z-index:5}
 .tb-stats{display:flex;flex-wrap:wrap;gap:10px 22px}
 .tb-actions{margin-left:auto;display:flex;gap:8px;align-items:center}
 .icon-btn{padding:4px 6px}
@@ -134,6 +143,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .sub{font-size:11px;color:var(--bone-dim)}
 #main{display:flex;min-height:0}
 #mapwrap{flex:1;min-width:0;min-height:0;position:relative;overflow:hidden;background:#0b0706}
+#app,#mapwrap{overflow:clip}   /* v0.54: "hidden" can still be scrolled by the browser itself, which slid the town out from under a click */
 #stage{position:absolute;left:0;top:0}
 #map{display:block;cursor:pointer;touch-action:none}
 #map.dragging{cursor:grabbing}
@@ -177,7 +187,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 .sheet-bar .grab{width:44px;height:5px;border-radius:3px;background:var(--line);position:absolute;left:50%;top:6px;transform:translateX(-50%)}
 #nav .sm{display:none}
 #side{width:350px;flex:none;overflow-y:auto;background:var(--glaze-2);box-shadow:-2px 0 0 var(--line);padding:14px;display:flex;flex-direction:column;gap:12px}
-#bottom{background:var(--glaze-2);box-shadow:0 -2px 0 var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(14px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));position:relative;z-index:5}
+#bottom{background:var(--glaze-2);box-shadow:0 -2px 0 var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px max(14px,var(--sar)) max(8px,var(--sab)) max(14px,var(--sal));position:relative;z-index:5}
 #ticker{flex:1 1 320px;min-width:0;display:flex;align-items:center;gap:10px;font-size:14px;white-space:nowrap;overflow:hidden}
 /* v0.40: the news scrolls: the latest headlines in a loop (two copies side by side, moved by half), still when they all fit */
 #ticker .tk-track{display:flex;width:max-content;will-change:transform}
@@ -245,7 +255,7 @@ details.card>summary{cursor:pointer;list-style:none;font-size:14px}details.card>
 
 /* modal */
 .modal{position:fixed;inset:0;background:rgba(8,5,4,.82);display:grid;place-items:center;z-index:10;padding:12px}
-.sheet{width:min(1120px,100%);max-height:calc(100dvh - 24px);overflow:auto;background:var(--glaze);border-radius:8px;box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);padding:16px 20px 20px}
+.sheet{width:min(1120px,100%);max-height:calc(calc(100*var(--vh)) - 24px);overflow:auto;background:var(--glaze);border-radius:8px;box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);padding:16px 20px 20px}
 .m-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;position:sticky;top:-16px;background:var(--glaze);padding:6px 0;z-index:1}
 .m-head h2{font:400 44px/.85 var(--font-display);color:var(--gold)}
 .m-sub{font-size:14px;color:var(--bone-dim);margin:-6px 0 14px}
@@ -370,18 +380,17 @@ canvas.st-chart.smooth{image-rendering:auto}
 
 /* toasts */
 /* v0.52: Trading Cards open over the game in a frame (63_cards.js) */
-#cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#cardsLayer{position:fixed;inset:0;z-index:9000;background:#0d0908;padding:var(--sat) var(--sar) var(--sab) var(--sal)}
 #cardsLayer[hidden]{display:none}
 #cardsLayer iframe{display:block;width:100%;height:100%;border:0}
 /* Trading Cards are always upright on a phone: held sideways, the page is drawn turned a quarter, so it reads right side up
    with the phone held upright, whatever the phone's rotation settings (12 Dec 2026, Connor). Inside, the page sees an upright screen. */
 @media (orientation:landscape) and (max-height:540px) and (pointer:coarse){
   #cardsLayer{padding:0}
-  #cardsLayer iframe{position:absolute;top:0;left:0;width:100vh;width:100dvh;height:100vw;transform:translateY(100vh) translateY(0) rotate(-90deg);transform-origin:0 0}
+  #cardsLayer iframe{position:absolute;top:0;left:0;width:calc(100*var(--vh));height:calc(100*var(--vw));transform:translateY(calc(100*var(--vh))) rotate(-90deg);transform-origin:0 0}
 }
-@supports (height:100dvh){@media (orientation:landscape) and (max-height:540px) and (pointer:coarse){#cardsLayer iframe{transform:translateY(100dvh) rotate(-90deg)}}}
-#toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:30;pointer-events:none;width:max-content;max-width:min(560px,calc(100vw - 24px))}
-#toasts.low{top:auto;bottom:calc(18px + env(safe-area-inset-bottom,0px))}   /* v0.53: under an open window's text, not over it */
+#toasts{position:fixed;top:12px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:30;pointer-events:none;width:max-content;max-width:min(560px,calc(calc(100*var(--vw)) - 24px))}
+#toasts.low{top:auto;bottom:calc(18px + var(--sab))}   /* v0.53: under an open window's text, not over it */
 .toast{text-align:center}
 .toast{background:var(--glaze-2);box-shadow:0 0 0 2px #000,0 0 0 4px var(--line);border-radius:var(--rad);padding:8px 14px;font-size:14px;animation:tin .2s ease-out}
 .toast.good{box-shadow:0 0 0 2px #000,0 0 0 4px var(--olive)}
@@ -406,14 +415,14 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 
 /* ---------------- phones held upright (behind the rotate screen) ---------------- */
 @media (max-width:900px) and (orientation:portrait){
-  #app{height:100vh;height:100dvh}
-  #top{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"co act" "cash cash" "stats stats";gap:4px 8px;padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right));padding-bottom:8px}
+  #app{height:calc(100*var(--vh))}
+  #top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"co co act" "cash stats stats";gap:6px 12px;padding-top:max(6px,var(--sat));padding-left:max(10px,var(--sal));padding-right:max(10px,var(--sar));padding-bottom:8px}
   .tb-co{grid-area:co;flex-wrap:nowrap;min-width:0;overflow:hidden}
   #coName{font-size:22px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
   #boostChip{display:none}
   .tb-cash{grid-area:cash}
-  .tb-cash>div{flex-direction:row;align-items:baseline;gap:10px}
-  #cash{font-size:26px}
+  .tb-cash{gap:6px}.tb-cash img{width:27px;height:27px}
+  #cash{font-size:23px}#ppm{font-size:11px;line-height:1.1}
   .tb-stats{grid-area:stats;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
   .tb-stat{min-width:0}
   .tb-stat .sub{display:none}
@@ -427,7 +436,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .sheet-bar{display:flex}
   .goal-pill{display:flex}
   .dist{display:inline-flex}
-  #bottom{gap:6px;padding-top:6px;padding-left:max(8px,env(safe-area-inset-left));padding-right:max(8px,env(safe-area-inset-right))}
+  #bottom{gap:6px;padding-top:6px;padding-left:max(8px,var(--sal));padding-right:max(8px,var(--sar))}
   #ticker{flex-basis:100%;font-size:12px}
   #ticker .chip{font-size:10px;padding:3px 4px}
   #nav{width:100%;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
@@ -439,7 +448,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .btn.small{min-height:36px;padding:8px 12px}
   .seg button{padding:9px 11px}
   .modal{padding:0}
-  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:max(10px,env(safe-area-inset-top)) 12px max(20px,env(safe-area-inset-bottom))}
+  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:max(10px,var(--sat)) 12px max(20px,var(--sab))}
   .m-head{top:-10px}
   .m-head h2{font-size:36px}
   .m-head kbd{display:none}
@@ -473,7 +482,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 /* ---------------- phones on their side: short landscape screens ---------------- */
 @media (orientation:landscape) and (max-height:540px){
   #app{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);grid-template-areas:"top top" "nav main";position:relative}
-  #top{grid-area:top;display:flex;flex-wrap:nowrap;gap:14px;padding:max(4px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 5px max(10px,env(safe-area-inset-left))}
+  #top{grid-area:top;display:flex;flex-wrap:nowrap;gap:14px;padding:max(4px,var(--sat)) max(10px,var(--sar)) 5px max(10px,var(--sal))}
   #coName,#boostChip{display:none}
   .tb-co{flex:none;min-height:36px;padding:0 6px;margin:0 -6px}
   .co-more{font-size:18px}
@@ -490,7 +499,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .tb-actions{margin:0}
   .tb-actions .btn{min-height:32px;padding:5px 9px}
   #main{grid-area:main;position:relative}
-  #bottom{grid-area:nav;position:static;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;padding:6px 4px max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));gap:6px;box-shadow:2px 0 0 var(--line);overflow-y:auto}
+  #bottom{grid-area:nav;position:static;flex-direction:column;flex-wrap:nowrap;justify-content:flex-start;padding:6px 4px max(6px,var(--sab)) max(6px,var(--sal));gap:6px;box-shadow:2px 0 0 var(--line);overflow-y:auto}
   #nav{display:flex;flex-direction:column;gap:6px;width:auto}
   #nav .btn{padding:0;min-height:0;width:44px;height:44px;border-radius:10px}
   #nav .btn img{margin:0;width:30px;height:30px}
@@ -500,7 +509,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   #ticker .chip{font-size:9px;padding:2px 4px}
   #main{display:flex}
   #mapwrap{height:100%}
-  #side{position:absolute;top:0;right:0;bottom:0;width:min(380px,48vw);max-height:none;z-index:4;border-radius:12px 0 0 12px;box-shadow:-2px 0 0 var(--line),-12px 0 30px rgba(0,0,0,.6);transform:translateX(105%);visibility:hidden;transition:transform .22s ease-out,visibility 0s linear .22s;padding:0 12px max(14px,env(safe-area-inset-bottom)) 12px;padding-right:max(12px,env(safe-area-inset-right))}
+  #side{position:absolute;top:0;right:0;bottom:0;width:min(380px,calc(48*var(--vw)));max-height:none;z-index:4;border-radius:12px 0 0 12px;box-shadow:-2px 0 0 var(--line),-12px 0 30px rgba(0,0,0,.6);transform:translateX(105%);visibility:hidden;transition:transform .22s ease-out,visibility 0s linear .22s;padding:0 12px max(14px,var(--sab)) 12px;padding-right:max(12px,var(--sar))}
   #side.open{transform:none;visibility:visible;transition:transform .22s ease-out,visibility 0s}
   .sheet-bar{display:flex}
   .sheet-bar .grab{display:none}
@@ -515,7 +524,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .side-head h2{font-size:26px}
   .big-prev{width:78px;height:102px;margin:-14px -4px -8px -6px}
   .modal{padding:0}
-  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:8px max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+  .sheet{width:100%;height:100%;max-height:none;border-radius:0;padding:8px max(14px,var(--sar)) max(14px,var(--sab)) max(14px,var(--sal))}
   .m-head{top:-8px;margin-bottom:6px}
   .m-head h2{font-size:32px}
   .m-head kbd{display:none}
@@ -554,7 +563,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @keyframes tpan{to{background-position:100% 40%}}
 @media (prefers-reduced-motion:reduce){.ttown{animation:none;background-position:50% 40%}}
 .tshade{position:absolute;inset:0;background:radial-gradient(ellipse 60% 70% at 50% 46%,rgba(11,7,6,.55),rgba(11,7,6,.9) 75%),linear-gradient(180deg,rgba(11,7,6,.6),transparent 30%,transparent 70%,rgba(11,7,6,.8))}
-.tbox{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:max(16px,env(safe-area-inset-top)) 16px 58px;overflow-y:auto;text-align:center}
+.tbox{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:max(16px,var(--sat)) 16px 58px;overflow-y:auto;text-align:center}
 .thead{display:flex;flex-direction:column;align-items:center;gap:10px}
 .thead .brand{text-shadow:0 2px 0 #000,0 0 12px #000}
 .thead .ver{background:rgba(11,7,6,.82);padding:3px 9px;border-radius:var(--rad-sm);color:var(--bone-dim)}
@@ -576,7 +585,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .tbtn{position:relative}
 .tbtn .tnew{position:absolute;right:12px;top:50%;transform:translateY(-50%);font-size:11px}
 /* v0.50: What's New as release notes: the releases down the side, the one picked beside them */
-.wn2{width:100%;display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;text-align:left;height:min(60vh,560px)}
+.wn2{width:100%;display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;text-align:left;height:min(calc(60*var(--vh)),560px)}
 .wn-rail{overflow-y:auto;padding:2px 6px 2px 2px;border-right:2px solid var(--line)}
 .wn-rail ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .wn-grp{font:600 11px/1 var(--font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--bone-mute);margin:10px 0 4px 8px}
@@ -596,9 +605,9 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .wn-h{display:block;color:var(--bone);font-weight:600;font-size:15px;margin-bottom:3px}
 .wn-item p{color:var(--bone-dim);font-size:14px;line-height:1.45}.wn-item p b{color:var(--bone);font-weight:600}
 .mpane .wn2{height:auto;max-height:none}
-.mpane .wn-rail,.mpane .wn-body{max-height:60vh}
+.mpane .wn-rail,.mpane .wn-body{max-height:calc(60*var(--vh))}
 @media (max-width:760px),(orientation:landscape) and (max-height:540px){
-  .wn2{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px;height:calc(100dvh - 190px);min-height:150px}
+  .wn2{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);gap:10px;height:calc(calc(100*var(--vh)) - 190px);min-height:150px}
   .wn-rail{border-right:0;border-bottom:2px solid var(--line);overflow-x:auto;overflow-y:hidden;padding:0 0 6px}
   .wn-rail ul{flex-direction:row;gap:4px}
   .wn-grp{display:none}
@@ -623,7 +632,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .cm-tabs[data-tab="ideas"] .cm-slide{transform:translateX(100%)}
 @media (prefers-reduced-motion:reduce){.cm-slide{transition:none}}
 .cm-tools{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%}
-.cm-pane{display:flex;flex-direction:column;gap:12px;max-height:min(52vh,520px);overflow-y:auto;padding:4px 8px 4px 4px}
+.cm-pane{display:flex;flex-direction:column;gap:12px;max-height:min(calc(52*var(--vh)),520px);overflow-y:auto;padding:4px 8px 4px 4px}
 .modal .cm-pane{max-height:none;overflow:visible}
 .cm-lead{color:var(--bone-dim);font-size:14px}
 .cm-err{color:var(--pink);font-size:14px}
@@ -678,7 +687,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 .ow-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--bone-mute);vertical-align:1px}.ow-dot.s2{background:var(--olive)}.ow-dot.s1{background:var(--gold)}
 .ow-note{font-size:12px}
 .ow-bak h3 .btn{margin-left:auto}
-.tmarket{position:absolute;left:0;right:0;bottom:0;min-height:36px;display:flex;align-items:center;gap:14px;padding:6px max(14px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:rgba(11,7,6,.9);box-shadow:0 -2px 0 var(--line);font-size:13px;white-space:nowrap;overflow:hidden}
+.tmarket{position:absolute;left:0;right:0;bottom:0;min-height:36px;display:flex;align-items:center;gap:14px;padding:6px max(14px,var(--sar)) max(6px,var(--sab)) max(14px,var(--sal));background:rgba(11,7,6,.9);box-shadow:0 -2px 0 var(--line);font-size:13px;white-space:nowrap;overflow:hidden}
 .tmarket .tq{display:inline-flex;align-items:center;gap:6px}
 .tmarket .tq img{width:18px;height:18px}
 .tmarket .tnews{overflow:hidden;text-overflow:ellipsis;color:var(--bone-dim);min-width:0}
@@ -718,11 +727,11 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .hpage .hart img{width:78px;height:102px}
 }
 @media (orientation:landscape) and (max-height:540px){
-  .tbox{flex-direction:row;flex-wrap:wrap;gap:8px 24px;padding:8px max(14px,env(safe-area-inset-right)) 40px max(14px,env(safe-area-inset-left))}
+  .tbox{flex-direction:row;flex-wrap:wrap;gap:8px 24px;padding:8px max(14px,var(--sar)) 40px max(14px,var(--sal))}
   .tbox.sub{flex-direction:column;flex-wrap:nowrap;justify-content:flex-start}
   .tbox.sub .brand,.tbox.sub .ver{display:none}
   .tbox.sub .title{font-size:30px}
-  .tmenu{width:min(300px,46vw);gap:6px}
+  .tmenu{width:min(300px,calc(46*var(--vw)));gap:6px}
   .tbtn{font-size:20px;padding:6px 12px 7px}
   .tbtn small{font-size:11px}
   .tgrid{gap:6px}.tgrid .tbtn{font-size:18px;padding:6px 8px 7px}.tgrid .tbtn .tnew{top:-6px;right:-4px;font-size:9px;padding:2px 3px}
@@ -740,10 +749,10 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @media (max-width:700px) and (orientation:portrait){.mwrap{grid-template-columns:1fr}.mnav{position:static;flex-direction:row;flex-wrap:wrap}}
 
 /* ---------------- Inspirapixel splash: the same as Olympus Hunt's ---------------- */
-#splash{position:fixed;inset:0;z-index:9999;background:#0b0706;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,5vh,44px);cursor:pointer;transition:opacity .45s ease}
+#splash{position:fixed;inset:0;z-index:9999;background:#0b0706;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(18px,calc(5*var(--vh)),44px);cursor:pointer;transition:opacity .45s ease}
 #splash.out{opacity:0}
 #splashArt{image-rendering:pixelated;image-rendering:crisp-edges}
-#splashTap{margin:0;min-height:1.5em;font-family:var(--font-ui);font-size:clamp(14px,2.3vh,19px);letter-spacing:.12em;color:var(--bone-dim);opacity:0;transition:opacity .7s ease}
+#splashTap{margin:0;min-height:1.5em;font-family:var(--font-ui);font-size:clamp(14px,calc(2.3*var(--vh)),19px);letter-spacing:.12em;color:var(--bone-dim);opacity:0;transition:opacity .7s ease}
 #splashTap.on{opacity:1;animation:splashTap 2s ease-in-out .8s infinite}
 @keyframes splashTap{50%{opacity:.35}}
 @media (prefers-reduced-motion:reduce){#splashTap.on{animation:none}}
@@ -769,13 +778,13 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
 @media (min-width:901px) and (max-width:1060px){#boostChip{display:none}}
 .pickrow.mktq>.lab{width:auto;white-space:nowrap}
 .tbox{justify-content:safe center}   /* a page taller than the screen starts at its top: plain centring put the logo out of reach */
-@media (min-width:761px) and (min-height:541px){.tbox .wn2{height:min(560px,calc(100dvh - 370px))}}   /* v1.0: its Back button was under the ticker */
-@media (orientation:portrait) and (max-height:700px){.tbox.sub{gap:8px;padding-top:max(10px,env(safe-area-inset-top))}.tbox.sub .brand,.tbox.sub .ver{display:none}.tbox.sub .title{font-size:30px}.tbox.sub .tpanel{padding-top:10px;gap:8px}.tbox.sub .tpanel h2{font-size:28px}.tbox .wn2{height:calc(100dvh - 230px)}}
+@media (min-width:761px) and (min-height:541px){.tbox .wn2{height:min(560px,calc(calc(100*var(--vh)) - 370px))}}   /* v0.54: its Back button was under the ticker */
+@media (orientation:portrait) and (max-height:700px){.tbox.sub{gap:8px;padding-top:max(10px,var(--sat))}.tbox.sub .brand,.tbox.sub .ver{display:none}.tbox.sub .title{font-size:30px}.tbox.sub .tpanel{padding-top:10px;gap:8px}.tbox.sub .tpanel h2{font-size:28px}.tbox .wn2{height:calc(calc(100*var(--vh)) - 230px)}}
 /* phones on their side: your company's name, and Invest's list beside the one picked */
 @media (orientation:landscape) and (max-height:540px){
   .lv-area{display:none}
   .tb-stats{gap:10px}.tb-stat:first-child{flex:1.25}#ppm{font-size:11px}
-  #coName{display:block;font-size:20px;line-height:1.1;max-width:min(130px,15.5vw);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #coName{display:block;font-size:20px;line-height:1.1;max-width:min(130px,calc(15.5*var(--vw)));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .st-wrap{grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:14px}
   .map-tool{padding:6px}.map-tool .mt-l{display:none}
 }
@@ -795,7 +804,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .pickrow.mktq{display:block}.pickrow.mktq>.lab{display:block;margin-bottom:4px}
   .pickrow.mktq .seg{display:grid;grid-template-columns:repeat(8,auto)}.pickrow.mktq .seg button{padding-left:2px;padding-right:2px}
   .tbuy{gap:6px}.tbuy .btn{padding-left:7px;padding-right:7px}
-  .tbox .wn2{height:calc(100dvh - 330px)}
+  .tbox .wn2{height:calc(calc(100*var(--vh)) - 330px)}
   .mnav .btn,.mnav .mtab{width:100%;min-height:40px;padding:6px 4px;font-size:13px;text-align:center;justify-content:center}
   .mnav .mtab{background:var(--glaze-2);box-shadow:inset 0 0 0 2px var(--line);border-radius:var(--rad)}
   .mnav .mtab[aria-pressed="true"]{box-shadow:inset 0 0 0 2px var(--gold);background:var(--glaze-3)}
@@ -809,6 +818,93 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
   .hpage .hart img{width:78px;height:102px;margin-top:-14px}.hpage .hart img.ico{width:60px;height:60px;margin:0}
   .hdots{gap:4px;flex-wrap:wrap;justify-content:center}.hdots i{width:7px;height:7px}
 }
+
+/* ---------------- v0.54: phones, sideways and upright ---------------- */
+.pl,.sb-t{display:none}
+.tturn{align-self:center;display:inline-flex;align-items:center;gap:8px;background:rgba(19,13,11,.8);border:0;border-radius:var(--rad);padding:8px 12px;color:var(--bone-dim);font-size:13px;cursor:pointer}
+@media (max-width:900px) and (orientation:portrait),(orientation:landscape) and (max-height:540px){
+  /* the numbers with a small picture: the words were cut off */
+  .tb-stat>.lbl,.tb-stat>.lbl.lvs{display:none}
+  .pl{display:flex;align-items:center;gap:3px;font-size:12px;line-height:1;white-space:nowrap;min-width:0}
+  .pl b{font-weight:600;overflow:hidden;text-overflow:ellipsis}.pi{display:flex;flex:none}.pi img{width:16px;height:16px}
+  .tb-stat{gap:4px;min-width:0}
+  /* a panel: its name in the bar beside Close, and a smaller picture */
+  .sheet-bar{align-items:center;gap:10px;justify-content:space-between;padding:10px 0 6px;margin:0;min-height:52px;flex:none;touch-action:none}
+  .sheet-bar .sb-t{display:block;font:400 26px/1 var(--font-display);color:var(--gold);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #side .side-head h2{display:none}
+  /* what you came to press is near the top: Upgrade, Buy and Renovate were under a screenful of numbers */
+  #side>.sheet-bar,#side>.side-head{order:-4}#side>.status,#side>.bar,#side>.s-fix{order:-3}#side>.s-act{order:-2}
+  .web-detail .kv{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr)}
+  .web-detail .side-head h2{font-size:26px!important}.web-detail .side-head{order:-2}.wd-act{order:-1}.wd-act .chip{white-space:normal;line-height:1.25}
+  #side .big-prev,.web-detail .big-prev{width:52px;height:68px;margin:-12px 0 -2px}
+  #side{gap:10px}#side .btn,.mpane .btn{white-space:normal;line-height:1.15}
+  /* opening words: a line or two, a tap for the rest */
+  .m-sub{position:relative;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;font-size:13px;margin:0 0 10px}
+  .m-sub.all{display:block;overflow:visible;cursor:pointer}
+  .m-sub.cut{padding-right:52px;cursor:pointer}.m-sub.cut::after{content:"More";position:absolute;right:0;bottom:0;color:var(--gold);text-decoration:underline;padding:4px 0 0 14px}
+  .m-head{align-items:center}
+  .m-head .btn:focus-visible{outline:0}
+  .st-row .nm b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .tb-actions .btn{min-height:38px;padding-top:4px;padding-bottom:4px}
+  input[type=range]{height:32px}
+  .zlabel.off{visibility:hidden}
+  /* your companies' names: one line that slides, clear of the goal */
+  .cobar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;padding:2px;gap:5px;top:6px}
+  .cobar::-webkit-scrollbar{display:none}
+  .cobar button{flex:none;max-width:130px;padding:8px 9px;font-size:12px}.cobar button:last-child{position:sticky;right:0}
+  .gtabs{display:flex;flex-wrap:nowrap}.gtabs button{flex:1 1 auto;padding:9px 5px}
+}
+@media (orientation:landscape) and (max-height:540px){
+  .m-sub{-webkit-line-clamp:1;line-clamp:1;font-size:12px;margin:-2px 0 8px}.m-sub.cut::after{padding-top:0}
+  .m-head h2{font-size:28px}.m-head{margin-bottom:4px}
+  .tb-cash>div{flex-direction:column;gap:0;align-items:flex-start}#cash{font-size:21px;line-height:1}#ppm{line-height:1.1}
+  .tb-stats{gap:12px}.tb-stats>.tb-stat:last-child{display:flex}
+  .tb-stat,.tb-stat:first-child{flex:1 1 auto;max-width:170px}
+  .tb-actions{gap:6px;margin-left:auto}
+  /* the six buttons share the height there is, so none is out of sight behind a browser's bars */
+  #bottom{overflow:hidden;z-index:3}   /* (under the side panel: the news ran over its last lines) */
+  .web-wrap{flex-wrap:nowrap;gap:16px}.web-detail{flex:1 1 0;min-width:0;gap:8px}
+  .stat-grid{grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:6px}
+  .tbox.sub .thead{display:none}
+  .panel .coach{max-width:calc(100% - min(380px,48*var(--vw)) - 14px)}   /* beside the panel, not under it */
+  .cobar{right:6px;max-width:calc(50% - 6px)}.cos .goal-pill,.cos .coach{max-width:calc(50% - 18px)}
+  .gtabs button{flex:0 1 auto;padding:8px 14px}
+  .mnav>.btn{display:none}.mtab{padding:8px 7px;font-size:12px}   /* Resume does what Close does */
+  .sets{display:grid;grid-template-columns:1fr 1fr;gap:10px 28px;width:min(640px,100%)}.sets>p{grid-column:1/-1;margin:0}
+  #nav{height:100%;flex-wrap:nowrap;gap:5px;justify-content:flex-start}
+  #nav .btn{flex:0 1 44px;min-height:30px;height:auto}
+  #nav .btn img{width:auto;height:min(30px,80%)}
+  .tturn{flex:1 0 100%}
+}
+@media (orientation:landscape) and (max-height:540px) and (max-width:760px){
+  #top{gap:10px}#soundBtn,#fullBtn{display:none}   /* both are in Menu, Settings */
+  .mrow .trend{display:none}
+  .mrow{grid-template-columns:minmax(96px,1fr) 58px 50px 44px 132px 176px;grid-template-areas:"good sell chg have flow acts"}
+}
+#lvPl i{font-style:normal}
+@media (orientation:landscape) and (max-height:540px) and (max-width:700px){.tb-stats>.tb-stat:last-child{display:none}}   /* (storage is in the HQ and the Market) */
+@media (orientation:landscape) and (max-height:540px) and (max-width:640px){#lvPl i{display:none}   /* the gold chip beside the name says the level */
+
+  #coName{max-width:calc(17*var(--vw));font-size:18px}.tb-stats{gap:10px}
+  .st-wrap{grid-template-columns:minmax(0,6fr) minmax(0,8fr);gap:10px}
+  .mrow{grid-template-columns:minmax(0,1fr) auto auto auto;grid-template-areas:"good sell chg have" "flow acts acts acts";row-gap:6px;column-gap:14px;padding:8px 2px}
+  .mrow.mhead{display:none}.mrow .have::before{content:"Have ";color:var(--bone-dim)}
+}
+@media (max-width:900px) and (orientation:portrait){
+  #soundBtn,#fullBtn{display:none}   /* both are in Menu, Settings */
+  .tb-stats{align-self:center;grid-template-columns:repeat(3,auto);gap:9px}
+  .dist button{white-space:nowrap}.mk-w{display:none}
+  #side{max-height:62%}.panel .coach .c-row.sk{display:none}
+  .cobar{left:8px;right:8px;max-width:none}.cos .goal-pill,.cos .coach{top:52px}
+  .m-head h2{font-size:30px}
+  .itabs{gap:3px}.itabs button{padding:9px 4px}
+}
+@media (max-width:380px) and (orientation:portrait){.dist button{padding:9px 5px;font-size:11px}.tb-stats{grid-template-columns:repeat(2,auto)}.tb-stats>.tb-stat:last-child{display:none}.tb-cash img{width:22px;height:22px}#cash{font-size:21px}}
+@media (max-width:430px) and (orientation:portrait){.pl{font-size:11px}.pi img{width:14px;height:14px}}
+@media (max-width:900px) and (max-height:620px) and (orientation:portrait){
+  .tbox.sub .thead{display:none}.pick{padding:3px 10px}.pick .pk-txt{gap:1px}.start-form{gap:6px}.start-form .muted{font-size:12px!important}.tpanel h2{font-size:24px!important}
+  #ticker{display:none}
+}   /* a short screen: the room goes to the town (the news is on the main menu, and prices show it) */
 </style>
 </head>
 <body>
@@ -825,13 +921,14 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
       <div><b id="cash" class="disp"></b><span id="ppm"></span></div>
     </div>
     <div class="tb-stats">
-      <div class="tb-stat" title="New areas of town open as your company grows: its value, plus all you’ve put into your HQ, storage and research"><span class="lbl nwl">Net worth <b id="nw"></b></span><span class="lbl lvs" id="lvShort"></span><div class="bar" role="img" id="lvBarWrap"><i id="lvBar"></i></div><span class="sub" id="lvNext"></span></div>
-      <button class="tb-stat tb-btn" data-act="tbfact" type="button"><span class="lbl">Factories <b id="cap"></b></span><div class="bar"><i id="capBar"></i></div><span class="sub" id="capNote"></span></button>
-      <button class="tb-stat tb-btn" data-act="hq" type="button"><span class="lbl">Storage <b id="wh"></b></span><div class="bar"><i id="whBar"></i></div><span class="sub">in your warehouse</span></button>
+      <button class="tb-stat tb-btn" data-act="lvinfo" type="button" title="New areas of town open as your company grows: its value, plus all you’ve put into your HQ, storage and research"><span class="lbl nwl">Net worth <b id="nw"></b></span><span class="lbl lvs" id="lvShort"></span><span class="pl"><span class="pi" data-pi="trophy"></span><b id="lvPl"></b></span><div class="bar" role="img" id="lvBarWrap"><i id="lvBar"></i></div><span class="sub" id="lvNext"></span></button>
+      <button class="tb-stat tb-btn" data-act="tbfact" type="button"><span class="lbl">Factories <b id="cap"></b></span><span class="pl"><span class="pi" data-pi="gear"></span><b id="capPl"></b></span><div class="bar"><i id="capBar"></i></div><span class="sub" id="capNote"></span></button>
+      <button class="tb-stat tb-btn" data-act="hq" type="button"><span class="lbl">Storage <b id="wh"></b></span><span class="pl"><span class="pi" data-pi="crate"></span><b id="whPl"></b></span><div class="bar"><i id="whBar"></i></div><span class="sub">in your warehouse</span></button>
     </div>
     <div class="tb-actions">
       <button class="btn ghost small icon-btn" data-act="sound" type="button" id="soundBtn" aria-label="Sound" title="Sound on/off"><span id="soundIcon"></span></button>
-      <button class="btn ghost small icon-btn" data-act="full" type="button" aria-label="Full screen" title="Full screen"><span id="fullIcon"></span></button>
+      <button class="btn ghost small icon-btn" data-act="full" type="button" id="fullBtn" aria-label="Full screen" title="Full screen"><span id="fullIcon"></span></button>
+      <button class="btn ghost small icon-btn" data-act="flip" type="button" id="turnBtn" hidden><span id="turnIcon"></span></button>
       <button class="btn ghost small" data-act="menu" type="button">Menu</button>
     </div>
   </header>
@@ -860,7 +957,6 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
     <div id="mBody"></div>
   </div>
 </div>
-<div id="rotate" role="alert"><div class="ph" aria-hidden="true"></div><b>Turn your phone sideways</b><p>Brick &amp; Coin plays in landscape. Rotate your phone to keep going.</p><button class="btn gold" type="button" data-act="turn">Turn sideways</button><p class="rot-why" hidden></p></div>
 <div id="start" class="start"></div>
 <div id="toasts" aria-live="polite"></div>
 <div id="cardsLayer" hidden></div>
@@ -871,7 +967,7 @@ textarea.savebox{width:100%;min-height:90px;background:#000;border:0;border-radi
    Every number here is a v0.01 first guess, tuned so a first session hits
    Level 2 in roughly 15–20 minutes. Change freely.
    ========================================================================== */
-const VERSION = 'v1.0';
+const VERSION = 'v0.54';
 // v0.53: Trading Cards are switched off for now (the owner: "remove the cards from both games for now"): no buttons, no help page,
 // no coin banners. Set it to true to bring them back. Cards, coins and gems stay in Olympus Hunt's card bank, untouched.
 const CARDS_OPEN = false;
@@ -1253,6 +1349,22 @@ full:`
 .w............w.
 .w............w.
 .wwww......wwww.`,
+turn:`
+................
+.wwwwww.........
+.w....w..www....
+.w....w....ww...
+.w....w.....w...
+.w....w...w.w.w.
+.w....w....www..
+.w....w.....w...
+.w..............
+.w..wwwwwwwwwww.
+.w..w.........w.
+.wwww.........w.
+....w.........w.
+....w.........w.
+....wwwwwwwwwww.`,
 sound:`
 ................
 ................
@@ -1703,12 +1815,18 @@ const EV_STOCK_DOWN = ['{C} misses profit expectations', '{C} CEO under fire', '
    The patch notes on the starting menu, newest first. Add an entry at the top with every release (its v must match
    VERSION): the What's New button shows a NEW badge until the player has read the latest one. */
 const WHATS_NEW = [
-  { v: 'v1.0', date: '2026-12-21', k: 'new note fix note note', title: 'Brick & Coin 1.0', items: [
-    '<b>The full release.</b> Millbrook opened with three parts of town and 18 products. It now has ten levels from Main Street to Tycoon Row, 21 products, five landmarks, and up to five companies of your own.',
-    '<b>Everything you’ve built carries on.</b> Your companies, cash, shares and homes are just as you left them. There’s nothing to restart.',
-    '<b>Sections stay open.</b> Ones you fold out, like Add a line by hand or How going public works, used to snap shut while you were in them.',
-    '<b>A clean-up first.</b> Phones, laptops and menus all got a big tidy-up on the way here. It’s listed under v0.53.',
-    '<b>What should come next?</b> Suggest an idea or vote for one in Community voting, or tell us in Discussion if something looks wrong. Thank you for playing.'] },
+  { v: 'v0.54', date: '2026-12-23', k: 'new imp new imp imp imp fix fix fix fix fix', title: 'Sideways again, and a better upright view', items: [
+    '<b>Phones play sideways again,</b> whatever your phone’s rotation is set to. Hold it sideways and play, even with auto-rotate off or an iPhone’s orientation lock on. On Android, starting to play goes full screen too. Turn your phone at any time and you carry on where you were, with the same window open.',
+    '<b>Rather hold it upright?</b> Tap the turn button (at the top of the screen, on the main menu, or in Settings), and tap it again to go back. The upright view has been redone: the top bar is shorter, so you see more of your town, and nothing on it is cut off.',
+    '<b>Zoom the map with two fingers.</b> A second finger used to make it jump.',
+    '<b>Production sideways.</b> The whole chart is on the screen, with the product you tap beside it. Held upright, tapping a product brings its details up; they used to open out of sight.',
+    '<b>Windows and panels on a phone.</b> The opening words fold down to a line or two (tap More for the rest), the Market fits every phone, and a building’s panel has its name beside Close. Swipe the panel’s bar to put it away.',
+    '<b>Upgrade and Buy are at the top of a building’s panel</b> on a phone. You had to scroll past a screenful of numbers to reach them.',
+    '<b>Things that sat on top of each other.</b> Your companies’ names covered your goal, the tutorial’s card covered the building it pointed at, banners covered a panel’s Close button, and the news ran over its last lines.',
+    '<b>Phones with a short screen.</b> The HQ button hid behind some browsers’ bars, Open for business was under the market prices, and opening the keyboard could rearrange the whole game.',
+    '<b>The HQ button shows your HQ.</b> It used to open the panel and leave the map wherever it was.',
+    '<b>Clicks that missed.</b> On a laptop the town could shift as you clicked it, so nothing happened, most often just after starting.',
+    '<b>Sections stay open.</b> Ones you fold out, like Add a line by hand or How going public works, used to snap shut while you were in them.'] },
   { v: 'v0.53', date: '2026-12-21', k: 'new imp imp imp imp fix fix fix fix note', title: 'A big tidy-up', items: [
     '<b>Production on an upright phone.</b> It’s a chart now, from raw goods at the top to Gold Hill at the bottom, with every product on the screen. The old web ran off both sides.',
     '<b>Upright phones, all over.</b> Every Invest tab fits (Your companies was cut off), the Menu’s sections are a neat grid, starting a company fits on one screen, you can read your company’s name, and every amount in Market and Stocks is on one line.',
@@ -1993,6 +2111,139 @@ const WHATS_NEW = [
     'Millbrook: Main Street, Market Row and Industrial Park, 18 products, a live market, stocks, PixCoin, real estate, goals and a tutorial.'] },
 ];
 
+/* ============================================================================
+   VIEW (v0.54): which way up the game is drawn on a phone.
+   Brick & Coin plays sideways. On a phone whose screen is upright (auto-rotate off, an iPhone's orientation lock, an app's
+   own browser) the page draws itself turned a quarter, so it's sideways anyway: hold the phone sideways and it reads right.
+   Turn the phone with auto-rotate on and the browser does the turning; the game carries on where it was. A player who'd
+   rather hold it upright taps the turn button (top bar, main menu, Settings): VIEW.want, kept on this device.
+   Everything that asks how big the screen is asks VIEW.W and VIEW.H, the screen as the game sees it, never innerWidth.
+   In the styles, --vw and --vh are a hundredth of that screen, and --sat/r/b/l its safe edges (notch, home bar). The size
+   rules (@media) are answered here while the page is turned, since the browser would answer for the upright screen.
+   ========================================================================== */
+const VIEW_KEY = 'inspirapixel_bizgame_view';
+const VIEW = { want: 'side', turned: false, W: innerWidth, H: innerHeight, base: null, rules: null, own: false };
+try { if (localStorage.getItem(VIEW_KEY) === 'up') VIEW.want = 'up'; } catch (e) {}
+const isTouch = () => matchMedia('(pointer: coarse)').matches;
+// a phone, whichever way it's held (not a tablet: those have room for either)
+const isHandset = () => isTouch() && Math.min(innerWidth, innerHeight) <= 540;
+function typingNow() { const a = document.activeElement; return !!a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|search|password|email|)$/.test(a.type))); }
+
+// one @media rule's answer for a screen of W by H
+function mediaHolds(q, W, H) {
+  return q.split(',').some(one => one.split(/\band\b/).every(c => {
+    c = c.trim().replace(/^\(|\)$/g, ''); const [k, v] = c.split(':').map(s => s.trim()), n = parseFloat(v);
+    switch (k) {
+      case 'orientation': return v === (W > H ? 'landscape' : 'portrait');
+      case 'max-width': return W <= n; case 'min-width': return W >= n;
+      case 'max-height': return H <= n; case 'min-height': return H >= n;
+    }
+    return matchMedia(`(${c})`).matches;
+  }));
+}
+function mediaRules() {
+  const out = [], walk = list => { for (const r of list) { if (r.media && /orientation|width|height/.test(r.media.mediaText)) out.push({ r, q: r.media.mediaText }); if (r.cssRules && r.cssRules.length) walk(r.cssRules); } };
+  for (const s of document.styleSheets) { try { walk(s.cssRules); } catch (e) {} }   // (the fonts' own sheet is another site's: not readable, nothing in it to change)
+  return out;
+}
+// Work out the screen again. True if it changed which way up, or how, the game is drawn.
+function viewFit() {
+  const w = innerWidth, h = innerHeight, root = document.documentElement, was = VIEW.turned + '|' + VIEW.W + '|' + VIEW.H;
+  // a keyboard opening makes some browsers' pages shorter, even wider than tall: that isn't the phone being turned
+  const kb = isTouch() && typingNow() && VIEW.base && Math.abs(VIEW.base.w - w) < 2 && h < VIEW.base.h;
+  if (!kb) VIEW.base = { w, h };
+  const H = VIEW.base.h, turned = isTouch() && Math.min(w, H) <= 540 && H > w && VIEW.want === 'side';
+  VIEW.turned = turned; VIEW.W = turned ? H : w; VIEW.H = turned ? w : H;
+  root.classList.toggle('turned', turned);
+  const own = turned || kb;   // answer the size rules here, or leave them to the browser
+  if (own) { root.style.setProperty('--vw', VIEW.W / 100 + 'px'); root.style.setProperty('--vh', VIEW.H / 100 + 'px'); }
+  else if (VIEW.own) { root.style.removeProperty('--vw'); root.style.removeProperty('--vh'); }
+  if (own || VIEW.own) {
+    if (!VIEW.rules) VIEW.rules = mediaRules();
+    for (const { r, q } of VIEW.rules) { const t = own ? (mediaHolds(q, VIEW.W, VIEW.H) ? 'all' : 'not all') : q; if (r.media.mediaText !== t) r.media.mediaText = t; }
+  }
+  VIEW.own = own;
+  return was !== VIEW.turned + '|' + VIEW.W + '|' + VIEW.H;
+}
+// a touch or a mouse, and an element's box, in the game's own directions (the browser gives the upright screen's)
+function ptOf(e) { return VIEW.turned ? { x: e.clientY, y: innerWidth - e.clientX } : { x: e.clientX, y: e.clientY }; }
+function boxOf(el) {
+  const r = el.getBoundingClientRect(); if (!VIEW.turned) return r;
+  return { left: r.top, right: r.bottom, top: innerWidth - r.right, bottom: innerWidth - r.left, width: r.height, height: r.width };
+}
+
+// Full screen, and the phone's own lock on which way up (Android has both; an iPhone has neither, and doesn't need them here)
+const fullNow = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const canFull = () => { const el = document.documentElement; return !!(el.requestFullscreen || el.webkitRequestFullscreen) && document.fullscreenEnabled !== false; };
+const isInstalled = () => matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+function viewLock() {
+  const o = window.screen && screen.orientation; if (!o || !isHandset()) return;
+  try {
+    if (VIEW.want === 'side') { const p = o.lock && o.lock('landscape'); if (p && p.catch) p.catch(() => {}); }
+    else if (isInstalled() && o.lock) { const p = o.lock('portrait'); if (p && p.catch) p.catch(() => {}); }   // saved to the home screen, it opens sideways
+    else if (o.unlock) o.unlock();
+  } catch (e) {}
+}
+// Starting to play on an Android phone held upright: go full screen, sideways. Must be called from a tap. Says nothing if it can't.
+function viewStart() {
+  if (!isHandset() || VIEW.want !== 'side' || innerWidth > innerHeight) return;
+  if (isInstalled() || fullNow()) { viewLock(); return; }
+  if (!canFull() || window.top !== window) return;
+  try { const el = document.documentElement, p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(viewLock, () => {}); else viewLock(); } catch (e) {}
+}
+
+/* Swipes while the page is turned. Phones disagree on which way a swipe scrolls a page that's drawn turned, so the page
+   scrolls itself: a swipe moves whatever can scroll under the finger, along the way the finger went, with a little glide.
+   (First made for Trading Cards.) The map follows the finger itself, and sliders have their own below. */
+const SWIPE = { t: null, raf: 0 };
+function scrollerAt(el, axis) {
+  for (; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+    if (axis === 'y' ? el.scrollHeight > el.clientHeight + 1 : el.scrollWidth > el.clientWidth + 1) {
+      const cs = getComputedStyle(el); if (/(auto|scroll)/.test(axis === 'y' ? cs.overflowY : cs.overflowX)) return el;
+    }
+  }
+  return null;
+}
+addEventListener('touchstart', e => {
+  cancelAnimationFrame(SWIPE.raf); SWIPE.t = null;
+  if (!VIEW.turned || e.touches.length !== 1 || (e.target.closest && e.target.closest('#map, input[type=range]'))) return;
+  SWIPE.t = { ...ptOf(e.touches[0]), axis: null, el: null, v: 0, last: performance.now(), target: e.target };
+}, { passive: true });
+addEventListener('touchmove', e => {
+  const r = SWIPE.t; if (!r) return;
+  const p = ptOf(e.touches[0]), dx = p.x - r.x, dy = p.y - r.y;
+  if (!r.axis) { if (Math.hypot(dx, dy) < 6) return; r.axis = Math.abs(dy) >= Math.abs(dx) ? 'y' : 'x'; r.el = scrollerAt(r.target, r.axis); }
+  if (!r.el) return;
+  if (e.cancelable) e.preventDefault();
+  const d = r.axis === 'y' ? dy : dx, now = performance.now();
+  if (r.axis === 'y') r.el.scrollTop -= d; else r.el.scrollLeft -= d;
+  r.v = r.v * .4 + d / Math.max(8, now - r.last) * .6; r.last = now; r.x = p.x; r.y = p.y;
+}, { passive: false });
+function swipeEnd() {
+  const r = SWIPE.t; SWIPE.t = null;
+  if (!r || !r.el || Math.abs(r.v) < .05 || performance.now() - r.last > 80 || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  let v = r.v * 16;
+  const glide = () => { if (Math.abs(v) < .4 || !r.el.isConnected) return; if (r.axis === 'y') r.el.scrollTop -= v; else r.el.scrollLeft -= v; v *= .95; SWIPE.raf = requestAnimationFrame(glide); };
+  SWIPE.raf = requestAnimationFrame(glide);
+}
+addEventListener('touchend', swipeEnd); addEventListener('touchcancel', swipeEnd);
+// a slider on a turned page: the browser takes a finger moving along it for one trying to scroll, and leaves it where it was
+let SLIDE = null;
+function slideTo(e) {
+  const el = SLIDE, r = boxOf(el), lo = +el.min || 0, hi = el.max === '' ? 100 : +el.max, st = +el.step || 1, k = Math.min(1, Math.max(0, (ptOf(e.touches[0]).x - r.left - 8) / Math.max(1, r.width - 16)));
+  const v = String(Math.min(hi, lo + Math.round((hi - lo) * k / st) * st)); if (v === el.value) return;
+  el.value = v; el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+addEventListener('touchstart', e => { SLIDE = VIEW.turned && e.touches.length === 1 && e.target.matches && e.target.matches('input[type=range]') && !e.target.disabled ? e.target : null; if (SLIDE) { e.preventDefault(); slideTo(e); } }, { passive: false });
+addEventListener('touchmove', e => { if (SLIDE) { e.preventDefault(); slideTo(e); } }, { passive: false });
+for (const ev of ['touchend', 'touchcancel']) addEventListener(ev, () => { if (SLIDE) SLIDE.dispatchEvent(new Event('change', { bubbles: true })); SLIDE = null; });
+
+viewFit();
+addEventListener('resize', viewFit);   // the first of the game's resize handlers, so the rest read the new screen
+// a keyboard closing: measure again, and put back a page an iPhone left scrolled away
+addEventListener('focusout', () => setTimeout(() => { if (typingNow()) return; if (scrollX || scrollY) scrollTo(0, 0); if (viewFit()) dispatchEvent(new Event('resize')); }, 120));
+// two fingers zoom the map, never the page (an iPhone zooms the page anyway, and it stays stuck that way)
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 'use strict';
 /* ============================================================================
    ART — every sprite is drawn in code at native pixel size (the town canvas is
@@ -5389,13 +5640,13 @@ function updateTop() {
   { const t = `LV ${S.level}<span class="lv-area"> · ${LEVELS[S.level].name.toUpperCase()}</span>`, e = $('#lvChip'); if (e.dataset.t !== t) { e.dataset.t = t; e.innerHTML = t; } }   // v0.53: phones show just the level, so the name has room
   const bc = $('#boostChip'), bp = boostPct(); bc.hidden = bp <= 0; if (bp > 0) bc.textContent = `Startup boost +${bp}%`;
   $('#cash').textContent = money(S.cash, false); $('#cash').style.color = S.cash < 0 ? 'var(--pink)' : '';   // red when in debt
-  const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + money(v) + '/min profit'; pp.className = v >= 0 ? 'olive' : 'red';
+  const v = profitMade(), pp = $('#ppm'); pp.textContent = (v >= 0 ? '+' : '') + (isPhone() ? moneyS(v) + '/min' : money(v) + '/min profit'); pp.className = v >= 0 ? 'olive' : 'red';
   const nw = netWorth(); $('#nw').textContent = money(nw, false);
   const L = S.level, bar = $('#lvBar');
-  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; }
-  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; $('#lvShort').textContent = `Level ${TOP_LEVEL}: Tycoon`; }
+  if (L < TOP_LEVEL) { const a = LEVELS[L].nw, b = LEVELS[L + 1].nw; const lv = levelValue(); bar.style.width = clamp((lv - a) / (b - a), 0, 1) * 100 + '%'; $('#lvNext').textContent = `Level ${L + 1}: ${money(lv, false)} of ${money(b, false)}`; $('#lvShort').textContent = `Level ${L + 1}: ${moneyS(lv)} of ${moneyS(b)}`; $('#lvPl').innerHTML = `<i>LV ${L + 1}: </i>${Math.floor(clamp((lv - a) / (b - a), 0, 1) * 100)}%`; }
+  else { bar.style.width = '100%'; $('#lvNext').textContent = `Level ${TOP_LEVEL}: the Tycoon of Millbrook`; $('#lvShort').textContent = `Level ${TOP_LEVEL}: Tycoon`; $('#lvPl').textContent = 'Tycoon'; }
   $('#lvBarWrap').setAttribute('aria-label', 'Progress to next level');
-  $('#cap').textContent = `${capUsed()} / ${capMax()}`;
+  $('#cap').textContent = `${capUsed()} / ${capMax()}`; $('#capPl').textContent = `${capUsed()}/${capMax()}`;   // v0.54: phones have room for the numbers, not the words
   { const ob = document.querySelector('#nav [data-act=orders]'); if (ob) { const on = ordersOpen(), n = on && mainCo().orders ? mainCo().orders.list.filter(o => !o.took && !o.seen && WT <= o.due).length : 0;   /* v0.31: open, not taken, not seen (it counted every one since you last looked) */ ob.classList.toggle('dim', !on); let bd = ob.querySelector('.badge'); if (n && !bd) { bd = document.createElement('i'); bd.className = 'badge'; ob.appendChild(bd); } if (bd) { if (n) bd.textContent = n; else bd.remove(); } } }   // v0.22
   const cb = $('#capBar'); cb.style.width = Math.min(100, capUsed() / capMax() * 100) + '%'; cb.classList.toggle('over', capUsed() > capMax());
   // v0.09: say what needs doing: over the limit, factories waiting for materials, or an HQ that's full
@@ -5405,7 +5656,7 @@ function updateTop() {
     : capUsed() >= capMax() && !hqMaxed() ? `Full: ${hqQuote(1).slots > 1 ? `+${hqQuote(1).slots} at your HQ` : 'add a slot'}, ${money(hqUpgradeCost())}`
     : 'one per building level';
   note.classList.toggle('red', capUsed() > capMax() || waiting > 0);
-  $('#wh').textContent = `${qty(whUsed())} / ${whMax()}`;
+  $('#wh').textContent = `${qty(whUsed())} / ${whMax()}`; $('#whPl').textContent = whMax() < 1000 ? `${Math.floor(whUsed())}/${whMax()}` : `${Math.floor(whUsed() / whMax() * 100)}%`;
   const wb = $('#whBar'); wb.style.width = Math.min(100, whUsed() / whMax() * 100) + '%'; wb.classList.toggle('over', whUsed() >= whMax());
 }
 
@@ -5430,12 +5681,12 @@ function homeView() {
   return { sig, html: `
     ${sub ? `<section class="card"><h3>${esc(S.company)}</h3><p>One of your companies. While you’re here you run it, at full speed. The others run as fast as their managers: half speed with none, up to full speed with a ★★★ Director.</p><button class="btn small" type="button" data-act="group">Your companies</button></section>`
     : `<section class="card"><h3>Goal ${S.goal < GOALS.length ? `<span class="muted">${S.goal + 1} of ${GOALS.length}</span>` : ''}</h3>
-      ${g ? `<p>${g.text}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
+      ${g ? `<p>${noKeys(g.text)}</p>${g.lv || g.nw ? `<div class="bar"><i data-live="gbar"></i></div><span class="muted" style="font-size:12px" data-live="gprog"></span>` : ''}
         <span class="muted" style="font-size:12px" data-live="ghint"></span><span class="chip gold" style="align-self:flex-start">Reward ${money(g.reward, false)}</span>` : '<p>Every goal done. You run Millbrook now.</p>'}</section>`}
     <section class="card"><h3>Your products <span class="muted">${act.size} of ${MAX_ACTIVE_PRODUCTS} running</span></h3>${prods}
       <p class="muted" style="font-size:12px">Auto keeps what your own factories need and sells the rest, but holds it back while the price is well below normal and sells it once the price recovers. Sell sells everything. Keep stores it all.</p></section>
     <section class="card"><h3>How to play</h3>
-      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around. The <b>hammer</b> at the bottom right tears buildings down.</p>
+      <p class="tip">Tap an <b>empty lot</b> to build. Tap a <b>building</b> to upgrade it. Drag the map to look around${isTouch() ? ', with two fingers to zoom' : ''}. The <b>hammer</b> at the bottom right tears buildings down.</p>
       <p class="tip">Open <b>Production</b> to unlock new products, <b>Market</b> to trade goods, <b>Invest</b> for stocks and real estate.</p>
       <p class="tip">Grow your <b>company</b> to open new areas of town and deeper products.</p></section>` };
 }
@@ -5516,8 +5767,8 @@ function bldView(i, l) {
   const full = up && !hqRoom(), sig = `bld|${i}|${l.b}|${l.lv}|${l.autoBuy}|${flowOf(l.b)}|${conf}|${stallKind}|${full ? capMax() + ',' + S.hqLv : ''}|${nKind}`;
   let fix = '';
   if (stallKind === 'needs') { const miss = Object.keys(P.rec).filter(q => (S.inv[q] || 0) < P.rec[q]); const canMake = miss.filter(q => S.unlocked[q]).map(q => PRODUCTS[q].bld);
-    fix = `<section class="card"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
-  if (stallKind === 'full') fix = `<section class="card"><h3>Storage is full</h3><button class="btn gold" type="button" data-act="flow" data-p="${l.b}" data-v="auto">Sell the extra automatically</button></section>`;
+    fix = `<section class="card s-fix"><h3>Missing inputs</h3><p class="muted" style="font-size:13px">${canMake.length ? `Build a ${canMake.join(' or ')} to supply it, or buy` : 'You don’t make this yet. Buy'} it from the market automatically.</p>${l.autoBuy ? '' : `<button class="btn gold" type="button" data-act="fixbuy" data-i="${i}">Buy inputs automatically</button>`}</section>`; }
+  if (stallKind === 'full') fix = `<section class="card s-fix"><h3>Storage is full</h3><button class="btn gold" type="button" data-act="flow" data-p="${l.b}" data-v="auto">Sell the extra automatically</button></section>`;
   const pips = Array.from({ length: bldMax() }, (_, k) => `<i class="${k < l.lv ? 'on' : ''}"></i>`).join('');
   return { sig, html: `
     <div class="side-head"><img class="px big-prev" src="${buildingPreview(l.b, l.lv)}" alt=""><div><h2>${P.bld}</h2>
@@ -5540,8 +5791,8 @@ function bldView(i, l) {
       <p class="muted" style="font-size:12px">${flowOf(l.b) === 'auto' ? 'Keeps what your own factories need, sells the rest.' : flowOf(l.b) === 'sell' ? 'Sells everything as it is made.' : 'Stores everything. The factory stops when storage is full.'}</p>
       ${P.raw ? '' : `<label class="check"><input type="checkbox" data-act="autobuy" data-i="${i}" ${l.autoBuy ? 'checked' : ''}> Buy missing inputs from the market (costs ${Math.round((factoryMarkup() - 1) * 100)}% more than making them)</label>`}</section>
     <p class="muted" style="font-size:13px">${BLURB[l.b]}</p>
-    ${full ? hqFullCard() : ''}
-    ${up ? `<button class="btn" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown', 'a taller tower', 'a taller tower', 'two side turrets', 'taller turrets', 'a gold spire', 'the tallest spire'][l.lv - 1]} next.</span>` : bldMax() < MAX_BLD_TOP ? `<span class="chip gold">Max level for now</span><span class="muted" style="font-size:12px">${S.level < 5 ? 'From Level 5, every level lets buildings grow one level taller' : `Level ${S.level + 1} lets it grow to Lv ${bldMax() + 1}`}.</span>` : '<span class="chip gold">Max level: the tallest in Millbrook</span>'}
+    ${full ? `<div class="s-act">${hqFullCard()}</div>` : ''}
+    ${up ? `<button class="btn s-act" type="button" data-act="upgrade" data-cost="${uc}" ${full ? `data-block="${HQ_FULL}"` : ''}>Upgrade to Lv ${l.lv + 1} · ${money(uc, false)}${(() => { const g = steadyGain(i, l.b, l.lv + 1); return g > 0 ? ` · +${money(g)}/min` : ' · won’t add profit now'; })()}</button><span class="muted" style="font-size:12px">Each level makes it faster and fancier: ${['street lamps', 'banner flags', 'gold roof trim', 'a gold crown', 'a taller tower', 'a taller tower', 'two side turrets', 'taller turrets', 'a gold spire', 'the tallest spire'][l.lv - 1]} next.</span>` : bldMax() < MAX_BLD_TOP ? `<span class="chip gold">Max level for now</span><span class="muted" style="font-size:12px">${S.level < 5 ? 'From Level 5, every level lets buildings grow one level taller' : `Level ${S.level + 1} lets it grow to Lv ${bldMax() + 1}`}.</span>` : '<span class="chip gold">Max level: the tallest in Millbrook</span>'}
     <button class="btn ghost" type="button" data-act="repopen">Replace with another building</button>
     <div class="trade"><button class="btn ghost" type="button" data-act="demolish" style="flex:1">Tear down · ${money(l.spent * TEAR_DOWN, false)} back</button>${nKind > 1 ? `<button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="tearall" data-p="${l.b}" style="flex:1">${conf ? `Tap again: all ${nKind}` : `All ${nKind} of them`}</button>` : ''}</div>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
@@ -5610,18 +5861,18 @@ function propView(k) {
       <span>Pays for itself in</span><span data-live="pback:${k}"></span>
       ${pr.own ? `<span>You paid</span><b>${money(pr.paid, false)}</b><span>Gain if sold</span><b data-live="pgain:${k}" data-base=""></b>` : ''}</div></section>
     ${pr.own ? `
-      ${reno ? `<button class="btn" type="button" data-act="preno" data-k="${k}" data-cost="${Math.ceil(renoCost(k))}">Renovate · ${money(renoCost(k), false)}</button>
+      ${reno ? `<button class="btn s-act" type="button" data-act="preno" data-k="${k}" data-cost="${Math.ceil(renoCost(k))}">Renovate · ${money(renoCost(k), false)}</button>
         <span class="muted" style="font-size:12px">Rent +${RENO_RENT * 100}%, value +${RENO_VALUE * 100}% of the base price, and it gets ${pr.reno === 1 ? 'a picket fence and flowers' : 'a lamp post and a gold flag'}.</span>` : '<span class="chip gold">Fully renovated</span>'}
       <button class="btn ${conf ? 'danger' : 'ghost'}" type="button" data-act="psell" data-k="${k}">${conf ? 'Tap again to sell for ' : 'Sell for '}<span data-live="psp:${k}"></span></button>`
     : locked ? `<p class="why">Reach Level ${P.lvl} (${LEVELS[P.lvl].name}) to buy this one.</p>`
-    : `<button class="btn gold" type="button" data-act="pbuy" data-k="${k}" data-cost="${Math.ceil(propBuyPrice(k))}">Buy for <span data-live="pbp:${k}"></span></button>
+    : `<button class="btn gold s-act" type="button" data-act="pbuy" data-k="${k}" data-cost="${Math.ceil(propBuyPrice(k))}">Buy for <span data-live="pbp:${k}"></span></button>
        <span class="muted" style="font-size:12px">Includes a ${PROP_BUY_FEE * 100}% closing fee. Selling later has a ${PROP_SELL_FEE * 100}% fee.</span>`}
     <section class="card"><h3>Housing market <span data-live="hchg:1h" data-base=""></span></h3>
       <p class="muted" style="font-size:13px">Home prices over the last hour. They drift up slowly, slide when the stock market turns, and jump on boom or slump news. Rent stays the same either way.</p></section>
     <p class="muted" style="font-size:13px">${P.about}</p>
     <button class="btn ghost" type="button" data-act="deselect">Back</button>` };
 }
-// v1.0: a section folded open stays open when the screen is drawn again (each is known by its heading). It used to fold shut
+// v0.54: a section folded open stays open when the screen is drawn again (each is known by its heading). It used to fold shut
 // under whoever was reading it, and "Add a line by hand" did at every choice made in it.
 const foldKey = d => (d.dataset.i || '') + '|' + (d.querySelector('summary') || d).textContent.replace(/[\d.,$]+/g, '#');
 function drawKeep(el, html) {
@@ -5632,7 +5883,7 @@ function drawKeep(el, html) {
 function renderSide(force) {
   const v = sideView();
   if (!force && v.sig !== UI.sideSig && pressing()) return;   // v0.48: not under a finger or a mouse button that's down
-  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; drawKeep(el, '<div class="sheet-bar"><span class="grab"></span><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>' + v.html); updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
+  if (force || v.sig !== UI.sideSig) { const el = $('#side'), top = el.scrollTop; drawKeep(el, `<div class="sheet-bar"><span class="grab"></span><b class="sb-t">${(v.html.match(/<h2>([\s\S]*?)<\/h2>/) || ['', esc(S.company)])[1]}</b><button class="btn ghost small" type="button" data-act="sheetclose">Close</button></div>` + v.html); updateLive(el); el.scrollTop = v.sig.split('|')[1] === (UI.sideSig.split('|')[1]) ? top : 0; UI.sideSig = v.sig; }
   updateLive($('#side'));
 }
 
@@ -5660,10 +5911,20 @@ function renderModal(force) {
     $('#mTitle').textContent = v.title; drawKeep($('#mBody'), v.html); modalLive(); sh.scrollTop = top; UI.modalSig = v.sig;   // grey before first drawn: no flash
     if (typed && $('#loadBox')) $('#loadBox').value = typed;
     if (v.after) v.after();
+    foldIntro();
   }
   modalLive();
   if (UI.modal === 'stocks') drawStockChart();
 }
+// v0.54: on a phone, a window's opening words took a third of the screen: the first line or two show, and a tap shows the rest
+function foldIntro() {
+  for (const p of document.querySelectorAll('#mBody .m-sub')) {
+    p.classList.remove('cut', 'all'); if (!isPhone()) continue;
+    if (UI.introOpen === introKey()) p.classList.add('all'); else if (p.scrollHeight > p.clientHeight + 3) p.classList.add('cut');
+  }
+}
+const introKey = () => UI.modal + (UI.modal === 'stocks' ? UI.investTab : '');
+document.addEventListener('click', e => { const p = e.target.closest && e.target.closest('#mBody .m-sub.cut, #mBody .m-sub.all'); if (!p || e.target.closest('button, a')) return; UI.introOpen = p.classList.contains('cut') ? introKey() : ''; foldIntro(); });
 const WEBPOS = { wood: [-110, 72], wheat: [10, 72], ore: [130, 72], planks: [-135, 128], charcoal: [185, 128], flour: [10, 128],
   chair: [-120, 188], paper: [-75, 188], bread: [-5, 188], pasta: [35, 188], iron: [165, 188], nails: [125, 188],
   sofa: [-130, 248], books: [-95, 248], lunchbox: [-40, 248], canned: [70, 248], steel: [150, 248], tools: [190, 248],
@@ -5673,14 +5934,15 @@ const WEB = 680, WC = WEB / 2;   // the web's size and middle (v0.04: grew from 
 const TREE = { wheat: [1, 0], wood: [2.5, 0], ore: [3.5, 0], flour: [1, 1], charcoal: [2.5, 1], planks: [4.5, 1],   // placed so no line runs behind another product
   bread: [0, 2], paper: [1, 2], pasta: [2, 2], iron: [3, 2], nails: [4, 2], chair: [5, 2],
   lunchbox: [0, 3], books: [1, 3], canned: [2, 3], steel: [3, 3], tools: [4, 3], sofa: [5, 3], hamper: [1, 4], car: [3.5, 4], piano: [4.5, 4] };
-const TREE_LBL = [[1, 0], [2, 2], [3, 3], [4, 4]], TREE_ROW = 104, treeY = r => 56 + r * TREE_ROW;
-function treeW() { return innerWidth <= 620 && innerHeight > innerWidth ? innerWidth - 24 : 0; }   // its width, or 0 for the web
+const TREE_LBL = [[1, 0], [2, 2], [3, 3], [4, 4]], // v0.54: the rows share the height there is, so a phone shows the whole chart. Sideways it has the left side, with the product picked beside it
+  treeRow = () => isFlat() ? clamp((VIEW.H - 130) / 4.6, 56, 80) : clamp((VIEW.H - 210) / 4.7, 74, 104), treeY = r => (isFlat() ? 26 : 56) + r * treeRow();
+function treeW() { return isFlat() ? Math.round(Math.min(430, VIEW.W * .54)) : VIEW.W <= 620 && VIEW.H > VIEW.W ? VIEW.W - 24 : 0; }   // its width, or 0 for the web
 function webXY(p) {
   const tw = treeW(); if (tw) { const [c, r] = TREE[p]; return [(c + .5) * tw / 6, treeY(r)]; } const [a, r] = WEBPOS[p], t = a * Math.PI / 180; return [WC + Math.cos(t) * r, WC + Math.sin(t) * r]; }
 const MODAL = {
   prod() {
     const act = activeProducts(), sel = UI.webSel || S.start;
-    const tw = treeW(), sig = `prod|${tw}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${S.level}|${sel}`;
+    const tw = treeW(), sig = `prod|${tw}|${tw ? Math.round(treeRow()) : ''}|${Object.keys(S.unlocked).join()}|${[...act].join()}|${S.level}|${sel}`;
     let lines = '';
     for (const p of PIDS) for (const q in PRODUCTS[p].rec) {
       const [x1, y1] = webXY(q), [x2, y2] = webXY(p), on = S.unlocked[p] && S.unlocked[q];
@@ -5693,7 +5955,7 @@ const MODAL = {
       const tag = own ? '' : avail ? money(researchCost(p), false) : (P.ring > S.level ? 'LV ' + P.ring : '');
       return `<button type="button" class="node ${cls} ${sel === p ? 'sel' : ''}" style="left:${x}px;top:${y}px" data-act="webnode" data-p="${p}" aria-label="${P.name}${own ? ', unlocked' : ''}">${iconImg(p, 36)}${tag ? `<span class="tag">${tag}</span>` : ''}</button>`;
     }).join('');
-    const ringLbl = tw ? TREE_LBL.map(([l, r]) => `<span class="ringlbl" style="left:${tw / 2}px;top:${treeY(r) - 42}px">LV ${l} · ${LEVELS[l].name.toUpperCase()}</span>`).join('') : [[100, 'LV 1 · MAIN STREET'], [188, 'LV 2 · MARKET ROW'], [248, 'LV 3 · INDUSTRIAL PARK'], [305, 'LV 4 · GOLD HILL']].map(([r, t]) => `<span class="ringlbl" style="left:${WC}px;top:${WC + r}px">${t}</span>`).join('');
+    const ringLbl = tw && isFlat() ? '' : tw ? TREE_LBL.map(([l, r]) => `<span class="ringlbl" style="left:${tw / 2}px;top:${treeY(r) - Math.min(42, treeRow() / 2 - 8)}px">LV ${l} · ${LEVELS[l].name.toUpperCase()}</span>`).join('') : [[100, 'LV 1 · MAIN STREET'], [188, 'LV 2 · MARKET ROW'], [248, 'LV 3 · INDUSTRIAL PARK'], [305, 'LV 4 · GOLD HILL']].map(([r, t]) => `<span class="ringlbl" style="left:${WC}px;top:${WC + r}px">${t}</span>`).join('');
     // detail pane
     const P = PRODUCTS[sel], own = S.unlocked[sel], err = canUnlock(sel), cost = researchCost(sel);
     const usedBy = consumersOf(sel).map(q => `${iconImg(q, 18)} ${PRODUCTS[q].name}`).join(', ') || 'Sold to customers only';
@@ -5707,9 +5969,9 @@ const MODAL = {
         <span>Build cost</span><b>${money(buildCost(sel), false)}</b>
         <span>Used to make</span><span>${usedBy}</span></div></section>
       <p class="muted" style="font-size:13px">${BLURB[sel]}</p>
-      ${own ? `<span class="chip ${act.has(sel) ? 'gold' : 'olive'}" style="align-self:flex-start">${act.has(sel) ? 'Running' : 'Unlocked: click an empty lot to build it'}</span>`
+      <div class="wd-act">${own ? `<span class="chip ${act.has(sel) ? 'gold' : 'olive'}">${act.has(sel) ? 'Running' : `Unlocked: ${isTouch() ? 'tap' : 'click'} an empty lot to build it`}</span>`
         : (err === '' || err === 'Not enough cash') ? `<button class="btn" type="button" data-act="unlock" data-p="${sel}" data-cost="${cost}">Unlock ${P.name} · ${money(cost, false)}</button>`
-        : `<p class="why">${err}</p>`}
+        : `<p class="why">${err}</p>`}</div>
       <p class="muted" style="font-size:12px">You can run ${MAX_ACTIVE_PRODUCTS} products at once (${act.size} now), so pick a direction. Lines show what each product is made from.</p>`;
     return { sig, title: 'Production', html: `
       <p class="m-sub">${tw ? 'Raw goods are at the top. Every level opens the next row, and the lower rows need goods from other branches. Tap one to see what it takes.' : 'Start in the middle, grow outward. Every level opens the next ring, and the outer rings need goods from other branches.'}</p>
@@ -5719,7 +5981,7 @@ const MODAL = {
         ${tw ? '' : `<div style="position:absolute;left:${WC}px;top:${WC}px;transform:translate(-50%,-50%);text-align:center;font-size:12px;color:var(--bone-dim)">${iconImg('house', 36)}<br>${esc(S.company)}</div>`}
         ${nodes}</div></div>
         <div class="web-detail">${detail}</div></div>`,
-      after() { if (tw) return; const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (innerWidth <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
+      after() { if (tw) return; const w = $('#web'), wrap = w.closest('.web-wrap'); let k = Math.min(1, (wrap.clientWidth) / WEB); if (VIEW.W <= 900) k = Math.max(.74, k); w.style.transform = k < 1 ? `scale(${k})` : ''; w.style.marginBottom = k < 1 ? `${-WEB * (1 - k)}px` : ''; w.style.marginRight = k < 1 ? `${-WEB * (1 - k)}px` : ''; const sc = w.parentElement, sel = w.querySelector('.node.sel'); if (sc.scrollWidth > sc.clientWidth && sel) sc.scrollLeft = Math.max(0, parseFloat(sel.style.left) * k - sc.clientWidth / 2); } };
   },
   market() {
     // v0.48: "Your goods" holds still: a good you had once stays listed while the Market is open (inputs your factories buy and
@@ -5741,7 +6003,7 @@ const MODAL = {
       <p class="m-sub">Prices move with the news, the same for every player. Dumping a big pile, or many players selling (“players”), pushes a price down for a few minutes. Buying by hand costs ${Math.round((NPC_MARKUP - 1) * 100)}% more than selling; your factories pay ${Math.round((factoryMarkup() - 1) * 100)}% more for their materials.</p>
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px">
         <div class="seg" role="group" aria-label="Which goods"><button type="button" data-act="mktf" data-v="mine" aria-pressed="${f === 'mine'}">Your goods</button><button type="button" data-act="mktf" data-v="all" aria-pressed="${f === 'all'}">All goods</button></div>
-        <span class="muted" style="font-size:13px">Storage <b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
+        <span class="muted" style="font-size:13px"><span class="mk-w">Storage </span><b data-live="wht"></b> <button class="btn ghost small" type="button" data-act="sellspare" title="Sells everything in storage except what your own factories need">Sell all spare</button></span></div>
       <div class="pickrow mktq"><span class="lab">At a time</span><div class="seg wrap" role="group" aria-label="How many to buy or sell at a time">${MKT_QS.map(v => `<button type="button" data-act="mktq" data-v="${v}" aria-pressed="${String(v) === String(mq)}">${v === 'max' ? 'Max' : qty(v)}</button>`).join('')}</div></div>
       <div class="mlist"><div class="mrow mhead"><span class="good">GOOD</span><span class="sellp">SELL</span><span class="buyp">BUY</span><span class="chg">5 MIN</span><span class="trend">TREND</span><span class="have">YOU HAVE</span><span class="flow">OUTPUT</span><span class="acts"></span></div>${rows}</div>` };
   },
@@ -5912,10 +6174,14 @@ function placeToasts() {
   const top = $('#top'), box = $('#toasts'), inGame = top && !$('#app').hidden && top.offsetHeight;
   // v0.53: with a window open they sit at the bottom, not over what you're reading; otherwise clear of the tutorial's card
   const low = !!(inGame && UI.modal); box.classList.toggle('low', low);
+  // v0.54: beside a sideways phone's panel, not over it (they covered its Close button)
+  const sd = $('#side'), by = inGame && !low && isFlat() && UI.sheet && sd.offsetWidth ? VIEW.W - sd.offsetWidth : 0, x0 = by ? $('#mapwrap').offsetLeft + $('#main').offsetLeft : 0;
+  box.style.left = by ? (x0 + by) / 2 + 'px' : ''; box.style.maxWidth = by ? by - x0 - 16 + 'px' : '';
   if (low) { box.style.top = ''; return; }
-  let y = inGame ? top.offsetTop + top.offsetHeight + 10 : 12; const co = $('#coach');
-  if (inGame && !co.hidden && box.children.length) {
-    const c = co.getBoundingClientRect(), b = box.getBoundingClientRect();
+  let y = inGame ? top.offsetTop + top.offsetHeight + 10 : 12;
+  if (inGame && box.children.length) for (const co of [$('#coach'), $('#goalPill'), $('#cobar')]) {   // v0.54: the goal line and the companies' names too
+    if (co.hidden || !co.offsetHeight || co.offsetTop > 120) continue;
+    const c = boxOf(co), b = boxOf(box);
     if (b.left < c.right + 8 && b.right > c.left - 8) y = Math.max(y, co.offsetTop + $('#main').offsetTop + co.offsetHeight + 12);
   }
   box.style.top = y + 'px';
@@ -6007,6 +6273,9 @@ function renderNav() {
   $('#nav').innerHTML = b('prod', 'gear', 'Production', 'Produce', 'P') + b('market', 'crate', 'Market', 'Market', 'M') + b('stocks', 'bars', 'Invest', 'Invest', 'S') + b('orders', 'hamper', 'Orders', 'Orders', 'O') + b('board', 'trophy', 'Leaderboard', 'Ranks', 'L') + b('hq', 'house', 'HQ', 'HQ', 'H');
   $('#coinIcon').innerHTML = iconImg('coin', 36, 'Cash');
   $('#fullIcon').innerHTML = iconImg('full', 27);
+  $('#fullBtn').hidden = isHandset() && !canFull();   // v0.54: an iPhone has no full screen to go to
+  { const t = $('#turnBtn'), up = VIEW.want === 'side'; t.hidden = !isHandset(); t.title = up ? 'Play upright' : 'Play sideways'; t.setAttribute('aria-label', t.title); $('#turnIcon').innerHTML = iconImg('turn', 27); }
+  document.querySelectorAll('#top .pi').forEach(e => { e.innerHTML = iconImg(e.dataset.pi, 16); });
   renderSoundBtn();
 }
 function renderSoundBtn() {
@@ -6024,7 +6293,8 @@ const HELP = [
   { art: () => bigArt(buildingPreview('wood', 2)), t: 'Build', p: [
     'Tap an <b>empty lot</b> in town and pick a building.',
     '<b>Raw producers</b> (wood, wheat, ore) need nothing: they make goods and sell them for you, so your cash goes up on its own.',
-    'Tap a building to <b>upgrade</b> it. Each level is faster, and the building grows.'] },
+    'Tap a building to <b>upgrade</b> it. Each level is faster, and the building grows.',
+    ...(isTouch() ? ['<b>Drag</b> the map to look around, and use <b>two fingers</b> to zoom. ' + (isHandset() ? 'The game plays sideways; the <b>turn button</b> at the top switches it to upright and back.' : '')] : [])] },
   { art: () => bigArt(buildingPreview('planks', 3)), t: 'Make better goods', p: [
     'Open <b>Production</b> (P) to unlock new products.',
     '<b>Factories</b> turn goods into better goods: wood → planks → chairs → furniture → grand pianos.',
@@ -6093,11 +6363,12 @@ const HELP = [
     'Extra copies of a card are <b>spares</b>. Sell them in the <b>Shop</b> for <b>gems</b>, which buy <b>power-ups</b> (Rush, New orders, Overtime and Golden Hour, for Brick & Coin; others for Olympus Hunt) and forge cards you’re missing. A power-up arrives in your company within a few seconds.',
     'In <b>Trades</b> you can swap spares with other players, card for card. Both sides have to be close in value.'] }] : []),
 ];
+const noKeys = t => isTouch() ? t.replace(/ \(or press [^)]*\)| \([A-Z]\)/g, '') : t;   // v0.54: a phone has no P to press
 function bigArt(src) { return `<img src="${src}" alt="">`; }
 function icoArt(name) { return `<img class="ico" src="${iconURL(name)}" alt="">`; }
 function helpHTML() {
   const n = HELP.length, k = UI.helpPg = clamp(UI.helpPg, 0, n - 1), h = HELP[k];
-  return `<div class="hpage"><div class="hart">${h.art()}</div><div><h3>${h.t}</h3>${h.p.map(x => `<p>${x}</p>`).join('')}</div></div>
+  return `<div class="hpage"><div class="hart">${h.art()}</div><div><h3>${h.t}</h3>${h.p.map(x => `<p>${noKeys(x)}</p>`).join('')}</div></div>
     <div class="hnav"><button class="btn ghost small" type="button" data-act="helppg" data-v="-1" ${k === 0 ? 'disabled' : ''}>Back</button>
       <span class="hdots" role="img" aria-label="Page ${k + 1} of ${n}">${HELP.map((_, i) => `<i class="${i === k ? 'on' : ''}"></i>`).join('')}</span>
       <button class="btn small" type="button" data-act="helppg" data-v="1" ${k === n - 1 ? 'disabled' : ''}>Next</button></div>`;
@@ -6108,7 +6379,8 @@ function settingsHTML() {
   return `<div class="sets">
     <div class="setrow"><span>Music</span>${onOff('musicOn')}<input type="range" min="0" max="10" step="1" value="${Math.round(A.music * 10)}" data-set="music" aria-label="Music volume"></div>
     <div class="setrow"><span>Sound effects</span>${onOff('sfxOn')}<input type="range" min="0" max="10" step="1" value="${Math.round(A.sfx * 10)}" data-set="sfx" aria-label="Sound effects volume"></div>
-    <div class="setrow"><span>Full screen</span><button class="btn ghost small" type="button" data-act="full">${document.fullscreenElement || document.webkitFullscreenElement ? 'Leave full screen' : 'Go full screen'}</button></div>
+    ${isHandset() ? `<div class="setrow"><span>Hold your phone</span><div class="seg" role="group" aria-label="Which way up to play">${[['side', 'Sideways'], ['up', 'Upright']].map(([v, l]) => `<button type="button" data-act="${VIEW.want === v ? '' : 'flip'}" aria-pressed="${VIEW.want === v}">${l}</button>`).join('')}</div></div>` : ''}
+    ${isHandset() && !canFull() ? '' : `<div class="setrow"><span>Full screen</span><button class="btn ghost small" type="button" data-act="full">${document.fullscreenElement || document.webkitFullscreenElement ? 'Leave full screen' : 'Go full screen'}</button></div>`}
     <p class="muted" style="font-size:12px">Each part of town has its own tune. Sound settings are kept on this device.</p></div>`;
 }
 function playTime(sec) { const m = Math.floor(sec / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; }
@@ -6206,7 +6478,8 @@ function renderTitle(page) {
     ${cardsOn() ? `<button type="button" class="tbtn" data-act="cards">Trading Cards<small>${esc(cardsLine())}</small></button>` : ''}
     ${NET.token || bakLocalList().length ? '<button type="button" class="tbtn" data-act="tpage" data-v="saves">Earlier saves<small>Get back a company that was replaced</small></button>' : ''}
     ${!NET_API ? '' : NET.token ? `<div class="tacct">Inspirapixel account: <b>${esc(NET.name)}</b> · <button type="button" class="linkbtn" data-act="tpage" data-v="account">Account</button>${cmOwner() ? ' · <button type="button" class="linkbtn" data-act="tpage" data-v="owner">Dashboard</button>' : ''}</div>`
-      : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}</nav>`;
+      : '<button type="button" class="tbtn" data-act="tpage" data-v="account">Play Online<small>Log into your Inspirapixel account</small></button>'}
+    ${isHandset() ? `<button type="button" class="tturn" data-act="flip">${iconImg('turn', 18)} ${VIEW.want === 'side' ? 'Play holding the phone upright' : 'Play sideways'}</button>` : ''}</nav>`;
   const box = $('#tbox');
   box.className = 'tbox' + (pg === 'home' ? '' : ' sub');
   box.innerHTML = head + (pg === 'home' ? home : `<section class="tpanel${pg === 'owner' || pg === 'news' ? ' wide' : ''}">${TPAGES[pg]()}</section>`);
@@ -6264,7 +6537,7 @@ function renderTitleMarket() {
 function paintTitleTown() {
   const el = $('#ttown'); if (!el) return;
   if (!TITLE_TOWN) TITLE_TOWN = townPostcard();
-  const k = Math.max(1, Math.floor(innerHeight / 300));
+  const k = Math.max(1, Math.floor(VIEW.H / 300));
   el.style.backgroundImage = `url(${TITLE_TOWN})`; el.style.backgroundSize = `${WORLD_W * k}px ${WORLD_H * k}px`;
 }
 function townPostcard() {
@@ -7515,9 +7788,11 @@ function lineGoods(a, b) {   // what a can send b: what a makes, the goods b's f
 // the names on the map: one tap to switch. Only with two or more companies
 function renderCobar() {
   const el = $('#cobar'); if (!el) return;
-  const l = allCos(), sig = l.length < 2 ? '' : l.map(c => c.company + (c === S ? '*' : '')).join('|') + (UI.sheet && isPhone() ? 's' : '');
-  if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = !sig || (UI.sheet && isPhone());
+  const l = allCos(), sig = l.length < 2 ? '' : l.map(c => c.company + (c === S ? '*' : '')).join('|') + ((UI.sheet || UI.tear) && isPhone() ? 's' : '') + modeNow();
+  if (el.dataset.sig === sig) return; el.dataset.sig = sig; el.hidden = l.length < 2 || ((UI.sheet || UI.tear) && isPhone());
+  $('#mapwrap').classList.toggle('cos', !el.hidden);
   el.innerHTML = l.length < 2 ? '' : l.map((c, i) => `<button type="button" data-act="gogo" data-i="${i}" aria-pressed="${c === S}" title="${esc(c.company)}">${esc(c.company)}</button>`).join('') + '<button type="button" data-act="group" title="Your companies" aria-label="Your companies">☰</button>';
+  const on = el.querySelector('[aria-pressed=true]'); if (on) el.scrollLeft = Math.max(0, on.offsetLeft - 40);   // v0.54: one line on a phone, which slides
 }
 Object.assign(MODAL, {
   // v0.24: three tabs. Companies: a short list, and one company's settings at a time. Supply lines: what's moving, and the lines
@@ -7864,12 +8139,13 @@ function updateCoach() {
   const txt = st.text(), sig = S.tut + '|' + txt;
   if (el.dataset.sig !== sig) {
     el.dataset.sig = sig;
-    el.innerHTML = `<p class="c-txt">${txt}</p><div class="c-row"><span class="c-step">Tutorial ${S.tut + 1} of ${TUT.length}</span>${st.btn
+    el.innerHTML = `<p class="c-txt">${txt}</p><div class="c-row${st.btn ? '' : ' sk'}"><span class="c-step">Tutorial ${S.tut + 1} of ${TUT.length}</span>${st.btn
       ? `<button type="button" class="btn small gold" data-act="tutdone">${st.btn}</button>`
       : '<button type="button" class="c-skip" data-act="tutdone">Skip tutorial</button>'}</div>`;
   }
   if (el.hidden) { el.hidden = false; renderGoalPill(); }
-  TUTLOT = st.lot ? st.lot() : -1;
+  const was = TUTLOT; TUTLOT = st.lot ? st.lot() : -1;
+  if (TUTLOT >= 0 && TUTLOT !== was && isPhone() && !UI.sheet) showSpot(TUTLOT);   // v0.54: the card used to cover the building it pointed at
   setCoachHi(st.el ? st.el() : null);
 }
 // the bouncing arrow over the lot to tap (drawn on the town canvas)
@@ -8238,7 +8514,7 @@ const SPLASH = (() => {
     x += rows[0].length + 1;
   }
   const W = x - 1;
-  let s = Math.max(2, Math.min(12, Math.floor(Math.min(innerWidth * 0.72 / W, innerHeight * 0.3 / ROWS))));
+  let s = Math.max(2, Math.min(12, Math.floor(Math.min(VIEW.W * 0.72 / W, VIEW.H * 0.3 / ROWS))));
   s -= s % 2;                                        // the dot pixels are half a letter pixel, so keep s even
   const h = s / 2;
   cv.width = W * s; cv.height = ROWS * s;
@@ -8312,6 +8588,7 @@ const SPLASH = (() => {
     if (ready) leave(); else skipped = true;        // a press mid-animation jumps to the finished logo and its prompt
   };
   for (const ev of EVS) addEventListener(ev, onInput, true);
+  addEventListener('touchend', viewStart, { once: true });   // v0.54: that first press may also go full screen, sideways (Android)
 
   const frame = now => {
     if (!t0) t0 = now;
@@ -8342,10 +8619,10 @@ function noteInput() {
   idleFrom = null; AWAY_RATE = 1; RENT_RATE = 1;
 }
 for (const ev of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart']) addEventListener(ev, noteInput, { passive: true, capture: true });
-const CAM = { x: TX, y: TY, s: 2, tx: null, ty: null, vw: MAP_W, vh: MAP_H, set: false };
+const CAM = { z: 1, x: TX, y: TY, s: 2, tx: null, ty: null, vw: MAP_W, vh: MAP_H, set: false };
 const popAcc = {};
-const isPhone = () => (innerWidth <= 900 && innerHeight > innerWidth) || (innerWidth > innerHeight && innerHeight <= 540);   // upright phone, or a phone on its side
-const isFlat = () => innerWidth > innerHeight && innerHeight <= 540;
+const isPhone = () => (VIEW.W <= 900 && VIEW.H > VIEW.W) || (VIEW.W > VIEW.H && VIEW.H <= 540);   // upright phone, or a phone on its side
+const isFlat = () => VIEW.W > VIEW.H && VIEW.H <= 540;
 
 /* ---------- camera ---------- */
 function clampCam() {
@@ -8356,7 +8633,7 @@ function centerOn(wx, wy, smooth) {
   if (smooth) { CAM.tx = wx - CAM.vw / 2; CAM.ty = wy - CAM.vh / 2; }
   else { CAM.x = wx - CAM.vw / 2; CAM.y = wy - CAM.vh / 2; CAM.tx = CAM.ty = null; clampCam(); }
 }
-function camHome() { if (isPhone()) centerOn(TX + 240, TY + 146); else centerOn(TX + MAP_W / 2, TY + 136); }
+function camHome() { if (isPhone()) centerOn(TX + 240 - (isFlat() && tutActive() ? 34 : 0), TY + 146 - (tutActive() ? 14 : 0));   /* v0.54: clear of the tutorial's card */ else centerOn(TX + MAP_W / 2, TY + 136); }
 function resize() {
   const wrap = $('#mapwrap'), cw = Math.max(50, wrap.clientWidth), ch = Math.max(50, wrap.clientHeight);
   let s;
@@ -8364,6 +8641,7 @@ function resize() {
   else if (isPhone()) s = clamp(Math.min(cw / 220, ch / 190), 1.5, 2.6);           // big enough to tap a lot with a thumb
   else { const fit = Math.min(cw / (MAP_W + 6), ch / (MAP_H + 6)); s = fit >= 1 ? Math.max(1, Math.floor(fit + .12)) : fit; }   // whole pixels look sharpest; crop a sliver rather than shrink
   const keepX = CAM.x + CAM.vw / 2, keepY = CAM.y + CAM.vh / 2;
+  if (isPhone()) { const least = Math.max(1, cw / WORLD_W, ch / WORLD_H); CAM.z = clamp(CAM.z, least / s, Math.max(1, 4 / s)); s *= CAM.z; }   // v0.54: as far as two fingers have zoomed it
   CAM.s = Math.max(.5, s);
   CAM.vw = Math.ceil(cw / CAM.s); CAM.vh = Math.ceil(ch / CAM.s);
   canvas.width = CAM.vw; canvas.height = CAM.vh;
@@ -8372,6 +8650,8 @@ function resize() {
   if (!CAM.set) { camHome(); CAM.set = true; } else centerOn(keepX, keepY);
   renderZoneLabels();
 }
+// v0.54: the map's space can change without the window changing (the news strip appearing under it): fit it again
+if (window.ResizeObserver) { let was = ''; new ResizeObserver(() => { const w = $('#mapwrap'), now = w.clientWidth + 'x' + w.clientHeight; if (!running || !w.clientWidth || now === was) return; was = now; const { tx, ty } = CAM, hw = CAM.vw / 2, hh = CAM.vh / 2; resize(); if (tx != null) centerOn(tx + hw, ty + hh, true); }).observe($('#mapwrap')); }
 function stepCamera(dt) {
   if (CAM.tx == null) return;
   const k = Math.min(1, dt * 9);
@@ -8451,7 +8731,7 @@ function render(t) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const ov = $('#overlay'), tr = `translate(${offX() * CAM.s}px,${offY() * CAM.s}px)`;
-  if (ov.style.transform !== tr) ov.style.transform = tr;
+  if (ov.style.transform !== tr) { ov.style.transform = tr; signsFit(); }
   // which area is in the middle of the view (for the jump buttons)
   const mid = CAM.x + CAM.vw / 2 - TX, midY = CAM.y + CAM.vh / 2 - TY, b = midY > HILL.y + 20 ? 3 : mid < 165 ? 0 : mid < 318 ? 1 : 2;
   for (const btn of document.querySelectorAll('.dist button')) btn.classList.toggle('on', +btn.dataset.b === b);
@@ -8467,7 +8747,15 @@ function renderZoneLabels() {
       html += `<div class="zlabel" style="left:${x * CAM.s}px;top:${y * CAM.s}px">${ZONE_NAME[b].toUpperCase()}<small>Opens at Level ${L} · ${money(LEVELS[L].nw, false)}</small></div>`;
   }
   $('#overlay').querySelectorAll('.zlabel').forEach(e => e.remove());
-  $('#overlay').insertAdjacentHTML('beforeend', html);
+  $('#overlay').insertAdjacentHTML('beforeend', html); signsFit();
+}
+// v0.54: a sign half off the map's edge read as a bug on a phone ("T ROW, el 2"): it shows once nearly all of it is in view
+function signsFit() {
+  if (!isPhone()) return; const w = CAM.vw * CAM.s, h = CAM.vh * CAM.s, ox = offX() * CAM.s, oy = offY() * CAM.s, tool = isFlat() ? 62 : 58, foot = isFlat() ? 24 : 4;   // (the hammer's corner, and the news strip along the bottom)
+  for (const e of document.querySelectorAll('#overlay .zlabel')) {
+    const x = parseFloat(e.style.left) + ox, y = parseFloat(e.style.top) + oy, half = (e._w || (e._w = e.offsetWidth)) / 2, up = (e._h || (e._h = e.offsetHeight)) / 2;
+    e.classList.toggle('off', x - half < -10 || x + half > w + 10 || (y + up > h - foot - tool && (y + up > h - foot || x + half > w - tool)));
+  }
 }
 function floatText(i, text) {
   const { x, y } = lotXY(i), el = document.createElement('div');
@@ -8476,27 +8764,33 @@ function floatText(i, text) {
 }
 function renderGoalPill() {
   const g = curGoal(mainCo()), el = $('#goalPill'), P = goalProgress(g), h = S === mainCo() ? hintTxt(saveHint()) : '';   // v0.31: level goals say how far you've got, and what you're saving for
-  const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(g.text)}`) : '<b>All goals done!</b>';
+  const txt = g ? (P && P.have < P.need ? `<b>Goal:</b> ${g.lv ? `Open ${LEVELS[g.lv].name}` : 'Grow your company'}: ${moneyS(P.have)} of ${moneyS(P.need)}` : `<b>Goal:</b> ${esc(noKeys(g.text))}`) : '<b>All goals done!</b>';
   const key = txt + '|' + h;
   if (el.dataset.g !== key) { el.innerHTML = `${iconImg('trophy', 27)}<div class="gp"><span>${txt}</span>${h ? `<small class="ghint">${esc(h)}</small>` : ''}</div>`; el.dataset.g = key; }
   el.hidden = (!!UI.sheet && isPhone()) || !!UI.tear || tutActive() || pubTutActive() || grpTutActive() || S !== mainCo();   // the tutorial card takes its place
 }
 
 /* ---------- bottom sheet (phones) ---------- */
-function setSheet(open) { UI.sheet = open; $('#side').classList.toggle('open', open); renderGoalPill(); }
+function setSheet(open) { UI.sheet = open; $('#side').classList.toggle('open', open); $('#mapwrap').classList.toggle('panel', open); renderGoalPill(); }
+{ let at = null; const side = $('#side');
+  side.addEventListener('touchstart', e => { at = e.touches.length === 1 && e.target.closest('.sheet-bar') && !e.target.closest('button') ? ptOf(e.touches[0]) : null; }, { passive: true });
+  side.addEventListener('touchend', e => { if (!at) return; const q = ptOf(e.changedTouches[0]), d = isFlat() ? q.x - at.x : q.y - at.y; at = null; if (d > 36) { sfx('tap'); selectLot(-1); } });
+}
 function selectLot(i) {
   UI.sel = i >= 0 ? { i } : null; UI.confirm = ''; UI.rep = null;
   renderSide(true);
   if (isPhone()) {
     setSheet(i >= 0);
-    // keep the tapped lot visible above the sheet
-    if (i >= 0 && isFlat()) {   // v0.36: up and down too (a building picked from a list, or the top bar's Factories, could be out of sight)
-      const { x, y } = spotXY(i), visW = CAM.vw - $('#side').offsetWidth / CAM.s, sx = TX + x + LOT / 2, sy = TY + y + LOT / 2;
-      const ox = sx - CAM.x > visW - 24 || sx - CAM.x < 24, oy = sy - CAM.y > CAM.vh - 30 || sy - CAM.y < 24;
-      if (ox || oy) centerOn(ox ? sx + CAM.vw / 2 - visW / 2 : CAM.x + CAM.vw / 2, oy ? sy : CAM.y + CAM.vh / 2, true);
-    }
-    else if (i >= 0) { const { x, y } = spotXY(i), sheetH = $('#side').offsetHeight / CAM.s, visH = CAM.vh - Math.min(sheetH, CAM.vh * .7); const sy = TY + y + LOT / 2; if (sy - CAM.y > visH - 24) centerOn(TX + x + LOT / 2, sy + CAM.vh / 2 - visH / 2, true); }
-  }
+    if (i >= 0) showSpot(i);
+  } else if (i >= 0) showSpot(i, 0);   // a laptop: only if it's out of sight
+}
+// on a phone: slide the map until this lot can be seen, clear of an open panel and of the tutorial's card
+function showSpot(i, edge = 24) {
+  const { x, y } = spotXY(i), flat = isFlat(), side = UI.sheet ? $('#side') : null, sx = TX + x + LOT / 2, sy = TY + y + LOT / 2;
+  const W = CAM.vw - (side && flat ? side.offsetWidth / CAM.s : 0), H = CAM.vh - (side && !flat ? Math.min(side.offsetHeight / CAM.s, CAM.vh * .7) : 0);
+  const top = $('#coach').hidden ? 0 : (flat ? 78 : side ? 58 : 100) / CAM.s;
+  const ox = sx - CAM.x > W - edge || sx - CAM.x < edge, oy = sy - CAM.y > H - edge || sy - CAM.y < (edge ? top + edge + 2 : 0);
+  if (ox || oy) centerOn(ox ? sx + CAM.vw / 2 - W / 2 : CAM.x + CAM.vw / 2, oy ? sy + CAM.vh / 2 - (top + H) / 2 : CAM.y + CAM.vh / 2, true);
 }
 
 /* ---------- loop ---------- */
@@ -8535,60 +8829,67 @@ LOG.onLevel = L => {
 /* ---------- input: tap to select, drag to look around ---------- */
 let drag = null;
 function lotAt(ev) {
-  const r = canvas.getBoundingClientRect(), x = (ev.clientX - r.left) / CAM.s - offX(), y = (ev.clientY - r.top) / CAM.s - offY();
+  const r = boxOf(canvas), q = ptOf(ev), x = (q.x - r.left) / CAM.s - offX(), y = (q.y - r.top) / CAM.s - offY();
   for (let i = 0; i < LOTS; i++) { const p = lotXY(i); if (x >= p.x - 2 && x < p.x + LOT + 2 && y >= p.y - 2 && y < p.y + LOT + 2) return i; }
   for (let k = 0; k < PLOTS.length; k++) { const p = PLOTS[k]; if (x >= p.x - 2 && x < p.x + PLOT + 2 && y >= p.y - 6 && y < p.y + PLOT + 2) return 100 + k; }
   for (let k = 0; k < LANDMARKS.length; k++) { const L = LANDMARKS[k]; if (lmOpen(L) && x >= L.x - 2 && x < L.x + LM_W + 2 && y >= LM_Y - 2 && y < LM_Y + LM_H + 8) return 200 + k; }   // v0.23
   return -1;
 }
+// v0.54: two fingers zoom (a second finger used to make the map jump to it)
+const FING = new Map(); let pinch = null;
+function pinchNow() { const [a, b] = [...FING.values()], r = boxOf(canvas); return { d: Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2 - r.left, y: (a.y + b.y) / 2 - r.top }; }
+function zoomMap(z, px, py, wx, wy) {   // keep the spot of town (wx, wy) under the point (px, py) of the map
+  CAM.z = z; CAM.tx = CAM.ty = null; resize(); CAM.x = wx - px / CAM.s; CAM.y = wy - py / CAM.s; clampCam();
+}
 canvas.addEventListener('pointerdown', e => {
   if (e.button > 0) return;
-  drag = { x: e.clientX, y: e.clientY, cx: CAM.x, cy: CAM.y, moved: false };
+  if (e.pointerType === 'touch') { if (e.isPrimary) FING.clear(); FING.set(e.pointerId, ptOf(e)); }
   CAM.tx = CAM.ty = null;
+  if (FING.size === 2) { const n = pinchNow(); drag = null; pinch = { d: n.d, z: CAM.z, wx: CAM.x + n.x / CAM.s, wy: CAM.y + n.y / CAM.s }; }
+  else if (FING.size < 2) { const q = ptOf(e); drag = { x: q.x, y: q.y, cx: CAM.x, cy: CAM.y, moved: false }; }
   try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
 });
 canvas.addEventListener('pointermove', e => {
+  if (FING.has(e.pointerId)) FING.set(e.pointerId, ptOf(e));
+  if (pinch && FING.size === 2) { const n = pinchNow(); zoomMap(pinch.z * n.d / pinch.d, n.x, n.y, pinch.wx, pinch.wy); return; }
   if (drag) {
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    const q = ptOf(e), dx = q.x - drag.x, dy = q.y - drag.y;
     if (!drag.moved && Math.hypot(dx, dy) > 8) { drag.moved = true; canvas.classList.add('dragging'); }
     if (drag.moved) { CAM.x = drag.cx - dx / CAM.s; CAM.y = drag.cy - dy / CAM.s; clampCam(); }
   }
   if (e.pointerType === 'mouse') HOVER = drag && drag.moved ? -1 : lotAt(e);
 });
-canvas.addEventListener('pointerup', e => { if (drag && !drag.moved) { const i = lotAt(e); if (UI.tear) tearTap(i); else { if (i >= 0) sfx('select'); selectLot(i); } } drag = null; canvas.classList.remove('dragging'); });
-canvas.addEventListener('pointercancel', () => { drag = null; canvas.classList.remove('dragging'); });
+function fingerUp(e) {   // a finger lifted: the one still down carries on dragging, and never counts as a tap
+  FING.delete(e.pointerId); if (!pinch) return false;
+  if (FING.size < 2) { pinch = null; const q = [...FING.values()][0]; drag = q ? { x: q.x, y: q.y, cx: CAM.x, cy: CAM.y, moved: true } : null; }
+  return true;
+}
+canvas.addEventListener('pointerup', e => { if (fingerUp(e)) return; if (drag && !drag.moved) { const i = lotAt(e); if (UI.tear) tearTap(i); else { if (i >= 0) sfx('select'); selectLot(i); } } drag = null; canvas.classList.remove('dragging'); });
+canvas.addEventListener('pointercancel', e => { FING.delete(e.pointerId); pinch = null; drag = null; canvas.classList.remove('dragging'); });
 canvas.addEventListener('pointerleave', () => { HOVER = -1; });
 canvas.addEventListener('wheel', e => { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += e.deltaX / CAM.s; CAM.y += e.deltaY / CAM.s; clampCam(); }, { passive: false });
 
 function toggleFullscreen() {
   const d = document, el = d.documentElement;
-  const isFull = d.fullscreenElement || d.webkitFullscreenElement;
-  const fail = () => toast('Full screen is blocked here. Open the game in its own browser tab, or on iPhone use Share → Add to Home Screen.', 'bad', 5000);
+  const fail = () => toast(isHandset() ? 'Full screen isn’t available in this browser. On an iPhone, use Share → Add to Home Screen, then open it from there.' : 'Full screen is blocked here. Open the game in its own browser tab.', 'bad', 5000);
   try {
-    if (isFull) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
-    const req = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (!req) return fail();
-    const p = req.call(el, { navigationUI: 'hide' });
-    const lock = () => { try { const o = screen.orientation; if (o && o.unlock) o.unlock(); } catch (e) {} };   // v0.52: free to turn either way (it used to lock landscape)
-    if (p && p.then) p.then(lock, fail); else lock();
+    if (fullNow()) { (d.exitFullscreen || d.webkitExitFullscreen).call(d); return; }
+    if (!canFull()) return fail();
+    const p = (el.requestFullscreen || el.webkitRequestFullscreen).call(el, { navigationUI: 'hide' });
+    if (p && p.then) p.then(viewLock, fail); else viewLock();   // v0.54: on a phone, sideways again (12_view.js)
   } catch (e) { fail(); }
 }
-// v0.52: held upright, the game turns itself sideways: full screen, locked to landscape (Android does it even with
-// auto-rotate off). Where a phone won't allow it (iPhone, some in-app browsers), the rotate screen says what to switch on.
-function turnSideways() {
-  const d = document, el = d.documentElement, why = document.querySelector('#rotate .rot-why');
-  const say = () => { why.hidden = false; why.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent)
-    ? 'iPhone can’t turn it for you: swipe down for Control Center, switch off Portrait Orientation Lock, then turn your phone.'
-    : 'Couldn’t turn it from here. Switch on Auto-rotate in your phone’s quick settings, then turn your phone.'; };
-  try {
-    const req = el.requestFullscreen || el.webkitRequestFullscreen, full = d.fullscreenElement || d.webkitFullscreenElement;
-    const go = full || !req ? Promise.resolve() : req.call(el, { navigationUI: 'hide' });
-    Promise.resolve(go).then(() => screen.orientation && screen.orientation.lock ? screen.orientation.lock('landscape') : Promise.reject()).catch(turnOver);
-  } catch (e) { turnOver(); }
-  function turnOver() { if (window.top !== window || !/^https?:$/.test(location.protocol)) return say(); try { saveLocal(); } catch (e) {} location.replace('/turned.html' + location.search); }
+// v0.54: the turn button: from sideways to upright and back, kept on this device
+function flipView() {
+  const up = VIEW.want === 'side'; VIEW.want = up ? 'up' : 'side';
+  try { localStorage.setItem(VIEW_KEY, VIEW.want); } catch (e) {}
+  viewLock(); viewFit(); dispatchEvent(new Event('resize'));
+  setTimeout(() => {
+    const flat = VIEW.W > VIEW.H;
+    toast(up ? (flat ? 'Now turn your phone upright' : 'Playing upright. The same button turns it back') : VIEW.turned ? 'Playing sideways: turn your phone' : flat ? 'Playing sideways' : 'Now turn your phone sideways', '', 3000);
+  }, up ? 500 : 60);
 }
-document.getElementById('rotate').addEventListener('click', e => { if (!e.target.closest('[data-act]')) turnSideways(); });   // a tap anywhere on it
-['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(resize, 60)));
+['fullscreenchange', 'webkitfullscreenchange'].forEach(ev => document.addEventListener(ev, () => setTimeout(() => { viewFit(); dispatchEvent(new Event('resize')); UI.modalSig = ''; if (!running && UI.tpage === 'settings') renderTitle(); }, 60)));
 
 // actions with their own sound (played once they succeed); every other button just clicks
 const ACT_SND = { build: 'build', replace: 'build', fillall: 'build', upgrade: 'upgrade', upall: 'upgrade', hqup: 'upgrade', whup: 'upgrade', preno: 'upgrade', unlock: 'unlock',
@@ -8665,7 +8966,7 @@ function act(el) {
     case 'shopall': { const k = el.dataset.v, q = shopAllQuote(k); err = shopBuyAll(k); if (!err) { toast(`${SHOP[k].name}: ${q.n} compan${q.n === 1 ? 'y' : 'ies'} upgraded for ${money(q.cost, false)}`, 'good'); sfx('coins'); } break; }
     case 'mktq': mainCo().mktQ = el.dataset.v === 'max' ? 'max' : +el.dataset.v; break;   // v0.35: how many the Market's Buy and Sell move
     case 'pubsell': pubAct(pubTrade(UI.pubSel, 'sell', +el.dataset.v), 'sell'); return;
-    case 'usesave': { const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
+    case 'usesave': { viewStart(); const o = el.dataset.v === 'cloud' ? NET.cloud : loadLocal(); if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } return; }   // saved (here and online) once time away is paid
     // v0.34: this copy was behind another tab or device (the "Saved somewhere else" page): load the newer one, or keep this one
     case 'clashload': { const e = $('#clashErr'); if (e) e.textContent = 'Loading…';
       netFetchSave().then(() => { if (!NET.cloud || !NET.cloud.company) throw new Error('There’s no company saved online any more.'); if (S) bakLocalPush(serialize(), 'older'); LOCAL_ID = saveId(NET.cloud); NET.clash = null; UI.confirm = ''; NET.base = NET.cloudAt; adopt(JSON.parse(JSON.stringify(NET.cloud))); begin(true); })
@@ -8694,7 +8995,8 @@ function act(el) {
     case 'cards': cardsOpen(); return;                     // v0.52: Trading Cards
     case 'owner': openModal('owner'); return;
     case 'full': toggleFullscreen(); return;
-    case 'turn': turnSideways(); return;   // v0.52
+    case 'flip': flipView(); return;   // v0.54
+    case 'lvinfo': toast(S.level < TOP_LEVEL ? `Level ${S.level + 1} opens at ${money(LEVELS[S.level + 1].nw, false)}. You’re at ${money(levelValue(), false)}: your company’s value, plus all you’ve put into your HQ, storage and research` : `Level ${TOP_LEVEL}: the Tycoon of Millbrook`, '', 4500); return;
     case 'prod': UI.webSel = UI.webSel || S.start; openModal('prod'); return;
     case 'market': openModal('market'); return;
     case 'stocks': openInvest(); return;
@@ -8736,7 +9038,12 @@ function act(el) {
     case 'flow': S.flow[p] = el.dataset.v; break;
     case 'fixbuy': { const l = S.lots[+el.dataset.i]; if (l) l.autoBuy = true; break; }
     case 'unlock': err = unlock(p); if (!err) toast(`${PRODUCTS[p].name} unlocked`, 'good'); break;
-    case 'webnode': UI.webSel = p; break;
+    case 'webnode': UI.webSel = p;
+      if (treeW() && !isFlat()) setTimeout(() => {   // v0.54: on an upright phone its details are under the chart: bring them up (a tap seemed to do nothing)
+        const sh = $('#modal .sheet'), d = $('.web-detail'); if (!d) return;
+        const y = d.offsetTop - sh.clientHeight * .52; if (sh.scrollTop < y) sh.scrollTo({ top: y, behavior: 'smooth' });
+      }, 30);
+      break;
     case 'sell': err = manualSell(p, el.dataset.q === 'all' || el.dataset.q === 'max' ? Infinity : +el.dataset.q); break;
     case 'buy': { const q = el.dataset.q === 'max' ? maxBuy(p) : +el.dataset.q; err = q > 0 ? manualBuy(p, q) : whUsed() >= whMax() ? 'Storage full' : 'Not enough cash'; if (!err && el.dataset.q === 'max') toast(`Bought ${qty(q)} ${PRODUCTS[p].name}`, 'good'); break; }   // v0.35: Max
     case 'mktf': UI.mktFilter = el.dataset.v; break;
@@ -8767,7 +9074,7 @@ function act(el) {
     }
     case 'reset': if (UI.confirm === 'reset') { UI.confirm = ''; saveLocal(); bakLocalNow('over'); LOCAL_ID = ''; /* v0.48: kept under Earlier saves */ try { localStorage.removeItem(SAVE_KEY); } catch (e) {} netClearSave(); running = false; closeModal(); S = ROOT = null; showTitle('new'); return; } UI.confirm = 'reset'; break;
     case 'pick': UI.startPick = p; for (const b of document.querySelectorAll('.pick')) b.setAttribute('aria-pressed', b.dataset.p === p); return;
-    case 'continue': {   // no save before begin(): saving stamps the time, and time away is worked out from it
+    case 'continue': { viewStart();   // no save before begin(): saving stamps the time, and time away is worked out from it
       const go = () => { if (running) return; el.disabled = false; refreshTitleSave(); const o = TITLE_SAVE; if (o === 'both') { renderTitle('pick'); return; } if (o) { NET.base = netBaseFor(o); adopt(JSON.parse(JSON.stringify(o))); begin(true); } };
       if (NET.token && NET_API) { el.disabled = true; netFetchSave().then(go, go); } else go();   // v0.34: the server's latest copy first (another device may have played since)
       return; }
@@ -8829,8 +9136,19 @@ document.addEventListener('keydown', e => {
   const pan = { arrowleft: [-40, 0], arrowright: [40, 0], arrowup: [0, -40], arrowdown: [0, 40] }[k];
   if (pan && !UI.modal) { e.preventDefault(); CAM.tx = CAM.ty = null; CAM.x += pan[0]; CAM.y += pan[1]; clampCam(); }
 });
-let wasMode = isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk';
-addEventListener('resize', () => { if (!running) return; const md = isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk'; if (md !== wasMode) { wasMode = md; setSheet(false); CAM.set = false; UI.sideSig = ''; renderSide(true); renderNav(); } resize(); });
+let wasMode = isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk';   // (set again by begin())
+const modeNow = () => isFlat() ? 'flat' : isPhone() ? 'phone' : 'desk';
+addEventListener('resize', () => {
+  if (!running) return;
+  const md = modeNow();
+  if (md !== wasMode) {   // the phone was turned: the same spot of town, the same building and the same window, laid out anew
+    const mx = CAM.x + CAM.vw / 2, my = CAM.y + CAM.vh / 2, open = UI.sheet && !!UI.sel, i = open ? UI.sel.i : -1;
+    wasMode = md; FING.clear(); pinch = drag = null; CAM.z = 1; UI.sideSig = ''; renderNav(); setSheet(false); resize(); centerOn(mx, my);
+    if (open) selectLot(i); else renderSide(true);
+    if (UI.modal && !typingIn($('#mBody'))) { UI.modalSig = ''; renderModal(true); }
+    renderCobar(); renderGoalPill(); placeToasts();
+  } else resize();
+});
 document.addEventListener('visibilitychange', () => {
   if (!running) return;
   if (document.hidden) { hiddenAt = nowMs(); saveLocal(); netSaveNow(true); }
@@ -8858,7 +9176,7 @@ function startNew() {
   if (ex && UI.confirm !== 'tnew') { UI.confirm = 'tnew'; sfx('tap'); $('#tgo').textContent = `Tap again to replace ${ex.company}`; $('#tgo').classList.replace('gold', 'danger'); return; }
   UI.confirm = '';
   NET.base = NET.cloudAt; NET.clash = null; NET.fresh = true;   // v0.34: a new company replaces the one online, on purpose (v0.48: kept as an earlier save)
-  bakLocalNow('new'); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); netHit('new'); begin(false);
+  bakLocalNow('new'); viewStart(); newGame(name, UI.startPick); LOCAL_ID = saveId(ROOT); S.settings = AUD.set; saveLocal(); netSaveNow(); sfx('goal'); netHit('new'); begin(false);
 }
 // v0.07: log in or create an account from the starting menu's Play Online page
 async function doLogin(create) {
@@ -8891,7 +9209,7 @@ function begin(loaded) {
   mainCo().settings = AUD.set;   // sound settings belong to the device (SOUND_KEY); the save keeps a copy for older versions
   clearInterval(titleTimer);
   $('#start').hidden = true; $('#app').hidden = false;
-  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
+  UI.sel = null; UI.sheet = false; UI.tutT = S.t; CAM.set = false; CAM.z = 1; wasMode = modeNow(); $('#tearIcon').innerHTML = iconImg('hammer', 27); tearMode(false); renderNav(); resize(); afterLoad(); setSheet(false); updateCoach();
   musicStart();
   WT = worldNow(); worldReset(); simBuysTake(null); prefillGoodsHist(); renderTicker();   // v0.50: the made-up companies you've bought
   lastInput = nowMs(); idleFrom = null;
@@ -8915,7 +9233,7 @@ function boot() {
   netHit('visit');   // v0.50: once a day per browser, for the owner's dashboard
   SPLASH.done.then(() => { if (!running) musicStart(); });   // the menu music once the splash has gone (that press lets the browser play sound)
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (running) resize(); });
-  addEventListener('resize', () => { if (!running && !$('#start').hidden) paintTitleTown(); });
+  addEventListener('resize', () => { if (!running && !$('#start').hidden) { paintTitleTown(); if (UI.tpage === 'home' || UI.tpage === 'settings') renderTitle(); } });
 }
 // test hook for automated playtests
 window.__game = { get S() { return S; }, CAM, step, build, upgrade, unlock, upgradeHQ, upgradeWH, netWorth, price, buyAsset, sellAsset, playerRank, capUsed, capMax, efficiency, profitPerMin, AUD, sfx, TUT,
