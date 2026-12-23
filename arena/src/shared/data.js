@@ -83,7 +83,7 @@ export const BUILDINGS = {
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
   // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
-  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 225, wood: 0, stone: 0, building: 0, hearth: 0 },
+  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {

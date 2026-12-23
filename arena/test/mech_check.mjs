@@ -183,6 +183,7 @@ function crowdTest(check) {
   const back = sum(u => u.back) / sum(u => u.all);
   check(off < 0.4 && W[W.length >> 1] < 1.1 && W[Math.floor(W.length * 0.9)] < 1.8, 'with people all round, it comes round to them in about a second (0.10.0, which was no fun: 3.3 s, 99% facing away)');
   check(hits > 0.2, 'and enough slams land'); check(back > 0.6, 'and its crystal can still be reached: most of what they do is from behind');
+  const dealt = 10 * sum(u => u.all) / sum(u => u.t); check(n < 40 || dealt > 145, `bots on foot get round it as well as they should: ${dealt.toFixed(0)} damage in 10 s (0.10.3 is 174; 120 when they steered by where they stood, not where their feet were taking them)`);
 }
 // How well bots get out of the way: a plain driver walks at the nearest one and swings when it's in reach. How often is the one
 // it goes for hit? (0.10.1: 11% one on one. "The bots are unrealistically good a dodging the golem": Connor, 23 Dec)

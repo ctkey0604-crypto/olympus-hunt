@@ -1020,7 +1020,9 @@ function fight(m, f, b, I, tgt, dt) {
   }
   // A Golem: out from under its fists while they go up, if it sees the slam coming (once a slam, better bots more often:
   // running from every one of them made it no fun to drive), then in: just after a slam it can hardly turn. Else round to
-  // the crystal on its back, out of reach, and only then in.
+  // the crystal on its back, out of reach, and only then in. X, Y: where its own feet will be once they've followed
+  // (fighter.ease): steering by where it is now, it kept overshooting, and hit the Golem a quarter less.
+  const e = 1 / m.cfg.fighter.ease, X = f.x + (f.wx || 0) * e, Y = f.y + (f.wy || 0) * e;
   if (tgt.mech) {
     const A = tgt.act, S = WEAPONS.slam, out = angTo(tgt.x, tgt.y, f.x, f.y);
     const fists = A && A.type === 'swing' && !A.struck && d < S.reach + f.r + 10;
@@ -1029,10 +1031,10 @@ function fight(m, f, b, I, tgt, dt) {
       I.mx = Math.cos(out); I.my = Math.sin(out); I.sprint = f.stamina > 15; I.atk = false;
       return { x: tgt.x, y: tgt.y };
     }
-    const back = tgt.aim + Math.PI, off = angDiff(back, angTo(tgt.x, tgt.y, f.x, f.y));
+    const back = tgt.aim + Math.PI, off = angDiff(back, angTo(tgt.x, tgt.y, X, Y));
     if (Math.abs(off) > m.cfg.mech.backArc * 0.75 && d < 130) {
       const a = back + off - Math.sign(off) * Math.min(Math.abs(off), 0.8), R = WEAPONS.slam.reach + 14;
-      I.mx = tgt.x + Math.cos(a) * R - f.x; I.my = tgt.y + Math.sin(a) * R - f.y;
+      I.mx = tgt.x + Math.cos(a) * R - X; I.my = tgt.y + Math.sin(a) * R - Y;
       const l = Math.hypot(I.mx, I.my) || 1; I.mx /= l; I.my /= l;
       if (f.stamina > 45) I.sprint = true;
       return { x: tgt.x, y: tgt.y };
@@ -1040,7 +1042,7 @@ function fight(m, f, b, I, tgt, dt) {
   }
   const want = D.reach + tgt.r - 4;
   if (!clear && d > want) steer(m, f, b, I, tgt.x, tgt.y, dt, 0);
-  else if (d > want) {
+  else if ((tgt.mech ? Math.hypot(tgt.x - X, tgt.y - Y) : d) > want) {
     const weave = d > want + 30 ? b.sk.strafe * 0.55 : 0;
     I.mx = Math.cos(toT) + Math.cos(perp) * weave; I.my = Math.sin(toT) + Math.sin(perp) * weave;
     if (d > want + 90 && f.stamina > 50) I.sprint = true;                  // close the gap, keep stamina for a roll

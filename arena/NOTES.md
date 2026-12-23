@@ -26,8 +26,15 @@ that to be less clunky". You could always do it; four things made it clunky:
 
 **Measured:** all checks pass, the online ones on a local server; corrections online as small as before (`lag_check`). Emulated phone slowed
 6x: 11.6 ms a frame (0.10.2: 11.1, within the noise), 59 fps. Bot fights: `siege_check` 1.88 Hearths out a match (0.10.2: 2.53). Most likely luck, not the
-easing: with `ease` 40 it was 2.31, with no easing at all 2.03 (so 32 matches are good to about 0.3). `mech_check dodge` 64% and 65%,
-`crowd` 31% facing away, `turrets` 64% with one and 18% with two (none at all: 100%).
+easing: with `ease` 40 it was 2.31, with no easing at all 2.03 (so 32 matches are good to about 0.3). `mech_check dodge` 64% and 65%.
+**Turrets, looked at again before it went live** (Connor: "push it live once the turrets are sorted"):
+- One Turret seemed to have got weaker (Hearth out 34% in 0.10.2, 59% here). It hadn't: 34% came from 32 charges and was luck. On 105 fresh ones
+  0.10.2 loses 53%, this version 59%. **So use 100 charges or more for one number** (`turrets 48` is 32 to 39 that count; good to about 0.08).
+- A lone Turret was weaker than meant, then: `BUILDINGS.turret.mech` 225 → 300 (265 made no difference). Hearth out with one 45% (102
+  charges), with two 18% (49), with none 97%. In whole matches a Golem still puts a Hearth out 17% of the time, 1.43 a match.
+- What had really got worse: **bots on foot against a Golem.** They steered round it by where they stood, not where their easing feet were
+  taking them, overshot, and did a quarter less damage. They look ahead now (`X`, `Y` in `fight`, bots.js): 162 in 10 s over 192 set
+  fights (127 without it, 164 with no easing). `mech_check crowd` checks it.
 **Not measured, can't be here:** how it feels in the hand, above all on a real phone. If it feels slow to start or stop, raise `ease` (40);
 if the turn does, raise `TURN` (32).
 
@@ -57,7 +64,7 @@ asked:** make facing one way while walking another less clunky, for people on fo
   and 50%).
 - `mech_check crowd`: facing away 33% (22% in 0.10.1), coming round 1.0 s (0.6 s), slams that hit 76% (27%), takedowns 5.5 (3.3).
 - `mech_check turrets 48`: the Hearth went out in 84% with no Turret, 34% with one, 16% with two (0.10.1: 86, 36, 23). Turrets hit a Golem harder for that
-  (`BUILDINGS.turret.mech` 190 → 225): at 190 the new blast made it 44 and 28.
+  (`BUILDINGS.turret.mech` 190 → 225): at 190 the new blast made it 44 and 28. (Small samples: see 0.10.3.)
 - `mech_check 40`, both versions, the same maps: 1.45 Golems a match (1.6), 2.1 takedowns each (0.9), 75% brought down (74%), 18% put a Hearth out (24%):
   bots stop to fight whoever they can now hit. Points gained in the next 75 s: last team 13, leaders 7. Hearths out a match 2.45 (2.40). `siege_check` 2.53 (1.2 to 2.8 is right).
 - Tried and dropped: bot drivers who ignore people near the Hearth (no clear difference).
