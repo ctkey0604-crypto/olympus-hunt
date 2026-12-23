@@ -134,10 +134,8 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 #buildPieces{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 /* a build card: the picture, its name, and its cost with a resource icon per part (red: you don't have enough) */
 .bp{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;align-content:start;gap:2px;width:78px;padding:6px 3px 5px;background:#0d0907e6;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);line-height:1.1}
-.bp .pic{height:40px;display:grid;place-items:center;align-self:center}
-.bp .pic img{display:block}
-.bp .pic img.sm,body.touch .bp .pic img.lg{display:none}
-body.touch .bp .pic img.sm{display:block}
+.bp .pic{display:block;width:100%;height:42px}
+.bp .pic img{display:block;width:calc(100% - 8px);height:100%;margin:0 auto;object-fit:contain;image-rendering:auto}   /* (every picture in the same box) */
 .bp .txt{display:grid;gap:2px;justify-items:center}
 .bp b{font-weight:500;font-size:11px;color:var(--bone-dim);white-space:nowrap}
 .bp em{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 6px;font-style:normal;font-size:11px}
@@ -156,6 +154,7 @@ body.touch .bp .pic img.sm{display:block}
 #buildDone{background:var(--glaze-3);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px;padding:3px 10px;font-size:12px}
 body.building #hBottom #pack{display:none}
 body.building #prompt{display:none}
+body.building.touch #banner{right:calc(var(--gr) + var(--cell) * 4 + var(--gap) * 3 + 8px)}   /* (beside the grid) */
 body.building.touch #banner.start{display:none}   /* phones: the start banner gives way to the build grid and the preview */
 
 /* coming back: who got you, what you dropped, a countdown */
@@ -205,7 +204,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tShip.off{opacity:.4}
 body.building #tBuild{width:var(--cell);height:var(--cell);border-radius:3px;background:#5d7a2fe6;box-shadow:0 0 0 1px #000,inset 0 0 0 2px #9bbb55;font-size:13px}
 #tNext{display:none;right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:52px;height:52px;font-size:12px;box-shadow:inset 0 0 0 3px #ebc152aa!important}
-body.building #tNext{display:block}
+body.building #tNext{display:block;right:calc(var(--gr) + var(--cell) + var(--gap));bottom:var(--gb);width:var(--cell);height:var(--cell);border-radius:3px;background:#0d0907e6;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)!important;font-size:13px}   /* (a cell of the grid, like Done; gold means picked) */
 body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
@@ -951,19 +950,21 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
    left of the bar (pick Door, still build a wall). While building, the HUD (and so the bar) lies above the touch layer. */
 body.building #hud{z-index:3}
 
-/* Phones, building: the pieces in a 3x3 grid above Place, where the right thumb reaches them and clear of the stick and
-   of the ground you build on. The Build button (Done while building) is its bottom-right cell; the pieces you use most
-   sit nearest the thumb: wall and stone beside Done, then door, armory, mill, then quarry, tower, outpost. Each shows
-   its picture, a short name and its cost (red: you're short). One line over your health says what Place will do. The
+/* Phones, building: twelve cells of one size, four by three, above Place, where the right thumb reaches them, clear of the
+   stick's half. The ten pieces, then Next and Done (the Build button) in the bottom-right corner; the pieces you use most
+   sit nearest the thumb: wall and stone beside Next, then door and armory. Each shows its picture, a short name and its
+   cost (red: you're short; the Mech: how much of it is paid). One line over your health says what Place will do. The
    minimap steps aside while you build (the grid takes its corner). */
-body.touch{--cell:clamp(44px,calc((100vh - 172px) / 3),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
+body.touch{--cell:clamp(44px,min(calc((100vh - 172px) / 3),calc((50vw - var(--gr) - 17px) / 4)),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
+/* the score makes way for the grid on a small phone (and the narrowest ones leave the clock out while you build) */
+body.touch.building #score{left:min(50%,calc(100vw - var(--gr) - var(--cell) * 4 - var(--gap) * 3 - 147px))}
+@media (max-width:700px){body.touch.building #clockBox{display:none}body.touch.building #score{left:min(50%,calc(100vw - var(--gr) - var(--cell) * 4 - var(--gap) * 3 - 111px))}}
 body:not(.touch){--gr:max(10px,env(safe-area-inset-right));--gb:150px}
 body.touch #buildBar{left:auto;right:var(--gr);bottom:var(--gb);transform:none;display:block;width:auto;max-width:none;pointer-events:none}   /* (its empty corner is Done, underneath) */
 body.touch .bp{pointer-events:auto}
-body.touch #buildPieces{display:grid;grid-template-columns:repeat(3,var(--cell));grid-template-rows:repeat(3,var(--cell));gap:var(--gap)}
+body.touch #buildPieces{display:grid;grid-template-columns:repeat(4,var(--cell));grid-template-rows:repeat(3,var(--cell));gap:var(--gap)}
 body.touch .bp{width:var(--cell);height:var(--cell);padding:3px 1px 2px;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;gap:1px;align-content:stretch}
-body.touch .bp .pic{height:auto;min-height:0;overflow:hidden}
-body.touch .bp .pic img.sm{max-height:calc(var(--cell) - 26px);width:auto}
+body.touch .bp .pic{height:calc(var(--cell) - 27px)}
 body.touch .bp .txt{gap:0}
 body.touch .bp b,body.touch #buildInfo{display:none}
 .bp .nm{display:none}
@@ -972,12 +973,19 @@ body.touch .bp.on .nm{color:var(--bone)}
 body.touch .bp em{font-size:9px;line-height:1;gap:0 3px;flex-wrap:nowrap}
 body.touch .bp em i img{width:8px;height:8px}
 body.touch .bp.short .nm{color:#ff8a6c}
-body.touch .bp[data-k=quarry]{grid-area:1/1}body.touch .bp[data-k=tower]{grid-area:1/2}body.touch .bp[data-k=outpost]{grid-area:1/3}
-body.touch .bp[data-k=door]{grid-area:2/1}body.touch .bp[data-k=armory]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}
-body.touch .bp[data-k=wall]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}
+body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=turret]{grid-area:1/2}body.touch .bp[data-k=tower]{grid-area:1/3}body.touch .bp[data-k=outpost]{grid-area:1/4}
+body.touch .bp[data-k=quarry]{grid-area:2/1}body.touch .bp[data-k=mill]{grid-area:2/2}body.touch .bp[data-k=armory]{grid-area:2/3}body.touch .bp[data-k=door]{grid-area:2/4}
+body.touch .bp[data-k=stone]{grid-area:3/1}body.touch .bp[data-k=wall]{grid-area:3/2}
+.bp[data-k=mech]:not(.notyet){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}.bp[data-k=mech]:not(.notyet) em{color:var(--gold)}
+.bp[data-k=mech].notyet .pic{opacity:.5}
+body.touch .bp[data-k=mech] em span{display:none}
+#hMechBox.ready b{color:var(--gold)}#hMechBox.out b{color:#ff9a3c}
+/* driving the Mech: only what it can do */
+#hud.mech :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.mech :is(#tRoll,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
+#hud.mech .bar.hp i{background:#ff9a3c}
 #buildTip{display:none}
 body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
-body.touch #buildTip b{font-weight:500;color:var(--bone)}
+body.touch #buildTip b{font-weight:500;color:var(--bone)}body.touch #buildTip :is(b,em){flex:none}
 body.touch #buildTip em{display:flex;gap:4px;font-style:normal}
 body.touch #buildTip em i{display:inline-flex;align-items:center;gap:2px;font-style:normal}
 body.touch #buildTip em i img{width:10px;height:10px}
@@ -1006,8 +1014,8 @@ body.touch #chatLog{left:calc(62.5vw - 130px);transform:translateX(-50%);bottom:
 body.touch.building #chatLog{bottom:calc(var(--bot) + 84px)}
 body.touch #toasts{left:calc(62.5vw - 152px);bottom:calc(var(--bot) + 122px)}
 body.touch #toasts div{max-width:min(420px,calc(75vw - 304px))}
-body.touch.building #toasts{left:calc(62.5vw - 103px);bottom:calc(var(--bot) + 126px)}   /* building: between the left strip and the grid */
-body.touch.building #toasts div{max-width:min(420px,calc(75vw - 214px))}
+body.touch.building #toasts{left:calc((125vw - var(--gr) - var(--cell) * 4 - 21px) / 2);bottom:calc(var(--bot) + 126px)}   /* building: between the left strip and the grid */
+body.touch.building #toasts div{max-width:min(420px,calc(75vw - var(--gr) - var(--cell) * 4 - 39px))}
 #tHeal small{display:flex;justify-content:center;gap:3px;font-size:10px;color:var(--bone);line-height:1}
 #tHeal small img{width:9px;height:9px}
 /* A thumb button: a picture, with a short word (or a count, or a price) under it. Faded when it can't be used now. */
@@ -1085,6 +1093,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <span class="cnt coins" title="Coins"><img class="ic" data-icon="coins" alt="Coins"><b id="hCoins">0</b></span>
     <span class="cnt" title="Wood"><img class="ic" data-icon="wood" alt="Wood"><b id="hWood">0</b></span>
     <span class="cnt" title="Stone"><img class="ic" data-icon="stone" alt="Stone"><b id="hStone">0</b></span>
+    <span class="cnt" id="hMechBox" title="Your team's Mech: how much of it is paid for. Put wood, stone and coins in at your Hearth" hidden><img class="ic" data-icon="mech" alt="Mech"><b id="hMech">0%</b></span>
   </div>
   <div id="hRight">
     <canvas id="mini" width="120" height="120" aria-label="Map"></canvas>
@@ -1196,7 +1205,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.9.5</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1270,12 +1279,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.9.5 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.10.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.9.5.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1296,7 +1305,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.9.5";
+const ARENA_VERSION = "0.10.0";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1428,6 +1437,22 @@ const BASE_CONFIG = {
     fire: { radius: 18, time: 4.5, people: 16, wood: 110, stone: 28, hearth: 45, throw: 70, speed: 220 },
   },
 
+  // THE MECH (Connor, 23 Dec): a slow stone juggernaut a whole team pays for at its Hearth. Paid up, one of them calls it
+  // up on their own ground (the Build menu) and drives it. Nearly unstoppable from the front; the crystal on its back is
+  // its weak spot. Its fire burns down by itself, so it never lasts. The numbers were found with test/mech_check.mjs.
+  mech: {
+    on: true,
+    cost: { wood: 550, stone: 250, coins: 200 },   // from the whole team (one player can carry 300 of each)
+    give: 100,                     // most of each that one press at the Hearth puts in
+    hp: 2600, life: 120,           // health; and how long its fire lasts if nobody touches it (it's the same bar)
+    wake: 4, away: 12,             // seconds it stands there coming to life; and never this many tiles or nearer to an enemy Hearth
+    speed: 48, r: 11, turn: 1.9,   // walking speed, size, and how fast it turns (radians a second): that's how you get behind it
+    front: 0.4, back: 1.8, backArc: 1.05, fire: 0.8,   // how much of a hit it takes: from in front, on the crystal (this far either side of straight behind), from burning ground
+    wall: 260, stone: 280, building: 150, hearth: 47,  // what one slam does to each kind of piece
+    points: 8, coins: 60,          // for whoever brings it down
+    boltEvery: 7,                  // seconds between ember bolts
+  },
+
   shipment: {
     on: true,
     cost: 120,                     // coins
@@ -1552,6 +1577,8 @@ const WEAPONS = {
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
+  // The Mech's fists (nobody carries it): a long windup you can see coming. What it does to walls is in config.js.
+  slam:   { name: 'Mech', kind: 'melee', dmg: 42, reach: 38, arc: 2.2, windup: 0.55, active: 0.1, recover: 0.75, moveMul: 0.45, knock: 260, lunge: 20, sfx: 'slam' },
 };
 const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
 // How much a bot values each weapon (before rarity). Fists are almost nothing.
@@ -1573,6 +1600,7 @@ const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
+  bolt:     { name: 'Ember bolt',      short: 'Ember',    dmg: 24, r: 26, speed: 240, range: 210, wood: 110, stone: 80, building: 60, hearth: 15, blurb: 'The Mech throws fire from its chest' },   // (the Mech's own, never a scroll)
 };
 const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
 const ITEMS = {
@@ -1603,12 +1631,20 @@ const PIECES = {
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
+  turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
+             blurb: 'Its embers stop a Mech, and burst among anyone who comes near' },
+  mech:    { kind: 11, name: 'Mech',       size: 2, cost: {}, hp: 1, mat: 'stone',      // (never stands on the map as a piece: it becomes the one who called it up)
+             blurb: 'Your team’s stone giant, and you drive it. Its weak spot is the crystal on its back' },
 };
-const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost'];   // (tap one of yours to upgrade or remove it)
+const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech'];   // (tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
+  // turrets: a slow ember over the walls, at a Mech first, else the nearest enemy. It bursts where they were: keep moving.
+  // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Mech,
+  // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
+  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 190, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
@@ -1970,6 +2006,10 @@ const { TILE_FLAGS, F, T } = __shared_map_js;
 
 const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, HEARTH: 5 };   // 6-10: the 2x2 buildings
 
+// Who's walking, for everything below that asks for a team: the team, or for someone driving a Mech, the team + BIG.
+const BIG = 100;
+const legs = f => (f.mech ? BIG + f.team : f.team);
+
 const tileAt = (map, tx, ty) => (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n ? T.TREE : map.tiles[ty * map.n + tx]);
 const flagsAtTile = (map, tx, ty) => TILE_FLAGS[tileAt(map, tx, ty)];
 const flagsAt = (map, x, y) => flagsAtTile(map, Math.floor(x / map.tile), Math.floor(y / map.tile));
@@ -1978,6 +2018,11 @@ const flagsAt = (map, x, y) => flagsAtTile(map, Math.floor(x / map.tile), Math.f
 function blocksMove(map, tx, ty, team = -1) {
   if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n) return true;
   const i = ty * map.n + tx;
+  if (team >= BIG) {                                      // a Mech: trees and rocks go down under it, and it steps over its own team's walls
+    const v = map.tiles[i], k = map.sKind[i];
+    if (TILE_FLAGS[v] & F.SOLID && !((v === T.TREE || v === T.ROCK) && Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) >= 2)) return true;
+    return k !== 0 && !(k <= S.DOOR && map.sTeam[i] === team - BIG);
+  }
   if (TILE_FLAGS[map.tiles[i]] & F.SOLID) return true;
   const k = map.sKind[i];
   return k !== 0 && !(k === S.DOOR && map.sTeam[i] === team);
@@ -2091,7 +2136,7 @@ function nearestOpen(map, x, y, team) {
   return { x: map.cx, y: map.cy + TS * 2 };
 }
 
-return { S, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walkableTile, PROP_BOX, propAt, clearOfProps, moveCircle, firstBlock, lineClear, pathClear, nearestOpen };
+return { S, legs, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walkableTile, PROP_BOX, propAt, clearOfProps, moveCircle, firstBlock, lineClear, pathClear, nearestOpen };
 })();
 
 // ---- shared/loot.js ----
@@ -2177,15 +2222,189 @@ const emit = (m, type, data) => { data.type = type; m.events.push(data); };
 return { emit };
 })();
 
+// ---- shared/nature.js ----
+const __shared_nature_js = (() => {
+const { T } = __shared_map_js;
+const { emit } = __shared_events_js;
+// TREES AND ROCKS. Every hit on one gives wood or stone and wears it down. A tree that has given all it has falls
+// over and leaves a stump you can walk over; a rock crumbles into pebbles. Both come back after a while, as long as
+// nobody (and nothing) is in the way, so the map never runs out and the forest slowly closes back in.
+
+
+
+
+// The outer two rings of trees are the edge of the world: they give wood but never fall.
+const edge = (map, tx, ty) => Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) < 2;
+
+// How much a tree or rock holds before it goes. Same units as the wood and stone it gives.
+function natureLeft(m, tx, ty) {
+  const map = m.map, i = ty * map.n + tx, v = map.tiles[i], G = m.cfg.gather;
+  const full = v === T.TREE ? G.tree : v === T.ROCK ? G.rock : 0;
+  return { full, left: Math.max(0, full - map.worn[i]), frac: full ? map.worn[i] / full : 0 };
+}
+
+// A melee hit on the tile at (tx, ty). Returns true if it was a tree or rock.
+function hitNature(m, f, tx, ty, w, x, y) {
+  const map = m.map;
+  if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n) return false;
+  const i = ty * map.n + tx, v = map.tiles[i];
+  if (v !== T.TREE && v !== T.ROCK) return false;
+  const G = m.cfg.gather, res = v === T.TREE ? 'wood' : 'stone';
+  const n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
+  const before = f[res];
+  f[res] = Math.min(G.max, f[res] + n);
+  emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max, tx, ty });
+  if (edge(map, tx, ty)) return true;
+  map.worn[i] = Math.min(65535, map.worn[i] + n);
+  if (map.worn[i] >= (v === T.TREE ? G.tree : G.rock)) fell(m, f, tx, ty);
+  return true;
+}
+// (also what a Mech does to whatever it walks into or hits)
+function fell(m, f, tx, ty) {
+  const map = m.map, G = m.cfg.gather, i = ty * map.n + tx, v = map.tiles[i];
+  if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n || (v !== T.TREE && v !== T.ROCK) || edge(map, tx, ty)) return;
+  // It goes: the tree falls away from whoever cut it, the rock breaks apart.
+  map.tiles[i] = v === T.TREE ? T.STUMP : T.PEBBLES;
+  map.worn[i] = 0;
+  const TS = map.tile, cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
+  m.regrow.push({ i, tile: v, t: m.time + (v === T.TREE ? G.regrow : G.reform) });
+  emit(m, v === T.TREE ? 'treeFall' : 'rockBreak', { id: f.id, tx, ty, x: cx, y: cy + TS / 2, dir: f.x <= cx ? 1 : -1 });
+}
+
+// Stumps grow back into trees, pebbles back into rocks. If something is standing there, it waits a little longer.
+function updateNature(m) {
+  if (!m.regrow.length || m.tick % 30 !== 0) return;
+  const map = m.map, TS = map.tile;
+  for (let k = m.regrow.length - 1; k >= 0; k--) {
+    const r = m.regrow[k];
+    if (m.time < r.t) continue;
+    const tx = r.i % map.n, ty = (r.i - tx) / map.n, x0 = tx * TS, y0 = ty * TS;
+    const inside = (x, y, pad) => x > x0 - pad && x < x0 + TS + pad && y > y0 - pad && y < y0 + TS + pad;
+    const built = map.sKind[r.i] > 0;
+    let blocked = built;
+    for (const g of m.fighters) if (!blocked && g.alive && inside(g.x, g.y, g.r + 2)) blocked = true;
+    for (const l of m.loot) if (!blocked && inside(l.x, l.y, 6)) blocked = true;
+    for (const d of m.drops) if (!blocked && d.state !== 'open' && inside(d.x, d.y, 4)) blocked = true;
+    for (const c of m.chests) if (!blocked && inside(c.x, c.y, 0)) blocked = true;
+    if (blocked) { r.t = m.time + (built ? 30 : 5); continue; }     // built over: much later; someone there: soon
+    map.tiles[r.i] = r.tile;
+    map.worn[r.i] = 0;
+    m.regrow.splice(k, 1);
+    emit(m, 'regrow', { tx, ty, x: x0 + TS / 2, y: y0 + TS, tile: r.tile });
+  }
+}
+
+return { natureLeft, hitNature, fell, updateNature };
+})();
+
+// ---- shared/mech.js ----
+const __shared_mech_js = (() => {
+const { angDiff } = __shared_util_js;
+const { moveCircle, nearestOpen } = __shared_physics_js;
+const { emit } = __shared_events_js;
+const { fell } = __shared_nature_js;
+// THE MECH. A team pays for it together at its Hearth (wood, stone and coins, a bit at a time). Paid up, one of them calls
+// it up from the Build menu, on the team's own ground (an outpost's counts), and drives it: that fighter IS the Mech
+// until it falls (f.mech), so everything that knows fighters (bots, the online copy, the camera) knows it too.
+// It walks slowly over trees, rocks and its own walls, breaks everyone else's, and turns slower than a person can run round
+// it: hits on the crystal on its back count most. Its fire burns down by itself. When it falls, the driver climbs out.
+// The numbers: mech in config.js.
+
+
+
+
+
+
+const newFund = () => ({ wood: 0, stone: 0, coins: 0, ready: false });
+const mechOf = (m, team) => m.fighters.find(f => f.mech && f.team === team);
+// What the team's next Mech still needs: { wood, stone, coins }, or null when it's paid for (or there are none).
+function mechNeeds(m, team) {
+  const M = m.cfg.mech, F = m.teams[team].mech;
+  if (!M || !M.on || !F || F.ready) return null;
+  const out = {};
+  for (const k of Object.keys(M.cost)) out[k] = Math.max(0, M.cost[k] - F[k]);
+  return out;
+}
+// What one press at the Hearth would put in from this fighter, or null if they have nothing it needs.
+function mechGift(m, f) {
+  const need = mechNeeds(m, f.team);
+  if (!need || f.mech) return null;
+  let any = 0; const out = {};
+  for (const k of Object.keys(need)) { const n = Math.min(m.cfg.mech.give, need[k], Math.floor(f[k] || 0)); if (n > 0) { out[k] = n; any += n; } }
+  return any ? out : null;
+}
+function giveMech(m, f) {
+  const gift = mechGift(m, f), tm = m.teams[f.team], F = tm.mech;
+  if (!gift) return;
+  for (const [k, n] of Object.entries(gift)) { f[k] -= n; F[k] += n; }
+  emit(m, 'mechGive', { id: f.id, team: f.team, gift });
+  if (Object.keys(m.cfg.mech.cost).every(k => F[k] >= m.cfg.mech.cost[k])) { F.ready = true; emit(m, 'mechReady', { id: f.id, team: f.team }); }
+}
+// Why this team can't call one up now ('' if it can). Where is up to buildCheck, as for any building.
+function mechCheck(m, team) {
+  const M = m.cfg.mech, F = m.teams[team].mech;
+  if (!M || !M.on || !F) return 'No Mechs in this match';
+  if (!F.ready) return 'Pay for it first, at your Hearth';
+  if (m.time - m.liveT < m.cfg.match.safeTime) return 'Not while the Hearths are safe';
+  if (mechOf(m, team)) return 'Your team’s Mech is already out';
+  return '';
+}
+function callMech(m, f, x, y) {
+  const M = m.cfg.mech;
+  m.teams[f.team].mech = newFund();
+  f.mech = { hp: M.hp, max: M.hp, boltT: m.time + M.wake, wakeT: m.time + M.wake };
+  Object.assign(f, { x, y, px: x, py: y, vx: 0, vy: 0, r: M.r, act: null, rollT: 0, sprinting: false, exhausted: false, shieldT: 0, cd: M.wake });
+  emit(m, 'mechUp', { id: f.id, team: f.team, x, y });
+}
+// A hit on it. kx, ky: the way the blow pushes, so it came from the other side. Returns the damage done.
+function hurtMech(m, g, amount, src, cause, w, kx, ky) {
+  const M = m.cfg.mech, blow = cause === 'melee' || cause === 'arrow';
+  const back = blow && (kx || ky) ? Math.abs(angDiff(g.aim, Math.atan2(-ky, -kx))) > Math.PI - M.backArc : false;
+  amount = Math.max(1, Math.round(amount * (back ? M.back : blow ? M.front : cause === 'fire' && w !== 'ember' ? M.fire : 1)));   // (a turret's ember: all of it)
+  g.mech.hp -= amount; g.dmgTaken += amount; g.hurtT = m.time;
+  if (src) { src.dmgDealt += amount; g.hurtBy = src.id; }
+  emit(m, 'hit', { id: g.id, by: src ? src.id : 0, amount, armor: 0, broke: false, cause, w, x: g.x, y: g.y, mech: true, back });
+  if (g.mech.hp <= 0) wreck(m, g, src);
+  return amount;
+}
+function wreck(m, f, src) {
+  const M = m.cfg.mech, x = f.x, y = f.y, by = src && src.team !== f.team ? src : null;
+  f.mech = null; f.r = m.cfg.fighter.radius; f.act = null; f.cd = 0.3;
+  const p = nearestOpen(m.map, x, y, f.team);              // the driver climbs out, whole, with a moment to get away
+  f.x = p.x; f.y = p.y; moveCircle(m.map, f, 0, 0, f.r, f.team);
+  f.shieldT = m.time + m.cfg.match.spawnShield;
+  if (by) {
+    const tm = m.teams[by.team];
+    tm.score += M.points; tm.bpoints += M.points; by.wrecked++; by.coins += M.coins; by.coinsEarned += M.coins;
+  }
+  emit(m, 'mechDown', { id: f.id, team: f.team, x, y, by: by ? by.id : 0, byTeam: by ? by.team : -1, points: by ? M.points : 0 });
+}
+// Every tick: its fire burns down, and what it walks into goes down.
+function updateMechs(m, dt) {
+  const M = m.cfg.mech, TS = m.map.tile;
+  for (const f of m.fighters) {
+    if (!f.mech || !f.alive) continue;
+    f.mech.hp -= (f.mech.max / M.life) * dt;
+    if (f.mech.hp <= 0) { wreck(m, f, null); continue; }
+    const r = f.r + 1;
+    for (let ty = Math.floor((f.y - r) / TS); ty <= Math.floor((f.y + r) / TS); ty++) for (let tx = Math.floor((f.x - r) / TS); tx <= Math.floor((f.x + r) / TS); tx++) fell(m, f, tx, ty);
+  }
+}
+
+return { newFund, mechOf, mechNeeds, mechGift, giveMech, mechCheck, callMech, hurtMech, updateMechs };
+})();
+
 // ---- shared/build.js ----
 const __shared_build_js = (() => {
 const { PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
 const { emit } = __shared_events_js;
+const { mechCheck, callMech } = __shared_mech_js;
 // BUILDING. Pieces (walls, doors, the Hearth) sit on one map tile; buildings (armory, mill, quarry, watchtower,
 // outpost) cover 2x2. The match keeps each piece once in m.builds, keyed by its top-left tile; m.cover points a
 // building's other tiles back to it. The map keeps a quick lookup of every covered tile (sKind, sTeam) for moving
 // and shooting. You may build inside your territory: near your Hearth, or near one of your buildings.
+
 
 
 
@@ -2259,6 +2478,7 @@ const enemyClaim = (m, team, tx, ty) => m.teams.some(t => t.id !== team && claim
 // How much of a hit a piece takes, by what hit it.
 function pieceDamage(m, b, cause, w, amount) {
   const B = m.cfg.build, mat = PIECES[b.kind].mat;
+  if (w === 'slam') { const M = m.cfg.mech; return mat === 'hearth' ? M.hearth : isBuilding(b.kind) ? M.building : mat === 'stone' ? M.stone : M.wall; }
   if (cause === 'melee') return amount * (mat === 'hearth' ? B.vsHearth : w === 'axe' ? B.vsAxe : B.vsMelee);
   if (cause === 'arrow') return amount * B.vsArrow;
   if (cause === 'crate') return B.vsCrate;
@@ -2301,6 +2521,8 @@ function buildCheck(m, f, kind, tx, ty) {
   const map = m.map, TS = map.tile, n = map.n;
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
+  if (f.mech) return { ok: false, why: 'Not while you drive the Mech' };
+  if (kind === 'mech') { const no = mechCheck(m, f.team); if (no) return { ok: false, why: no }; }
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
     if (!b) return { ok: false, why: 'Point at one of your pieces' };
@@ -2331,6 +2553,7 @@ function buildCheck(m, f, kind, tx, ty) {
   }
   else if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
   else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
+  if (kind === 'mech') for (const fo of map.forts) if (fo.team !== f.team && Math.max(Math.abs(tx - fo.tx), Math.abs(ty - fo.ty)) <= m.cfg.mech.away) return { ok: false, why: 'Too close to their Hearth' };
   if (tiles.some(([x, y]) => map.tiles[y * n + x] === T.MARBLE)) return { ok: false, why: 'Nobody builds in the middle' };
   for (const c of m.chests) { const ctx = Math.floor(c.x / TS), cty = Math.floor(c.y / TS); if (tiles.some(([x, y]) => Math.abs(x - ctx) <= 1 && Math.abs(y - cty) <= 1)) return { ok: false, why: 'Too close to a chest' }; }
   if (tiles.some(([x, y]) => Math.max(Math.abs(x - fort.tx), Math.abs(y - fort.ty)) <= 1)) return { ok: false, why: 'Keep the Hearth clear' };
@@ -2345,7 +2568,7 @@ function buildCheck(m, f, kind, tx, ty) {
   if (!upgrade) {
     const x0 = tx * TS, y0 = ty * TS, x1 = (tx + s) * TS, y1 = (ty + s) * TS;
     for (const g of m.fighters) {
-      if (!g.alive) continue;
+      if (!g.alive || (g === f && kind === 'mech')) continue;
       const nx = Math.max(x0, Math.min(g.x, x1)), ny = Math.max(y0, Math.min(g.y, y1));
       if (Math.hypot(g.x - nx, g.y - ny) < g.r) return { ok: false, why: g === f ? 'You’re standing there' : 'Someone’s in the way' };
     }
@@ -2373,6 +2596,7 @@ function tryBuild(m, f, req) {
     emit(m, 'unbuild', { id: f.id, kind: b.kind, team: b.team, x: at.x, y: at.y });
     return true;
   }
+  if (req.kind === 'mech') { callMech(m, f, (req.tx + 1) * m.map.tile, (req.ty + 1) * m.map.tile); return true; }
   const P = PIECES[req.kind];
   if (req.kind === 'armory' && c.upgrade) {          // a better armory: better weapons for the whole team
     const a = c.piece, L = BUILDINGS.armory.levels[c.level - 1];
@@ -2432,76 +2656,6 @@ function startFire(m, x, y, team, owner) {
 return { tileOf, pieceAt, sizeOf, isBuilding, footprint, pieceCenter, teamPieces, countOf, buildingsOf, addPiece, removePiece, claimOf, enemyClaim, pieceDamage, hearthSafe, damagePiece, replaces, buildCheck, tryBuild, startFire };
 })();
 
-// ---- shared/nature.js ----
-const __shared_nature_js = (() => {
-const { T } = __shared_map_js;
-const { emit } = __shared_events_js;
-// TREES AND ROCKS. Every hit on one gives wood or stone and wears it down. A tree that has given all it has falls
-// over and leaves a stump you can walk over; a rock crumbles into pebbles. Both come back after a while, as long as
-// nobody (and nothing) is in the way, so the map never runs out and the forest slowly closes back in.
-
-
-
-
-// The outer two rings of trees are the edge of the world: they give wood but never fall.
-const edge = (map, tx, ty) => Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) < 2;
-
-// How much a tree or rock holds before it goes. Same units as the wood and stone it gives.
-function natureLeft(m, tx, ty) {
-  const map = m.map, i = ty * map.n + tx, v = map.tiles[i], G = m.cfg.gather;
-  const full = v === T.TREE ? G.tree : v === T.ROCK ? G.rock : 0;
-  return { full, left: Math.max(0, full - map.worn[i]), frac: full ? map.worn[i] / full : 0 };
-}
-
-// A melee hit on the tile at (tx, ty). Returns true if it was a tree or rock.
-function hitNature(m, f, tx, ty, w, x, y) {
-  const map = m.map;
-  if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n) return false;
-  const i = ty * map.n + tx, v = map.tiles[i];
-  if (v !== T.TREE && v !== T.ROCK) return false;
-  const G = m.cfg.gather, res = v === T.TREE ? 'wood' : 'stone';
-  const n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
-  const before = f[res];
-  f[res] = Math.min(G.max, f[res] + n);
-  emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max, tx, ty });
-  if (edge(map, tx, ty)) return true;
-  map.worn[i] = Math.min(65535, map.worn[i] + n);
-  if (map.worn[i] < (v === T.TREE ? G.tree : G.rock)) return true;
-  // It goes: the tree falls away from whoever cut it, the rock breaks apart.
-  map.tiles[i] = v === T.TREE ? T.STUMP : T.PEBBLES;
-  map.worn[i] = 0;
-  const TS = map.tile, cx = (tx + 0.5) * TS, cy = (ty + 0.5) * TS;
-  m.regrow.push({ i, tile: v, t: m.time + (v === T.TREE ? G.regrow : G.reform) });
-  emit(m, v === T.TREE ? 'treeFall' : 'rockBreak', { id: f.id, tx, ty, x: cx, y: cy + TS / 2, dir: f.x <= cx ? 1 : -1 });
-  return true;
-}
-
-// Stumps grow back into trees, pebbles back into rocks. If something is standing there, it waits a little longer.
-function updateNature(m) {
-  if (!m.regrow.length || m.tick % 30 !== 0) return;
-  const map = m.map, TS = map.tile;
-  for (let k = m.regrow.length - 1; k >= 0; k--) {
-    const r = m.regrow[k];
-    if (m.time < r.t) continue;
-    const tx = r.i % map.n, ty = (r.i - tx) / map.n, x0 = tx * TS, y0 = ty * TS;
-    const inside = (x, y, pad) => x > x0 - pad && x < x0 + TS + pad && y > y0 - pad && y < y0 + TS + pad;
-    const built = map.sKind[r.i] > 0;
-    let blocked = built;
-    for (const g of m.fighters) if (!blocked && g.alive && inside(g.x, g.y, g.r + 2)) blocked = true;
-    for (const l of m.loot) if (!blocked && inside(l.x, l.y, 6)) blocked = true;
-    for (const d of m.drops) if (!blocked && d.state !== 'open' && inside(d.x, d.y, 4)) blocked = true;
-    for (const c of m.chests) if (!blocked && inside(c.x, c.y, 0)) blocked = true;
-    if (blocked) { r.t = m.time + (built ? 30 : 5); continue; }     // built over: much later; someone there: soon
-    map.tiles[r.i] = r.tile;
-    map.worn[r.i] = 0;
-    m.regrow.splice(k, 1);
-    emit(m, 'regrow', { tx, ty, x: x0 + TS / 2, y: y0 + TS, tile: r.tile });
-  }
-}
-
-return { natureLeft, hitNature, updateNature };
-})();
-
 // ---- shared/combat.js ----
 const __shared_combat_js = (() => {
 const { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } = __shared_data_js;
@@ -2511,7 +2665,8 @@ const { T } = __shared_map_js;
 const { spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { pieceAt, pieceDamage, damagePiece, startFire } = __shared_build_js;
-const { hitNature } = __shared_nature_js;
+const { hitNature, fell } = __shared_nature_js;
+const { hurtMech } = __shared_mech_js;
 // COMBAT: swings, arrows, rolls, sprinting and stamina, healing, firebombs, damage, deaths, coins.
 // Everything a fighter does with their buttons, except opening things and building (match.js, build.js).
 
@@ -2525,7 +2680,11 @@ const { hitNature } = __shared_nature_js;
 
 
 
-const weaponOf = f => f.weapons[f.slot] || { w: 'fists', r: 0 };
+
+const SLAM = { w: 'slam', r: 0 };
+const weaponOf = f => (f.mech ? SLAM : f.weapons[f.slot] || { w: 'fists', r: 0 });
+// The spell in hand: a scroll, or a Mech's ember bolt.
+const spellOf = f => (f.mech ? 'bolt' : f.spell);
 const NO_INPUT = { mx: 0, my: 0, aim: undefined, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, cast: false, build: null };
 const rolling = f => f.rollT > 0;
 // The part of a roll where nothing can hurt you.
@@ -2537,7 +2696,7 @@ function rollSafe(m, f) {
 
 // Is `target` hidden from `viewer` (someone in a bush, not close, not just attacking or hit)?
 function hiddenFrom(m, target, viewer) {
-  if (!target.inBush || m.time < target.revealT) return false;
+  if (!target.inBush || target.mech || m.time < target.revealT) return false;
   if (viewer && viewer.team === target.team) return false;
   if (viewer && Math.hypot(viewer.x - target.x, viewer.y - target.y) < m.cfg.fighter.bushSeeRange) return false;
   return true;
@@ -2552,13 +2711,20 @@ function gainCoins(m, f, n, why) {
 function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
-  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = I.aim;
+  if (typeof I.aim === 'number' && Number.isFinite(I.aim)) f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -m.cfg.mech.turn * dt, m.cfg.mech.turn * dt) : I.aim;   // (a Mech turns slowly: that's how you get behind it)
   let mx = +I.mx || 0, my = +I.my || 0;
   const ml = Math.hypot(mx, my);
   if (ml > 1) { mx /= ml; my /= ml; }
   f.mx = mx; f.my = my;
   if (m.phase === 'countdown') { f.mx = f.my = 0; f.sprinting = false; return; }
 
+  if (f.mech) {                                             // driving a Mech: walk, slam, and an ember bolt now and then
+    f.sprinting = false;
+    if (I.atk && !f.act && f.cd <= 0) f.act = { type: 'swing', w: 'slam', r: 0, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: f.swings++ % 2 };
+    if (pressed('cast') && !f.act && m.time >= f.mech.boltT) castSpell(m, f);
+    if (f.act) updateSwing(m, f, dt);
+    return;
+  }
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   const committed = a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup;   // past the windup, a swing can't be cancelled
 
@@ -2638,7 +2804,7 @@ function meleeHits(m, f, a, D) {
     if (g.rollT > 0 && inArc && d > D.reach + g.r && d < D.reach + g.r + 22 && !(a.dodged || (a.dodged = [])).includes(g.id)) { a.dodged.push(g.id); emit(m, 'dodge', { id: g.id, clear: true }); }
     if (d > D.reach + g.r) continue;
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
-    if (!lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
+    if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
     const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
     if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
@@ -2646,7 +2812,7 @@ function meleeHits(m, f, a, D) {
   // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
   // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to
   // you is hit, not skipped over.
-  const TS = m.map.tile, far = Math.min(D.reach, 22) + 2;
+  const TS = m.map.tile, far = a.w === 'slam' ? D.reach : Math.min(D.reach, 22) + 2;
   for (const k of [0, -0.5, 0.5, -1, 1]) {
     const an = a.aim + (k * D.arc) / 2, c = Math.cos(an), s = Math.sin(an);
     for (const dist of [far * 0.45, far * 0.72, far]) {
@@ -2657,6 +2823,7 @@ function meleeHits(m, f, a, D) {
       if (!a.tiles.includes(key)) {
         a.tiles.push(key);
         if (b) { if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee'); }
+        else if (a.w === 'slam') fell(m, f, tx, ty);
         else if (!a.gathered) { a.gathered = true; hitNature(m, f, tx, ty, a.w, px, py); }
       }
       break;
@@ -2676,22 +2843,23 @@ function fireArrow(m, f, a, frac) {
 }
 // A spell scroll, read: used up at once.
 function castSpell(m, f) {
-  const s = f.spell, S = SPELLS[s]; if (!S) return;
-  f.spell = ''; f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
+  const s = spellOf(f), S = SPELLS[s]; if (!S) return;
+  if (f.mech) f.mech = Object.assign({}, f.mech, { boltT: m.time + m.cfg.mech.boltEvery }); else f.spell = '';
+  f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
   const c = Math.cos(f.aim), sn = Math.sin(f.aim), x0 = f.x, y0 = f.y;
   if (s === 'mend') { const before = f.hp; f.hp = Math.min(f.maxHp, f.hp + S.heal); emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item: 'mend' }); }
   else if (s === 'ward') f.wardT = m.time + S.time;
   else if (s === 'frost') { for (const g of m.fighters) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) g.slowT = m.time + S.time; }
   else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
-  else if (s === 'fireball') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
-    owner: f.id, team: f.team, life: S.range / S.speed, dodged: [] });
+  else if (s === 'fireball' || s === 'bolt') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
+    owner: f.id, team: f.team, life: S.range / S.speed, dodged: [], s });
   emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {
-  const S = SPELLS.fireball, TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
-  emit(m, 'fireball', { x, y, team: p.team });
-  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, S.dmg, owner, 'fire', 'fireball');
+  const S = p.s === 'ember' ? BUILDINGS.turret : SPELLS[p.s || 'fireball'], TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'fireball', { x, y, team: p.team, r: S.r });
+  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', p.s || 'fireball');
   const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
   for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
     const b = pieceAt(m, tx, ty);
@@ -2702,7 +2870,7 @@ function fireballBurst(m, p, x, y, blk) {
     const mat = PIECES[b.kind].mat;
     damagePiece(m, b, b.kind === 'hearth' ? S.hearth : mat === 'stone' ? S.stone : mat === 'wood' && (b.kind === 'wall' || b.kind === 'door') ? S.wood : S.building, owner, 'fire');
   }
-  startFire(m, x, y, p.team, p.owner);
+  if (!p.s || p.s === 'fireball') startFire(m, x, y, p.team, p.owner);
 }
 function throwFire(m, f) {
   if (!f.items.fire) { emit(m, 'noFire', { id: f.id }); return; }
@@ -2723,6 +2891,14 @@ function towerShot(m, b, x, y, g) {
   emit(m, 'shoot', { tower: b.id, x, y, frac: 0.5 });
 }
 
+// A turret's ember: lobbed over the walls to where they're heading, and it bursts there.
+function turretShot(m, b, x, y, g) {
+  const T = BUILDINGS.turret, lead = Math.hypot(g.x - x, g.y - y) / T.speed;
+  const tx = g.x + g.mx * (g.moving ? 25 : 0) * lead, ty = g.y + g.my * (g.moving ? 25 : 0) * lead, d = Math.max(1, Math.hypot(tx - x, ty - y));
+  m.projectiles.push({ id: m.nextId++, kind: 'fireball', x, y, px: x, py: y, vx: ((tx - x) / d) * T.speed, vy: ((ty - y) / d) * T.speed, high: true, owner: b.by, team: b.team, life: d / T.speed, dodged: [], s: 'ember' });
+  emit(m, 'ember', { x, y, team: b.team });
+}
+
 function updateProjectiles(m, dt) {
   const keep = [];
   for (const p of m.projectiles) {
@@ -2738,8 +2914,8 @@ function updateProjectiles(m, dt) {
       continue;
     }
     p.x = nx; p.y = ny; p.life -= dt;
-    if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight
-      const hit = m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
+    if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight (a turret's ember is lobbed: only where it lands)
+      const hit = !p.high && m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
       if (hit || p.life <= 0) fireballBurst(m, p, p.x, p.y, null); else keep.push(p);
       continue;
     }
@@ -2805,6 +2981,7 @@ function finishHeal(m, f) {
 // Damage. Armor takes it first. A roll's safe moment and the shield you come back with stop it. Returns the damage done.
 function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (!g.alive || m.phase === 'over') return 0;
+  if (g.mech) return hurtMech(m, g, amount, src, cause, w, kx, ky);
   if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
   if (m.time < g.shieldT) return 0;
   if (m.time < g.wardT) amount *= SPELLS.ward.take;           // a ward: half damage
@@ -2851,7 +3028,7 @@ function kill(m, g, src, cause, w) {
   emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, lost });
 }
 
-return { weaponOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, towerShot, updateProjectiles, updateFires, hurt, emit };
+return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
 })();
 
 // ---- shared/seats.js ----
@@ -2890,9 +3067,9 @@ function joinSeat(m, name, team = teamForPeople(m), back = 0) {
   const seats = botSeats(m, team);
   if (!seats.length) return null;
   const mine = back ? seats.find(s => s.id === back) : null;
-  const f = mine || seats.find(s => !s.alive) || seats[0];
+  const f = mine || seats.find(s => !s.alive) || seats.find(s => !s.mech) || seats[0];
   f.ctrl = 'human'; f.name = name; f.bot = null;
-  if (!mine && f.alive && m.phase === 'live') { f.alive = false; f.respawnT = 0.5; f.act = null; }
+  if (!mine && f.alive && m.phase === 'live') { f.alive = false; f.respawnT = 0.5; f.act = null; f.mech = null; }
   return f;
 }
 // A person leaves: a bot takes the seat right where it is and carries on.
@@ -3069,21 +3246,23 @@ return { CHAT_MAX, QUICK, cleanChat, say };
 const __shared_match_js = (() => {
 const { rnd, pick, hash } = __shared_rng_js;
 const { generateMap } = __shared_map_js;
-const { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt } = __shared_physics_js;
+const { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs } = __shared_physics_js;
 const { F } = __shared_map_js;
 const { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
-const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot } = __shared_combat_js;
+const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot } = __shared_combat_js;
 const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
 const { updateFollow } = __shared_follow_js;
 const { say } = __shared_chat_js;
+const { newFund, mechGift, giveMech, updateMechs } = __shared_mech_js;
 // ONE MATCH. createMatch() sets it up; stepMatch() moves it forward one tick, given every seat's buttons.
 // Teams start in their forts; a fallen fighter comes back at the team's Hearth (or the camp behind the fort while the
 // Hearth is out); the first team to the kill target wins, or the team ahead when time runs out.
 // The match is plain data, so later a Cloudflare server can run it and send it to phones as it is.
+
 
 
 
@@ -3110,7 +3289,7 @@ function createMatch({ seed, cfg, people = [] }) {
   };
   for (const fort of map.forts) {
     const T = TEAMS[fort.team];
-    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0 });   // score: kills plus Hearths plus buildings
+    m.teams.push({ id: fort.team, name: T.name, color: T.color, score: 0, kills: 0, hearths: 0, bpoints: 0, hearth: true, hearthBackT: 0, mech: newFund() });   // score: kills plus Hearths plus buildings
     for (const p of fort.posts) addPiece(m, p.tx, p.ty, 'wall', fort.team);   // just four corner posts: the team builds the rest, any way it likes
     addPiece(m, fort.tx, fort.ty, 'hearth', fort.team);
     for (let s = 0; s < cfg.match.teamSize; s++) {
@@ -3141,7 +3320,7 @@ function makeFighter(m, o) {
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
-    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null,
+    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
   };
 }
 // A bot's look: random choices from the customizing lists.
@@ -3201,6 +3380,7 @@ function stepMatch(m, inputs) {
   autoPickup(m);
   if (m.phase === 'live') {
     updateDrops(m, dt);
+    updateMechs(m, dt);
     updateWorld(m);
     updateFollow(m);
     checkWin(m);
@@ -3213,6 +3393,7 @@ function stepMatch(m, inputs) {
 const pressed = I => ({ atk: !!I.atk, roll: !!I.roll, use: !!I.use, swap: !!I.swap, heal: !!I.heal, call: !!I.call, fire: !!I.fire, upgrade: !!I.upgrade, cast: !!I.cast });
 // One living fighter's buttons for one tick (the moving comes after).
 function doButtons(m, f, I, dt) {
+  if (f.mech) { actFighter(m, f, I, dt); f.prev = pressed(I); return; }   // (its hands are too big for anything else)
   interact(m, f, I, dt);
   if (I.call && !f.prev.call) callShipment(m, f);
   if (I.build && m.phase === 'live') tryBuild(m, f, I.build);
@@ -3246,7 +3427,7 @@ function respawn(m, f) {
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
-  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, alive: true, hp: f.maxHp, armor: 0, stamina: C.stamina, exhausted: false,
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
@@ -3273,7 +3454,7 @@ function moveFighter(m, f, dt) {
     const k = 1 - f.rollT / C.rollTime, sp = C.rollSpeed * (1 - 0.8 * k);
     vx = f.rdx * sp; vy = f.rdy * sp;
   } else {
-    let sp = C.speed;
+    let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
     if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
@@ -3282,7 +3463,7 @@ function moveFighter(m, f, dt) {
     vx = f.mx * sp; vy = f.my * sp;
   }
   vx += f.vx; vy += f.vy;
-  moveCircle(m.map, f, vx * dt, vy * dt, f.r, f.team);
+  moveCircle(m.map, f, vx * dt, vy * dt, f.r, legs(f));
   f.vx *= fr; f.vy *= fr;
   if (Math.abs(f.vx) < 1) f.vx = 0;
   if (Math.abs(f.vy) < 1) f.vy = 0;
@@ -3302,12 +3483,12 @@ function moveFighters(m, dt, still) {
       const b = fs[j]; if (!b.alive || a.rollT > 0 || b.rollT > 0) continue;
       const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 >= min * min) continue;
-      const d = Math.sqrt(d2) || 0.01, push = (min - d) / 2, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
-      a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push;
+      const d = Math.sqrt(d2) || 0.01, push = min - d, ka = a.mech ? (b.mech ? 0.5 : 0) : b.mech ? 1 : 0.5, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
+      a.x -= ux * push * ka; a.y -= uy * push * ka; b.x += ux * push * (1 - ka); b.y += uy * push * (1 - ka);   // (nobody shoves a Mech)
     }
   }
   for (const f of fs) if (f.alive) {
-    moveCircle(map, f, 0, 0, f.r, f.team);
+    moveCircle(map, f, 0, 0, f.r, legs(f));
     f.inBush = (flagsAt(map, f.x, f.y) & F.HIDE) !== 0;
   }
 }
@@ -3320,7 +3501,7 @@ function autoPickup(m) {
     let gone = false;
     if (m.phase !== 'countdown' && m.time - l.t >= 0.3) {
       for (const f of m.fighters) {
-        if (!f.alive || (l.lock === f.id && m.time < l.lockT)) continue;
+        if (!f.alive || f.mech || (l.lock === f.id && m.time < l.lockT)) continue;
         if (Math.hypot(f.x - l.x, f.y - l.y) > f.r + 7) continue;
         if (takeAuto(m, f, l)) { gone = true; break; }
       }
@@ -3366,6 +3547,7 @@ function takeAuto(m, f, l) {
 // What "use" would do for this fighter right now (also used by the screen for the prompt): the closest weapon on
 // the ground, chest or landed shipment within reach.
 function useTarget(m, f) {
+  if (f.mech) return null;
   const R = m.cfg.fighter.useRange;
   let best = null, bd = R;
   for (const l of m.loot) {
@@ -3388,6 +3570,10 @@ function useTarget(m, f) {
     const TS = m.map.tile, nx = Math.max(b.tx * TS, Math.min(f.x, (b.tx + 2) * TS)), ny = Math.max(b.ty * TS, Math.min(f.y, (b.ty + 2) * TS));
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
+  }
+  if (!best && m.phase === 'live' && m.teams[f.team].hearth) {   // your Hearth: put something in for the team's Mech
+    const fo = m.map.forts[f.team], gift = Math.hypot(f.x - fo.x, f.y - fo.y) < R + 10 ? mechGift(m, f) : null;
+    if (gift) best = { kind: 'mech', o: fo, gift };
   }
   return best;
 }
@@ -3417,7 +3603,8 @@ function interact(m, f, I, dt) {
     const slot = !f.weapons[f.slot] ? f.slot : !f.weapons[f.slot ^ 1] ? f.slot ^ 1 : f.slot;
     f.weapons[slot] = { ...tgt.item }; f.slot = slot;
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
-  } else if (tgt.kind === 'chest') {
+  } else if (tgt.kind === 'mech') giveMech(m, f);
+  else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {
     tgt.o.by = f.id;
@@ -3486,7 +3673,7 @@ function openDrop(m, f, d) {
 
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
-// The buildings at work: mills and quarries hand out wood and stone, watchtowers shoot.
+// The buildings at work: mills and quarries hand out wood and stone, watchtowers and turrets shoot.
 function updateBuildings(m, dt) {
   const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
   for (const tm of m.teams) for (const b of buildingsOf(m, tm.id)) {
@@ -3495,15 +3682,16 @@ function updateBuildings(m, dt) {
       for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
       emit(m, 'income', { id: b.id, team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
-    if (b.kind === 'tower') {
+    if (b.kind === 'tower' || b.kind === 'turret') {
+      const D = B[b.kind];
       b.cd = (b.cd || 0) - dt;
       if (b.cd > 0) continue;
-      const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top
-      let tgt = null, bd = B.tower.range;
-      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d < bd) { bd = d; tgt = g; } }
+      const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top, the brazier burns up there
+      let tgt = null, bd = Infinity;
+      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.mech && b.kind === 'turret' ? 1000 : 0); if (v < bd) { bd = v; tgt = g; } }
       if (!tgt) { b.cd = 0.3; continue; }
-      towerShot(m, b, x, y, tgt);
-      b.cd = B.tower.every;
+      (b.kind === 'tower' ? towerShot : turretShot)(m, b, x, y, tgt);
+      b.cd = D.every;
     }
   }
 }
@@ -3521,7 +3709,7 @@ function updateWorld(m) {
     if (had) continue;
     addPiece(m, fort.tx, fort.ty, 'hearth', tm.id, 0.6);
     tm.hearth = true;
-    for (const g of m.fighters) if (g.alive) moveCircle(m.map, g, 0, 0, g.r, g.team);   // nobody stands inside it
+    for (const g of m.fighters) if (g.alive) moveCircle(m.map, g, 0, 0, g.r, legs(g));   // nobody stands inside it
     emit(m, 'hearthUp', { team: tm.id, x: fort.x, y: fort.y });
   }
 }
@@ -3627,11 +3815,12 @@ const __shared_bots_js = (() => {
 const { rnd, rndRange, pickWeighted } = __shared_rng_js;
 const { clamp, lerp, angTo, angDiff } = __shared_util_js;
 const { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } = __shared_data_js;
-const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps } = __shared_physics_js;
+const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } = __shared_physics_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
 const { findPath } = __shared_path_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { shipCost, ownDrop, useTarget } = __shared_match_js;
+const { mechNeeds, mechCheck, mechOf } = __shared_mech_js;
 const { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } = __shared_build_js;
 // BOT BRAINS. A bot looks at the match the way a player looks at the screen, decides what it wants, then presses the
 // same buttons a player presses. No special powers: it can't see into bushes, reacts late, aims imperfectly (how late
@@ -3640,6 +3829,7 @@ const { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint
 // Every bot has a job on its team: a BUILDER gathers wood and stone and keeps the fort's walls up (and turns them to
 // stone), a GUARD stays home and defends, FIGHTERS go out to loot and fight. Anyone carrying a firebomb raids the
 // team that's winning. Two speeds: a few times a second it DECIDES; every tick it ACTS on that decision.
+
 
 
 
@@ -3709,6 +3899,7 @@ function think(m, f) {
     b.aimA += clamp(angDiff(b.aimA, b.idleA), -b.sk.turn * dt, b.sk.turn * dt);
     I.aim = b.aimA; return I;
   }
+  if (f.mech) { driveMech(m, f, b, I, dt); return I; }
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); habit(m, f, b); }
   const calm = b.near > 170 && m.time - f.hurtT > 2 && b.mode !== 'fight' && b.mode !== 'retreat' && b.mode !== 'raid';
@@ -3806,6 +3997,8 @@ function decide(m, f, b) {
     if ((Math.abs(g.x - f.x) > view.x || Math.abs(g.y - f.y) > view.y) && !(inFort && b.role !== 'fighter')) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
     near = Math.min(near, d);
+    // A Mech: no use going at one alone, unless it's at our own gates.
+    if (g.mech && !inFort && d > 60 && m.fighters.filter(h => h.alive && h.team === f.team && Math.hypot(h.x - g.x, h.y - g.y) < 150).length < 3) continue;
     const score = d - (100 - g.hp - g.armor * 0.5) * 0.6 - (g.id === b.tgt ? 50 : 0) - (g.team === lead.id ? 25 : 0) - (inFort ? 80 : 0);
     if (score < bestScore) { bestScore = score; best = g; }
   }
@@ -3830,7 +4023,8 @@ function decide(m, f, b) {
     const plan = m._plans && m._plans[f.team], onRaid = b.mode === 'raid' && plan && plan.raid && m.time < plan.until && eff > 45;
     const helping = plan && plan.ping && plan.helpers && plan.helpers[f.id] !== undefined && m.time >= plan.helpers[f.id];   // one of the teammates coming to help a player's push (follow.js)
     const pinged = helping && plan.raid && m.time < plan.until && b.role !== 'builder' && eff > 35;
-    if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
+    if (best.mech && eff > 35) mode = 'fight';                                   // a Mech in reach: everyone on it
+    else if (pinged && !(attacked && d < 45)) { b.raidTeam = plan.target; mode = raid(m, f, b); }
     else if (committed && !(attacked && rnd(m) < 0.3)) mode = raid(m, f, b);     // at the wall or the Hearth: keep hacking
     else if (onRaid && !attacked && d > 40) mode = raid(m, f, b);                // on the way with the team: don't stop for every fight
     else if (eh && !safe && !attacked && eff > 40 && rnd(m) < 0.7) { b.raidTeam = eh.team; mode = raid(m, f, b); }
@@ -3852,9 +4046,11 @@ function decide(m, f, b) {
   if (!mode) {
     if (heals && (f.hp < f.maxHp * 0.45 || (f.hp < f.maxHp - 28 && f.items.herb && b.near > 200))) mode = 'heal';
     else if (b.role !== 'builder' && hearthSafe(m) && (early = buildJob(m, f, b, true))) mode = early;   // the safe start: everyone builds
-    else if (b.role === 'builder') mode = buildJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
+    else if (callJob(m, f, b)) mode = 'build';
+    else if (b.role === 'builder') mode = buildJob(m, f, b) || fundJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
-    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || patrol(m, f, b);
+    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || fundJob(m, f, b) || patrol(m, f, b);
+    else if (b.near > 200 && fundJob(m, f, b)) mode = 'fund';
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
     else mode = errand(m, f, b, 200) || hunt(m, f, b);   // well kitted out: only loot what's close, then go looking for a fight
@@ -3935,7 +4131,7 @@ function errand(m, f, b, reach) {
 // How well a fort is held: its walls (stone counts double, a watchtower for eight), and anyone home.
 function defence(m, team) {
   const fo = m.map.forts[team]; let n = 0;
-  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' ? 8 : 1;
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' || b.kind === 'turret' ? 8 : 1;
   for (const f of m.fighters) if (f.alive && f.team === team && Math.hypot(f.x - fo.x, f.y - fo.y) < 170) n += 6;
   return n;
 }
@@ -4104,10 +4300,12 @@ function teamBuildPlan(m, team) {
   for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
   if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
     const have = k => countOf(m, team, k), wish = [];
+    if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Mech is out: up goes its answer
     if (!have('armory')) wish.push('armory');
     if (!have('mill')) wish.push('mill');
     if (!have('tower')) wish.push('tower');
     if (!have('quarry')) wish.push('quarry');
+    if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
@@ -4261,13 +4459,13 @@ function findSpot(m, team, kind, pref, taken) {
     if (P.near && !wantIn(tx - 2, ty - 2, tx + 4, ty + 4)) continue;
     const mid = { x: tx + 1, y: ty + 1 };
     let sc;
-    if (kind === 'armory' || kind === 'tower') {        // inside the walls, with a tile of room all round (never blocking a door)
+    if (kind === 'armory' || kind === 'tower' || kind === 'turret') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
       for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
-    else if (kind === 'tower') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
+    else if (kind === 'tower' || kind === 'turret') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
     else if (kind === 'outpost') sc = Math.hypot(mid.x - cx, mid.y - cy);
     else { if (dmax === pref) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }   // mills and quarries: off the ring
     if (sc < bs) { bs = sc; best = { tx, ty }; }
@@ -4353,6 +4551,88 @@ function nearestResource(m, f, b, kind) {
   return spot;
 }
 
+// ---------------- the team's Mech (mech.js) ----------------
+// Putting something in for it at the Hearth: whoever has enough to be worth the walk. Builders with nothing left to build
+// gather for it.
+function fundJob(m, f, b) {
+  const need = mechNeeds(m, f.team), fo = m.map.forts[f.team];
+  if (!need || !m.teams[f.team].hearth || hearthSafe(m)) return null;
+  const has = Object.keys(need).reduce((a, k) => a + Math.min(f[k] || 0, need[k]), 0), left = Object.values(need).reduce((a, v) => a + v, 0);
+  const d = Math.hypot(f.x - fo.x, f.y - fo.y), enough = b.mode === 'fund' ? 1 : b.role === 'fighter' ? 110 : 80;
+  if (has >= Math.min(enough, left) && d < (b.role === 'fighter' ? 330 : 700)) {
+    if (b.gkind !== 'fund' || !b.goal) { const a = rnd(m) * Math.PI * 2; b.goal = nearestOpen(m.map, fo.x + Math.cos(a) * 22, fo.y + Math.sin(a) * 22, f.team); b.gkind = 'fund'; }
+    return 'fund';
+  }
+  if (b.role !== 'builder') return null;
+  const lackW = need.wood - f.wood, lackS = need.stone - f.stone;                    // whichever it lacks most
+  if (lackW <= 0 && lackS <= 0) return null;
+  return gatherJob(m, f, b, lackS >= lackW ? 'stone' : 'wood') || gatherJob(m, f, b, lackS >= lackW ? 'wood' : 'stone');
+}
+// Paid up: someone at home calls it up. (With a person on the team, it's theirs to call.)
+function callJob(m, f, b) {
+  if (b.role === 'builder' || f.hp < 50 || mechCheck(m, f.team) || m.fighters.some(g => g.ctrl === 'human' && g.team === f.team)) return false;
+  const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
+  if (!claimOf(m, f.team, fx, fy)) return false;
+  for (let r = 1; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
+    if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || !buildCheck(m, f, 'mech', fx + ox, fy + oy).ok) continue;
+    b.job = { kind: 'build', piece: 'mech', tx: fx + ox, ty: fy + oy }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
+    return true;
+  }
+  return false;
+}
+// Driving it: to a lit enemy Hearth, the shortest way there is, through whatever stands in between; its own team comes along.
+function driveMech(m, f, b, I, dt) {
+  const TS = TSZ(m);
+  b.mt = (b.mt || 0) - dt; b.path2T = (b.path2T || 0) - dt; b.stuckT -= dt; b.nudge -= dt; b.near = 0;
+  if (b.mt <= 0) {                                       // where to, looked at again every 2 s
+    b.mt = 2;
+    const lit = m.map.forts.filter(o => o.team !== f.team && m.teams[o.team].hearth);
+    const away = o => Math.hypot(o.x - f.x, o.y - f.y) - m.teams[o.team].score * 4;
+    if (!b.siege || !lit.some(o => o.team === b.siege.team)) { b.siege = lit.sort((p, q) => away(p) - away(q))[0] || null; b.path = null; b.path2T = 0; }
+    if (b.siege) {
+      const fo = b.siege;
+      m._plans = m._plans || {};
+      m._plans[f.team] = { raid: true, target: fo.team, until: m.time + 8, last: m.time + 8, stage: { x: f.x, y: f.y }, go: true, goT: m.time, breach: null, open: false, pathT: 0, team: f.team };
+    }
+  }
+  const to = b.siege ? { x: b.siege.x, y: b.siege.y } : { x: m.map.cx, y: m.map.cy };
+  if (b.path2T <= 0 && m._paths > 0) { m._paths--; b.path2T = 3; b.path = findPath(m.map, f.x, f.y, to.x, to.y, f.r, legs(f)); b.pi = 0; }
+  let go = to;
+  if (b.path) { while (b.pi < b.path.length - 1 && Math.hypot(b.path[b.pi].x - f.x, b.path[b.pi].y - f.y) < 12) b.pi++; go = b.path[b.pi] || to; }
+  let a = angTo(f.x, f.y, go.x, go.y);
+  if (b.stuckT <= 0) { if (Math.hypot(f.x - b.sx, f.y - b.sy) < 5 && !f.act) { b.nudge = 0.7; b.nudgeA = a + (rnd(m) < 0.5 ? 1.4 : -1.4); } b.sx = f.x; b.sy = f.y; b.stuckT = 1.2; }
+  // What to hit: someone within its fists' reach, the Hearth, or the piece in the way.
+  let face = a, hit = false, far = null;
+  const R = WEAPONS.slam.reach;
+  let bd = R + 6, who = null, fd = 200;
+  for (const g of m.fighters) {
+    if (!g.alive || g.team === f.team || hiddenFrom(m, g, f)) continue;
+    const d = Math.hypot(g.x - f.x, g.y - f.y);
+    if (d < bd) { bd = d; who = g; }
+    if (d > 60 && d < fd) { fd = d; far = g; }
+  }
+  let piece = null, pd = Infinity;
+  const cx = Math.floor(f.x / TS), cy = Math.floor(f.y / TS);
+  for (let ty = cy - 3; ty <= cy + 3; ty++) for (let tx = cx - 3; tx <= cx + 3; tx++) {
+    const p = pieceAt(m, tx, ty);
+    if (!p || p.team === f.team) continue;
+    const x = (tx + 0.5) * TS, y = (ty + 0.5) * TS, d = Math.hypot(x - f.x, y - f.y), off = Math.abs(angDiff(a, angTo(f.x, f.y, x, y)));
+    if (d > R + 4 || (p.kind !== 'hearth' && off > 0.9)) continue;
+    const v = d - (p.kind === 'hearth' ? 100 : 0) + off * 14;
+    if (v < pd) { pd = v; piece = { x, y, hearth: p.kind === 'hearth' }; }
+  }
+  if (piece && (piece.hearth || !who || bd > 26)) { face = angTo(f.x, f.y, piece.x, piece.y); hit = true; }
+  else if (who) { face = angTo(f.x, f.y, who.x, who.y); hit = true; }
+  if (hit && Math.abs(angDiff(f.aim, face)) < 0.7) I.atk = true;
+  if (!hit && !f.act && m.time >= f.mech.boltT && b.siege) {   // an ember bolt: at their walls, or whoever is out of reach
+    const h = Math.hypot(to.x - f.x, to.y - f.y), t = h < 200 ? to : far;
+    if (t) { face = angTo(f.x, f.y, t.x, t.y); if (Math.abs(angDiff(f.aim, face)) < 0.15) I.cast = !f.prev.cast; }
+  }
+  if (b.nudge > 0) a = b.nudgeA;
+  if (!(piece && piece.hearth)) { I.mx = Math.cos(a); I.my = Math.sin(a); }
+  I.aim = b.aimA = face;
+}
+
 // ---------------- acting, every tick ----------------
 
 function act(m, f, b, I, dt) {
@@ -4393,6 +4673,7 @@ function act(m, f, b, I, dt) {
       // Sprint on long walks when nobody's around, keeping some stamina back for a roll.
       if (far > 220 && b.near > 220 && f.stamina > 55) I.sprint = true;
       if (b.mode === 'errand') doErrand(m, f, b, I, arrived);
+      else if (b.mode === 'fund') { const u = useTarget(m, f); if (u && u.kind === 'mech') { I.use = !f.prev.use; I.mx = I.my = 0; } else if (arrived) { b.goal = null; b.thinkT = 0; } }
       else if (b.mode === 'build' || b.mode === 'gather' || b.mode === 'raid') aimAt = doJob(m, f, b, I, arrived);
     }
     if (b.mode === 'retreat' && tgt && Math.hypot(tgt.x - f.x, tgt.y - f.y) < 55 && f.stamina >= m.cfg.fighter.rollCost && rnd(m) < 0.025) I.roll = true;
@@ -4571,6 +4852,17 @@ function fight(m, f, b, I, tgt, dt) {
     }
     return { x: ax, y: ay };
   }
+  // A Mech: round to the crystal on its back, out of reach of its fists, and only then in.
+  if (tgt.mech) {
+    const back = tgt.aim + Math.PI, off = angDiff(back, angTo(tgt.x, tgt.y, f.x, f.y));
+    if (Math.abs(off) > m.cfg.mech.backArc * 0.75 && d < 130) {
+      const a = back + off - Math.sign(off) * Math.min(Math.abs(off), 0.8), R = WEAPONS.slam.reach + 14;
+      I.mx = tgt.x + Math.cos(a) * R - f.x; I.my = tgt.y + Math.sin(a) * R - f.y;
+      const l = Math.hypot(I.mx, I.my) || 1; I.mx /= l; I.my /= l;
+      if (f.stamina > 45) I.sprint = true;
+      return { x: tgt.x, y: tgt.y };
+    }
+  }
   const want = D.reach + tgt.r - 4;
   if (!clear && d > want) steer(m, f, b, I, tgt.x, tgt.y, dt, 0);
   else if (d > want) {
@@ -4615,7 +4907,7 @@ function dodgeArrows(m, f, b, I) {
   }
 }
 
-return { botInputs, adaptSkill, sealJobs };
+return { botInputs, adaptSkill, sealJobs, findSpot };
 })();
 
 // ---- client/art.js ----
@@ -4781,8 +5073,12 @@ const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
 ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
-const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff' };
+const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
+// The Mech's own: its fist, its ember bolt, and the giant itself, small.
+ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
+ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
+ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
 function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k === 'spell' ? 'spell_' + item.s : item.k]; }
 const URLS = {};
 // The same icons as pictures for the HUD (scaled up crisp by CSS).
@@ -5092,6 +5388,7 @@ function stones(x, l, t, r, b) {
   x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
 }
 function buildingSprite(kind, col, shade, light) {
+  if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
   return cached('bld' + kind + col, 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
@@ -5127,6 +5424,12 @@ function buildingSprite(kind, col, shade, light) {
       roof(x, L - 1, R + 1, B - 62, B - 54, col, shade, light);
       box(x, mid - 3, B - 33, mid + 3, B - 22, col); x.fillStyle = shade; x.fillRect(mid - 3, B - 24, 6, 2); x.fillStyle = light; x.fillRect(mid - 1, B - 31, 2, 3);
       x.fillStyle = INK; x.fillRect(mid - 1, B - 50, 3, 6); x.fillStyle = '#d9a27a'; x.fillRect(mid, B - 51, 1, 2);   // the archer
+    } else if (kind === 'turret') {                    // a stone plinth and pillar, a bowl in the team's colour, an ember floating over it
+      stones(x, L + 3, B - 10, R - 3, B); stones(x, L + 8, B - 28, R - 8, B - 10);
+      box(x, L + 8, B - 22, R - 8, B - 18, col); x.fillStyle = shade; x.fillRect(L + 8, B - 19, 16, 1);
+      for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
+      box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
+      ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
     } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
       for (let k = 0; k <= 14; k++) {
         const w = Math.round(k * 0.95), y = B - 18 + k;
@@ -5180,10 +5483,66 @@ function groundShadow(kind, v) {
     else if (kind === 'stump') ellipse(x, sx + 2, sy + 1, 6, 2, ink);
     else if (kind === 'bush') ellipse(x, sx + 3, sy + 1, 9, 3, ink);
     else if (kind === 'fighter') ellipse(x, sx + 1, sy + 1, 5, 2, ink);
+    else if (kind === 'mech') ellipse(x, sx + 2, sy + 1, 15, 5, ink);
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow };
+// THE MECH: a giant of cut stone with the team's fire in its chest and its colours on its shoulders. Three views (front,
+// back, side facing right), arms at rest, raised, or down in a slam, and three leg positions (standing, one, the other).
+// The crystal on its back is its weak spot, so it's drawn big and bright, and its tips show from the front too. Its feet
+// stand at 30, 56. The fire and the crystal's glow are drawn over it every frame (render.js).
+const MECH_AX = 30, MECH_AY = 56;
+function mechSprite(view, arms, leg, col, shade, light) {
+  return cached('mech' + view + arms + leg + col, 60, 62, MECH_AX, MECH_AY, (x, cx, by) => {
+    const MID = '#a99d86', DARK = '#8f8470', HI = '#c9bea6', DEEP = '#6f6554';
+    const slab = (l, t, r, b, fill = MID) => { box(x, l, t, r, b, fill); x.fillStyle = HI; x.fillRect(l, t, r - l, 1); x.fillRect(l, t, 1, b - t); x.fillStyle = fill === MID ? DARK : DEEP; x.fillRect(r - 2, t + 1, 2, b - t - 1); x.fillRect(l + 1, b - 2, r - l - 1, 2); };
+    const crystal = (px, py, w, h) => {                   // a tall cut gem, light on its left
+      for (let k = 0; k <= h; k++) { const q = Math.round(w * (k < h * 0.35 ? k / (h * 0.35) : 1 - (k - h * 0.35) / (h * 0.65))); x.fillStyle = INK; x.fillRect(px - q - 1, py + k - (k < h / 2 ? 1 : 0), q * 2 + 3, 2); }
+      for (let k = 0; k <= h; k++) { const q = Math.round(w * (k < h * 0.35 ? k / (h * 0.35) : 1 - (k - h * 0.35) / (h * 0.65))); x.fillStyle = '#bdf6ff'; x.fillRect(px - q, py + k, q, 1); x.fillStyle = '#4cc9e8'; x.fillRect(px, py + k, q + 1, 1); }
+      x.fillStyle = '#ffffff'; x.fillRect(px - 1, py + Math.round(h * 0.2), 1, Math.round(h * 0.3));
+    };
+    const fist = (l, t) => { slab(l, t, l + 11, t + 10); x.fillStyle = INK; for (let k = 3; k < 10; k += 3) x.fillRect(l + k, t + 6, 1, 3); };
+    const up = [0, 3, 0][leg], up2 = [0, 0, 3][leg];
+    if (view === 'side') {
+      const fwd = [0, 4, -3][leg];
+      slab(cx - 4 - fwd, by - 16 - up2, cx + 6 - fwd, by - up2, DARK);                                // the far leg
+      crystal(cx - 16, by - 45, 7, 26);
+      slab(cx + 3, by - 53, cx + 15, by - 41); x.fillStyle = INK; x.fillRect(cx + 9, by - 49, 6, 3);    // head, looking right
+      if (arms === 'up') slab(cx + 8, by - 52, cx + 15, by - 34, DARK);
+      else if (arms === 'slam') { slab(cx + 10, by - 34, cx + 24, by - 26, DARK); fist(cx + 17, by - 18); }
+      slab(cx - 12, by - 42, cx + 12, by - 14);
+      x.fillStyle = DARK; x.fillRect(cx - 9, by - 27, 7, 1); x.fillRect(cx + 5, by - 31, 1, 6);
+      box(x, cx - 12, by - 20, cx + 12, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 12, by - 17, 24, 1);
+      slab(cx - 7 + fwd, by - 16 - up, cx + 4 + fwd, by - up);                                         // the near leg
+      if (arms === 'up') { slab(cx + 1, by - 50, cx + 10, by - 36, DARK); fist(cx + 5, by - 54); }
+      else if (arms === 'slam') { slab(cx + 1, by - 37, cx + 17, by - 28, DARK); slab(cx + 12, by - 30, cx + 21, by - 12, DARK); fist(cx + 13, by - 13); }
+      else { slab(cx - 5, by - 37, cx + 5, by - 20, DARK); fist(cx - 5 - Math.round(fwd / 2), by - 22); }
+      box(x, cx - 9, by - 45, cx + 7, by - 36, col); x.fillStyle = light; x.fillRect(cx - 9, by - 45, 16, 1); x.fillStyle = shade; x.fillRect(cx - 9, by - 38, 16, 2);
+      return;
+    }
+    const back = view === 'back', A = arms === 'up' ? by - 54 : arms === 'slam' ? by - 14 : by - 24;
+    if (!back) { crystal(cx - 9, by - 50, 3, 10); crystal(cx + 9, by - 50, 3, 10); }                  // the crystal's tips, over its shoulders
+    slab(cx - 11, by - 16 - up, cx - 1, by - up); slab(cx + 1, by - 16 - up2, cx + 11, by - up2);
+    if (back && arms === 'slam') { fist(cx - 15, by - 26); fist(cx + 4, by - 26); }
+    if (!back) slab(cx - 6, by - 52, cx + 6, by - 41);
+    slab(cx - 14, by - 42, cx + 14, by - 14);
+    if (back) slab(cx - 5, by - 50, cx + 5, by - 42, DARK);
+    x.fillStyle = DARK; x.fillRect(cx - 13, by - 30, 6, 1); x.fillRect(cx + 7, by - 33, 6, 1); x.fillRect(cx - 9, by - 24, 1, 5);
+    box(x, cx - 14, by - 20, cx + 14, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 14, by - 17, 28, 1);
+    if (!back) {
+      x.fillStyle = INK; x.fillRect(cx - 4, by - 48, 3, 3); x.fillRect(cx + 1, by - 48, 3, 3);
+      box(x, cx - 6, by - 36, cx + 6, by - 24, '#2a1e19'); x.fillStyle = DEEP; x.fillRect(cx - 6, by - 36, 12, 1);
+    } else { box(x, cx - 8, by - 40, cx + 8, by - 20, DEEP); crystal(cx, by - 45, 8, 26); }
+    if (!(back && arms === 'slam')) for (const s of [-1, 1]) {
+      const l = s < 0 ? cx - 24 : cx + 14, in_ = arms === 'slam' ? -s * 8 : 0;
+      if (arms === 'up') slab(l + 1, by - 50, l + 9, by - 34, DARK); else slab(l + 1 + in_ / 2, by - 36, l + 9 + in_ / 2, A + 2, DARK);
+      fist(l - (s < 0 ? 1 : 0) + in_, A);
+    }
+    for (const s of [-1, 1]) { const l = s < 0 ? cx - 24 : cx + 12; box(x, l, by - 43, l + 12, by - 35, col); x.fillStyle = light; x.fillRect(l, by - 43, 12, 1); x.fillStyle = shade; x.fillRect(l, by - 37, 12, 2); }
+  });
+}
+
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
 })();
 
 // ---- client/body.js ----
@@ -5729,12 +6088,12 @@ const __client_render_js = (() => {
 const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } = __shared_data_js;
 const { firstBlock } = __shared_physics_js;
-const { hiddenFrom, weaponOf } = __shared_combat_js;
+const { hiddenFrom, weaponOf, spellOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } = __client_art_js;
+const { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
-const { drawParts, motes, dust, flames, EARTH } = __client_parts_js;
+const { drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
@@ -5762,7 +6121,7 @@ const { drawText, textSprite } = __client_font_js;
 //   marks  the markers at the screen's edge (they stay put while the world moves); redrawn only when they change
 const LIST = [];                                         // (what stands up this frame: the same array every time)
 // how far each kind of thing reaches from its foot: to the side, and up
-const REACH = { f: [26, 34], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
+const REACH = { f: [26, 34], mech: [36, 72], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
 const MW = 128, MH = 112, MX = 64, MY = 84;
 function createView(canvas, mine, marks) {
   const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
@@ -6029,6 +6388,7 @@ function drawWorld(V, m, cam, fx, o) {
   // so what covers the fighter covers it all the same.
   const own = o.own && o.me && o.me.alive && o.viewer === o.me ? o.me : null, mc = own ? V.mctx : null;
   let mx = 0, my = 0, near = null;
+  const big = own && own.mech ? 16 : 0;                 // (driving a Mech, there's more of you for things to stand in front of)
   V.show(V.mine, !!own);
   if (own) {
     const ex = lerp(own.px, own.x, alpha), ey = lerp(own.py, own.y, alpha);
@@ -6036,7 +6396,7 @@ function drawWorld(V, m, cam, fx, o) {
     V.put(V.mine, Math.round((ex - cam.x) * S) - MX * S, Math.round((ey - cam.y) * S) - MY * S);
     mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalAlpha = 1; mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, MW, MH);
     mc.setTransform(1, 0, 0, 1, MX - mx, MY - my);
-    near = (x, y, pad = 30, up = pad) => x > mx - 30 - pad && x < mx + 30 + pad && y > my - 40 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
+    near = (x, y, pad = 30, up = pad) => x > mx - 30 - big - pad && x < mx + 30 + big + pad && y > my - 40 - big * 2 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
@@ -6123,7 +6483,7 @@ function drawWorld(V, m, cam, fx, o) {
   // ---- ground shadows: trees, rocks, stumps and bushes are painted into the ground itself (terrain.js: they only change
   // when a tree falls or grows back), so only the fighters' are drawn each frame (groundShadow in art.js) ----
   {
-    const sh = groundShadow('fighter', 0);
+    const small = groundShadow('fighter', 0), wide = groundShadow('mech', 0);
     ctx.globalAlpha = 0.3;
     for (const [i, g] of fx.grows) {                     // a tree or rock growing back: its shadow grows with it
       const v = map.tiles[i];
@@ -6137,9 +6497,9 @@ function drawWorld(V, m, cam, fx, o) {
       if (!f.alive || f === own) continue;
       const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
-      fighterShadow(ctx, map, sh, x, y, fx.grows);
+      fighterShadow(ctx, map, f.mech ? wide : small, x, y, fx.grows);
     }
-    if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, sh, mx, my, fx.grows); mc.globalAlpha = 1; }
+    if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, own.mech ? wide : small, mx, my, fx.grows); mc.globalAlpha = 1; }
     ctx.globalAlpha = 1;
   }
 
@@ -6161,7 +6521,7 @@ function drawWorld(V, m, cam, fx, o) {
   for (const f of m.fighters) {
     if (!f.alive) continue;
     const x = lerp(f.px, f.x, alpha), y = lerp(f.py, f.y, alpha);
-    if (!inView(x, y)) continue;
+    if (!inView(x, y, 30, f.mech ? 50 : 30)) continue;
     if (viewer && f !== viewer && hiddenFrom(m, f, viewer)) continue;
     list.push({ y, k: 'f', o: f, x });
   }
@@ -6179,9 +6539,9 @@ function drawWorld(V, m, cam, fx, o) {
     if (!own) continue;
     // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
     const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
-    const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k] || REACH.other;
-    if (past) { if (dx < R[0] + 28 && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
-    else if (dx < R[0] + 8 && my - e.y < 8) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
+    const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k === 'f' && e.o.mech ? 'mech' : e.k] || REACH.other;
+    if (past) { if (dx < R[0] + 28 + big && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); } }
+    else if (dx < R[0] + 8 + big && my - e.y < 8 + big) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
   if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
     if (tg.own && own) { mc.globalCompositeOperation = 'source-over'; tg.draw(mc); continue; }
@@ -6202,7 +6562,7 @@ function drawWorld(V, m, cam, fx, o) {
   for (const c of own ? [ctx, mc] : [ctx]) {
     if (fx.flash > 0) { c.fillStyle = `rgba(255,255,255,${Math.min(0.7, fx.flash)})`; c.fillRect(0, 0, W, H); }
     if (fx.hurt > 0) vignette(c, V.w, V.h, `rgba(217,73,59,${Math.min(0.55, fx.hurt * 1.4)})`);
-    if (me && me.alive && me.hp < 30) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
+    if (me && me.alive && me.hp < 30 && !me.mech) vignette(c, V.w, V.h, `rgba(150,20,10,${0.3 + 0.15 * Math.sin(t * 6)})`);
   }
   edgeMarkers(V, m, cam.x, cam.y, o.lobby ? null : me, t);
 }
@@ -6364,7 +6724,7 @@ function drawLock(ctx, m, id, alpha, t) {
   const f = m.fighters.find(g => g.id === id);
   if (!f || !f.alive) return;
   const x = Math.round(lerp(f.px, f.x, alpha)), y = Math.round(lerp(f.py, f.y, alpha)), p = Math.round((Math.sin(t * 6) + 1) * 0.75);
-  const x0 = x - 10 - p, x1 = x + 9 + p, y0 = y - 25 - p, y1 = y + 3 + p, L = 4;
+  const G2 = f.mech ? 12 : 0, x0 = x - 10 - G2 - p, x1 = x + 9 + G2 + p, y0 = y - 25 - G2 * 2.5 - p, y1 = y + 3 + G2 / 3 + p, L = 4;
   const corners = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]];
   for (const [pass, col] of [[1, '#140d0b'], [0, '#ff5a45']])
     for (const [cx, cy, sx, sy] of corners) {
@@ -6437,8 +6797,12 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
+    if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
+      flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
+      const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
+    }
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
-    if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : 42), 22, b.hp / b.maxHp, tm.light));
+    if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
     return;
   }
   if (b.kind === 'wall') { const s = palisadeTile(mask, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
@@ -6506,8 +6870,56 @@ function nextPose(m, f, fx, o) {
   pose.ang = st.ang;
   return (st.pose = pose);
 }
+// The Mech: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
+// glinting. Coming to life it rises out of the ground, then its eyes catch.
+const MECH_WHITE = new Map();
+function drawMech(ctx, m, f, x, y, fx, o, tags) {
+  const t = o.time, M = m.cfg.mech, tm = TEAMS[f.team], isMe = o.me && f.id === o.me.id, a = f.act, k = clamp(f.mech.hp / f.mech.max, 0, 1);
+  const c = Math.cos(f.aim), s = Math.sin(f.aim), view = Math.abs(c) > Math.abs(s) * 0.9 ? 'side' : s > 0 ? 'front' : 'back', flip = view === 'side' && c < 0;
+  const S = WEAPONS.slam, arms = a && a.type === 'swing' ? (a.t < S.windup ? (a.t > S.windup * 0.25 ? 'up' : 'rest') : a.t < S.windup + 0.4 ? 'slam' : 'rest') : 'rest';
+  const leg = f.moving && !(a && a.t > S.windup) ? [1, 0, 2, 0][Math.floor(t * 5 + f.id) % 4] : 0;
+  const waking = f.mech.wakeT - m.time, up = clamp((M.wake - waking) / 1.2, 0.05, 1), lit = waking < 1.2;
+  const spr = mechSprite(view, arms, leg, tm.color, tm.shade, tm.light); let img = spr.c;
+  if ((fx.flashes.get(f.id) || 0) > 0) { img = MECH_WHITE.get(spr.c); if (!img) {                       // (half white: something this big, hit this often, would strobe the screen)
+      img = document.createElement('canvas'); img.width = spr.c.width; img.height = spr.c.height;
+      const g = img.getContext('2d'); g.drawImage(spr.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, 0, img.width, img.height); MECH_WHITE.set(spr.c, img);
+    } }
+  x = Math.round(x) + (waking > 0 && up < 1 && Math.floor(t * 30) % 2 ? 1 : 0); y = Math.round(y);
+  const h = Math.max(1, Math.round(img.height * up)), feet = y + 5, d = flip ? -1 : 1;
+  ctx.globalAlpha = 1;
+  if (isMe) { ctx.globalAlpha = 0.55; ctx.fillStyle = '#ebc152'; for (let i = 0; i < 28; i++) { const q = (i / 28) * Math.PI * 2; ctx.fillRect(Math.round(x + Math.cos(q) * 17), Math.round(y + 2 + Math.sin(q) * 7), 1, 1); } ctx.globalAlpha = 1; }
+  if (flip) { ctx.save(); ctx.translate(x, 0); ctx.scale(-1, 1); ctx.drawImage(img, 0, 0, img.width, h, -spr.ax, feet - Math.min(h, spr.ay), img.width, h); ctx.restore(); }
+  else ctx.drawImage(img, 0, 0, img.width, h, x - spr.ax, feet - Math.min(h, spr.ay), img.width, h);
+  if (up >= 1) {
+    const fl = tm.flame, eye = lit ? fl[2] : '#4a3a30';
+    ctx.fillStyle = eye;
+    if (view === 'front') { ctx.fillRect(x - 4, feet - 47, 3, 1); ctx.fillRect(x + 1, feet - 47, 3, 1); if (lit) flames(ctx, x, feet - 25, 7, 3 + 6 * k, t, fl, f.id); }
+    else if (view === 'side') ctx.fillRect(flip ? x - 14 : x + 12, feet - 48, 2, 1);
+    if (view !== 'front') {                                // the crystal: a glow that breathes, brighter glints
+      const gx = view === 'back' ? x : x - 16 * d, gy = feet - 33, p = 0.5 + 0.5 * Math.sin(t * 4 + f.id);
+      ctx.globalAlpha = 0.10 + 0.10 * p; ellipse(ctx, gx, gy, 11, 13, '#7fe9ff'); ctx.globalAlpha = 1;
+      if (p > 0.8) { ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 3, gy - 4, 1, 3); ctx.fillRect(gx - 4, gy - 3, 3, 1); }
+    }
+    if (k < 0.66) { pline(ctx, x - 7 * d, feet - 40, x - 4 * d, feet - 34, INK); pline(ctx, x - 4 * d, feet - 34, x - 7 * d, feet - 29, INK); }
+    if (k < 0.33) { pline(ctx, x + 7 * d, feet - 41, x + 5 * d, feet - 33, INK); pline(ctx, x + 5 * d, feet - 33, x + 8 * d, feet - 22, INK); }
+  }
+  if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 12 + ((t * 13 + f.id) % 24)), Math.round(y - 34 + ((t * 7) % 30)), 1, 1); }
+  if (a && a.type === 'swing' && !a.struck) {              // where its fists are coming down, for everyone: get out of there
+    const q = clamp(a.t / S.windup, 0, 1), n = 18, mine = o.me && f.team === o.me.team;
+    ctx.globalAlpha = 0.2 + 0.5 * q; ctx.fillStyle = mine ? '#ffffff' : '#ff7a5c';
+    for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * S.reach), Math.round(y - 3 + Math.sin(an) * S.reach * 0.85), mine ? 1 : 2, mine ? 1 : 2); }
+    ctx.globalAlpha = 1;
+  }
+  if (!tags) return;
+  if (k < 0.3 && Math.floor(t * 8 + f.id) % 4 === 0) smoke(fx.parts, x, feet - 40, 4, 1, 5, undefined, 24);
+  tag(tags, x, feet - 60, c2 => {
+    if (!isMe) bar(c2, x, feet - 60, 34, k, tm.light);
+    if (!isMe && o.me && f.team === o.me.team) drawText(c2, f.name, x, feet - 69, tm.light);
+  }, isMe);
+}
 // (tags null: drawn a second time this frame, just as the first time)
 function drawFighter(ctx, m, f, x, y, fx, o, tags) {
+  if (f.mech) { drawMech(ctx, m, f, x, y, fx, o, tags); return; }
   const t = o.time, F = bodyFrames(f.look), pose = tags || !fx.pose.has(f.id) ? nextPose(m, f, fx, o) : fx.pose.get(f.id).pose;
   const isMe = o.me && f.id === o.me.id, myTeam = o.me ? o.me.team : -1, ally = !isMe && f.team === myTeam;
   ctx.globalAlpha = 1;
@@ -6708,7 +7120,7 @@ function oneGhost(ctx, m, g, t, a) {
 // fighter), the rest on the world.
 function drawAim(ctx, m, me, info, alpha, part) {
   const mine = part && part[2], x = mine ? part[0] : lerp(me.px, me.x, alpha), y = (mine ? part[1] : lerp(me.py, me.y, alpha)) - 6, W = WEAPONS[weaponOf(me).w];
-  const bow = W.kind === 'bow', a = info.angle;
+  const bow = W.kind === 'bow', a = me.mech && !info.toss ? me.aim : info.angle;   // (a Mech turns after your aim, slowly: the way it really faces)
   const draw = me.act && me.act.type === 'draw' ? clamp(me.act.t / W.drawTime, 0, 1) : 0;
   const dot = (dx, dy, s) => {
     if (part && (Math.abs(dx) < MX - 3 && dy > 9 - MY && dy < MH - MY + 3) !== mine) return;
@@ -6716,8 +7128,8 @@ function drawAim(ctx, m, me, info, alpha, part) {
   };
   const Z = info.toss;
   if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
-    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : me.spell, far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : SPELLS.fireball.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : SPELLS.fireball.r;
-    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
+    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : spellOf(me), B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'], far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : B.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : B.r;
+    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'bolt' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
     const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
     ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
     for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) dot(c * d, 6 + sn * d, 2);
@@ -7079,7 +7491,7 @@ function autoSpots(m, f, kind, face, want = 6) {
     const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
     if (a && near(a.tx, a.ty, 2)) { const c = buildCheck(m, f, 'armory', a.tx, a.ty); if (c.upgrade || c.piece === a) return usable(c) ? [{ tx: a.tx, ty: a.ty }] : []; }
   }
-  const roomy = kind === 'armory' || kind === 'tower';
+  const roomy = kind === 'armory' || kind === 'tower' || kind === 'turret';
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     if (roomy) {
       let tight = false;
@@ -7099,7 +7511,7 @@ return { autoSpot, autoSpots };
 // ---- client/input.js ----
 const __client_input_js = (() => {
 const { WEAPONS, BUILD_MENU, SPELLS } = __shared_data_js;
-const { hiddenFrom, weaponOf } = __shared_combat_js;
+const { hiddenFrom, weaponOf, spellOf } = __shared_combat_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { angTo } = __shared_util_js;
 const { autoSpots } = __shared_autobuild_js;
@@ -7413,10 +7825,10 @@ function leadAim(me, t) {
 // (led a little, as they move), else the nearest enemy piece in reach, else the way you face. A blink goes the way you
 // last walked, never into whoever the red button is locked onto.
 function tossAim(m, me, act, view) {
-  const s = act === 'fire' ? 'fire' : me.spell, F = m.cfg.build.fire;
-  if (s !== 'fire' && s !== 'fireball') return Input.face;
+  const s = act === 'fire' ? 'fire' : spellOf(me), F = m.cfg.build.fire, B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'];
+  if (s !== 'fire' && s !== 'fireball' && s !== 'bolt') return Input.face;
   // (a jar flies over people and lands a set way off: someone near that spot. A fireball bursts on whoever it meets.)
-  const jar = s === 'fire', speed = jar ? F.speed : SPELLS.fireball.speed, far = jar ? F.throw + F.radius : SPELLS.fireball.range - 10, near = jar ? F.throw - F.radius - 8 : 0;
+  const jar = s === 'fire', speed = jar ? F.speed : B.speed, far = jar ? F.throw + F.radius : B.range - 10, near = jar ? F.throw - F.radius - 8 : 0;
   let best = null, bs = Infinity;
   for (const g of m.fighters) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
@@ -7496,7 +7908,7 @@ function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
-  I.aimedSpell = me.spell === 'fireball' || me.spell === 'blink';
+  I.aimedSpell = ['fireball', 'blink', 'bolt'].includes(spellOf(me));
   // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
   const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
   for (const [k, no] of [['roll', busy || me.rollCd > -0.034], ['swap', busy], ['heal', busy || a]]) {
@@ -7674,13 +8086,15 @@ return { Input, setBuild, bindInput, autoAim, tossAim, buildLocking, buildLock, 
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
-const { weaponOf } = __shared_combat_js;
+const { weaponOf, spellOf } = __shared_combat_js;
+const { mechNeeds, mechOf } = __shared_mech_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck, countOf, sizeOf, pieceAt } = __shared_build_js;
 const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, what you dropped, the countdown), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
+
 
 
 
@@ -7711,17 +8125,10 @@ const itemName = it => it.k === 'spell' ? (SPELLS[it.s] || { name: 'Spell scroll
 
 // Little pictures of each piece for the build bar, in your team's colour.
 const PIECE_URL = {};
-const PIECE_DIM = {};
-// A build card's picture at a whole-number zoom (sharp pixels) that fits a box of w x h.
-function pieceImg(kind, team, w, h, strict) {
-  const url = pieceURL(kind, team), [pw, ph] = PIECE_DIM[kind + team], fit = Math.min(w / pw, h / ph);
-  const k = fit < 1 ? fit : Math.floor(fit + (strict ? 0 : 0.25));   // (a little over the box is fine on a big screen; a phone card has no room)
-  return `<img src="${url}" width="${pw * k}" height="${ph * k}" alt="">`;
-}
 // What a piece costs, a resource icon per part; red where you don't have enough.
 // Is the build preview on one of your own pieces (that the piece in hand doesn't go onto)?
 const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
-const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost' };   // names that fit a phone's build grid
+const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Mech' };   // names that fit a phone's build grid
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 function pieceURL(kind, team) {
   const key = kind + team;
@@ -7734,9 +8141,10 @@ function pieceURL(kind, team) {
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) { x0 = 0; y0 = 0; x1 = W - 1; y1 = H - 1; }
-  const c = document.createElement('canvas'); c.width = x1 - x0 + 1; c.height = y1 - y0 + 1;
-  c.getContext('2d').drawImage(s.c, -x0, -y0);
-  PIECE_DIM[key] = [c.width, c.height];
+  // six times as big, sharp: every card shows its picture in the same box (style.css), so the browser only ever shrinks
+  // it, and a wall fills its card like an armory does (it used to be half as big)
+  const c = document.createElement('canvas'), k = 6, w = x1 - x0 + 1, h = y1 - y0 + 1; c.width = w * k; c.height = h * k;
+  const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(s.c, x0, y0, w, h, 0, 0, w * k, h * k);
   return (PIECE_URL[key] = c.toDataURL());
 }
 
@@ -7751,8 +8159,8 @@ function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('teams').innerHTML = m.teams.map(t => `<div class="tm${t.id === me.team ? ' you' : ''}" id="tm${t.id}" style="--c:${t.color}"><i></i><b>0</b></div>`).join('');
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
-    const P = PIECES[k];   // (two sizes of picture: the page shows the big one with a mouse, the small one on a phone)
-    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${i + 1}</kbd><span class="pic">${pieceImg(k, me.team, 64, 40).replace('<img', '<img class="lg"')}${pieceImg(k, me.team, 44, 30, true).replace('<img', '<img class="sm"')}</span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
+    const P = PIECES[k];
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${(i + 1) % 10}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
@@ -7787,8 +8195,10 @@ function updateHud(m, me, o) {
   fitMats(me.coins + '|' + me.wood + '|' + me.stone + '|' + lead + '|' + screenW);
 
   // health, armor, stamina
-  const hp = Math.max(0, me.hp), ar = me.armor;
-  set('hpFill', 'width', (hp / me.maxHp) * 100 + '%'); set('hpGhost', 'width', (hp / me.maxHp) * 100 + '%');
+  const ME = me.mech, hp = Math.max(0, ME ? ME.hp : me.hp), hpMax = ME ? ME.max : me.maxHp, ar = ME ? 0 : me.armor;   // (driving the Mech: its health, which is also how long its fire lasts)
+  set('hpFill', 'width', Math.round((hp / hpMax) * 400) / 4 + '%'); set('hpGhost', 'width', Math.round((hp / hpMax) * 400) / 4 + '%');
+  cls('hud', 'mech', !!ME); cls('touch', 'mech', !!ME);
+  mechChip(m, me);
   set('hpText', 'text', me.alive ? String(Math.ceil(hp)) : '');
   set('armorFill', 'width', Math.min(100, ar) + '%'); set('armorText', 'text', ar > 0 ? String(Math.ceil(ar)) : '');
   set('stamFill', 'transform', `scaleX(${Math.round((me.stamina / me.maxStamina) * 400) / 400})`);   // (it moves nearly every frame: stretched, not resized, so the page isn't laid out again)
@@ -7825,10 +8235,11 @@ function updateHud(m, me, o) {
     set('tFire', 'html', ic('fire', '×' + me.items.fire));
   }
   // the spell scroll you carry (one at a time): R, or the Spell button
-  const S = me.spell && SPELLS[me.spell];
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + me.spell)}" alt=""><span><kbd>R</kbd> ${S.short}</span>` : '');
+  const sp = spellOf(me), S = sp && SPELLS[sp], wait = ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0;
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + sp)}" alt=""><span><kbd>R</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
-  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL('spell_' + me.spell)}" alt=""><small>${S.short}</small>`);
+  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL('spell_' + sp)}" alt=""><small>${wait || S.short}</small>`);
+  cls('tSpell', 'off', wait > 0);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
   cls('itShip', 'ready', can); cls('tShip', 'off', !can);
@@ -7838,37 +8249,38 @@ function updateHud(m, me, o) {
   if (o.building) {
     const costs = {};
     for (const el of $('buildPieces').children) {
-      const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
-      const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
+      const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, mechLeft = k === 'mech' ? mechNeeds(m, me.team) : null, mechAway = k === 'mech' && !mechLeft && (mechOf(m, me.team) || !m.cfg.mech.on), up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
+      const cost = costs[k] = up ? up.cost : mechLeft || (P ? P.cost : {}), short = !!mechLeft || Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
       const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
-      const lacks = Object.entries(cost).map(([r, n]) => (me[r] || 0) < n ? 1 : 0).join('');
+      const lacks = Object.entries(cost).map(([r, n]) => (mechLeft ? n + '.' : (me[r] || 0) < n ? 1 : 0)).join('') + (mechAway ? 'x' : '');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
-        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : costHTML(cost, me);
+        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : k === 'mech' ? (mechLeft ? `${mechPct(m, me.team)}%<span> paid</span>` : mechAway ? 'out now' : 'ready') : costHTML(cost, me);
+        if (k === 'mech') { el.classList.toggle('notyet', !!mechLeft || !!mechAway); el.title = mechLeft ? 'What your team still has to put in for its Mech, at your Hearth' : 'Mech'; }
         if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
-    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${BUILD_MENU.indexOf(o.piece) + 1} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
+    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${(BUILD_MENU.indexOf(o.piece) + 1) % 10} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
-    set('buildWhy', 'text', why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
+    set('buildWhy', 'text', o.piece === 'mech' && costs.mech && g && !g.ok ? `Your team’s Mech still needs ${Object.entries(costs.mech).filter(([, n]) => n > 0).map(([r, n]) => `${n} ${r}`).join(', ')}: give it at your Hearth` : why2); cls('buildWhy', 'bad', !!(o.ghost && !o.ghost.ok && o.ghost.kind !== 'select'));
     // phones: one short line over your health: the piece in hand, what it costs, and what Place will do
     if (o.touch) {
       const name = k => (k === 'armory' && $('buildPieces').querySelector('[data-k=armory] b')?.textContent) || (PIECES[k] ? PIECES[k].name : '');
       const bad = g && !g.ok && g.kind !== 'select';
       const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
       const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
-        : bad ? g.why : g.line ? `Let go to build ${g.count}` : 'Tap the ground to build · drag for a line';
-      const cost = costs[o.piece] ? costHTML(costs[o.piece], me) : '';
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here, and you drive it' : 'Tap the ground to build · drag for a line';
+      const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], o.piece === 'mech' ? costs.mech : me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
   }
-  const inHand = me.weapons[me.slot];
+  const inHand = weaponOf(me);
   set('tAtkLabel', 'html', o.building ? 'Place' : `<img src="${iconURL(inHand ? inHand.w : 'fists')}" alt="">`);   // what a tap swings
-  const hint = m.phase === 'live' && me.alive && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
+  const hint = m.phase === 'live' && me.alive && !ME && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
   cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
 
   // coming back after a fall
@@ -7878,7 +8290,7 @@ function updateHud(m, me, o) {
     // The card: who got you and with what, how they're doing, what you dropped, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt=""> ${WEAPONS[d.w].name.toLowerCase()}` : d.w === 'fire' ? ' with fire' : ''}`;
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt=""> ${WEAPONS[d.w].name.toLowerCase()}` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : ''}`;
     const them = k ? (k.alive ? `They have ${Math.ceil(k.hp)} health left` : 'They went down too') : '';
     const lost = (d.lost || []).filter(i => i.k !== 'coins').map(itemName);
     set('respawnText', 'html', `<em class="how">${how}</em>${them ? `<em class="them">${them}</em>` : ''}${lost.length ? `<em class="lost">Dropped: ${lost.map(esc).join(' · ')}</em>` : ''}`
@@ -7918,6 +8330,7 @@ function updateHud(m, me, o) {
       atArmory = t;
       useLabel = 'Take'; upLabel = L ? (can ? 'Upgrade' : '') : '';
     }
+    else if (t && t.kind === 'mech') { p = `${key}Give ${Object.entries(t.gift).map(([r, n]) => `${n} ${r}`).join(', ')} for your team’s Mech <span class="dim">· ${mechPct(m, me.team)}% paid</span>`; useLabel = 'Give'; }
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
@@ -7937,6 +8350,14 @@ function updateHud(m, me, o) {
   }
 }
 
+// The team's Mech, beside your mats: how much of it is paid, whether it's ready to call up, how it's doing out there.
+const mechPct = (m, team) => { const F = m.teams[team].mech, C = m.cfg.mech.cost, all = Object.values(C).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.keys(C).reduce((a, k) => a + F[k], 0)) / all); };
+function mechChip(m, me) {
+  const on = m.cfg.mech.on && m.teams[me.team].mech; set('hMechBox', 'hidden', !on); if (!on) return;
+  const out = mechOf(m, me.team), ready = m.teams[me.team].mech.ready;
+  set('hMech', 'text', out ? Math.ceil((100 * out.mech.hp) / out.mech.max) + '%' : ready ? 'Ready' : mechPct(m, me.team) + '%');
+  cls('hMechBox', 'ready', ready && !out); cls('hMechBox', 'out', !!out);
+}
 
 // ---- the panel over one of your pieces, tapped in build mode: what it is, and Upgrade / Remove ----
 function updatePieceMenu(m, me, sel, pos) {
@@ -7979,8 +8400,12 @@ function drawMini(m, me, t) {
     if (!m.teams[f.team].hearth && Math.floor(t * 3) % 2) { x.fillStyle = '#d9493b'; x.fillRect(Math.round(f.x * k) - 2, Math.round(f.y * k) - 2, 5, 5); }
   }
   for (const d of m.drops) if (d.state !== 'open') { x.fillStyle = Math.floor(t * 4) % 2 ? '#e6f2ff' : '#5b9bd5'; x.fillRect(Math.round(d.x * k) - 2, Math.round(d.y * k) - 2, 5, 5); }
+  for (const f of m.fighters) if (f.alive && f.mech) {      // a Mech: too big to hide from anyone's map
+    const px = Math.round(f.x * k), py = Math.round(f.y * k);
+    x.fillStyle = '#000'; x.fillRect(px - 4, py - 4, 9, 9); x.fillStyle = f.team !== me.team && Math.floor(t * 3) % 2 ? '#ffffff' : TEAMS[f.team].light; x.fillRect(px - 3, py - 3, 7, 7); x.fillStyle = '#ff8a2b'; x.fillRect(px - 1, py - 1, 3, 3);
+  }
   for (const f of m.fighters) {
-    if (!f.alive || f.team !== me.team) continue;
+    if (!f.alive || f.mech || f.team !== me.team) continue;
     const px = f.x * k, py = f.y * k;
     if (f === me) {
       x.fillStyle = '#000'; x.fillRect(Math.round(px) - 2, Math.round(py) - 2, 5, 5);
@@ -8287,6 +8712,13 @@ const SFX = {
   blast:  (d, t) => { thud(d, t, 1, 80, 0.45); flame(d, t, 0.9, 0.6); noise(d, t, 0.4, 0.5, 'lowpass', 1600, 150); },
   hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
   hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
+  // the Mech
+  slam:   (d, t) => { thud(d, t, 1, 62, 0.5); noise(d, t, 0.45, 0.5, 'lowpass', 1200, 110); stone(d, t, 0.6, 520); bits(d, t + 0.08, 0.25, 5, 430, 0.06); },
+  mechStep: (d, t) => { thud(d, t, 0.8, 58, 0.26); noise(d, t, 0.14, 0.3, 'lowpass', 700, 160); stone(d, t + 0.03, 0.16, 420); },
+  mechUp: (d, t) => { noise(d, t, 1.6, 0.4, 'lowpass', 260, 700, 0.7, 0.5); bits(d, t + 0.15, 0.3, 9, 380, 0.11); thud(d, t + 1.1, 1, 60, 0.5); horn(d, t + 1.1, 33, 1.3, 0.26); flame(d, t + 1.2, 0.7, 0.9); },
+  mechDown: (d, t) => { steel(d, t, 0.5, 1900, 0.7); thud(d, t, 1, 55, 0.7); noise(d, t, 1.1, 0.6, 'lowpass', 1400, 90); bits(d, t + 0.1, 0.45, 12, 420, 0.08); thud(d, t + 0.35, 0.8, 70, 0.4); },
+  ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
+  crystal: (d, t) => { steel(d, t, 0.45, 2300, 0.4); steel(d, t + 0.03, 0.25, 3100, 0.3); thud(d, t, 0.45, 120, 0.12); },
   // shipments
   launch: (d, t) => { pluck(d, t, 33, 0.9, 'mute'); knock(d, t + 0.02, 0.5, 190, 0.12); air(d, t + 0.05, 0.4, 500, 1500, 0.3); },
   whistle:(d, t) => { tone(d, t, 1.2, 0.07, 'sine', 1700, 520, 0.2); noise(d, t, 1.2, 0.14, 'bandpass', 2000, 700, 2.5, 0.4); },
@@ -8627,17 +9059,19 @@ function howtoHTML(touch) {
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
     ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
+    ['The Mech', 'A stone giant your team pays for together. With wood, stone or coins on you, stand at your Hearth and tap Give. Paid up, one of you calls it up from Build, in your own territory (an Outpost counts), and drives it: slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
     ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>8</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd> or <kbd>0</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
+    ['The Mech', 'A stone giant your team pays for together. With wood, stone or coins on you, stand at your Hearth and press <kbd>E</kbd>. Paid up, one of you calls it up from Build, in your own territory (an Outpost counts), and drives it: slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
@@ -8773,7 +9207,7 @@ function updateGuide(m, me, touch, now) {
     return;
   }
   const S = STEPS[i], v = Math.min(S.goal, S.val(m, me));
-  if (el.hidden === me.alive) el.hidden = !me.alive;
+  if (el.hidden === (me.alive && !me.mech)) el.hidden = !(me.alive && !me.mech);
   if (G.last !== i) { G.last = i; G.doneT = 0; el.className = ''; }
   const key = i + ':' + v + ':' + touch;
   if (el.dataset.key !== key) {
@@ -9581,6 +10015,9 @@ const TIPS = [
   'Build an Outpost near an enemy fort: your team comes back right there for the raid.',
   'Push into an enemy fort and keep at it: your teammates will come and help.',
   'Firebombs burn wooden walls down fast. Stone takes longer.',
+  'Give wood, stone and coins at your Hearth: once it is paid for, one of you drives the Mech.',
+  'A Mech turns slowly. Get behind it and hit the crystal on its back.',
+  'Turrets are the answer to a Mech. One slows an attack down; two stop most of them.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);
 function nextTip() {
@@ -10126,7 +10563,7 @@ return { syncCopy, diff, apply, keyframe, fromKeyframe, gridEdits, applyGrids, t
 const __client_netplay_js = (() => {
 const { apply, applyGrids, ticksOf } = __shared_net_js;
 const { guessTick } = __shared_match_js;
-const { moveCircle, firstBlock } = __shared_physics_js;
+const { moveCircle, firstBlock, legs } = __shared_physics_js;
 // ONLINE, SMOOTHLY. The server runs the match and says what changed 20 times a second. On a real connection those
 // updates come a tenth of a second late, unevenly, and now and then several at once. Two things hide that:
 //
@@ -10206,7 +10643,8 @@ function step(R, i) {
   if (S.rollT <= 0) for (const g of R.m.fighters) {
     if (g === R.me || !g.alive || g.rollT > 0) continue;
     const dx = S.x - g.px, dy = S.y - g.py, min = S.r + g.r, d = Math.hypot(dx, dy);
-    if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) / 2, (dy / d) * (min - d) / 2, S.r, S.team);
+    const k = S.mech ? (g.mech ? 0.5 : 0) : g.mech ? 1 : 0.5;   // (nobody shoves a Mech: match.js)
+    if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) * k, (dy / d) * (min - d) * k, S.r, legs(S));
   }
   S.moving = Math.hypot(S.x - x, S.y - y) > 0.2;
 }
@@ -10279,7 +10717,7 @@ function along(R, k, f, T, out) {
   if (T <= R.t1) { const a = Math.max(0, (T - R.t0) / n); out.x = k.ax + (k.bx - k.ax) * a; out.y = k.ay + (k.by - k.ay) * a; return; }
   out.x = k.bx; out.y = k.by;
   const more = Math.min(CARRY, T - R.t1), vx = (k.bx - k.ax) / n, vy = (k.by - k.ay) / n;
-  if (f.alive && (vx || vy)) moveCircle(R.m.map, out, vx * more, vy * more, f.r, f.team);   // (carrying on, but not through walls)
+  if (f.alive && (vx || vy)) moveCircle(R.m.map, out, vx * more, vy * more, f.r, legs(f));   // (carrying on, but not through walls)
 }
 
 // ---- every frame: where everyone is on screen ----
@@ -10394,6 +10832,7 @@ const { botInputs } = __shared_bots_js;
 const { hurt, hiddenFrom } = __shared_combat_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom } = __shared_data_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
+const { mechCheck } = __shared_mech_js;
 const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } = __client_render_js;
@@ -10419,6 +10858,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_c
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
 
 
 
@@ -10825,6 +11265,12 @@ function footsteps() {
     const d = Math.hypot(x - s.x, y - s.y); s.x = x; s.y = y;
     if (!f.alive || f.rollT > 0 || d > 12) { s.d = 0; continue; }
     s.d += d;
+    if (f.mech) {                                         // a Mech: you feel it before you see it
+      if (s.d < 19) continue;
+      s.d = 0; const [v] = where(x, y); if (v < 0.05) continue;
+      sfx('mechStep', x, y, mine ? 0.5 : 0.8); dust(G.fx.parts, x, y + 4, 2, 22, EARTH, 4); if (!mine) G.shake = Math.max(G.shake, v * 1.2);
+      continue;
+    }
     if (s.d < (f.sprinting ? 19 : 15)) continue;
     s.d = 0;
     if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
@@ -10868,7 +11314,7 @@ function where(x, y) {
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
-const wIcon = w => (WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -10886,12 +11332,13 @@ function onEvent(e) {
       const f = F(e.id), w = f.act ? f.act.r : 0;
       fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
+      if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
     }
     case 'hit': {
       const g = F(e.id), src = e.by ? F(e.by) : null;
       fx.flashes.set(e.id, 0.09);
-      const armorHit = e.armor > 0;
+      const armorHit = e.armor > 0 || (e.mech && !e.back);
       // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
       // no spray of bits off them (Connor, 22 Dec: "a lot of particles coming off the players when you hit them ...
       // just looks dumb"). Armour breaking still bursts; burning gives off a few embers.
@@ -10904,7 +11351,13 @@ function onEvent(e) {
         }
       }
       if (src && isMe(src.id)) G.hitAt = G.m.time;
-      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
+      if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, e.back ? '#7fe9ff' : isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
+      if (e.mech) {                                      // a Mech: stone from the front, its crystal ringing from behind
+        if (e.back && where(g.x, g.y)[0] > 0.05) sparks(fx.parts, g.x - Math.cos(g.aim) * 10, g.y - Math.sin(g.aim) * 8, 26, 6, 0, 7, 110, ['#bdf6ff', '#4cc9e8', '#ffffff']);
+        if (e.cause !== 'fire') sfx(e.back ? 'crystal' : 'stoneHit', g.x, g.y, 0.8);
+        if (isMe(e.id) && e.back) G.shake = Math.max(G.shake, 2);
+        break;
+      }
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id) && e.cause !== 'fire') buzz(25);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
@@ -10963,11 +11416,46 @@ function onEvent(e) {
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
       motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
-      if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
+      sfx(e.s === 'fireball' || e.s === 'bolt' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
+      if (isMe(e.id) && e.s !== 'bolt') toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
-    case 'fireball': { sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
+    case 'mechGive': {
+      if (isMe(e.id)) { play('coins', 0.6); let i = 0; for (const [r, n] of Object.entries(e.gift)) num(me.x + (i - 1) * 12, me.y - 6 - i++ * 5, `-${n} ${r.toUpperCase()}`, '#ebc152'); for (const k of ['hWood', 'hStone', 'hCoins', 'hMech']) bump(k); }
+      else if (me && e.team === me.team && !quiet()) bump('hMech');
+      break;
+    }
+    case 'mechReady': if (!quiet() && me && e.team === me.team) { play('hearthUp', 0.8); toast('Your Mech is paid for! Pick it in Build to call it up', 'gold'); } break;
+    case 'mechUp': {
+      const f = F(e.id), tm = TEAMS[e.team];
+      if (where(e.x, e.y)[0] > 0.02) { dust(fx.parts, e.x, e.y + 4, 18, 60, EARTH, 8); chips(fx.parts, e.x, e.y, 6, 16, STONE, 0, 7, 90); motes(fx.parts, e.x, e.y, 24, tm.flame, 18, 60); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 46, life: 0.7, max: 0.7, col: tm.flame[2] }); }
+      if (isMe(e.id)) setBuild(false);
+      if (quiet()) break;
+      sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
+      if (isMe(e.id)) banner('You drive the Mech!', `${Input.mode === 'touch' ? 'Red button: slam. Ember: throw fire' : 'Click: slam. R: throw fire'}. Keep them off your back`, 'gold', 3.5);
+      else if (me && e.team === me.team) toast(`${f.name} drives your Mech: go with it and guard its back`, 'gold');
+      else if (me) banner('A Mech is coming!', `${esc(G.m.teams[e.team].name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3);
+      break;
+    }
+    case 'mechDown': {
+      const f = F(e.id);
+      if (where(e.x, e.y)[0] > 0.02) { chips(fx.parts, e.x, e.y, 16, 30, STONE, 0, 7, 130); sparks(fx.parts, e.x, e.y, 20, 18, 0, 7, 190, ['#bdf6ff', '#4cc9e8', '#ffffff']); smoke(fx.parts, e.x, e.y, 14, 14, 10, undefined, 26); dust(fx.parts, e.x, e.y + 4, 14, 60, ['#c8bfae', '#d8d0c0', '#a39d91'], 7); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 50, life: 0.5, max: 0.5, col: '#bdf6ff' }); }
+      if (quiet()) break;
+      sfx('mechDown', e.x, e.y, 1, 0.3); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 7);
+      const k = e.by ? F(e.by) : null, tm = G.m.teams[e.team], pts = e.points ? ` +${e.points}` : '';
+      if (isMe(e.id)) toast(k ? `${k.name} brought your Mech down. You got out!` : 'Your Mech’s fire burned out', 'bad');
+      else if (k && isMe(k.id)) { banner(`Mech down!${pts}`, `You broke ${esc(tm.name)}’s Mech`, 'gold', 2.6); buzz([20, 40, 60]); }
+      else if (me && k) toast(k.team === me.team ? `${k.name} brought ${tm.name}’s Mech down${pts}` : e.team === me.team ? `Your Mech is down (${f.name} got out)` : `${G.m.teams[k.team].name} brought ${tm.name}’s Mech down`, k.team === me.team ? 'gold' : e.team === me.team ? 'bad' : '');
+      else if (me) toast(e.team === me.team ? 'Your Mech’s fire burned out' : `${tm.name}’s Mech burned out`);
+      break;
+    }
+    case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
+    case 'fireball': {
+      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s, or a Mech’s)
+        sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
+        break;
+      }
+      sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
     case 'fire': sparks(fx.parts, e.x, e.y, 3, 10, 0, 7, 110); embers(fx.parts, e.x, e.y, 3, 8, FIRE, 20, 40); burst(e.x, e.y, 8, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': chips(fx.parts, e.x, e.y, 5, 4, WOOD, 0, 7, 35); sfx('thunk', e.x, e.y, 0.6); break;
@@ -11148,7 +11636,7 @@ function pauseLabels() {
 function checkRotate() {
   $('rotate').hidden = !(G.state === 'play' && Input.mode === 'touch' && innerHeight > innerWidth && !G.rotateOk);
 }
-const canBuild = () => G.state === 'play' && G.me && G.me.alive && G.m.phase === 'live' && $('results').hidden && !G.paused;
+const canBuild = () => G.state === 'play' && G.me && G.me.alive && !G.me.mech && G.m.phase === 'live' && $('results').hidden && !G.paused;
 
 function boot() {
   Net.lv = myLevel().level; setInterval(() => { Net.lv = myLevel().level; }, 5000);   // (online: your level goes with you, for the bots)
@@ -11159,7 +11647,7 @@ function boot() {
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
-  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team) || 'No room for the Mech here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -11175,9 +11663,9 @@ function boot() {
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
-    const digit = /^Digit([1-9])$/.exec(e.code);
+    const digit = /^Digit([0-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
-      const i = +digit[1] - 1;
+      const i = (+digit[1] + 9) % 10;                      // (0 is the tenth)
       if (Input.build.on) {
         // the piece you already hold: build it (on the locked spot, or where the mouse points); another piece: pick it
         // (its locked spot shows first, so what a key does is always on screen before you press it)
