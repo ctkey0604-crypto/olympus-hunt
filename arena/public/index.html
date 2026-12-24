@@ -133,7 +133,7 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 #buildBar{width:max-content;max-width:96vw}
 #buildPieces{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 /* a build card: the picture, its name, and its cost with a resource icon per part (red: you don't have enough) */
-.bp{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;align-content:start;gap:2px;width:78px;padding:6px 3px 5px;background:#0d0907e6;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);line-height:1.1}
+.bp{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;align-content:start;gap:2px;width:min(78px,calc((96vw / var(--z,1) - 40px) / 11));padding:6px 3px 5px;background:#0d0907e6;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);line-height:1.1}
 .bp .pic{display:block;width:100%;height:42px}
 .bp .pic img{display:block;width:calc(100% - 8px);height:100%;margin:0 auto;object-fit:contain;image-rendering:auto}   /* (every picture in the same box) */
 .bp .txt{display:grid;gap:2px;justify-items:center}
@@ -206,7 +206,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tShip.off{opacity:.4}
 body.building #tBuild{width:var(--cell);height:var(--cell);border-radius:3px;background:#5d7a2fe6;box-shadow:0 0 0 1px #000,inset 0 0 0 2px #9bbb55;font-size:13px}
 #tNext{display:none;right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:52px;height:52px;font-size:12px;box-shadow:inset 0 0 0 3px #ebc152aa!important}
-body.building #tNext{display:block;right:calc(var(--gr) + var(--cell) + var(--gap));bottom:var(--gb);width:var(--cell);height:var(--cell);border-radius:3px;background:#0d0907e6;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)!important;font-size:13px}   /* (a cell of the grid, like Done; gold means picked) */
+body.building #tNext{display:block;bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px));width:54px;height:54px;font-size:13px}   /* (beside Place, over Roll: it moves where Place builds. The grid is all pieces, and Done) */
 body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
@@ -952,8 +952,8 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 body.building #hud{z-index:3}
 
 /* Phones, building: twelve cells of one size, four by three, above Place, where the right thumb reaches them, clear of the
-   stick's half. The ten pieces, then Next and Done (the Build button) in the bottom-right corner; the pieces you use most
-   sit nearest the thumb: wall and stone beside Next, then door and armory. Each shows its picture, a short name and its
+   stick's half. The eleven pieces, then Done (the Build button) in the bottom-right corner; the pieces you use most
+   sit nearest the thumb: wall, stone and door beside Done; what shoots is along the top. Each shows its picture, a short name and its
    cost (red: you're short; the Golem, three numbers: how much of it you have). One line over your health says what Place will do. The
    minimap steps aside while you build (the grid takes its corner). */
 body.touch{--cell:clamp(44px,min(calc((100vh - 172px) / 3),calc((50vw - var(--gr) - 17px) / 4)),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
@@ -974,9 +974,9 @@ body.touch .bp.on .nm{color:var(--bone)}
 body.touch .bp em{font-size:9px;line-height:1;gap:0 3px;flex-wrap:nowrap}
 body.touch .bp em i img{width:8px;height:8px}
 body.touch .bp.short .nm{color:#ff8a6c}
-body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=turret]{grid-area:1/2}body.touch .bp[data-k=tower]{grid-area:1/3}body.touch .bp[data-k=outpost]{grid-area:1/4}
-body.touch .bp[data-k=quarry]{grid-area:2/1}body.touch .bp[data-k=mill]{grid-area:2/2}body.touch .bp[data-k=armory]{grid-area:2/3}body.touch .bp[data-k=door]{grid-area:2/4}
-body.touch .bp[data-k=stone]{grid-area:3/1}body.touch .bp[data-k=wall]{grid-area:3/2}
+body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=mortar]{grid-area:1/2}body.touch .bp[data-k=turret]{grid-area:1/3}body.touch .bp[data-k=tower]{grid-area:1/4}
+body.touch .bp[data-k=outpost]{grid-area:2/1}body.touch .bp[data-k=quarry]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}body.touch .bp[data-k=armory]{grid-area:2/4}
+body.touch .bp[data-k=door]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}body.touch .bp[data-k=wall]{grid-area:3/3}
 .bp[data-k=mech]:not(.short,.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}
 .bp[data-k=mech] em span{display:contents}.bp[data-k=mech] em .sum{display:none}
 body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em .sum{display:inline}body.touch .bp[data-k=mech]:not(.short) .sum{color:var(--gold)}body.touch .bp[data-k=mech].short .sum{color:#ff8a6c}
@@ -985,6 +985,13 @@ body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em 
 #touch.mech #tSpell{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px));width:66px;height:66px;font-size:12px;box-shadow:inset 0 0 0 3px #ff9a3ccc!important}   /* the fire blast: by your thumb, where Roll was */
 #touch.mech #tSpell .bi{height:26px}
 #hud.mech .bar.hp i{background:#ff9a3c}
+/* at a mortar: its trigger, big, far enough from the corner to be dragged all the way out on the smallest phone; Leave and Roll beside it */
+#hud.gun :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.gun :is(#tAtk,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
+body:not(.touch) #hud.gun :not(#pauseBtn,#fsBtn,#chatBtn,#chatBox,#chatBox *){pointer-events:none!important}   /* (aiming up at the score or the map: the mouse goes through them) */
+#touch.gun #tSpell{right:max(72px,calc(env(safe-area-inset-right) + 54px));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;font-size:12px;box-shadow:inset 0 0 0 3px #ff6ad5cc!important}
+#touch.gun #tSpell .bi{height:36px}
+#touch.gun #tUse{right:max(170px,calc(env(safe-area-inset-right) + 156px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px))}
+#touch.gun #tRoll{right:max(172px,calc(env(safe-area-inset-right) + 158px))}
 #buildTip{display:none}
 body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
 body.touch #buildTip b{font-weight:500;color:var(--bone)}body.touch #buildTip :is(b,em){flex:none}
@@ -1209,7 +1216,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.8</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.11.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1283,12 +1290,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.10.8 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.11.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.8.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.11.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1309,7 +1316,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.10.8";
+const ARENA_VERSION = "0.11.0";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1502,7 +1509,8 @@ const PLAYTEST = {
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
-  scroll:   { label: 'Free scrolls', choices: ['', 'mortar', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Mortar', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
+  rich:     { label: 'Full pockets', choices: [0, 1], names: ['Off', 'On'], def: 0 },   // everyone always has wood, stone and coins: for trying what you can build
+  scroll:   { label: 'Free scrolls', choices: ['', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 
 const players = cfg => cfg.match.teams * cfg.match.teamSize;
@@ -1520,6 +1528,7 @@ function makeConfig(pt = {}) {
   cfg.fighter.staminaRegen *= v('stamina');
   cfg.damageMul = v('damage');
   cfg.freeScroll = v('scroll');
+  cfg.rich = v('rich');
   return cfg;
 }
 const mapTiles = cfg => Math.max(80, Math.min(170, Math.round(cfg.map.baseTiles + cfg.map.tilesPerSqrtPlayer * Math.sqrt(players(cfg)))));
@@ -1612,10 +1621,6 @@ const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
-  // The mortar (Connor, 24 Dec: "make a magic morder spell that can alow you to chose where it hits", "not walls just somthing like a
-  // morter you ame"): lobbed high, it comes down on the very spot you picked, over whatever is in between, a set time later (air). Everyone sees
-  // the ring where it will land. For people and Golems (mech: what a Golem takes): it does nothing to buildings. dmg in the middle, edge at the rim.
-  mortar:   { name: 'Mortar scroll',   short: 'Mortar',   dmg: 60, edge: 30, mech: 200, r: 36, range: 160, air: 0.8, kick: 50, knock: 150, seen: 0.3, blurb: 'Pick a spot: a falling star comes down on it a moment later. Hurts people and Golems, not walls' },
   // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
   // fire: people near are hurt and thrown back, trees and rocks go down, and cinders fly out over the walls and burn where they land.
   bolt:     { name: 'Fire blast',      short: 'Blast',    dmg: 30, r: 34, speed: 300, range: 230, wood: 120, stone: 85, building: 65, hearth: 15, windup: 0.4, recover: 0.25, moveMul: 0.35, kick: 120, knock: 170, fire: { r: 14, t: 2.4, hot: 0.5 },
@@ -1623,8 +1628,8 @@ const SPELLS = {
 };
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
-const PAGE = 1;                                      // 1: the Mortar scroll
-const SPELL_WEIGHTS = { mend: 3, fireball: 3, mortar: 3, blink: 2, ward: 2, frost: 1.5 };
+const PAGE = 2;                                      // 1: the Mortar scroll; 2: the Mortar is a building
+const SPELL_WEIGHTS = { mend: 3, fireball: 6, blink: 2, ward: 2, frost: 1.5 };
 const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -1655,10 +1660,14 @@ const PIECES = {
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
   turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
              blurb: 'Its embers stop a Golem, and burst among anyone who comes near' },
+  // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
+  // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
+  mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
+             blurb: 'Get on it and pick a spot: a falling star comes down there, over any wall. Build it anywhere, even in their territory' },
   mech:    { kind: 11, name: 'Golem',      size: 2, cost: { wood: 200, stone: 100, coins: 200 }, hp: 1, mat: 'stone',      // (never stands on the map as a piece: see mech.js)
              blurb: 'A stone giant: climb in and drive it. Its weak spot is the crystal on its back' },
 };
-const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech'];   // (tap one of yours to upgrade or remove it)
+const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech', 'mortar'];   // (keys 1-9, 0 and -; tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
@@ -1667,6 +1676,10 @@ const BUILDINGS = {
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
   // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
   turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
+  // The Mortar: someone of the team stands at it, picks a spot between near and range px of it, and the shell comes down on that very spot
+  // air s later, over whatever is in between. Everyone sees the ring where it will land. every: s between shots. ready: s from getting on to
+  // the first. For people and Golems (mech: what a Golem takes); it does nothing to what's built. dmg in the middle, edge at the rim.
+  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
@@ -2163,86 +2176,6 @@ function nearestOpen(map, x, y, team) {
 return { S, legs, bodies, tileAt, flagsAtTile, flagsAt, blocksMove, blocksShot, solidAt, walkableTile, PROP_BOX, propAt, clearOfProps, moveCircle, firstBlock, lineClear, pathClear, nearestOpen };
 })();
 
-// ---- shared/loot.js ----
-const __shared_loot_js = (() => {
-const { rnd, pickWeighted } = __shared_rng_js;
-const { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS } = __shared_data_js;
-const { walkableTile, solidAt, propAt } = __shared_physics_js;
-// LOOT: rolling what a chest or shipment holds, and scattering items on the ground.
-// An item is plain data: { k: 'weapon', w: 'sword', r: 2 }, { k: 'herb', n: 2 }, { k: 'elixir', n: 1 }, { k: 'fire', n: 1 },
-// { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
-
-
-
-
-
-function rollRarity(m, weights) {
-  const w = {}; weights.forEach((v, i) => { if (v > 0) w[i] = v; });
-  return +pickWeighted(m, w);
-}
-function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
-  if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
-  if (kind === 'herb') return { k: 'herb', n: 2 };
-  if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
-  if (kind === 'spell') { const s = pickWeighted(m, SPELL_WEIGHTS); return { k: 'spell', s: s === 'mortar' && m.cfg.noMortar ? 'fireball' : s }; }
-  return { k: kind };
-}
-// Someone's here with a page from before the Mortar, which can't draw one: no Mortars in this match, and the ones about become Fireballs.
-function oldPage(m) {
-  if (m.cfg.noMortar) return;
-  m.cfg.noMortar = true; if (m.cfg.freeScroll === 'mortar') m.cfg.freeScroll = 'fireball';
-  for (const l of m.loot) if (l.item.k === 'spell' && l.item.s === 'mortar') l.item = { k: 'spell', s: 'fireball' };
-  for (const f of m.fighters) if (f.spell === 'mortar') f.spell = 'fireball';
-}
-// One item per roll in the table, plus the chest's coins.
-function rollItems(m, tableId, coins) {
-  const tb = LOOT[tableId];
-  const items = tb.rolls.map(roll => makeItem(m, pickWeighted(m, roll), tb.rarity));
-  if (coins) items.push({ k: 'coins', n: coins[0] + Math.floor(rnd(m) * (coins[1] - coins[0] + 1)) });
-  return items;
-}
-// A shipment: one strong weapon plus the extras.
-function shipItems(m) {
-  const out = [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
-  if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
-  return out;
-}
-// The tiles someone standing at (x, y) can walk to within a few steps (chests are in the way, corners aren't cut), so
-// loot never lands in a pocket of rock behind the chest it came from.
-function nearTiles(m, x, y) {
-  const { n, tile: TS } = m.map, x0 = Math.floor(x / TS), y0 = Math.floor(y / TS), seen = new Set([y0 * n + x0]), todo = [[x0, y0]];
-  while (todo.length) {
-    const [cx, cy] = todo.shift();
-    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      const tx = cx + ox, ty = cy + oy, k = ty * n + tx;
-      if (seen.has(k) || Math.abs(tx - x0) > 4 || Math.abs(ty - y0) > 4 || !walkableTile(m.map, tx, ty) || propAt(m.map, tx, ty)) continue;
-      seen.add(k); todo.push([tx, ty]);
-    }
-  }
-  return seen;
-}
-// Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for
-// drawing). by: whoever opened it (the loot stays on their side of whatever's behind it).
-function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0, by = null) {
-  const TS = m.map.tile, out = [], near = by ? nearTiles(m, by.x, by.y) : null;
-  items.forEach((item, i) => {
-    let lx = x, ly = y;
-    for (let k = 0; k < 12; k++) {
-      const a = (i / Math.max(1, items.length)) * Math.PI * 2 + rnd(m) * 1.2, d = 9 + rnd(m) * 9 + k;
-      const tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
-      const room = !solidAt(m.map, tx - 6, ty - 6) && !solidAt(m.map, tx + 6, ty - 6) && !solidAt(m.map, tx - 6, ty + 6) && !solidAt(m.map, tx + 6, ty + 6);
-      const gx = Math.floor(tx / TS), gy = Math.floor(ty / TS);
-      if (room && walkableTile(m.map, gx, gy) && (!near || near.has(gy * m.map.n + gx))) { lx = tx; ly = ty; break; }   // room to stand next to it
-    }
-    const l = { id: m.nextId++, x: lx, y: ly, ox: x, oy: y, item, t: m.time, lock: lockId, lockT: m.time + lockFor };
-    m.loot.push(l); out.push(l);
-  });
-  return out;
-}
-
-return { rollRarity, oldPage, rollItems, shipItems, spawnLoot };
-})();
-
 // ---- shared/events.js ----
 const __shared_events_js = (() => {
 
@@ -2506,7 +2439,7 @@ function claimGrid(m, team) {
       for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(n - 1, Math.ceil(cx + r)); x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) g[y * n + x] = 1;
   };
   stamp(fo.tx + 0.5, fo.ty + 0.5, m.cfg.map.buildRadius);
-  for (const b of Object.values(m.builds)) if (b.team === team && isBuilding(b.kind)) stamp(b.tx + 1, b.ty + 1, PIECES[b.kind].claim);
+  for (const b of Object.values(m.builds)) if (b.team === team && isBuilding(b.kind) && PIECES[b.kind].claim) stamp(b.tx + 1, b.ty + 1, PIECES[b.kind].claim);
   return (C.grids[team] = g);
 }
 const claimOf = (m, team, tx, ty) => tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && claimGrid(m, team)[ty * m.map.n + tx] === 1;
@@ -2559,6 +2492,7 @@ function buildCheck(m, f, kind, tx, ty) {
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
   if (f.mech) return { ok: false, why: 'Not while you drive the Golem' };
+  if (kind === 'mortar' && m.noMortar) return { ok: false, why: 'Not in this match: someone in it has an old page open' };
   if (kind === 'mech') { const no = mechCheck(m, f.team, f); if (no) return { ok: false, why: no }; }
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
@@ -2587,6 +2521,9 @@ function buildCheck(m, f, kind, tx, ty) {
   // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
   if (P.raid) {                                     // an outpost: anywhere, their ground too (a raiding base), but not on their doorstep
     for (const fo of map.forts) if (fo.team !== f.team && tiles.some(([x, y]) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 4)) return { ok: false, why: 'Too close to their Hearth' };
+  }
+  else if (P.free) {                                // a mortar: anywhere at all, but never on a Hearth's spot or right beside it (one that's out couldn't come back)
+    for (const fo of map.forts) if (tiles.some(([x, y]) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 1)) return { ok: false, why: 'Keep the Hearth clear' };
   }
   else if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
   else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };
@@ -2695,6 +2632,92 @@ function startFire(m, x, y, team, owner, small = null) {
 return { tileOf, pieceAt, sizeOf, isBuilding, footprint, pieceCenter, teamPieces, countOf, buildingsOf, addPiece, removePiece, claimOf, enemyClaim, pieceDamage, hearthSafe, damagePiece, replaces, buildCheck, tryBuild, startFire };
 })();
 
+// ---- shared/loot.js ----
+const __shared_loot_js = (() => {
+const { rnd, pickWeighted } = __shared_rng_js;
+const { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS, PIECES } = __shared_data_js;
+const { removePiece } = __shared_build_js;
+const { walkableTile, solidAt, propAt } = __shared_physics_js;
+// LOOT: rolling what a chest or shipment holds, and scattering items on the ground.
+// An item is plain data: { k: 'weapon', w: 'sword', r: 2 }, { k: 'herb', n: 2 }, { k: 'elixir', n: 1 }, { k: 'fire', n: 1 },
+// { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
+
+
+
+
+
+
+function rollRarity(m, weights) {
+  const w = {}; weights.forEach((v, i) => { if (v > 0) w[i] = v; });
+  return +pickWeighted(m, w);
+}
+function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
+  if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
+  if (kind === 'herb') return { k: 'herb', n: 2 };
+  if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
+  if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
+  return { k: kind };
+}
+// Someone's here with a page from before the Mortar was a building, which can't draw one: nobody can build it in this match, and any
+// that stand go, their price back to whoever paid it. (m.noMortar: sent to everyone with the rest of the match, so their menus know.)
+function oldPage(m) {
+  if (m.noMortar) return;
+  m.noMortar = true; m.projectiles = m.projectiles.filter(p => p.kind !== 'mortar');
+  for (const f of m.fighters) if (f.act && f.act.type === 'man') f.act = null;
+  for (const b of Object.values(m.builds)) if (b.kind === 'mortar') {
+    const f = m.fighters.find(o => o.id === b.by); removePiece(m, b);
+    if (f) for (const [res, n] of Object.entries(PIECES.mortar.cost)) f[res] = Math.min(m.cfg.gather.max, (f[res] || 0) + n);
+  }
+}
+// One item per roll in the table, plus the chest's coins.
+function rollItems(m, tableId, coins) {
+  const tb = LOOT[tableId];
+  const items = tb.rolls.map(roll => makeItem(m, pickWeighted(m, roll), tb.rarity));
+  if (coins) items.push({ k: 'coins', n: coins[0] + Math.floor(rnd(m) * (coins[1] - coins[0] + 1)) });
+  return items;
+}
+// A shipment: one strong weapon plus the extras.
+function shipItems(m) {
+  const out = [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
+  if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
+  return out;
+}
+// The tiles someone standing at (x, y) can walk to within a few steps (chests are in the way, corners aren't cut), so
+// loot never lands in a pocket of rock behind the chest it came from.
+function nearTiles(m, x, y) {
+  const { n, tile: TS } = m.map, x0 = Math.floor(x / TS), y0 = Math.floor(y / TS), seen = new Set([y0 * n + x0]), todo = [[x0, y0]];
+  while (todo.length) {
+    const [cx, cy] = todo.shift();
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const tx = cx + ox, ty = cy + oy, k = ty * n + tx;
+      if (seen.has(k) || Math.abs(tx - x0) > 4 || Math.abs(ty - y0) > 4 || !walkableTile(m.map, tx, ty) || propAt(m.map, tx, ty)) continue;
+      seen.add(k); todo.push([tx, ty]);
+    }
+  }
+  return seen;
+}
+// Scatters items around (x, y), each onto a spot someone can walk to. ox/oy remember where it popped out from (for
+// drawing). by: whoever opened it (the loot stays on their side of whatever's behind it).
+function spawnLoot(m, x, y, items, lockId = 0, lockFor = 0, by = null) {
+  const TS = m.map.tile, out = [], near = by ? nearTiles(m, by.x, by.y) : null;
+  items.forEach((item, i) => {
+    let lx = x, ly = y;
+    for (let k = 0; k < 12; k++) {
+      const a = (i / Math.max(1, items.length)) * Math.PI * 2 + rnd(m) * 1.2, d = 9 + rnd(m) * 9 + k;
+      const tx = x + Math.cos(a) * d, ty = y + Math.sin(a) * d;
+      const room = !solidAt(m.map, tx - 6, ty - 6) && !solidAt(m.map, tx + 6, ty - 6) && !solidAt(m.map, tx - 6, ty + 6) && !solidAt(m.map, tx + 6, ty + 6);
+      const gx = Math.floor(tx / TS), gy = Math.floor(ty / TS);
+      if (room && walkableTile(m.map, gx, gy) && (!near || near.has(gy * m.map.n + gx))) { lx = tx; ly = ty; break; }   // room to stand next to it
+    }
+    const l = { id: m.nextId++, x: lx, y: ly, ox: x, oy: y, item, t: m.time, lock: lockId, lockT: m.time + lockFor };
+    m.loot.push(l); out.push(l);
+  });
+  return out;
+}
+
+return { rollRarity, oldPage, rollItems, shipItems, spawnLoot };
+})();
+
 // ---- shared/combat.js ----
 const __shared_combat_js = (() => {
 const { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } = __shared_data_js;
@@ -2770,6 +2793,7 @@ function actFighter(m, f, I, dt) {
     if (f.act && f.act.type === 'blast') updateBlast(m, f, dt); else if (f.act) updateSwing(m, f, dt);
     return;
   }
+  if (f.act && f.act.type === 'man') { useMortar(m, f, I, pressed, ml, dt); if (f.act) return; }   // (off it: the same press rolls, or walks on)
   const a = f.act, W = weaponOf(f), D = WEAPONS[W.w];
   const committed = a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup;   // past the windup, a swing can't be cancelled
 
@@ -2797,7 +2821,7 @@ function actFighter(m, f, I, dt) {
   }
   if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
   if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
-  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f, I.to);
+  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f);
 
   // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
@@ -2896,8 +2920,8 @@ function updateBlast(m, f, dt) {
   }
   if (a.struck && a.t >= S.windup + S.recover) f.act = null;
 }
-// A spell scroll, read: used up at once. to: the spot picked for a mortar (it comes from a player's page, so it can be anything).
-function castSpell(m, f, to) {
+// A spell scroll, read: used up at once.
+function castSpell(m, f) {
   const s = spellOf(f), S = SPELLS[s]; if (!S) return;
   if (f.mech) f.mech = Object.assign({}, f.mech, { boltT: m.time + m.cfg.mech.boltEvery }); else f.spell = '';
   f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
@@ -2908,17 +2932,48 @@ function castSpell(m, f, to) {
   else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
   else if (s === 'fireball' || s === 'bolt') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
     owner: f.id, team: f.team, life: S.range / S.speed, dodged: [], s });
-  else if (s === 'mortar') {
-    const ok = to && Number.isFinite(to.x) && Number.isFinite(to.y), dx = ok ? to.x - f.x : c * S.range * 0.6, dy = ok ? to.y - f.y : sn * S.range * 0.6;
-    const d = Math.hypot(dx, dy), k = d > S.range ? S.range / d : 1, tx = clamp(f.x + dx * k, 8, m.map.w - 8), ty = clamp(f.y + dy * k, 8, m.map.h - 8);
-    m.projectiles.push({ id: m.nextId++, kind: 'mortar', x: f.x, y: f.y, px: f.x, py: f.y, vx: (tx - f.x) / S.air, vy: (ty - f.y) / S.air, high: true, owner: f.id, team: f.team, life: S.air, max: S.air, tx, ty, dodged: [] });
-    f.vx -= c * S.kick; f.vy -= sn * S.kick;
-  }
   emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
+}
+// ---- the Mortar (a building: BUILDINGS.mortar) ----
+// Whoever stands at it (act 'man') doesn't walk, swing or drink meanwhile: they turn it, and Spell (cast) fires at the spot sent with it. A step,
+// a roll, Use or Swap takes them off it, and so does being knocked away or the mortar going down. They can be hurt like anyone.
+// The act carries where the mortar is and when it's ready, so a person's own screen can play all of this at once (netplay.js).
+const MAN_REACH = 46;                             // from its middle to whoever is using it, at most
+function manMortar(m, f, b) {
+  const S = BUILDINGS.mortar;
+  f.act = { type: 'man', t: 0, id: b.id, i: b.i, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile, ready: Math.max(b.ready || 0, m.time + S.ready), still: false };
+  f.sprinting = false; f.wx = f.wy = 0;
+  emit(m, 'man', { id: f.id, x: f.act.x, y: f.act.y });
+}
+// Who is at this mortar now, if anyone.
+const manning = (m, b) => m.fighters.find(g => g.alive && g.act && g.act.type === 'man' && g.act.id === b.id) || null;
+// The nearest spot to the one asked for that a mortar at x, y can hit (it comes from a player's page, so it can be anything).
+function mortarReach(m, x, y, to, aim = 0) {
+  const S = BUILDINGS.mortar, ok = to && Number.isFinite(to.x) && Number.isFinite(to.y); let dx = ok ? to.x - x : Math.cos(aim) * S.range * 0.6, dy = ok ? to.y - y : Math.sin(aim) * S.range * 0.6, d = Math.hypot(dx, dy);
+  if (d < 1) { dx = Math.cos(aim); dy = Math.sin(aim); d = 1; }
+  const k = clamp(d, S.near, S.range) / d;
+  return { x: clamp(x + dx * k, 8, m.map.w - 8), y: clamp(y + dy * k, 8, m.map.h - 8) };
+}
+function useMortar(m, f, I, pressed, ml, dt) {
+  const a = f.act, S = BUILDINGS.mortar, b = m.guess ? null : m.builds[a.i];
+  f.sprinting = false;
+  if (m.time - f.staminaT > m.cfg.fighter.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + m.cfg.fighter.staminaRegen * dt);
+  if (f.exhausted && f.stamina >= m.cfg.fighter.exhaustedUntil) f.exhausted = false;
+  if (ml < 0.2) a.still = true;                            // (walking as they got on: they stay on until they let go and walk again)
+  const off = (a.t > 0 && (pressed('use') || pressed('swap'))) || (a.still && ml > 0.35) || (pressed('roll') && f.rollCd <= -0.05 && !f.exhausted && f.stamina > 0);
+  a.t = 1;
+  if (off || Math.hypot(f.x - a.x, f.y - a.y) > MAN_REACH + 8 || (!m.guess && (!b || b.id !== a.id))) { f.act = null; f.cd = Math.max(f.cd, 0.15); return; }
+  f.mx = f.my = 0;
+  if (!pressed('cast') || m.time < a.ready + (m.guess ? 0.02 : 0)) return;
+  const to = mortarReach(m, a.x, a.y, I.to, f.aim), x = a.x, y = a.y;
+  a.ready = m.time + S.every; if (b) b.ready = a.ready;
+  f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime; f.shots++;
+  m.projectiles.push({ id: m.nextId++, kind: 'mortar', x, y, px: x, py: y, vx: (to.x - x) / S.air, vy: (to.y - y) / S.air, high: true, owner: f.id, team: f.team, life: S.air, max: S.air, tx: to.x, ty: to.y, dodged: [] });
+  emit(m, 'cast', { id: f.id, s: 'mortar', x, y, tx: to.x, ty: to.y, b: a.id });
 }
 // A mortar shell comes down: whoever is in the ring is hurt, most in the middle, and thrown outwards. Buildings aren't.
 function mortarBurst(m, p) {
-  const S = SPELLS.mortar, owner = m.fighters.find(o => o.id === p.owner) || null;
+  const S = BUILDINGS.mortar, owner = m.fighters.find(o => o.id === p.owner) || null;
   emit(m, 'mortar', { x: p.tx, y: p.ty, team: p.team });
   for (const g of bodies(m)) {
     const d = Math.hypot(g.x - p.tx, g.y - p.ty); if (!g.alive || g.team === p.team || d >= S.r + g.r) continue;
@@ -3105,7 +3160,7 @@ function kill(m, g, src, cause, w) {
   emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, coins: spill });
 }
 
-return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
+return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, MAN_REACH, manMortar, manning, mortarReach, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
 })();
 
 // ---- shared/seats.js ----
@@ -3328,7 +3383,8 @@ const { F } = __shared_map_js;
 const { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
-const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot } = __shared_combat_js;
+const { clamp } = __shared_util_js;
+const { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot, manMortar, manning } = __shared_combat_js;
 const { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } = __shared_build_js;
 const { joinSeat } = __shared_seats_js;
 const { updateNature } = __shared_nature_js;
@@ -3339,6 +3395,7 @@ const { updateMechs, mechWait, boardMech } = __shared_mech_js;
 // Teams start in their forts; a fallen fighter comes back at the team's Hearth (or the camp behind the fort while the
 // Hearth is out); the first team to the kill target wins, or the team ahead when time runs out.
 // The match is plain data, so later a Cloudflare server can run it and send it to phones as it is.
+
 
 
 
@@ -3454,6 +3511,7 @@ function stepMatch(m, inputs) {
   moveFighters(m, dt, still);
   updateProjectiles(m, dt);
   updateFires(m, dt);
+  if (cfg.rich && m.tick % 300 === 0) for (const f of m.fighters) if (f.alive) for (const k of ['wood', 'stone', 'coins']) f[k] = Math.max(f[k], 200);   // (Playtest)
   if (cfg.freeScroll && m.tick % 300 === 0) for (const f of m.fighters) if (f.alive && !f.spell) f.spell = cfg.freeScroll;   // (Playtest)
   autoPickup(m);
   if (m.phase === 'live') {
@@ -3535,7 +3593,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -3665,6 +3723,14 @@ function useTarget(m, f) {
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
   }
+  if (!m.noMortar) for (const b of buildingsOf(m, f.team)) {   // your team's mortar, with nobody at it (one that's taken: only with nothing else in reach)
+    if (b.kind !== 'mortar') continue;
+    const TS = m.map.tile, d = Math.hypot(f.x - clamp(f.x, b.tx * TS, (b.tx + 2) * TS), f.y - clamp(f.y, b.ty * TS, (b.ty + 2) * TS));
+    if (d >= Math.min(R, bd)) continue;
+    const who = manning(m, b);
+    if (who && best) continue;
+    bd = d; best = { kind: 'mortar', o: b, busy: !!who };
+  }
   return best || later;
 }
 
@@ -3695,6 +3761,8 @@ function interact(m, f, I, dt) {
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
   } else if (tgt.kind === 'golem') {
     if (!tgt.wait) boardMech(m, f, tgt.o);
+  } else if (tgt.kind === 'mortar') {
+    if (!tgt.busy) manMortar(m, f, tgt.o);
   } else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {
@@ -3951,10 +4019,10 @@ const { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } = __sh
 const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } = __shared_physics_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
 const { findPath, golemPath } = __shared_path_js;
-const { hiddenFrom, weaponOf } = __shared_combat_js;
+const { hiddenFrom, weaponOf, manning } = __shared_combat_js;
 const { shipCost, ownDrop, useTarget } = __shared_match_js;
 const { mechCheck, mechWait } = __shared_mech_js;
-const { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } = __shared_build_js;
+const { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding, buildingsOf } = __shared_build_js;
 // BOT BRAINS. A bot looks at the match the way a player looks at the screen, decides what it wants, then presses the
 // same buttons a player presses. No special powers: it can't see into bushes, reacts late, aims imperfectly (how late
 // and how badly depends on the skill setting), and gets sharper the more real players it faces.
@@ -4034,6 +4102,7 @@ function think(m, f) {
   }
   if (f.mech) { driveMech(m, f, b, I, dt); return I; }
   if (m.golems.length) { const g = golemFor(m, f, b); if (g) { toGolem(m, f, b, I, g, dt); return I; } if (b.gkind === 'golem') { b.goal = null; b.gkind = ''; b.thinkT = 0; } }
+  if (gunner(m, f, b, I, dt)) return I;
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); habit(m, f, b); }
   const calm = b.near > 170 && m.time - f.hurtT > 2 && b.mode !== 'fight' && b.mode !== 'retreat' && b.mode !== 'raid';
@@ -4089,7 +4158,7 @@ function adaptSkill(m) {
 
 // A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
 // a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
-// the wall in the way of a raid, a mortar at where an enemy in range is heading (walls or not), a little off like a person's.
+// the wall in the way of a raid.
 function useSpell(m, f, b, I) {
   if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
   const tgt = byId(m, b.tgt), d = tgt && tgt.alive ? Math.hypot(tgt.x - f.x, tgt.y - f.y) : 999, hp = f.hp / f.maxHp;
@@ -4106,11 +4175,75 @@ function useSpell(m, f, b, I) {
       if (pc && pc.team !== f.team) { const x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (Math.hypot(x - f.x, y - f.y) < 150) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
     }
   }
-  else if (f.spell === 'mortar' && tgt && tgt.alive && d > 40 && d < SPELLS.mortar.range) {
-    const S = SPELLS.mortar, run = S.air * b.sk.lead * 0.7 * m.cfg.tickRate, a = rnd(m) * Math.PI * 2, off = rnd(m) * (6 + b.sk.aimErr * 70);
-    go = true; I.to = { x: tgt.x + (tgt.x - tgt.px) * run + Math.cos(a) * off, y: tgt.y + (tgt.y - tgt.py) * run + Math.sin(a) * off }; I.aim = angTo(f.x, f.y, I.to.x, I.to.y);
-  }
   if (go) I.cast = true;
+}
+
+// ---- the Mortar (BUILDINGS.mortar) ----
+// Every second or so a bot near one of its team's mortars looks whether it's worth getting on: enemies it could hit, nobody else at it, none close
+// to itself. On it, it fires a moment after the mortar is ready, at someone in range, led and a little off like a person's, and gets off when
+// somebody comes at it, when it's hurt badly, or when there has been nothing to shoot at for a while.
+function gunner(m, f, b, I, dt) {
+  const S = BUILDINGS.mortar, on = f.act && f.act.type === 'man';
+  b.gunT = (b.gunT || 0) - dt;
+  if (!on && !b.gun) {
+    if (b.gunT > 0 || m.noMortar || f.act) return false;
+    b.gunT = 0.8 + rnd(m) * 0.8;
+    if (f.hp + f.armor < 45 || b.near < 75) return false;
+    let best = null, bd = b.role === 'fighter' ? 130 : 190;
+    for (const p of buildingsOf(m, f.team)) {
+      if (p.kind !== 'mortar') continue;
+      const x = (p.tx + 1) * m.map.tile, y = (p.ty + 1) * m.map.tile, d = Math.hypot(x - f.x, y - f.y);
+      if (d < bd && (p.ready || 0) < m.time + 3 && !manning(m, p) && !m.fighters.some(g => g !== f && g.bot && g.bot.gun === p.id) && target(m, f, x, y)) { bd = d; best = p; }
+    }
+    if (!best || rnd(m) > 0.75) return false;
+    b.gun = best.id; b.gunFor = m.time + 7;
+  }
+  const p = buildingsOf(m, f.team).find(q => q.id === b.gun);
+  const stop = () => { b.gun = 0; b.gunT = 1.5 + rnd(m) * 2.5; b.path = null; b.goal = null; b.thinkT = 0; if (on) I.use = !f.prev.use; I.aim = b.aimA; return on; };
+  if (!p) return stop();
+  const x = (p.tx + 1) * m.map.tile, y = (p.ty + 1) * m.map.tile;
+  if (f.hp + f.armor < 40 || m.fighters.some(g => g.alive && g.team !== f.team && !hiddenFrom(m, g, f) && Math.hypot(g.x - f.x, g.y - f.y) < 58)) return stop();
+  if (!on) {                                              // over to it, and on
+    if (m.time > b.gunFor || manning(m, p)) return stop();
+    const t = useTarget(m, f);
+    if (t && t.kind === 'mortar' && t.o === p) { I.use = !f.prev.use; b.seenT = m.time; b.shotT = -1; } else steer(m, f, b, I, x + clamp(f.x - x, -24, 24), y + clamp(f.y - y, -24, 24), dt, 3);
+    finishAim(m, f, b, I, { x, y }, dt);
+    return true;
+  }
+  const g = target(m, f, x, y);
+  if (g) b.seenT = m.time; else if (m.time - b.seenT > 3) return stop();
+  if (!g || m.time < f.act.ready) { b.shotT = -1; finishAim(m, f, b, I, g || { x: x + Math.cos(b.aimA) * 50, y: y + Math.sin(b.aimA) * 50 }, dt); return true; }
+  if (b.shotT < 0) b.shotT = m.time + b.sk.react * 1.5 + rnd(m) * 0.7;   // (finding the spot takes a moment)
+  finishAim(m, f, b, I, g, dt);
+  if (m.time >= b.shotT && !f.prev.cast) {
+    const run = S.air * b.sk.lead * 0.7 * m.cfg.tickRate, a = rnd(m) * Math.PI * 2, off = rnd(m) * (8 + b.sk.aimErr * 80);
+    I.to = { x: g.x + (g.x - g.px) * run + Math.cos(a) * off, y: g.y + (g.y - g.py) * run + Math.sin(a) * off }; I.cast = true; b.shotT = -1;
+  }
+  return true;
+}
+// Who a mortar at x, y would go for, as whoever is at it sees it: the enemy in range with the most others about, a Golem before anyone.
+function target(m, f, x, y) {
+  const S = BUILDINGS.mortar; let best = null, bs = -Infinity;
+  for (const g of m.fighters) {
+    if (!g.alive || g.team === f.team || m.time < g.shieldT || hiddenFrom(m, g, f)) continue;
+    const d = Math.hypot(g.x - x, g.y - y); if (d < S.near || d > S.range) continue;
+    let v = (g.mech ? 200 : 0) - d * 0.3 + (g.id === f.bot.gunAt ? 25 : 0) - (g.moving ? 20 : 0);
+    for (const h of m.fighters) if (h !== g && h.alive && Math.hypot(h.x - g.x, h.y - g.y) < S.r) v += h.team === f.team ? -10 : 40;
+    if (v > bs) { bs = v; best = g; }
+  }
+  if (best) f.bot.gunAt = best.id;
+  return best;
+}
+// An enemy mortar that can hit our own Hearth's ground: someone has to go and break it.
+function mortarOnUs(m, f) {
+  const fo = m.map.forts[f.team]; let best = null, bd = 420;
+  for (const t of m.teams) if (t.id !== f.team) for (const p of buildingsOf(m, t.id)) {
+    if (p.kind !== 'mortar') continue;
+    const x = (p.tx + 1) * m.map.tile, y = (p.ty + 1) * m.map.tile, d = Math.hypot(x - f.x, y - f.y);
+    if (Math.hypot(x - fo.x, y - fo.y) > BUILDINGS.mortar.range + 60 && m.time - (f.bot.shelledT ?? -99) > 12) continue;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
 }
 
 // Now and then, between decisions: a pause to look around, or (after taking someone down) a little celebration.
@@ -4188,6 +4321,7 @@ function decide(m, f, b) {
     else if (callJob(m, f, b)) mode = 'build';
     else if (b.role === 'builder') mode = buildJob(m, f, b) || saveJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
+    else if (b.role !== 'builder' && !twoBows(f) && f.hp + f.armor > 50 && breakMortar(m, f, b)) mode = 'raid';
     else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || saveJob(m, f, b) || patrol(m, f, b);
     else if (b.near > 200 && f.coins >= PIECES.mech.cost.coins * 0.6 && (early = saveJob(m, f, b))) mode = early;   // most of the coins saved: the rest is wood and stone
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
@@ -4198,6 +4332,25 @@ function decide(m, f, b) {
   if (mode === 'retreat') { b.goal = nearestOpen(m.map, fort.x, fort.y, f.team); b.gkind = 'home'; }
 }
 
+function breakMortar(m, f, b) {
+  const p = mortarOnUs(m, f); if (!p) return false;
+  if (m.fighters.filter(g => g !== f && g.alive && g.team === f.team && g.bot && g.bot.job && g.bot.job.gun === p.id).length >= 3) return false;
+  const TS = TSZ(m), x = (p.tx + 1) * TS, y = (p.ty + 1) * TS, a = Math.atan2(f.y - y, f.x - x);
+  b.job = { kind: 'raid', tx: p.tx, ty: p.ty, melee: true, gun: p.id };
+  b.goal = nearestOpen(m.map, x + Math.cos(a) * 24, y + Math.sin(a) * 24, f.team); b.gkind = 'raid';
+  return true;
+}
+// Whoever has the wood and stone for it puts one up where the raid gathers, in reach of their fort.
+function raidMortar(m, f, b, fo) {
+  if (Object.entries(PIECES.mortar.cost).some(([res, n]) => f[res] < n) || countOf(m, f.team, 'mortar') >= PIECES.mortar.max) return false;
+  const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
+  for (let r = 2; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
+    if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || Math.hypot((fx + ox + 1) * TS - fo.x, (fy + oy + 1) * TS - fo.y) > BUILDINGS.mortar.range || !buildCheck(m, f, 'mortar', fx + ox, fy + oy).ok) continue;
+    b.job = { kind: 'build', piece: 'mortar', tx: fx + ox, ty: fy + oy }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
+    return true;
+  }
+  return false;
+}
 function goHome(m, f, b) {
   const fort = m.map.forts[f.team];
   b.goal = nearestOpen(m.map, fort.x + (rnd(m) - 0.5) * 60, fort.y + (rnd(m) - 0.5) * 60, f.team); b.gkind = 'home';
@@ -4270,7 +4423,7 @@ function errand(m, f, b, reach) {
 // How well a fort is held: its walls (stone counts double, a watchtower for eight), and anyone home.
 function defence(m, team) {
   const fo = m.map.forts[team]; let n = 0;
-  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' || b.kind === 'turret' ? 8 : 1;
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' || b.kind === 'turret' || b.kind === 'mortar' ? 8 : 1;
   for (const f of m.fighters) if (f.alive && f.team === team && Math.hypot(f.x - fo.x, f.y - fo.y) < 170) n += 6;
   return n;
 }
@@ -4288,9 +4441,10 @@ function teamPlan(m, team) {
     if (raid) {                                        // meet outside their fort, on our side, then go in together
       const fo = m.map.forts[target], home = m.map.forts[team], a = Math.atan2(home.y - fo.y, home.x - fo.x), d = (m.cfg.map.buildRadius + 3) * TSZ(m);
       p.stage = nearestOpen(m.map, fo.x + Math.cos(a) * d, fo.y + Math.sin(a) * d, team);
+      p.gun = !m.noMortar && rnd(m) < 0.6;               // ...some of them with a mortar outside it, to shell whoever comes out to meet them
       p.go = false; p.stageT = m.time; p.breach = null; p.open = false; p.pathT = 0;
       // ...or, often, go for one of their buildings out in the open (a mill, a quarry, an outpost): quicker points
-      const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost'));
+      const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost' || b.kind === 'mortar'));
       if (soft.length && rnd(m) < (m.teams[target].hearth ? 0.3 : 0.9)) {
         soft.sort((x, y) => Math.hypot(x.tx - home.tx, x.ty - home.ty) - Math.hypot(y.tx - home.tx, y.ty - home.ty));
         p.bld = { tx: soft[0].tx, ty: soft[0].ty, id: soft[0].id };
@@ -4364,7 +4518,10 @@ function raid(m, f, b) {
         // wait for whoever is coming (up to three), not a fixed number: in small teams that's one or two
         const coming = m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && (p.ping ? g.bot.role !== 'builder' : g.bot.role === 'fighter') && g.hp + g.armor > 35).length;
         if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) { p.go = true; p.goT = m.time; }
-        else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
+        else {
+          if (p.gun && !p.ping && Math.hypot(p.stage.x - f.x, p.stage.y - f.y) < 90 && raidMortar(m, f, b, fo)) { p.gun = false; return 'build'; }
+          b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid';
+        }
       }
       const fixed = p.fixed ? pieceAt(m, p.fixed.tx, p.fixed.ty) : null;     // the wall a player pinged: that one
       if (!fixed || fixed.id !== p.fixed.id) raidWay(m, p);
@@ -4446,6 +4603,7 @@ function teamBuildPlan(m, team) {
     if (!have('quarry')) wish.push('quarry');
     if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
+    if (!have('mortar') && have('armory') && have('tower') && !m.noMortar) wish.push('mortar');   // (at home; the second goes up outside a fort being raided: raidMortar)
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
     let k = 0;
@@ -4564,7 +4722,7 @@ function findSpot(m, team, kind, pref, taken) {
   let near = null;
   for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
   const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
-  const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
+  const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius + (P.free ? 3 : 0);   // mills and quarries go out to the trees and rocks
   // (Lookups made once per search, not once per spot: this runs every 2 s for each kind of building each team lacks,
   // over up to 45x45 spots, and on the server too; building strings and small arrays for every spot made a match stall
   // for a moment. The spots, their order and their scores are exactly as before.)
@@ -4592,19 +4750,23 @@ function findSpot(m, team, kind, pref, taken) {
       if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || tk[y * n + x] || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
       const d = cheb(x, y); dmax = Math.max(dmax, d);
       if (d <= 1) { ok = false; break; }
-      if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
+      if (P.anywhere || P.free ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
     }
     if (!ok || byChest[ty * n + tx]) continue;
     if (P.near && !wantIn(tx - 2, ty - 2, tx + 4, ty + 4)) continue;
     const mid = { x: tx + 1, y: ty + 1 };
     let sc;
-    if (kind === 'armory' || kind === 'tower' || kind === 'turret') {        // inside the walls, with a tile of room all round (never blocking a door)
+    if (kind === 'armory' || kind === 'tower' || kind === 'turret' || kind === 'mortar') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
       for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
-    else if (kind === 'tower' || kind === 'turret') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
+    else if (kind === 'tower' || kind === 'turret' || kind === 'mortar') {
+      const out = kind === 'mortar' && dmax > pref - 1;    // (a mortar with no room for it inside: just outside the walls)
+      if (out ? dmax < pref + 3 || dmax > pref + 6 : dmax > pref - 1) continue;
+      const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 + (out ? 100 + dmax : -dmax);
+    }
     else if (kind === 'outpost') sc = Math.hypot(mid.x - cx, mid.y - cy);
     else { if (dmax === pref) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }   // mills and quarries: off the ring
     if (sc < bs) { bs = sc; best = { tx, ty }; }
@@ -5063,8 +5225,9 @@ function dodgeSwings(m, f, b, I, tgt, d) {
 function dodgeMortar(m, f, b, I) {
   for (const p of m.projectiles) {
     if (p.kind !== 'mortar' || p.team === f.team) continue;
-    const S = SPELLS.mortar, dx = f.x - p.tx, dy = f.y - p.ty, d = Math.hypot(dx, dy);
+    const S = BUILDINGS.mortar, dx = f.x - p.tx, dy = f.y - p.ty, d = Math.hypot(dx, dy);
     if (d > S.r + f.r + 4 || p.max - p.life < 0.15 + b.sk.react * 0.4) continue;
+    b.shelledT = m.time;
     if (b.shell !== p.id) { b.shell = p.id; b.outA = d > 2 ? Math.atan2(dy, dx) : rnd(m) * Math.PI * 2; b.flee = rnd(m) < S.seen + b.sk.dodge; }
     if (!b.flee) continue;
     I.mx = Math.cos(b.outA); I.my = Math.sin(b.outA); I.sprint = f.stamina > 15; I.atk = false;
@@ -5251,11 +5414,12 @@ const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
 ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
-const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', mortar: '#ff6ad5', bolt: '#ff9a3c' };
+const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
 const STARRY = ['#ffffff', '#ffd1f3', '#ff6ad5', '#b44dff'];   // the mortar's falling star
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
 // The Golem's own: its fist, its fire blast, and the giant itself, small.
 ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
+ITEM_SPR.mortar = makeSprite(['....v....', '...vwv...', '..vpwpv..', 'vvpwwwpvv', '.vwwwwwv.', '..pwwwp..', '.vpwpwpv.', '.vpv.vpv.', '.v.....v.'], { v: '#b44dff', p: '#ff6ad5', w: '#ffe6f8' });   // (its star)
 ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
 ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
 function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k === 'spell' ? 'spell_' + item.s : item.k]; }
@@ -5566,9 +5730,18 @@ function stones(x, l, t, r, b) {
   for (let y = t, row = 0; y < b; y += 5, row++) for (let xx = l + (row % 2 ? 3 : 6); xx < r; xx += 7) x.fillRect(xx, y, 1, Math.min(4, b - y));
   x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
 }
-function buildingSprite(kind, col, shade, light) {
+// The Mortar's barrel, leaning -2 .. 2 steps the way it's aimed: where its mouth is, from the building's bottom left.
+const LEAN = 0.24, BARREL = 20;
+const mortarMouth = lean => [16 + Math.round(Math.sin(lean * LEAN) * BARREL), -12 - Math.round(Math.cos(lean * LEAN) * BARREL)];
+function barrel(x, mid, bot, lean, col, shade, light) {
+  const s = Math.sin(lean * LEAN), c = Math.cos(lean * LEAN), at = i => [Math.round(mid + s * i), Math.round(bot - 12 - c * i)], w = i => (i > BARREL - 4 ? 9 : i < 6 ? 9 : 8);
+  for (let i = -3; i <= BARREL; i++) { const [X, Y] = at(i); ellipse(x, X, Y, w(i) + 1, 5, INK); }
+  for (let i = -3; i <= BARREL; i++) { const [X, Y] = at(i), h = w(i), team = i >= 7 && i < 12; ellipse(x, X, Y, h, 4, team ? shade : '#6d5a8c'); x.fillStyle = team ? col : '#8d78b0'; x.fillRect(X - h + 2, Y, Math.round(h * 1.1), 1); x.fillStyle = team ? light : '#c3b2df'; x.fillRect(X - h + 3, Y, 2, 1); }
+  const [X, Y] = at(BARREL); ellipse(x, X, Y, 9, 4, '#a08cc4'); ellipse(x, X, Y, 6, 3, INK); ellipse(x, X, Y, 5, 2, '#3a1d57');
+}
+function buildingSprite(kind, col, shade, light, lean = 0) {
   if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
-  return cached('bld' + kind + col, 40, 64, 4, 61, (x, sx, sy) => {
+  return cached('bld' + kind + col + (lean || ''), 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
     if (kind === 'armory') {                           // a stone hall, team roof, crossed swords over the door
@@ -5609,6 +5782,11 @@ function buildingSprite(kind, col, shade, light) {
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
       ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
+    } else if (kind === 'mortar') {                    // a fat barrel of dark metal in a stone cradle, crystals at its foot, its mouth full of light
+      barrel(x, mid, B, lean, col, shade, light);
+      stones(x, L + 3, B - 7, R - 3, B); planks(x, L + 2, B - 17, L + 7, B - 2, '#8a5a34', '#6b4528'); planks(x, R - 7, B - 17, R - 2, B - 2, '#8a5a34', '#6b4528');
+      for (const lx of [L + 3, R - 6]) { box(x, lx, B - 14, lx + 3, B - 11, '#ebc152'); }
+      for (const [lx, h] of [[L + 10, 5], [L + 13, 8], [R - 13, 6]]) { box(x, lx, B - 2 - h, lx + 2, B - 2, '#ff6ad5'); x.fillStyle = '#ffd1f3'; x.fillRect(lx, B - 2 - h, 1, h - 1); }
     } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
       for (let k = 0; k <= 14; k++) {
         const w = Math.round(k * 0.95), y = B - 18 + k;
@@ -5759,7 +5937,7 @@ function mechSprite(view, arms, leg, col, shade, light) {
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
 })();
 
 // ---- client/body.js ----
@@ -6332,12 +6510,12 @@ return { textSprite, drawText };
 // ---- client/render.js ----
 const __client_render_js = (() => {
 const { T } = __shared_map_js;
-const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } = __shared_data_js;
+const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } = __shared_data_js;
 const { firstBlock, bodies } = __shared_physics_js;
-const { hiddenFrom, weaponOf, spellOf } = __shared_combat_js;
+const { hiddenFrom, weaponOf, spellOf, manning } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } = __client_art_js;
+const { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } = __client_art_js;
 const { bodyFrames, place, strideOf } = __client_body_js;
 const { drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
@@ -6381,6 +6559,8 @@ function createView(canvas, mine, marks) {
     let s = Math.max(1, Math.round(ph / target));
     if (ph / s < 215 && s > 1) s--;                              // keep the view between about 215 and 300 pixels tall
     if (ph / s > 300) s++;
+    V.narrow = s;
+    if (V.wide) { const w = Math.max(1, Math.floor(ph / 290)); if (w < s && ph / w <= 420) s = w; }   // at a mortar: room for all of its reach (main.js widen)
     V.scale = s; V.dpr = dpr;
     V.w = Math.ceil(pw / s); V.h = Math.ceil(ph / s);
     for (const [c, w, h] of [[canvas, V.w + 1, V.h + 1], [mine, MW, MH], [marks, V.w, V.h]]) {
@@ -7087,7 +7267,8 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0;   // (a mortar leans the way it's aimed)
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -7107,6 +7288,12 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
       flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
       const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
+    }
+    if (b.kind === 'mortar') {                         // its mouth: dark just after a shot, brighter and brighter as it loads, and light drifting up out of it when it's ready
+      const k = clamp(1 - Math.max(0, (b.ready || 0) - m.time) / SHELL.every, 0, 1), [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my;
+      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#b44dff' : Math.floor(t * 5 + b.id) % 2 ? '#ff6ad5' : '#ffd1f3'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
+      if (k >= 1) for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + (b.id % 7) * 0.13) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = STARRY[i % 3]; ctx.fillRect(Math.round(X + Math.sin(ph * 6 + i * 2) * 3), Math.round(Y - 2 - ph * 14), 1, 1); }
+      ctx.globalAlpha = 1;
     }
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
     if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
@@ -7199,9 +7386,9 @@ function blastBall(i) {
   return (BLAST[i] = c);
 }
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
-// THE MORTAR. Its shell is a star on a string of light: up from whoever threw it, over the top, and down on the spot. Everything about it goes
+// THE MORTAR. Its shell is a star on a string of light: up out of the mortar, over the top, and down on the spot. Everything about it goes
 // by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
-const SHELL = SPELLS.mortar;
+const SHELL = BUILDINGS.mortar, MOUTH = 26;                // (MOUTH: how high over the ground the shell leaves the building)
 const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
 const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far
 const roundDots = (ctx, x, y, r, n, turn, s, skip = 1) => { for (let i = 0; i < n; i += skip) { const a = (i / n) * 6.2832 + turn; ctx.fillRect(Math.round(x + Math.cos(a) * r - s / 2), Math.round(y + Math.sin(a) * r - s / 2), s, s); } };
@@ -7215,7 +7402,7 @@ function drawStrike(ctx, p, alpha, t, foe) {
 }
 function drawShell(ctx, p, alpha, t, see) {
   const k = lobK(p, alpha), x0 = p.tx - p.vx * p.max, y0 = p.ty - p.vy * p.max, H = lobH(Math.hypot(p.tx - x0, p.ty - y0));
-  const at = q => [Math.round(x0 + (p.tx - x0) * q), Math.round(y0 + (p.ty - y0) * q - 8 * (1 - q) - H * 4 * q * (1 - q))], [X, Y] = at(k);
+  const at = q => [Math.round(x0 + (p.tx - x0) * q), Math.round(y0 + (p.ty - y0) * q - MOUTH * (1 - q) - H * 4 * q * (1 - q))], [X, Y] = at(k);
   if (!see(X, Y, 40)) return;
   for (let i = 9; i >= 1; i--) {                         // its tail: every step where it was a moment ago
     const q = k - i * 0.022; if (q < 0) continue;
@@ -7538,11 +7725,15 @@ function drawAim(ctx, m, me, info, alpha, part) {
     ctx.fillRect(Math.round(x + dx), Math.round(y + dy), s, s);
   };
   const Z = info.toss;
-  if (Z && Z.spot) {                                       // a mortar: the way it will go, and the ring it lands in (gold with an enemy in it)
-    const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), dx = Z.spot.x - wx, dy = Z.spot.y - wy, H = lobH(Math.hypot(dx, dy)), R = SHELL.r, t = performance.now() / 1000;
-    const on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = on ? '#ffd463' : '#ff8fe0';
-    if (!mine) { ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col); }
-    for (let i = 0; i < 12; i++) { const q = (i + (t * 2.2) % 1) / 12, X = dx * q, Y = 6 + dy * q - 8 * (1 - q) - H * 4 * q * (1 - q); if (q < 0.06) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
+  if (Z && Z.spot) {                                       // a mortar: how far it reaches, the way it will go, and the ring it lands in (gold with an enemy in it, dull while it loads)
+    const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), gx = Z.from.x - wx, gy = Z.from.y - wy, lx = Z.spot.x - Z.from.x, ly = Z.spot.y - Z.from.y, dx = gx + lx, dy = gy + ly, H = lobH(Math.hypot(lx, ly)), R = SHELL.r, t = performance.now() / 1000;
+    const left = Math.max(0, Z.from.ready - m.time), on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = left > 0 ? '#b9a4cc' : on ? '#ffd463' : '#ff8fe0';
+    if (!mine) {
+      ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col);
+      if (left > 0) { ctx.globalAlpha = 0.22; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), Math.round(R * (1 - left / SHELL.every)), Math.round(R * (1 - left / SHELL.every)), '#ff8fe0'); }   // (it fills up as it loads)
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd1f3'; roundDots(ctx, Z.from.x, Z.from.y, SHELL.range, 110, 0, 2); ctx.globalAlpha = 0.4; roundDots(ctx, Z.from.x, Z.from.y, SHELL.near, 32, 0, 1);
+    }
+    for (let i = 0; i < 14; i++) { const q = (i + (t * 2.2) % 1) / 14, X = gx + lx * q, Y = 6 + gy + ly * q - MOUTH * (1 - q) - H * 4 * q * (1 - q); if (q < 0.05) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
     ctx.fillStyle = col;
     for (let i = 0; i < 44; i++) { const b = (i / 44) * 6.2832 + t * 0.7; dot(dx + Math.cos(b) * R - 1, 6 + dy + Math.sin(b) * R - 1, 2); }
     ctx.fillStyle = '#ffffff'; for (const [a, b, w, h] of [[-4, 0, 3, 1], [2, 0, 3, 1], [0, -4, 1, 3], [0, 2, 1, 3]]) for (let i = 0; i < w * h; i++) dot(dx + a + (w > 1 ? i : 0), 6 + dy + b + (h > 1 ? i : 0), 1);
@@ -7913,7 +8104,7 @@ function autoSpots(m, f, kind, face, want = 6) {
     const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
     if (a && near(a.tx, a.ty, 2)) { const c = buildCheck(m, f, 'armory', a.tx, a.ty); if (c.upgrade || c.piece === a) return usable(c) ? [{ tx: a.tx, ty: a.ty }] : []; }
   }
-  const roomy = kind === 'armory' || kind === 'tower' || kind === 'turret';
+  const roomy = kind === 'armory' || kind === 'tower' || kind === 'turret' || kind === 'mortar';
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     if (roomy) {
       let tight = false;
@@ -7932,8 +8123,8 @@ return { autoSpot, autoSpots };
 
 // ---- client/input.js ----
 const __client_input_js = (() => {
-const { WEAPONS, BUILD_MENU, SPELLS } = __shared_data_js;
-const { hiddenFrom, weaponOf, spellOf } = __shared_combat_js;
+const { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
+const { hiddenFrom, weaponOf, spellOf, mortarReach } = __shared_combat_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { angTo } = __shared_util_js;
 const { autoSpots } = __shared_autobuild_js;
@@ -7982,7 +8173,7 @@ const Input = {
   mouse: { x: 0, y: 0, t: -99, hand: false },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
-  toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null, key: false, trail: [], auto: null },   // aiming a firebomb or a spell from its button (key: a mortar, R held)
+  toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null, trail: [], auto: null },   // aiming a firebomb or a spell from its button (auto: the spot a mortar picked by itself)
   lag: 0,                            // online: how far behind what you see is, in seconds (netplay.js): auto-aim leads by it
   wait: {}, atkT: -9, back: null,                          // presses that came a moment too early
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
@@ -8018,7 +8209,7 @@ function bindInput(canvas, ui) {
     else if ((a === 'up' || a === 'down' || a === 'left' || a === 'right') && !I.mouse.hand && performance.now() / 1000 - I.mouse.t > 10) setMode('keys');
   });
   addEventListener('keyup', e => I.down.delete(e.code));
-  addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = I.toss.key = false; });
+  addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = false; });
   addEventListener('wheel', e => { if (I.enabled && Math.abs(e.deltaY) > 2) I.press('swap'); }, { passive: true });
 
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -8173,40 +8364,41 @@ function setMode(m) {
 
 const STICK_R = 46, SPRINT_AT = 1.02, DRAG_NEAR = 18, DRAG_FAR = 30;
 
-// THE MORTAR: the one throw that takes a spot, not only a direction.
-//   phone   drag from its button: the way you drag, and the further the further off (all the way at SPOT_FULL px, which fits under
-//           the button on the smallest phones). Back on the button calls it off. Pressed and not dragged: on the best target.
-//   mouse   hold R: the ring is under the pointer; let go and it's thrown. A quick tap of R does the same at once. A roll calls it off.
-//   keys    hold R to see the target it picked, let go to throw.
-const SPOT_FULL = 100;
-function dragSpot(S) { const d = Math.hypot(S.x, S.y) || 1, far = clamp((d - DRAG_NEAR) / (SPOT_FULL - DRAG_NEAR), 0, 1) * SPELLS.mortar.range; return { x: (S.x / d) * far, y: (S.y / d) * far }; }
+// THE MORTAR: you're at it (your act is 'man': combat.js), and it takes a spot, not only a direction.
+//   phone   its own big button, where the red one was: drag from it, the way you drag, and the further the further off (all the way at SPOT_FULL
+//           px, which fits round the button on the smallest phones). Back on the button calls it off. A tap: at the best target.
+//   mouse   the ring is under the pointer the whole time you're at it: click (or R) and it goes there.
+//   keys    the ring is on the target it picked: J or R fires.
+// Walk, roll or E (Leave) and you're off it.
+const SPOT_FULL = 100, GUN = BUILDINGS.mortar;
+const atMortar = me => (me && me.alive && me.act && me.act.type === 'man' ? me.act : null);
+function dragSpot(S) { const d = Math.hypot(S.x, S.y) || 1, far = GUN.near + clamp((d - DRAG_NEAR) / (SPOT_FULL - DRAG_NEAR), 0, 1) * (GUN.range - GUN.near); return { x: (S.x / d) * far, y: (S.y / d) * far }; }
 // A finger rolls a little as it lifts: where it was a moment before is where it was aiming.
 function steady(S) {
   const now = performance.now(); let o = null;
   for (const p of S.trail) if (!o || now - p[0] >= 50) o = p;
   if (o && Math.hypot(o[1] - S.x, o[2] - S.y) < 14) { S.x = o[1]; S.y = o[2]; }
 }
-// The spot being aimed at now (null: none, or it's being called off), for a fighter drawn at x, y. Asked again every frame, so the ring glides.
-function mortarSpot(m, me, toWorld, x = me.x, y = me.y) {
-  const S = Input.toss, touch = S.id !== null && S.act === 'cast'; let dx, dy;
-  if (!Input.spotSpell || !(touch || S.key)) return null;
-  if (touch && S.dragged) { if (Math.hypot(S.x, S.y) <= DRAG_NEAR) return null; const o = dragSpot(S); dx = o.x; dy = o.y; }
-  else if (!touch && Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); dx = w.x - x; dy = w.y - y; }
-  else return S.auto;
-  const d = Math.hypot(dx, dy), k = d > SPELLS.mortar.range ? SPELLS.mortar.range / d : 1;
-  return { x: clamp(x + dx * k, 8, m.map.w - 8), y: clamp(y + dy * k, 8, m.map.h - 8) };
+// The spot being aimed at now (null: none, or it's being called off). Asked again every frame, so the ring glides.
+function mortarSpot(m, me, toWorld) {
+  const S = Input.toss, a = atMortar(me), touch = S.id !== null && S.act === 'cast'; let to;
+  if (!a || Input.build.on || (Input.mode === 'touch' && !touch)) return null;
+  if (touch && S.dragged) { if (Math.hypot(S.x, S.y) <= DRAG_NEAR) return null; const o = dragSpot(S); to = { x: a.x + o.x, y: a.y + o.y }; }
+  else if (!touch && Input.mode === 'mouse' && Input.mouse.t > 0) to = toWorld(Input.mouse.x, Input.mouse.y);
+  else to = S.auto;
+  return to ? mortarReach(m, a.x, a.y, to, me.aim) : null;
 }
 // Where it goes when you don't aim it: the nearest enemy on the screen it reaches, rather where several stand together, and half of the way
 // they'll have gone by the time it lands (all the way missed more: people turn). Nobody: some way off, the way you face.
 function autoSpot(m, me, view) {
-  const S = SPELLS.mortar, lead = S.air * 0.5 + Input.lag; let best = null, bs = Infinity;
+  const at = atMortar(me) || me, lead = GUN.air * 0.5 + Input.lag; let best = null, bs = Infinity;
   const foes = m.fighters.filter(g => g.alive && g.team !== me.team && !hiddenFrom(m, g, me) && !(view && (g.x < view.x0 || g.x > view.x1 || g.y < view.y0 || g.y > view.y1)));
   for (const g of foes) {
-    const v = velocity(g), x = g.x + v.vx * lead, y = g.y + v.vy * lead, d = Math.hypot(x - me.x, y - me.y); if (d > S.range + S.r * 0.4) continue;
-    const s = d - 30 * foes.filter(o => o !== g && Math.hypot(o.x - g.x, o.y - g.y) < S.r).length;
+    const v = velocity(g), x = g.x + v.vx * lead, y = g.y + v.vy * lead, d = Math.hypot(x - at.x, y - at.y); if (d > GUN.range + GUN.r * 0.4 || d < GUN.near - GUN.r * 0.6) continue;
+    const s = d - 30 * foes.filter(o => o !== g && Math.hypot(o.x - g.x, o.y - g.y) < GUN.r).length;
     if (s < bs) { bs = s; best = { x, y }; }
   }
-  return best || { x: me.x + Math.cos(Input.face) * S.range * 0.6, y: me.y + Math.sin(Input.face) * S.range * 0.6 };
+  return best || { x: at.x + Math.cos(Input.face) * GUN.range * 0.6, y: at.y + Math.sin(Input.face) * GUN.range * 0.6 };
 }
 
 // The aim lock: the nearest enemy worth aiming at (in reach, on screen, not hidden), the one you face winning a close
@@ -8356,7 +8548,7 @@ function buildTile(m, me, toWorld, size = 1) {
 // This tick's buttons for the person playing. toWorld(clientX, clientY) turns a screen point into a map point.
 function sample(m, me, toWorld) {
   const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: I.pick };
-  if (!I.enabled) { I.latch = {}; I.toss.key = false; return b; }
+  if (!I.enabled) { I.latch = {}; return b; }
   const k = a => KEYS[a].some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
   let sprint = k('sprint');
@@ -8371,7 +8563,10 @@ function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
-  I.aimedSpell = ['fireball', 'blink', 'bolt', 'mortar'].includes(spellOf(me)); I.spotSpell = spellOf(me) === 'mortar';
+  // At a mortar, everything that attacks or casts fires it, and nothing else does anything.
+  const gun = I.build.on ? null : atMortar(me);
+  I.spotSpell = !!gun; I.aimedSpell = I.spotSpell || ['fireball', 'blink', 'bolt'].includes(spellOf(me));
+  if (gun) { if (latch.atk || latch.cast) latch.cast = 'gun'; for (const k of ['atk', 'swap', 'heal', 'fire', 'call', 'upgrade']) latch[k] = false; }
   // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
   const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
   for (const [k, no] of [['roll', busy || me.rollCd > -0.034], ['swap', busy], ['heal', busy || a]]) {
@@ -8489,7 +8684,7 @@ function sample(m, me, toWorld) {
       const own = pieceAt(m, qx, qy), already = own && own.team === me.team && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
       if ((first && !already) || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }   // (the first spot says why it won't take a piece, unless it's yours already)
     }
-  } else b.atk = I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05;
+  } else b.atk = !gun && (I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05);
   I.latch = {};
 
   const info = I.aimInfo, S = I.aimStick;
@@ -8503,7 +8698,7 @@ function sample(m, me, toWorld) {
     b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
     const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
-    const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
+    const t = I.build.on || gun ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
     info.lock = t ? t.id : 0;
     const attacking = b.atk || I.held.atk;
     const running = sprint && ml > 0.1 && !attacking && !me.act && !me.mech && me.stamina > 0 && !me.exhausted;   // (a run is face first; to back away facing them, walk)
@@ -8522,22 +8717,22 @@ function sample(m, me, toWorld) {
   // Firebomb and spell: aimed by a drag from their button, by the mouse, or by tossAim. One thrown a moment too early
   // waits like the other presses, and the aim holds for a moment so it goes out together with the throw.
   const Z = I.toss, spot = I.spotSpell;
-  if (spot && latch.cast && latch.cast !== 'click') { Z.key = true; latch.cast = false; }   // (a mortar: R held, it's being aimed)
-  if (Z.key && (!spot || b.roll)) { Z.key = false; Z.auto = null; }
-  if (spot && (Z.key || (Z.id !== null && Z.act === 'cast'))) {   // (the target it picks by itself, eased: they never walk quite evenly)
+  if (spot) {                                              // (the target it picks by itself, eased: they never walk quite evenly)
     const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh), at = autoSpot(m, me, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }), A = Z.auto;
     Z.auto = A && Math.hypot(at.x - A.x, at.y - A.y) < 40 ? { x: A.x + (at.x - A.x) * 0.3, y: A.y + (at.y - A.y) * 0.3 } : at;
-  }
-  if (Z.key && !k('cast')) { const to = mortarSpot(m, me, toWorld); Z.key = false; Z.auto = null; Z.q = { act: 'cast', aim: null, to, t: m.time, sent: false }; }
+  } else Z.auto = null;
   const early = latch.fire || latch.cast;
-  if (Z.go) { const o = Z.go.off; Z.q = { act: Z.go.act, aim: Z.go.aim, to: o ? { x: me.x + o.x, y: me.y + o.y } : null, t: m.time, sent: false }; Z.go = null; }
-  else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: (I.mode === 'mouse' && !(spot && act === 'cast')) || (act === 'cast' && !I.aimedSpell) ? undefined : null, t: m.time, sent: false }; }
-  if (Z.q && Math.abs(m.time - Z.q.t) > 1.6) Z.q = null;       // (you fell since)
+  if (Z.go) { const o = Z.go.off; Z.q = { act: Z.go.act, aim: Z.go.aim, to: o && spot ? { x: gun.x + o.x, y: gun.y + o.y } : null, gun: spot, t: m.time, sent: false }; Z.go = null; }
+  else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: (I.mode === 'mouse' && !spot) || (act === 'cast' && !I.aimedSpell) ? undefined : null, to: spot ? mortarSpot(m, me, toWorld) : null, gun: spot, t: m.time, sent: false }; }
+  if (Z.q && (Math.abs(m.time - Z.q.t) > 1.6 || !!Z.q.gun !== spot)) Z.q = null;       // (you fell since, or got off the mortar)
   const q = Z.q;
   if (q) {
-    if (!q.sent && (!(busy || a) || m.time - q.t > (me.mech ? 1.4 : 0.3))) {   // (a Golem's slam takes that long)
-      if (q.act === 'cast' && spot) {
-        if (!q.to) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.to = autoSpot(m, me, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
+    // (a mortar that's all but ready: it goes the moment it is; else the press is dropped)
+    const wait = spot ? gun.ready + 0.03 - m.time : 0;
+    if (spot && !q.sent && wait > 0.35) { Z.q = null; if (I.onNotReady) I.onNotReady(); }
+    else if (!q.sent && (spot ? wait <= 0 : !(busy || a) || m.time - q.t > (me.mech ? 1.4 : 0.3))) {   // (a Golem's slam takes that long)
+      if (spot) {
+        q.to = mortarReach(m, gun.x, gun.y, q.to || Z.auto, me.aim);
         q.aim = Math.atan2(q.to.y - me.y, q.to.x - me.x); b.to = { x: Math.round(q.to.x * 10) / 10, y: Math.round(q.to.y * 10) / 10 };
       }
       if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
@@ -8549,8 +8744,8 @@ function sample(m, me, toWorld) {
   info.toss = null;
   const at = mortarSpot(m, me, toWorld);
   if (at) {
-    info.toss = { act: 'cast', angle: Math.atan2(at.y - me.y, at.x - me.x), spot: at };
-    if (!b.atk && !q) b.aim = info.toss.angle;
+    info.toss = { act: 'cast', angle: Math.atan2(at.y - me.y, at.x - me.x), spot: at, from: gun, wait: Math.max(0, gun.ready - m.time) };
+    if (!q) b.aim = info.toss.angle;
   } else if (!(spot && Z.act === 'cast') && Z.id !== null && Z.dragged && Math.hypot(Z.x, Z.y) > DRAG_NEAR) {
     const an = Math.atan2(Z.y, Z.x); info.toss = { act: Z.act, angle: an };
     if (!b.atk && !q) b.aim = an;                          // (you turn to face it)
@@ -8560,7 +8755,7 @@ function sample(m, me, toWorld) {
 }
 
 
-return { Input, setBuild, bindInput, mortarSpot, autoSpot, autoAim, tossAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
+return { Input, setBuild, bindInput, atMortar, mortarSpot, autoSpot, autoAim, tossAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
 })();
 
 // ---- client/hud.js ----
@@ -8606,7 +8801,8 @@ const PIECE_URL = {};
 // What a piece costs, a resource icon per part; red where you don't have enough.
 // Is the build preview on one of your own pieces (that the piece in hand doesn't go onto)?
 const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
-const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem' };   // names that fit a phone's build grid
+const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem', mortar: 'Mortar' };   // names that fit a phone's build grid
+const keyOf = i => (i < 9 ? i + 1 : i === 9 ? 0 : '-');   // the key for a card: 1 to 9, 0, and - for the eleventh
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 const saved = (cost, me) => { const all = Object.values(cost).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.entries(cost).reduce((a, [r, n]) => a + Math.min(n, me[r] || 0), 0)) / all); };   // how much of a price you have, in percent (a phone's card has no room for three numbers)
 function pieceURL(kind, team) {
@@ -8639,7 +8835,7 @@ function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];
-    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${(i + 1) % 10}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${keyOf(i)}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
@@ -8712,11 +8908,12 @@ function updateHud(m, me, o) {
     cls('tHeal', 'off', !hh && !he);
     set('tFire', 'html', ic('fire', '×' + me.items.fire));
   }
-  // the spell scroll you carry (one at a time): R, or the Spell button
-  const sp = spellOf(me), S = sp && SPELLS[sp], wait = ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0;
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + sp)}" alt=""><span><kbd>R</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
+  // the spell scroll you carry (one at a time): R, or the Spell button. At a mortar: its own trigger (click, or the big button), with the seconds until it's loaded.
+  const gun = me.alive && me.act && me.act.type === 'man' ? me.act : null; cls('hud', 'gun', !!gun); cls('touch', 'gun', !!gun);
+  const sp = gun ? 'gun' : spellOf(me), S = gun ? { short: 'Mortar' } : sp && SPELLS[sp], wait = gun ? Math.max(0, Math.ceil(gun.ready - m.time)) : ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0, pic = gun ? 'mortar' : 'spell_' + sp;
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : 'R'}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
-  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL('spell_' + sp)}" alt=""><small>${wait || S.short}</small>`);
+  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL(pic)}" alt=""><small>${wait || (gun ? 'Drag to aim' : S.short)}</small>`);
   cls('tSpell', 'off', wait > 0);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
@@ -8729,17 +8926,17 @@ function updateHud(m, me, o) {
     for (const el of $('buildPieces').children) {
       const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
       const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
-      const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
+      const off = k === 'mortar' && !!m.noMortar, full = off || (a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max);
       const lacks = Object.entries(cost).map(([r, n]) => ((me[r] || 0) < n ? 1 : 0)).join('') + (k === 'mech' ? saved(cost, me) : '');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
-        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : k === 'mech' ? `<span>${costHTML(cost, me)}</span><span class="sum">${short ? saved(cost, me) + '%' : 'ready'}</span>` : costHTML(cost, me);
+        el.querySelector('em').innerHTML = full ? (off ? 'not now' : a ? 'max level' : 'all built') : k === 'mech' ? `<span>${costHTML(cost, me)}</span><span class="sum">${short ? saved(cost, me) + '%' : 'ready'}</span>` : costHTML(cost, me);
         if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
-    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${(BUILD_MENU.indexOf(o.piece) + 1) % 10} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
+    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${keyOf(BUILD_MENU.indexOf(o.piece))} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
@@ -8767,7 +8964,7 @@ function updateHud(m, me, o) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : ''}`;
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : d.w === 'mortar' ? ' with a mortar' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
     // what the armory gives you when you're back (and when you take one there)
@@ -8792,7 +8989,8 @@ function updateHud(m, me, o) {
   let p = '', useLabel = '', upLabel = '', atArmory = null;
   if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
-    if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
+    if (gun) { p = `${key}Get off · <span class="dim">${wait ? `loading ${wait}` : 'click to fire'}</span>`; useLabel = 'Leave'; }
+    else if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
     else if (t && t.kind === 'loot') {
       const w = t.o.item, old = me.weapons[me.slot];
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
@@ -8801,7 +8999,8 @@ function updateHud(m, me, o) {
       const by = m.fighters.find(g => g.id === t.o.by);
       if (t.wait) p = `<span class="dim">${esc(by ? by.name : 'A teammate')}’s Golem: anyone’s in ${Math.ceil(t.wait)} s</span>`;
       else { p = `${key}Drive the Golem!`; useLabel = 'Drive the Golem!'; }
-    } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
+    } else if (t && t.kind === 'mortar') { p = t.busy ? '<span class="dim">Someone’s at this mortar</span>' : `${key}Use the mortar`; useLabel = t.busy ? '' : 'Mortar'; }
+    else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
       const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
@@ -8862,6 +9061,7 @@ function drawMini(m, me, t) {
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
   for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
+  for (const b of Object.values(m.builds)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff6ad5'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;
@@ -9076,6 +9276,13 @@ const knock = (d, t, vol, f = 420, dur = 0.09) => { tone(d, t, dur, vol * 0.7, '
 const stone = (d, t, vol, f = 900) => { noise(d, t, 0.02, vol, 'highpass', 2600); tone(d, t, 0.05, vol * 0.45, 'triangle', f * 1.6, f, 0.001); tone(d, t, 0.09, vol * 0.5, 'sine', f * 0.25, f * 0.16, 0.001); noise(d, t + 0.015, 0.09, vol * 0.25, 'bandpass', 3400, 1600, 0.8); };
 // Steel: the uneven overtones of a bar of metal, the high ones gone first.
 const steel = (d, t, vol, f = 1250, dur = 0.35) => { [[1, 1, 1], [2.76, 0.6, 0.6], [5.4, 0.35, 0.35], [8.9, 0.15, 0.2]].forEach(([k, v, l]) => { if (f * k < 12000) tone(d, t, dur * l, vol * v * 0.45, 'sine', f * k, f * k * 0.995, 0.001); }); noise(d, t, 0.02, vol * 0.4, 'highpass', 4000); };
+// A plate of armor struck: a hard clank that's over at once. Its notes sit close and clash (a bell's are far apart, and ring), the body of
+// whoever wears it stops them, and the straps rattle after.
+const plate = (d, t, vol, k = 1) => {
+  noise(d, t, 0.012, vol * 0.8, 'highpass', 3200); noise(d, t, 0.055, vol * 0.9, 'bandpass', 2300 * k, 1500 * k, 1.6);
+  for (const [f, v, l] of [[412, 0.5, 0.075], [587, 0.42, 0.065], [743, 0.4, 0.06], [1130, 0.3, 0.05], [1610, 0.26, 0.045], [2370, 0.18, 0.035]]) tone(d, t, l, vol * v * 0.5, 'square', f * k, f * k * 0.93, 0.001);
+  noise(d, t + 0.05, 0.02, vol * 0.22, 'bandpass', 3100 * k, 2500 * k, 3); noise(d, t + 0.085, 0.018, vol * 0.14, 'bandpass', 2700 * k, 2200 * k, 3);
+};
 // Air: a blade or a body going past.
 const air = (d, t, vol, f0, f1, dur, q = 1.1) => noise(d, t, dur, vol, 'bandpass', f0, f1, q, dur * 0.3);
 // Bits falling after something breaks.
@@ -9157,8 +9364,8 @@ const SFX = {
   punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
   hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
   hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
-  armor:  (d, t) => { steel(d, t, 0.42, 1150, 0.28); thud(d, t, 0.3, 170, 0.08); },
-  shatter:(d, t) => { steel(d, t, 0.5, 820, 0.5); steel(d, t + 0.05, 0.35, 1430, 0.4); bits(d, t + 0.08, 0.22, 5, 1900, 0.05); thud(d, t, 0.4, 130, 0.14); },
+  armor:  (d, t) => { plate(d, t, 0.8, 1); thud(d, t, 0.45, 150, 0.09); },
+  shatter:(d, t) => { plate(d, t, 1, 0.8); plate(d, t + 0.045, 0.7, 1.15); noise(d, t, 0.16, 0.5, 'bandpass', 1500, 500, 0.7); thud(d, t, 0.6, 120, 0.16); for (const [at, f, v] of [[0.13, 1.3, 0.34], [0.21, 1.1, 0.26], [0.27, 1.5, 0.18]]) plate(d, t + at, v, f); },   // (it gives, and pieces of it drop)
   // the string's snap against the bow (noise, no note), a thump that drops too fast to be one, and the arrow's air leaving
   bow:    (d, t) => { noise(d, t, 0.022, 1.3, 'bandpass', 2100, 1300, 0.7); noise(d, t + 0.002, 0.05, 0.5, 'lowpass', 900, 260, 0.7); tone(d, t, 0.055, 0.6, 'sine', 190, 85, 0.002); air(d, t + 0.012, 0.6, 3400, 1300, 0.17, 1.1); },
   draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
@@ -9232,6 +9439,7 @@ const SFX = {
   heal:   (d, t) => { flute(d, t, 76, 0.16, 0.13); flute(d, t + 0.13, 81, 0.3, 0.13); chime(d, t, [57, 64], 0.06, 0.2); },
   // the mortar: a deep cough and a bright note thrown up after it; the whistle of it coming down; and the star bursting, glass over a boom
   mortar: (d, t) => { boom(d, t, 1, 66, 0.4); noise(d, t, 0.3, 0.55, 'lowpass', 1800, 140); tone(d, t + 0.03, 0.42, 0.3, 'triangle', 320, 1500, 0.01); air(d, t + 0.02, 0.5, 500, 3200, 0.42); glass(d, t + 0.05, 0.16, 88, 0.6); },
+  gunOn:  (d, t) => { knock(d, t, 0.4, 230, 0.09); grind(d, t + 0.06, 0.3, 0.24, 300, 420); stone(d, t + 0.28, 0.35, 420); glass(d, t + 0.3, 0.16, 74, 0.7); glass(d, t + 0.36, 0.12, 81, 0.7); },   // someone gets on it: the cradle turns, and it lights
   mortarFall: (d, t) => { tone(d, t, 0.44, 0.2, 'sine', 2100, 620, 0.08); tone(d, t, 0.44, 0.09, 'triangle', 2130, 640, 0.1); air(d, t, 0.22, 3000, 900, 0.44); },
   mortarHit: (d, t) => { boom(d, t, 1, 58, 0.6); thud(d, t + 0.03, 0.6, 96, 0.3); noise(d, t, 0.6, 0.65, 'lowpass', 3200, 110); glass(d, t + 0.01, 0.3, 84, 0.9); glass(d, t + 0.06, 0.2, 91, 0.8); chime(d, t + 0.05, [81, 88, 93], 0.05, 0.16); },
   spell:  (d, t) => { noise(d, t, 0.5, 0.12, 'bandpass', 1500, 5200, 2, 0.12); chime(d, t, [69, 76, 80, 83], 0.05, 0.24); },
@@ -9562,7 +9770,8 @@ function howtoHTML(touch) {
     ['Build', 'Build, then pick a piece from the grid above Place. Tap the ground to build there; drag your finger to draw a line of walls (it\'s built when you let go). Place builds on the gold corners, the next good spot along your walls (Next picks another), so one thumb can build while the other walks. Hold your finger on one of your pieces to upgrade or remove it. Done to stop'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
-    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mortar drops a star on the spot you pick (the further you drag, the further off), Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
+    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
+    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a falling star comes down there, over any wall. It hurts people and Golems, not buildings, and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
@@ -9570,11 +9779,12 @@ function howtoHTML(touch) {
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
     ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
     ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd> or <kbd>0</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
-    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mortar drops a star on the spot you pick (hold <kbd>R</kbd>, aim with the mouse, let go), Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
+    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
+    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a falling star comes down there, over any wall. It hurts people and Golems, not buildings, and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
@@ -10523,6 +10733,8 @@ const TIPS = [
   'Firebombs burn wooden walls down fast. Stone takes longer.',
   'Save up wood, stone and coins, and buy a Golem from Build. Then climb in and drive it.',
   'A Golem can hardly turn just after a slam. Get behind it and hit the crystal on its back.',
+  'A Mortar lobs falling stars over any wall. Build one anywhere, walk up to it and get on.',
+  'Being shelled? Find the mortar and go for whoever is using it: it can’t hit anyone right beside it.',
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);
@@ -11348,7 +11560,7 @@ const { clamp, lerp } = __shared_util_js;
 const { T } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
-const { Input, bindInput, sample, setBuild, buildTile, mortarSpot } = __client_input_js;
+const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
@@ -11583,7 +11795,7 @@ function frameBody(ts) {
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours under the mouse: right-click it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
-    moveCam(dt);
+    widen(); moveCam(dt);
     const shk = Settings.shake === false ? 0 : G.shake;     // (Settings: screen shake off)
     const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
@@ -11594,7 +11806,7 @@ function frameBody(ts) {
     const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
-    if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld, lerp(me.px, me.x, G.alpha), lerp(me.py, me.y, G.alpha)); if (at) aimLine.toss.spot = at; }
+    if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
     if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
     took('draw', tDraw);
     if (behind && !skip) soften(V);
@@ -11704,10 +11916,10 @@ function titleDirector() {
 }
 
 // ---------------- camera ----------------
-// The spot of the mortar you're aiming with a drag (or the keys), and then of your shell until it has burst: the view stays on it, you see it land.
+// The spot you're aiming a mortar at, and then of your shell until it has burst: the view stays on it, you see it land.
 function lobAt(v) {
   const Z = Input.aimInfo.toss;
-  if (Z && Z.spot && (Input.mode === 'touch' ? Input.toss.dragged : Input.mode === 'keys')) { G.lobCam = { x: Z.spot.x, y: Z.spot.y, till: G.time + 0.12 }; return G.lobCam; }
+  if (Z && Z.spot && atMortar(v)) { G.lobCam = { x: Z.spot.x, y: Z.spot.y, till: G.time + 0.12 }; return G.lobCam; }
   const L = G.lobCam; if (!L) return null;
   const mine = p => p.kind === 'mortar' && p.owner === v.id && Math.hypot(p.tx - L.x, p.ty - L.y) < 30;
   if (G.m.projectiles.some(mine) || (G.online && G.play && G.play.ghosts.some(mine))) L.till = G.time + 0.35;
@@ -11721,7 +11933,7 @@ function camTarget() {
   if (G.state === 'play' && v === G.me && v.alive && !Input.build.on) {
     let ax = 0, ay = 0; const at = lobAt(v);
     if (at) {                                              // a mortar: towards the spot, always far enough that the whole ring is on the screen (and never so far that you aren't)
-      const q = SPELLS.mortar.r + 4, sx = at.x - x, sy = at.y - y; ax = (at.x - v.x) * 0.45; ay = (at.y - v.y) * 0.5;
+      const q = BUILDINGS.mortar.r + 4, sx = at.x - x, sy = at.y - y; ax = (at.x - v.x) * 0.45; ay = (at.y - v.y) * 0.5;
       ax = clamp(clamp(ax, sx + q - V.w, sx - q), 10 - V.w / 2, V.w / 2 - 10); ay = clamp(clamp(ay, sy + q - V.h, sy - q), 20 - V.h / 2, V.h / 2 - 4);
     }
     else if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); ax = clamp((w.x - v.x) * 0.22, -44, 44); ay = clamp((w.y - v.y) * 0.22, -30, 30); }
@@ -11732,6 +11944,28 @@ function camTarget() {
   x = map.w < V.w ? (map.w - V.w) / 2 : clamp(x, -24, map.w - V.w + 24);
   y = map.h < V.h ? (map.h - V.h) / 2 : clamp(y, -24, map.h - V.h + 24);
   return { x, y };
+}
+// At a mortar you see further (it reaches further than the screen does): the picture shrinks by a step of the pixel grid, so it stays as sharp,
+// and the change is eased by stretching the canvases for a moment. Back to normal when you get off it, once your shell has landed.
+const EASE = 240;
+function widen() {
+  const want = G.state === 'play' && !!G.me && G.me.alive && !Input.build.on && (!!atMortar(G.me) || (V.wide && !!G.lobCam && !G.me.act && Math.hypot(G.me.mx, G.me.my) < 0.1));
+  if (want === !!V.wide) { if (G.unwide) { G.unwide = 0; stretch(null); } return; }
+  if (want) { const was = V.scale; reView(true); stretch(was / V.scale, 1); return; }
+  if (!G.unwide) { G.unwide = performance.now(); stretch(1, V.narrow / V.scale); }
+  else if (performance.now() - G.unwide >= EASE || G.state !== 'play') { G.unwide = 0; reView(false); stretch(null); }
+}
+function reView(wide) {
+  const w = V.w, h = V.h; V.wide = wide; V.resize();
+  G.cam.x += (w - V.w) / 2; G.cam.y += (h - V.h) / 2; G.camTo = null;
+}
+function stretch(a, b) {
+  for (const c of [V.canvas, V.mine, V.marks]) {
+    if (c.wideAnim) { c.wideAnim.cancel(); c.wideAnim = null; }
+    if (a === null || a === b || !c.animate) continue;
+    c.style.transformOrigin = `${innerWidth / 2}px ${innerHeight / 2}px`;
+    c.wideAnim = c.animate({ scale: [a, b] }, { duration: EASE, easing: 'ease-out', fill: 'forwards' });
+  }
 }
 function snapCam() { G.alpha = 1; const t = camTarget(); G.cam.x = t.x; G.cam.y = t.y; G.camTo = t; }
 // The camera eases towards what it follows. Worked out for a target that moved evenly since the last frame, so how far it
@@ -11845,7 +12079,7 @@ function where(x, y) {
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
-const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('spell_mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -11872,13 +12106,11 @@ function onEvent(e) {
       const armorHit = e.armor > 0 || (e.mech && !e.back);
       // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
       // no spray of bits off them (Connor, 22 Dec: "a lot of particles coming off the players when you hit them ...
-      // just looks dumb"). Armour breaking still bursts; burning gives off a few embers.
+      // just looks dumb"), and none when their armor breaks either (24 Dec: "that can probably go"): the sound says it. Burning gives off a few embers.
       if (where(g.x, g.y)[0] > 0.05) {
-        const dir = awayFrom(src, g.x, g.y);
         if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 1, FIRE, 8, 40);
         else {
           star(fx.parts, g.x, g.y, 9, armorHit ? '#ffffff' : '#ffe9c9', 3 + Math.min(4, e.amount / 9));
-          if (e.broke) chips(fx.parts, g.x, g.y, 9, 12, ['#c9d6e3', '#8fa3b8', '#ffffff'], dir, 7, 100);
         }
       }
       if (src && isMe(src.id)) G.hitAt = G.m.time;
@@ -11945,17 +12177,21 @@ function onEvent(e) {
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
     case 'charge': sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
-      const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
+      const f = F(e.id), col = SPELL_COL[e.s] || STARRY[2];
       if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
         const c = Math.cos(f.aim), sn = Math.sin(f.aim), x = f.x + c * 14, y = f.y + sn * 9, [v] = where(x, y);
         if (v > 0.03) { fx.booms.push({ x, y: y - 20, r: 13, life: 0.16, max: 0.16 }); sparks(fx.parts, x, y, 20, 10, f.aim, 1.1, 230); embers(fx.parts, x, y, 18, 5, FIRE, 14, 34); smoke(fx.parts, x, y, 18, 4, 7, undefined, 12); dust(fx.parts, f.x - c * 8, f.y + 5, 6, 48, EARTH, 6); fx.rings.push({ x, y: y - 14, r0: 4, r1: 26, life: 0.25, max: 0.25, col: '#ffd463' }); }
         sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
         break;
       }
-      if (e.s === 'mortar') {                            // up it goes: a flash, a fountain of light, smoke round their feet, and it kicks
-        const [v] = where(f.x, f.y);
-        if (v > 0.03) { fx.booms.push({ x: f.x, y: f.y - 14, r: 12, life: 0.18, max: 0.18, star: true }); sparks(fx.parts, f.x, f.y, 14, 16, -Math.PI / 2, 1.6, 240, STARRY); motes(fx.parts, f.x, f.y - 8, 12, STARRY, 7, 70); smoke(fx.parts, f.x, f.y, 2, 6, 6, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, f.x, f.y + 3, 6, 46, EARTH, 5); for (const [r, l] of [[22, 0.26], [34, 0.42]]) fx.rings.push({ x: f.x, y: f.y, r0: 4, r1: r, life: l, max: l, col }); }
-        sfx('mortar', f.x, f.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 2); if (isMe(e.id)) buzz(40);
+      if (e.s === 'mortar') {                            // a mortar fires: a flash at its mouth, a fountain of light, smoke rolling out all round, and it kicks
+        const [v] = where(e.x, e.y), y = e.y - 22; if (e.b) fx.pulse.set(e.b, 0);
+        if (v > 0.03) {
+          fx.booms.push({ x: e.x, y: y - 6, r: 15, life: 0.2, max: 0.2, star: true }); sparks(fx.parts, e.x, e.y, 26, 18, -Math.PI / 2, 1.3, 270, STARRY); motes(fx.parts, e.x, y, 12, STARRY, 8, 80);
+          smoke(fx.parts, e.x, e.y + 8, 2, 8, 14, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, e.x, e.y + 14, 9, 60, EARTH, 6);
+          for (const [r, l, c] of [[24, 0.25, '#ffffff'], [44, 0.45, col]]) fx.rings.push({ x: e.x, y: e.y + 8, r0: 8, r1: r, life: l, max: l, col: c });
+        }
+        sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
         break;
       }
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
@@ -12001,9 +12237,14 @@ function onEvent(e) {
       else if (me) toast(e.team === me.team ? `${f.name}’s Golem burned out` : `${tm.name}’s Golem burned out`);
       break;
     }
+    case 'man': {                                          // someone gets on a mortar
+      sfx('gunOn', e.x, e.y, 0.8, isMe(e.id) ? 0.6 : 0);
+      if (isMe(e.id)) { setBuild(false); Input.toss.q = null; if ((G.manned = (G.manned || 0) + 1) <= 2) toast(Input.mode === 'touch' ? 'Drag the big button to pick the spot, let go to fire. Walk to get off' : Input.mode === 'keys' ? 'J fires at the ring. Walk to get off' : 'Aim with the mouse, click to fire. Walk to get off', 'gold'); }
+      break;
+    }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
     case 'mortar': {                                       // and down: the star bursts on its spot
-      const [v] = where(e.x, e.y), R = SPELLS.mortar.r;
+      const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
         fx.booms.push({ x: e.x, y: e.y - 4, r: R - 4, life: 0.42, max: 0.42, star: true });
         sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); motes(fx.parts, e.x, e.y, 16, STARRY, 20, 56); burst(e.x, e.y - 3, 12, STARRY, 150, 6, 2); chips(fx.parts, e.x, e.y, 3, 6, EARTH, 0, 7, 120); smoke(fx.parts, e.x, e.y, 6, 5, 9, ['#cbb8d8', '#a893b8', '#8a7a9c'], 30);
@@ -12135,7 +12376,7 @@ function onEvent(e) {
       break;
     }
     case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
-    case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) + (e.item.s === 'mortar' ? (Input.mode === 'touch' ? ': drag its button to pick the spot' : ': hold R to pick the spot, let go to fire') : ''), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
+    case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) , e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
     case 'shipCall': {
@@ -12219,7 +12460,8 @@ function boot() {
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
-  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team, G.me) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
+  Input.onNotReady = () => play('deny', 0.35);
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team, G.me) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : kind === 'mortar' ? 'No room for a mortar here: walk somewhere open' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -12235,9 +12477,9 @@ function boot() {
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
-    const digit = /^Digit([0-9])$/.exec(e.code);
+    const digit = e.code === 'Minus' && Input.build.on ? ['', 11] : /^Digit([0-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
-      const i = (+digit[1] + 9) % 10;                      // (0 is the tenth)
+      const i = +digit[1] === 11 ? 10 : (+digit[1] + 9) % 10;   // (0 is the tenth, - the eleventh)
       if (Input.build.on) {
         // the piece you already hold: build it (on the locked spot, or where the mouse points); another piece: pick it
         // (its locked spot shows first, so what a key does is always on screen before you press it)
