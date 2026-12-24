@@ -9,7 +9,7 @@ import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } from './art.js';
-import { bodyFrames, place } from './body.js';
+import { bodyFrames, place, strideOf } from './body.js';
 import { drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
 
@@ -50,15 +50,29 @@ export function createView(canvas, mine, marks) {
   return V;
 }
 
-// ---------- weapons in hand: drawn as pixel lines so they turn smoothly to any angle ----------
-function stroke(ctx, x0, y0, x1, y1, col, w) {
-  const a = Math.atan2(y1 - y0, x1 - x0), px = -Math.sin(a), py = Math.cos(a);
-  for (let k = 0; k < w; k++) { const o = k - (w - 1) / 2; pline(ctx, x0 + px * o, y0 + py * o, x1 + px * o, y1 + py * o, col); }
+// ---------- weapons in hand: drawn pixel by pixel, so they turn to any angle and stay sharp ----------
+// A straight rod, filled row by row, so there can be no holes in it. (It was a few one-pixel lines side by side: at most angles
+// they didn't quite meet, and the outline under a blade flickered through as it swayed.) A pixel's middle is its whole number.
+const QX = [0, 0, 0, 0], QY = [0, 0, 0, 0];
+function rod(ctx, x0, y0, x1, y1, col, w) {
+  if (w < 2) { pline(ctx, x0, y0, x1, y1, col); return; }
+  const l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / l / 2, uy = (y1 - y0) / l / 2, px = -uy * w, py = ux * w, E = 1e-6;   // (half a pixel past each end, half its width to each side)
+  QX[0] = x0 - ux + px; QY[0] = y0 - uy + py; QX[1] = x1 + ux + px; QY[1] = y1 + uy + py; QX[2] = x1 + ux - px; QY[2] = y1 + uy - py; QX[3] = x0 - ux - px; QY[3] = y0 - uy - py;
+  ctx.fillStyle = col;
+  for (let y = Math.ceil(Math.min(...QY) - E), end = Math.max(...QY) - E; y < end; y++) {
+    let a = Infinity, b = -Infinity;
+    for (let i = 0, k = 3; i < 4; k = i++) {
+      const lo = Math.min(QY[i], QY[k]), hi = Math.max(QY[i], QY[k]); if (y < lo - E || y > hi + E) continue;
+      if (hi - lo < E) { a = Math.min(a, QX[i], QX[k]); b = Math.max(b, QX[i], QX[k]); continue; }
+      const X = QX[k] + ((y - QY[k]) / (QY[i] - QY[k])) * (QX[i] - QX[k]); if (X < a) a = X; if (X > b) b = X;
+    }
+    const from = Math.ceil(a - E), n = Math.ceil(b - E) - from; if (n > 0) ctx.fillRect(from, y, n, 1);
+  }
 }
 function seg(ctx, hx, hy, a, from, to, col, w, ink = true) {
   const c = Math.cos(a), s = Math.sin(a);
-  if (ink) stroke(ctx, hx + c * (from - 1), hy + s * (from - 1), hx + c * (to + 1), hy + s * (to + 1), INK, w + 2);
-  stroke(ctx, hx + c * from, hy + s * from, hx + c * to, hy + s * to, col, w);
+  if (ink) rod(ctx, hx + c * (from - 1), hy + s * (from - 1), hx + c * (to + 1), hy + s * (to + 1), INK, w + 2);
+  rod(ctx, hx + c * from, hy + s * from, hx + c * to, hy + s * to, col, w);
 }
 const BLADE = ['#d5dbe5', '#d5dbe5', '#cfe4ff', '#ffe28a'];
 // A small filled shape, pixel by pixel (no blur): for the axe head, which has to read as a wedge at any angle.
@@ -77,18 +91,21 @@ function fillPoly(ctx, pts, col) {
   }
 }
 // edge: which side of the handle the axe's blade is on (+1 or -1): the side it's moving toward in a swing.
-function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
+// It turns in steps of a pixel at the tip and sits on whole pixels: swaying as you walk, its edges don't crawl.
+const TURNS = 72 / (Math.PI * 2);
+export function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
+  a = Math.round(a * TURNS) / TURNS; hx = Math.round(hx); hy = Math.round(hy);
   const rc = RARITY[r].color, bl = BLADE[r], c = Math.cos(a), s = Math.sin(a), px = -s * edge, py = c * edge;
   switch (w) {
     case 'dagger':
       seg(ctx, hx, hy, a, -1 + ext, 2 + ext, '#5a3a22', 1);
       seg(ctx, hx, hy, a, 3 + ext, 8 + ext, bl, 1);
-      stroke(ctx, hx + c * (2 + ext) + px * 1.5, hy + s * (2 + ext) + py * 1.5, hx + c * (2 + ext) - px * 1.5, hy + s * (2 + ext) - py * 1.5, rc, 1);
+      rod(ctx, hx + c * (2 + ext) + px * 1.5, hy + s * (2 + ext) + py * 1.5, hx + c * (2 + ext) - px * 1.5, hy + s * (2 + ext) - py * 1.5, rc, 1);
       break;
     case 'sword':
       seg(ctx, hx, hy, a, -2, 2, '#5a3a22', 1);
       seg(ctx, hx, hy, a, 3, 11, bl, 2);
-      stroke(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
+      rod(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
       break;
     case 'spear':
       seg(ctx, hx, hy, a, -5 + ext, 9 + ext, '#8a5a34', 1);     // (a bit taller than the fighter, not twice their height)
@@ -148,16 +165,20 @@ const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true
 const OCT_STEP = Math.PI / 4;
 // The nearest eighth to an angle, staying with the last one until it's well into the next (no flicker in between).
 function eighth(was, a) { return was === undefined || was === null || Math.abs(angDiff(was * OCT_STEP, a)) > OCT_STEP / 2 + 0.14 ? ((Math.round(a / OCT_STEP) % 8) + 8) % 8 : was; }
-// The legs: they step the way you walk, whatever way you face or swing. Walking away from where you face they step
-// backwards, facing nearly your way. (st.walk: how far through the stride, by the ground covered: feet don't slide.)
+// The legs, by the way you walk against the way the body is drawn: ahead they walk, back they walk in reverse, and in
+// between they sidestep, hips still square to the body (body.js, GAIT). SIDESTEP: which way each view's sidestep is drawn, 1 to its
+// own right; the other way is the same steps in reverse. (st.walk: how far through the stride, 0 to 1, by the ground covered.)
+const SIDESTEP = { side: 1, front: -1, back: 1, fdiag: -1, bdiag: -1 };                 // (st.way: 0 ahead, 1 aside, 2 back)
 function stride(f, st, out) {
-  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.back = false; st.loct = null; st.walk = 1; return out; }
-  const go = Math.atan2(f.my, f.mx), rel = Math.abs(angDiff(st.face, go));
-  if (st.back ? rel < 1.75 : rel > 2.05) { st.back = !st.back; st.loct = null; }
-  st.loct = eighth(st.loct, st.back ? go + Math.PI : go);
-  const [dir, flip] = OCT[st.loct], run = f.sprinting ? 1 : 0, n = Math.floor(st.walk) & 3;
-  out.how = dir === 'side' ? run : dir === 'front' || dir === 'back' ? 2 + run : 4;
-  out.step = st.back ? 3 - n : n; out.other = flip !== out.flip;
+  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.way = null; st.walk = 0.25; return out; }
+  const { dir, flip } = out, rel = angDiff(OCT.findIndex(o => o[0] === dir && o[1] === flip) * OCT_STEP, Math.atan2(f.my, f.mx)), off = Math.abs(rel);
+  const way = off < OCT_STEP * 1.5 ? 0 : off < OCT_STEP * 2.5 ? 1 : 2, edge = Math.min(Math.abs(off - OCT_STEP * 1.5), Math.abs(off - OCT_STEP * 2.5));
+  if (st.way === null || st.way === undefined || st.wayOf !== dir || edge > 0.12) st.way = way;             // (no flicker on the edge between two)
+  st.wayOf = dir;
+  const run = f.sprinting ? 1 : 0, straight = dir === 'front' || dir === 'back', aside = st.way === 1;
+  out.how = aside ? (dir === 'side' ? 5 : straight ? 6 + run : 8) : dir === 'side' ? run : straight ? 2 + run : 4;
+  const n = strideOf(out.how), i = Math.min(n - 1, Math.floor((st.walk || 0) * n)), rev = aside ? rel * SIDESTEP[dir] * (flip ? -1 : 1) < 0 : st.way === 2;
+  out.step = rev ? n - 1 - i : i; out.other = aside && dir === 'bdiag';
   return out;
 }
 // Which body frame a fighter shows, and where its weapon points. st remembers the last facing.
@@ -207,7 +228,7 @@ function poseOf(m, f, t, st) {
   if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return stride(f, st, out); }
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   stride(f, st, out);
-  if (out.how === 1 && !st.back) out.frame = 'runA';         // (leaning into a run)
+  if (out.how === 1 && st.way === 0) out.frame = 'runA';         // (leaning into a run)
   return out;
 }
 
@@ -796,8 +817,8 @@ function nextPose(m, f, fx, o, x, y) {
   if (far && !st.round) st.round = angDiff(st.face, DOWN) >= 0 ? 1 : -1; else if (Math.abs(off) < 1.2) st.round = 0;
   const left = st.round && Math.sign(off) !== st.round ? off + st.round * Math.PI * 2 : off, k = 1 - Math.exp(-dt * (a && (a.type === 'swing' || a.type === 'draw') ? 60 : TURN));
   st.face = angDiff(0, st.face + left * k);
-  // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two pictures a step).
-  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 9.5 : 7.5)) % 4; }
+  // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two steps a stride).
+  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 38 : 30)) % 1; }
   st.x = x; st.y = y;
   const pose = poseOf(m, f, o.time, st);
   st.dir = pose.dir; st.flip = pose.flip;

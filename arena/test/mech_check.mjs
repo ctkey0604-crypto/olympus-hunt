@@ -8,11 +8,13 @@
 //   node test/mech_check.mjs crowd [fights] ['{"turn":4}']   3 or 4 enemies round it in the open, and a driver who faces the nearest one and keeps swinging
 //   node test/mech_check.mjs dodge [fights] ['{"seen":0.1}']   how often a slam hits the bot it's meant for, one on one and against four
 //   node test/mech_check.mjs turrets [charges] ['{"mech":120}']   the same charge at the same fort with 0, 1 and 2 Turrets (other numbers for the Turret)
+//   node test/mech_check.mjs home [bases]     a bot calls one up in a base full of buildings, the enemy's all walled in: does it get out, and there?
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch, useTarget } from '../src/shared/match.js';
-import { botInputs, findSpot } from '../src/shared/bots.js';
+import { botInputs, findSpot, golemSpot } from '../src/shared/bots.js';
+import { walkableTile, propAt } from '../src/shared/physics.js';
 import { addPiece, buildCheck, pieceAt, removePiece } from '../src/shared/build.js';
 import { BUILDINGS, PIECES } from '../src/shared/data.js';
 import { callMech } from '../src/shared/mech.js';
@@ -77,7 +79,7 @@ if (!isMainThread) parentPort.on('message', job => parentPort.postMessage(job.tu
 else {
   let problems = 0; const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) problems++; };
   rules(check);
-  if (process.argv[2] === 'crowd') crowdTest(check); else if (process.argv[2] === 'dodge') dodgeTest(check); else if (process.argv[2] === 'turrets') await turretTest(check); else if (process.argv[2] !== 'rules') await balance();
+  if (process.argv[2] === 'crowd') crowdTest(check); else if (process.argv[2] === 'dodge') dodgeTest(check); else if (process.argv[2] === 'turrets') await turretTest(check); else if (process.argv[2] === 'home') homeTest(check); else if (process.argv[2] !== 'rules') await balance();
   console.log(problems ? problems + ' problem(s)' : 'The Golem works');
   process.exit(problems ? 1 : 0);
 }
@@ -184,6 +186,37 @@ function crowdTest(check) {
   check(off < 0.4 && W[W.length >> 1] < 1.1 && W[Math.floor(W.length * 0.9)] < 1.8, 'with people all round, it comes round to them in about a second (0.10.0, which was no fun: 3.3 s, 99% facing away)');
   check(hits > 0.2, 'and enough slams land'); check(back > 0.6, 'and its crystal can still be reached: most of what they do is from behind');
   const dealt = 10 * sum(u => u.all) / sum(u => u.t); check(n < 40 || dealt > 145, `bots on foot get round it as well as they should: ${dealt.toFixed(0)} damage in 10 s (0.10.3 is 174; 120 when they steered by where they stood, not where their feet were taking them)`);
+}
+// Out of its own base ("the bots get stuck in the base when they get the golem": Connor, 24 Dec): a base as full as people make
+// them, the enemy Hearths walled in all round. Nobody else about: only its way there counts.
+function homeTest(check) {
+  const n = +process.argv[3] || 48, out = []; let ms = 0, slow = 0;
+  for (let k = 0; k < n; k++) {
+    const m = createMatch({ seed: 4000 + k * 53, cfg: makeConfig({}) }), f = m.fighters[k % 6], fo = m.map.forts[f.team], TS = m.map.tile; let sd = k * 7919 + 13; const rand = () => (sd = (sd * 48271) % 2147483647) / 2147483647;
+    m.phase = 'live'; m.time = 500; m.liveT = 100; for (const g of m.fighters) if (g !== f) { g.alive = false; g.respawnT = 1e9; }
+    const free = (tx, ty) => walkableTile(m.map, tx, ty) && !pieceAt(m, tx, ty) && !propAt(m.map, tx, ty);
+    for (const e of m.map.forts) if (e !== fo) for (let y = -6; y <= 6; y++) for (let x = -6; x <= 6; x++) if (Math.max(Math.abs(x), Math.abs(y)) === 6 && free(e.tx + x, e.ty + y)) addPiece(m, e.tx + x, e.ty + y, 'wall', e.team);
+    for (const kind of ['armory', 'mill', 'mill', 'quarry', 'quarry', 'tower', 'tower', 'tower', 'tower', 'turret', 'turret']) for (let go = 0; go < 60; go++) {
+      const tx = fo.tx + Math.round((rand() - 0.5) * 13), ty = fo.ty + Math.round((rand() - 0.5) * 13), T4 = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [tx + x, ty + y]);
+      if (T4.every(([x, y]) => free(x, y) && Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) > 1)) { addPiece(m, tx, ty, kind, f.team); break; } }
+    Object.assign(f, { alive: true, hp: f.maxHp, wood: 200, stone: 100, coins: 200 });
+    for (let go = 0; go < 200 && !f.mech; go++) {                    // someone standing about at home, asked for one now, as in a match
+      f.x = f.px = fo.x + (rand() - 0.5) * 150; f.y = f.py = fo.y + (rand() - 0.5) * 150; if (!free(Math.floor(f.x / TS), Math.floor(f.y / TS))) continue;
+      const at = golemSpot(m, f); if (at) callMech(m, f, (at.tx + 1) * TS, (at.ty + 1) * TS); }
+    if (!f.mech) { out.push({ k, none: true }); continue; }
+    const t0 = f.mech.wakeT, u = { k, left: null, there: null }; let still = 0, lx = f.x, ly = f.y;
+    while (f.mech && m.time < t0 + 70 && u.there === null) {
+      const a = performance.now(), I = botInputs(m, {}); const b = performance.now() - a; ms += b; if (b > slow) slow = b;
+      stepMatch(m, I); if (!f.mech) break; f.mech.hp = f.mech.max;
+      if (u.left === null && Math.hypot(f.x - fo.x, f.y - fo.y) > 190) u.left = m.time - t0;
+      if (f.bot.siege && Math.hypot(f.x - f.bot.siege.x, f.y - f.bot.siege.y) < 45) u.there = m.time - t0;
+    }
+    out.push(u);
+  }
+  const L = out.filter(u => !u.none), left = L.filter(u => u.left !== null).map(u => u.left).sort((a, b) => a - b), there = L.filter(u => u.there !== null).map(u => u.there).sort((a, b) => a - b), late = L.filter(u => u.left === null || u.left > 12);
+  console.log(`${L.length} full bases (${n - L.length} with no room for one): out of its base after ${left.length ? left[left.length >> 1].toFixed(1) : '-'} s (slowest ${left.length ? left[left.length - 1].toFixed(1) : '-'}), never out ${L.length - left.length} · at the enemy Hearth after ${there.length ? there[there.length >> 1].toFixed(0) : '-'} s, never ${L.length - there.length} · thinking: ${slow.toFixed(1)} ms at worst`);
+  check(L.length >= n * 0.8 && !late.length, `every one gets out of its own base in 12 s${late.length ? ` (${late.length} did not: ${late.slice(0, 8).map(u => u.k).join(', ')})` : ''}`);
+  check(there.length === L.length, 'and reaches an enemy Hearth, through the walls round it');
 }
 // How well bots get out of the way: a plain driver walks at the nearest one and swings when it's in reach. How often is the one
 // it goes for hit? (0.10.1: 11% one on one. "The bots are unrealistically good a dodging the golem": Connor, 23 Dec)

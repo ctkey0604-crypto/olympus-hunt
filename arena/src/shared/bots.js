@@ -11,7 +11,7 @@ import { clamp, lerp, angTo, angDiff } from './util.js';
 import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
 import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } from './physics.js';
 import { T, TILE_FLAGS, F } from './map.js';
-import { findPath } from './path.js';
+import { findPath, golemPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
 import { mechCheck } from './mech.js';
@@ -738,14 +738,24 @@ function saveJob(m, f, b) {
 // Enough saved: call it up, at home. One bot a team at a time, so there's always room for a person's.
 function callJob(m, f, b) {
   if (f.hp < 50 || Object.entries(PIECES.mech.cost).some(([res, n]) => (f[res] || 0) < n) || mechCheck(m, f.team) || m.fighters.filter(g => g.mech && g.team === f.team && g.ctrl !== 'human').length >= m.cfg.mech.bots) return false;
+  const at = golemSpot(m, f); if (!at) return false;
+  b.job = { kind: 'build', piece: 'mech', tx: at.tx, ty: at.ty }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
+  return true;
+}
+// Room for one within reach that it can walk out of (its top left tile), or null: closed in by our own buildings, with only gaps
+// a person fits through, it would stand there till it burnt out.
+export function golemSpot(m, f) {
   const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
-  if (!claimOf(m, f.team, fx, fy)) return false;
+  if (!claimOf(m, f.team, fx, fy)) return null;
+  const to = m.map.forts.filter(o => o.team !== f.team && m.teams[o.team].hearth).sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0] || { x: m.map.cx, y: m.map.cy };
+  let tries = 3;
   for (let r = 1; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
     if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || !buildCheck(m, f, 'mech', fx + ox, fy + oy).ok) continue;
-    b.job = { kind: 'build', piece: 'mech', tx: fx + ox, ty: fy + oy }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
-    return true;
+    const way = golemPath(m.map, (fx + ox + 1) * TS, (fy + oy + 1) * TS, to.x, to.y, f.team);
+    if (way && way.reached) return { tx: fx + ox, ty: fy + oy };
+    if (--tries <= 0) return null;
   }
-  return false;
+  return null;
 }
 // Driving it: to a lit enemy Hearth, the shortest way there is, through whatever stands in between; its own team comes along.
 function driveMech(m, f, b, I, dt) {
@@ -763,7 +773,7 @@ function driveMech(m, f, b, I, dt) {
     }
   }
   const to = b.siege ? { x: b.siege.x, y: b.siege.y } : { x: m.map.cx, y: m.map.cy };
-  if (b.path2T <= 0 && m._paths > 0) { m._paths--; b.path2T = 3; b.path = findPath(m.map, f.x, f.y, to.x, to.y, f.r, legs(f)); b.pi = 0; }
+  if (b.path2T <= 0 && m._paths > 0) { m._paths--; b.path2T = 3; b.path = golemPath(m.map, f.x, f.y, to.x, to.y, f.team); b.pi = 0; }
   let go = to;
   if (b.path) { while (b.pi < b.path.length - 1 && Math.hypot(b.path[b.pi].x - f.x, b.path[b.pi].y - f.y) < 12) b.pi++; go = b.path[b.pi] || to; }
   let a = angTo(f.x, f.y, go.x, go.y);

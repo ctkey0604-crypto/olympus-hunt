@@ -37,7 +37,7 @@ export const Input = {
   down: new Set(),
   latch: {},                         // presses waiting for the next rules tick (so a very quick tap still counts)
   held: { atk: false, use: false },  // touch buttons and mouse buttons
-  mouse: { x: 0, y: 0, t: -99 },
+  mouse: { x: 0, y: 0, t: -99, hand: false },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null },   // aiming a firebomb or a spell from its button
@@ -70,7 +70,10 @@ export function bindInput(canvas, ui) {
     e.preventDefault();
     if (!I.down.has(e.code) && PRESS.has(a)) I.press(a);
     I.down.add(e.code);
-    if (a === 'up' || a === 'down' || a === 'left' || a === 'right' || a === 'atk') { if (performance.now() / 1000 - I.mouse.t > 2.5 || a === 'atk') setMode('keys'); }
+    // Keys alone, or keys and mouse? Whoever attacks with the mouse aims with it, however long they hold it still (after 2.5 s a
+    // step aside turned you to face it: no sidestepping); an attack key means keys alone, and so does a mouse left alone.
+    if (a === 'atk') { I.mouse.hand = false; setMode('keys'); }
+    else if ((a === 'up' || a === 'down' || a === 'left' || a === 'right') && !I.mouse.hand && performance.now() / 1000 - I.mouse.t > 10) setMode('keys');
   });
   addEventListener('keyup', e => I.down.delete(e.code));
   addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = false; });
@@ -80,7 +83,7 @@ export function bindInput(canvas, ui) {
   canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; if (I.mode === 'keys') setMode('mouse'); } });
   canvas.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse') return;
-    I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; setMode('mouse');
+    I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; I.mouse.hand = true; setMode('mouse');
     if (e.button === 0) { I.held.atk = true; I.press('atk'); I.build.lastTile = -1; }
     if (e.button === 2) { if (I.build.on) I.build.rclick = { x: e.clientX, y: e.clientY }; else I.press('roll'); }   // (building: one of yours opens its panel, else stop building)
     if (e.button === 1) I.press('swap');

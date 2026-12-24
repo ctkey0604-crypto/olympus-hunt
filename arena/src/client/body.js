@@ -21,16 +21,27 @@ const LEGS = {
   diagA: ['...ss..ss...', '...ff...sS..', '........ff..'],
   diagB: ['...ss..ss...', '..sS...ff...', '..ff........'],
 };
-// Legs on the move go where the feet go, whatever way the body faces (render.js, stride): four pictures a stride, a leg out,
-// then the other brought past it, a pixel taller as it does. [the way they step: side on, running side on, toward or
-// away from you, running so, on a diagonal]; S: the far leg. All 12 wide, like the bodies.
+// Legs on the move. The hips stay square to the body, as in other games where you walk one way and aim another (render.js,
+// stride): ahead, they walk; back, the same walk in reverse; sideways, they SIDESTEP: feet apart, the trailing one lifted in,
+// together, the leading one lifted out. (Legs drawn side on under a body facing you looked twisted at the waist.)
+// [0 to 4, walking: side on, running side on, toward or away from you, running so, on a diagonal: four pictures a stride]
+// [5 to 8, sidestepping: side on (toward you), facing you or away (to the right), running so, on a diagonal (up and right): six]
+// S: the far leg, or the shaded side of one. A picture a row taller lifts the body a pixel. All 12 wide, like the bodies.
+const CLOSE = [['....sSSs....', '....sSSs....', '....ffff....'], ['...ss.ss....', '...ss.Ss....', '...ss.ff....', '...ff.......'], ['...ss..ss...', '...ss...Ss..', '...ss...ff..', '...ff.......']];
 const GAIT = [
   [['....SSss....', '...SS..ss...', '...ff..ff...'], ['....ssSS....', '....ss.Sf...', '....ss......', '....ff......'], ['....ssSS....', '...ss..SS...', '...ff..ff...'], ['....SSss....', '....SS.sf...', '....SS......', '....ff......']],
   [['...SS.sss...', '.fSS....ss..', '.f......ff..'], ['....ssSS....', '....ss..Sf..', '....ss......', '....ff......'], ['...ss.SSS...', '.fss....SS..', '.f......ff..'], ['....SSss....', '....SS..sf..', '....SS......', '....ff......']],
   [['...ss..ss...', '...sS..ss...', '...ff..sS...', '.......ff...'], LEGS.stand, ['...ss..ss...', '...ss..sS...', '...sS..ff...', '...ff.......'], LEGS.stand],
   [['...ss..ss...', '...ff..ss...', '.......sS...', '.......ff...'], LEGS.stand, ['...ss..ss...', '...ss..ff...', '...sS.......', '...ff.......'], LEGS.stand],
   [LEGS.diagA, ['...ss..ss...', '...sf..ss...', '.......sS...', '.......ff...'], LEGS.diagB, ['...ss..ss...', '...ss..sf...', '...sS.......', '...ff.......']],
+  [['....ssSS....', '....ssff....', '....ff......'], ['....ssSS....', '....ssff....', '....ss......', '....ff......'], ['....ssSS....', '....ssSS....', '....ssff....', '....ff......'],
+    ['....ssSS....', '....ssSS....', '....ffff....'], ['....ssSS....', '....ffSS....', '......SS....', '......ff....'], ['....ssSS....', '....ssSS....', '....ffSS....', '......ff....']],
+  [['...ss..ss...', '..sS....Ss..', '..ff....ff..'], ['...ss..ss...', '..sS...ss...', '..ff...ss...', '.......ff...'], ['....ss.ss...', '....sS.ss...', '....ff.ss...', '.......ff...'], ...CLOSE],
+  [['..ss....ss..', '.sS......Ss.', '.ff......ff.'], ['...ss..ss...', '..sS...ss...', '..ff...ss...', '.......ff...'], ['....ss.ss...', '....sS.ss...', '....ff.ss...', '.......ff...'], ...CLOSE],
+  [['...ss..ss...', '..sS....ff..', '..ff........'], ['...ss..ss...', '..sS...ss...', '..ff...ss...', '.......ff...'], ['....ss.ss...', '....sS.ss...', '....ff.ss...', '.......ff...'],
+    ['....sSss....', '....sSff....', '....ff......'], ['...ss.ss....', '...ss.ff....', '...ss.......', '...ff.......'], ['...ss..ss...', '...ss...ff..', '...ss.......', '...ff.......']],
 ];
+export const strideOf = how => GAIT[how].length;
 const pad = (rows, w) => rows.map(r => (r + '.'.repeat(w)).slice(0, w));
 // The same frame seen in a mirror (for the other hand's punch when facing you).
 const mirror = d => ({ rows: d.rows.map(r => [...r].reverse().join('')), ox: d.ox, hand: [d.rows[0].length - 1 - d.hand[0], d.hand[1]] });
@@ -266,10 +277,10 @@ function frame(def, pal) {
   const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.rows.length - 1, hand: def.hand };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
-  // This body on legs that step their own way: how = which of GAIT, step = 0 to 3, other = they face the other way from it.
+  // This body on legs that step their own way: how = which of GAIT, step = which picture of it, other = drawn the other way round.
   const on = [];
   fr.on = (how, step, other) => {
-    const i = how * 8 + step * 2 + (other ? 1 : 0); if (on[i]) return on[i];
+    const i = how * 12 + step * 2 + (other ? 1 : 0); if (on[i]) return on[i];
     const w = def.rows[0].length, legs = GAIT[how][step].map(r => ('.'.repeat(def.ox - 6) + (other ? [...r].reverse().join('') : r) + '.'.repeat(w)).slice(0, w));
     return (on[i] = frame({ rows: [...def.rows.slice(0, -3), ...legs], ox: def.ox, hand: def.hand }, pal));
   };

@@ -1,9 +1,43 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.10.3** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 23 Dec 2026, version **0.10.4** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.10.4 (24 Dec 2026): a real sidestep, solid swords, Golems that find their way out. NOT live yet
+
+**What Connor said** after playing 0.10.3: "the walking animation looks kinda odd when strifing go aheave and look up how other Games do it
+with their pixel sprites", "the swords get random black lines runing in the middle of them as you walk with them like a shimer", and "the
+bots get stuck in the base when they get the golem".
+
+- **The sidestep.** 0.10.3 drew the legs the way you walk, whatever way the body faced: side-on legs under a body facing you looked
+  twisted at the waist. Other games keep the hips square to the body: ahead a walk, back the same walk in reverse, sideways a
+  shuffle of its own (feet apart, the trailing one in, together, the leading one out), and the other way the same pictures in reverse.
+  Sources, studied for the motion, no art copied: slynyrd.com Pixelblog 55; 14Hertz's 8-direction template on OpenGameArt (its
+  strafe sheet). Ours: `GAIT` 5 to 8 (body.js), six pictures a stride for each view; `stride` (render.js) picks by the angle
+  between the way you walk and the view drawn: under 67 degrees ahead, over 112 back.
+- **The mouse held still** for 2.5 s and then a step: the game took you for keys-only and turned you to face the step. Now whoever attacks
+  with the mouse keeps aiming with it (`mouse.hand`, input.js); an attack key still means keys only.
+- **Swords.** The blade was two one-pixel lines side by side that didn't meet at 52 of 144 angles, so its black outline showed through
+  and flickered as it swayed; spear tips too. Now a filled shape (`rod`, render.js), turned in steps of a pixel at the tip and set on whole
+  pixels, so its edges don't crawl either.
+- **Golems stuck at home.** Bots found the Golem's way with the route-finder for people: a tile wide (it is 22 px), and enemy walls as
+  no way through. To a walled fort there was no way, so it went straight, into its own buildings, for good. `golemPath` (path.js) goes by the
+  corners between tiles, through what the enemy built (each tile counts 2.5 further), and as near as it can if there's no way at all.
+  Bots also don't call one up where it couldn't get out (`golemSpot`).
+- New checks: `walk_check` (64 ways to walk and face, the right foot first; the mouse held still; no holes in a blade),
+  `mech_check home` (48 full bases, every enemy walled in: 10 didn't get out before, 0 now).
+- A trap: render.js already had a `bar` (health bars); a second one of the same name silently won. Look before naming.
+
+Measured (all on this machine's emulator and in simulation: 120 Hz screens, slow graphics chips and how it feels in the hand can't be):
+- `stuck.mjs`-style count over 20 whole matches: a bots' Golem stood still 6.5 s of its 41 s (10.2 of 44 before, one of them for 74 s).
+- `golemPath`: 0.63 ms in the middle, 1.46 ms at the 95th percentile, 10.6 ms at worst (the first call).
+- Golems that find their way out aren't stronger for it: one Turret, 49 charges, the Hearth out in 39% (43 to 47% in 0.10.3); two, 18%. In 40 whole
+  matches 1.45 Golems a match, 15% put a Hearth out (17%), 82% brought down.
+- Swords: gaps in the blade at 52 of 144 angles before (spears 44), none now.
+- `play_check` found a real one: a fighter first seen already walking had no place in the stride yet, and the page stopped for a frame.
+  `walk_check` tests it now (it fails on the build before the fix).
 
 ## 0.10.3 (23 Dec 2026): facing one way and walking another, without the clunk. LIVE (23 Dec 2026)
 
@@ -958,7 +992,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
 | `node test/walk_check.mjs` (about 15 s) | speed comes and goes smoothly; the body comes round to the aim; the legs step the way you walk, also in a swing; a phone's run is face first |
-| `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; the same charge at the same fort with 0, 1 and 2 Turrets |
+| `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
