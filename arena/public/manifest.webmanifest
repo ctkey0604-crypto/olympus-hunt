@@ -9,7 +9,7 @@
   "orientation": "landscape",
   "background_color": "#130d0b",
   "theme_color": "#130d0b",
-  "version": "0.10.3",
+  "version": "0.10.4",
   "icons": [
     {
       "src": "icons/icon-192.png",

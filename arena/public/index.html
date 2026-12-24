@@ -1205,7 +1205,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.3</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.4</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1279,12 +1279,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.10.3 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.10.4 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.3.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.4.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1305,7 +1305,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.10.3";
+const ARENA_VERSION = "0.10.4";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -3741,7 +3741,7 @@ return { createMatch, armoryWeapon, timeLeft, stepMatch, guessTick, useTarget, s
 
 // ---- shared/path.js ----
 const __shared_path_js = (() => {
-const { walkableTile, pathClear, propAt } = __shared_physics_js;
+const { walkableTile, pathClear, propAt, legs } = __shared_physics_js;
 // ROUTE-FINDING for bots (the classic "A*" search over the tile grid), then straightened out so bots walk in
 // straight lines wherever they can instead of zig-zagging tile by tile.
 
@@ -3812,7 +3812,49 @@ function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000) {
   return out;
 }
 
-return { findPath };
+// A Golem's way there (map, from, to, its team). It's wider than a tile, so it goes by the corners where four tiles meet, all four
+// of them open: over trees, rocks and its own walls, round its own buildings, chests and water. What the others have built it
+// breaks, so that only counts as further to go. No way at all: as near as it can get. (By single tiles, round enemy walls, it
+// found none to a walled fort, went straight for it, and stood pushing at its own buildings.)
+const BREAK = 2.5;                                       // how much further each enemy tile in the way counts, in tiles
+function golemPath(map, sx, sy, gx, gy, own, maxNodes = 7000) {
+  const team = legs({ mech: true, team: own }), n = map.n, TS = map.tile, M = mem(n), gen = ++M.gen, heap = M.heap; heap.length = 0;
+  const tile = (x, y) => {                               // 0 open, -1 never, else what it costs to break
+    if (x < 0 || y < 0 || x >= n || y >= n || propAt(map, x, y)) return -1;
+    if (walkableTile(map, x, y, team)) return 0;
+    const i = y * n + x; return map.sKind[i] && map.sTeam[i] !== own ? BREAK : -1;
+  };
+  const corner = (x, y) => { let c = 0; for (let k = 0; k < 4; k++) { const t = tile(x - (k & 1), y - (k >> 1)); if (t < 0) return -1; c += t; } return c; };
+  const ex = Math.round(gx / TS), ey = Math.round(gy / TS), h = (x, y) => { const dx = Math.abs(x - ex), dy = Math.abs(y - ey); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
+  const push = (i, f) => { heap.push([f, i]); let k = heap.length - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[p][0] <= heap[k][0]) break; [heap[p], heap[k]] = [heap[k], heap[p]]; k = p; } };
+  const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; for (let k = 0; ;) { const l = 2 * k + 1, q = l + 1; let a = k; if (l < heap.length && heap[l][0] < heap[a][0]) a = l; if (q < heap.length && heap[q][0] < heap[a][0]) a = q; if (a === k) break; [heap[a], heap[k]] = [heap[k], heap[a]]; k = a; } } return top[1]; };
+  const x0 = Math.floor(sx / TS), y0 = Math.floor(sy / TS);
+  for (let r = 0; r < 3 && !heap.length; r++) for (let y = y0 - r; y <= y0 + 1 + r; y++) for (let x = x0 - r; x <= x0 + 1 + r; x++) {   // the open corners round it (it may be squeezed up against something)
+    const i = y * n + x; if (x < 1 || y < 1 || x >= n || y >= n || M.seen[i] === gen || corner(x, y) < 0) continue;
+    M.seen[i] = gen; M.g[i] = Math.hypot(x * TS - sx, y * TS - sy) / TS; M.from[i] = -1; push(i, M.g[i] + h(x, y));
+  }
+  let near = -1, nd = Infinity;
+  for (let count = 0; heap.length && count < maxNodes; count++) {
+    const i = pop(); if (M.shut[i] === gen) continue; M.shut[i] = gen;
+    const x = i % n, y = (i / n) | 0, d = h(x, y); if (d < nd) { nd = d; near = i; if (d <= 2.5) break; }
+    for (const [dx, dy, c] of DIRS) {
+      const X = x + dx, Y = y + dy, j = Y * n + X; if (X < 1 || Y < 1 || X >= n || Y >= n || M.shut[j] === gen) continue;
+      const w = corner(X, Y); if (w < 0) continue;
+      const g = M.g[i] + c + w; if (M.seen[j] === gen && g >= M.g[j]) continue;
+      M.seen[j] = gen; M.g[j] = g; M.from[j] = i; push(j, g + h(X, Y));
+    }
+  }
+  if (near < 0) return null;
+  const pts = []; for (let i = near; i !== -1; i = M.from[i]) pts.push({ x: (i % n) * TS, y: ((i / n) | 0) * TS });
+  const out = []; let cur = { x: sx, y: sy }; pts.reverse();
+  for (let k = 0; k < pts.length;) {                     // straighten it: on to the furthest corner in plain sight
+    let far = k; for (let j = Math.min(pts.length - 1, k + 12); j > k; j--) if (pathClear(map, cur.x, cur.y, pts[j].x, pts[j].y, 12, team)) { far = j; break; }
+    out.push(pts[far]); cur = pts[far]; k = far + 1;
+  }
+  out.reached = nd <= 2.5; return out;
+}
+
+return { findPath, golemPath };
 })();
 
 // ---- shared/bots.js ----
@@ -3822,7 +3864,7 @@ const { clamp, lerp, angTo, angDiff } = __shared_util_js;
 const { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } = __shared_data_js;
 const { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } = __shared_physics_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
-const { findPath } = __shared_path_js;
+const { findPath, golemPath } = __shared_path_js;
 const { hiddenFrom, weaponOf } = __shared_combat_js;
 const { shipCost, ownDrop, useTarget } = __shared_match_js;
 const { mechCheck } = __shared_mech_js;
@@ -4567,14 +4609,24 @@ function saveJob(m, f, b) {
 // Enough saved: call it up, at home. One bot a team at a time, so there's always room for a person's.
 function callJob(m, f, b) {
   if (f.hp < 50 || Object.entries(PIECES.mech.cost).some(([res, n]) => (f[res] || 0) < n) || mechCheck(m, f.team) || m.fighters.filter(g => g.mech && g.team === f.team && g.ctrl !== 'human').length >= m.cfg.mech.bots) return false;
+  const at = golemSpot(m, f); if (!at) return false;
+  b.job = { kind: 'build', piece: 'mech', tx: at.tx, ty: at.ty }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
+  return true;
+}
+// Room for one within reach that it can walk out of (its top left tile), or null: closed in by our own buildings, with only gaps
+// a person fits through, it would stand there till it burnt out.
+function golemSpot(m, f) {
   const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
-  if (!claimOf(m, f.team, fx, fy)) return false;
+  if (!claimOf(m, f.team, fx, fy)) return null;
+  const to = m.map.forts.filter(o => o.team !== f.team && m.teams[o.team].hearth).sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0] || { x: m.map.cx, y: m.map.cy };
+  let tries = 3;
   for (let r = 1; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
     if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || !buildCheck(m, f, 'mech', fx + ox, fy + oy).ok) continue;
-    b.job = { kind: 'build', piece: 'mech', tx: fx + ox, ty: fy + oy }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
-    return true;
+    const way = golemPath(m.map, (fx + ox + 1) * TS, (fy + oy + 1) * TS, to.x, to.y, f.team);
+    if (way && way.reached) return { tx: fx + ox, ty: fy + oy };
+    if (--tries <= 0) return null;
   }
-  return false;
+  return null;
 }
 // Driving it: to a lit enemy Hearth, the shortest way there is, through whatever stands in between; its own team comes along.
 function driveMech(m, f, b, I, dt) {
@@ -4592,7 +4644,7 @@ function driveMech(m, f, b, I, dt) {
     }
   }
   const to = b.siege ? { x: b.siege.x, y: b.siege.y } : { x: m.map.cx, y: m.map.cy };
-  if (b.path2T <= 0 && m._paths > 0) { m._paths--; b.path2T = 3; b.path = findPath(m.map, f.x, f.y, to.x, to.y, f.r, legs(f)); b.pi = 0; }
+  if (b.path2T <= 0 && m._paths > 0) { m._paths--; b.path2T = 3; b.path = golemPath(m.map, f.x, f.y, to.x, to.y, f.team); b.pi = 0; }
   let go = to;
   if (b.path) { while (b.pi < b.path.length - 1 && Math.hypot(b.path[b.pi].x - f.x, b.path[b.pi].y - f.y) < 12) b.pi++; go = b.path[b.pi] || to; }
   let a = angTo(f.x, f.y, go.x, go.y);
@@ -4913,7 +4965,7 @@ function dodgeArrows(m, f, b, I) {
   }
 }
 
-return { botInputs, adaptSkill, sealJobs, findSpot };
+return { botInputs, adaptSkill, sealJobs, findSpot, golemSpot };
 })();
 
 // ---- client/art.js ----
@@ -5615,16 +5667,27 @@ const LEGS = {
   diagA: ['...ss..ss...', '...ff...sS..', '........ff..'],
   diagB: ['...ss..ss...', '..sS...ff...', '..ff........'],
 };
-// Legs on the move go where the feet go, whatever way the body faces (render.js, stride): four pictures a stride, a leg out,
-// then the other brought past it, a pixel taller as it does. [the way they step: side on, running side on, toward or
-// away from you, running so, on a diagonal]; S: the far leg. All 12 wide, like the bodies.
+// Legs on the move. The hips stay square to the body, as in other games where you walk one way and aim another (render.js,
+// stride): ahead, they walk; back, the same walk in reverse; sideways, they SIDESTEP: feet apart, the trailing one lifted in,
+// together, the leading one lifted out. (Legs drawn side on under a body facing you looked twisted at the waist.)
+// [0 to 4, walking: side on, running side on, toward or away from you, running so, on a diagonal: four pictures a stride]
+// [5 to 8, sidestepping: side on (toward you), facing you or away (to the right), running so, on a diagonal (up and right): six]
+// S: the far leg, or the shaded side of one. A picture a row taller lifts the body a pixel. All 12 wide, like the bodies.
+const CLOSE = [['....sSSs....', '....sSSs....', '....ffff....'], ['...ss.ss....', '...ss.Ss....', '...ss.ff....', '...ff.......'], ['...ss..ss...', '...ss...Ss..', '...ss...ff..', '...ff.......']];
 const GAIT = [
   [['....SSss....', '...SS..ss...', '...ff..ff...'], ['....ssSS....', '....ss.Sf...', '....ss......', '....ff......'], ['....ssSS....', '...ss..SS...', '...ff..ff...'], ['....SSss....', '....SS.sf...', '....SS......', '....ff......']],
   [['...SS.sss...', '.fSS....ss..', '.f......ff..'], ['....ssSS....', '....ss..Sf..', '....ss......', '....ff......'], ['...ss.SSS...', '.fss....SS..', '.f......ff..'], ['....SSss....', '....SS..sf..', '....SS......', '....ff......']],
   [['...ss..ss...', '...sS..ss...', '...ff..sS...', '.......ff...'], LEGS.stand, ['...ss..ss...', '...ss..sS...', '...sS..ff...', '...ff.......'], LEGS.stand],
   [['...ss..ss...', '...ff..ss...', '.......sS...', '.......ff...'], LEGS.stand, ['...ss..ss...', '...ss..ff...', '...sS.......', '...ff.......'], LEGS.stand],
   [LEGS.diagA, ['...ss..ss...', '...sf..ss...', '.......sS...', '.......ff...'], LEGS.diagB, ['...ss..ss...', '...ss..sf...', '...sS.......', '...ff.......']],
+  [['....ssSS....', '....ssff....', '....ff......'], ['....ssSS....', '....ssff....', '....ss......', '....ff......'], ['....ssSS....', '....ssSS....', '....ssff....', '....ff......'],
+    ['....ssSS....', '....ssSS....', '....ffff....'], ['....ssSS....', '....ffSS....', '......SS....', '......ff....'], ['....ssSS....', '....ssSS....', '....ffSS....', '......ff....']],
+  [['...ss..ss...', '..sS....Ss..', '..ff....ff..'], ['...ss..ss...', '..sS...ss...', '..ff...ss...', '.......ff...'], ['....ss.ss...', '....sS.ss...', '....ff.ss...', '.......ff...'], ...CLOSE],
+  [['..ss....ss..', '.sS......Ss.', '.ff......ff.'], ['...ss..ss...', '..sS...ss...', '..ff...ss...', '.......ff...'], ['....ss.ss...', '....sS.ss...', '....ff.ss...', '.......ff...'], ...CLOSE],
+  [['...ss..ss...', '..sS....ff..', '..ff........'], ['...ss..ss...', '..sS...ss...', '..ff...ss...', '.......ff...'], ['....ss.ss...', '....sS.ss...', '....ff.ss...', '.......ff...'],
+    ['....sSss....', '....sSff....', '....ff......'], ['...ss.ss....', '...ss.ff....', '...ss.......', '...ff.......'], ['...ss..ss...', '...ss...ff..', '...ss.......', '...ff.......']],
 ];
+const strideOf = how => GAIT[how].length;
 const pad = (rows, w) => rows.map(r => (r + '.'.repeat(w)).slice(0, w));
 // The same frame seen in a mirror (for the other hand's punch when facing you).
 const mirror = d => ({ rows: d.rows.map(r => [...r].reverse().join('')), ox: d.ox, hand: [d.rows[0].length - 1 - d.hand[0], d.hand[1]] });
@@ -5860,10 +5923,10 @@ function frame(def, pal) {
   const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.rows.length - 1, hand: def.hand };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
-  // This body on legs that step their own way: how = which of GAIT, step = 0 to 3, other = they face the other way from it.
+  // This body on legs that step their own way: how = which of GAIT, step = which picture of it, other = drawn the other way round.
   const on = [];
   fr.on = (how, step, other) => {
-    const i = how * 8 + step * 2 + (other ? 1 : 0); if (on[i]) return on[i];
+    const i = how * 12 + step * 2 + (other ? 1 : 0); if (on[i]) return on[i];
     const w = def.rows[0].length, legs = GAIT[how][step].map(r => ('.'.repeat(def.ox - 6) + (other ? [...r].reverse().join('') : r) + '.'.repeat(w)).slice(0, w));
     return (on[i] = frame({ rows: [...def.rows.slice(0, -3), ...legs], ox: def.ox, hand: def.hand }, pal));
   };
@@ -5909,7 +5972,7 @@ function place(fr, x, y, flip) {
 }
 const FRAME_NAMES = ['idle', 'walk', 'walk2', 'wind', 'hit', 'hit2', 'over', 'runA', 'runB', 'pant'];
 
-return { ROLL_STEPS, DIRS, bodyFrames, place, FRAME_NAMES };
+return { strideOf, ROLL_STEPS, DIRS, bodyFrames, place, FRAME_NAMES };
 })();
 
 // ---- client/parts.js ----
@@ -6154,7 +6217,7 @@ const { hiddenFrom, weaponOf, spellOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } = __client_art_js;
-const { bodyFrames, place } = __client_body_js;
+const { bodyFrames, place, strideOf } = __client_body_js;
 const { drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
@@ -6209,15 +6272,29 @@ function createView(canvas, mine, marks) {
   return V;
 }
 
-// ---------- weapons in hand: drawn as pixel lines so they turn smoothly to any angle ----------
-function stroke(ctx, x0, y0, x1, y1, col, w) {
-  const a = Math.atan2(y1 - y0, x1 - x0), px = -Math.sin(a), py = Math.cos(a);
-  for (let k = 0; k < w; k++) { const o = k - (w - 1) / 2; pline(ctx, x0 + px * o, y0 + py * o, x1 + px * o, y1 + py * o, col); }
+// ---------- weapons in hand: drawn pixel by pixel, so they turn to any angle and stay sharp ----------
+// A straight rod, filled row by row, so there can be no holes in it. (It was a few one-pixel lines side by side: at most angles
+// they didn't quite meet, and the outline under a blade flickered through as it swayed.) A pixel's middle is its whole number.
+const QX = [0, 0, 0, 0], QY = [0, 0, 0, 0];
+function rod(ctx, x0, y0, x1, y1, col, w) {
+  if (w < 2) { pline(ctx, x0, y0, x1, y1, col); return; }
+  const l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / l / 2, uy = (y1 - y0) / l / 2, px = -uy * w, py = ux * w, E = 1e-6;   // (half a pixel past each end, half its width to each side)
+  QX[0] = x0 - ux + px; QY[0] = y0 - uy + py; QX[1] = x1 + ux + px; QY[1] = y1 + uy + py; QX[2] = x1 + ux - px; QY[2] = y1 + uy - py; QX[3] = x0 - ux - px; QY[3] = y0 - uy - py;
+  ctx.fillStyle = col;
+  for (let y = Math.ceil(Math.min(...QY) - E), end = Math.max(...QY) - E; y < end; y++) {
+    let a = Infinity, b = -Infinity;
+    for (let i = 0, k = 3; i < 4; k = i++) {
+      const lo = Math.min(QY[i], QY[k]), hi = Math.max(QY[i], QY[k]); if (y < lo - E || y > hi + E) continue;
+      if (hi - lo < E) { a = Math.min(a, QX[i], QX[k]); b = Math.max(b, QX[i], QX[k]); continue; }
+      const X = QX[k] + ((y - QY[k]) / (QY[i] - QY[k])) * (QX[i] - QX[k]); if (X < a) a = X; if (X > b) b = X;
+    }
+    const from = Math.ceil(a - E), n = Math.ceil(b - E) - from; if (n > 0) ctx.fillRect(from, y, n, 1);
+  }
 }
 function seg(ctx, hx, hy, a, from, to, col, w, ink = true) {
   const c = Math.cos(a), s = Math.sin(a);
-  if (ink) stroke(ctx, hx + c * (from - 1), hy + s * (from - 1), hx + c * (to + 1), hy + s * (to + 1), INK, w + 2);
-  stroke(ctx, hx + c * from, hy + s * from, hx + c * to, hy + s * to, col, w);
+  if (ink) rod(ctx, hx + c * (from - 1), hy + s * (from - 1), hx + c * (to + 1), hy + s * (to + 1), INK, w + 2);
+  rod(ctx, hx + c * from, hy + s * from, hx + c * to, hy + s * to, col, w);
 }
 const BLADE = ['#d5dbe5', '#d5dbe5', '#cfe4ff', '#ffe28a'];
 // A small filled shape, pixel by pixel (no blur): for the axe head, which has to read as a wedge at any angle.
@@ -6236,18 +6313,21 @@ function fillPoly(ctx, pts, col) {
   }
 }
 // edge: which side of the handle the axe's blade is on (+1 or -1): the side it's moving toward in a swing.
+// It turns in steps of a pixel at the tip and sits on whole pixels: swaying as you walk, its edges don't crawl.
+const TURNS = 72 / (Math.PI * 2);
 function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
+  a = Math.round(a * TURNS) / TURNS; hx = Math.round(hx); hy = Math.round(hy);
   const rc = RARITY[r].color, bl = BLADE[r], c = Math.cos(a), s = Math.sin(a), px = -s * edge, py = c * edge;
   switch (w) {
     case 'dagger':
       seg(ctx, hx, hy, a, -1 + ext, 2 + ext, '#5a3a22', 1);
       seg(ctx, hx, hy, a, 3 + ext, 8 + ext, bl, 1);
-      stroke(ctx, hx + c * (2 + ext) + px * 1.5, hy + s * (2 + ext) + py * 1.5, hx + c * (2 + ext) - px * 1.5, hy + s * (2 + ext) - py * 1.5, rc, 1);
+      rod(ctx, hx + c * (2 + ext) + px * 1.5, hy + s * (2 + ext) + py * 1.5, hx + c * (2 + ext) - px * 1.5, hy + s * (2 + ext) - py * 1.5, rc, 1);
       break;
     case 'sword':
       seg(ctx, hx, hy, a, -2, 2, '#5a3a22', 1);
       seg(ctx, hx, hy, a, 3, 11, bl, 2);
-      stroke(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
+      rod(ctx, hx + c * 2 + px * 2.5, hy + s * 2 + py * 2.5, hx + c * 2 - px * 2.5, hy + s * 2 - py * 2.5, rc, 1);
       break;
     case 'spear':
       seg(ctx, hx, hy, a, -5 + ext, 9 + ext, '#8a5a34', 1);     // (a bit taller than the fighter, not twice their height)
@@ -6307,16 +6387,20 @@ const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true
 const OCT_STEP = Math.PI / 4;
 // The nearest eighth to an angle, staying with the last one until it's well into the next (no flicker in between).
 function eighth(was, a) { return was === undefined || was === null || Math.abs(angDiff(was * OCT_STEP, a)) > OCT_STEP / 2 + 0.14 ? ((Math.round(a / OCT_STEP) % 8) + 8) % 8 : was; }
-// The legs: they step the way you walk, whatever way you face or swing. Walking away from where you face they step
-// backwards, facing nearly your way. (st.walk: how far through the stride, by the ground covered: feet don't slide.)
+// The legs, by the way you walk against the way the body is drawn: ahead they walk, back they walk in reverse, and in
+// between they sidestep, hips still square to the body (body.js, GAIT). SIDESTEP: which way each view's sidestep is drawn, 1 to its
+// own right; the other way is the same steps in reverse. (st.walk: how far through the stride, 0 to 1, by the ground covered.)
+const SIDESTEP = { side: 1, front: -1, back: 1, fdiag: -1, bdiag: -1 };                 // (st.way: 0 ahead, 1 aside, 2 back)
 function stride(f, st, out) {
-  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.back = false; st.loct = null; st.walk = 1; return out; }
-  const go = Math.atan2(f.my, f.mx), rel = Math.abs(angDiff(st.face, go));
-  if (st.back ? rel < 1.75 : rel > 2.05) { st.back = !st.back; st.loct = null; }
-  st.loct = eighth(st.loct, st.back ? go + Math.PI : go);
-  const [dir, flip] = OCT[st.loct], run = f.sprinting ? 1 : 0, n = Math.floor(st.walk) & 3;
-  out.how = dir === 'side' ? run : dir === 'front' || dir === 'back' ? 2 + run : 4;
-  out.step = st.back ? 3 - n : n; out.other = flip !== out.flip;
+  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.way = null; st.walk = 0.25; return out; }
+  const { dir, flip } = out, rel = angDiff(OCT.findIndex(o => o[0] === dir && o[1] === flip) * OCT_STEP, Math.atan2(f.my, f.mx)), off = Math.abs(rel);
+  const way = off < OCT_STEP * 1.5 ? 0 : off < OCT_STEP * 2.5 ? 1 : 2, edge = Math.min(Math.abs(off - OCT_STEP * 1.5), Math.abs(off - OCT_STEP * 2.5));
+  if (st.way === null || st.way === undefined || st.wayOf !== dir || edge > 0.12) st.way = way;             // (no flicker on the edge between two)
+  st.wayOf = dir;
+  const run = f.sprinting ? 1 : 0, straight = dir === 'front' || dir === 'back', aside = st.way === 1;
+  out.how = aside ? (dir === 'side' ? 5 : straight ? 6 + run : 8) : dir === 'side' ? run : straight ? 2 + run : 4;
+  const n = strideOf(out.how), i = Math.min(n - 1, Math.floor((st.walk || 0) * n)), rev = aside ? rel * SIDESTEP[dir] * (flip ? -1 : 1) < 0 : st.way === 2;
+  out.step = rev ? n - 1 - i : i; out.other = aside && dir === 'bdiag';
   return out;
 }
 // Which body frame a fighter shows, and where its weapon points. st remembers the last facing.
@@ -6366,7 +6450,7 @@ function poseOf(m, f, t, st) {
   if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return stride(f, st, out); }
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   stride(f, st, out);
-  if (out.how === 1 && !st.back) out.frame = 'runA';         // (leaning into a run)
+  if (out.how === 1 && st.way === 0) out.frame = 'runA';         // (leaning into a run)
   return out;
 }
 
@@ -6955,8 +7039,8 @@ function nextPose(m, f, fx, o, x, y) {
   if (far && !st.round) st.round = angDiff(st.face, DOWN) >= 0 ? 1 : -1; else if (Math.abs(off) < 1.2) st.round = 0;
   const left = st.round && Math.sign(off) !== st.round ? off + st.round * Math.PI * 2 : off, k = 1 - Math.exp(-dt * (a && (a.type === 'swing' || a.type === 'draw') ? 60 : TURN));
   st.face = angDiff(0, st.face + left * k);
-  // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two pictures a step).
-  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 9.5 : 7.5)) % 4; }
+  // How far the feet have come: a step every 15 px walking and 19 running, as you hear them (two steps a stride).
+  if (st.x !== undefined) { const d = Math.hypot(x - st.x, y - st.y); if (d < 12) st.walk = ((st.walk || 0) + d / (f.sprinting ? 38 : 30)) % 1; }
   st.x = x; st.y = y;
   const pose = poseOf(m, f, o.time, st);
   st.dir = pose.dir; st.flip = pose.flip;
@@ -7322,7 +7406,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
 }
 
 
-return { createView, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, FLY, PIECES };
+return { createView, drawWeapon, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, FLY, PIECES };
 })();
 
 // ---- client/terrain.js ----
@@ -7705,7 +7789,7 @@ const Input = {
   down: new Set(),
   latch: {},                         // presses waiting for the next rules tick (so a very quick tap still counts)
   held: { atk: false, use: false },  // touch buttons and mouse buttons
-  mouse: { x: 0, y: 0, t: -99 },
+  mouse: { x: 0, y: 0, t: -99, hand: false },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null },   // aiming a firebomb or a spell from its button
@@ -7738,7 +7822,10 @@ function bindInput(canvas, ui) {
     e.preventDefault();
     if (!I.down.has(e.code) && PRESS.has(a)) I.press(a);
     I.down.add(e.code);
-    if (a === 'up' || a === 'down' || a === 'left' || a === 'right' || a === 'atk') { if (performance.now() / 1000 - I.mouse.t > 2.5 || a === 'atk') setMode('keys'); }
+    // Keys alone, or keys and mouse? Whoever attacks with the mouse aims with it, however long they hold it still (after 2.5 s a
+    // step aside turned you to face it: no sidestepping); an attack key means keys alone, and so does a mouse left alone.
+    if (a === 'atk') { I.mouse.hand = false; setMode('keys'); }
+    else if ((a === 'up' || a === 'down' || a === 'left' || a === 'right') && !I.mouse.hand && performance.now() / 1000 - I.mouse.t > 10) setMode('keys');
   });
   addEventListener('keyup', e => I.down.delete(e.code));
   addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = false; });
@@ -7748,7 +7835,7 @@ function bindInput(canvas, ui) {
   canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; if (I.mode === 'keys') setMode('mouse'); } });
   canvas.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse') return;
-    I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; setMode('mouse');
+    I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; I.mouse.hand = true; setMode('mouse');
     if (e.button === 0) { I.held.atk = true; I.press('atk'); I.build.lastTile = -1; }
     if (e.button === 2) { if (I.build.on) I.build.rclick = { x: e.clientX, y: e.clientY }; else I.press('roll'); }   // (building: one of yours opens its panel, else stop building)
     if (e.button === 1) I.press('swap');
