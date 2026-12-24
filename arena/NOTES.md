@@ -5,7 +5,10 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.6 (24 Dec 2026): "Drive the Golem!". NOT live yet
+## 0.10.6 (24 Dec 2026): "Drive the Golem!". LIVE (24 Dec 2026)
+
+Live on Connor's "Put 0.10.6 live": Worker version `46b79670-4d00-4ef7-8ea7-38128186794c`, the build of commit fee5705. `online_check`, `mm_check` and `rejoin_check`
+pass on olympushunt.com. To go back to 0.10.5: `npx wrangler rollback c284fe94-6618-4ec9-abf6-039ada362310`.
 
 Connor: 'change it to "drive the gollem!'. The touch button and the prompt beside an empty Golem ("Get in", "Get into your Golem and drive it") and the banner
 once you're in ("You drive the Golem!") all say "Drive the Golem!" now. The button puts it on two lines in smaller letters (`#tUse.long`);
