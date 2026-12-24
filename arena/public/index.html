@@ -1678,8 +1678,10 @@ const BUILDINGS = {
   turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The Mortar: someone of the team stands at it, picks a spot between near and range px of it, and the shell comes down on that very spot
   // air s later, over whatever is in between. Everyone sees the ring where it will land. every: s between shots. ready: s from getting on to
-  // the first. For people and Golems (mech: what a Golem takes); it does nothing to what's built. dmg in the middle, edge at the rim.
-  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3 },
+  // the first. dmg to people in the middle, edge at the rim; mech: a Golem.
+  // wood (walls, doors), stone (walls), building: what's built there loses that in the middle, half at the rim (Connor, 24 Dec: "it should
+  // damage buildings"). A Hearth nothing at all: someone has to walk in and put it out.
+  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 90, stone: 75, building: 110 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
@@ -2971,7 +2973,7 @@ function useMortar(m, f, I, pressed, ml, dt) {
   m.projectiles.push({ id: m.nextId++, kind: 'mortar', x, y, px: x, py: y, vx: (to.x - x) / S.air, vy: (to.y - y) / S.air, high: true, owner: f.id, team: f.team, life: S.air, max: S.air, tx: to.x, ty: to.y, dodged: [] });
   emit(m, 'cast', { id: f.id, s: 'mortar', x, y, tx: to.x, ty: to.y, b: a.id });
 }
-// A mortar shell comes down: whoever is in the ring is hurt, most in the middle, and thrown outwards. Buildings aren't.
+// A mortar shell comes down: whoever is in the ring is hurt, most in the middle, and thrown outwards; so is what's built there, but never a Hearth.
 function mortarBurst(m, p) {
   const S = BUILDINGS.mortar, owner = m.fighters.find(o => o.id === p.owner) || null;
   emit(m, 'mortar', { x: p.tx, y: p.ty, team: p.team });
@@ -2980,6 +2982,12 @@ function mortarBurst(m, p) {
     const a = angTo(p.tx, p.ty, g.x, g.y), k = clamp(d / S.r, 0, 1);
     hurt(m, g, g.mech ? S.mech : S.dmg + (S.edge - S.dmg) * k, owner, 'fire', 'mortar', Math.cos(a) * S.knock, Math.sin(a) * S.knock);
   }
+  const TS = m.map.tile, near = new Map(), n = Math.ceil(S.r / TS), cx = Math.floor(p.tx / TS), cy = Math.floor(p.ty / TS);   // (each piece once, by its nearest tile)
+  for (let ty = cy - n; ty <= cy + n; ty++) for (let tx = cx - n; tx <= cx + n; tx++) {
+    const b = pieceAt(m, tx, ty), d = Math.hypot((tx + 0.5) * TS - p.tx, (ty + 0.5) * TS - p.ty);
+    if (b && b.team !== p.team && b.kind !== 'hearth' && d < S.r && !(near.get(b) <= d)) near.set(b, d);
+  }
+  for (const [b, d] of near) damagePiece(m, b, S[b.kind === 'stone' ? 'stone' : b.kind === 'wall' || b.kind === 'door' ? 'wood' : 'building'] * (1 - 0.5 * d / S.r), owner, 'mortar');
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {
@@ -4221,7 +4229,7 @@ function gunner(m, f, b, I, dt) {
   }
   return true;
 }
-// Who a mortar at x, y would go for, as whoever is at it sees it: the enemy in range with the most others about, a Golem before anyone.
+// Who a mortar at x, y would go for, as whoever is at it sees it: the enemy in range with the most others about, a Golem before anyone; else what they've built.
 function target(m, f, x, y) {
   const S = BUILDINGS.mortar; let best = null, bs = -Infinity;
   for (const g of m.fighters) {
@@ -4231,7 +4239,16 @@ function target(m, f, x, y) {
     for (const h of m.fighters) if (h !== g && h.alive && Math.hypot(h.x - g.x, h.y - g.y) < S.r) v += h.team === f.team ? -10 : 40;
     if (v > bs) { bs = v; best = g; }
   }
-  if (best) f.bot.gunAt = best.id;
+  if (best) { f.bot.gunAt = best.id; return best; }
+  // nobody: what they've built, what shoots back first, then where most of it stands together
+  const TS = TSZ(m); bs = -Infinity;
+  const near = Object.values(m.builds).filter(p => p.team !== f.team && p.kind !== 'hearth' && Math.hypot((p.tx + 1) * TS - x, (p.ty + 1) * TS - y) < S.range + 10);
+  for (const p of near) {
+    const h = (PIECES[p.kind].size || 1) * TS / 2, px = p.tx * TS + h, py = p.ty * TS + h, d = Math.hypot(px - x, py - y); if (d < S.near || d > S.range) continue;
+    let v = (p.kind === 'mortar' ? 60 : p.kind === 'turret' || p.kind === 'tower' ? 35 : PIECES[p.kind].size ? 15 : 0) - d * 0.05 + (1 - p.hp / p.maxHp) * 25;
+    for (const q of near) if (q !== p && Math.hypot(q.tx - p.tx, q.ty - p.ty) * TS < S.r) v += 6;
+    if (v > bs) { bs = v; best = { id: 0, x: px, y: py, px, py }; }
+  }
   return best;
 }
 // An enemy mortar that can hit our own Hearth's ground: someone has to go and break it.
@@ -6101,6 +6118,8 @@ const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaa
 // Hair styles: short (as drawn), long, ponytail, bun, spiky, bald, mohawk. Body 'b': the tunic flares at the hem.
 // Headwear (u/U its colour and shade, v a touch of something else): headband, hood, feather cap, iron helm, horned
 // helm, crown. It goes on after the hair, so a hood or helm hides the hair under it.
+// At the diagonals (fdiag, bdiag: turned to the right) the middle of the face and what's on the back of the head move with the head,
+// and the nearer side (left in fdiag, right in bdiag) shows more than the far one. All of them, all views: tools/sprite_sheet.mjs.
 const HAIRY = c => c === 'h' || c === 'H';
 const COVERS = ['hood', 'cap', 'helm', 'horns'];      // these hide the hair on top (no spikes or bun poking through)
 function styled(def, dir, style, body, hat) {
@@ -6116,29 +6135,33 @@ function styled(def, dir, style, body, hat) {
   for (let y = top; y < top + 3; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x))) { L = Math.min(L, x); R = Math.max(R, x); }
   const mid = Math.round((L + R) / 2);
   const addTop = n => { rows = [...Array.from({ length: n }, () => Array(W).fill('.')), ...rows]; hand[1] += n; top += n; };
-  const covered = COVERS.includes(hat);
+  const facing = dir === 'front' || dir === 'fdiag', away = dir === 'back' || dir === 'bdiag', covered = COVERS.includes(hat);
   const y0 = top;                                     // the rows below are counted from the top of the head
   if (style === 'long') {
     if (dir === 'side') for (let y = y0 + 5; y <= y0 + 9; y++) { put(y, L, y % 2 ? 'H' : 'h', '.tsaA'); if (y < y0 + 8) put(y, L + 1, 'H', '.tsaA'); }
-    else if (dir === 'front') for (let y = y0 + 5; y <= y0 + 8; y++) { put(y, L, 'h', '.sS'); put(y, R, 'h', '.sS'); }
+    else if (facing) for (let y = y0 + 5; y <= y0 + 8; y++) { put(y, L, 'h', '.sS'); put(y, R, 'h', '.sS'); }
     else for (let y = y0 + 6; y <= y0 + 8; y++) for (let x = L + 1; x < R; x++) put(y, x, (x + y) % 3 ? 'h' : 'H', 'sStaA');
   } else if (style === 'ponytail') {
     if (dir === 'side') { put(y0 + 2, L - 1, 'h'); put(y0 + 3, L - 1, 'h'); put(y0 + 3, L - 2, 'H'); put(y0 + 4, L - 2, 'h'); put(y0 + 5, L - 2, 'H'); put(y0 + 6, L - 2, 'h'); }
-    else if (dir === 'back') for (let y = y0 + 6; y <= y0 + 9; y++) put(y, mid, y % 2 ? 'H' : 'h', 'sStaA');
+    else if (dir === 'fdiag') { put(y0 + 3, L - 1, 'h'); put(y0 + 4, L - 1, 'H'); put(y0 + 5, L - 1, 'h'); put(y0 + 6, L - 1, 'H'); }
+    else if (away) for (let y = y0 + 6, x = dir === 'bdiag' ? mid - 2 : mid; y <= y0 + 9; y++) put(y, x, y % 2 ? 'H' : 'h', '.sStaA');
   }
   // bald and mohawk: shave the head (a mohawk keeps a ridge down the middle)
   const shave = (keep) => { for (let y = y0; y < y0 + 7; y++) for (let x = 0; x < W; x++) if (!keep(x, y)) { if (at(y, x) === 'h') rows[y][x] = 's'; else if (at(y, x) === 'H') rows[y][x] = 'S'; } };
   if (style === 'bald' && !covered) shave(() => false);
   if (style === 'mohawk' && !covered) {
     if (dir === 'side') shave((x, y) => y < y0 + 2);
+    else if (dir === 'fdiag') shave((x, y) => (y < y0 + 2 && x >= mid - 2 && x <= mid + 1) || (y < y0 + 3 && (x === mid || x === mid + 1)));
+    else if (dir === 'bdiag') shave((x, y) => (y < y0 + 2 && x >= mid - 2 && x <= mid + 1) || (y < y0 + 4 && (x === mid - 2 || x === mid - 1)));
     else shave((x, y) => y < y0 + 3 && (x === mid - 1 || x === mid));
   }
   if (!covered && hat !== 'crown' && (style === 'spiky' || style === 'bun' || style === 'mohawk')) {   // these stand up above the head
     const n = style === 'spiky' ? 1 : 2;
     addTop(n);
     if (style === 'spiky') for (let x = L + 1; x < R; x += 2) rows[0][x] = 'h';
-    else if (style === 'bun') { const c = dir === 'side' ? mid - 2 : mid; rows[0][c - 1] = 'h'; rows[0][c] = 'h'; rows[1][c - 1] = 'h'; rows[1][c] = 'H'; }
+    else if (style === 'bun') { const c = dir === 'side' ? mid - 2 : dir === 'front' || dir === 'back' ? mid : mid - 1; rows[0][c - 1] = 'h'; rows[0][c] = 'h'; rows[1][c - 1] = 'h'; rows[1][c] = 'H'; }
     else if (dir === 'side') { for (let x = L + 2; x <= R - 1; x++) { rows[1][x] = x % 2 ? 'h' : 'H'; if (x % 2) rows[0][x] = 'h'; } }
+    else if (dir !== 'front' && dir !== 'back') { for (let x = mid - 2; x <= mid + 1; x++) { rows[1][x] = x % 2 ? 'h' : 'H'; if (x % 2) rows[0][x] = 'h'; } }
     else { rows[0][mid - 1] = 'h'; rows[0][mid] = 'H'; rows[1][mid - 1] = 'h'; rows[1][mid] = 'H'; }
   }
   // headwear
@@ -6147,34 +6170,41 @@ function styled(def, dir, style, body, hat) {
   if (hat === 'band') {
     for (let x = L; x <= R; x++) put(t + 2, x, x % 3 ? 'u' : 'U', 'hHsS');
     if (dir === 'side') { put(t + 3, L - 1, 'u'); put(t + 4, L - 1, 'U'); }
-    if (dir === 'back') { put(t + 3, mid, 'u', 'hH'); put(t + 4, mid, 'U', 'hH.sS'); }
+    if (dir === 'fdiag') put(t + 3, L - 1, 'U');
+    if (away) { const x = dir === 'bdiag' ? mid - 2 : mid; put(t + 3, x, 'u', 'hH'); put(t + 4, x, 'U', 'hH.sS'); }
   } else if (hat === 'hood') {
     for (let y = t; y < t + 7; y++) for (let x = 0; x < W; x++) { if (at(y, x) === 'h') rows[y][x] = 'u'; else if (at(y, x) === 'H') rows[y][x] = 'U'; }
-    for (let y = t; y < t + 3; y++) for (let x = L; x <= R; x++) if ('sS'.includes(at(y, x)) && dir !== 'front') rows[y][x] = 'u';   // shaved heads too
-    for (let y = t + 1; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir !== 'side') put(y, R + 1, 'U'); }
+    for (let y = t; y < t + 3; y++) for (let x = L; x <= R; x++) if ('sS'.includes(at(y, x)) && !facing) rows[y][x] = 'u';   // shaved heads too
+    for (let y = t + 1; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir === 'front' || dir === 'back') put(y, R + 1, 'U'); }
+    if (dir === 'fdiag') for (let y = t + 2; y < t + 6; y++) { put(y, R, 'U', 'usS'); if (y > t + 2) put(y, L + 2, 'u', 'U'); }   // (deep on the near side, a thin edge past the face)
+    if (dir === 'bdiag') { put(t + 3, R, 'U', 'usS'); put(t + 4, R - 1, 'U', 'usS'); put(t + 5, R - 1, 'U', 'usS'); }
     put(t + 6, dir === 'side' ? L : L, 'U', '.tsaA'); if (dir !== 'side') put(t + 6, R, 'U', '.tsaA');
   } else if (hat === 'cap') {
     hairRows(0, 1, 'u');
     for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsS');
     addTop(2);
-    const fx = dir === 'side' ? L + 1 : dir === 'front' ? R - 1 : L + 1;
+    const fx = { front: R - 1, fdiag: mid + 1, side: L + 2 }[dir] || L + 1;   // (round the head with it)
     rows[1][fx] = 'v'; rows[0][fx - 1] = 'v'; rows[2][fx] = 'v'; rows[1][fx + 1] = 'u';
   } else if (hat === 'helm' || hat === 'horns') {
     hairRows(0, 2, 'u');
     for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsSu');
     if (dir === 'front') { put(t + 3, mid - 1, 'U', 'sSk'); put(t + 3, mid, 'U', 'sSk'); put(t + 4, mid - 1, 'U', 'sS'); put(t + 4, mid, 'U', 'sS'); for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hHsS'); put(y, R, 'U', 'hHsS'); } }
-    else if (dir === 'back') for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
+    else if (dir === 'fdiag') { for (let y = t + 3; y < t + 5; y++) { put(y, mid, 'u', 'sS'); put(y, mid + 1, 'U', 'sS'); put(y, R, 'U', 'hHsS'); } for (let y = t + 3; y < t + 6; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); } }   // the nose guard over the nose, between the eyes; the near cheek plate wide, the far one an edge
+    else if (away) for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
     else for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); }
+    if (dir === 'bdiag') put(t + 3, R, 'U', 'sS');
     if (hat === 'horns') {
       addTop(2);
       if (dir === 'side') { rows[0][mid + 1] = 'v'; rows[1][mid] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid - 1] = 'v'; }
+      else if (dir === 'fdiag') { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L] = 'v'; rows[2][L + 1] = 'v'; rows[3][L + 2] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }   // (the near one whole and in front, the far one behind the helm)
+      else if (dir === 'bdiag') { rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R] = 'v'; rows[2][R - 1] = 'v'; rows[3][R - 2] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; }
       else { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }
     }
   } else if (hat === 'crown') {
     addTop(2);
     for (let x = L + 1; x <= R - 1; x++) { rows[1][x] = 'u'; if ((x - L) % 2 === 1) rows[0][x] = 'u'; }
     rows[1][L + 1] = 'U'; rows[1][R - 1] = 'U';
-    if (dir !== 'back') rows[1][mid] = 'v';
+    if (!away) rows[1][dir === 'side' ? R - 1 : dir === 'fdiag' ? mid + 1 : mid] = 'v';
     for (let x = L + 1; x <= R - 1; x++) put(2, x, 'U', 'hH');
   }
   if (body === 'b') {                                 // a flared hem: the last tunic row widens a pixel each side
@@ -6233,7 +6263,6 @@ function frame(def, pal) {
 }
 const CACHE = {}, BY_LOOK = new WeakMap();
 const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
-const HAT_VIEW = { fdiag: 'front', bdiag: 'back' };    // hair styles and headwear treat a three-quarter view as front or back
 // Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front, back, fdiag, bdiag (stand, walk
 // and run only), roll: [4], dead, ghost }
 // look: { skin, hair, tunic: [colour, shade], eyes, trim, style (hair), body }. Only skin, hair and tunic are needed.
@@ -6253,7 +6282,7 @@ function framesOf(look) {
   const out = {};
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, HAT_VIEW[name] || name, look.style, look.body, hat), pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal);
   }
   // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
   lazy(out, 'ball', () => makeSprite(ROLL, pal));
@@ -9771,7 +9800,7 @@ function howtoHTML(touch) {
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
     ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a falling star comes down there, over any wall. It hurts people and Golems, not buildings, and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
+    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
@@ -9784,7 +9813,7 @@ function howtoHTML(touch) {
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a falling star comes down there, over any wall. It hurts people and Golems, not buildings, and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
+    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
@@ -10734,6 +10763,7 @@ const TIPS = [
   'Save up wood, stone and coins, and buy a Golem from Build. Then climb in and drive it.',
   'A Golem can hardly turn just after a slam. Get behind it and hit the crystal on its back.',
   'A Mortar lobs falling stars over any wall. Build one anywhere, walk up to it and get on.',
+  'A Mortar wears walls down, wood faster than stone, but it can’t put out a Hearth: someone has to go in.',
   'Being shelled? Find the mortar and go for whoever is using it: it can’t hit anyone right beside it.',
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
 ];
@@ -12335,6 +12365,7 @@ function onEvent(e) {
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': {
+      if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes pink on the map', 'bad'); }
       const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;
       if (where(e.x, e.y)[0] > 0.1) {
         const dir = Math.PI + awayFrom(by, e.x, e.y);
