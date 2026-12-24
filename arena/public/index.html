@@ -197,6 +197,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tRoll{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px))}
 #tSwap{right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:48px;height:48px;font-size:12px}
 #tUse{right:calc(var(--gr) + 60px);bottom:calc(var(--gb) - 2px);width:60px;height:60px;background:#5b9bd5aa!important;font-size:14px}   /* (in the row above Place: Build, Use, Ship) */
+#tUse.long{font-size:11px;line-height:1.15;padding:0 4px;white-space:normal}   /* (more than a word: over two lines) */
 #tHeal{right:max(200px,calc(env(safe-area-inset-right) + 186px));bottom:max(70px,calc(env(safe-area-inset-bottom) + 62px));width:48px;height:48px;font-size:12px}
 #tFire{right:max(196px,calc(env(safe-area-inset-right) + 182px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:12px;box-shadow:inset 0 0 0 3px #ff7a2b99!important}
 #tBuild{right:var(--gr);bottom:var(--gb);width:52px;height:52px;font-size:12px}
@@ -1205,7 +1206,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.5</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.6</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1279,12 +1280,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.10.5 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.10.6 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.5.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.6.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1305,7 +1306,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.10.5";
+const ARENA_VERSION = "0.10.6";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -2336,7 +2337,7 @@ function mechCheck(m, team, f) {
   const M = m.cfg.mech;
   if (!M || !M.on) return 'No Golems in this match';
   if (m.time - m.liveT < m.cfg.match.safeTime) return 'Not while the Hearths are safe';
-  if (f && m.golems.some(g => g.by === f.id)) return 'Your Golem is still standing there: get in';
+  if (f && m.golems.some(g => g.by === f.id)) return 'Your Golem is still standing there: drive it!';
   if (M.most && bodies(m).filter(g => g.mech && g.team === team).length >= M.most) return M.most === 1 ? 'Your team has a Golem out already' : `Your team has ${M.most} Golems out already`;
   return '';
 }
@@ -8587,7 +8588,7 @@ function updateHud(m, me, o) {
       const bad = g && !g.ok && g.kind !== 'select';
       const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
       const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
-        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then get in' : 'Tap the ground to build · drag for a line';
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then drive it!' : 'Tap the ground to build · drag for a line';
       const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
@@ -8635,9 +8636,9 @@ function updateHud(m, me, o) {
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
     } else if (t && t.kind === 'golem') {
-      const by = m.fighters.find(g => g.id === t.o.by), own = by === me;
+      const by = m.fighters.find(g => g.id === t.o.by);
       if (t.wait) p = `<span class="dim">${esc(by ? by.name : 'A teammate')}’s Golem: anyone’s in ${Math.ceil(t.wait)} s</span>`;
-      else { p = `${key}Get into ${own ? 'your' : 'the'} Golem and drive it`; useLabel = 'Get in'; }
+      else { p = `${key}Drive the Golem!`; useLabel = 'Drive the Golem!'; }
     } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
@@ -8649,7 +8650,7 @@ function updateHud(m, me, o) {
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
-  set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
+  set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel); cls('tUse', 'long', useLabel.length > 7);
   set('tUp', 'hidden', !upLabel);
   // at your armory: every weapon it makes, to take (or swap to) right there
   set('armoryPick', 'hidden', !atArmory);
@@ -11776,7 +11777,7 @@ function onEvent(e) {
       if (isMe(e.id)) setBuild(false);
       if (quiet()) break;
       sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
-      if (isMe(e.id)) toast(`Your Golem is up. Get in! Nobody else can for ${G.m.cfg.mech.hold} s`, 'gold');   // (small: a banner would cover the very thing)
+      if (isMe(e.id)) toast(`Your Golem is up. Only you can drive it for ${G.m.cfg.mech.hold} s`, 'gold');   // (small: a banner would cover the very thing)
       else if (me && e.team === me.team) feed(`${dot(e.team)}${esc(f.name)} called up a Golem`);
       else if (me && G.time - (G.golemT || -99) < 40) toast(`${tm.name} called up another Golem`, 'bad');   // (the big warning once in a while: a team can have several)
       else if (me) { G.golemT = G.time; banner('A Golem is coming!', `${esc(tm.name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3); }
@@ -11789,7 +11790,7 @@ function onEvent(e) {
       if (where(e.x, e.y)[0] > 0.02) { motes(fx.parts, e.x, e.y - 20, 18, tm.flame, 14, 50); dust(fx.parts, e.x, e.y + 4, 8, 40, EARTH, 6); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 30, life: 0.45, max: 0.45, col: tm.light }); }
       if (quiet()) break;
       sfx('mechIn', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 3);
-      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
+      if (isMe(e.id)) banner('Drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
       else if (me && isMe(e.by)) toast(`${f.name} took the Golem you left standing`, 'bad');
       else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
       break;
