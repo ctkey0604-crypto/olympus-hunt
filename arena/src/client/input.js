@@ -21,7 +21,7 @@ import { angTo } from '../shared/util.js';
 import { autoSpots } from '../shared/autobuild.js';
 import { clamp } from '../shared/util.js';
 import { T } from '../shared/map.js';
-import { lineClear } from '../shared/physics.js';
+import { lineClear, bodies } from '../shared/physics.js';
 
 const KEYS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
@@ -235,14 +235,14 @@ const STICK_R = 46, SPRINT_AT = 1.02, DRAG_NEAR = 18, DRAG_FAR = 30;
 export function autoAim(m, me, facing, view, lockId = 0) {
   const W = WEAPONS[weaponOf(me).w], range = W.kind === 'bow' ? 270 : W.reach + 60;
   let best = null, bs = Infinity, bd = 0, cur = null, cd = 0;
-  for (const g of m.fighters) {
+  for (const g of bodies(m)) {
     if (!g.alive || g.team === me.team || hiddenFrom(m, g, me)) continue;
     if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
     const d = Math.hypot(g.x - me.x, g.y - me.y);
     if (g.id === lockId && d <= range * 1.15) { cur = g; cd = d; }
     if (d > range) continue;
     const da = Math.abs(((angTo(me.x, me.y, g.x, g.y) - facing + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
-    const s = d + da * 40;
+    const s = d + da * 40 + (g.empty ? 80 : 0);           // (a Golem nobody is in: only with nobody else about)
     if (s < bs) { bs = s; best = g; bd = d; }
   }
   if (cur && (!best || best === cur || bd > cd * 0.6)) return cur;

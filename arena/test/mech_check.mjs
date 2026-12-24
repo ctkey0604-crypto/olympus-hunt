@@ -17,23 +17,26 @@ import { botInputs, findSpot, golemSpot } from '../src/shared/bots.js';
 import { walkableTile, propAt } from '../src/shared/physics.js';
 import { addPiece, buildCheck, pieceAt, removePiece } from '../src/shared/build.js';
 import { BUILDINGS, PIECES } from '../src/shared/data.js';
-import { callMech } from '../src/shared/mech.js';
+import { callMech, raiseMech, mechWait } from '../src/shared/mech.js';
 import { hurt } from '../src/shared/combat.js';
 import { joinSeat } from '../src/shared/seats.js';
 
 function run({ seed, on, mech, near }) {
   const cfg = makeConfig({}); { const { cost, ...rest } = mech; Object.assign(cfg.mech, rest, { on }); if (cost) Object.assign(PIECES.mech.cost, cost); }
-  const m = createMatch({ seed, cfg }), out = { on, seed, ups: [], downs: 0, breaks: { mech: 0, all: 0 }, kills: 0, late: 0 }, live = new Map();
+  const m = createMatch({ seed, cfg }), out = { on, seed, ups: [], downs: 0, breaks: { mech: 0, all: 0 }, kills: 0, late: 0 }, live = new Map(), up = new Map();
   while (m.phase !== 'over' && m.time < 2000) {
     stepMatch(m, botInputs(m, {}));
-    if (near) for (const e of m.events) if (e.type === 'mechUp') {      // as if from an outpost at their gates: `near` tiles from the nearest lit enemy Hearth
+    if (near) for (const e of m.events) if (e.type === 'mechIn') {      // as if from an outpost at their gates: `near` tiles from the nearest lit enemy Hearth
       const f = m.fighters.find(g => g.id === e.id), o = m.map.forts.filter(o => o.team !== e.team && m.teams[o.team].hearth).sort((p, q) => Math.hypot(p.x - f.x, p.y - f.y) - Math.hypot(q.x - f.x, q.y - f.y))[0];
       if (o) { const a = Math.atan2(f.y - o.y, f.x - o.x); f.x = f.px = o.x + Math.cos(a) * near * 16; f.y = f.py = o.y + Math.sin(a) * near * 16; if (f.bot) { f.bot.siege = null; f.bot.path = null; f.bot.path2T = 0; } }
     }
     if (m.phase === 'live') { const on = m.fighters.filter(f => f.mech).length; out.ticks = (out.ticks || 0) + 1; out.busy = (out.busy || 0) + (on > 0); out.peak = Math.max(out.peak || 0, on); }
     for (const e of m.events) {
-      if (e.type === 'mechUp') { const s = m.teams.map(t => t.score), mine = s[e.team], others = Math.max(...s.filter((_, i) => i !== e.team)); const u = { t: m.time - m.liveT, ahead: mine - others, rank: s.filter(v => v > mine).length, gain0: mine - s.filter((_, i) => i !== e.team).reduce((a, v) => a + v, 0) / 2, hearth: 0, walls: 0, kills: 0, back: 0, hits: 0, near: 1e9 }; live.set(e.id, u); out.ups.push(u); u.team = e.team; }
-      if (e.type === 'mechDown') { const u = live.get(e.id); u.stood = m.time - m.liveT - u.t; u.killed = e.byTeam >= 0; live.delete(e.id); if (u.killed) out.downs++; }
+      if (e.type === 'mechUp') up.set(e.golem, m.time);
+      if (e.type === 'mechIn') for (const [k, t] of up) if (!m.golems.some(g => g.id === k)) { (out.waits || (out.waits = [])).push(m.time - t); up.delete(k); }
+      if (e.type === 'mechDown' && e.empty) out.empty = (out.empty || 0) + 1;
+      if (e.type === 'mechIn') { const s = m.teams.map(t => t.score), mine = s[e.team], others = Math.max(...s.filter((_, i) => i !== e.team)); const u = { t: m.time - m.liveT, ahead: mine - others, rank: s.filter(v => v > mine).length, gain0: mine - s.filter((_, i) => i !== e.team).reduce((a, v) => a + v, 0) / 2, hearth: 0, walls: 0, kills: 0, back: 0, hits: 0, near: 1e9 }; live.set(e.id, u); out.ups.push(u); u.team = e.team; }
+      if (e.type === 'mechDown' && !e.empty) { const u = live.get(e.id); u.stood = m.time - m.liveT - u.t; u.killed = e.byTeam >= 0; live.delete(e.id); if (u.killed) out.downs++; }
       if (e.type === 'hit' && e.mech) { const g = m.fighters.find(f => f.id === e.id), u = g && live.get(g.id); if (u) { u.hits += e.amount; if (e.back) u.back += e.amount; } }
       if (e.type === 'death' && e.w === 'slam' || e.type === 'death' && e.w === 'bolt') { out.kills++; const u = live.get(e.by); if (u) u.kills++; }
       const by = e.by && m.fighters.find(f => f.id === e.by);
@@ -107,7 +110,26 @@ function rules(check) {
   }
   rich(f); f.wood += 7; const s = spot('mech');
   const ev = step(m, f, { build: { kind: 'mech', tx: s[0], ty: s[1] } });
-  check(f.mech && f.r === M.r && ev.some(e => e.type === 'mechUp') && f.wood === 7 && !f.stone && !f.coins, 'bought: you are driving it, and it came out of your own pocket');
+  const G0 = m.golems[0];
+  check(!f.mech && m.golems.length === 1 && G0.by === f.id && ev.some(e => e.type === 'mechUp') && f.wood === 7 && !f.stone && !f.coins, 'bought: it stands there, empty, and it came out of your own pocket');
+  { // empty: solid, safe from your team, broken by the others; whose it is, and from when
+    rich(f); check(/get in/.test(buildCheck(m, f, 'mech', s[0] + 3, s[1]).why), 'one at a time: not another while yours is waiting');
+    const mate = m.fighters.find(q => q.team === 0 && q !== f), foe = m.fighters.find(q => q.team === 1), near = q => Object.assign(q, { alive: true, x: G0.x, y: G0.y + G0.r + 12, shieldT: 0, hp: q.maxHp });
+    const human = q => { q.ctrl = 'human'; return q; }, x0 = f.x, y0 = f.y; f.ctrl = 'human'; f.x = G0.x + 200; near(human(mate)); step(m, mate, { my: -1 }, 40); check(Math.hypot(mate.x - G0.x, mate.y - G0.y) >= G0.r + mate.r - 0.6, 'nobody walks through it');
+    near(mate); const t = useTarget(m, mate); step(m, mate, { use: true }); step(m, mate, {}); check(t && t.kind === 'golem' && t.wait > M.hold - 5 && t.wait < M.hold && !mate.mech, `a teammate can’t get in yet: it’s yours alone for ${M.hold} s`);
+    near(foe); m.fighters.forEach(q => { q.prev = {}; }); const h0 = G0.mech.hp; step(m, foe, { atk: true, aim: -Math.PI / 2 }, 40); check(!useTarget(m, foe) && G0.mech.hp < h0, `an enemy can’t get in, but can hit it (${(h0 - G0.mech.hp).toFixed(0)} off)`); foe.alive = false; foe.respawnT = 1e9; G0.mech.hp = h0;
+    m.time = G0.holdT - 1; step(m, mate, {}, 30); check(G0.mech.hp === h0, 'its fire keeps while it waits for you'); m.time = G0.holdT + 0.1; near(mate); check(useTarget(m, mate).wait === 0 && mechWait(m, foe, G0) === Infinity, 'after that, any teammate can');
+    mate.ctrl = 'bot'; check(mechWait(m, mate, G0) === Infinity, 'but never a bot, if a person paid for it'); f.ctrl = 'bot'; check(mechWait(m, mate, G0) === 0, 'one a bot left standing, a bot may take');
+    f.ctrl = 'human'; mate.alive = false; mate.respawnT = 1e9; mate.ctrl = 'bot'; G0.mech.hp = h0; m.time = 500; G0.mech.wakeT = G0.mech.boltT = 504; G0.holdT = 520; f.x = G0.x + 2; f.y = G0.y + G0.r + 12; f.prev = {}; rich(f); f.wood = 7; f.stone = f.coins = 0;
+    const gx = G0.x, gy = G0.y, e = step(m, f, { use: true }); check(f.mech && f.r === M.r && f.x === gx && f.y === gy && !m.golems.length && e.some(v => v.type === 'mechIn' && v.id === f.id), 'you walk up to it and get in: now you drive it'); f.ctrl = 'bot'; }
+  { // one left in the only way through a wall (a person's: no bot may take it): the team's bots get past it
+    const m2 = fresh(), [g, b] = m2.fighters.filter(q => q.team === 0), n = m2.map.n, X = Math.floor(m2.map.cx / 16), Y = Math.floor(m2.map.cy / 16) + 14; g.ctrl = 'human'; Object.assign(g, { alive: false, respawnT: 1e9 });
+    for (let y = -12; y <= 12; y++) for (let x = -6; x <= 6; x++) m2.map.tiles[(Y + y) * n + X + x] = 0; for (let y = -12; y <= 12; y++) if (y) addPiece(m2, X, Y + y, 'stone', 0);
+    const e = raiseMech(m2, g, X * 16 + 8, Y * 16 + 8); Object.assign(b, { alive: true, x: (X - 4) * 16 + 8, y: Y * 16 + 8 }); let t = 0; for (; t < 60 * 15 && b.x < (X + 2) * 16; t++) { b.hp = b.maxHp; e.holdT = m2.time + 9; if (b.bot) { b.bot.mode = 'go'; b.bot.thinkT = 9; b.bot.goal = { x: (X + 5) * 16 + 8, y: Y * 16 + 8 }; b.bot.gkind = 'hunt'; } stepMatch(m2, botInputs(m2, {})); }
+    check(b.x >= (X + 2) * 16 && !b.mech, `left standing in the only gate: the team's bots squeeze past (${(t / 60).toFixed(1)} s)`); }
+  { const m2 = fresh(), g = m2.fighters[0], e = raiseMech(m2, g, m2.map.cx, m2.map.cy + 60); m2.time = e.holdT; const v = step(m2, g, {}, M.life * 60 + 5).find(q => q.type === 'mechDown'); check(v && v.empty && v.byTeam === -1 && !m2.golems.length, `left standing: its fire burns out by itself, ${M.hold + M.life} s after it was made`); }
+  { const m2 = fresh(), g = m2.fighters[0], e = raiseMech(m2, g, m2.map.cx, m2.map.cy + 60), foe = m2.fighters.find(q => q.team === 1); foe.alive = true; e.mech.hp = 5; hurt(m2, e, 100, foe, 'melee', 'sword', 1, 0); check(!m2.golems.length && m2.teams[1].score === M.points && m2.events.some(q => q.type === 'mechDown' && q.empty && q.id === g.id), 'broken with nobody in it: the other team gets the points'); }
+  { const m2 = fresh(), g = m2.fighters[0], e = raiseMech(m2, g, m2.map.cx, m2.map.cy + 60); m2.time += 30; Object.assign(g, { ctrl: 'human', x: e.x, y: e.y + 20 }); step(m2, g, { use: true }); check(g.mech && g.mech.wakeT - m2.time <= M.start, `one that is awake already moves ${M.start} s after you get in`); }
   { const g = m.fighters.find(q => q.team === 0 && q !== f); Object.assign(g, { alive: true, x: fo.x, y: fo.y + 24 }); rich(g); const yes = () => { for (let y = -7; y <= 7; y++) for (let x = -7; x <= 7; x++) if (buildCheck(m, g, 'mech', fo.tx + x, fo.ty + y).ok) return true; return false; };
     const was = M.most; M.most = 0; const any = yes(); M.most = 1; const one = yes(); M.most = was; check(any && !one, 'a teammate can buy one as well, unless the team is at its limit'); g.alive = false; g.respawnT = 1e9; }
   check(!buildCheck(m, f, 'wall', fo.tx + 5, fo.ty + 5).ok, 'nothing to build with those hands');
@@ -266,6 +288,7 @@ async function balance() {
   const pct = (a, g) => (a.length ? Math.round((100 * a.filter(g).length) / a.length) : 0) + '%', line = (t, L) => console.log(`${t}: ${avg(L, r => r.min).toFixed(1)} min · won by ${avg(L, r => r.lead).toFixed(1)} points · ${avg(L, r => r.hearths).toFixed(2)} Hearths out · ${avg(L, r => r.breaks.all).toFixed(0)} pieces broken a match`);
   line(`${n} matches with Golems   `, yes); line(`${n} the same without them`, no);
   console.log(`${avg(yes, r => r.ups.length).toFixed(2)} Golems a match · the first after ${(avg(yes.filter(r => r.ups.length), r => r.ups[0].t) / 60).toFixed(1)} min · none in ${yes.filter(r => !r.ups.length).length} matches`);
+  const waits = yes.flatMap(r => r.waits || []); console.log(`  climbed into after ${avg(waits.map(w => ({ w })), r => r.w).toFixed(1)} s (at most ${Math.max(0, ...waits).toFixed(1)}); ${avg(yes, r => r.empty || 0).toFixed(2)} a match lost with nobody in them`);
   console.log(`somebody has one out ${Math.round(100 * avg(yes, r => r.busy / r.ticks))}% of the match · at most ${avg(yes, r => r.peak).toFixed(1)} at once (${Math.max(...yes.map(r => r.peak))} in one match)`);
   console.log(`each stands ${avg(D, u => u.stood).toFixed(0)} s · brought down ${pct(D, u => u.killed)} · ${pct(D, u => u.hearth)} put a Hearth out · breaks ${avg(D, u => u.walls).toFixed(1)} pieces · ${avg(D, u => u.kills).toFixed(1)} takedowns · ${Math.round(100 * D.reduce((a, u) => a + u.back, 0) / Math.max(1, D.reduce((a, u) => a + u.hits, 0)))}% of its damage taken from behind · got within ${avg(D, u => u.near).toFixed(0)} px of a Hearth`);
   for (const [t, L] of [['called by the leaders', U.filter(u => u.rank === 0)], ['by the middle team', U.filter(u => u.rank === 1)], ['by the last team', U.filter(u => u.rank === 2)]]) console.log(`  ${t}: ${L.length} · points gained on the others in the next 75 s: ${avg(L.filter(u => u.gain !== undefined), u => u.gain).toFixed(1)}`);

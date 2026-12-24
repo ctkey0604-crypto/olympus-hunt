@@ -52,6 +52,7 @@ await p.evaluate(() => { window.ARENA.m.countdown = 0.1; }); await p.waitForFunc
 const walk = await p.evaluate(async () => {
   // an open field, nobody about: a long straight walk with nothing in the way
   const G = window.ARENA, m = G.m, V = G.view, me = G.me; m.map.tiles.fill(m.map.tiles[Math.floor(me.y / 16) * m.map.n + Math.floor(me.x / 16)]); m.map.solid && m.map.solid.fill(0);
+  if (m.map.prop) m.map.prop.fill(0); m.chests.length = 0;      // (chests too: on about one map in three the walk ran into one, and "failed")
   for (const f of m.fighters) if (f !== me) { f.x = f.px = 40; f.y = f.py = 40; }
   me.x = me.px = 300; me.y = me.py = 500; me.hp = me.maxHp = 9999;
   const key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })), rows = [];

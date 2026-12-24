@@ -14,7 +14,7 @@ import { T, TILE_FLAGS, F } from './map.js';
 import { findPath, golemPath } from './path.js';
 import { hiddenFrom, weaponOf } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
-import { mechCheck } from './mech.js';
+import { mechCheck, mechWait } from './mech.js';
 import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } from './build.js';
 
 export function botInputs(m, out) {
@@ -76,6 +76,7 @@ function think(m, f) {
     I.aim = b.aimA; return I;
   }
   if (f.mech) { driveMech(m, f, b, I, dt); return I; }
+  if (m.golems.length) { const g = golemFor(m, f, b); if (g) { toGolem(m, f, b, I, g, dt); return I; } if (b.gkind === 'golem') { b.goal = null; b.gkind = ''; b.thinkT = 0; } }
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); habit(m, f, b); }
   const calm = b.near > 170 && m.time - f.hurtT > 2 && b.mode !== 'fight' && b.mode !== 'retreat' && b.mode !== 'raid';
@@ -737,7 +738,8 @@ function saveJob(m, f, b) {
 }
 // Enough saved: call it up, at home. One bot a team at a time, so there's always room for a person's.
 function callJob(m, f, b) {
-  if (f.hp < 50 || Object.entries(PIECES.mech.cost).some(([res, n]) => (f[res] || 0) < n) || mechCheck(m, f.team) || m.fighters.filter(g => g.mech && g.team === f.team && g.ctrl !== 'human').length >= m.cfg.mech.bots) return false;
+  if (f.hp < 50 || Object.entries(PIECES.mech.cost).some(([res, n]) => (f[res] || 0) < n) || mechCheck(m, f.team, f)) return false;
+  if (m.fighters.filter(g => g.team === f.team && g.ctrl !== 'human' && (g.mech || m.golems.some(e => e.by === g.id))).length >= m.cfg.mech.bots) return false;
   const at = golemSpot(m, f); if (!at) return false;
   b.job = { kind: 'build', piece: 'mech', tx: at.tx, ty: at.ty }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
   return true;
@@ -756,6 +758,20 @@ export function golemSpot(m, f) {
     if (--tries <= 0) return null;
   }
   return null;
+}
+// An empty one to climb into: its own, or one another bot left standing (it fell on the way) if it's the nearest of them to it.
+function golemFor(m, f, b) {
+  const near = (h, g) => Math.hypot(h.x - g.x, h.y - g.y), ok = g => !(b.ignore['g' + g.id] > m.time);
+  return m.golems.find(g => g.by === f.id && ok(g)) || m.golems.find(g => ok(g) && mechWait(m, f, g) === 0 && near(f, g) < 320 &&
+    !m.fighters.some(h => h !== f && h.alive && !h.mech && h.team === f.team && h.ctrl === 'bot' && near(h, g) < near(f, g))) || null;
+}
+function toGolem(m, f, b, I, g, dt) {
+  if (b.gkind !== 'golem' || b.gid !== g.id) { b.mode = 'go'; b.gkind = 'golem'; b.gid = g.id; b.goToT = 0; b.path = null; }
+  b.goal = { x: g.x, y: g.y }; b.siege = null; b.path2T = b.mt = 0; b.goToT += dt;
+  if (b.goToT > 15) b.ignore['g' + g.id] = m.time + 30;    // (no way to it: leave it a while)
+  const t = useTarget(m, f);
+  if (t && t.o === g) I.use = !f.prev.use; else steer(m, f, b, I, g.x, g.y, dt, g.r + 4);
+  finishAim(m, f, b, I, g, dt);
 }
 // Driving it: to a lit enemy Hearth, the shortest way there is, through whatever stands in between; its own team comes along.
 function driveMech(m, f, b, I, dt) {
@@ -956,7 +972,8 @@ function steer(m, f, b, I, gx, gy, dt, stopAt = 3) {
   b.stuckT -= dt;
   if (b.stuckT <= 0) {
     const moved = Math.hypot(f.x - b.sx, f.y - b.sy);
-    if (moved < 4 && d > stopAt + 4) { b.nudge = 0.35; b.nudgeA = rnd(m) * Math.PI * 2; b.path = null; b.exactT = m.time + 3; }
+    if (moved < 4 && d > stopAt + 4 && m.golems.some(g => g.team === f.team && Math.hypot(g.x - f.x, g.y - f.y) < g.r + f.r + 4)) b.slipT = m.time + 1.5;   // an empty Golem of ours in the way (in a gate, say): squeeze past it (match.js)
+    else if (moved < 4 && d > stopAt + 4) { b.nudge = 0.35; b.nudgeA = rnd(m) * Math.PI * 2; b.path = null; b.exactT = m.time + 3; }
     b.sx = f.x; b.sy = f.y; b.stuckT = 0.8;
   }
   if (d <= stopAt) return true;

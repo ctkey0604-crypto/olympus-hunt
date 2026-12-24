@@ -6,7 +6,8 @@
 import { PIECES, BUILD_MENU, BUILDINGS } from './data.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { emit } from './events.js';
-import { mechCheck, callMech } from './mech.js';
+import { mechCheck, raiseMech } from './mech.js';
+import { bodies } from './physics.js';
 
 export const tileOf = (m, x, y) => [Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)];
 export function pieceAt(m, tx, ty) {
@@ -120,7 +121,7 @@ export function buildCheck(m, f, kind, tx, ty) {
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
   if (f.mech) return { ok: false, why: 'Not while you drive the Golem' };
-  if (kind === 'mech') { const no = mechCheck(m, f.team); if (no) return { ok: false, why: no }; }
+  if (kind === 'mech') { const no = mechCheck(m, f.team, f); if (no) return { ok: false, why: no }; }
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
     if (!b) return { ok: false, why: 'Point at one of your pieces' };
@@ -165,10 +166,10 @@ export function buildCheck(m, f, kind, tx, ty) {
   for (const [x, y] of tiles) { const t = map.tiles[y * n + x]; if (TILE_FLAGS[t] & F.SOLID || t === T.WATER) return { ok: false, why: 'Blocked' }; }
   if (!upgrade) {
     const x0 = tx * TS, y0 = ty * TS, x1 = (tx + s) * TS, y1 = (ty + s) * TS;
-    for (const g of m.fighters) {
-      if (!g.alive || (g === f && kind === 'mech')) continue;
+    for (const g of bodies(m)) {
+      if (!g.alive) continue;
       const nx = Math.max(x0, Math.min(g.x, x1)), ny = Math.max(y0, Math.min(g.y, y1));
-      if (Math.hypot(g.x - nx, g.y - ny) < g.r) return { ok: false, why: g === f ? 'You’re standing there' : 'Someone’s in the way' };
+      if (Math.hypot(g.x - nx, g.y - ny) < g.r) return { ok: false, why: g === f ? 'You’re standing there' : g.empty ? 'A Golem is standing there' : 'Someone’s in the way' };
     }
     for (const d of m.drops) if (d.state !== 'open' && d.x >= x0 && d.x < x1 && d.y >= y0 && d.y < y1) return { ok: false, why: 'Blocked' };
     if (teamPieces(m, f.team) >= m.cfg.build.pieceCap) return { ok: false, why: 'Your team can’t build any more' };
@@ -194,7 +195,7 @@ export function tryBuild(m, f, req) {
     emit(m, 'unbuild', { id: f.id, kind: b.kind, team: b.team, x: at.x, y: at.y });
     return true;
   }
-  if (req.kind === 'mech') { for (const [res, n2] of Object.entries(PIECES.mech.cost)) f[res] -= n2; callMech(m, f, (req.tx + 1) * m.map.tile, (req.ty + 1) * m.map.tile); return true; }
+  if (req.kind === 'mech') { for (const [res, n2] of Object.entries(PIECES.mech.cost)) f[res] -= n2; raiseMech(m, f, (req.tx + 1) * m.map.tile, (req.ty + 1) * m.map.tile); return true; }
   const P = PIECES[req.kind];
   if (req.kind === 'armory' && c.upgrade) {          // a better armory: better weapons for the whole team
     const a = c.piece, L = BUILDINGS.armory.levels[c.level - 1];
@@ -228,7 +229,7 @@ function linkCorners(m, f, b) {
     if (x < 1 || y < 1 || x >= n - 1 || y >= n - 1 || pieceAt(m, x, y) || !claimOf(m, f.team, x, y)) return false;
     const t = map.tiles[y * n + x];
     if (TILE_FLAGS[t] & F.SOLID || t === T.WATER || t === T.MARBLE || Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 1) return false;
-    for (const g of m.fighters) { if (!g.alive) continue; const nx = Math.max(x * TS, Math.min(g.x, x * TS + TS)), ny = Math.max(y * TS, Math.min(g.y, y * TS + TS)); if (Math.hypot(g.x - nx, g.y - ny) < g.r) return false; }
+    for (const g of bodies(m)) { if (!g.alive) continue; const nx = Math.max(x * TS, Math.min(g.x, x * TS + TS)), ny = Math.max(y * TS, Math.min(g.y, y * TS + TS)); if (Math.hypot(g.x - nx, g.y - ny) < g.r) return false; }
     for (const c of m.chests) if (Math.abs(Math.floor(c.x / TS) - x) <= 1 && Math.abs(Math.floor(c.y / TS) - y) <= 1) return false;
     return true;
   };

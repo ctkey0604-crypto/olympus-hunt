@@ -4,7 +4,7 @@
 
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } from '../shared/data.js';
-import { firstBlock } from '../shared/physics.js';
+import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
@@ -12,6 +12,7 @@ import { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rock
 import { bodyFrames, place, strideOf } from './body.js';
 import { drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
+import { mechWait } from '../shared/mech.js';
 
 // (h2: a small hash of two numbers, in art.js: the ground painter uses it too)
 
@@ -26,6 +27,7 @@ const LIST = [];                                         // (what stands up this
 // how far each kind of thing reaches from its foot: to the side, and up
 const REACH = { f: [26, 34], mech: [36, 72], [T.TREE]: [28, 60], [T.ROCK]: [14, 20], [T.BUSH]: [14, 18], [T.STUMP]: [12, 14], [T.PEBBLES]: [10, 8], [T.WALL]: [12, 34], piece: [24, 50], building: [34, 74], chest: [14, 20], crate: [16, 26], other: [80, 90] };
 const MW = 128, MH = 112, MX = 64, MY = 84;
+export const HOP = 0.26;                                  // seconds climbing into a Golem takes, to look at
 export function createView(canvas, mine, marks) {
   const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
   V.resize = () => {
@@ -433,6 +435,7 @@ export function drawWorld(V, m, cam, fx, o) {
       if (!inView(x, y) || (o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) continue;
       fighterShadow(ctx, map, f.mech ? wide : small, x, y, fx.grows);
     }
+    for (const g of m.golems) if (inView(g.x, g.y)) fighterShadow(ctx, map, wide, g.x, g.y, fx.grows);
     if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, own.mech ? wide : small, mx, my, fx.grows); mc.globalAlpha = 1; }
     ctx.globalAlpha = 1;
   }
@@ -459,6 +462,7 @@ export function drawWorld(V, m, cam, fx, o) {
     if (viewer && f !== viewer && hiddenFrom(m, f, viewer)) continue;
     list.push({ y, k: 'f', o: f, x });
   }
+  for (const g of m.golems) if (inView(g.x, g.y, 30, 50)) list.push({ y: g.y, k: 'f', o: g, x: g.x });   // (nobody in it: drawMech)
   list.sort((a, b) => a.y - b.y);
   const tags = [];                                     // names and bars, over everybody: { x, y, own, draw(ctx) }
   let past = false;                                    // (past your own fighter in the list: what comes now is in front of it)
@@ -468,7 +472,7 @@ export function drawWorld(V, m, cam, fx, o) {
       mc.globalCompositeOperation = 'source-over'; drawFighter(mc, m, own, mx, my, fx, o, tags); past = true;
       continue;
     }
-    if (e.k === 'f') drawTrail(ctx, e.o, fx);
+    if (e.k === 'f' && !e.o.empty) drawTrail(ctx, e.o, fx);
     drawItem(ctx, m, e, fx, o, tags);
     if (!own) continue;
     // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
@@ -547,6 +551,10 @@ function drawItem(ctx, m, e, fx, o, tags) {
 // see(x, y, pad): is it anywhere it could show?
 function drawOver(ctx, m, fx, o, see) {
   const t = o.time, alpha = o.alpha, me = o.me;
+  for (const h of fx.hops) {                               // climbing into a Golem: up and in, in a quarter of a second
+    const k = clamp((t - h.t) / HOP, 0, 1), fr = bodyFrames(h.look).back.idle, x = Math.round(lerp(h.x0, h.x1, k)), p = place(fr, x, Math.round(lerp(h.y0, h.y1 - 26, k) - Math.sin(k * Math.PI) * 12), false);
+    if (k < 1 && see(x, h.y1, 30)) ctx.drawImage(fr.n, p.dx, p.dy);
+  }
   // ---- arrows and thrown jars ----
   for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {   // (extra: online, yours, before the server's shows up)
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
@@ -671,9 +679,9 @@ function fireArt(fi, n = 8) {
 // The aim lock: red corners round the enemy your attack button goes for (they tighten in a little now and then, like the
 // gold ones on a locked building spot).
 function drawLock(ctx, m, id, alpha, t) {
-  const f = m.fighters.find(g => g.id === id);
+  const f = bodies(m).find(g => g.id === id);
   if (!f || !f.alive) return;
-  const x = Math.round(lerp(f.px, f.x, alpha)), y = Math.round(lerp(f.py, f.y, alpha)), p = Math.round((Math.sin(t * 6) + 1) * 0.75);
+  const x = Math.round(lerp(f.px ?? f.x, f.x, alpha)), y = Math.round(lerp(f.py ?? f.y, f.y, alpha)), p = Math.round((Math.sin(t * 6) + 1) * 0.75);
   const G2 = f.mech ? 12 : 0, x0 = x - 10 - G2 - p, x1 = x + 9 + G2 + p, y0 = y - 25 - G2 * 2.5 - p, y1 = y + 3 + G2 / 3 + p, L = 4;
   const corners = [[x0, y0, 1, 1], [x1, y0, -1, 1], [x0, y1, 1, -1], [x1, y1, -1, -1]];
   for (const [pass, col] of [[1, '#140d0b'], [0, '#ff5a45']])
@@ -878,7 +886,7 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
   const way = Math.round(f.aim / (Math.PI / 4)) & 7, view = MECH_VIEW[way], flip = way > 2 && way < 6;   // (one of eight: right, lower right, down, …)
   const S = WEAPONS.slam, arms = a && a.type === 'swing' ? (a.t < S.windup ? (a.t > S.windup * 0.25 ? 'up' : 'rest') : a.t < S.windup + 0.4 ? 'slam' : 'rest') : 'rest';
   const leg = f.moving && !(a && a.t > S.windup) ? [1, 0, 2, 0][Math.floor(t * 5 + f.id) % 4] : 0;
-  const waking = f.mech.wakeT - m.time, up = clamp((M.wake - waking) / 1.2, 0.05, 1), lit = waking < 1.2;
+  const waking = f.mech.wakeT - m.time, up = clamp((M.wake - waking) / 1.2, 0.05, 1), lit = waking < 1.2 && !f.empty;   // (its eyes and its fire wake with someone in it)
   const spr = mechSprite(view, arms, leg, tm.color, tm.shade, tm.light); let img = spr.c;
   if ((fx.flashes.get(f.id) || 0) > 0) { img = MECH_WHITE.get(spr.c); if (!img) {                       // (half white: something this big, hit this often, would strobe the screen)
       img = document.createElement('canvas'); img.width = spr.c.width; img.height = spr.c.height;
@@ -923,7 +931,13 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
   if (!tags) return;
   if (k < 0.3 && Math.floor(t * 8 + f.id) % 4 === 0) smoke(fx.parts, x, feet - 40, 4, 1, 5, undefined, 24);
   tag(tags, x, feet - 60, c2 => {
-    if (!isMe) bar(c2, x, feet - 60, 34, k, tm.light);
+    if (!isMe && (!f.empty || k < 0.99)) bar(c2, x, feet - 60, 34, k, tm.light);
+    if (f.empty) {                                         // there to be climbed into: an arrow over it for whoever may, whose it is for the rest of the team
+      const wait = up >= 1 && o.me && o.me.alive ? mechWait(m, o.me, f) : Infinity, ay = feet - 71 + Math.round(Math.sin(t * 5) * 2);
+      if (!wait) for (const [col, w] of [[INK, 1], ['#ebc152', 0]]) { c2.fillStyle = col; c2.fillRect(x - 1 - w, ay - 5 - w, 3 + w * 2, 5 + w * 2); for (let i = 0; i < 4; i++) c2.fillRect(x - 3 + i - w, ay + i - w, 7 - i * 2 + w * 2, 1 + w * 2); }
+      else if (wait < Infinity) { const by = m.fighters.find(g => g.id === f.by); if (by) drawText(c2, `${by.name} ${Math.ceil(wait)}s`, x, feet - 69, tm.light); }
+      return;
+    }
     if (!isMe && o.me && f.team === o.me.team) drawText(c2, f.name, x, feet - 69, tm.light);
   }, isMe);
 }
@@ -1167,6 +1181,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
   };
   if (me && m.phase !== 'over') {
     for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
+    for (const g of m.golems) if (g.by === me.id && !me.mech) mark(g.x, g.y - 20, '#ebc152', 'GOLEM');   // yours, standing there waiting for you
     const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
     if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
   }

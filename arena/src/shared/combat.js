@@ -3,7 +3,7 @@
 
 import { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } from './data.js';
 import { clamp, lerp, angTo, angDiff, segDist2 } from './util.js';
-import { firstBlock, lineClear, tileAt, moveCircle } from './physics.js';
+import { firstBlock, lineClear, tileAt, moveCircle, bodies } from './physics.js';
 import { T } from './map.js';
 import { spawnLoot } from './loot.js';
 import { emit } from './events.js';
@@ -132,7 +132,7 @@ function updateSwing(m, f, dt) {
 
 function meleeHits(m, f, a, D) {
   if (m.guess) return;                                    // (your own screen, ahead of the server: match.js guessTick)
-  for (const g of m.fighters) {
+  for (const g of bodies(m)) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
     const ang = angTo(f.x, f.y, g.x, g.y), inArc = Math.abs(angDiff(a.aim, ang)) <= D.arc / 2 + 0.3;
@@ -205,7 +205,7 @@ function castSpell(m, f) {
 function fireballBurst(m, p, x, y, blk) {
   const S = p.s === 'ember' ? BUILDINGS.turret : p.s === 'cinder' ? SPELLS.bolt.cinder : SPELLS[p.s || 'fireball'], by = p.s === 'cinder' ? 'bolt' : p.s || 'fireball', TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
   emit(m, 'fireball', { x, y, team: p.team, r: S.r, s: p.s || 'fireball' });
-  for (const g of m.fighters) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) { const a = angTo(x, y, g.x, g.y), k = S.knock || 0; hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', by, Math.cos(a) * k, Math.sin(a) * k); }
+  for (const g of bodies(m)) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) { const a = angTo(x, y, g.x, g.y), k = S.knock || 0; hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', by, Math.cos(a) * k, Math.sin(a) * k); }
   const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
   for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
     const b = pieceAt(m, tx, ty);
@@ -269,7 +269,7 @@ export function updateProjectiles(m, dt) {
     }
     p.x = nx; p.y = ny; p.life -= dt;
     if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight (a turret's ember is lobbed: only where it lands)
-      const hit = !p.high && m.fighters.some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
+      const hit = !p.high && bodies(m).some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
       if (hit || p.life <= 0) fireballBurst(m, p, p.x, p.y, null); else keep.push(p);
       continue;
     }
@@ -278,7 +278,7 @@ export function updateProjectiles(m, dt) {
       continue;
     }
     let done = false;
-    for (const g of m.fighters) {
+    for (const g of bodies(m)) {
       if (!g.alive || g.team === p.team) continue;
       if (segDist2(g.x, g.y, p.px, p.py, nx, ny) > (g.r + 2) ** 2) continue;
       if (rollSafe(m, g)) { if (!p.dodged.includes(g.id)) { p.dodged.push(g.id); emit(m, 'dodge', { id: g.id }); } continue; }
@@ -302,7 +302,7 @@ export function updateFires(m, dt) {
     if (fi.acc < 0.25) continue;
     fi.acc -= 0.25;
     const owner = m.fighters.find(o => o.id === fi.owner) || null;
-    for (const g of m.fighters) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25 * (fi.hot || 1), owner, 'fire', 'fire');
+    for (const g of bodies(m)) if (g.alive && g.team !== fi.team && Math.hypot(g.x - fi.x, g.y - fi.y) < fi.r + g.r) hurt(m, g, B.people * 0.25 * (fi.hot || 1), owner, 'fire', 'fire');
     const r = Math.ceil((fi.r + 8) / TS), cx = Math.floor(fi.x / TS), cy = Math.floor(fi.y / TS);
     for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
       const b = pieceAt(m, tx, ty);

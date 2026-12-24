@@ -9,6 +9,8 @@ export const S = { NONE: 0, WALL: 1, STONE: 2, DOOR: 3, HEARTH: 5 };   // 6-10: 
 // Who's walking, for everything below that asks for a team: the team, or for someone driving a Golem, the team + BIG.
 const BIG = 100;
 export const legs = f => (f.mech ? BIG + f.team : f.team);
+// Everyone standing about who can be hit or bumped into: the fighters, and the Golems nobody is in (mech.js).
+export const bodies = m => (m.golems && m.golems.length ? m.fighters.concat(m.golems) : m.fighters);
 
 export const tileAt = (map, tx, ty) => (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n ? T.TREE : map.tiles[ty * map.n + tx]);
 export const flagsAtTile = (map, tx, ty) => TILE_FLAGS[tileAt(map, tx, ty)];

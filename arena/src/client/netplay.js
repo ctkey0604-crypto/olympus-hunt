@@ -34,7 +34,7 @@ export function newPlay(m, me, say) {
     q: [], late: [], base: null, delay: EVERY + 0.5, T: null, t1: m.tick, at: new Map(), shots: new Map(), ghosts: [], heard: [], stuck: 0 };
   R.head = clone(strip(me)); R.S = clone(R.head);
   R.me = Object.assign({}, me);
-  R.w = { cfg: m.cfg, map: m.map, phase: m.phase, time: m.time, teams: m.teams, fighters: [R.S], drops: [], projectiles: [], fires: [], builds: {}, events: [], nextId: 1, guess: true };
+  R.w = { cfg: m.cfg, map: m.map, phase: m.phase, time: m.time, teams: m.teams, fighters: [R.S], golems: [], drops: [], projectiles: [], fires: [], builds: {}, events: [], nextId: 1, guess: true };
   for (const f of m.fighters) R.at.set(f.id, seen(f));
   swap(R, R.raw, R.me);
   return R;
@@ -79,6 +79,10 @@ function step(R, i) {
     const dx = S.x - g.px, dy = S.y - g.py, min = S.r + g.r, d = Math.hypot(dx, dy);
     const k = S.mech ? (g.mech ? 0.5 : 0) : g.mech ? 1 : 0.5;   // (nobody shoves a Golem: match.js)
     if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d) * k, (dy / d) * (min - d) * k, S.r, legs(S));
+  }
+  if (S.rollT <= 0) for (const g of R.m.golems) {            // (one nobody is in doesn't budge)
+    const dx = S.x - g.x, dy = S.y - g.y, min = S.r + g.r, d = Math.hypot(dx, dy);
+    if (d > 0.01 && d < min) moveCircle(w.map, S, (dx / d) * (min - d), (dy / d) * (min - d), S.r, legs(S));
   }
   S.moving = Math.hypot(S.x - x, S.y - y) > 0.2;
 }

@@ -165,7 +165,7 @@ export function howtoHTML(touch) {
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
     ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
-    ['The Golem', 'A stone giant, and you drive it. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts). Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
+    ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
@@ -177,7 +177,7 @@ export function howtoHTML(touch) {
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
-    ['The Golem', 'A stone giant, and you drive it. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts). Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
+    ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],

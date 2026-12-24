@@ -5,7 +5,7 @@
 
 import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
-import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs } from './physics.js';
+import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs, bodies } from './physics.js';
 import { F } from './map.js';
 import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
@@ -16,7 +16,7 @@ import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
 import { updateFollow } from './follow.js';
 import { say } from './chat.js';
-import { updateMechs } from './mech.js';
+import { updateMechs, mechWait, boardMech } from './mech.js';
 
 // people: [{ name }] for the people playing (offline: just you). Bots take every other seat.
 export function createMatch({ seed, cfg, people = [] }) {
@@ -24,7 +24,7 @@ export function createMatch({ seed, cfg, people = [] }) {
   const m = {
     seed, cfg, map, tick: 0, time: 0, phase: 'countdown', countdown: cfg.match.countdown, liveT: 0,
     rng: hash(seed, 1234), nextId: 1,
-    fighters: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, cover: {}, claimV: 0, regrow: [],
+    fighters: [], golems: [], projectiles: [], loot: [], chests: [], drops: [], fires: [], builds: {}, cover: {}, claimV: 0, regrow: [],
     teams: [], events: [], winner: -1, stats: { kills: {} },
   };
   for (const fort of map.forts) {
@@ -222,18 +222,18 @@ function moveFighters(m, dt, still) {
     f.moving = Math.hypot(f.x - f.px, f.y - f.py) > 0.2;
   }
   // Fighters don't stand inside each other (rolling slips past).
-  const fs = m.fighters;
-  for (let i = 0; i < fs.length; i++) {
+  const fs = bodies(m);
+  for (let i = 0; i < m.fighters.length; i++) {
     const a = fs[i]; if (!a.alive) continue;
     for (let j = i + 1; j < fs.length; j++) {
-      const b = fs[j]; if (!b.alive || a.rollT > 0 || b.rollT > 0) continue;
+      const b = fs[j]; if (!b.alive || a.rollT > 0 || b.rollT > 0 || (b.empty && a.bot && a.bot.slipT > m.time)) continue;
       const dx = b.x - a.x, dy = b.y - a.y, min = a.r + b.r, d2 = dx * dx + dy * dy;
       if (d2 >= min * min) continue;
-      const d = Math.sqrt(d2) || 0.01, push = min - d, ka = a.mech ? (b.mech ? 0.5 : 0) : b.mech ? 1 : 0.5, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
+      const d = Math.sqrt(d2) || 0.01, push = min - d, ka = b.empty ? 1 : a.mech ? (b.mech ? 0.5 : 0) : b.mech ? 1 : 0.5, ux = d2 ? dx / d : 1, uy = d2 ? dy / d : 0;
       a.x -= ux * push * ka; a.y -= uy * push * ka; b.x += ux * push * (1 - ka); b.y += uy * push * (1 - ka);   // (nobody shoves a Golem)
     }
   }
-  for (const f of fs) if (f.alive) {
+  for (const f of m.fighters) if (f.alive) {
     moveCircle(map, f, 0, 0, f.r, legs(f));
     f.inBush = (flagsAt(map, f.x, f.y) & F.HIDE) !== 0;
   }
@@ -295,7 +295,17 @@ function takeAuto(m, f, l) {
 export function useTarget(m, f) {
   if (f.mech) return null;
   const R = m.cfg.fighter.useRange;
-  let best = null, bd = R;
+  let best = null, bd = R, later = null;
+  // An empty Golem you may climb into comes before anything else in reach, your own first; one you can't yet, after it all.
+  if (m.golems.length && (f.ctrl !== 'bot' || (f.bot && f.bot.gkind === 'golem'))) {
+    let gd = Infinity, got = null;
+    for (const g of m.golems) {
+      const wait = mechWait(m, f, g), d = Math.hypot(f.x - g.x, f.y - g.y) - g.r, v = d + wait * 100 - (g.by === f.id ? 1000 : 0);
+      if (wait < Infinity && d < R && v < gd) { gd = v; got = { kind: 'golem', o: g, wait }; }
+    }
+    if (got && !got.wait) return got;
+    later = got;
+  }
   for (const l of m.loot) {
     if (l.item.k !== 'weapon' || (l.lock === f.id && m.time < l.lockT)) continue;
     const d = Math.hypot(f.x - l.x, f.y - l.y);
@@ -317,7 +327,7 @@ export function useTarget(m, f) {
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
   }
-  return best;
+  return best || later;
 }
 
 function interact(m, f, I, dt) {
@@ -345,6 +355,8 @@ function interact(m, f, I, dt) {
     const slot = !f.weapons[f.slot] ? f.slot : !f.weapons[f.slot ^ 1] ? f.slot ^ 1 : f.slot;
     f.weapons[slot] = { ...tgt.item }; f.slot = slot;
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
+  } else if (tgt.kind === 'golem') {
+    if (!tgt.wait) boardMech(m, f, tgt.o);
   } else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {
@@ -429,7 +441,7 @@ function updateBuildings(m, dt) {
       if (b.cd > 0) continue;
       const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top, the brazier burns up there
       let tgt = null, bd = Infinity;
-      for (const g of m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.mech && b.kind === 'turret' ? 1000 : 0); if (v < bd) { bd = v; tgt = g; } }
+      for (const g of b.kind === 'turret' ? bodies(m) : m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.empty ? -1000 : g.mech && b.kind === 'turret' ? 1000 : 0); if (v < bd) { bd = v; tgt = g; } }
       if (!tgt) { b.cd = 0.3; continue; }
       (b.kind === 'tower' ? towerShot : turretShot)(m, b, x, y, tgt);
       b.cd = D.every;

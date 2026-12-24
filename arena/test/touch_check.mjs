@@ -315,8 +315,8 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     const pl = await box('#tAtk');
     await tapAt(pl.cx, pl.cy); await sleep(300);
     const got = await ev(([tx, ty]) => { const m = window.ARENA.m, b = m.builds[ty * m.map.n + tx]; return b ? { kind: b.kind, tx: b.tx, ty: b.ty, team: b.team, level: b.level } : null; }, [g.tx, g.ty]);
-    if (c.k === 'mech') {                                  // (it doesn't stand there: you become it)
-      const f = await ev(() => { const f = window.ARENA.me, on = !!f.mech; f.mech = null; f.r = window.ARENA.m.cfg.fighter.radius; f.cd = 0; return on; });
+    if (c.k === 'mech') {                                  // (it stands there, empty, until you get in: mech_play_check)
+      const f = await ev(() => { const { m, me } = window.ARENA, on = m.golems.length === 1 && !me.mech; m.golems = []; return on; });
       if (f) good(tag, 'mech: Place calls it up'); else bad(tag, 'mech: Place should call it up');
       await sleep(200); const b2 = await box('#tBuild'); await tapAt(b2.cx, b2.cy); await sleep(300);
       continue;

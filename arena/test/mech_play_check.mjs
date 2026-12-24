@@ -19,7 +19,7 @@ async function go(name, opts) {
     me.alive = true; me.x = me.px = fo.x; me.y = me.py = fo.y + 26; me.wood = 300; me.stone = 300; me.coins = 300; me.items.fire = 2;
   });
   await W(400);
-  const st = () => p.evaluate(() => { const { m, me } = window.ARENA; return { aim: me.aim, mech: me.mech, wood: me.wood, stone: me.stone, coins: me.coins, card: (e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '')(document.querySelector('.bp[data-k=mech] em')), t: m.time, x: me.x, y: me.y, swings: me.swings, vis: [...document.querySelectorAll('#touch button, #slots, #pack button')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => e.id), hp: document.querySelector('#hpText').textContent }; });
+  const st = () => p.evaluate(() => { const { m, me } = window.ARENA; return { aim: me.aim, golems: m.golems.length, mech: me.mech, wood: me.wood, stone: me.stone, coins: me.coins, card: (e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '')(document.querySelector('.bp[data-k=mech] em')), t: m.time, x: me.x, y: me.y, swings: me.swings, vis: [...document.querySelectorAll('#touch button, #slots, #pack button')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => e.id), hp: document.querySelector('#hpText').textContent }; });
   const press = async (sel, key) => { if (touch) await p.tap(sel); else await p.keyboard.press(key, { delay: 60 }); await W(250); };
   let s; await p.evaluate(() => { const { me } = window.ARENA; me.wood = 100; me.stone = 100; me.coins = 50; });
   await press('#tBuild', 'KeyB');
@@ -31,7 +31,18 @@ async function go(name, opts) {
   s = await st(); check(s.card === (touch ? 'ready' : '200 100 200'), `${name}: enough (its card says ${s.card})`);
   await p.screenshot({ path: `${shots}mech_${name}_2build.png` });
   if (touch) await p.tap('#tAtk'); else await p.keyboard.press('Digit0', { delay: 60 }); await W(700);
-  s = await st(); check(!!s.mech && s.wood === 30 && s.stone === 30 && s.coins >= 10 && s.coins < 60, `${name}: bought from Build, out of your own pocket (${s.wood} wood, ${s.stone} stone, ${s.coins} coins left)`);
+  s = await st(); check(!s.mech && s.golems === 1 && s.wood === 30 && s.stone === 30 && s.coins >= 10 && s.coins < 60, `${name}: bought from Build, out of your own pocket (${s.wood} wood, ${s.stone} stone, ${s.coins} coins left); it stands there, empty`);
+  await W(900); await p.screenshot({ path: `${shots}mech_${name}_3empty.png` });
+  // walk up to it if it isn't in reach, and get in
+  const by = await p.evaluate(() => { const { m, me } = window.ARENA, g = m.golems[0]; me.x = me.px = g.x - 40; me.y = me.py = g.y + 6; return !document.getElementById('prompt').hidden; }); await W(250);
+  const off = await p.evaluate(() => [document.getElementById('prompt').hidden, document.getElementById('tUse').hidden]);
+  if (touch) { const c = await p.context().newCDPSession(p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 250 }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 185, y: 250 }] }); await W(500); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+  else { await p.keyboard.down('KeyD'); await W(500); await p.keyboard.up('KeyD'); }
+  await W(200); const on = await p.evaluate(() => [document.getElementById('prompt').innerText.trim(), document.getElementById('tUse').hidden ? '' : document.getElementById('tUse').innerText.trim(), window.ARENA.me.mech]);
+  check(by !== null && off[0] && /Golem/.test(on[0]) && (!touch || on[1] === 'Get in') && !on[2], `${name}: walk up to it and it says so ("${on[0]}"${touch ? `, button "${on[1]}"` : ''})`);
+  await p.screenshot({ path: `${shots}mech_${name}_3near.png` });
+  if (touch) await p.tap('#tUse'); else await p.keyboard.press('KeyE', { delay: 60 }); await W(90); await p.screenshot({ path: `${shots}mech_${name}_3hop.png` }); await W(250);
+  s = await st(); check(!!s.mech && !s.golems, `${name}: and you're in: now you drive it`);
   await p.screenshot({ path: `${shots}mech_${name}_3wake.png` }); await W(3800);
   s = await st(); console.log('     on screen: ' + s.vis.join(' ') + ' · health ' + s.hp);
   check(!s.vis.some(i => ['tRoll', 'tSwap', 'tHeal', 'tFire', 'tBuild', 'tShip', 'slots', 'itBuild'].includes(i)) && s.vis.includes(touch ? 'tSpell' : 'itSpell'), `${name}: only its own buttons`);

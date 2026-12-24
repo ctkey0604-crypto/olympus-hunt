@@ -89,7 +89,7 @@ export const BASE_CONFIG = {
   },
 
   // THE GOLEM ("mech" in the code: Connor renamed it on 23 Dec, once it was built): a slow stone juggernaut. Anyone buys one
-  // for themselves in the Build menu, on their team's own ground, and drives it (PIECES.mech in data.js has the price).
+  // for themselves in the Build menu, on their team's own ground, climbs in and drives it (PIECES.mech in data.js has the price).
   // Nearly unstoppable from the front; the crystal on its back is its weak spot. Its fire burns down by itself, so it never
   // lasts. It's meant to be strong (Connor). The numbers were found with test/mech_check.mjs.
   mech: {
@@ -98,6 +98,7 @@ export const BASE_CONFIG = {
     bots: 1,                       // bots don't call one up while their team's bots have this many out: people always can
     hp: 2600, life: 120,           // health; and how long its fire lasts if nobody touches it (it's the same bar)
     wake: 4, away: 12,             // seconds it stands there coming to life; and never this many tiles or nearer to an enemy Hearth
+    hold: 20, start: 0.6,          // seconds only whoever paid may climb in (then anyone on the team, and its fire starts to burn); and from climbing in to moving
     speed: 48, r: 11,              // walking speed, size
     turn: 5, windTurn: 8, slamTurn: 1.6,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
                                    // getting up from a slam: that's when you get behind it. (One slow speed was no fun with people all round you: Connor, 23 Dec)

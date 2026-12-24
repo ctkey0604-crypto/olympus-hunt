@@ -208,11 +208,15 @@ const SFX = {
   golemRaise: (d, t) => { grind(d, t, 0.5, 0.42, 260, 520); tone(d, t, 0.5, 0.26, 'triangle', 62, 150, 0.3); air(d, t + 0.2, 0.4, 240, 900, 0.34, 0.8); },   // its fists going up: heard before they land
   slam:   (d, t) => { boom(d, t, 0.9, 60, 0.55); noise(d, t + 0.012, 0.5, 0.45, 'lowpass', 1600, 110); stone(d, t + 0.006, 0.85, 460); stone(d, t + 0.04, 0.6, 640); noise(d, t, 0.22, 0.5, 'bandpass', 1500, 420, 0.7); bits(d, t + 0.09, 0.32, 8, 400, 0.055); glass(d, t + 0.01, 0.1, 74, 0.5); },
   mechStep: (d, t) => { grind(d, t, 0.2, 0.1, 340, 260); boom(d, t + 0.07, 0.8, 62, 0.24); stone(d, t + 0.08, 0.26, 380); noise(d, t + 0.08, 0.16, 0.3, 'lowpass', 900, 160); glass(d, t + 0.08, 0.035, 81, 0.25); },
-  mechUp: (d, t) => {                                      // stones roll together, the crystal lights, its fire catches, and it roars
+  mechUp: (d, t) => {                                      // stones roll together, and the crystal lights
     grind(d, t, 0.45, 1.15, 220, 420); noise(d, t, 1.3, 0.35, 'lowpass', 240, 800, 0.7, 0.9);
     [0.12, 0.36, 0.56, 0.72, 0.85, 0.96].forEach((at, i) => { stone(d, t + at, 0.3 + i * 0.07, 340 + i * 50); thud(d, t + at, 0.25 + i * 0.08, 90, 0.12); });
     [62, 69, 74, 81].forEach((n, i) => glass(d, t + 0.75 + i * 0.09, 0.16, n, 1.1));
-    boom(d, t + 1.15, 1, 56, 0.7); flame(d, t + 1.15, 0.9, 1.1); horn(d, t + 1.18, 33, 1.3, 0.3); horn(d, t + 1.2, 40, 1.15, 0.13);
+    boom(d, t + 1.15, 0.9, 56, 0.5); stone(d, t + 1.16, 0.6, 420);
+  },
+  mechIn: (d, t) => {                                      // someone climbs in: a scrape and a clunk, its fire catches, and it roars
+    noise(d, t, 0.12, 0.3, 'bandpass', 700, 1400, 0.8); stone(d, t + 0.2, 0.55, 520); thud(d, t + 0.2, 0.4, 110, 0.12); glass(d, t + 0.26, 0.2, 74, 0.8); glass(d, t + 0.32, 0.16, 81, 0.9);
+    boom(d, t + 0.4, 1, 56, 0.7); flame(d, t + 0.4, 0.9, 1.1); horn(d, t + 0.43, 33, 1.3, 0.3); horn(d, t + 0.45, 40, 1.15, 0.13);
   },
   golemHit: (d, t) => { stone(d, t, 0.85, 560); thud(d, t, 0.22, 140, 0.1); bits(d, t + 0.03, 0.14, 3, 700, 0.04); },     // its stone: not much gets through
   crystal: (d, t) => { noise(d, t, 0.03, 0.8, 'highpass', 3600); glass(d, t, 0.42, 86, 0.65); glass(d, t + 0.02, 0.26, 93, 0.45); bits(d, t + 0.05, 0.2, 5, 2600, 0.045); thud(d, t, 0.5, 150, 0.14); },   // and its crystal: this is the place

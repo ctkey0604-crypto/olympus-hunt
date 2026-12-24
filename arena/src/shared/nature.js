@@ -4,6 +4,7 @@
 
 import { T } from './map.js';
 import { emit } from './events.js';
+import { bodies } from './physics.js';
 
 // The outer two rings of trees are the edge of the world: they give wood but never fall.
 const edge = (map, tx, ty) => Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) < 2;
@@ -54,7 +55,7 @@ export function updateNature(m) {
     const inside = (x, y, pad) => x > x0 - pad && x < x0 + TS + pad && y > y0 - pad && y < y0 + TS + pad;
     const built = map.sKind[r.i] > 0;
     let blocked = built;
-    for (const g of m.fighters) if (!blocked && g.alive && inside(g.x, g.y, g.r + 2)) blocked = true;
+    for (const g of bodies(m)) if (!blocked && g.alive && inside(g.x, g.y, g.r + 2)) blocked = true;
     for (const l of m.loot) if (!blocked && inside(l.x, l.y, 6)) blocked = true;
     for (const d of m.drops) if (!blocked && d.state !== 'open' && inside(d.x, d.y, 4)) blocked = true;
     for (const c of m.chests) if (!blocked && inside(c.x, c.y, 0)) blocked = true;

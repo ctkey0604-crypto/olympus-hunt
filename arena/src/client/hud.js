@@ -178,7 +178,7 @@ export function updateHud(m, me, o) {
       const bad = g && !g.ok && g.kind !== 'select';
       const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
       const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
-        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here, and you drive it' : 'Tap the ground to build · drag for a line';
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then get in' : 'Tap the ground to build · drag for a line';
       const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
@@ -225,6 +225,10 @@ export function updateHud(m, me, o) {
       const w = t.o.item, old = me.weapons[me.slot];
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
+    } else if (t && t.kind === 'golem') {
+      const by = m.fighters.find(g => g.id === t.o.by), own = by === me;
+      if (t.wait) p = `<span class="dim">${esc(by ? by.name : 'A teammate')}’s Golem: anyone’s in ${Math.ceil(t.wait)} s</span>`;
+      else { p = `${key}Get into ${own ? 'your' : 'the'} Golem and drive it`; useLabel = 'Get in'; }
     } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
@@ -296,6 +300,10 @@ export function drawMini(m, me, t) {
   for (const f of m.fighters) if (f.alive && f.mech) {      // a Golem: too big to hide from anyone's map
     const px = Math.round(f.x * k), py = Math.round(f.y * k);
     x.fillStyle = '#000'; x.fillRect(px - 4, py - 4, 9, 9); x.fillStyle = f.team !== me.team && Math.floor(t * 3) % 2 ? '#ffffff' : TEAMS[f.team].light; x.fillRect(px - 3, py - 3, 7, 7); x.fillStyle = '#ff8a2b'; x.fillRect(px - 1, py - 1, 3, 3);
+  }
+  for (const g of m.golems) {                               // one with nobody in it: hollow
+    const px = Math.round(g.x * k), py = Math.round(g.y * k);
+    x.fillStyle = '#000'; x.fillRect(px - 4, py - 4, 9, 9); x.fillStyle = TEAMS[g.team].light; x.fillRect(px - 3, py - 3, 7, 7); x.fillStyle = '#000'; x.fillRect(px - 2, py - 2, 5, 5);
   }
   for (const f of m.fighters) {
     if (!f.alive || f.mech || f.team !== me.team) continue;

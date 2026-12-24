@@ -11,7 +11,7 @@ import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { mechCheck } from '../shared/mech.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
-import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble } from './render.js';
+import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
@@ -34,7 +34,7 @@ import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './cha
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ slashes: [], parts: [], rings: [], booms: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -370,6 +370,7 @@ function updateFx(dt) {
   if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
+  if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
   if (G.m) for (const f of G.m.fighters) {
     let tr = fx.trails.get(f.id);
@@ -479,7 +480,7 @@ function onEvent(e) {
       break;
     }
     case 'hit': {
-      const g = F(e.id), src = e.by ? F(e.by) : null;
+      const g = F(e.id) || G.m.golems.find(q => q.id === e.id) || { id: e.id, x: e.x, y: e.y, aim: Math.PI / 2, team: -1 }, src = e.by ? F(e.by) : null;   // (or a Golem with nobody in it; or one just gone)
       fx.flashes.set(e.id, 0.09);
       const armorHit = e.armor > 0 || (e.mech && !e.back);
       // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
@@ -577,10 +578,22 @@ function onEvent(e) {
       if (isMe(e.id)) setBuild(false);
       if (quiet()) break;
       sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
-      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
-      else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
+      if (isMe(e.id)) toast(`Your Golem is up. Get in! Nobody else can for ${G.m.cfg.mech.hold} s`, 'gold');   // (small: a banner would cover the very thing)
+      else if (me && e.team === me.team) feed(`${dot(e.team)}${esc(f.name)} called up a Golem`);
       else if (me && G.time - (G.golemT || -99) < 40) toast(`${tm.name} called up another Golem`, 'bad');   // (the big warning once in a while: a team can have several)
       else if (me) { G.golemT = G.time; banner('A Golem is coming!', `${esc(tm.name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3); }
+      break;
+    }
+    case 'mechIn': {                                       // someone climbed in: they hop up, and it wakes: its eyes, its fire, a roar
+      const f = F(e.id), tm = TEAMS[e.team];
+      if (isMe(e.id)) setBuild(false);
+      fx.hops.push({ look: f.look, x0: e.fx, y0: e.fy, x1: e.x, y1: e.y, t: G.time });
+      if (where(e.x, e.y)[0] > 0.02) { motes(fx.parts, e.x, e.y - 20, 18, tm.flame, 14, 50); dust(fx.parts, e.x, e.y + 4, 8, 40, EARTH, 6); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 30, life: 0.45, max: 0.45, col: tm.light }); }
+      if (quiet()) break;
+      sfx('mechIn', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 3);
+      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
+      else if (me && isMe(e.by)) toast(`${f.name} took the Golem you left standing`, 'bad');
+      else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
       break;
     }
     case 'mechDown': {
@@ -589,9 +602,9 @@ function onEvent(e) {
       if (quiet()) break;
       sfx('mechDown', e.x, e.y, 1, 0.3); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 7);
       const k = e.by ? F(e.by) : null, tm = G.m.teams[e.team], pts = e.points ? ` +${e.points}` : '';
-      if (isMe(e.id)) toast(k ? `${k.name} brought your Golem down. You got out!` : 'Your Golem’s fire burned out', 'bad');
+      if (isMe(e.id)) toast(k ? (e.empty ? `${k.name} broke your Golem with nobody in it` : `${k.name} brought your Golem down. You got out!`) : 'Your Golem’s fire burned out', 'bad');
       else if (k && isMe(k.id)) { banner(`Golem down!${pts}`, `You broke ${esc(tm.name)}’s Golem`, 'gold', 2.6); buzz([20, 40, 60]); }
-      else if (me && k) toast(k.team === me.team ? `${k.name} brought ${tm.name}’s Golem down${pts}` : e.team === me.team ? `${f.name}’s Golem is down (they got out)` : `${G.m.teams[k.team].name} brought ${tm.name}’s Golem down`, k.team === me.team ? 'gold' : e.team === me.team ? 'bad' : '');
+      else if (me && k) toast(k.team === me.team ? `${k.name} brought ${tm.name}’s Golem down${pts}` : e.team === me.team ? `${f.name}’s Golem is down (${e.empty ? 'nobody was in it' : 'they got out'})` : `${G.m.teams[k.team].name} brought ${tm.name}’s Golem down`, k.team === me.team ? 'gold' : e.team === me.team ? 'bad' : '');
       else if (me) toast(e.team === me.team ? `${f.name}’s Golem burned out` : `${tm.name}’s Golem burned out`);
       break;
     }
@@ -803,7 +816,7 @@ function boot() {
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
-  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team, G.me) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {

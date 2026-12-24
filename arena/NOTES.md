@@ -1,9 +1,40 @@
 # Hearthenfell · notes
 
-Updated 23 Dec 2026, version **0.10.4** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.10.5** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.10.5 (24 Dec 2026): you climb into the Golem. NOT live yet (it brings 0.10.4 with it, which never went live by itself)
+
+**What Connor said:** "make it so you have to get inside of it after you make it", "let anyone on you team get in", and "im not sure how to keep
+stealing from happening within the team thou". Hence: whoever paid has it to themselves for 20 s, then any teammate can take it; a bot never
+takes one a person paid for.
+
+- **Bought, it stands there empty** (`raiseMech`, mech.js): `m.golems`, a synced list, each `{ id, empty, by, team, x, y, aim, holdT, mech: { hp, max, boltT,
+  wakeT } }`. It's shaped like a fighter nobody steers, so blows, arrows, embers and fire work on it as on any other: loops that mean "everyone who
+  can be hit or bumped into" go over `bodies(m)` (physics.js); `m.fighters` is still only the people.
+- **Getting in** is "use" (E, or the touch button "Get in") within reach of it (`useTarget` kind `golem`, before anything else in reach) → `boardMech`. From
+  there it is the Golem of before (`f.mech`). It still comes to life for 4 s from when it was bought; one that's awake already moves 0.6 s after you get in.
+- **Whose:** `mechWait(m, f, g)`: seconds until you may get in, 0 or Infinity. One standing empty per buyer. `mech.hold` and `mech.start` in config.js.
+- **Its fire** (= its health) keeps for those 20 s, then burns as usual, so one left behind is gone after 140 s. The other teams can break it:
+  they get the points as always. Turrets shoot an empty one only with nobody else in range, towers never.
+- **Solid** for everybody (also in the online copy: `step`, netplay.js). A bot stuck behind its own team's empty one squeezes past (`slipT`): one left in
+  a gate would have shut the whole team in.
+- **Bots** climb into their own at once (`golemFor`, `toGolem`), or into one another bot left standing.
+- To see: dark eyes and a cold furnace until someone is in it, a gold arrow over it if you may get in, the buyer's name and the seconds if you can't
+  yet, hollow on the map, GOLEM at the edge of the screen when yours is out of sight; you hop up into it and it wakes. The roar moved from
+  `mechUp` to `mechIn` (audio.js).
+
+Measured (simulation and this machine's emulator; feel, sounds in the ear, real people, 120 Hz screens and slow graphics chips can't be):
+- All checks pass on the frozen copy, the online ones against a local server; `sound_check` once missed its music level by a hair (0.0410, wanted
+  0.0412) and passed on every rerun.
+- Bots climb in 0.1 s after theirs is up (it rises beside them). 40 whole matches: 1.55 Golems a match (0.10.4: 1.45), 85% brought down (82%), 18%
+  put a Hearth out (15%): the same, within the noise. 16 matches of `stuck.mjs`: never stuck at home.
+- Online, 130 ms and jittery (`lag_check climb`): in it 0.28 s after pressing; leaning on it from all sides, 0 px into it, corrections 0.6 px (p95).
+- Emulated phone slowed 6x, a crowded fight (`bench_view`, middle of five turns): 13.6 ms of work a frame, 0.10.3 13.8.
+- `smooth_check` "failed under load" for days: on about one map in three its walk ran into a chest. The live version did the same; it was the
+  test. It clears the chests now.
 
 ## 0.10.4 (24 Dec 2026): a real sidestep, solid swords, Golems that find their way out. NOT live yet
 
@@ -989,11 +1020,11 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
 | `node test/build_check.mjs` | building: a tap builds, a drag draws a wall line, a held finger or a right-click opens a piece's panel (and nothing else does) |
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 9 situations |
-| `node test/lag_check.mjs [good\|ok\|bad\|awful\|away]` | the netplay on five kinds of connection, without a browser: how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
+| `node test/lag_check.mjs [good\|ok\|bad\|awful\|away\|mech\|climb]` | the netplay on five kinds of connection, without a browser (and driving a Golem, and climbing into one): how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
 | `node test/walk_check.mjs` (about 15 s) | speed comes and goes smoothly; the body comes round to the aim; the legs step the way you walk, also in a swing; a phone's run is face first |
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
-| `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, call up, walk, slam, bolt, wrecked |
+| `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
