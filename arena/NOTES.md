@@ -5,7 +5,7 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.11.0 (24 Dec 2026): the Mortar is a building, losing costs XP, spells with life. NOT LIVE: waits for Connor's yes
+## 0.11.0 (24 Dec 2026): the Mortar is a building, losing costs XP, spells with life, crates
 
 **What Connor said:** "I'm thinking about moving it from a spell to a entire thing that you can build, while keeping everything uniform and even in the building menu", "just make it to where you
 can put it anywhere", "you have to use it, and when your player uses it, it shoots with a cooldown", "it can be used as defensive, it can be used as offensive". And: "the armor particle effects
@@ -53,9 +53,22 @@ Measured (simulation and this machine's emulator; not the feel in the hand, the 
 - Seven new sounds (audio.js), every spell its own. Measured for loudness, not heard by anyone yet.
 - `bench_view`, same phone, middle of five: 0.10.8 11.2 ms, this 12.0 (60 a second), `+spells` (new: spells going off all the time) 15.3 (57 a second). `lag_check` (new: a Fireball every 2.6 s, 130 ms away): 13 pressed, 13 left, each shown once.
 
-### Next, not built: crates (cosmetics)
-Connor wants something to open. Whenever they're made, they must hold (24 Dec): **skins for the Golem, skins for buildings, skins for Fireballs and for spell effects**. Show Connor ideas or a mock-up first, and let Connor pick. (Not the supply crates that land in a match.)
-Then **version 1.0** ("not now but soon").
+### Chromebooks (24 Dec)
+Connor: "Make sure auto aim and everything like that works for Chromebook while not being overpowered", "And all the functions".
+- **J** auto-aims as a phone's button does. **Clicking** now gets help too (`aimHelp`, input.js), as a trackpad can't point while your hands walk and click: a blade within 11° of an enemy in reach (40° once the pointer's been left alone half a second), a bow within 5° (10°), and the bow goes 80% of the way and leads by half.
+- **How good it is** (`node test/aim_check.mjs`): bow against somebody dodging, 150 px off: J 46%, 240 px off 32%; trackpad 29%, against 27% for a pointer held right on them. Sword beside you: about 80% either way. Pointing away from them: nothing.
+- **Fixed:** two fingers sliding swapped weapons over and over (one swap a slide now); a palm on the pad took auto-aim away (it takes 40 px of real movement); after touching the screen, the pad didn't take over again.
+- `node test/chromebook_check.mjs`: every key, the pad, a finger, and going between them. Not tried on a real Chromebook.
+
+### Crates (cosmetics): built 24 Dec
+Connor: "I wish there were crates that you open"; "Make sure the supply crates have a skins for golem and buildings whenever you make them and skins for fireballs and spell effects"; "sound effects and feedback that is satisfying"; "a good variety of skins"; "maybe there's auras". (Not the supply crates that land in a match.)
+- **Earning** (`giveCrates`, menus.js): one for each new highest level, one for all three of a day's challenges. Losing XP and climbing back gives none. A save from before starts with up to five. Never for money, never the same skin twice, never more crates than skins left. `Records`: crates, crated (the level the last one was for), skins (`'golem:3'`), skinsSeen, daily.crate.
+- **What's in them** (`SKINS`, data.js): 49. Golem 10, buildings 10, Fireball 10, spell effects 10, auras 9. Five rarities (`SKIN_TIERS`; Connor: "a lot of different rarities so it's like a dopamine hit"): Fine 50%, Rare 28%, Epic 14%, Legendary 6.5%, Mythic 1.5%, shown in the panel. As one runs out, the others share its chance. **Auras are only Legendary or Mythic** (Connor: "The auras need to be rare"): about one crate in 31 to begin with. Saves and pages say a skin by its number in the list, so **add new ones at the end**. Golems and buildings are the usual pictures repainted once each and kept (`dressed`, skins.js): stone, wood and crystal change, the team's colours never do. Fireballs and spells are drawn from a few colours, and some carry little leaves, petals, stars.
+- **Buildings and teammates:** Connor saw that skins would clash when several people build one fort. So **only the big buildings wear a skin, each its builder's; walls, fences and doors are shared and always plain**. Everybody sees it.
+- **Others see yours:** the numbers go with `look` in hello; `lookFrom` keeps only ones that exist and sends `look.skins` = [golem, build, fire, magic, aura]. A Golem carries its caller's skin whoever gets in (`mech.skin`). The server can't check you own one (nothing about XP is on the server), the same as level unlocks. Pages from before just draw the plain ones. About 1 bot in 3 has one, never better than Rare, none for buildings.
+- **Opening** (crates.js, `#crateBox`): three taps, each hopping, cracking and leaking more light; then it swells and hums, 0.7 s to 2.3 s, its light climbing from colour to colour with a rising note, and stopping at the skin's own; then the burst: the screen jumps, a beam in its colour, planks, confetti, buzz on phones, and the name slams in. It's yours before the first tap, so closing the page loses nothing. Calm for people who ask for less motion. Rainbow changes colour 3 times a second and no faster: over a Frost ring more would be a strobe.
+- **Speed** (`bench_view`, slowed 6x, middle of five, work a frame; a busier machine than the figures above): 0.10.8 17.6 ms, before crates 19.4, now 17.9; `+spells` 22.3 before, 23.6 now; `+skins` (all 18 in auras and skins, three Golems, spells all the time) 25.0.
+- The lobby has a **Crates** button (with how many), and the results screen offers to open one. `node test/crate_check.mjs` (new); `bench_view` `+skins` (new).
 
 ## 0.10.8 (24 Dec 2026): the Mortar scroll. LIVE (24 Dec 2026)
 

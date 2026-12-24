@@ -89,7 +89,7 @@ export function initLobby(settings, save) {
         const open = CUSTOM[k].options.map((o, i) => i).filter(i => unlockLevel(k, i) <= lv);
         c[k] = open[Math.floor(Math.random() * open.length)];
       }
-      settings.look = c; save(); drawLocker();
+      settings.look = Object.assign({}, settings.look || {}, c); save(); drawLocker();   // (skins from crates stay on)
     }
   });
   $('locker').addEventListener('input', e => {
@@ -208,6 +208,7 @@ function placeStage(col) {
 }
 // Little pixel pictures for the menu buttons.
 const UI_ICONS = {
+  crate:   ['wwwwwwwww', 'w.......w', 'wwwwwwwww', 'w..www..w', 'w..w.w..w', 'w..www..w', 'wwwwwwwww'],
   shirt:   ['.ww...ww.', 'wwww.wwww', 'wwwwwwwww', '.wwwwwww.', '..wwwww..', '..wwwww..', '..wwwww..'],
   friends: ['..ww...ww.', '.wwww.wwww', '.wwww.wwww', '..ww...ww.', '.wwww.wwww', 'wwwwwwwwww', 'wwwwwwwwww'],
   flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],

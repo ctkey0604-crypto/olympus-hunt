@@ -26,7 +26,7 @@ export function mechCheck(m, team, f) {
 export function raiseMech(m, f, x, y) {
   const M = m.cfg.mech, wakeT = m.time + M.wake;
   const g = { id: m.nextId++, empty: true, by: f.id, team: f.team, x, y, vx: 0, vy: 0, mx: 0, my: 0, aim: Math.PI / 2, r: M.r, alive: true, moving: false, act: null,
-    dmgTaken: 0, hurtT: -9, hurtBy: 0, slowT: -9, holdT: m.time + M.hold, mech: { hp: M.hp, max: M.hp, boltT: wakeT, wakeT } };
+    dmgTaken: 0, hurtT: -9, hurtBy: 0, slowT: -9, holdT: m.time + M.hold, mech: { hp: M.hp, max: M.hp, boltT: wakeT, wakeT, skin: (f.look && f.look.skins && f.look.skins[0]) || 0 } };   // (skin: whoever called it up)
   m.golems.push(g);
   emit(m, 'mechUp', { id: f.id, golem: g.id, team: f.team, x, y });
   return g;
@@ -43,7 +43,7 @@ export function boardMech(m, f, g) {
   const M = m.cfg.mech, i = m.golems.indexOf(g), ready = m.time + M.start; if (i < 0) return;
   m.golems.splice(i, 1);
   emit(m, 'mechIn', { id: f.id, team: f.team, x: g.x, y: g.y, fx: f.x, fy: f.y, by: g.by });
-  f.mech = { hp: g.mech.hp, max: g.mech.max, boltT: Math.max(g.mech.boltT, ready), wakeT: Math.max(g.mech.wakeT, ready) };
+  f.mech = { hp: g.mech.hp, max: g.mech.max, boltT: Math.max(g.mech.boltT, ready), wakeT: Math.max(g.mech.wakeT, ready), skin: g.mech.skin || 0 };
   Object.assign(f, { x: g.x, y: g.y, px: g.x, py: g.y, vx: 0, vy: 0, wx: 0, wy: 0, r: g.r, aim: g.aim, act: null, rollT: 0, sprinting: false, exhausted: false, shieldT: 0, cd: f.mech.wakeT - m.time });
 }
 // Both at once: someone in one, there and then (the tests).

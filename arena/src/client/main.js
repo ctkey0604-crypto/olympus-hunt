@@ -15,13 +15,15 @@ import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, s
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
-import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, showRecords, teamTables } from './menus.js';
+import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, saveRecords, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL, STARRY } from './art.js';
+import { initCrates, drawCrates, resultCrates } from './crates.js';
+import { fireCols, spellCols, skinOf } from './skins.js';
 import { bodyFrames } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
@@ -57,7 +59,7 @@ function startTitle() {
   G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0;
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
-  showRecords(); drawLocker();   // (a level up may have unlocked something)
+  showRecords(); drawLocker(); drawCrates();   // (a level up may have unlocked something)
   if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
 }
@@ -286,7 +288,7 @@ function frameBody(ts) {
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
       } else if (!c.hidden) { c.hidden = true; c.dataset.match = ''; }
       hide($('touch'), !(Input.mode === 'touch' && G.me.alive && !G.paused && m.phase !== 'over' && !showBoard));
-      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); }
+      if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); resultCrates(); }
       took('hud', tHud);
     }
   }
@@ -606,10 +608,10 @@ function onEvent(e) {
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
     case 'charge': if (e.s === 'fireball') { sfx('fireGather', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.6 : 0); break; } sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
-      const f = F(e.id), col = SPELL_COL[e.s] || STARRY[2];
+      const f = F(e.id), fs = skinOf(f.look, 'fire'), ms = skinOf(f.look, 'magic'), col = ms && e.s !== 'mortar' ? spellCols(ms, e.s, G.time)[2] : SPELL_COL[e.s] || STARRY[2], FC = fs ? fireCols(fs, G.time) : FIRE, cols = fs ? t => fireCols(fs, t) : null;
       if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
         const c = Math.cos(f.aim), sn = Math.sin(f.aim), x = f.x + c * 14, y = f.y + sn * 9, [v] = where(x, y);
-        if (v > 0.03) { fx.booms.push({ x, y: y - 20, r: 13, life: 0.16, max: 0.16 }); sparks(fx.parts, x, y, 20, 10, f.aim, 1.1, 230); embers(fx.parts, x, y, 18, 5, FIRE, 14, 34); smoke(fx.parts, x, y, 18, 4, 7, undefined, 12); dust(fx.parts, f.x - c * 8, f.y + 5, 6, 48, EARTH, 6); fx.rings.push({ x, y: y - 14, r0: 4, r1: 26, life: 0.25, max: 0.25, col: '#ffd463' }); }
+        if (v > 0.03) { fx.booms.push({ x, y: y - 20, r: 13, life: 0.16, max: 0.16, cols }); sparks(fx.parts, x, y, 20, 10, f.aim, 1.1, 230, FC); embers(fx.parts, x, y, 18, 5, FC, 14, 34); smoke(fx.parts, x, y, 18, 4, 7, undefined, 12); dust(fx.parts, f.x - c * 8, f.y + 5, 6, 48, EARTH, 6); fx.rings.push({ x, y: y - 14, r0: 4, r1: 26, life: 0.25, max: 0.25, col: FC[1] }); }
         sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
         break;
       }
@@ -623,12 +625,12 @@ function onEvent(e) {
         sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
         break;
       }
-      const [v] = where(e.x, e.y), put = (k, max, o) => fx.spells.push(Object.assign({ k, x: e.tx, y: e.ty, life: max, max }, o)), mine = isMe(e.id);
-      if (e.s === 'fireball') { put('launch', 0.24, { aim: f.aim }); sparks(fx.parts, e.x + Math.cos(f.aim) * 10, e.y + Math.sin(f.aim) * 8, 9, 10, f.aim, 1, 220); smoke(fx.parts, e.x, e.y, 6, 2, 6); }
-      else if (e.s === 'mend') { put('mend', 1); motes(fx.parts, e.tx, e.ty, 10, ['#7ad66a', '#d8ffd0'], 12, 46); }
-      else if (e.s === 'frost') { put('frost', 1.6); burst(e.tx, e.ty, 14, ['#ffffff', '#bfe3ff', '#8fc6f0'], 170, 4, 2); }
+      const [v] = where(e.x, e.y), MC = spellCols(ms, e.s, G.time), put = (k, max, o) => fx.spells.push(Object.assign({ k, x: e.tx, y: e.ty, life: max, max, skin: e.s === 'fireball' ? fs : ms }, o)), mine = isMe(e.id);
+      if (e.s === 'fireball') { put('launch', 0.24, { aim: f.aim }); sparks(fx.parts, e.x + Math.cos(f.aim) * 10, e.y + Math.sin(f.aim) * 8, 9, 10, f.aim, 1, 220, FC); smoke(fx.parts, e.x, e.y, 6, 2, 6); }
+      else if (e.s === 'mend') { put('mend', 1); motes(fx.parts, e.tx, e.ty, 10, [MC[2], MC[1]], 12, 46); }
+      else if (e.s === 'frost') { put('frost', 1.6); burst(e.tx, e.ty, 14, [MC[0], MC[1], MC[2]], 170, 4, 2); }
       else if (e.s === 'ward') put('ward', 0.24);
-      else if (e.s === 'blink') { put('blink', 0.45, { x: e.x, y: e.y, tx: e.tx, ty: e.ty, look: f.look }); motes(fx.parts, e.tx, e.ty, 8, [col, '#ffffff'], 9, 30); fx.booms.push({ x: e.tx, y: e.ty - 5, r: SPELLS.blink.r, life: 0.34, max: 0.34, arcane: true }); sparks(fx.parts, e.tx, e.ty, 6, 12, 0, 7, 240, ['#ffffff', '#d9c2ff', '#b68cff']); fx.rings.push({ x: e.tx, y: e.ty - 2, r0: 6, r1: SPELLS.blink.r * 1.4, life: 0.4, max: 0.4, col: '#d9c2ff' }); G.shake = Math.max(G.shake, mine ? 4 : v * 3); }
+      else if (e.s === 'blink') { put('blink', 0.45, { x: e.x, y: e.y, tx: e.tx, ty: e.ty, look: f.look }); motes(fx.parts, e.tx, e.ty, 8, [col, '#ffffff'], 9, 30); fx.booms.push({ x: e.tx, y: e.ty - 5, r: SPELLS.blink.r, life: 0.34, max: 0.34, arcane: true, cols: ms ? t => { const M = spellCols(ms, 'blink', t); return [M[0], M[1], M[2], M[2], M[3], M[3]]; } : null }); sparks(fx.parts, e.tx, e.ty, 6, 12, 0, 7, 240, [MC[0], MC[1], MC[2]]); fx.rings.push({ x: e.tx, y: e.ty - 2, r0: 6, r1: SPELLS.blink.r * 1.4, life: 0.4, max: 0.4, col: MC[1] }); G.shake = Math.max(G.shake, mine ? 4 : v * 3); }
       sfx({ fireball: 'fireLaunch', mend: 'mending', ward: 'wardUp', frost: 'frostNova', blink: 'blinkAway' }[e.s] || 'spell', e.x, e.y, 1, mine ? 0.7 : 0);
       if (e.s === 'fireball' || e.s === 'frost') G.shake = Math.max(G.shake, mine ? 3 : v * 2); if (mine) buzz(e.s === 'fireball' ? 35 : 20);
       if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
@@ -687,14 +689,15 @@ function onEvent(e) {
       break;
     }
     case 'fireball': {
+      const o = e.by && G.byId.get(e.by), fs = o && e.s !== 'ember' ? skinOf(o.look, 'fire') : 0, FC = fs ? fireCols(fs, G.time) : FIRE, cols = fs ? t => fireCols(fs, t) : null, HOT = fs ? [FC[3], FC[1], FC[4]] : ['#ff7a2b', '#ffd463', '#d9493b'];
       if (e.s === 'bolt') {                              // a Golem's: the biggest there is
         const [v] = where(e.x, e.y);
-        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r, life: 0.36, max: 0.36 }); sparks(fx.parts, e.x, e.y, 7, 18, 0, 7, 260); embers(fx.parts, e.x, e.y, 6, 12, FIRE, 40, 52); smoke(fx.parts, e.x, e.y, 9, 7, 10, undefined, 34); burst(e.x, e.y - 4, 6, ['#ff7a2b', '#ffd463', '#d9493b'], 150, 8, 2); chips(fx.parts, e.x, e.y, 4, 7, EARTH, 0, 7, 130); for (const [q, t] of [[1, 0.32], [1.5, 0.5]]) fx.rings.push({ x: e.x, y: e.y - 2, r0: 6, r1: e.r * q, life: t, max: t, col: q > 1 ? '#ff9a3c' : '#fff0b0' }); }
+        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r, life: 0.36, max: 0.36, cols }); sparks(fx.parts, e.x, e.y, 7, 18, 0, 7, 260, FC); embers(fx.parts, e.x, e.y, 6, 12, FC, 40, 52); smoke(fx.parts, e.x, e.y, 9, 7, 10, undefined, 34); burst(e.x, e.y - 4, 6, HOT, 150, 8, 2); chips(fx.parts, e.x, e.y, 4, 7, EARTH, 0, 7, 130); for (const [q, t] of [[1, 0.32], [1.5, 0.5]]) fx.rings.push({ x: e.x, y: e.y - 2, r0: 6, r1: e.r * q, life: t, max: t, col: q > 1 ? FC[2] : FC[0] }); }
         sfx('golemBlast', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 7); if (v > 0.6) buzz(35);
         break;
       }
       if (e.s === 'cinder') {                            // one of its cinders comes down
-        if (where(e.x, e.y)[0] > 0.03) { fx.booms.push({ x: e.x, y: e.y - 3, r: 10, life: 0.2, max: 0.2 }); sparks(fx.parts, e.x, e.y, 4, 3, 0, 7, 130); embers(fx.parts, e.x, e.y, 4, 2, FIRE, 10, 36); } sfx('fireHit', e.x, e.y, 0.45);
+        if (where(e.x, e.y)[0] > 0.03) { fx.booms.push({ x: e.x, y: e.y - 3, r: 10, life: 0.2, max: 0.2, cols }); sparks(fx.parts, e.x, e.y, 4, 3, 0, 7, 130, FC); embers(fx.parts, e.x, e.y, 4, 2, FC, 10, 36); } sfx('fireHit', e.x, e.y, 0.45);
         break;
       }
       if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s)
@@ -703,9 +706,9 @@ function onEvent(e) {
       }
       const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke
       if (v > 0.03) {
-        const turn = Math.random() * 6; fx.spells.push({ k: 'fireball', x: e.x, y: e.y, r: e.r, turn, life: 0.95, max: 0.95 }); fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 4, life: 0.42, max: 0.42 });
-        for (let i = 0; i < 4; i++) { const a = turn + i * 1.7, d = e.r * 0.8, max = 0.26; fx.booms.push({ x: e.x + Math.cos(a) * d, y: e.y - 6 + Math.sin(a) * d * 0.7, r: 15, life: max + 0.09 + i * 0.06, max }); }
-        sparks(fx.parts, e.x, e.y, 8, 16, 0, 7, 280); smoke(fx.parts, e.x, e.y, 12, 7, 10, ['#6b5a50', '#4a3d38', '#958d83'], 34); embers(fx.parts, e.x, e.y, 6, 10, FIRE, 40, 54); chips(fx.parts, e.x, e.y, 4, 6, EARTH, 0, 7, 140);
+        const turn = Math.random() * 6; fx.spells.push({ k: 'fireball', x: e.x, y: e.y, r: e.r, turn, skin: fs, life: 0.95, max: 0.95 }); fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 4, life: 0.42, max: 0.42, cols });
+        for (let i = 0; i < 4; i++) { const a = turn + i * 1.7, d = e.r * 0.8, max = 0.26; fx.booms.push({ x: e.x + Math.cos(a) * d, y: e.y - 6 + Math.sin(a) * d * 0.7, r: 15, life: max + 0.09 + i * 0.06, max, cols }); }
+        sparks(fx.parts, e.x, e.y, 8, 16, 0, 7, 280, FC); smoke(fx.parts, e.x, e.y, 12, 7, 10, ['#6b5a50', '#4a3d38', '#958d83'], 34); embers(fx.parts, e.x, e.y, 6, 10, FC, 40, 54); chips(fx.parts, e.x, e.y, 4, 6, EARTH, 0, 7, 140);
       }
       sfx('fireBurst', e.x, e.y, 1.15); G.shake = Math.max(G.shake, v * 7); if (v > 0.6) buzz(45);
       break; }
@@ -1032,7 +1035,7 @@ function boot() {
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin(); initPerf();
-  initLobby(Settings, saveSettings);
+  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates();
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));

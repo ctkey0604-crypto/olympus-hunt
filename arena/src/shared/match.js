@@ -7,7 +7,7 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs, bodies } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } from './data.js';
+import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { clamp } from './util.js';
@@ -71,6 +71,8 @@ function botLook(m, T) {
   if (c.style === 5 && rnd(m) < 0.6) c.style = 0;     // fewer bald heads
   c.hat = rnd(m) < 0.55 ? 0 : Math.min(c.hat, 4);      // bots wear the plainer hats (the horned helm and crown are earned)
   if (c.outfit >= 10) c.outfit -= 10;
+  // about one in three has a skin from a crate, never better than Rare, and none for buildings. Not from the match's dice.
+  const q = Math.imul((m.seed | 0) ^ (m.nextId * 7919), 2654435761) >>> 0, on = ['golem', 'fire', 'magic'][(q >>> 20) % 9]; if (on) { const ok = SKINS[on].map((s, i) => i).filter(i => i && SKINS[on][i].tier < 3); c[on] = ok[(q >>> 9) % ok.length]; }
   return lookFrom(c, T);
 }
 // The weapon your team's armory gives you (the kind you picked, at the armory's level), or null with no armory.

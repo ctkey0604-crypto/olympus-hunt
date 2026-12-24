@@ -2,7 +2,7 @@
 // Choices and records are kept in this browser only (localStorage), and the game works without them.
 
 import { PLAYTEST } from '../shared/config.js';
-import { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
+import { SKINS, TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
 import { matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
 import { esc, fmtTime } from './hud.js';
 import { bodyFrames } from './body.js';
@@ -27,7 +27,7 @@ export const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0 });
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, skins: [], skinsSeen: [] });
 export const saveRecords = () => save(REC, Records);
 export const saveSettings = () => save(KEY, Settings);
 
@@ -42,6 +42,14 @@ export function daily() {
   return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
 }
 const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
+// Crates (opened in crates.js): one for each level above the last one that gave one, never more than there are skins left. A save from before
+// there were crates starts with up to five.
+const SKIN_N = Object.values(SKINS).reduce((a, l) => a + l.length - 1, 0);
+export function giveCrates(extra = 0) {
+  const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5);
+  const n = Math.max(0, Math.min(Math.max(0, lv - Records.crated) + extra, SKIN_N - Records.skins.length - Records.crates));
+  Records.crated = Math.max(Records.crated, lv); Records.crates += n; return n;
+}
 // Everything that unlocks above level a, up to and including level b.
 export function unlocksBetween(a, b) {
   const out = [];
@@ -77,8 +85,10 @@ export function recordMatch(m, me, won, quit = false) {
     const total = Records.xp - xp0;
     if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
     Records.top = topLevel();
+    const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) Records.daily.crate = true;
+    const crates = giveCrates(daily3 ? 1 : 0);
     const after = levelOf(Records.xp);
-    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, place: r.place, won };
+    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, crates, place: r.place, won };
   }
   save(REC, Records);
   return res;
@@ -114,7 +124,7 @@ export function drawBrand() { drawWordmark($('brand'), 2); }
 export function buildMenu(onPlay) {
   drawBrand();
   // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress' };
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', settings: 'Settings', progress: 'Your progress', crates: 'Crates' };
   let closing = 0;
   const open = name => {
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
@@ -180,11 +190,11 @@ export function howtoHTML(touch) {
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
-    ['Attack', 'Click (aims at the mouse), or <kbd>J</kbd> to auto-aim. Hold to keep swinging, or to draw a bow'],
+    ['Attack', 'Click (aims at the pointer, with a little help onto an enemy), or <kbd>J</kbd> to auto-aim: easiest on a trackpad, no pointing needed. Hold to keep swinging, or to draw a bow'],
     ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
     ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
-    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
+    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, two fingers on a trackpad, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
     ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
@@ -263,7 +273,7 @@ export function showResults(m, me, prog) {
   if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
   const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
-  $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  $('rUnlocks').innerHTML = (prog.crates ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>NEW</b><span>${prog.crates > 1 ? prog.crates + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
   const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };

@@ -13,6 +13,9 @@
 // Laptop: WASD or arrows move, Shift sprints, Space (or right click) rolls, the mouse aims, click attacks, E uses,
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
+// Chromebook (keys and a trackpad, maybe a screen you can touch): a click near an enemy is helped onto them, more so when the pointer is
+//   being left alone (you can't walk, point and click all at once on a trackpad: `aimHelp`); two fingers sliding swap once, not twenty times;
+//   a palm brushing the pad doesn't take auto-aim away; and it goes between fingers, keys and pad by itself.
 
 import { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
 import { hiddenFrom, weaponOf, spellOf, mortarReach } from '../shared/combat.js';
@@ -37,7 +40,7 @@ export const Input = {
   down: new Set(),
   latch: {},                         // presses waiting for the next rules tick (so a very quick tap still counts)
   held: { atk: false, use: false },  // touch buttons and mouse buttons
-  mouse: { x: 0, y: 0, t: -99, hand: false },
+  mouse: { x: 0, y: 0, t: -99, hand: false, moveT: -99, run: 0, wheelT: -99 },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
   toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null, trail: [], auto: null },   // aiming a firebomb or a spell from its button (auto: the spot a mortar picked by itself)
@@ -77,10 +80,20 @@ export function bindInput(canvas, ui) {
   });
   addEventListener('keyup', e => I.down.delete(e.code));
   addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = false; });
-  addEventListener('wheel', e => { if (I.enabled && Math.abs(e.deltaY) > 2) I.press('swap'); }, { passive: true });
+  addEventListener('wheel', e => {                         // (a slide of two fingers is one long stream of these: one swap, till it's been quiet a moment; a pinch isn't one)
+    if (!I.enabled || e.ctrlKey || Math.abs(e.deltaY) <= 2) return;
+    const now = performance.now() / 1000, on = now - I.mouse.wheelT < 0.18; I.mouse.wheelT = now; if (!on) I.press('swap');
+  }, { passive: true });
 
   canvas.addEventListener('contextmenu', e => e.preventDefault());
-  canvas.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; if (I.mode === 'keys') setMode('mouse'); } });
+  canvas.addEventListener('pointermove', e => { 
+    if (e.pointerType !== 'mouse') return;
+    const M = I.mouse, now = performance.now() / 1000, far = Math.hypot(e.clientX - M.x, e.clientY - M.y);
+    M.run = now - M.moveT > 0.25 ? far : M.run + far; M.x = e.clientX; M.y = e.clientY; if (far > 1) M.moveT = now;
+    // on keys or fingers, the pointer takes over once it really goes somewhere (not a palm brushing the pad)
+    if (I.mode !== 'mouse' && (M.run < 40 || I.stick.id !== null || I.aimStick.id !== null || I.toss.id !== null)) return;
+    M.t = now; setMode('mouse');
+  });
   canvas.addEventListener('pointerdown', e => {
     if (e.pointerType !== 'mouse') return;
     I.mouse.x = e.clientX; I.mouse.y = e.clientY; I.mouse.t = performance.now() / 1000; I.mouse.hand = true; setMode('mouse');
@@ -288,6 +301,24 @@ export function autoAim(m, me, facing, view, lockId = 0) {
   return best;
 }
 
+// Pointing and clicking: an attack that's nearly on an enemy is helped the rest of the way. `still`: the pointer has been left alone for half a
+// second (on a trackpad, because your fingers are on the keys or clicking). Never far: you have to point at them, and a bow only goes part of
+// the way and leads them by half, so hitting someone who dodges is still up to you. Gives the aim, and whom it helped with (0: nobody).
+export const AIM_HELP = { blade: [0.2, 0.7], bow: [0.08, 0.17], pull: 0.8, lead: 0.5 };   // (either side, in radians: pointing, and left alone)
+export function aimHelp(m, me, ang, still, view) {
+  const W = WEAPONS[weaponOf(me).w], bow = W.kind === 'bow', range = bow ? 270 : W.reach + 14, cone = (bow ? AIM_HELP.bow : AIM_HELP.blade)[still ? 1 : 0];
+  let best = null, bs = cone;
+  for (const g of bodies(m)) {
+    if (!g.alive || g.empty || g.team === me.team || hiddenFrom(m, g, me)) continue;
+    if (view && (g.x < view.x0 || g.x > view.x1 || g.y - 10 < view.y0 || g.y > view.y1)) continue;
+    if (Math.hypot(g.x - me.x, g.y - me.y) > range + (g.mech ? g.r : 0) || (bow && !lineClear(m.map, me.x, me.y, g.x, g.y, me.team))) continue;
+    const da = turnTo(ang, bow ? leadAim(me, g, AIM_HELP.lead) : leadAim(me, g));
+    if (Math.abs(da) < bs) { bs = Math.abs(da); best = { id: g.id, da }; }
+  }
+  return best ? { id: best.id, aim: ang + best.da * (bow ? AIM_HELP.pull : 1) } : { id: 0, aim: ang };
+}
+const turnTo = (a, b) => ((b - a + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+
 // With no enemy to lock onto, a swing goes for what's next to you that it can hit: a tree, a rock, an enemy piece (the
 // one you face first). Fists and blades only. Gives the aim, or null.
 function hitAssist(m, me, facing) {
@@ -330,7 +361,7 @@ function velocity(g) {
 }
 // Where to aim at a target: with a bow, where they'll be when the arrow gets there (it flies faster the longer it's
 // drawn, as in fireArrow); with a blade, a touch ahead.
-function leadAim(me, t) {
+function leadAim(me, t, part = 1) {
   const W = WEAPONS[weaponOf(me).w], v = velocity(t);
   let lead = 0;
   if (W.kind === 'bow') {
@@ -339,7 +370,7 @@ function leadAim(me, t) {
     lead = Math.min(0.9, Math.hypot(t.x + v.vx * lead - me.x, t.y + v.vy * lead - me.y) / speed);   // once more, from where they'll be
   }
   else lead = 0.05;
-  lead += Input.lag;
+  lead = (lead + Input.lag) * part;
   return Math.atan2(t.y + v.vy * lead - me.y, t.x + v.vx * lead - me.x);
 }
 
@@ -559,6 +590,10 @@ export function sample(m, me, toWorld) {
   if (I.mode === 'mouse' && I.mouse.t > 0) {
     const w = toWorld(I.mouse.x, I.mouse.y);
     b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true; info.lock = 0;
+    if (!I.build.on && !gun && (b.atk || (me.act && me.act.type === 'draw'))) {   // (a bow is let go on the tick after the button: still drawn)
+      const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), h = aimHelp(m, me, b.aim, performance.now() / 1000 - I.mouse.moveT > 0.5, { x0: a0.x, y0: a0.y, x1: a1.x, y1: a1.y });
+      b.aim = h.aim; info.target = h.id;
+    }
   } else if (I.mode === 'touch' && S.id !== null && S.dragged) {
     b.aim = Math.atan2(S.y, S.x); info.manual = true; info.dragging = true; info.lock = 0;
   } else if (I.mode === 'touch' && S.release !== null) {

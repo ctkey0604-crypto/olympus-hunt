@@ -90,6 +90,7 @@
       <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthenfell</h1><p class="sub">colors v colors</p></div></div></div>
       <nav class="lobby-nav">
         <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
+        <button type="button" data-panel="crates"><img data-ui="crate" alt="">Crates</button>
         <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
         <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
@@ -132,6 +133,7 @@
     <aside class="lobby-panel" id="lobbyPanel" hidden>
       <div class="panel-head"><b id="panelTitle"></b><button type="button" id="panelClose" aria-label="Close">×</button></div>
       <div class="tab" id="tab-locker"><div id="locker"></div></div>
+      <div class="tab" id="tab-crates" hidden><div id="crates"></div></div>
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
@@ -160,9 +162,15 @@
     </div>
     <div class="row">
       <button type="button" id="rAgain" class="big">Play again</button>
+      <button type="button" id="rCrate" class="cratebtn" hidden></button>
       <button type="button" id="rMenu">Lobby</button>
     </div>
   </div>
+</div>
+
+<div id="crateBox" role="dialog" aria-modal="true" aria-label="Open a crate" hidden>
+  <button type="button" id="crTap" aria-label="Tap to open the crate"><canvas id="crCanvas" width="190" height="124"></canvas></button>
+  <div id="crFoot"><p id="crSay" role="status"></p><div id="crName" hidden></div><div id="crBtns" hidden><button type="button" class="big" id="crUse">Use it</button><button type="button" id="crNext"></button><button type="button" id="crKeep">Keep for later</button></div></div>
 </div>
 
 <div id="pause" hidden>

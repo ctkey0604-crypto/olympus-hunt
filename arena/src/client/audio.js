@@ -165,6 +165,7 @@ export function flute(d, t, n, dur, vol) {
   const v0 = vary; vary = 1; noise(g, t, Math.max(0.08, dur * 0.8), 0.1, 'bandpass', f * 2, f * 2, 3, 0.03); vary = v0;
 }
 const chime = (d, t, notes, gap, vol) => notes.forEach((n, i) => pluck(d, t + i * gap, n, vol));
+const swell = (d, t, dur, n) => { tone(d, t, dur, 0.26, 'triangle', 92, 300 + n * 90, dur * 0.75); tone(d, t, dur, 0.12, 'sine', 184, 600 + n * 180, dur * 0.8); noise(d, t, dur, 0.34, 'bandpass', 350, 2600 + n * 600, 0.9, dur * 0.9); const k = Math.round(dur / 0.1); for (let i = 1; i < k; i++) knock(d, t + dur * (1 - (1 - i / k) ** 1.4), 0.16 + 0.42 * (i / k), 190 + i * 14, 0.05); for (let i = 0; i < n; i++) { chime(d, t + i * 0.32 + 0.01, [[69, 73, 76, 81, 88][i]], 0, 0.36 + i * 0.05); glass(d, t + i * 0.32 + 0.01, 0.08 + i * 0.03, [69, 73, 76, 81, 88][i] + 12, 0.35); } };
 
 // ---- every sound in the game ----  (d: where it goes; t: when)
 const SFX = {
@@ -234,6 +235,19 @@ const SFX = {
     noise(d, t + 0.3, 1.4, 0.5, 'lowpass', 1500, 100, 0.7, 0.4); bits(d, t + 0.85, 0.4, 14, 420, 0.07);
   },
   ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
+  // a crate: two knocks, the lid going, and what was in it (a Legendary gets a fanfare)
+  crateKnock1: (d, t) => { knock(d, t, 0.8, 210, 0.12); bits(d, t + 0.05, 0.2, 3, 420, 0.04); steel(d, t, 0.1, 900, 0.15); },
+  crateKnock2: (d, t) => { knock(d, t, 1, 180, 0.14); knock(d, t + 0.07, 0.6, 260, 0.1); bits(d, t + 0.06, 0.28, 5, 460, 0.04); glass(d, t + 0.05, 0.14, 84, 0.5); },
+  crateKnock3: (d, t) => { knock(d, t, 1, 150, 0.16); boom(d, t, 0.4, 90, 0.2); bits(d, t + 0.05, 0.3, 6, 500, 0.04); },
+  // it hums louder and higher till it goes (CHARGE in crates.js), with a note each time its light climbs a colour (CLIMB)
+  crateCharge1: (d, t) => swell(d, t, 0.7, 1), crateCharge2: (d, t) => swell(d, t, 1.02, 2), crateCharge3: (d, t) => swell(d, t, 1.36, 3), crateCharge4: (d, t) => swell(d, t, 1.74, 4), crateCharge5: (d, t) => swell(d, t, 2.3, 5),
+  crateName: (d, t) => { thud(d, t, 0.6, 130, 0.16); steel(d, t, 0.12, 1500, 0.4); },
+  crateOpen: (d, t) => { boom(d, t, 0.66, 84, 0.35); knock(d, t, 0.75, 160, 0.16); noise(d, t, 0.4, 0.4, 'bandpass', 900, 3200, 0.7, 0.05); bits(d, t + 0.08, 0.3, 9, 480, 0.05); steel(d, t + 0.05, 0.25, 780, 0.5); },
+  reveal1: (d, t) => { chime(d, t, [64, 69, 73], 0.07, 0.34); },
+  reveal2: (d, t) => { chime(d, t, [64, 69, 73, 76, 81], 0.07, 0.36); flute(d, t + 0.3, 81, 0.5, 0.13); },
+reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d, t + 0.3, 81, 0.2, 0.14); flute(d, t + 0.48, 85, 0.6, 0.15); glass(d, t + 0.35, 0.16, 93, 0.8); },
+  reveal4: (d, t) => { chime(d, t, [57, 64, 69, 73, 76, 81, 85], 0.07, 0.38); horn(d, t + 0.1, 57, 0.8, 0.14); flute(d, t + 0.45, 81, 0.25, 0.15); flute(d, t + 0.68, 85, 0.9, 0.16); glass(d, t + 0.5, 0.2, 93, 1); thud(d, t, 0.5, 80, 0.3); },
+  reveal5: (d, t) => { boom(d, t, 0.55, 62, 0.6); [[57, 0, 0.3], [57, 0.32, 0.14], [64, 0.48, 0.3], [69, 0.8, 1.2]].forEach(([n, a, l]) => { horn(d, t + a, n, l, 0.15); horn(d, t + a, n - 12, l, 0.1); }); chime(d, t, [57, 64, 69, 73, 76, 81, 85, 88, 93], 0.055, 0.34); chime(d, t + 0.82, [69, 73, 76, 81, 85, 88, 93], 0.05, 0.34); flute(d, t + 0.8, 81, 0.22, 0.14); flute(d, t + 1.02, 85, 0.22, 0.14); flute(d, t + 1.24, 88, 0.9, 0.16); for (let i = 0; i < 6; i++) glass(d, t + 0.9 + i * 0.12, 0.13, 88 + [0, 5, 9, 12, 5, 9][i], 0.7); },
   // the spells: each its own (Fireball in three: gathering, let go, going off)
   fireGather: (d, t) => { noise(d, t, 0.3, 0.55, 'bandpass', 320, 3000, 0.9, 0.26); tone(d, t, 0.28, 0.26, 'triangle', 110, 420, 0.22); bits(d, t + 0.05, 0.12, 4, 1500, 0.05); },
   fireLaunch: (d, t) => { thud(d, t, 0.8, 130, 0.2); flame(d, t, 0.9, 0.55); air(d, t, 0.8, 2600, 500, 0.4, 0.7); tone(d, t, 0.22, 0.22, 'sawtooth', 300, 90, 0.004); },
@@ -287,7 +301,7 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 export const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['pickup', 'favor', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const TUNED = new Set(['pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)

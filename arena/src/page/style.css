@@ -1070,3 +1070,47 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 @property --p{syntax:'<number>';inherits:false;initial-value:0}
 @keyframes holdFill{to{--p:100}}
 body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left third; the rest of the ground is for building (tap, drag) */
+
+/* crates (crates.js): the panel, and one being opened over everything */
+.lobby-panel[data-open="crates"]{width:min(560px,94vw)}
+#crates{display:grid;gap:10px}
+.crtop{display:flex;align-items:center;gap:12px;padding:10px 12px;background:linear-gradient(#2a1e12,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px #ebc15244}
+.crtop canvas{width:80px;height:72px;image-rendering:pixelated;flex:none}
+.crtop div{flex:1;display:grid;gap:3px}.crtop b{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.05;color:var(--bone)}.crtop small{font-size:12px;line-height:1.35;color:var(--bone-dim)}
+.crtop .word{font-size:16px;padding:10px 20px;min-height:44px}
+.crgot{margin:0;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--bone-dim)}.crgot em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone)}.crgot .xpbar{flex:1;height:6px;display:block}
+.crshow{display:flex;align-items:center;gap:14px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
+.crshow canvas{width:300px;height:172px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}
+.crshow div{display:grid;gap:5px;justify-items:start;padding-right:10px}.crshow b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--bone)}.crshow span{font-size:13px}.crshow small{font-size:12px;color:var(--bone-mute)}.crshow .word{min-height:40px;padding:8px 16px}
+.crgrid .tile img{height:76px;width:auto;image-rendering:pixelated}
+.crgrid .tile.locked img{filter:brightness(.82) saturate(.9)}
+.lobby-nav button.hascrate{position:relative}
+.lobby-nav button.hascrate::after{content:attr(data-n);position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;font-size:10.5px;line-height:15px;text-align:center;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
+.cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
+.unlock .cratepic{width:30px;height:24px;margin:6px;background:linear-gradient(#5a3a22,#5a3a22) 0 7px/100% 2px no-repeat,linear-gradient(90deg,transparent 12px,#ebc152 12px 18px,transparent 18px),linear-gradient(#9c6a3e,#8a5a34);box-shadow:0 0 0 2px #000}
+#crateBox{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--r) 20%,#120c09) 0,#0b0706f7 62%);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+#crateBox[hidden]{display:none}
+#crTap{background:none;border:0;box-shadow:none;padding:0;cursor:pointer;outline-offset:-6px}
+#crCanvas{display:block;image-rendering:pixelated;width:min(760px,100vw,calc((100vh - 150px)*1.532));aspect-ratio:190/124;height:auto}
+#crFoot{height:140px;display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+#crSay{margin:0;font-family:var(--display);font-size:26px;line-height:1;color:var(--bone)}#crSay:empty{display:none}
+#crName{display:grid;gap:4px;animation:popIn .3s ease-out}#crName[hidden]{display:none}#crName b{font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;color:var(--bone)}#crName small{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--r)}
+#crBtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;animation:fadeIn .3s .15s both}#crBtns[hidden]{display:none}#crBtns button:not(.big){min-height:44px;padding:8px 16px;background:#2a1e14;color:var(--bone);border:0;border-radius:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line)}#crBtns .big{font-size:24px;padding:10px 28px}
+@media (max-height:500px){#crates{gap:7px}.crshow canvas{width:188px;height:108px}.crtop{padding:3px 10px}.crtop canvas{width:40px;height:36px}.crtop b{font-size:17px}.crtop small{font-size:11px}.crgot{display:none}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
+  #crFoot{height:104px;gap:7px}#crCanvas{width:min(760px,100vw,calc((100vh - 108px)*1.532))}#crName b{font-size:28px}#crName small{font-size:11px}#crBtns .big{font-size:19px;padding:8px 22px}}
+@media (max-width:460px){.crshow{flex-direction:column;align-items:stretch;padding-bottom:10px}.crshow canvas{align-self:center}.crshow div{padding:0 12px}}
+#crateBox.hit{animation:crHit .42s steps(12)}
+@keyframes crHit{0%{transform:translate(0,0)}10%{transform:translate(-9px,7px)}25%{transform:translate(8px,-6px)}40%{transform:translate(-6px,-4px)}58%{transform:translate(4px,4px)}76%{transform:translate(-2px,1px)}100%{transform:none}}
+#crName{animation:crSlam .28s cubic-bezier(.2,1.5,.5,1)}
+@keyframes crSlam{from{transform:scale(1.9);opacity:0}to{transform:none;opacity:1}}
+#crName em{font-style:normal;font-size:12px;color:var(--bone-mute)}
+#crName b{text-shadow:0 0 18px color-mix(in srgb,var(--r) 55%,transparent),0 3px 0 #000}#crName.t4 b{color:#ffe9a8}#crName.t5 b{color:#ffd7a8;animation:crMyth 1.6s ease-in-out infinite alternate}#crName.t4 small,#crName.t5 small{font-size:16px}
+@keyframes crMyth{from{color:#ffb0c0}to{color:#fff0b0}}
+.crodds{margin:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px}
+.crgrid .tile.q4:not(.locked) img,.crgrid .tile.q5:not(.locked) img{filter:drop-shadow(0 0 5px var(--tier))}
+.crgrid .tile.q5 u{height:5px}
+@media (prefers-reduced-motion:reduce){#crName{animation:none}}
+@media (max-height:500px){#crName em{display:none}}
+#crateBox::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#crateBox.hit::after{animation:crFlash .22s ease-out}
+@keyframes crFlash{from{opacity:.8}to{opacity:0}}

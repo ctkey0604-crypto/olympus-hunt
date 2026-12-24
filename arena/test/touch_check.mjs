@@ -165,7 +165,8 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
     // it runs straight up at 90 px a second of match time (moved by the page each frame, as if it walked: in match
     // time, so a busy machine that falls behind doesn't make it faster than anyone can run)
     let last = G.m.time;
-    G._runner = () => { const now = G.m.time, dt = Math.min(0.05, now - last); last = now; g.px = g.x; g.py = g.y; g.y -= 90 * dt; G._run = requestAnimationFrame(G._runner); };
+    // (everybody else far off: a nearer enemy who wanders in is rightly the one it aims at)
+    G._runner = () => { for (const o of G.m.fighters) if (o !== f && o !== g) { o.x = o.px = 24; o.y = o.py = 24; } const now = G.m.time, dt = Math.min(0.05, now - last); last = now; g.px = g.x; g.py = g.y; g.y -= 90 * dt; G._run = requestAnimationFrame(G._runner); };
     G._runner();
     return g.id;
   });
