@@ -5,7 +5,10 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.5 (24 Dec 2026): you climb into the Golem. NOT live yet (it brings 0.10.4 with it, which never went live by itself)
+## 0.10.5 (24 Dec 2026): you climb into the Golem. LIVE (24 Dec 2026; it brought 0.10.4 with it, which never went live by itself)
+
+Live on Connor's "Put 0.10.5 live": Worker version `c284fe94-6618-4ec9-abf6-039ada362310`, the build of commit 73094f8. `online_check`, `mm_check` and `rejoin_check`
+pass on olympushunt.com. To go back to 0.10.3: `npx wrangler rollback 53638f15-995e-48e9-87f9-d844aac9a7ca`.
 
 **What Connor said:** "make it so you have to get inside of it after you make it", "let anyone on you team get in", and "im not sure how to keep
 stealing from happening within the team thou". Hence: whoever paid has it to themselves for 20 s, then any teammate can take it; a bot never
@@ -36,7 +39,7 @@ Measured (simulation and this machine's emulator; feel, sounds in the ear, real 
 - `smooth_check` "failed under load" for days: on about one map in three its walk ran into a chest. The live version did the same; it was the
   test. It clears the chests now.
 
-## 0.10.4 (24 Dec 2026): a real sidestep, solid swords, Golems that find their way out. NOT live yet
+## 0.10.4 (24 Dec 2026): a real sidestep, solid swords, Golems that find their way out. LIVE as part of 0.10.5
 
 **What Connor said** after playing 0.10.3: "the walking animation looks kinda odd when strifing go aheave and look up how other Games do it
 with their pixel sprites", "the swords get random black lines runing in the middle of them as you walk with them like a shimer", and "the
