@@ -14,8 +14,8 @@
 //   Q or the wheel swaps, H heals, G throws a firebomb, T calls a shipment, B builds (1-4 pick a piece, click places).
 //   Keyboard only: J attacks (auto-aim), K rolls, L swaps.
 
-import { WEAPONS, BUILD_MENU, SPELLS } from '../shared/data.js';
-import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
+import { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
+import { hiddenFrom, weaponOf, spellOf, mortarReach } from '../shared/combat.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { angTo } from '../shared/util.js';
 import { autoSpots } from '../shared/autobuild.js';
@@ -40,7 +40,7 @@ export const Input = {
   mouse: { x: 0, y: 0, t: -99, hand: false },
   stick: { id: null, ox: 0, oy: 0, x: 0, y: 0 },
   aimStick: { id: null, ox: 0, oy: 0, x: 0, y: 0, t0: 0, dragged: false, release: null },
-  toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null, key: false, trail: [], auto: null },   // aiming a firebomb or a spell from its button (key: a mortar, R held)
+  toss: { id: null, act: '', ox: 0, oy: 0, x: 0, y: 0, dragged: false, go: null, q: null, trail: [], auto: null },   // aiming a firebomb or a spell from its button (auto: the spot a mortar picked by itself)
   lag: 0,                            // online: how far behind what you see is, in seconds (netplay.js): auto-aim leads by it
   wait: {}, atkT: -9, back: null,                          // presses that came a moment too early
   face: 0,                           // last direction moved (keyboard aiming, the building spot on a phone)
@@ -76,7 +76,7 @@ export function bindInput(canvas, ui) {
     else if ((a === 'up' || a === 'down' || a === 'left' || a === 'right') && !I.mouse.hand && performance.now() / 1000 - I.mouse.t > 10) setMode('keys');
   });
   addEventListener('keyup', e => I.down.delete(e.code));
-  addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = I.toss.key = false; });
+  addEventListener('blur', () => { I.down.clear(); I.held.atk = I.held.use = false; });
   addEventListener('wheel', e => { if (I.enabled && Math.abs(e.deltaY) > 2) I.press('swap'); }, { passive: true });
 
   canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -231,40 +231,41 @@ function setMode(m) {
 
 const STICK_R = 46, SPRINT_AT = 1.02, DRAG_NEAR = 18, DRAG_FAR = 30;
 
-// THE MORTAR: the one throw that takes a spot, not only a direction.
-//   phone   drag from its button: the way you drag, and the further the further off (all the way at SPOT_FULL px, which fits under
-//           the button on the smallest phones). Back on the button calls it off. Pressed and not dragged: on the best target.
-//   mouse   hold R: the ring is under the pointer; let go and it's thrown. A quick tap of R does the same at once. A roll calls it off.
-//   keys    hold R to see the target it picked, let go to throw.
-const SPOT_FULL = 100;
-function dragSpot(S) { const d = Math.hypot(S.x, S.y) || 1, far = clamp((d - DRAG_NEAR) / (SPOT_FULL - DRAG_NEAR), 0, 1) * SPELLS.mortar.range; return { x: (S.x / d) * far, y: (S.y / d) * far }; }
+// THE MORTAR: you're at it (your act is 'man': combat.js), and it takes a spot, not only a direction.
+//   phone   its own big button, where the red one was: drag from it, the way you drag, and the further the further off (all the way at SPOT_FULL
+//           px, which fits round the button on the smallest phones). Back on the button calls it off. A tap: at the best target.
+//   mouse   the ring is under the pointer the whole time you're at it: click (or R) and it goes there.
+//   keys    the ring is on the target it picked: J or R fires.
+// Walk, roll or E (Leave) and you're off it.
+const SPOT_FULL = 100, GUN = BUILDINGS.mortar;
+export const atMortar = me => (me && me.alive && me.act && me.act.type === 'man' ? me.act : null);
+function dragSpot(S) { const d = Math.hypot(S.x, S.y) || 1, far = GUN.near + clamp((d - DRAG_NEAR) / (SPOT_FULL - DRAG_NEAR), 0, 1) * (GUN.range - GUN.near); return { x: (S.x / d) * far, y: (S.y / d) * far }; }
 // A finger rolls a little as it lifts: where it was a moment before is where it was aiming.
 function steady(S) {
   const now = performance.now(); let o = null;
   for (const p of S.trail) if (!o || now - p[0] >= 50) o = p;
   if (o && Math.hypot(o[1] - S.x, o[2] - S.y) < 14) { S.x = o[1]; S.y = o[2]; }
 }
-// The spot being aimed at now (null: none, or it's being called off), for a fighter drawn at x, y. Asked again every frame, so the ring glides.
-export function mortarSpot(m, me, toWorld, x = me.x, y = me.y) {
-  const S = Input.toss, touch = S.id !== null && S.act === 'cast'; let dx, dy;
-  if (!Input.spotSpell || !(touch || S.key)) return null;
-  if (touch && S.dragged) { if (Math.hypot(S.x, S.y) <= DRAG_NEAR) return null; const o = dragSpot(S); dx = o.x; dy = o.y; }
-  else if (!touch && Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); dx = w.x - x; dy = w.y - y; }
-  else return S.auto;
-  const d = Math.hypot(dx, dy), k = d > SPELLS.mortar.range ? SPELLS.mortar.range / d : 1;
-  return { x: clamp(x + dx * k, 8, m.map.w - 8), y: clamp(y + dy * k, 8, m.map.h - 8) };
+// The spot being aimed at now (null: none, or it's being called off). Asked again every frame, so the ring glides.
+export function mortarSpot(m, me, toWorld) {
+  const S = Input.toss, a = atMortar(me), touch = S.id !== null && S.act === 'cast'; let to;
+  if (!a || Input.build.on || (Input.mode === 'touch' && !touch)) return null;
+  if (touch && S.dragged) { if (Math.hypot(S.x, S.y) <= DRAG_NEAR) return null; const o = dragSpot(S); to = { x: a.x + o.x, y: a.y + o.y }; }
+  else if (!touch && Input.mode === 'mouse' && Input.mouse.t > 0) to = toWorld(Input.mouse.x, Input.mouse.y);
+  else to = S.auto;
+  return to ? mortarReach(m, a.x, a.y, to, me.aim) : null;
 }
 // Where it goes when you don't aim it: the nearest enemy on the screen it reaches, rather where several stand together, and half of the way
 // they'll have gone by the time it lands (all the way missed more: people turn). Nobody: some way off, the way you face.
 export function autoSpot(m, me, view) {
-  const S = SPELLS.mortar, lead = S.air * 0.5 + Input.lag; let best = null, bs = Infinity;
+  const at = atMortar(me) || me, lead = GUN.air * 0.5 + Input.lag; let best = null, bs = Infinity;
   const foes = m.fighters.filter(g => g.alive && g.team !== me.team && !hiddenFrom(m, g, me) && !(view && (g.x < view.x0 || g.x > view.x1 || g.y < view.y0 || g.y > view.y1)));
   for (const g of foes) {
-    const v = velocity(g), x = g.x + v.vx * lead, y = g.y + v.vy * lead, d = Math.hypot(x - me.x, y - me.y); if (d > S.range + S.r * 0.4) continue;
-    const s = d - 30 * foes.filter(o => o !== g && Math.hypot(o.x - g.x, o.y - g.y) < S.r).length;
+    const v = velocity(g), x = g.x + v.vx * lead, y = g.y + v.vy * lead, d = Math.hypot(x - at.x, y - at.y); if (d > GUN.range + GUN.r * 0.4 || d < GUN.near - GUN.r * 0.6) continue;
+    const s = d - 30 * foes.filter(o => o !== g && Math.hypot(o.x - g.x, o.y - g.y) < GUN.r).length;
     if (s < bs) { bs = s; best = { x, y }; }
   }
-  return best || { x: me.x + Math.cos(Input.face) * S.range * 0.6, y: me.y + Math.sin(Input.face) * S.range * 0.6 };
+  return best || { x: at.x + Math.cos(Input.face) * GUN.range * 0.6, y: at.y + Math.sin(Input.face) * GUN.range * 0.6 };
 }
 
 // The aim lock: the nearest enemy worth aiming at (in reach, on screen, not hidden), the one you face winning a close
@@ -414,7 +415,7 @@ export function buildTile(m, me, toWorld, size = 1) {
 // This tick's buttons for the person playing. toWorld(clientX, clientY) turns a screen point into a map point.
 export function sample(m, me, toWorld) {
   const I = Input, b = { mx: 0, my: 0, aim: me.aim, atk: false, roll: false, sprint: false, use: false, swap: false, heal: false, call: false, fire: false, build: null, pick: I.pick };
-  if (!I.enabled) { I.latch = {}; I.toss.key = false; return b; }
+  if (!I.enabled) { I.latch = {}; return b; }
   const k = a => KEYS[a].some(c => I.down.has(c));
   let mx = (k('right') ? 1 : 0) - (k('left') ? 1 : 0), my = (k('down') ? 1 : 0) - (k('up') ? 1 : 0);
   let sprint = k('sprint');
@@ -429,7 +430,10 @@ export function sample(m, me, toWorld) {
   if (ml > 0.1) I.face = Math.atan2(my, mx);
 
   const latch = I.latch;
-  I.aimedSpell = ['fireball', 'blink', 'bolt', 'mortar'].includes(spellOf(me)); I.spotSpell = spellOf(me) === 'mortar';
+  // At a mortar, everything that attacks or casts fires it, and nothing else does anything.
+  const gun = I.build.on ? null : atMortar(me);
+  I.spotSpell = !!gun; I.aimedSpell = I.spotSpell || ['fireball', 'blink', 'bolt'].includes(spellOf(me));
+  if (gun) { if (latch.atk || latch.cast) latch.cast = 'gun'; for (const k of ['atk', 'swap', 'heal', 'fire', 'call', 'upgrade']) latch[k] = false; }
   // A press that comes a moment too early (in the middle of a swing, still in a roll) waits for its moment, up to 0.3 s.
   const a = me.act, busy = me.rollT > 0 || (a && a.type === 'swing' && a.t >= WEAPONS[a.w].windup), W = I.wait;
   for (const [k, no] of [['roll', busy || me.rollCd > -0.034], ['swap', busy], ['heal', busy || a]]) {
@@ -547,7 +551,7 @@ export function sample(m, me, toWorld) {
       const own = pieceAt(m, qx, qy), already = own && own.team === me.team && !replaces(B.piece, own.kind) && !(B.piece === 'armory' && own.kind === 'armory');
       if ((first && !already) || buildCheck(m, me, B.piece, qx, qy).ok) { b.build = { kind: B.piece, tx: qx, ty: qy }; break; }   // (the first spot says why it won't take a piece, unless it's yours already)
     }
-  } else b.atk = I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05;
+  } else b.atk = !gun && (I.held.atk || k('atk') || !!latch.atk || Math.abs(I.atkT - m.time) < 0.05);
   I.latch = {};
 
   const info = I.aimInfo, S = I.aimStick;
@@ -561,7 +565,7 @@ export function sample(m, me, toWorld) {
     b.aim = S.release; info.manual = true; info.lock = 0;          // the moment you let go of a drag (a drawn bow fires this way)
   } else {
     const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), view = { x0: a0.x + 4, y0: a0.y + 4, x1: a1.x - 4, y1: a1.y - 4 };
-    const t = I.build.on ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
+    const t = I.build.on || gun ? null : autoAim(m, me, ml > 0.1 ? I.face : me.aim, view, info.lock);
     info.lock = t ? t.id : 0;
     const attacking = b.atk || I.held.atk;
     const running = sprint && ml > 0.1 && !attacking && !me.act && !me.mech && me.stamina > 0 && !me.exhausted;   // (a run is face first; to back away facing them, walk)
@@ -580,22 +584,22 @@ export function sample(m, me, toWorld) {
   // Firebomb and spell: aimed by a drag from their button, by the mouse, or by tossAim. One thrown a moment too early
   // waits like the other presses, and the aim holds for a moment so it goes out together with the throw.
   const Z = I.toss, spot = I.spotSpell;
-  if (spot && latch.cast && latch.cast !== 'click') { Z.key = true; latch.cast = false; }   // (a mortar: R held, it's being aimed)
-  if (Z.key && (!spot || b.roll)) { Z.key = false; Z.auto = null; }
-  if (spot && (Z.key || (Z.id !== null && Z.act === 'cast'))) {   // (the target it picks by itself, eased: they never walk quite evenly)
+  if (spot) {                                              // (the target it picks by itself, eased: they never walk quite evenly)
     const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh), at = autoSpot(m, me, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }), A = Z.auto;
     Z.auto = A && Math.hypot(at.x - A.x, at.y - A.y) < 40 ? { x: A.x + (at.x - A.x) * 0.3, y: A.y + (at.y - A.y) * 0.3 } : at;
-  }
-  if (Z.key && !k('cast')) { const to = mortarSpot(m, me, toWorld); Z.key = false; Z.auto = null; Z.q = { act: 'cast', aim: null, to, t: m.time, sent: false }; }
+  } else Z.auto = null;
   const early = latch.fire || latch.cast;
-  if (Z.go) { const o = Z.go.off; Z.q = { act: Z.go.act, aim: Z.go.aim, to: o ? { x: me.x + o.x, y: me.y + o.y } : null, t: m.time, sent: false }; Z.go = null; }
-  else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: (I.mode === 'mouse' && !(spot && act === 'cast')) || (act === 'cast' && !I.aimedSpell) ? undefined : null, t: m.time, sent: false }; }
-  if (Z.q && Math.abs(m.time - Z.q.t) > 1.6) Z.q = null;       // (you fell since)
+  if (Z.go) { const o = Z.go.off; Z.q = { act: Z.go.act, aim: Z.go.aim, to: o && spot ? { x: gun.x + o.x, y: gun.y + o.y } : null, gun: spot, t: m.time, sent: false }; Z.go = null; }
+  else if (early) { const act = latch.fire ? 'fire' : 'cast'; Z.q = { act, aim: (I.mode === 'mouse' && !spot) || (act === 'cast' && !I.aimedSpell) ? undefined : null, to: spot ? mortarSpot(m, me, toWorld) : null, gun: spot, t: m.time, sent: false }; }
+  if (Z.q && (Math.abs(m.time - Z.q.t) > 1.6 || !!Z.q.gun !== spot)) Z.q = null;       // (you fell since, or got off the mortar)
   const q = Z.q;
   if (q) {
-    if (!q.sent && (!(busy || a) || m.time - q.t > (me.mech ? 1.4 : 0.3))) {   // (a Golem's slam takes that long)
-      if (q.act === 'cast' && spot) {
-        if (!q.to) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.to = autoSpot(m, me, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
+    // (a mortar that's all but ready: it goes the moment it is; else the press is dropped)
+    const wait = spot ? gun.ready + 0.03 - m.time : 0;
+    if (spot && !q.sent && wait > 0.35) { Z.q = null; if (I.onNotReady) I.onNotReady(); }
+    else if (!q.sent && (spot ? wait <= 0 : !(busy || a) || m.time - q.t > (me.mech ? 1.4 : 0.3))) {   // (a Golem's slam takes that long)
+      if (spot) {
+        q.to = mortarReach(m, gun.x, gun.y, q.to || Z.auto, me.aim);
         q.aim = Math.atan2(q.to.y - me.y, q.to.x - me.x); b.to = { x: Math.round(q.to.x * 10) / 10, y: Math.round(q.to.y * 10) / 10 };
       }
       if (q.aim === null) { const p0 = toWorld(0, 0), p1 = toWorld(I.vw, I.vh); q.aim = tossAim(m, me, q.act, { x0: p0.x, y0: p0.y, x1: p1.x, y1: p1.y }); }
@@ -607,8 +611,8 @@ export function sample(m, me, toWorld) {
   info.toss = null;
   const at = mortarSpot(m, me, toWorld);
   if (at) {
-    info.toss = { act: 'cast', angle: Math.atan2(at.y - me.y, at.x - me.x), spot: at };
-    if (!b.atk && !q) b.aim = info.toss.angle;
+    info.toss = { act: 'cast', angle: Math.atan2(at.y - me.y, at.x - me.x), spot: at, from: gun, wait: Math.max(0, gun.ready - m.time) };
+    if (!q) b.aim = info.toss.angle;
   } else if (!(spot && Z.act === 'cast') && Z.id !== null && Z.dragged && Math.hypot(Z.x, Z.y) > DRAG_NEAR) {
     const an = Math.atan2(Z.y, Z.x); info.toss = { act: Z.act, angle: an };
     if (!b.atk && !q) b.aim = an;                          // (you turn to face it)

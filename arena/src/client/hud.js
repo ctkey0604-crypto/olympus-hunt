@@ -34,7 +34,8 @@ const PIECE_URL = {};
 // What a piece costs, a resource icon per part; red where you don't have enough.
 // Is the build preview on one of your own pieces (that the piece in hand doesn't go onto)?
 const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p.team === me.team && p.kind !== 'hearth'); };
-const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem' };   // names that fit a phone's build grid
+const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem', mortar: 'Mortar' };   // names that fit a phone's build grid
+const keyOf = i => (i < 9 ? i + 1 : i === 9 ? 0 : '-');   // the key for a card: 1 to 9, 0, and - for the eleventh
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
 const saved = (cost, me) => { const all = Object.values(cost).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.entries(cost).reduce((a, [r, n]) => a + Math.min(n, me[r] || 0), 0)) / all); };   // how much of a price you have, in percent (a phone's card has no room for three numbers)
 export function pieceURL(kind, team) {
@@ -67,7 +68,7 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
   $('target').textContent = 'first to ' + m.cfg.match.killsToWin;
   $('buildPieces').innerHTML = BUILD_MENU.map((k, i) => {
     const P = PIECES[k];
-    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${(i + 1) % 10}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
+    return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${keyOf(i)}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
   $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
 }
@@ -140,11 +141,12 @@ export function updateHud(m, me, o) {
     cls('tHeal', 'off', !hh && !he);
     set('tFire', 'html', ic('fire', '×' + me.items.fire));
   }
-  // the spell scroll you carry (one at a time): R, or the Spell button
-  const sp = spellOf(me), S = sp && SPELLS[sp], wait = ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0;
-  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL('spell_' + sp)}" alt=""><span><kbd>R</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
+  // the spell scroll you carry (one at a time): R, or the Spell button. At a mortar: its own trigger (click, or the big button), with the seconds until it's loaded.
+  const gun = me.alive && me.act && me.act.type === 'man' ? me.act : null; cls('hud', 'gun', !!gun); cls('touch', 'gun', !!gun);
+  const sp = gun ? 'gun' : spellOf(me), S = gun ? { short: 'Mortar' } : sp && SPELLS[sp], wait = gun ? Math.max(0, Math.ceil(gun.ready - m.time)) : ME ? Math.max(0, Math.ceil(ME.boltT - m.time)) : 0, pic = gun ? 'mortar' : 'spell_' + sp;
+  set('itSpell', 'html', S ? `<img class="ic" src="${iconURL(pic)}" alt=""><span><kbd>${gun ? 'Click' : 'R'}</kbd> ${S.short}${wait ? ' ' + wait : ''}</span>` : '');
   set('itSpell', 'hidden', !S); set('tSpell', 'hidden', !S || !me.alive);
-  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL('spell_' + sp)}" alt=""><small>${wait || S.short}</small>`);
+  if (S) set('tSpell', 'html', `<img class="bi" src="${iconURL(pic)}" alt=""><small>${wait || (gun ? 'Drag to aim' : S.short)}</small>`);
   cls('tSpell', 'off', wait > 0);
   const cost = shipCost(m), can = m.cfg.shipment.on && me.coins >= cost && !ownDrop(m, me) && m.phase === 'live';
   set('shipCost', 'text', String(cost)); set('tShipCost', 'text', String(cost));
@@ -157,17 +159,17 @@ export function updateHud(m, me, o) {
     for (const el of $('buildPieces').children) {
       const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
       const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
-      const full = a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max;
+      const off = k === 'mortar' && !!m.noMortar, full = off || (a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max);
       const lacks = Object.entries(cost).map(([r, n]) => ((me[r] || 0) < n ? 1 : 0)).join('') + (k === 'mech' ? saved(cost, me) : '');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
-        el.querySelector('em').innerHTML = full ? (a ? 'max level' : 'all built') : k === 'mech' ? `<span>${costHTML(cost, me)}</span><span class="sum">${short ? saved(cost, me) + '%' : 'ready'}</span>` : costHTML(cost, me);
+        el.querySelector('em').innerHTML = full ? (off ? 'not now' : a ? 'max level' : 'all built') : k === 'mech' ? `<span>${costHTML(cost, me)}</span><span class="sum">${short ? saved(cost, me) + '%' : 'ready'}</span>` : costHTML(cost, me);
         if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }
     const P = PIECES[o.piece], g = o.ghost;
-    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${(BUILD_MENU.indexOf(o.piece) + 1) % 10} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
+    const why = g ? (g.ok ? (g.upgrade ? (g.kind === 'armory' ? `Upgrade the armory: ${RARITY[BUILDINGS.armory.levels[g.level - 1].r].name.toLowerCase()} weapons for everyone` : 'Upgrade this wall to stone') : g.locked ? (o.touch ? `Locked on: tap Place to build${sizeOf(o.piece) > 1 ? '' : ' (hold to keep going)'}, or tap the ground to aim` : `Locked on: press ${keyOf(BUILD_MENU.indexOf(o.piece))} to build here${sizeOf(o.piece) > 1 ? '' : ', again for the next'}`)
       : o.piece === 'remove' ? 'Take it down: you get half back' : P && P.blurb ? P.blurb
       : o.touch ? 'Tap the ground to aim, tap again to build. Hold Place and walk for a line' : 'Click to place. Hold and drag to build a line') : g.why) : '';
     const why2 = g && g.kind === 'select' ? 'One of yours: right-click it to upgrade or remove it' : why;
@@ -195,7 +197,7 @@ export function updateHud(m, me, o) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : ''}`;
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : d.w === 'mortar' ? ' with a mortar' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
     // what the armory gives you when you're back (and when you take one there)
@@ -220,7 +222,8 @@ export function updateHud(m, me, o) {
   let p = '', useLabel = '', upLabel = '', atArmory = null;
   if (me.alive && m.phase === 'live' && !o.building) {
     const t = useTarget(m, me), key = o.touch ? '' : '<kbd>E</kbd> ';
-    if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
+    if (gun) { p = `${key}Get off · <span class="dim">${wait ? `loading ${wait}` : 'click to fire'}</span>`; useLabel = 'Leave'; }
+    else if (me.act && me.act.type === 'open') { p = `${key}<span class="dim">Opening…</span>`; useLabel = 'Open'; }
     else if (t && t.kind === 'loot') {
       const w = t.o.item, old = me.weapons[me.slot];
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
@@ -229,7 +232,8 @@ export function updateHud(m, me, o) {
       const by = m.fighters.find(g => g.id === t.o.by);
       if (t.wait) p = `<span class="dim">${esc(by ? by.name : 'A teammate')}’s Golem: anyone’s in ${Math.ceil(t.wait)} s</span>`;
       else { p = `${key}Drive the Golem!`; useLabel = 'Drive the Golem!'; }
-    } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
+    } else if (t && t.kind === 'mortar') { p = t.busy ? '<span class="dim">Someone’s at this mortar</span>' : `${key}Use the mortar`; useLabel = t.busy ? '' : 'Mortar'; }
+    else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
       const can = L && Object.entries(L.cost).every(([r, n]) => (me[r] || 0) >= n);
@@ -290,6 +294,7 @@ export function drawMini(m, me, t) {
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
   for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
+  for (const b of Object.values(m.builds)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff6ad5'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;

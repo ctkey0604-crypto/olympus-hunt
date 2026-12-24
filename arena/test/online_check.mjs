@@ -48,7 +48,7 @@ else {
   const fa = a.m.fighters.find(f => f.id === a.you), fb = a.m.fighters.find(f => f.id === b.you);
   if (!fa || !fb || fa.team !== fb.team) fail('the room should play on one team');
   console.log('teams of', a.m.cfg.match.teamSize, '· Ann is', fa && fa.name, 'on team', fa && fa.team, '· updates so far', a.updates);
-  if (!b.notes.some(t => t.includes('refresh')) || a.notes.length || !b.m.cfg.noMortar) fail('someone on an old page is told to refresh, and nothing their page can’t draw turns up: ' + JSON.stringify([a.notes, b.notes, b.m.cfg.noMortar]));
+  if (!b.notes.some(t => t.includes('refresh')) || a.notes.length || !b.m.noMortar) fail('someone on an old page is told to refresh, and nothing their page can’t draw turns up: ' + JSON.stringify([a.notes, b.notes, b.m.noMortar]));
   await sleep(4500);                                         // past the countdown
   const x0 = a.m.fighters.find(f => f.id === a.you).x;
   for (let i = 0; i < 30; i++) { a.ws.send(JSON.stringify({ t: 'in', i: { mx: 1, my: 0, aim: 0 } })); await sleep(33); }

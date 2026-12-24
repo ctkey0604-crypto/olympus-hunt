@@ -253,6 +253,8 @@ const TIPS = [
   'Firebombs burn wooden walls down fast. Stone takes longer.',
   'Save up wood, stone and coins, and buy a Golem from Build. Then climb in and drive it.',
   'A Golem can hardly turn just after a slam. Get behind it and hit the crystal on its back.',
+  'A Mortar lobs falling stars over any wall. Build one anywhere, walk up to it and get on.',
+  'Being shelled? Find the mortar and go for whoever is using it: it can’t hit anyone right beside it.',
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);

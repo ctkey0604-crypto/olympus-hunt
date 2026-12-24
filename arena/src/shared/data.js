@@ -36,10 +36,6 @@ export const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
-  // The mortar (Connor, 24 Dec: "make a magic morder spell that can alow you to chose where it hits", "not walls just somthing like a
-  // morter you ame"): lobbed high, it comes down on the very spot you picked, over whatever is in between, a set time later (air). Everyone sees
-  // the ring where it will land. For people and Golems (mech: what a Golem takes): it does nothing to buildings. dmg in the middle, edge at the rim.
-  mortar:   { name: 'Mortar scroll',   short: 'Mortar',   dmg: 60, edge: 30, mech: 200, r: 36, range: 160, air: 0.8, kick: 50, knock: 150, seen: 0.3, blurb: 'Pick a spot: a falling star comes down on it a moment later. Hurts people and Golems, not walls' },
   // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
   // fire: people near are hurt and thrown back, trees and rocks go down, and cinders fly out over the walls and burn where they land.
   bolt:     { name: 'Fire blast',      short: 'Blast',    dmg: 30, r: 34, speed: 300, range: 230, wood: 120, stone: 85, building: 65, hearth: 15, windup: 0.4, recover: 0.25, moveMul: 0.35, kick: 120, knock: 170, fire: { r: 14, t: 2.4, hot: 0.5 },
@@ -47,8 +43,8 @@ export const SPELLS = {
 };
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
-export const PAGE = 1;                                      // 1: the Mortar scroll
-export const SPELL_WEIGHTS = { mend: 3, fireball: 3, mortar: 3, blink: 2, ward: 2, frost: 1.5 };
+export const PAGE = 2;                                      // 1: the Mortar scroll; 2: the Mortar is a building
+export const SPELL_WEIGHTS = { mend: 3, fireball: 6, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -79,10 +75,14 @@ export const PIECES = {
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
   turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
              blurb: 'Its embers stop a Golem, and burst among anyone who comes near' },
+  // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
+  // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
+  mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
+             blurb: 'Get on it and pick a spot: a falling star comes down there, over any wall. Build it anywhere, even in their territory' },
   mech:    { kind: 11, name: 'Golem',      size: 2, cost: { wood: 200, stone: 100, coins: 200 }, hp: 1, mat: 'stone',      // (never stands on the map as a piece: see mech.js)
              blurb: 'A stone giant: climb in and drive it. Its weak spot is the crystal on its back' },
 };
-export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech'];   // (tap one of yours to upgrade or remove it)
+export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech', 'mortar'];   // (keys 1-9, 0 and -; tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 export const BUILDINGS = {
   income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
@@ -91,6 +91,10 @@ export const BUILDINGS = {
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
   // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
   turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
+  // The Mortar: someone of the team stands at it, picks a spot between near and range px of it, and the shell comes down on that very spot
+  // air s later, over whatever is in between. Everyone sees the ring where it will land. every: s between shots. ready: s from getting on to
+  // the first. For people and Golems (mech: what a Golem takes); it does nothing to what's built. dmg in the middle, edge at the rim.
+  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {

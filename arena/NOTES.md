@@ -1,9 +1,35 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.10.8** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.11.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.11.0 (24 Dec 2026): the Mortar is a building. NOT LIVE: waits for Connor's yes
+
+**What Connor said:** "I'm thinking about moving it from a spell to a entire thing that you can build, while keeping everything uniform and even in the building menu", "just make it to where you
+can put it anywhere", "you have to use it, and when your player uses it, it shoots with a cooldown", "it can be used as defensive, it can be used as offensive". And: "the armor particle effects
+for people, that can probably go", the armor sound "more armory sounding instead of like a bell". Part one of two: the second is spells with more life (Fireball first), and scrolls that turn up more often.
+
+- **The rules** (`PIECES.mortar`, `BUILDINGS.mortar`, data.js; `manMortar`, `useMortar`, `mortarReach`, `mortarBurst`, combat.js): 60 wood, 70 stone, 500 health, two a team, no territory of its own. It stands
+  anywhere, enemy ground included (`free`, `buildCheck`), but not on the plaza, not by a chest, and not within a tile of a Hearth's own spot (a piece there would stop a Hearth being lit again).
+  Your team only, one at a time. It never fires by itself. 52 to 220 px, a shot every 5 s, 0.8 s in the air, ring of 36 px; 60 in the middle, 30 at the rim, 200 to a Golem. **Buildings and Hearths: nothing**
+  (Connor hasn't said; if walls should take damage, still never let it put out a Hearth). You can be hit while you're on it and stay on; walking, rolling, Use or a big knock gets you off. Its load belongs to the building: getting off and on doesn't help.
+- **The scroll is gone**; its share of the chests went to Fireball (`SPELL_WEIGHTS`).
+- **Using it** (input.js, "THE MORTAR"; `f.act.type === 'man'`). Phone: walk up, tap Mortar, drag the one big button (all the way out at 100 px, half is half), let go; Leave is beside it. Mouse: E, the ring is under the pointer, click. Keys: J at the target it picked.
+  **You see further while you're on it** (`widen`, main.js; `V.wide`, render.js): one step of the pixel grid smaller, so it stays sharp, eased by stretching the canvases for 0.24 s. The view leans to the spot. With a mouse the numbers on the screen let the pointer through.
+- **Build menu:** eleven pieces. Phone: the same 4 by 3 grid of equal cells, eleven and Done; Next is a round button beside Place now. Mouse: eleven equal cards in a row, `-` is the eleventh; the old keys are the same.
+- **Bots** (bots.js: `gunner`, `target`, `mortarOnUs`, `breakMortar`, `raidMortar`): build one when the fort has the rest, man it when someone's in reach, aim with an error and a reaction time, take one along on some raids, and go and break one that shells them.
+- **The map flashes an enemy mortar pink** for the seconds after it fires, so you can find it. "with a mortar" in the takedown line.
+- **An older page in the match** (`PAGE` 2; `oldPage`, loot.js): no mortars; ones that stand are taken away and paid back, and the menu says why (`m.noMortar`: on the match, not in its settings, so it can start halfway).
+- **Armor:** nothing flies off people when it breaks. `armor` and `shatter` (audio.js, `plate`): a hard clank that's over at once, notes close together instead of a bell's.
+- **To try it:** Playtest, "Full pockets: On" (new): everyone always has wood, stone and coins.
+
+Measured (simulation and this machine's emulator; not the feel in the hand, the sounds in the ear, or real people):
+- `gun_check` (new), `mortar_check`: lands on the ring to 0.1 px at all of 220 px, finger never nearer the edge than 15 px, ring and you on the screen, on three phones. Online, 120 ms away: up 34 ms after the click. The live 0.10.8 page in a match with this one: no errors, no mortars.
+- Bots, 16 matches, a match: 4.3 built (2.2 away from home), 14.4 shots, 11.6 hits, 1.8 takedowns of 150, 2.2 broken. Hearths out 1.97 a match (0.10.8: 2.16); a stripped fort 1.56 against 0.50.
+- Somebody alone shelling a fort from 130 or 210 px off, never leaving: killed or the mortar broken after 4 to 21 s, 24 times of 24, about one or two takedowns a minute. So no extra limit near Hearths.
+- `bench_view`, phone slowed 6x, middle of five: 9.9 ms of work a frame, 0.10.8 9.8; at a mortar with the wider view, three shells and three bursts all the time (`+man`): 13.9. 60 a second in all.
 
 ## 0.10.8 (24 Dec 2026): the Mortar scroll. LIVE (24 Dec 2026)
 
@@ -1083,12 +1109,13 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
+| `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
-| `node tools/bench_view.mjs <old.html> <new.html[+mechs\|+mortars]> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
+| `node tools/bench_view.mjs <old.html> <new.html[+mechs\|+mortars\|+man]> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
 
 **Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.
 **Online checks** need the local server: `npx wrangler dev --var OH_API:stub --port 8787`, then `online_check`,

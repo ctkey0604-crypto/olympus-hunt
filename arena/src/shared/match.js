@@ -10,7 +10,8 @@ import { F } from './map.js';
 import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
-import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot } from './combat.js';
+import { clamp } from './util.js';
+import { actFighter, updateProjectiles, updateFires, hurt, gainCoins, cancelAct, weaponOf, NO_INPUT, towerShot, turretShot, manMortar, manning } from './combat.js';
 import { addPiece, pieceAt, damagePiece, pieceDamage, tryBuild, hearthSafe, buildingsOf, claimOf } from './build.js';
 import { joinSeat } from './seats.js';
 import { updateNature } from './nature.js';
@@ -117,6 +118,7 @@ export function stepMatch(m, inputs) {
   moveFighters(m, dt, still);
   updateProjectiles(m, dt);
   updateFires(m, dt);
+  if (cfg.rich && m.tick % 300 === 0) for (const f of m.fighters) if (f.alive) for (const k of ['wood', 'stone', 'coins']) f[k] = Math.max(f[k], 200);   // (Playtest)
   if (cfg.freeScroll && m.tick % 300 === 0) for (const f of m.fighters) if (f.alive && !f.spell) f.spell = cfg.freeScroll;   // (Playtest)
   autoPickup(m);
   if (m.phase === 'live') {
@@ -198,7 +200,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -328,6 +330,14 @@ export function useTarget(m, f) {
     const d = Math.hypot(f.x - nx, f.y - ny);
     if (d < R && d < bd) { bd = d; best = { kind: 'armory', o: b, item: armoryWeapon(m, f) }; }
   }
+  if (!m.noMortar) for (const b of buildingsOf(m, f.team)) {   // your team's mortar, with nobody at it (one that's taken: only with nothing else in reach)
+    if (b.kind !== 'mortar') continue;
+    const TS = m.map.tile, d = Math.hypot(f.x - clamp(f.x, b.tx * TS, (b.tx + 2) * TS), f.y - clamp(f.y, b.ty * TS, (b.ty + 2) * TS));
+    if (d >= Math.min(R, bd)) continue;
+    const who = manning(m, b);
+    if (who && best) continue;
+    bd = d; best = { kind: 'mortar', o: b, busy: !!who };
+  }
   return best || later;
 }
 
@@ -358,6 +368,8 @@ function interact(m, f, I, dt) {
     emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...tgt.item }, armory: true });
   } else if (tgt.kind === 'golem') {
     if (!tgt.wait) boardMech(m, f, tgt.o);
+  } else if (tgt.kind === 'mortar') {
+    if (!tgt.busy) manMortar(m, f, tgt.o);
   } else if (tgt.kind === 'chest') {
     f.act = { type: 'open', kind: 'chest', id: tgt.o.id, t: 0, dur: m.cfg.fighter.chestOpenTime };
   } else if (tgt.kind === 'drop' && !tgt.busy) {

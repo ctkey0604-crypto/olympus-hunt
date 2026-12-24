@@ -13,7 +13,7 @@ import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
-import { Input, bindInput, sample, setBuild, buildTile, mortarSpot } from './input.js';
+import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
@@ -215,7 +215,7 @@ function frameBody(ts) {
         G.ghost = { kind: 'select', piece: mine, tx: mine.tx, ty: mine.ty, ok: true, why: '', team: G.me.team };   // one of yours under the mouse: right-click it for its panel
       else G.ghost = { tx, ty, kind: Input.build.piece, locked: !!Input.build.lock && !Input.build.cur, ok: c.ok, why: c.why, upgrade: c.upgrade, level: c.level, cost: c.cost, piece: c.piece, team: G.me.team };
     }
-    moveCam(dt);
+    widen(); moveCam(dt);
     const shk = Settings.shake === false ? 0 : G.shake;     // (Settings: screen shake off)
     const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
@@ -226,7 +226,7 @@ function frameBody(ts) {
     const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
-    if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld, lerp(me.px, me.x, G.alpha), lerp(me.py, me.y, G.alpha)); if (at) aimLine.toss.spot = at; }
+    if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
     if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
     took('draw', tDraw);
     if (behind && !skip) soften(V);
@@ -336,10 +336,10 @@ function titleDirector() {
 }
 
 // ---------------- camera ----------------
-// The spot of the mortar you're aiming with a drag (or the keys), and then of your shell until it has burst: the view stays on it, you see it land.
+// The spot you're aiming a mortar at, and then of your shell until it has burst: the view stays on it, you see it land.
 function lobAt(v) {
   const Z = Input.aimInfo.toss;
-  if (Z && Z.spot && (Input.mode === 'touch' ? Input.toss.dragged : Input.mode === 'keys')) { G.lobCam = { x: Z.spot.x, y: Z.spot.y, till: G.time + 0.12 }; return G.lobCam; }
+  if (Z && Z.spot && atMortar(v)) { G.lobCam = { x: Z.spot.x, y: Z.spot.y, till: G.time + 0.12 }; return G.lobCam; }
   const L = G.lobCam; if (!L) return null;
   const mine = p => p.kind === 'mortar' && p.owner === v.id && Math.hypot(p.tx - L.x, p.ty - L.y) < 30;
   if (G.m.projectiles.some(mine) || (G.online && G.play && G.play.ghosts.some(mine))) L.till = G.time + 0.35;
@@ -353,7 +353,7 @@ function camTarget() {
   if (G.state === 'play' && v === G.me && v.alive && !Input.build.on) {
     let ax = 0, ay = 0; const at = lobAt(v);
     if (at) {                                              // a mortar: towards the spot, always far enough that the whole ring is on the screen (and never so far that you aren't)
-      const q = SPELLS.mortar.r + 4, sx = at.x - x, sy = at.y - y; ax = (at.x - v.x) * 0.45; ay = (at.y - v.y) * 0.5;
+      const q = BUILDINGS.mortar.r + 4, sx = at.x - x, sy = at.y - y; ax = (at.x - v.x) * 0.45; ay = (at.y - v.y) * 0.5;
       ax = clamp(clamp(ax, sx + q - V.w, sx - q), 10 - V.w / 2, V.w / 2 - 10); ay = clamp(clamp(ay, sy + q - V.h, sy - q), 20 - V.h / 2, V.h / 2 - 4);
     }
     else if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); ax = clamp((w.x - v.x) * 0.22, -44, 44); ay = clamp((w.y - v.y) * 0.22, -30, 30); }
@@ -364,6 +364,28 @@ function camTarget() {
   x = map.w < V.w ? (map.w - V.w) / 2 : clamp(x, -24, map.w - V.w + 24);
   y = map.h < V.h ? (map.h - V.h) / 2 : clamp(y, -24, map.h - V.h + 24);
   return { x, y };
+}
+// At a mortar you see further (it reaches further than the screen does): the picture shrinks by a step of the pixel grid, so it stays as sharp,
+// and the change is eased by stretching the canvases for a moment. Back to normal when you get off it, once your shell has landed.
+const EASE = 240;
+function widen() {
+  const want = G.state === 'play' && !!G.me && G.me.alive && !Input.build.on && (!!atMortar(G.me) || (V.wide && !!G.lobCam && !G.me.act && Math.hypot(G.me.mx, G.me.my) < 0.1));
+  if (want === !!V.wide) { if (G.unwide) { G.unwide = 0; stretch(null); } return; }
+  if (want) { const was = V.scale; reView(true); stretch(was / V.scale, 1); return; }
+  if (!G.unwide) { G.unwide = performance.now(); stretch(1, V.narrow / V.scale); }
+  else if (performance.now() - G.unwide >= EASE || G.state !== 'play') { G.unwide = 0; reView(false); stretch(null); }
+}
+function reView(wide) {
+  const w = V.w, h = V.h; V.wide = wide; V.resize();
+  G.cam.x += (w - V.w) / 2; G.cam.y += (h - V.h) / 2; G.camTo = null;
+}
+function stretch(a, b) {
+  for (const c of [V.canvas, V.mine, V.marks]) {
+    if (c.wideAnim) { c.wideAnim.cancel(); c.wideAnim = null; }
+    if (a === null || a === b || !c.animate) continue;
+    c.style.transformOrigin = `${innerWidth / 2}px ${innerHeight / 2}px`;
+    c.wideAnim = c.animate({ scale: [a, b] }, { duration: EASE, easing: 'ease-out', fill: 'forwards' });
+  }
 }
 function snapCam() { G.alpha = 1; const t = camTarget(); G.cam.x = t.x; G.cam.y = t.y; G.camTo = t; }
 // The camera eases towards what it follows. Worked out for a target that moved evenly since the last frame, so how far it
@@ -477,7 +499,7 @@ function where(x, y) {
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
-const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('spell_mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -504,13 +526,11 @@ function onEvent(e) {
       const armorHit = e.armor > 0 || (e.mech && !e.back);
       // A hit shows as the white flash on the fighter and a small star where it landed (and the slash, and the number):
       // no spray of bits off them (Connor, 22 Dec: "a lot of particles coming off the players when you hit them ...
-      // just looks dumb"). Armour breaking still bursts; burning gives off a few embers.
+      // just looks dumb"), and none when their armor breaks either (24 Dec: "that can probably go"): the sound says it. Burning gives off a few embers.
       if (where(g.x, g.y)[0] > 0.05) {
-        const dir = awayFrom(src, g.x, g.y);
         if (e.cause === 'fire') embers(fx.parts, g.x, g.y, 6, 1, FIRE, 8, 40);
         else {
           star(fx.parts, g.x, g.y, 9, armorHit ? '#ffffff' : '#ffe9c9', 3 + Math.min(4, e.amount / 9));
-          if (e.broke) chips(fx.parts, g.x, g.y, 9, 12, ['#c9d6e3', '#8fa3b8', '#ffffff'], dir, 7, 100);
         }
       }
       if (src && isMe(src.id)) G.hitAt = G.m.time;
@@ -577,17 +597,21 @@ function onEvent(e) {
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
     case 'charge': sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
-      const f = F(e.id), col = SPELL_COL[e.s] || '#ffffff';
+      const f = F(e.id), col = SPELL_COL[e.s] || STARRY[2];
       if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
         const c = Math.cos(f.aim), sn = Math.sin(f.aim), x = f.x + c * 14, y = f.y + sn * 9, [v] = where(x, y);
         if (v > 0.03) { fx.booms.push({ x, y: y - 20, r: 13, life: 0.16, max: 0.16 }); sparks(fx.parts, x, y, 20, 10, f.aim, 1.1, 230); embers(fx.parts, x, y, 18, 5, FIRE, 14, 34); smoke(fx.parts, x, y, 18, 4, 7, undefined, 12); dust(fx.parts, f.x - c * 8, f.y + 5, 6, 48, EARTH, 6); fx.rings.push({ x, y: y - 14, r0: 4, r1: 26, life: 0.25, max: 0.25, col: '#ffd463' }); }
         sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
         break;
       }
-      if (e.s === 'mortar') {                            // up it goes: a flash, a fountain of light, smoke round their feet, and it kicks
-        const [v] = where(f.x, f.y);
-        if (v > 0.03) { fx.booms.push({ x: f.x, y: f.y - 14, r: 12, life: 0.18, max: 0.18, star: true }); sparks(fx.parts, f.x, f.y, 14, 16, -Math.PI / 2, 1.6, 240, STARRY); motes(fx.parts, f.x, f.y - 8, 12, STARRY, 7, 70); smoke(fx.parts, f.x, f.y, 2, 6, 6, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, f.x, f.y + 3, 6, 46, EARTH, 5); for (const [r, l] of [[22, 0.26], [34, 0.42]]) fx.rings.push({ x: f.x, y: f.y, r0: 4, r1: r, life: l, max: l, col }); }
-        sfx('mortar', f.x, f.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 2); if (isMe(e.id)) buzz(40);
+      if (e.s === 'mortar') {                            // a mortar fires: a flash at its mouth, a fountain of light, smoke rolling out all round, and it kicks
+        const [v] = where(e.x, e.y), y = e.y - 22; if (e.b) fx.pulse.set(e.b, 0);
+        if (v > 0.03) {
+          fx.booms.push({ x: e.x, y: y - 6, r: 15, life: 0.2, max: 0.2, star: true }); sparks(fx.parts, e.x, e.y, 26, 18, -Math.PI / 2, 1.3, 270, STARRY); motes(fx.parts, e.x, y, 12, STARRY, 8, 80);
+          smoke(fx.parts, e.x, e.y + 8, 2, 8, 14, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, e.x, e.y + 14, 9, 60, EARTH, 6);
+          for (const [r, l, c] of [[24, 0.25, '#ffffff'], [44, 0.45, col]]) fx.rings.push({ x: e.x, y: e.y + 8, r0: 8, r1: r, life: l, max: l, col: c });
+        }
+        sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
         break;
       }
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
@@ -633,9 +657,14 @@ function onEvent(e) {
       else if (me) toast(e.team === me.team ? `${f.name}’s Golem burned out` : `${tm.name}’s Golem burned out`);
       break;
     }
+    case 'man': {                                          // someone gets on a mortar
+      sfx('gunOn', e.x, e.y, 0.8, isMe(e.id) ? 0.6 : 0);
+      if (isMe(e.id)) { setBuild(false); Input.toss.q = null; if ((G.manned = (G.manned || 0) + 1) <= 2) toast(Input.mode === 'touch' ? 'Drag the big button to pick the spot, let go to fire. Walk to get off' : Input.mode === 'keys' ? 'J fires at the ring. Walk to get off' : 'Aim with the mouse, click to fire. Walk to get off', 'gold'); }
+      break;
+    }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
     case 'mortar': {                                       // and down: the star bursts on its spot
-      const [v] = where(e.x, e.y), R = SPELLS.mortar.r;
+      const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
         fx.booms.push({ x: e.x, y: e.y - 4, r: R - 4, life: 0.42, max: 0.42, star: true });
         sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); motes(fx.parts, e.x, e.y, 16, STARRY, 20, 56); burst(e.x, e.y - 3, 12, STARRY, 150, 6, 2); chips(fx.parts, e.x, e.y, 3, 6, EARTH, 0, 7, 120); smoke(fx.parts, e.x, e.y, 6, 5, 9, ['#cbb8d8', '#a893b8', '#8a7a9c'], 30);
@@ -767,7 +796,7 @@ function onEvent(e) {
       break;
     }
     case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
-    case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) + (e.item.s === 'mortar' ? (Input.mode === 'touch' ? ': drag its button to pick the spot' : ': hold R to pick the spot, let go to fire') : ''), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
+    case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) , e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
     case 'shipCall': {
@@ -851,7 +880,8 @@ function boot() {
     rollBtn: $('tRoll'), swapBtn: $('tSwap'), healBtn: $('tHeal'), shipBtn: $('tShip'), useBtn: $('tUse'), upBtn: $('tUp'), fireBtn: $('tFire'), spellBtn: $('tSpell'), buildBtn: $('tBuild'), holdRing: $('holdRing'), nextBtn: $('tNext'),
   });
   $('tShipIc').src = iconURL('ship');
-  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team, G.me) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
+  Input.onNotReady = () => play('deny', 0.35);
+  Input.onNoSpot = kind => { play('deny', 0.5); toast(kind === 'mech' ? mechCheck(G.m, G.me.team, G.me) || 'No room for a Golem here: somewhere open in your territory, away from their Hearths' : kind === 'wall' || kind === 'stone' || kind === 'door' ? 'Nothing to build here: walk closer to your walls' : kind === 'mill' ? 'Walk up to some trees to build a lumber mill' : kind === 'quarry' ? 'Walk up to some rocks to build a quarry' : kind === 'mortar' ? 'No room for a mortar here: walk somewhere open' : 'No room for it here: walk somewhere open in your territory', 'bad'); };
   Input.onBuild = on => { if (on && !canBuild()) { Input.build.on = false; document.body.classList.remove('building'); return; } if (G.state === 'play') play('click', 0.5); };
   Input.onKey = e => {
     if (e.code === 'Escape' || e.code === 'KeyP') {
@@ -867,9 +897,9 @@ function boot() {
       return false;
     }
     if (e.code === 'KeyB' && G.state === 'play') { setBuild(!Input.build.on); return true; }
-    const digit = /^Digit([0-9])$/.exec(e.code);
+    const digit = e.code === 'Minus' && Input.build.on ? ['', 11] : /^Digit([0-9])$/.exec(e.code);
     if (digit && G.state === 'play' && G.me.alive) {
-      const i = (+digit[1] + 9) % 10;                      // (0 is the tenth)
+      const i = +digit[1] === 11 ? 10 : (+digit[1] + 9) % 10;   // (0 is the tenth, - the eleventh)
       if (Input.build.on) {
         // the piece you already hold: build it (on the locked spot, or where the mouse points); another piece: pick it
         // (its locked spot shows first, so what a key does is always on screen before you press it)

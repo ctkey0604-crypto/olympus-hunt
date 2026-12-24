@@ -112,7 +112,7 @@ img.ic,.slot img,.bp img{image-rendering:pixelated}
 #buildBar{width:max-content;max-width:96vw}
 #buildPieces{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
 /* a build card: the picture, its name, and its cost with a resource icon per part (red: you don't have enough) */
-.bp{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;align-content:start;gap:2px;width:78px;padding:6px 3px 5px;background:#0d0907e6;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);line-height:1.1}
+.bp{position:relative;display:grid;grid-template-rows:auto auto auto;justify-items:center;align-content:start;gap:2px;width:min(78px,calc((96vw / var(--z,1) - 40px) / 11));padding:6px 3px 5px;background:#0d0907e6;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);line-height:1.1}
 .bp .pic{display:block;width:100%;height:42px}
 .bp .pic img{display:block;width:calc(100% - 8px);height:100%;margin:0 auto;object-fit:contain;image-rendering:auto}   /* (every picture in the same box) */
 .bp .txt{display:grid;gap:2px;justify-items:center}
@@ -185,7 +185,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tShip.off{opacity:.4}
 body.building #tBuild{width:var(--cell);height:var(--cell);border-radius:3px;background:#5d7a2fe6;box-shadow:0 0 0 1px #000,inset 0 0 0 2px #9bbb55;font-size:13px}
 #tNext{display:none;right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:52px;height:52px;font-size:12px;box-shadow:inset 0 0 0 3px #ebc152aa!important}
-body.building #tNext{display:block;right:calc(var(--gr) + var(--cell) + var(--gap));bottom:var(--gb);width:var(--cell);height:var(--cell);border-radius:3px;background:#0d0907e6;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)!important;font-size:13px}   /* (a cell of the grid, like Done; gold means picked) */
+body.building #tNext{display:block;bottom:max(86px,calc(env(safe-area-inset-bottom) + 78px));width:54px;height:54px;font-size:13px}   /* (beside Place, over Roll: it moves where Place builds. The grid is all pieces, and Done) */
 body.building #tSwap,body.building #tHeal,body.building #tFire,body.building #tShip,body.building #tUse,body.building #tUp{display:none}
 body.touch .item.key,body.touch #prompt kbd,body.touch .bp kbd,body.touch #itFire kbd{display:none}
 body.touch #hBottom{left:calc(50% - 40px)}
@@ -931,8 +931,8 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 body.building #hud{z-index:3}
 
 /* Phones, building: twelve cells of one size, four by three, above Place, where the right thumb reaches them, clear of the
-   stick's half. The ten pieces, then Next and Done (the Build button) in the bottom-right corner; the pieces you use most
-   sit nearest the thumb: wall and stone beside Next, then door and armory. Each shows its picture, a short name and its
+   stick's half. The eleven pieces, then Done (the Build button) in the bottom-right corner; the pieces you use most
+   sit nearest the thumb: wall, stone and door beside Done; what shoots is along the top. Each shows its picture, a short name and its
    cost (red: you're short; the Golem, three numbers: how much of it you have). One line over your health says what Place will do. The
    minimap steps aside while you build (the grid takes its corner). */
 body.touch{--cell:clamp(44px,min(calc((100vh - 172px) / 3),calc((50vw - var(--gr) - 17px) / 4)),58px);--gap:5px;--gr:max(10px,env(safe-area-inset-right));--gb:144px}
@@ -953,9 +953,9 @@ body.touch .bp.on .nm{color:var(--bone)}
 body.touch .bp em{font-size:9px;line-height:1;gap:0 3px;flex-wrap:nowrap}
 body.touch .bp em i img{width:8px;height:8px}
 body.touch .bp.short .nm{color:#ff8a6c}
-body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=turret]{grid-area:1/2}body.touch .bp[data-k=tower]{grid-area:1/3}body.touch .bp[data-k=outpost]{grid-area:1/4}
-body.touch .bp[data-k=quarry]{grid-area:2/1}body.touch .bp[data-k=mill]{grid-area:2/2}body.touch .bp[data-k=armory]{grid-area:2/3}body.touch .bp[data-k=door]{grid-area:2/4}
-body.touch .bp[data-k=stone]{grid-area:3/1}body.touch .bp[data-k=wall]{grid-area:3/2}
+body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=mortar]{grid-area:1/2}body.touch .bp[data-k=turret]{grid-area:1/3}body.touch .bp[data-k=tower]{grid-area:1/4}
+body.touch .bp[data-k=outpost]{grid-area:2/1}body.touch .bp[data-k=quarry]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}body.touch .bp[data-k=armory]{grid-area:2/4}
+body.touch .bp[data-k=door]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}body.touch .bp[data-k=wall]{grid-area:3/3}
 .bp[data-k=mech]:not(.short,.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}
 .bp[data-k=mech] em span{display:contents}.bp[data-k=mech] em .sum{display:none}
 body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em .sum{display:inline}body.touch .bp[data-k=mech]:not(.short) .sum{color:var(--gold)}body.touch .bp[data-k=mech].short .sum{color:#ff8a6c}
@@ -964,6 +964,13 @@ body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em 
 #touch.mech #tSpell{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(44px,calc(env(safe-area-inset-bottom) + 36px));width:66px;height:66px;font-size:12px;box-shadow:inset 0 0 0 3px #ff9a3ccc!important}   /* the fire blast: by your thumb, where Roll was */
 #touch.mech #tSpell .bi{height:26px}
 #hud.mech .bar.hp i{background:#ff9a3c}
+/* at a mortar: its trigger, big, far enough from the corner to be dragged all the way out on the smallest phone; Leave and Roll beside it */
+#hud.gun :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.gun :is(#tAtk,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
+body:not(.touch) #hud.gun :not(#pauseBtn,#fsBtn,#chatBtn,#chatBox,#chatBox *){pointer-events:none!important}   /* (aiming up at the score or the map: the mouse goes through them) */
+#touch.gun #tSpell{right:max(72px,calc(env(safe-area-inset-right) + 54px));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;font-size:12px;box-shadow:inset 0 0 0 3px #ff6ad5cc!important}
+#touch.gun #tSpell .bi{height:36px}
+#touch.gun #tUse{right:max(170px,calc(env(safe-area-inset-right) + 156px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px))}
+#touch.gun #tRoll{right:max(172px,calc(env(safe-area-inset-right) + 158px))}
 #buildTip{display:none}
 body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
 body.touch #buildTip b{font-weight:500;color:var(--bone)}body.touch #buildTip :is(b,em){flex:none}

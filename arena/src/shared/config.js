@@ -148,7 +148,8 @@ export const PLAYTEST = {
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
-  scroll:   { label: 'Free scrolls', choices: ['', 'mortar', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Mortar', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
+  rich:     { label: 'Full pockets', choices: [0, 1], names: ['Off', 'On'], def: 0 },   // everyone always has wood, stone and coins: for trying what you can build
+  scroll:   { label: 'Free scrolls', choices: ['', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 
 export const players = cfg => cfg.match.teams * cfg.match.teamSize;
@@ -166,6 +167,7 @@ export function makeConfig(pt = {}) {
   cfg.fighter.staminaRegen *= v('stamina');
   cfg.damageMul = v('damage');
   cfg.freeScroll = v('scroll');
+  cfg.rich = v('rich');
   return cfg;
 }
 export const mapTiles = cfg => Math.max(80, Math.min(170, Math.round(cfg.map.baseTiles + cfg.map.tilesPerSqrtPlayer * Math.sqrt(players(cfg)))));

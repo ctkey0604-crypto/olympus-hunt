@@ -87,6 +87,13 @@ const knock = (d, t, vol, f = 420, dur = 0.09) => { tone(d, t, dur, vol * 0.7, '
 const stone = (d, t, vol, f = 900) => { noise(d, t, 0.02, vol, 'highpass', 2600); tone(d, t, 0.05, vol * 0.45, 'triangle', f * 1.6, f, 0.001); tone(d, t, 0.09, vol * 0.5, 'sine', f * 0.25, f * 0.16, 0.001); noise(d, t + 0.015, 0.09, vol * 0.25, 'bandpass', 3400, 1600, 0.8); };
 // Steel: the uneven overtones of a bar of metal, the high ones gone first.
 const steel = (d, t, vol, f = 1250, dur = 0.35) => { [[1, 1, 1], [2.76, 0.6, 0.6], [5.4, 0.35, 0.35], [8.9, 0.15, 0.2]].forEach(([k, v, l]) => { if (f * k < 12000) tone(d, t, dur * l, vol * v * 0.45, 'sine', f * k, f * k * 0.995, 0.001); }); noise(d, t, 0.02, vol * 0.4, 'highpass', 4000); };
+// A plate of armor struck: a hard clank that's over at once. Its notes sit close and clash (a bell's are far apart, and ring), the body of
+// whoever wears it stops them, and the straps rattle after.
+const plate = (d, t, vol, k = 1) => {
+  noise(d, t, 0.012, vol * 0.8, 'highpass', 3200); noise(d, t, 0.055, vol * 0.9, 'bandpass', 2300 * k, 1500 * k, 1.6);
+  for (const [f, v, l] of [[412, 0.5, 0.075], [587, 0.42, 0.065], [743, 0.4, 0.06], [1130, 0.3, 0.05], [1610, 0.26, 0.045], [2370, 0.18, 0.035]]) tone(d, t, l, vol * v * 0.5, 'square', f * k, f * k * 0.93, 0.001);
+  noise(d, t + 0.05, 0.02, vol * 0.22, 'bandpass', 3100 * k, 2500 * k, 3); noise(d, t + 0.085, 0.018, vol * 0.14, 'bandpass', 2700 * k, 2200 * k, 3);
+};
 // Air: a blade or a body going past.
 const air = (d, t, vol, f0, f1, dur, q = 1.1) => noise(d, t, dur, vol, 'bandpass', f0, f1, q, dur * 0.3);
 // Bits falling after something breaks.
@@ -168,8 +175,8 @@ const SFX = {
   punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
   hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
   hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
-  armor:  (d, t) => { steel(d, t, 0.42, 1150, 0.28); thud(d, t, 0.3, 170, 0.08); },
-  shatter:(d, t) => { steel(d, t, 0.5, 820, 0.5); steel(d, t + 0.05, 0.35, 1430, 0.4); bits(d, t + 0.08, 0.22, 5, 1900, 0.05); thud(d, t, 0.4, 130, 0.14); },
+  armor:  (d, t) => { plate(d, t, 0.8, 1); thud(d, t, 0.45, 150, 0.09); },
+  shatter:(d, t) => { plate(d, t, 1, 0.8); plate(d, t + 0.045, 0.7, 1.15); noise(d, t, 0.16, 0.5, 'bandpass', 1500, 500, 0.7); thud(d, t, 0.6, 120, 0.16); for (const [at, f, v] of [[0.13, 1.3, 0.34], [0.21, 1.1, 0.26], [0.27, 1.5, 0.18]]) plate(d, t + at, v, f); },   // (it gives, and pieces of it drop)
   // the string's snap against the bow (noise, no note), a thump that drops too fast to be one, and the arrow's air leaving
   bow:    (d, t) => { noise(d, t, 0.022, 1.3, 'bandpass', 2100, 1300, 0.7); noise(d, t + 0.002, 0.05, 0.5, 'lowpass', 900, 260, 0.7); tone(d, t, 0.055, 0.6, 'sine', 190, 85, 0.002); air(d, t + 0.012, 0.6, 3400, 1300, 0.17, 1.1); },
   draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
@@ -243,6 +250,7 @@ const SFX = {
   heal:   (d, t) => { flute(d, t, 76, 0.16, 0.13); flute(d, t + 0.13, 81, 0.3, 0.13); chime(d, t, [57, 64], 0.06, 0.2); },
   // the mortar: a deep cough and a bright note thrown up after it; the whistle of it coming down; and the star bursting, glass over a boom
   mortar: (d, t) => { boom(d, t, 1, 66, 0.4); noise(d, t, 0.3, 0.55, 'lowpass', 1800, 140); tone(d, t + 0.03, 0.42, 0.3, 'triangle', 320, 1500, 0.01); air(d, t + 0.02, 0.5, 500, 3200, 0.42); glass(d, t + 0.05, 0.16, 88, 0.6); },
+  gunOn:  (d, t) => { knock(d, t, 0.4, 230, 0.09); grind(d, t + 0.06, 0.3, 0.24, 300, 420); stone(d, t + 0.28, 0.35, 420); glass(d, t + 0.3, 0.16, 74, 0.7); glass(d, t + 0.36, 0.12, 81, 0.7); },   // someone gets on it: the cradle turns, and it lights
   mortarFall: (d, t) => { tone(d, t, 0.44, 0.2, 'sine', 2100, 620, 0.08); tone(d, t, 0.44, 0.09, 'triangle', 2130, 640, 0.1); air(d, t, 0.22, 3000, 900, 0.44); },
   mortarHit: (d, t) => { boom(d, t, 1, 58, 0.6); thud(d, t + 0.03, 0.6, 96, 0.3); noise(d, t, 0.6, 0.65, 'lowpass', 3200, 110); glass(d, t + 0.01, 0.3, 84, 0.9); glass(d, t + 0.06, 0.2, 91, 0.8); chime(d, t + 0.05, [81, 88, 93], 0.05, 0.16); },
   spell:  (d, t) => { noise(d, t, 0.5, 0.12, 'bandpass', 1500, 5200, 2, 0.12); chime(d, t, [69, 76, 80, 83], 0.05, 0.24); },

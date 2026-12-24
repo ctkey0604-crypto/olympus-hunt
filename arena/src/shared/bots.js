@@ -12,10 +12,10 @@ import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } from 
 import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } from './physics.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { findPath, golemPath } from './path.js';
-import { hiddenFrom, weaponOf } from './combat.js';
+import { hiddenFrom, weaponOf, manning } from './combat.js';
 import { shipCost, ownDrop, useTarget } from './match.js';
 import { mechCheck, mechWait } from './mech.js';
-import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding } from './build.js';
+import { pieceAt, buildCheck, hearthSafe, claimOf, enemyClaim, countOf, footprint, sizeOf, isBuilding, buildingsOf } from './build.js';
 
 export function botInputs(m, out) {
   m._paths = m.cfg.bots.pathsPerTick;
@@ -77,6 +77,7 @@ function think(m, f) {
   }
   if (f.mech) { driveMech(m, f, b, I, dt); return I; }
   if (m.golems.length) { const g = golemFor(m, f, b); if (g) { toGolem(m, f, b, I, g, dt); return I; } if (b.gkind === 'golem') { b.goal = null; b.gkind = ''; b.thinkT = 0; } }
+  if (gunner(m, f, b, I, dt)) return I;
   b.thinkT -= dt;
   if (b.thinkT <= 0) { decide(m, f, b); b.thinkT = b.sk.think * (0.7 + rnd(m) * 0.6); habit(m, f, b); }
   const calm = b.near > 170 && m.time - f.hurtT > 2 && b.mode !== 'fight' && b.mode !== 'retreat' && b.mode !== 'raid';
@@ -132,7 +133,7 @@ export function adaptSkill(m) {
 
 // A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
 // a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
-// the wall in the way of a raid, a mortar at where an enemy in range is heading (walls or not), a little off like a person's.
+// the wall in the way of a raid.
 function useSpell(m, f, b, I) {
   if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
   const tgt = byId(m, b.tgt), d = tgt && tgt.alive ? Math.hypot(tgt.x - f.x, tgt.y - f.y) : 999, hp = f.hp / f.maxHp;
@@ -149,11 +150,75 @@ function useSpell(m, f, b, I) {
       if (pc && pc.team !== f.team) { const x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (Math.hypot(x - f.x, y - f.y) < 150) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
     }
   }
-  else if (f.spell === 'mortar' && tgt && tgt.alive && d > 40 && d < SPELLS.mortar.range) {
-    const S = SPELLS.mortar, run = S.air * b.sk.lead * 0.7 * m.cfg.tickRate, a = rnd(m) * Math.PI * 2, off = rnd(m) * (6 + b.sk.aimErr * 70);
-    go = true; I.to = { x: tgt.x + (tgt.x - tgt.px) * run + Math.cos(a) * off, y: tgt.y + (tgt.y - tgt.py) * run + Math.sin(a) * off }; I.aim = angTo(f.x, f.y, I.to.x, I.to.y);
-  }
   if (go) I.cast = true;
+}
+
+// ---- the Mortar (BUILDINGS.mortar) ----
+// Every second or so a bot near one of its team's mortars looks whether it's worth getting on: enemies it could hit, nobody else at it, none close
+// to itself. On it, it fires a moment after the mortar is ready, at someone in range, led and a little off like a person's, and gets off when
+// somebody comes at it, when it's hurt badly, or when there has been nothing to shoot at for a while.
+function gunner(m, f, b, I, dt) {
+  const S = BUILDINGS.mortar, on = f.act && f.act.type === 'man';
+  b.gunT = (b.gunT || 0) - dt;
+  if (!on && !b.gun) {
+    if (b.gunT > 0 || m.noMortar || f.act) return false;
+    b.gunT = 0.8 + rnd(m) * 0.8;
+    if (f.hp + f.armor < 45 || b.near < 75) return false;
+    let best = null, bd = b.role === 'fighter' ? 130 : 190;
+    for (const p of buildingsOf(m, f.team)) {
+      if (p.kind !== 'mortar') continue;
+      const x = (p.tx + 1) * m.map.tile, y = (p.ty + 1) * m.map.tile, d = Math.hypot(x - f.x, y - f.y);
+      if (d < bd && (p.ready || 0) < m.time + 3 && !manning(m, p) && !m.fighters.some(g => g !== f && g.bot && g.bot.gun === p.id) && target(m, f, x, y)) { bd = d; best = p; }
+    }
+    if (!best || rnd(m) > 0.75) return false;
+    b.gun = best.id; b.gunFor = m.time + 7;
+  }
+  const p = buildingsOf(m, f.team).find(q => q.id === b.gun);
+  const stop = () => { b.gun = 0; b.gunT = 1.5 + rnd(m) * 2.5; b.path = null; b.goal = null; b.thinkT = 0; if (on) I.use = !f.prev.use; I.aim = b.aimA; return on; };
+  if (!p) return stop();
+  const x = (p.tx + 1) * m.map.tile, y = (p.ty + 1) * m.map.tile;
+  if (f.hp + f.armor < 40 || m.fighters.some(g => g.alive && g.team !== f.team && !hiddenFrom(m, g, f) && Math.hypot(g.x - f.x, g.y - f.y) < 58)) return stop();
+  if (!on) {                                              // over to it, and on
+    if (m.time > b.gunFor || manning(m, p)) return stop();
+    const t = useTarget(m, f);
+    if (t && t.kind === 'mortar' && t.o === p) { I.use = !f.prev.use; b.seenT = m.time; b.shotT = -1; } else steer(m, f, b, I, x + clamp(f.x - x, -24, 24), y + clamp(f.y - y, -24, 24), dt, 3);
+    finishAim(m, f, b, I, { x, y }, dt);
+    return true;
+  }
+  const g = target(m, f, x, y);
+  if (g) b.seenT = m.time; else if (m.time - b.seenT > 3) return stop();
+  if (!g || m.time < f.act.ready) { b.shotT = -1; finishAim(m, f, b, I, g || { x: x + Math.cos(b.aimA) * 50, y: y + Math.sin(b.aimA) * 50 }, dt); return true; }
+  if (b.shotT < 0) b.shotT = m.time + b.sk.react * 1.5 + rnd(m) * 0.7;   // (finding the spot takes a moment)
+  finishAim(m, f, b, I, g, dt);
+  if (m.time >= b.shotT && !f.prev.cast) {
+    const run = S.air * b.sk.lead * 0.7 * m.cfg.tickRate, a = rnd(m) * Math.PI * 2, off = rnd(m) * (8 + b.sk.aimErr * 80);
+    I.to = { x: g.x + (g.x - g.px) * run + Math.cos(a) * off, y: g.y + (g.y - g.py) * run + Math.sin(a) * off }; I.cast = true; b.shotT = -1;
+  }
+  return true;
+}
+// Who a mortar at x, y would go for, as whoever is at it sees it: the enemy in range with the most others about, a Golem before anyone.
+function target(m, f, x, y) {
+  const S = BUILDINGS.mortar; let best = null, bs = -Infinity;
+  for (const g of m.fighters) {
+    if (!g.alive || g.team === f.team || m.time < g.shieldT || hiddenFrom(m, g, f)) continue;
+    const d = Math.hypot(g.x - x, g.y - y); if (d < S.near || d > S.range) continue;
+    let v = (g.mech ? 200 : 0) - d * 0.3 + (g.id === f.bot.gunAt ? 25 : 0) - (g.moving ? 20 : 0);
+    for (const h of m.fighters) if (h !== g && h.alive && Math.hypot(h.x - g.x, h.y - g.y) < S.r) v += h.team === f.team ? -10 : 40;
+    if (v > bs) { bs = v; best = g; }
+  }
+  if (best) f.bot.gunAt = best.id;
+  return best;
+}
+// An enemy mortar that can hit our own Hearth's ground: someone has to go and break it.
+function mortarOnUs(m, f) {
+  const fo = m.map.forts[f.team]; let best = null, bd = 420;
+  for (const t of m.teams) if (t.id !== f.team) for (const p of buildingsOf(m, t.id)) {
+    if (p.kind !== 'mortar') continue;
+    const x = (p.tx + 1) * m.map.tile, y = (p.ty + 1) * m.map.tile, d = Math.hypot(x - f.x, y - f.y);
+    if (Math.hypot(x - fo.x, y - fo.y) > BUILDINGS.mortar.range + 60 && m.time - (f.bot.shelledT ?? -99) > 12) continue;
+    if (d < bd) { bd = d; best = p; }
+  }
+  return best;
 }
 
 // Now and then, between decisions: a pause to look around, or (after taking someone down) a little celebration.
@@ -231,6 +296,7 @@ function decide(m, f, b) {
     else if (callJob(m, f, b)) mode = 'build';
     else if (b.role === 'builder') mode = buildJob(m, f, b) || saveJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
+    else if (b.role !== 'builder' && !twoBows(f) && f.hp + f.armor > 50 && breakMortar(m, f, b)) mode = 'raid';
     else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || saveJob(m, f, b) || patrol(m, f, b);
     else if (b.near > 200 && f.coins >= PIECES.mech.cost.coins * 0.6 && (early = saveJob(m, f, b))) mode = early;   // most of the coins saved: the rest is wood and stone
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
@@ -241,6 +307,25 @@ function decide(m, f, b) {
   if (mode === 'retreat') { b.goal = nearestOpen(m.map, fort.x, fort.y, f.team); b.gkind = 'home'; }
 }
 
+function breakMortar(m, f, b) {
+  const p = mortarOnUs(m, f); if (!p) return false;
+  if (m.fighters.filter(g => g !== f && g.alive && g.team === f.team && g.bot && g.bot.job && g.bot.job.gun === p.id).length >= 3) return false;
+  const TS = TSZ(m), x = (p.tx + 1) * TS, y = (p.ty + 1) * TS, a = Math.atan2(f.y - y, f.x - x);
+  b.job = { kind: 'raid', tx: p.tx, ty: p.ty, melee: true, gun: p.id };
+  b.goal = nearestOpen(m.map, x + Math.cos(a) * 24, y + Math.sin(a) * 24, f.team); b.gkind = 'raid';
+  return true;
+}
+// Whoever has the wood and stone for it puts one up where the raid gathers, in reach of their fort.
+function raidMortar(m, f, b, fo) {
+  if (Object.entries(PIECES.mortar.cost).some(([res, n]) => f[res] < n) || countOf(m, f.team, 'mortar') >= PIECES.mortar.max) return false;
+  const TS = TSZ(m), fx = Math.floor(f.x / TS), fy = Math.floor(f.y / TS);
+  for (let r = 2; r < 5; r++) for (let oy = -r; oy <= r; oy++) for (let ox = -r; ox <= r; ox++) {
+    if (Math.max(Math.abs(ox), Math.abs(oy)) !== r || Math.hypot((fx + ox + 1) * TS - fo.x, (fy + oy + 1) * TS - fo.y) > BUILDINGS.mortar.range || !buildCheck(m, f, 'mortar', fx + ox, fy + oy).ok) continue;
+    b.job = { kind: 'build', piece: 'mortar', tx: fx + ox, ty: fy + oy }; b.goal = { x: f.x, y: f.y }; b.gkind = 'build';
+    return true;
+  }
+  return false;
+}
 function goHome(m, f, b) {
   const fort = m.map.forts[f.team];
   b.goal = nearestOpen(m.map, fort.x + (rnd(m) - 0.5) * 60, fort.y + (rnd(m) - 0.5) * 60, f.team); b.gkind = 'home';
@@ -313,7 +398,7 @@ function errand(m, f, b, reach) {
 // How well a fort is held: its walls (stone counts double, a watchtower for eight), and anyone home.
 function defence(m, team) {
   const fo = m.map.forts[team]; let n = 0;
-  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' || b.kind === 'turret' ? 8 : 1;
+  for (const b of Object.values(m.builds)) if (b.team === team && b.kind !== 'hearth' && Math.hypot(b.tx - fo.tx, b.ty - fo.ty) < 10) n += b.kind === 'stone' ? 2 : b.kind === 'tower' || b.kind === 'turret' || b.kind === 'mortar' ? 8 : 1;
   for (const f of m.fighters) if (f.alive && f.team === team && Math.hypot(f.x - fo.x, f.y - fo.y) < 170) n += 6;
   return n;
 }
@@ -331,9 +416,10 @@ function teamPlan(m, team) {
     if (raid) {                                        // meet outside their fort, on our side, then go in together
       const fo = m.map.forts[target], home = m.map.forts[team], a = Math.atan2(home.y - fo.y, home.x - fo.x), d = (m.cfg.map.buildRadius + 3) * TSZ(m);
       p.stage = nearestOpen(m.map, fo.x + Math.cos(a) * d, fo.y + Math.sin(a) * d, team);
+      p.gun = !m.noMortar && rnd(m) < 0.6;               // ...some of them with a mortar outside it, to shell whoever comes out to meet them
       p.go = false; p.stageT = m.time; p.breach = null; p.open = false; p.pathT = 0;
       // ...or, often, go for one of their buildings out in the open (a mill, a quarry, an outpost): quicker points
-      const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost'));
+      const soft = Object.values(m.builds).filter(b => b.team === target && (b.kind === 'mill' || b.kind === 'quarry' || b.kind === 'outpost' || b.kind === 'mortar'));
       if (soft.length && rnd(m) < (m.teams[target].hearth ? 0.3 : 0.9)) {
         soft.sort((x, y) => Math.hypot(x.tx - home.tx, x.ty - home.ty) - Math.hypot(y.tx - home.tx, y.ty - home.ty));
         p.bld = { tx: soft[0].tx, ty: soft[0].ty, id: soft[0].id };
@@ -407,7 +493,10 @@ function raid(m, f, b) {
         // wait for whoever is coming (up to three), not a fixed number: in small teams that's one or two
         const coming = m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && (p.ping ? g.bot.role !== 'builder' : g.bot.role === 'fighter') && g.hp + g.armor > 35).length;
         if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) { p.go = true; p.goT = m.time; }
-        else { b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid'; }
+        else {
+          if (p.gun && !p.ping && Math.hypot(p.stage.x - f.x, p.stage.y - f.y) < 90 && raidMortar(m, f, b, fo)) { p.gun = false; return 'build'; }
+          b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid';
+        }
       }
       const fixed = p.fixed ? pieceAt(m, p.fixed.tx, p.fixed.ty) : null;     // the wall a player pinged: that one
       if (!fixed || fixed.id !== p.fixed.id) raidWay(m, p);
@@ -489,6 +578,7 @@ function teamBuildPlan(m, team) {
     if (!have('quarry')) wish.push('quarry');
     if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
+    if (!have('mortar') && have('armory') && have('tower') && !m.noMortar) wish.push('mortar');   // (at home; the second goes up outside a fort being raided: raidMortar)
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
     let k = 0;
@@ -607,7 +697,7 @@ export function findSpot(m, team, kind, pref, taken) {
   let near = null;
   for (const t of m.teams) if (t.id !== team) { const o = map.forts[t.id]; if (!near || Math.hypot(o.tx - fo.tx, o.ty - fo.ty) < Math.hypot(near.tx - fo.tx, near.ty - fo.ty)) near = o; }
   const cx = kind === 'outpost' ? fo.tx + (map.cx / map.tile - fo.tx) * 0.45 : fo.tx, cy = kind === 'outpost' ? fo.ty + (map.cy / map.tile - fo.ty) * 0.45 : fo.ty;
-  const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius;   // mills and quarries go out to the trees and rocks
+  const R = kind === 'outpost' ? 6 : P.anywhere ? 22 : m.cfg.map.buildRadius + (P.free ? 3 : 0);   // mills and quarries go out to the trees and rocks
   // (Lookups made once per search, not once per spot: this runs every 2 s for each kind of building each team lacks,
   // over up to 45x45 spots, and on the server too; building strings and small arrays for every spot made a match stall
   // for a moment. The spots, their order and their scores are exactly as before.)
@@ -635,19 +725,23 @@ export function findSpot(m, team, kind, pref, taken) {
       if (x < 2 || y < 2 || x >= n - 2 || y >= n - 2 || tk[y * n + x] || pieceAt(m, x, y) || blocksMove(map, x, y, -1) || map.tiles[y * n + x] === T.MARBLE) { ok = false; break; }
       const d = cheb(x, y); dmax = Math.max(dmax, d);
       if (d <= 1) { ok = false; break; }
-      if (P.anywhere ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
+      if (P.anywhere || P.free ? enemyClaim(m, team, x, y) : !claimOf(m, team, x, y)) { ok = false; break; }
     }
     if (!ok || byChest[ty * n + tx]) continue;
     if (P.near && !wantIn(tx - 2, ty - 2, tx + 4, ty + 4)) continue;
     const mid = { x: tx + 1, y: ty + 1 };
     let sc;
-    if (kind === 'armory' || kind === 'tower' || kind === 'turret') {        // inside the walls, with a tile of room all round (never blocking a door)
+    if (kind === 'armory' || kind === 'tower' || kind === 'turret' || kind === 'mortar') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
       for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
-    else if (kind === 'tower' || kind === 'turret') { if (dmax > pref - 1) continue; const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 - dmax; }
+    else if (kind === 'tower' || kind === 'turret' || kind === 'mortar') {
+      const out = kind === 'mortar' && dmax > pref - 1;    // (a mortar with no room for it inside: just outside the walls)
+      if (out ? dmax < pref + 3 || dmax > pref + 6 : dmax > pref - 1) continue;
+      const a = Math.atan2(mid.y - fo.ty, mid.x - fo.tx), toE = Math.atan2(near.ty - fo.ty, near.tx - fo.tx); sc = Math.abs(angDiff(a, toE)) * 6 + (out ? 100 + dmax : -dmax);
+    }
     else if (kind === 'outpost') sc = Math.hypot(mid.x - cx, mid.y - cy);
     else { if (dmax === pref) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }   // mills and quarries: off the ring
     if (sc < bs) { bs = sc; best = { tx, ty }; }
@@ -1106,8 +1200,9 @@ function dodgeSwings(m, f, b, I, tgt, d) {
 function dodgeMortar(m, f, b, I) {
   for (const p of m.projectiles) {
     if (p.kind !== 'mortar' || p.team === f.team) continue;
-    const S = SPELLS.mortar, dx = f.x - p.tx, dy = f.y - p.ty, d = Math.hypot(dx, dy);
+    const S = BUILDINGS.mortar, dx = f.x - p.tx, dy = f.y - p.ty, d = Math.hypot(dx, dy);
     if (d > S.r + f.r + 4 || p.max - p.life < 0.15 + b.sk.react * 0.4) continue;
+    b.shelledT = m.time;
     if (b.shell !== p.id) { b.shell = p.id; b.outA = d > 2 ? Math.atan2(dy, dx) : rnd(m) * Math.PI * 2; b.flee = rnd(m) < S.seen + b.sk.dodge; }
     if (!b.flee) continue;
     I.mx = Math.cos(b.outA); I.my = Math.sin(b.outA); I.sprint = f.stamina > 15; I.atk = false;

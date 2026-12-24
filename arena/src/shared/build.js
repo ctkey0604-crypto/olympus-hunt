@@ -68,7 +68,7 @@ function claimGrid(m, team) {
       for (let x = Math.max(0, Math.floor(cx - r)); x <= Math.min(n - 1, Math.ceil(cx + r)); x++) if (Math.hypot(x + 0.5 - cx, y + 0.5 - cy) <= r) g[y * n + x] = 1;
   };
   stamp(fo.tx + 0.5, fo.ty + 0.5, m.cfg.map.buildRadius);
-  for (const b of Object.values(m.builds)) if (b.team === team && isBuilding(b.kind)) stamp(b.tx + 1, b.ty + 1, PIECES[b.kind].claim);
+  for (const b of Object.values(m.builds)) if (b.team === team && isBuilding(b.kind) && PIECES[b.kind].claim) stamp(b.tx + 1, b.ty + 1, PIECES[b.kind].claim);
   return (C.grids[team] = g);
 }
 export const claimOf = (m, team, tx, ty) => tx >= 0 && ty >= 0 && tx < m.map.n && ty < m.map.n && claimGrid(m, team)[ty * m.map.n + tx] === 1;
@@ -121,6 +121,7 @@ export function buildCheck(m, f, kind, tx, ty) {
   if (!BUILD_MENU.includes(kind) && kind !== 'remove') return { ok: false, why: 'Pick a piece to build' };
   if (m.phase !== 'live' || !f.alive) return { ok: false, why: '' };
   if (f.mech) return { ok: false, why: 'Not while you drive the Golem' };
+  if (kind === 'mortar' && m.noMortar) return { ok: false, why: 'Not in this match: someone in it has an old page open' };
   if (kind === 'mech') { const no = mechCheck(m, f.team, f); if (no) return { ok: false, why: no }; }
   if (kind === 'remove') {
     const b = pieceAt(m, tx, ty);
@@ -149,6 +150,9 @@ export function buildCheck(m, f, kind, tx, ty) {
   // Where: your territory (an outpost: anywhere but theirs); never the middle plaza or right by a chest.
   if (P.raid) {                                     // an outpost: anywhere, their ground too (a raiding base), but not on their doorstep
     for (const fo of map.forts) if (fo.team !== f.team && tiles.some(([x, y]) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 4)) return { ok: false, why: 'Too close to their Hearth' };
+  }
+  else if (P.free) {                                // a mortar: anywhere at all, but never on a Hearth's spot or right beside it (one that's out couldn't come back)
+    for (const fo of map.forts) if (tiles.some(([x, y]) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty)) <= 1)) return { ok: false, why: 'Keep the Hearth clear' };
   }
   else if (P.anywhere) { if (tiles.some(([x, y]) => enemyClaim(m, f.team, x, y))) return { ok: false, why: 'Not in their territory' }; }
   else if (!tiles.every(([x, y]) => claimOf(m, f.team, x, y))) return { ok: false, why: 'Only in your territory' };

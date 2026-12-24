@@ -99,7 +99,7 @@ export function autoSpots(m, f, kind, face, want = 6) {
     const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
     if (a && near(a.tx, a.ty, 2)) { const c = buildCheck(m, f, 'armory', a.tx, a.ty); if (c.upgrade || c.piece === a) return usable(c) ? [{ tx: a.tx, ty: a.ty }] : []; }
   }
-  const roomy = kind === 'armory' || kind === 'tower' || kind === 'turret';
+  const roomy = kind === 'armory' || kind === 'tower' || kind === 'turret' || kind === 'mortar';
   for (let ty = y0; ty <= y1; ty++) for (let tx = x0; tx <= x1; tx++) {
     if (roomy) {
       let tight = false;

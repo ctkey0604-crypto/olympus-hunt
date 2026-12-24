@@ -3,12 +3,12 @@
 // incoming supply crates, the building preview, and markers at the screen's edge.
 
 import { T } from '../shared/map.js';
-import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS } from '../shared/data.js';
+import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } from '../shared/data.js';
 import { firstBlock, bodies } from '../shared/physics.js';
-import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
+import { hiddenFrom, weaponOf, spellOf, manning } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } from './art.js';
+import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
@@ -37,6 +37,8 @@ export function createView(canvas, mine, marks) {
     let s = Math.max(1, Math.round(ph / target));
     if (ph / s < 215 && s > 1) s--;                              // keep the view between about 215 and 300 pixels tall
     if (ph / s > 300) s++;
+    V.narrow = s;
+    if (V.wide) { const w = Math.max(1, Math.floor(ph / 290)); if (w < s && ph / w <= 420) s = w; }   // at a mortar: room for all of its reach (main.js widen)
     V.scale = s; V.dpr = dpr;
     V.w = Math.ceil(pw / s); V.h = Math.ceil(ph / s);
     for (const [c, w, h] of [[canvas, V.w + 1, V.h + 1], [mine, MW, MH], [marks, V.w, V.h]]) {
@@ -743,7 +745,8 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0;   // (a mortar leans the way it's aimed)
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -763,6 +766,12 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
       flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
       const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
+    }
+    if (b.kind === 'mortar') {                         // its mouth: dark just after a shot, brighter and brighter as it loads, and light drifting up out of it when it's ready
+      const k = clamp(1 - Math.max(0, (b.ready || 0) - m.time) / SHELL.every, 0, 1), [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my;
+      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#b44dff' : Math.floor(t * 5 + b.id) % 2 ? '#ff6ad5' : '#ffd1f3'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
+      if (k >= 1) for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + (b.id % 7) * 0.13) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = STARRY[i % 3]; ctx.fillRect(Math.round(X + Math.sin(ph * 6 + i * 2) * 3), Math.round(Y - 2 - ph * 14), 1, 1); }
+      ctx.globalAlpha = 1;
     }
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
     if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
@@ -855,9 +864,9 @@ function blastBall(i) {
   return (BLAST[i] = c);
 }
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
-// THE MORTAR. Its shell is a star on a string of light: up from whoever threw it, over the top, and down on the spot. Everything about it goes
+// THE MORTAR. Its shell is a star on a string of light: up out of the mortar, over the top, and down on the spot. Everything about it goes
 // by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
-const SHELL = SPELLS.mortar;
+const SHELL = BUILDINGS.mortar, MOUTH = 26;                // (MOUTH: how high over the ground the shell leaves the building)
 const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
 const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far
 const roundDots = (ctx, x, y, r, n, turn, s, skip = 1) => { for (let i = 0; i < n; i += skip) { const a = (i / n) * 6.2832 + turn; ctx.fillRect(Math.round(x + Math.cos(a) * r - s / 2), Math.round(y + Math.sin(a) * r - s / 2), s, s); } };
@@ -871,7 +880,7 @@ function drawStrike(ctx, p, alpha, t, foe) {
 }
 function drawShell(ctx, p, alpha, t, see) {
   const k = lobK(p, alpha), x0 = p.tx - p.vx * p.max, y0 = p.ty - p.vy * p.max, H = lobH(Math.hypot(p.tx - x0, p.ty - y0));
-  const at = q => [Math.round(x0 + (p.tx - x0) * q), Math.round(y0 + (p.ty - y0) * q - 8 * (1 - q) - H * 4 * q * (1 - q))], [X, Y] = at(k);
+  const at = q => [Math.round(x0 + (p.tx - x0) * q), Math.round(y0 + (p.ty - y0) * q - MOUTH * (1 - q) - H * 4 * q * (1 - q))], [X, Y] = at(k);
   if (!see(X, Y, 40)) return;
   for (let i = 9; i >= 1; i--) {                         // its tail: every step where it was a moment ago
     const q = k - i * 0.022; if (q < 0) continue;
@@ -1194,11 +1203,15 @@ function drawAim(ctx, m, me, info, alpha, part) {
     ctx.fillRect(Math.round(x + dx), Math.round(y + dy), s, s);
   };
   const Z = info.toss;
-  if (Z && Z.spot) {                                       // a mortar: the way it will go, and the ring it lands in (gold with an enemy in it)
-    const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), dx = Z.spot.x - wx, dy = Z.spot.y - wy, H = lobH(Math.hypot(dx, dy)), R = SHELL.r, t = performance.now() / 1000;
-    const on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = on ? '#ffd463' : '#ff8fe0';
-    if (!mine) { ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col); }
-    for (let i = 0; i < 12; i++) { const q = (i + (t * 2.2) % 1) / 12, X = dx * q, Y = 6 + dy * q - 8 * (1 - q) - H * 4 * q * (1 - q); if (q < 0.06) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
+  if (Z && Z.spot) {                                       // a mortar: how far it reaches, the way it will go, and the ring it lands in (gold with an enemy in it, dull while it loads)
+    const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), gx = Z.from.x - wx, gy = Z.from.y - wy, lx = Z.spot.x - Z.from.x, ly = Z.spot.y - Z.from.y, dx = gx + lx, dy = gy + ly, H = lobH(Math.hypot(lx, ly)), R = SHELL.r, t = performance.now() / 1000;
+    const left = Math.max(0, Z.from.ready - m.time), on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = left > 0 ? '#b9a4cc' : on ? '#ffd463' : '#ff8fe0';
+    if (!mine) {
+      ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col);
+      if (left > 0) { ctx.globalAlpha = 0.22; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), Math.round(R * (1 - left / SHELL.every)), Math.round(R * (1 - left / SHELL.every)), '#ff8fe0'); }   // (it fills up as it loads)
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd1f3'; roundDots(ctx, Z.from.x, Z.from.y, SHELL.range, 110, 0, 2); ctx.globalAlpha = 0.4; roundDots(ctx, Z.from.x, Z.from.y, SHELL.near, 32, 0, 1);
+    }
+    for (let i = 0; i < 14; i++) { const q = (i + (t * 2.2) % 1) / 14, X = gx + lx * q, Y = 6 + gy + ly * q - MOUTH * (1 - q) - H * 4 * q * (1 - q); if (q < 0.05) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
     ctx.fillStyle = col;
     for (let i = 0; i < 44; i++) { const b = (i / 44) * 6.2832 + t * 0.7; dot(dx + Math.cos(b) * R - 1, 6 + dy + Math.sin(b) * R - 1, 2); }
     ctx.fillStyle = '#ffffff'; for (const [a, b, w, h] of [[-4, 0, 3, 1], [2, 0, 3, 1], [0, -4, 1, 3], [0, 2, 1, 3]]) for (let i = 0; i < w * h; i++) dot(dx + a + (w > 1 ? i : 0), 6 + dy + b + (h > 1 ? i : 0), 1);

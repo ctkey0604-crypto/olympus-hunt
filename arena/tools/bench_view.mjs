@@ -11,7 +11,7 @@ const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ?
 const calm = process.argv.includes('--calm') && !!process.argv.splice(process.argv.indexOf('--calm'), 1), allMechs = process.argv.includes('--mechs') && !!process.argv.splice(process.argv.indexOf('--mechs'), 1), rate = opt('rate', 6), turns = opt('turns', 5), secs = opt('secs', 2), files = process.argv.slice(2), mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], sleep = ms => new Promise(r => setTimeout(r, ms));
 const b = await chromium.launch();
 async function open(name) {
-  const file = name.replace(/\+(mechs|mortars)$/, ''), mechs = allMechs || name.endsWith('+mechs'), mortars = name.endsWith('+mortars');
+  const file = name.replace(/\+(mechs|mortars|man)$/, ''), mechs = allMechs || name.endsWith('+mechs'), man = name.endsWith('+man'), mortars = man || name.endsWith('+mortars');   // (+man: those, and you at a mortar aiming, with the wider view)
   const ctx = await b.newContext({ ...devices['Pixel 7 landscape'] }), p = await ctx.newPage();
   p.on('pageerror', e => console.log('ERROR', e.message)); p.on('console', c => { if (c.type() === 'error') console.log('ERROR (the numbers below are no good)', c.text().slice(0, 300)); });
   await p.addInitScript(() => { let s = 5; window.same = true; Math.random = () => { if (window.same) return 0.3; s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
@@ -21,7 +21,7 @@ async function open(name) {
   await p.evaluate(() => { window.same = false; });                // (until here Math.random gave one number: the same map in every build)
   await p.waitForFunction(() => window.ARENA.soundTest.TAKES.size > 40, null, { timeout: 30000 });   // (the sounds are recorded in the background first)
   await p.touchscreen.tap(300, 200);
-  await p.evaluate(({ calm, mechs, mortars }) => {
+  await p.evaluate(({ calm, mechs, mortars, man }) => {
     const G = window.ARENA, m = G.m, me = G.me; m.phase = 'live'; m.countdown = 0; m.liveT = m.time;
     const h = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team), x0 = h.tx * 16 + 8, y0 = h.ty * 16 + 40;
     m.fighters.forEach((f, i) => { const a = i * 2.4, d = 14 + 5 * i; f.x = f.px = x0 + Math.cos(a) * d; f.y = f.py = y0 + Math.sin(a) * d * 0.6; f.moving = true; f.shieldT = 0; if (calm && f !== me) { f.x = f.px = x0 + 900; } });
@@ -36,8 +36,8 @@ async function open(name) {
       shells.forEach((q, i) => { const k = ((n + i * 16) % 48) / 48; q.life = q.max * (1 - k); q.vx = (q.tx - q.fx) / q.max; q.vy = (q.ty - q.fy) / q.max; q.x = q.px = q.fx + (q.tx - q.fx) * k; q.y = q.py = q.fy + (q.ty - q.fy) * k; });
       booms.forEach((o, i) => { o.life = o.max * (1 - ((n + i * 8) % 25) / 25) + 0.001; if (!G.fx.booms.includes(o)) G.fx.booms.push(o); });
     };
-    const go = () => { n++; if (mortars) fall(); me.x = me.px = x + Math.sin(n / 40) * 40; me.y = me.py = y + Math.cos(n / 55) * 25; requestAnimationFrame(go); }; go();
-  }, { calm, mechs, mortars });
+    const go = () => { n++; if (mortars) fall(); if (man) { me.act = { type: 'man', t: 1, id: -1, i: -1, x: me.x, y: me.y - 20, ready: 1e9, still: true }; Object.assign(G.input.toss, { id: 1, act: 'cast', dragged: true, x: 40, y: -30 }); } me.x = me.px = x + Math.sin(n / 40) * 40; me.y = me.py = y + Math.cos(n / 55) * 25; requestAnimationFrame(go); }; go();
+  }, { calm, mechs, mortars, man });
   return { ctx, p, cdp: await ctx.newCDPSession(p), turns: [], by: {} };
 }
 const S = []; for (const f of files) S.push(await open(f));

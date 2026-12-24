@@ -3,7 +3,8 @@
 // { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
 
 import { rnd, pickWeighted } from './rng.js';
-import { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS } from './data.js';
+import { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS, PIECES } from './data.js';
+import { removePiece } from './build.js';
 import { walkableTile, solidAt, propAt } from './physics.js';
 
 export function rollRarity(m, weights) {
@@ -14,15 +15,19 @@ function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
   if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
   if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
-  if (kind === 'spell') { const s = pickWeighted(m, SPELL_WEIGHTS); return { k: 'spell', s: s === 'mortar' && m.cfg.noMortar ? 'fireball' : s }; }
+  if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
   return { k: kind };
 }
-// Someone's here with a page from before the Mortar, which can't draw one: no Mortars in this match, and the ones about become Fireballs.
+// Someone's here with a page from before the Mortar was a building, which can't draw one: nobody can build it in this match, and any
+// that stand go, their price back to whoever paid it. (m.noMortar: sent to everyone with the rest of the match, so their menus know.)
 export function oldPage(m) {
-  if (m.cfg.noMortar) return;
-  m.cfg.noMortar = true; if (m.cfg.freeScroll === 'mortar') m.cfg.freeScroll = 'fireball';
-  for (const l of m.loot) if (l.item.k === 'spell' && l.item.s === 'mortar') l.item = { k: 'spell', s: 'fireball' };
-  for (const f of m.fighters) if (f.spell === 'mortar') f.spell = 'fireball';
+  if (m.noMortar) return;
+  m.noMortar = true; m.projectiles = m.projectiles.filter(p => p.kind !== 'mortar');
+  for (const f of m.fighters) if (f.act && f.act.type === 'man') f.act = null;
+  for (const b of Object.values(m.builds)) if (b.kind === 'mortar') {
+    const f = m.fighters.find(o => o.id === b.by); removePiece(m, b);
+    if (f) for (const [res, n] of Object.entries(PIECES.mortar.cost)) f[res] = Math.min(m.cfg.gather.max, (f[res] || 0) + n);
+  }
 }
 // One item per roll in the table, plus the chest's coins.
 export function rollItems(m, tableId, coins) {
