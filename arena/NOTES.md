@@ -50,7 +50,7 @@ Measured (simulation and this machine's emulator; not the feel in the hand, the 
 - **Fireball**: gathers 0.26 s and goes where you aimed when you pressed (`act.type === 'spell'`; a roll or swap calls it off and keeps the scroll); 45 damage (was 40), radius 36 (was 30), throws people back. **Blink**: 130 px (was 84), through walls, trees, rocks and
   water, never past a cliff (`blinkSpot`), and a blast where you land: 25 damage and a shove. Bots use it to get into forts, too.
 - **Scrolls**: golden chests 44%, supply crates 1 in 3, chests 1 in 6; Fireball over half of them. About 15 picked up a match (0.10.8: 5.6), Fireball about 8 (was 1.4), about half the fighters hold one at some point (was a quarter).
-- Eight new sounds (audio.js), every spell its own. Measured for loudness, not heard by anyone yet.
+- Seven new sounds (audio.js), every spell its own. Measured for loudness, not heard by anyone yet.
 - `bench_view`, same phone, middle of five: 0.10.8 11.2 ms, this 12.0 (60 a second), `+spells` (new: spells going off all the time) 15.3 (57 a second). `lag_check` (new: a Fireball every 2.6 s, 130 ms away): 13 pressed, 13 left, each shown once.
 
 ### Next, not built: crates (cosmetics)
