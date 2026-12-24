@@ -1206,7 +1206,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.6</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.10.7</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1280,12 +1280,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.10.6 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.10.7 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.6.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.10.7.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1306,7 +1306,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.10.6";
+const ARENA_VERSION = "0.10.7";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1454,7 +1454,7 @@ const BASE_CONFIG = {
     turn: 5, windTurn: 8, slamTurn: 1.6,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
                                    // getting up from a slam: that's when you get behind it. (One slow speed was no fun with people all round you: Connor, 23 Dec)
     front: 0.4, back: 1.8, backArc: 1.05, fire: 0.8,   // how much of a hit it takes: from in front, on the crystal (this far either side of straight behind), from burning ground
-    wall: 260, stone: 280, building: 150, hearth: 47,  // what one slam does to each kind of piece
+    wall: 260, stone: 230, building: 150, hearth: 47,  // what one slam does to each kind of piece
     points: 8, coins: 60,          // for whoever brings it down
     seen: 0.2,                     // bots: the chance of getting out from under a slam, on top of how well they dodge
     boltEvery: 7,                  // seconds between fire blasts
@@ -1628,7 +1628,7 @@ const ITEMS = {
 // anywhere outside enemy territory (and brings its own claim with it), which is how a team spreads out.
 const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
-  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
+  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 800, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
   hearth:  { kind: 5, name: 'Hearth', hp: 400, mat: 'hearth' },   // (one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
@@ -3791,8 +3791,10 @@ return { createMatch, armoryWeapon, timeLeft, stepMatch, guessTick, useTarget, s
 // ---- shared/path.js ----
 const __shared_path_js = (() => {
 const { walkableTile, pathClear, propAt, legs } = __shared_physics_js;
+const { PIECES } = __shared_data_js;
 // ROUTE-FINDING for bots (the classic "A*" search over the tile grid), then straightened out so bots walk in
 // straight lines wherever they can instead of zig-zagging tile by tile.
+
 
 
 
@@ -3865,13 +3867,13 @@ function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000) {
 // of them open: over trees, rocks and its own walls, round its own buildings, chests and water. What the others have built it
 // breaks, so that only counts as further to go. No way at all: as near as it can get. (By single tiles, round enemy walls, it
 // found none to a walled fort, went straight for it, and stood pushing at its own buildings.)
-const BREAK = 2.5;                                       // how much further each enemy tile in the way counts, in tiles
+const BREAK = 2.5, BREAK_STONE = 6;                      // how much further each enemy tile in the way counts, in tiles; a stone wall holds four slams, so a door nearby is quicker
 function golemPath(map, sx, sy, gx, gy, own, maxNodes = 7000) {
   const team = legs({ mech: true, team: own }), n = map.n, TS = map.tile, M = mem(n), gen = ++M.gen, heap = M.heap; heap.length = 0;
   const tile = (x, y) => {                               // 0 open, -1 never, else what it costs to break
     if (x < 0 || y < 0 || x >= n || y >= n || propAt(map, x, y)) return -1;
     if (walkableTile(map, x, y, team)) return 0;
-    const i = y * n + x; return map.sKind[i] && map.sTeam[i] !== own ? BREAK : -1;
+    const i = y * n + x; return map.sKind[i] && map.sTeam[i] !== own ? (map.sKind[i] === PIECES.stone.kind ? BREAK_STONE : BREAK) : -1;
   };
   const corner = (x, y) => { let c = 0; for (let k = 0; k < 4; k++) { const t = tile(x - (k & 1), y - (k >> 1)); if (t < 0) return -1; c += t; } return c; };
   const ex = Math.round(gx / TS), ey = Math.round(gy / TS), h = (x, y) => { const dx = Math.abs(x - ex), dy = Math.abs(y - ey); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };
