@@ -5,7 +5,10 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.8 (24 Dec 2026): the Mortar scroll. READY, NOT LIVE (waiting for Connor's yes)
+## 0.10.8 (24 Dec 2026): the Mortar scroll. LIVE (24 Dec 2026)
+
+Live on Connor's "Put 0.10.8 live": Worker version `0ccde996-726b-406a-916a-81142a527590`, the build of commit 6b91ace. `online_check`, `mm_check`, `rejoin_check` and
+`mortar_check online` pass on olympushunt.com. To go back to 0.10.6: `npx wrangler rollback 46b79670-4d00-4ef7-8ea7-38128186794c`.
 
 **What Connor said:** "make a magic morder spell that can alow you to chose where it hits", then "not walls just somthing like a morter you ame". So: a
 spell scroll like the others (one use, one at a time, the same chests), lobbed high, and it comes down on the spot you pick. No building, and no wall breaker.
@@ -47,7 +50,7 @@ Connor: "buff stone walls", then, on seeing the numbers (a Golem slam: 2 to brea
 were: 550 health, 280 a slam. The whole change (800 health, 230 a slam, bot Golems going round by a door nearby, its tests and what was measured) is in commit
 c2e65f0 if it's ever wanted. Kept from it: `mech_check rules` counts the slams that land (2; it counted swings begun, and said 3).
 
-## 0.10.6 (24 Dec 2026): "Drive the Golem!". LIVE (24 Dec 2026)
+## 0.10.6 (24 Dec 2026): "Drive the Golem!". Was live on 24 Dec, until 0.10.8
 
 Live on Connor's "Put 0.10.6 live": Worker version `46b79670-4d00-4ef7-8ea7-38128186794c`, the build of commit fee5705. `online_check`, `mm_check` and `rejoin_check`
 pass on olympushunt.com. To go back to 0.10.5: `npx wrangler rollback c284fe94-6618-4ec9-abf6-039ada362310`.
