@@ -5,7 +5,10 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.11.0 (24 Dec 2026): the Mortar is a building, losing costs XP, spells with life, crates
+## 0.11.0 (24 Dec 2026): the Mortar is a building, losing costs XP, spells with life, crates. LIVE (24 Dec 2026)
+
+Live on Connor's "put 0.11.0 live once the crates are in and checked": Worker version `858e8749-4827-4d5f-9871-7811c50c9ddb`, the build of commit 3ee453a. `online_check`, `mm_check` and
+`rejoin_check` pass on olympushunt.com. To go back to 0.10.8: `npx wrangler rollback 0ccde996-726b-406a-916a-81142a527590`.
 
 **What Connor said:** "I'm thinking about moving it from a spell to a entire thing that you can build, while keeping everything uniform and even in the building menu", "just make it to where you
 can put it anywhere", "you have to use it, and when your player uses it, it shoots with a cooldown", "it can be used as defensive, it can be used as offensive". And: "the armor particle effects
