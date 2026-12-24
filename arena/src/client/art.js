@@ -158,7 +158,8 @@ export const ITEM_SPR = {};
 for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, ICON_PAL);
 ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
-export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
+export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', mortar: '#ff6ad5', bolt: '#ff9a3c' };
+export const STARRY = ['#ffffff', '#ffd1f3', '#ff6ad5', '#b44dff'];   // the mortar's falling star
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
 // The Golem's own: its fist, its fire blast, and the giant itself, small.
 ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });

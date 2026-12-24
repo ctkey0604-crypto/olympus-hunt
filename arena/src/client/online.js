@@ -5,6 +5,7 @@
 // panel says so.
 
 import { clock, tookMessage } from './perf.js';
+import { PAGE } from '../shared/data.js';
 
 export const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
@@ -57,7 +58,7 @@ export function joinRoom(code, hello) {
   const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
-  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, ...hello });
+  ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, pg: PAGE, ...hello });
   // every 2 s: how long a message takes there and back (the ping); it also keeps a quiet connection from being dropped
   // Nothing heard for 6 s in a room (a phone that lost its signal often never sees the connection close): call it lost.
   // (A page that was asleep, such as a locked phone, gets the same 6 s from when it wakes: its messages may be waiting.)

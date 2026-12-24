@@ -1,36 +1,51 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.10.7** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.10.8** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.10.7 (24 Dec 2026): stronger stone walls. NOT live yet
+## 0.10.8 (24 Dec 2026): the Mortar scroll. READY, NOT LIVE (waiting for Connor's yes)
 
-**What Connor said:** "buff stone walls and make motars", then "not yet on the morters". So: walls only. **No mortars until Connor asks again.**
+**What Connor said:** "make a magic morder spell that can alow you to chose where it hits", then "not walls just somthing like a morter you ame". So: a
+spell scroll like the others (one use, one at a time, the same chests), lobbed high, and it comes down on the spot you pick. No building, and no wall breaker.
 
-What it takes to bring down a full-health wall (25 stone; wood costs 20 wood and hasn't changed):
+- **The rules** (`SPELLS.mortar`, data.js; `castSpell`, `mortarBurst`, combat.js): up to 160 px off, over anything in between, 0.8 s in the air, ring of 36 px. 60 in
+  the middle, 30 at the rim, thrown outwards; a Golem takes 200 (all of it, front or back); buildings and Hearths nothing. Not your own team, not
+  you. The page sends the spot with the cast (`I.to`): the rules take only real numbers and hold them to the range and the map.
+- **Aiming** (input.js, "THE MORTAR"). *Phone:* drag from its button, the way you drag and the further the further off, all the way at 100 px: that fits under
+  the button on a 568 px wide phone. The ring on the ground is the true size, gold with an enemy in it. The other buttons and the numbers fade, the
+  view moves so the whole ring is on the screen, and it stays there until the shell has landed (`lobAt`, main.js: it used to snap back, and a shot upwards
+  burst under the score). Back on the button calls it off. A finger that rolls as it lifts doesn't move the spot (`steady`: where it was 50 ms before). *A tap:* the
+  nearest enemy in reach, half of the way ahead of them. *Mouse:* hold R, the ring is under the pointer, let go; a quick tap of R throws it there; a roll calls it
+  off. *Keys only:* hold R to see whom it picked, let go.
+- **Being shot at:** everyone sees the ring (red if it's an enemy's) from the moment it's thrown, and hears it whistle down. Bots run out of it if they noticed in time (`dodgeMortar`, once a
+  shell): about half of the shells thrown at one coming at you hit.
+- **To see and hear:** a flash and a kick, a star climbing with a tail, a beam and a purple burst (`starfall`, `drawShell`, `drawStrike`, render.js); `mortar`, `mortarFall`, `mortarHit`
+  (audio.js). Nothing comes off the people it hits.
+- **Online:** your shell goes up at once (a ghost, like an arrow) and the server's takes over without a jump.
+- **A page left open from before** can't draw a Mortar scroll: one on the ground nearby stopped the rest of its picture. So the page now says how
+  old it is (`PAGE`, data.js, in `hello`); with an older one in the match there are no Mortars in it (`oldPage`, loot.js: Fireballs instead), and that
+  person gets a line to refresh. **Raise `PAGE` whenever a match gets something new to draw**, and keep it out of matches with older pages the same way.
+- **To try it:** `?dev=1` (or five quick taps on the version number), Playtest, "Free scrolls: Mortar": everyone gets one, and another within 5 s.
 
-| | wood (240) | stone before (550) | stone now (800) |
-|---|---|---|---|
-| Golem slam | 1 | 2 | **4** (a slam does 230 to stone, was 280) |
-| Fireball scroll | 2 | 2 | **3** |
-| Golem fire blast | 2 | 7 | **10** |
-| Common axe, swings | 7 | 15 | **22** |
-| Common sword, swings | 27 | 62 | **89** |
+Measured (simulation and this machine's emulator; the feel in the hand, the sounds in the ear, real people, 120 Hz screens and slow graphics chips can't be):
+- `mortar_check` (new), three phones, mouse, keys: lands on the ring to 0.1 px; reaches 160 px with the finger never nearer the edge than 46 px; ring and you on the screen all the while.
+- Online, 120 ms away, two pages: up 29 ms after letting go, the other player sees the ring for 0.7 s. `lag_check mortar` (130 ms, jittery): up after 17 ms, never gone from
+  sight, 48 ms still to go at the moment it lands. The live 0.10.6 page in a match with this one: no errors, no Mortars.
+- Bots in 24 whole matches: 25 Mortars picked up (about one a match), 14 of 23 shells hit somebody, 3 takedowns. Hearths out 2.16 a match (0.10.6: 2.04; the same, within the noise).
+- Emulated phone slowed 6x, a crowded fight (`bench_view`, middle of six turns): 18.6 ms of work a frame, 0.10.6 18.3: the same. With three shells and three bursts on the screen
+  at once, all the time (`page.html+mortars`): 22.4, so one Mortar is a bit over 1 ms a frame, for a second. The first burst of a match is no slower than the next.
+- **`bench_view` had been leaving out part of the picture:** its made-up fires had no `max`, so the flames threw and the rest of the frame (swings, sparks, numbers, bursts)
+  wasn't drawn. Matches always have it. Fixed, and it shouts now if a page logs an error. Older crowded-fight numbers from it (13.6 ms and the like) are too low and
+  can't be set against these.
+- `sound_check` failed one run in two, on the live version as well: it compared two different passages of the tune. It works out the same passage twice now, calm and in a fight.
 
-- The gap was the Golem and the Fireball: against those a stone wall was hardly better than wood.
-- Bots driving a Golem used to count every enemy wall the same, so they'd stand and slam stone right beside a wooden door. A stone tile counts for more
-  now (`BREAK_STONE` in `path.js`): they take the door or the wooden part if it's near, and go straight through if it isn't.
-- `mech_check rules` counts slams that land (it counted swings begun, one too many: it said 3 when it took 2), and checks the way round by a door.
+## 0.10.7 (24 Dec 2026): stronger stone walls. TAKEN BACK OUT, never live
 
-Measured (bots only; not with people):
-- **Whole matches hardly test this:** about 28 stone walls stand in a match, but bots break only about 1 (they go for wood and doors). So also a
-  Golem charging a fort whose every wall and door is stone (22 charges): Hearth out 100% → 86%, over after 20 → 23 s, defenders do 712 → 963 to
-  it. With 1 Turret 23% → 23%, with 2 9% → 9%: Turrets are still the answer, and a Golem is still worth its price.
-- `siege_check` 48: 2.04 → 1.90 Hearths out a match (should be 1.2 to 2.8), matches 7.1 → 7.0 min: no stalemates.
-- `mech_check turrets` 32 (25 charges): 96 / 36 / 12% Hearth out with 0 / 1 / 2 Turrets, the same as before.
-- `mech_check` 40 matches: 1.55 → 1.48 Golems, 85 → 83% brought down, 18 → 11% put a Hearth out (about 11 and 6 Golems: too few to say).
+Connor: "buff stone walls", then, on seeing the numbers (a Golem slam: 2 to break one, 4 after the buff), "the wall was fine". So stone walls are as they
+were: 550 health, 280 a slam. The whole change (800 health, 230 a slam, bot Golems going round by a door nearby, its tests and what was measured) is in commit
+c2e65f0 if it's ever wanted. Kept from it: `mech_check rules` counts the slams that land (2; it counted swings begun, and said 3).
 
 ## 0.10.6 (24 Dec 2026): "Drive the Golem!". LIVE (24 Dec 2026)
 
@@ -247,7 +262,7 @@ and "Mech" sounds like science fiction. **The code still says `mech`** (`f.mech`
   `legs(f)` (team + 100) goes to `moveCircle`/`blocksMove`/`findPath` in place of the team, so it steps over its own walls,
   and trees and rocks go down, the same in the online prediction.
 - 2600 health that also burns down by itself in 120 s. Hits from in front count 0.4, on the crystal behind 1.8. It turns
-  slowly, so a person can get round it. It slams (four for a stone wall since 0.10.7; it was three, then two from when a slam did 280) and throws an ember bolt every 7 s. When it falls
+  slowly, so a person can get round it. It slams (two for a stone wall: a slam does 280; three when it did 200) and throws an ember bolt every 7 s. When it falls
   the driver climbs out alive, and whoever brought it down gets 8 points and 60 coins.
 - Bots pay in, call it up (only in teams with no people: a person decides for theirs), drive it at a Hearth, and go for its back.
 
@@ -782,7 +797,7 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
   Legendary weapons: golden chests in the middle (30%) and supply crates. Fighters have 125 health (was 100) so
   fights last a bit longer; herbs heal 30, elixirs 85. Mills and quarries show their payout (+6 wood / +4 stone to
   every teammate every 10 s) as a pop over you and sawdust or chips at the building. Bot raids also hit mills,
-  quarries and outposts out in the open, stay on task on the way, and go for the door; stone walls have 550 health (800 since 0.10.7).
+  quarries and outposts out in the open, stay on task on the way, and go for the door; stone walls have 550 health.
 - **Buildings and territory:** you build wherever you like inside your territory (near your Hearth, or near
   any of your buildings; never in the middle plaza or right by a chest). Walls don't claim ground, so nobody can wall
   in the map. 2x2 buildings (`PIECES` in data.js, what they do in `BUILDINGS`): Armory (team comes back with a sword),
@@ -1059,17 +1074,18 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/touch_check.mjs [pixel\|iphone]` | real touches: stick, lock, aim, throwing, early presses, building, the piece panel |
 | `node test/build_check.mjs` | building: a tap builds, a drag draws a wall line, a held finger or a right-click opens a piece's panel (and nothing else does) |
 | `node test/hud_check.mjs [device]` (about 1.5 minutes for all 10) | nothing on the match screen overlaps or runs off it, in 9 situations |
-| `node test/lag_check.mjs [good\|ok\|bad\|awful\|away\|mech\|climb]` | the netplay on five kinds of connection, without a browser (and driving a Golem, and climbing into one): how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
+| `node test/lag_check.mjs [good\|ok\|bad\|awful\|away\|mech\|mortar\|climb]` | the netplay on five kinds of connection, without a browser (and driving a Golem, and climbing into one): how fast a press shows, how often others freeze or jump, how far your fighter is pulled back |
 | `node test/siege_check.mjs [matches] [team size]` (about a minute) | how often Hearths fall in full matches, and that a fort without defences falls more |
 | `node test/walk_check.mjs` (about 15 s) | speed comes and goes smoothly; the body comes round to the aim; the legs step the way you walk, also in a swing; a phone's run is face first |
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
+| `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
-| `node tools/bench_view.mjs <old.html> <new.html> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
+| `node tools/bench_view.mjs <old.html> <new.html[+mechs\|+mortars]> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
 
 **Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.
 **Online checks** need the local server: `npx wrangler dev --var OH_API:stub --port 8787`, then `online_check`,

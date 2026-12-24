@@ -8,7 +8,7 @@
 
 import { rnd, rndRange, pickWeighted } from './rng.js';
 import { clamp, lerp, angTo, angDiff } from './util.js';
-import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS } from './data.js';
+import { WEAPONS, WEAPON_VALUE, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } from './data.js';
 import { lineClear, pathClear, nearestOpen, firstBlock, tileAt, walkableTile, blocksMove, clearOfProps, legs } from './physics.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { findPath, golemPath } from './path.js';
@@ -92,6 +92,7 @@ function think(m, f) {
     }
   }
   act(m, f, b, I, dt);
+  dodgeMortar(m, f, b, I);
   useSpell(m, f, b, I);
   return I;
 }
@@ -131,7 +132,7 @@ export function adaptSkill(m) {
 
 // A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
 // a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
-// the wall in the way of a raid.
+// the wall in the way of a raid, a mortar at where an enemy in range is heading (walls or not), a little off like a person's.
 function useSpell(m, f, b, I) {
   if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
   const tgt = byId(m, b.tgt), d = tgt && tgt.alive ? Math.hypot(tgt.x - f.x, tgt.y - f.y) : 999, hp = f.hp / f.maxHp;
@@ -147,6 +148,10 @@ function useSpell(m, f, b, I) {
       const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m);
       if (pc && pc.team !== f.team) { const x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (Math.hypot(x - f.x, y - f.y) < 150) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
     }
+  }
+  else if (f.spell === 'mortar' && tgt && tgt.alive && d > 40 && d < SPELLS.mortar.range) {
+    const S = SPELLS.mortar, run = S.air * b.sk.lead * 0.7 * m.cfg.tickRate, a = rnd(m) * Math.PI * 2, off = rnd(m) * (6 + b.sk.aimErr * 70);
+    go = true; I.to = { x: tgt.x + (tgt.x - tgt.px) * run + Math.cos(a) * off, y: tgt.y + (tgt.y - tgt.py) * run + Math.sin(a) * off }; I.aim = angTo(f.x, f.y, I.to.x, I.to.y);
   }
   if (go) I.cast = true;
 }
@@ -1096,6 +1101,18 @@ function dodgeSwings(m, f, b, I, tgt, d) {
   const away = angTo(tgt.x, tgt.y, f.x, f.y) + b.strafe * 0.9;
   I.roll = true; I.mx = Math.cos(away); I.my = Math.sin(away); I.atk = false;
   b.dodgeT = 0.8;
+}
+// A mortar shell coming down on it: it runs out of the ring, if it noticed in time (once a shell, better bots more often).
+function dodgeMortar(m, f, b, I) {
+  for (const p of m.projectiles) {
+    if (p.kind !== 'mortar' || p.team === f.team) continue;
+    const S = SPELLS.mortar, dx = f.x - p.tx, dy = f.y - p.ty, d = Math.hypot(dx, dy);
+    if (d > S.r + f.r + 4 || p.max - p.life < 0.15 + b.sk.react * 0.4) continue;
+    if (b.shell !== p.id) { b.shell = p.id; b.outA = d > 2 ? Math.atan2(dy, dx) : rnd(m) * Math.PI * 2; b.flee = rnd(m) < S.seen + b.sk.dodge; }
+    if (!b.flee) continue;
+    I.mx = Math.cos(b.outA); I.my = Math.sin(b.outA); I.sprint = f.stamina > 15; I.atk = false;
+    return;
+  }
 }
 function dodgeArrows(m, f, b, I) {
   if (f.rollT > 0 || f.exhausted || f.stamina < m.cfg.fighter.rollCost || b.dodgeT > 0) return;

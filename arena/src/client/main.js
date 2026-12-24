@@ -13,7 +13,7 @@ import { clamp, lerp } from '../shared/util.js';
 import { T } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
-import { Input, bindInput, sample, setBuild, buildTile } from './input.js';
+import { Input, bindInput, sample, setBuild, buildTile, mortarSpot } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
@@ -21,7 +21,7 @@ import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
-import { iconURL, SPELL_COL } from './art.js';
+import { iconURL, SPELL_COL, STARRY } from './art.js';
 import { bodyFrames } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
@@ -225,6 +225,8 @@ function frameBody(ts) {
     const behind = !playing || !$('results').hidden;
     const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
+    const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
+    if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld, lerp(me.px, me.x, G.alpha), lerp(me.py, me.y, G.alpha)); if (at) aimLine.toss.spot = at; }
     if (!skip) drawWorld(V, m, { x: G.cam.x + sx, y: G.cam.y + sy }, G.fx, { time: G.time, dt, alpha: G.alpha, terrain: G.terrain, extra: G.online && G.play ? G.play.ghosts : null, viewer: G.viewer, me: playing ? G.me : null, aimLine, mtime: m.time, ghost: G.ghost, targetId: Input.aimInfo.target, lobby: !$('menu').hidden, own: !behind });
     took('draw', tDraw);
     if (behind && !skip) soften(V);
@@ -334,13 +336,27 @@ function titleDirector() {
 }
 
 // ---------------- camera ----------------
+// The spot of the mortar you're aiming with a drag (or the keys), and then of your shell until it has burst: the view stays on it, you see it land.
+function lobAt(v) {
+  const Z = Input.aimInfo.toss;
+  if (Z && Z.spot && (Input.mode === 'touch' ? Input.toss.dragged : Input.mode === 'keys')) { G.lobCam = { x: Z.spot.x, y: Z.spot.y, till: G.time + 0.12 }; return G.lobCam; }
+  const L = G.lobCam; if (!L) return null;
+  const mine = p => p.kind === 'mortar' && p.owner === v.id && Math.hypot(p.tx - L.x, p.ty - L.y) < 30;
+  if (G.m.projectiles.some(mine) || (G.online && G.play && G.play.ghosts.some(mine))) L.till = G.time + 0.35;
+  if (G.time > L.till) G.lobCam = null;
+  return G.lobCam;
+}
 function camTarget() {
   const v = G.viewer;
   if (!v) return { x: G.cam.x, y: G.cam.y };
   let x = lerp(v.px, v.x, G.alpha) - V.w / 2, y = lerp(v.py, v.y, G.alpha) - 8 - V.h / 2;
   if (G.state === 'play' && v === G.me && v.alive && !Input.build.on) {
-    let ax = 0, ay = 0;
-    if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); ax = clamp((w.x - v.x) * 0.22, -44, 44); ay = clamp((w.y - v.y) * 0.22, -30, 30); }
+    let ax = 0, ay = 0; const at = lobAt(v);
+    if (at) {                                              // a mortar: towards the spot, always far enough that the whole ring is on the screen (and never so far that you aren't)
+      const q = SPELLS.mortar.r + 4, sx = at.x - x, sy = at.y - y; ax = (at.x - v.x) * 0.45; ay = (at.y - v.y) * 0.5;
+      ax = clamp(clamp(ax, sx + q - V.w, sx - q), 10 - V.w / 2, V.w / 2 - 10); ay = clamp(clamp(ay, sy + q - V.h, sy - q), 20 - V.h / 2, V.h / 2 - 4);
+    }
+    else if (Input.mode === 'mouse' && Input.mouse.t > 0) { const w = toWorld(Input.mouse.x, Input.mouse.y); ax = clamp((w.x - v.x) * 0.22, -44, 44); ay = clamp((w.y - v.y) * 0.22, -30, 30); }
     else if (Input.aimInfo.dragging || (v.act && v.act.type === 'draw')) { ax = Math.cos(Input.aimInfo.angle) * 34; ay = Math.sin(Input.aimInfo.angle) * 22; }
     x += ax; y += ay;
   }
@@ -367,7 +383,7 @@ function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
-  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
+  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
@@ -400,6 +416,9 @@ function updateFx(dt) {
 
 // Feet: a step every so often, on whatever they're walking on. Others' too, quieter, unless they're hidden from you.
 const STEP = { [T.DIRT]: 'stepDirt', [T.SAND]: 'stepDirt', [T.RUBBLE]: 'stepStone', [T.PEBBLES]: 'stepStone', [T.MARBLE]: 'stepStone', [T.FLOOR]: 'stepStone' };
+// A mortar shell on its way down whistles, louder the nearer the spot is to you.
+const whistled = { m: null, id: 0 };
+function whistles() { if (whistled.m !== G.m) { whistled.m = G.m; whistled.id = 0; } for (const p of G.m.projectiles) if (p.kind === 'mortar' && p.id > whistled.id && (p.left !== undefined ? p.left : p.life) < 0.46) { whistled.id = p.id; sfx('mortarFall', p.tx, p.ty, 0.8); } }
 function footsteps() {
   if (quiet() || G.paused) return;
   const m = G.m, feet = G.feet || (G.feet = new Map()), gap = Budget.k < 0.6 ? Infinity : 0.09;   // (others' steps: about 11 a second between them; none on a struggling device)
@@ -458,7 +477,7 @@ function where(x, y) {
   return [clamp(1 - d / (V.w * 0.95), 0, 1) ** 1.3, clamp((x - cx) / (V.w * 0.6), -1, 1)];
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
-const wIcon = w => (WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('spell_mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -565,6 +584,12 @@ function onEvent(e) {
         sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
         break;
       }
+      if (e.s === 'mortar') {                            // up it goes: a flash, a fountain of light, smoke round their feet, and it kicks
+        const [v] = where(f.x, f.y);
+        if (v > 0.03) { fx.booms.push({ x: f.x, y: f.y - 14, r: 12, life: 0.18, max: 0.18, star: true }); sparks(fx.parts, f.x, f.y, 14, 16, -Math.PI / 2, 1.6, 240, STARRY); motes(fx.parts, f.x, f.y - 8, 12, STARRY, 7, 70); smoke(fx.parts, f.x, f.y, 2, 6, 6, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, f.x, f.y + 3, 6, 46, EARTH, 5); for (const [r, l] of [[22, 0.26], [34, 0.42]]) fx.rings.push({ x: f.x, y: f.y, r0: 4, r1: r, life: l, max: l, col }); }
+        sfx('mortar', f.x, f.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 2); if (isMe(e.id)) buzz(40);
+        break;
+      }
       fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
       motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
       if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
@@ -609,6 +634,16 @@ function onEvent(e) {
       break;
     }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
+    case 'mortar': {                                       // and down: the star bursts on its spot
+      const [v] = where(e.x, e.y), R = SPELLS.mortar.r;
+      if (v > 0.03) {
+        fx.booms.push({ x: e.x, y: e.y - 4, r: R - 4, life: 0.42, max: 0.42, star: true });
+        sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); motes(fx.parts, e.x, e.y, 16, STARRY, 20, 56); burst(e.x, e.y - 3, 12, STARRY, 150, 6, 2); chips(fx.parts, e.x, e.y, 3, 6, EARTH, 0, 7, 120); smoke(fx.parts, e.x, e.y, 6, 5, 9, ['#cbb8d8', '#a893b8', '#8a7a9c'], 30);
+        for (const [q, l, c] of [[1, 0.3, '#ffffff'], [1.35, 0.5, '#ff6ad5'], [1.8, 0.7, '#b44dff']]) fx.rings.push({ x: e.x, y: e.y, r0: 5, r1: R * q, life: l, max: l, col: c });
+      }
+      sfx('mortarHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 6); if (v > 0.6) buzz(30);
+      break;
+    }
     case 'fireball': {
       if (e.s === 'bolt') {                              // a Golem's: the biggest there is
         const [v] = where(e.x, e.y);
@@ -732,7 +767,7 @@ function onEvent(e) {
       break;
     }
     case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
-    case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
+    case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) + (e.item.s === 'mortar' ? (Input.mode === 'touch' ? ': drag its button to pick the spot' : ': hold R to pick the spot, let go to fire') : ''), e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
     case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
     case 'shipCall': {
@@ -966,7 +1001,7 @@ function boot() {
   $('itHerb').addEventListener('click', () => Input.press('heal', 'herb'));
   $('itElixir').addEventListener('click', () => Input.press('heal', 'elixir'));
   $('itFire').addEventListener('click', () => Input.press('fire'));
-  $('itSpell').addEventListener('click', () => Input.press('cast'));
+  $('itSpell').addEventListener('click', () => Input.press('cast', 'click'));
   $('itShip').addEventListener('click', () => Input.press('call'));
   $('itBuild').addEventListener('click', () => setBuild(!Input.build.on));
   $('buildDone').addEventListener('click', () => setBuild(false));

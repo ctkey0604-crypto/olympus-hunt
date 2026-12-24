@@ -5,6 +5,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { bundle } from '../build.mjs';
 const HERE = join(dirname(fileURLToPath(import.meta.url)), '..'), { chromium } = createRequire(import.meta.url)('playwright');
 let bad = 0; const check = (ok, what) => { console.log((ok ? 'ok   ' : 'FAIL ') + what); if (!ok) bad++; };
 
@@ -20,6 +21,14 @@ check(want.size > 30 && !lost.length, `${want.size} sounds asked for, all of the
 // in a context of its own; --disable-audio-output plays to nowhere, for a computer without a sound card) ----
 const b = await chromium.launch({ args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] }), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errs = [];
 p.on('pageerror', e => errs.push(String(e)));
+// The music by itself, the same 20 s of the tune with nobody about and with a fight on, worked out exactly (not played), while the match below runs.
+// (In the match the two are different passages of it, and a passage alone is worth 6% either way: asking 20% of it there failed one run in two.)
+const tune = (async () => {
+  const q = await b.newPage(); await q.goto('about:blank'); await q.addScriptTag({ content: bundle(join(HERE, 'tools/listen.js')) });
+  const level = d => q.evaluate(async d => { const L = window.LISTEN, sr = 22050, secs = 20, ac = new OfflineAudioContext(2, sr * secs, sr); L.A.recording = true; L.wire(ac); const go = L.stream('match', d); go(0.6); for (let k = 0.5; k < secs - 1; k += 0.5) ac.suspend(k).then(() => { go(k + 0.6); ac.resume(); });
+    const a = (await ac.startRendering()).getChannelData(0); let e = 0; for (const v of a) e += v * v; return Math.sqrt(e / a.length); }, d);
+  const r = [await level(0), await level(0.7)]; await q.close(); return r;
+})();
 await p.addInitScript(() => {
   localStorage.setItem('arena.guide', 'done');
   const join0 = AudioNode.prototype.connect;
@@ -49,7 +58,8 @@ await p.evaluate(() => {                                  // four enemies in you
   setInterval(() => { G.me.hp = G.me.maxHp || 125; for (const f of m.fighters) if (f !== G.me && !foes.includes(f)) { f.alive = false; f.respawnT = 999; } foes.forEach((f, i) => { f.alive = true; f.hp = 100; f.act = null; f.swingCd = 9; f.x = G.me.x + (i < 2 ? -50 : 50); f.y = G.me.y + (i % 2 ? -34 : 34); }); }, 30);
 });
 await p.waitForTimeout(2500);
-const danger = await loud(6); check(danger > calm * 1.2, `more of it with enemies close (${danger.toFixed(4)} against ${calm.toFixed(4)})`);
+const danger = await loud(6); check(danger > calm * 1.05, `more of it with enemies close (${danger.toFixed(4)} against ${calm.toFixed(4)})`);
+const [t0, t1] = await tune; check(t0 > 0.002 && t1 > t0 * 1.2, `the same passage of the music is fuller in a fight (${t1.toFixed(4)} against ${t0.toFixed(4)})`);
 await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
 await p.waitForTimeout(500); check(await p.evaluate(() => EAR.context.state) === 'suspended', 'quiet in a hidden tab');
 await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => false, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });

@@ -52,7 +52,7 @@ export const callMech = (m, f, x, y) => boardMech(m, f, raiseMech(m, f, x, y));
 export function hurtMech(m, g, amount, src, cause, w, kx, ky) {
   const M = m.cfg.mech, blow = cause === 'melee' || cause === 'arrow';
   const back = blow && (kx || ky) ? Math.abs(angDiff(g.aim, Math.atan2(-ky, -kx))) > Math.PI - M.backArc : false;
-  amount = Math.max(1, Math.round(amount * (back ? M.back : blow ? M.front : cause === 'fire' && w !== 'ember' ? M.fire : 1)));   // (a turret's ember: all of it)
+  amount = Math.max(1, Math.round(amount * (back ? M.back : blow ? M.front : cause === 'fire' && w !== 'ember' && w !== 'mortar' ? M.fire : 1)));   // (a turret's ember, a mortar: all of it)
   g.mech.hp -= amount; g.dmgTaken += amount; g.hurtT = m.time;
   if (src) { src.dmgDealt += amount; g.hurtBy = src.id; }
   emit(m, 'hit', { id: g.id, by: src ? src.id : 0, amount, armor: 0, broke: false, cause, w, x: g.x, y: g.y, mech: true, back });

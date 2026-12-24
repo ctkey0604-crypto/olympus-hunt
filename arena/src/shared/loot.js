@@ -14,8 +14,15 @@ function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
   if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
   if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
-  if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
+  if (kind === 'spell') { const s = pickWeighted(m, SPELL_WEIGHTS); return { k: 'spell', s: s === 'mortar' && m.cfg.noMortar ? 'fireball' : s }; }
   return { k: kind };
+}
+// Someone's here with a page from before the Mortar, which can't draw one: no Mortars in this match, and the ones about become Fireballs.
+export function oldPage(m) {
+  if (m.cfg.noMortar) return;
+  m.cfg.noMortar = true; if (m.cfg.freeScroll === 'mortar') m.cfg.freeScroll = 'fireball';
+  for (const l of m.loot) if (l.item.k === 'spell' && l.item.s === 'mortar') l.item = { k: 'spell', s: 'fireball' };
+  for (const f of m.fighters) if (f.spell === 'mortar') f.spell = 'fireball';
 }
 // One item per roll in the table, plus the chest's coins.
 export function rollItems(m, tableId, coins) {

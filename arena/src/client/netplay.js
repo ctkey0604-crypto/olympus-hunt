@@ -138,8 +138,8 @@ function play(R, d) {
   for (const [id] of R.shots) if (!m.projectiles.some(p => p.id === id)) R.shots.delete(id);
   for (const p of m.projectiles) if (!R.shots.has(p.id)) {
     const k = { from: d.tick, ex: 0, ey: 0, hide: false };
-    const g = p.owner === R.id && !p.high ? R.ghosts.find(o => o.kind === p.kind) : null;
-    if (g) { R.ghosts.splice(R.ghosts.indexOf(g), 1); k.ex = g.x - p.x; k.ey = g.y - p.y; k.hide = g.done; }
+    const g = p.owner === R.id && (!p.high || p.kind === 'mortar') ? R.ghosts.find(o => o.kind === p.kind) : null;
+    if (g) { R.ghosts.splice(R.ghosts.indexOf(g), 1); k.ex = g.x - p.x; k.ey = g.y - p.y; k.el = g.life - p.life; k.hide = g.done; }
     R.shots.set(p.id, k);
   }
   m.events = d.ev || [];
@@ -200,12 +200,13 @@ export function show(R, now, dt, part) {
     const t = Math.max(k.from === R.t1 ? 0 : -EVERY, Math.min(CARRY, T - R.t1)) / 60;
     k.ex *= slow; k.ey *= slow;
     p.px = p.x + p.vx * t + k.ex; p.py = p.y + p.vy * t + k.ey; p.hide = k.hide;
+    if (p.kind === 'mortar') { k.el = (k.el || 0) * slow; p.left = Math.max(0, p.life - t + k.el); }   // (left: how long it still has to go, as drawn: yours was already on its way)
   }
   for (const g of R.ghosts) {
     g.t += dt; g.life -= dt;
     if (g.done) continue;
     const nx = g.x + g.vx * dt, ny = g.y + g.vy * dt;
-    if (g.life <= 0 || (g.kind !== 'jar' && firstBlock(m.map, g.x, g.y, nx, ny, g.team))) { g.done = true; continue; }
+    if (g.life <= 0 || (g.kind !== 'jar' && g.kind !== 'mortar' && firstBlock(m.map, g.x, g.y, nx, ny, g.team))) { g.done = true; continue; }
     g.px = g.x = nx; g.py = g.y = ny;
   }
   R.ghosts = R.ghosts.filter(g => g.t < 1.5);

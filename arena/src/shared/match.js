@@ -117,6 +117,7 @@ export function stepMatch(m, inputs) {
   moveFighters(m, dt, still);
   updateProjectiles(m, dt);
   updateFires(m, dt);
+  if (cfg.freeScroll && m.tick % 300 === 0) for (const f of m.fighters) if (f.alive && !f.spell) f.spell = cfg.freeScroll;   // (Playtest)
   autoPickup(m);
   if (m.phase === 'live') {
     updateDrops(m, dt);

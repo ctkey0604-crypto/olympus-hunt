@@ -88,7 +88,7 @@ export function actFighter(m, f, I, dt) {
   }
   if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
   if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
-  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f);
+  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f, I.to);
 
   // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
@@ -187,8 +187,8 @@ function updateBlast(m, f, dt) {
   }
   if (a.struck && a.t >= S.windup + S.recover) f.act = null;
 }
-// A spell scroll, read: used up at once.
-function castSpell(m, f) {
+// A spell scroll, read: used up at once. to: the spot picked for a mortar (it comes from a player's page, so it can be anything).
+function castSpell(m, f, to) {
   const s = spellOf(f), S = SPELLS[s]; if (!S) return;
   if (f.mech) f.mech = Object.assign({}, f.mech, { boltT: m.time + m.cfg.mech.boltEvery }); else f.spell = '';
   f.shieldT = 0; f.revealT = m.time + m.cfg.fighter.revealTime;
@@ -199,7 +199,23 @@ function castSpell(m, f) {
   else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
   else if (s === 'fireball' || s === 'bolt') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
     owner: f.id, team: f.team, life: S.range / S.speed, dodged: [], s });
+  else if (s === 'mortar') {
+    const ok = to && Number.isFinite(to.x) && Number.isFinite(to.y), dx = ok ? to.x - f.x : c * S.range * 0.6, dy = ok ? to.y - f.y : sn * S.range * 0.6;
+    const d = Math.hypot(dx, dy), k = d > S.range ? S.range / d : 1, tx = clamp(f.x + dx * k, 8, m.map.w - 8), ty = clamp(f.y + dy * k, 8, m.map.h - 8);
+    m.projectiles.push({ id: m.nextId++, kind: 'mortar', x: f.x, y: f.y, px: f.x, py: f.y, vx: (tx - f.x) / S.air, vy: (ty - f.y) / S.air, high: true, owner: f.id, team: f.team, life: S.air, max: S.air, tx, ty, dodged: [] });
+    f.vx -= c * S.kick; f.vy -= sn * S.kick;
+  }
   emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
+}
+// A mortar shell comes down: whoever is in the ring is hurt, most in the middle, and thrown outwards. Buildings aren't.
+function mortarBurst(m, p) {
+  const S = SPELLS.mortar, owner = m.fighters.find(o => o.id === p.owner) || null;
+  emit(m, 'mortar', { x: p.tx, y: p.ty, team: p.team });
+  for (const g of bodies(m)) {
+    const d = Math.hypot(g.x - p.tx, g.y - p.ty); if (!g.alive || g.team === p.team || d >= S.r + g.r) continue;
+    const a = angTo(p.tx, p.ty, g.x, g.y), k = clamp(d / S.r, 0, 1);
+    hurt(m, g, g.mech ? S.mech : S.dmg + (S.edge - S.dmg) * k, owner, 'fire', 'mortar', Math.cos(a) * S.knock, Math.sin(a) * S.knock);
+  }
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {
@@ -268,6 +284,7 @@ export function updateProjectiles(m, dt) {
       continue;
     }
     p.x = nx; p.y = ny; p.life -= dt;
+    if (p.kind === 'mortar') { if (p.life <= 0) mortarBurst(m, p); else keep.push(p); continue; }
     if (p.kind === 'fireball') {                           // bursts on the first enemy it touches, or at the end of its flight (a turret's ember is lobbed: only where it lands)
       const hit = !p.high && bodies(m).some(g => g.alive && g.team !== p.team && Math.hypot(g.x - p.x, g.y - p.y) < g.r + 5);
       if (hit || p.life <= 0) fireballBurst(m, p, p.x, p.y, null); else keep.push(p);

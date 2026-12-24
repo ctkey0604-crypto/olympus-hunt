@@ -8,7 +8,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf } from './art.js';
+import { mechSprite, solidCanvas, groundShadow, buildingSprite, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
@@ -394,6 +394,8 @@ export function drawWorld(V, m, cam, fx, o) {
   for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; disc(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
   // where a supply crate is about to land: its shadow, growing as it comes
   for (const d of m.drops) if (d.state === 'flying' && inView(d.x, d.y, 30)) drawLanding(ctx, m, d, t);
+  // where a mortar shell is about to come down (yours too, online, before the server's shows up)
+  for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) if (p.kind === 'mortar' && !p.hide && !p.done && inView(p.tx, p.ty, 50)) drawStrike(ctx, p, alpha, t, !o.me || p.team !== o.me.team);
   // loot on the ground: a coloured glow by rarity; Rare and Legendary twinkle
   for (const l of m.loot) {
     if (!inView(l.x, l.y, 20)) continue;
@@ -557,6 +559,7 @@ function drawOver(ctx, m, fx, o, see) {
   }
   // ---- arrows and thrown jars ----
   for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {   // (extra: online, yours, before the server's shows up)
+    if (p.kind === 'mortar') { if (!p.hide && !p.done) drawShell(ctx, p, alpha, t, see); continue; }
     const x = lerp(p.px, p.x, alpha), y = lerp(p.py, p.y, alpha);
     if (p.hide || p.done || !see(x, y, 20)) continue;
     if (p.s === 'bolt') { drawBlast(ctx, p, x, y, t); continue; }
@@ -599,7 +602,9 @@ function drawOver(ctx, m, fx, o, see) {
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
   drawParts(ctx, fx.parts, see);
-  for (const b of fx.booms) if (see(b.x, b.y, b.r + 8)) { const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N))); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
+  for (const b of fx.booms) if (see(b.x, b.y, b.r + 8)) {
+    if (b.star) starfall(ctx, b);
+    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.star); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
   for (const r of fx.rings) {
     if (!see(r.x, r.y, r.r1 + 4)) continue;
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
@@ -850,13 +855,51 @@ function blastBall(i) {
   return (BLAST[i] = c);
 }
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
+// THE MORTAR. Its shell is a star on a string of light: up from whoever threw it, over the top, and down on the spot. Everything about it goes
+// by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
+const SHELL = SPELLS.mortar;
+const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
+const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far
+const roundDots = (ctx, x, y, r, n, turn, s, skip = 1) => { for (let i = 0; i < n; i += skip) { const a = (i / n) * 6.2832 + turn; ctx.fillRect(Math.round(x + Math.cos(a) * r - s / 2), Math.round(y + Math.sin(a) * r - s / 2), s, s); } };
+function drawStrike(ctx, p, alpha, t, foe) {
+  const k = lobK(p, alpha), R = SHELL.r, X = p.tx, Y = p.ty, last = k > 0.72 && Math.floor(t * 16) % 2, col = foe ? '#ff4b3e' : '#ff8fe0';
+  ctx.globalAlpha = 0.1 + 0.16 * k; disc(ctx, X, Y, R, R, foe ? '#d9203b' : '#b44dff');
+  ctx.globalAlpha = 0.2 + 0.25 * k; ellipse(ctx, X, Y, Math.round(3 + 8 * k), Math.round(2 + 4 * k), '#000');
+  ctx.globalAlpha = 0.95; ctx.fillStyle = last ? '#ffffff' : col; roundDots(ctx, X, Y, R, 44, t * 0.9, 2, 1);
+  ctx.globalAlpha = 0.8; ctx.fillStyle = last ? '#ffffff' : foe ? '#ffb0a0' : '#ffd1f3'; roundDots(ctx, X, Y, Math.max(2, R * (1 - k)), 24, -t * 1.6, 1, 1);   // (closing in: when it gets to the middle, it lands)
+  ctx.globalAlpha = 1;
+}
+function drawShell(ctx, p, alpha, t, see) {
+  const k = lobK(p, alpha), x0 = p.tx - p.vx * p.max, y0 = p.ty - p.vy * p.max, H = lobH(Math.hypot(p.tx - x0, p.ty - y0));
+  const at = q => [Math.round(x0 + (p.tx - x0) * q), Math.round(y0 + (p.ty - y0) * q - 8 * (1 - q) - H * 4 * q * (1 - q))], [X, Y] = at(k);
+  if (!see(X, Y, 40)) return;
+  for (let i = 9; i >= 1; i--) {                         // its tail: every step where it was a moment ago
+    const q = k - i * 0.022; if (q < 0) continue;
+    const [x, y] = at(q), s = i < 3 ? 5 : i < 6 ? 3 : 2; ctx.globalAlpha = 0.95 - i * 0.09; ctx.fillStyle = STARRY[i < 3 ? 1 : i < 6 ? 2 : 3]; ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
+    if (i % 3 === (Math.floor(t * 30) % 3)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + ((i * 5) % 7) - 3, y + ((i * 3) % 7) - 3, 1, 1); }
+  }
+  ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff6ad5'); ctx.globalAlpha = 1;
+  const f = Math.floor(t * 20) % 2, l = f ? 7 : 5;       // the star: a cross of light round a bright middle, turning a step at a time
+  ctx.fillStyle = INK; ctx.fillRect(X - 4, Y - 3, 8, 6); ctx.fillRect(X - 3, Y - 4, 6, 8);
+  ctx.fillStyle = '#ff6ad5'; ctx.fillRect(X - 3, Y - 3, 6, 6); ctx.fillStyle = '#ffd1f3'; ctx.fillRect(X - l, Y, l * 2, 1); ctx.fillRect(X, Y - l, 1, l * 2);
+  if (f) for (const [a, b] of [[-4, -4], [3, -4], [-4, 3], [3, 3]]) ctx.fillRect(X + a, Y + b, 1, 1);
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 1, Y - 1, 3, 3);
+}
+// The moment it lands: a shaft of light down onto the spot, thinning out.
+function starfall(ctx, b) {
+  const k = 1 - b.life / b.max; if (k > 0.55) return;
+  const w = Math.round(9 * (1 - k / 0.55)) + 1, x = Math.round(b.x), y = Math.round(b.y);
+  for (const [q, c, a] of [[w + 6, '#b44dff', 0.25], [w + 2, '#ff6ad5', 0.5], [w, '#ffffff', 0.9]]) { ctx.globalAlpha = a * (1 - k); ctx.fillStyle = c; ctx.fillRect(x - (q >> 1), y - 130, q, 130); }
+  ctx.globalAlpha = 1;
+}
 const BOOM_N = 7, BOOMS = new Map();
-function boomPic(r, i) {
-  const key = r * 10 + i; let c = BOOMS.get(key); if (c) return c;
+function boomPic(r, i, star) {
+  const key = r * 10 + i + (star ? 1e5 : 0); let c = BOOMS.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = Math.ceil(r * 2.5) | 1; c.height = Math.ceil(r * 1.9) | 1; const g = c.getContext('2d'), cx = c.width >> 1, cy = c.height >> 1, n = r > 20 ? 11 : 7;
   const out = [0.3, 0.52, 0.66, 0.76, 0.84, 0.9, 0.95][i], big = [0.42, 0.44, 0.38, 0.31, 0.23, 0.15, 0.08][i];
   // [how much bigger than the bloom, its colour]: the ink edge first, the hottest last
-  const L = [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
+  const L = star ? [[1.5 / r, INK], [0, i < 4 ? '#7a2bc4' : '#4a2378'], [-0.05, i < 5 ? '#b44dff' : '#7a2bc4'], [-0.12, i < 4 ? '#ff6ad5' : '#b44dff'], [-0.2, '#fff6d0']]
+    : [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
   for (const [k, col] of L) {
     if (i > 2 && (col === '#fff6d0' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
     if (i < 3) ellipse(g, cx, cy, r * (out + 0.1 + k), r * (out + 0.1 + k) * 0.72, col);   // (whole in the middle, until it tears)
@@ -1151,6 +1194,16 @@ function drawAim(ctx, m, me, info, alpha, part) {
     ctx.fillRect(Math.round(x + dx), Math.round(y + dy), s, s);
   };
   const Z = info.toss;
+  if (Z && Z.spot) {                                       // a mortar: the way it will go, and the ring it lands in (gold with an enemy in it)
+    const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), dx = Z.spot.x - wx, dy = Z.spot.y - wy, H = lobH(Math.hypot(dx, dy)), R = SHELL.r, t = performance.now() / 1000;
+    const on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = on ? '#ffd463' : '#ff8fe0';
+    if (!mine) { ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col); }
+    for (let i = 0; i < 12; i++) { const q = (i + (t * 2.2) % 1) / 12, X = dx * q, Y = 6 + dy * q - 8 * (1 - q) - H * 4 * q * (1 - q); if (q < 0.06) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
+    ctx.fillStyle = col;
+    for (let i = 0; i < 44; i++) { const b = (i / 44) * 6.2832 + t * 0.7; dot(dx + Math.cos(b) * R - 1, 6 + dy + Math.sin(b) * R - 1, 2); }
+    ctx.fillStyle = '#ffffff'; for (const [a, b, w, h] of [[-4, 0, 3, 1], [2, 0, 3, 1], [0, -4, 1, 3], [0, 2, 1, 3]]) for (let i = 0; i < w * h; i++) dot(dx + a + (w > 1 ? i : 0), 6 + dy + b + (h > 1 ? i : 0), 1);
+    return;
+  }
   if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
     const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : spellOf(me), B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'], far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : B.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : B.r;
     const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'bolt' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;

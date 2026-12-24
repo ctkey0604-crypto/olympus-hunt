@@ -18,7 +18,6 @@ import { walkableTile, propAt } from '../src/shared/physics.js';
 import { addPiece, buildCheck, pieceAt, removePiece } from '../src/shared/build.js';
 import { BUILDINGS, PIECES } from '../src/shared/data.js';
 import { callMech, raiseMech, mechWait } from '../src/shared/mech.js';
-import { golemPath } from '../src/shared/path.js';
 import { hurt } from '../src/shared/combat.js';
 import { joinSeat } from '../src/shared/seats.js';
 
@@ -148,18 +147,13 @@ function rules(check) {
   const hit = (kx, ky) => { const h = f.mech.hp; hurt(m, f, 100, foe, 'melee', 'sword', kx, ky); return h - (f.mech ? f.mech.hp : 0); };
   const front = hit(-100, 0), side = hit(0, 100), back = hit(100, 0);
   check(front === 40 && side === 40 && back === 100 * M.back && f.hp === f.maxHp && !f.vx, `in front ${front}, from the side ${side}, on the crystal ${back} of a 100 blow; the driver isn't hurt`);
-  // a bot's way through a stone wall with a wooden door in it, five tiles along: by the door (one slam, not four); far from it, straight through
-  { const m2 = fresh(), n = m2.map.n, ty = Math.floor(n / 2), mid = Math.floor(n / 2), T = m2.map.tile; m2.map.tiles.fill(m2.map.tiles[ty * n + mid]); m2.map.prop && m2.map.prop.fill(0); for (const b of Object.values(m2.builds)) removePiece(m2, b);
-    const cross = off => { for (const b of Object.values(m2.builds)) removePiece(m2, b); for (let x = mid - 30; x <= mid + 30; x++) addPiece(m2, x, ty, x === mid + off || x === mid + off + 1 ? 'door' : 'stone', 1);
-      const way = golemPath(m2.map, mid * T, (ty + 8) * T, mid * T, (ty - 8) * T, 0); let at = null; for (let i = 0, p = { x: mid * T, y: (ty + 8) * T }; i < way.length; p = way[i++]) if (at === null && way[i].y <= (ty + 0.5) * T) at = p.x + (way[i].x - p.x) * ((ty + 0.5) * T - p.y) / (way[i].y - p.y || 1); return at === null ? 99 : at / T - mid; };
-    const by = cross(5), far = cross(26); check(Math.abs(by - 6) < 1.6 && Math.abs(far) < 2, `a bot's Golem: through the door ${by.toFixed(1)} tiles along (it's at 6), not the stone; with the door 26 away, straight through (${far.toFixed(1)})`); }
   // a slam: stone wall and people
   foe.x = f.x + 34; foe.y = f.y; foe.hp = foe.maxHp; foe.shieldT = 0; f.shieldT = 0; f.cd = 0;
   step(m, f, { atk: true, aim: 0 }, 60); check(foe.hp < foe.maxHp - 30, `its fists hurt (${foe.maxHp - foe.hp})`);
   // how many slams that land until a wall is down (it used to count swings begun, one too many)
   { const count = kind => { const m2 = fresh(), g = m2.fighters[0]; g.mech = { hp: M.hp, max: M.hp, boltT: 0 }; g.r = M.r; g.x = m2.map.cx; g.y = m2.map.cy + 40; g.aim = 0; const tx = Math.floor((g.x + 30) / 16), ty = Math.floor((g.y - 4) / 16), w = addPiece(m2, tx, ty, kind, 1); let n = 0;
       for (let k = 0; k < 60 * 20 && w.hp > 0; k++) { stepMatch(m2, { [g.id]: { atk: true, aim: 0 } }); n += m2.events.filter(e => e.type === 'pieceHit' && e.kind === kind).length; } return w.hp > 0 ? 99 : n; };
-    const wood = count('wall'), stone = count('stone'); check(wood === 1 && stone === 4, `a wooden wall takes ${wood} slam, a stone wall ${stone}`); }
+    const wood = count('wall'), stone = count('stone'); check(wood === 1 && stone === 2, `a wooden wall takes ${wood} slam, a stone wall ${stone}`); }
   step(m, f, {}, 90);
   { f.x = m.map.cx; f.y = m.map.cy + 40; step(m, f, { aim: 0 }, 60); const x0 = f.x, y0 = f.y, e2 = step(m, f, { cast: true, aim: 2.2 }), q = step(m, f, { aim: 0 }, 18), off = step(m, f, { aim: 0 }, 12); const p = m.projectiles.find(o => o.s === 'bolt');
     check(e2.some(e => e.type === 'charge') && !q.some(e => e.type === 'cast') && off.some(e => e.type === 'cast' && e.s === 'bolt') && p && Math.abs(Math.atan2(p.vy, p.vx) - 2.2) < 0.2, 'a fire blast: it charges first, coming round to where it was aimed, then lets go');

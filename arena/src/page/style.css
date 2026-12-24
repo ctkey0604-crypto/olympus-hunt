@@ -1012,6 +1012,9 @@ body.touch.building #toasts div{max-width:min(420px,calc(75vw - var(--gr) - var(
 /* aiming a firebomb or a spell: gold while it will go, red when letting go here calls it off */
 #touch .tb.aim{background:#8f6c1ce6;box-shadow:inset 0 0 0 3px #ffd463!important}
 #touch .tb.cancel{background:#7f2618e6;box-shadow:inset 0 0 0 3px #ff8a6c!important}
+/* aiming a mortar: everything but its own button steps back, so the ring shows through */
+#touch.lob :is(.tb:not(#tSpell),#tAtk){opacity:.22}
+#hud.lob{opacity:.3}
 #tHeal,#tFire{display:grid;place-content:center;gap:2px;line-height:1}
 #tHeal.off{opacity:.45}
 /* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,

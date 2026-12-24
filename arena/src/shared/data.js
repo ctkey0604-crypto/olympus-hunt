@@ -36,12 +36,19 @@ export const SPELLS = {
   blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
+  // The mortar (Connor, 24 Dec: "make a magic morder spell that can alow you to chose where it hits", "not walls just somthing like a
+  // morter you ame"): lobbed high, it comes down on the very spot you picked, over whatever is in between, a set time later (air). Everyone sees
+  // the ring where it will land. For people and Golems (mech: what a Golem takes): it does nothing to buildings. dmg in the middle, edge at the rim.
+  mortar:   { name: 'Mortar scroll',   short: 'Mortar',   dmg: 60, edge: 30, mech: 200, r: 36, range: 160, air: 0.8, kick: 50, knock: 150, seen: 0.3, blurb: 'Pick a spot: a falling star comes down on it a moment later. Hurts people and Golems, not walls' },
   // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
   // fire: people near are hurt and thrown back, trees and rocks go down, and cinders fly out over the walls and burn where they land.
   bolt:     { name: 'Fire blast',      short: 'Blast',    dmg: 30, r: 34, speed: 300, range: 230, wood: 120, stone: 85, building: 65, hearth: 15, windup: 0.4, recover: 0.25, moveMul: 0.35, kick: 120, knock: 170, fire: { r: 14, t: 2.4, hot: 0.5 },
     cinder: { n: 5, dmg: 8, r: 15, time: 0.45, near: 26, far: 46, wood: 20, stone: 10, building: 10, hearth: 2, fire: { r: 9, t: 1.6, hot: 0.5 } }, blurb: 'The Golem throws a ball of fire from its chest' },
 };
-export const SPELL_WEIGHTS = { mend: 3, fireball: 3, blink: 2, ward: 2, frost: 1.5 };
+// Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
+// before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
+export const PAGE = 1;                                      // 1: the Mortar scroll
+export const SPELL_WEIGHTS = { mend: 3, fireball: 3, mortar: 3, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -57,7 +64,7 @@ export const ITEMS = {
 // anywhere outside enemy territory (and brings its own claim with it), which is how a team spreads out.
 export const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
-  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 800, mat: 'stone' },
+  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
   hearth:  { kind: 5, name: 'Hearth', hp: 400, mat: 'hearth' },   // (one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,

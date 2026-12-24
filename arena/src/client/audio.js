@@ -241,6 +241,10 @@ const SFX = {
   coins:  (d, t) => { steel(d, t, 0.2, 2900, 0.2); steel(d, t + 0.06, 0.2, 3500, 0.3); },
   favor:  (d, t) => { chime(d, t, [81, 85], 0.06, 0.25); },
   heal:   (d, t) => { flute(d, t, 76, 0.16, 0.13); flute(d, t + 0.13, 81, 0.3, 0.13); chime(d, t, [57, 64], 0.06, 0.2); },
+  // the mortar: a deep cough and a bright note thrown up after it; the whistle of it coming down; and the star bursting, glass over a boom
+  mortar: (d, t) => { boom(d, t, 1, 66, 0.4); noise(d, t, 0.3, 0.55, 'lowpass', 1800, 140); tone(d, t + 0.03, 0.42, 0.3, 'triangle', 320, 1500, 0.01); air(d, t + 0.02, 0.5, 500, 3200, 0.42); glass(d, t + 0.05, 0.16, 88, 0.6); },
+  mortarFall: (d, t) => { tone(d, t, 0.44, 0.2, 'sine', 2100, 620, 0.08); tone(d, t, 0.44, 0.09, 'triangle', 2130, 640, 0.1); air(d, t, 0.22, 3000, 900, 0.44); },
+  mortarHit: (d, t) => { boom(d, t, 1, 58, 0.6); thud(d, t + 0.03, 0.6, 96, 0.3); noise(d, t, 0.6, 0.65, 'lowpass', 3200, 110); glass(d, t + 0.01, 0.3, 84, 0.9); glass(d, t + 0.06, 0.2, 91, 0.8); chime(d, t + 0.05, [81, 88, 93], 0.05, 0.16); },
   spell:  (d, t) => { noise(d, t, 0.5, 0.12, 'bandpass', 1500, 5200, 2, 0.12); chime(d, t, [69, 76, 80, 83], 0.05, 0.24); },
   respawn:(d, t) => { flame(d, t, 0.35, 0.5); chime(d, t + 0.05, [57, 61, 64, 69], 0.08, 0.28); },
   streak: (d, t) => { chime(d, t, [69, 73, 76, 81], 0.06, 0.34); flute(d, t + 0.2, 81, 0.35, 0.12); },

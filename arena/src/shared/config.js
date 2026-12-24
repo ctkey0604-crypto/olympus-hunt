@@ -103,7 +103,7 @@ export const BASE_CONFIG = {
     turn: 5, windTurn: 8, slamTurn: 1.6,   // how fast it turns (radians a second): walking, raising its fists (a slam lands where you point), and
                                    // getting up from a slam: that's when you get behind it. (One slow speed was no fun with people all round you: Connor, 23 Dec)
     front: 0.4, back: 1.8, backArc: 1.05, fire: 0.8,   // how much of a hit it takes: from in front, on the crystal (this far either side of straight behind), from burning ground
-    wall: 260, stone: 230, building: 150, hearth: 47,  // what one slam does to each kind of piece
+    wall: 260, stone: 280, building: 150, hearth: 47,  // what one slam does to each kind of piece
     points: 8, coins: 60,          // for whoever brings it down
     seen: 0.2,                     // bots: the chance of getting out from under a slam, on top of how well they dodge
     boltEvery: 7,                  // seconds between fire blasts
@@ -148,6 +148,7 @@ export const PLAYTEST = {
   speed:    { label: 'Run speed',    choices: [0.9, 1, 1.12], names: ['Slower', 'Normal', 'Faster'], def: 1 },
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
+  scroll:   { label: 'Free scrolls', choices: ['', 'mortar', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Mortar', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 
 export const players = cfg => cfg.match.teams * cfg.match.teamSize;
@@ -164,6 +165,7 @@ export function makeConfig(pt = {}) {
   cfg.fighter.rollSpeed *= v('speed');
   cfg.fighter.staminaRegen *= v('stamina');
   cfg.damageMul = v('damage');
+  cfg.freeScroll = v('scroll');
   return cfg;
 }
 export const mapTiles = cfg => Math.max(80, Math.min(170, Math.round(cfg.map.baseTiles + cfg.map.tilesPerSqrtPlayer * Math.sqrt(players(cfg)))));

@@ -12,11 +12,12 @@ const { code } = await (await fetch(BASE + '/api/room', { method: 'POST' })).jso
 console.log('room', code);
 function player(name, hello = {}) {
   const ws = new WebSocket(BASE.replace('http', 'ws') + '/ws?room=' + code);
-  const P = { ws, name, room: null, m: null, you: 0, updates: 0, bytes: 0, chat: [] };
+  const P = { ws, name, room: null, m: null, you: 0, updates: 0, bytes: 0, chat: [], notes: [] };
   ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', name, ...hello }));
   ws.onmessage = e => {
     const msg = JSON.parse(e.data); P.bytes += e.data.length;
     if (msg.t === 'room') P.room = msg;
+    else if (msg.t === 'note') P.notes.push(msg.text);
     else if (msg.t === 'pong') P.pong = performance.now() - msg.c;
     else if (msg.t === 'key') { P.m = fromKeyframe(msg.k); P.you = msg.you; }
     else if (msg.t === 'd' && P.m) { apply(P.m, msg.ops); applyGrids(P.m, msg.g); P.updates++; for (const ev of msg.ev || []) if (ev.type === 'chat') P.chat.push(ev); }
@@ -33,7 +34,7 @@ if (process.argv.includes('quiet')) {
   if (before.length !== 2 || who().includes(id) || who().length !== 1) fail('a bot should take over from someone who has gone quiet, and only from them');
   console.log(problems ? problems + ' problem(s)' : 'Quiet players give way to a bot'); process.exit(problems ? 1 : 0);
 }
-const a = player('Ann');
+const a = player('Ann', { pg: 99 });                       // (Bob's page is from before the Mortar: it says nothing about its age)
 await sleep(1200);                                          // Ann first, so she leads (over the internet, at the same moment either could arrive first)
 const b = player('Bob');
 await sleep(1500);
@@ -47,6 +48,7 @@ else {
   const fa = a.m.fighters.find(f => f.id === a.you), fb = a.m.fighters.find(f => f.id === b.you);
   if (!fa || !fb || fa.team !== fb.team) fail('the room should play on one team');
   console.log('teams of', a.m.cfg.match.teamSize, '· Ann is', fa && fa.name, 'on team', fa && fa.team, '· updates so far', a.updates);
+  if (!b.notes.some(t => t.includes('refresh')) || a.notes.length || !b.m.cfg.noMortar) fail('someone on an old page is told to refresh, and nothing their page can’t draw turns up: ' + JSON.stringify([a.notes, b.notes, b.m.cfg.noMortar]));
   await sleep(4500);                                         // past the countdown
   const x0 = a.m.fighters.find(f => f.id === a.you).x;
   for (let i = 0; i < 30; i++) { a.ws.send(JSON.stringify({ t: 'in', i: { mx: 1, my: 0, aim: 0 } })); await sleep(33); }
