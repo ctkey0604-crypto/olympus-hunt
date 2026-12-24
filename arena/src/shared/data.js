@@ -78,7 +78,7 @@ export const PIECES = {
   // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
   // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
   mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
-             blurb: 'Get on it and pick a spot: a falling star comes down there, over any wall. Build it anywhere, even in their territory' },
+             blurb: 'Get on it and pick a spot: a falling star comes down there, on people, walls and buildings. Build it anywhere, even in their territory' },
   mech:    { kind: 11, name: 'Golem',      size: 2, cost: { wood: 200, stone: 100, coins: 200 }, hp: 1, mat: 'stone',      // (never stands on the map as a piece: see mech.js)
              blurb: 'A stone giant: climb in and drive it. Its weak spot is the crystal on its back' },
 };
