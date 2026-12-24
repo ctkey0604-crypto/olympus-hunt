@@ -493,6 +493,8 @@ body.building #armoryPick{display:none}
 #rLines li{display:flex;justify-content:space-between;gap:8px;color:var(--bone-dim);opacity:0;animation:lineIn .3s ease-out forwards;animation-delay:var(--d)}
 #rLines li b{color:var(--bone);font-weight:500;white-space:nowrap}
 #rLines li.gold,#rLines li.gold b{color:var(--gold)}
+#rLines li.bad,#rLines li.bad b,#rLines li.total.down b{color:#d99a86}
+#rLines li.keep{color:var(--bone-mute);font-size:12px}
 #rLines li.total{border-top:1px solid var(--line);padding-top:4px;margin-top:2px;color:var(--bone)}
 #rLines li.total b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--gold)}
 @keyframes lineIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
@@ -519,7 +521,7 @@ body.building #armoryPick{display:none}
 }
 #rMvp[hidden],.res-xp[hidden]{display:none}
 @media (max-height:500px){
-  #rLines{grid-template-columns:1fr 1fr;column-gap:12px}#rLines li.gold,#rLines li.total{grid-column:1/-1}   /* the lines in two columns, so every one shows */
+  #rLines{grid-template-columns:1fr 1fr;column-gap:12px}#rLines li.gold,#rLines li.bad,#rLines li.keep,#rLines li.total{grid-column:1/-1}   /* the lines in two columns, so every one shows */
   #rLines li{font-size:10px}
   .res.card{max-height:calc(100vh - 8px)}
   .res-head{gap:0}#rTitle{font-size:32px}
@@ -1271,7 +1273,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
         <button type="button" id="pFull" class="fsonly">Full screen</button>
         <button type="button" id="pRestart">Restart match</button>
         <button type="button" id="pMenu">Leave match</button>
-        <p class="hint">Leaving or restarting before the end earns no XP.</p>
+        <p class="hint" id="pLeave"></p>
       </div>
       <div id="pHowto" hidden></div>
     </div>
@@ -1617,8 +1619,8 @@ const RARITY = [
 // most at the golden chests in the middle, less in supply crates, rarely in chests. Fireball is the answer to stone.
 const SPELLS = {
   mend:     { name: 'Mending scroll',  short: 'Mending',  heal: 70, blurb: 'Heals you a lot, at once' },
-  fireball: { name: 'Fireball scroll', short: 'Fireball', dmg: 40, r: 30, speed: 300, range: 260, wood: 200, stone: 300, building: 160, hearth: 60, blurb: 'Bursts on whatever it hits: hurts everyone there and smashes stone' },
-  blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
+  fireball: { name: 'Fireball scroll', short: 'Fireball', dmg: 45, r: 36, speed: 300, range: 260, wood: 200, stone: 300, building: 160, hearth: 60, windup: 0.26, moveMul: 0.6, kick: 60, knock: 130, blurb: 'Blows up on whatever it hits: throws everyone back, smashes stone and leaves a fire' },
+  blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 130, dmg: 25, r: 36, knock: 190, blurb: 'Jumps you straight through walls and trees, with a blast where you land' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
   // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
@@ -1629,7 +1631,7 @@ const SPELLS = {
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
 const PAGE = 2;                                      // 1: the Mortar scroll; 2: the Mortar is a building
-const SPELL_WEIGHTS = { mend: 3, fireball: 6, blink: 2, ward: 2, frost: 1.5 };
+const SPELL_WEIGHTS = { mend: 3, fireball: 10, blink: 2, ward: 2, frost: 1.5 };
 const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -1663,7 +1665,7 @@ const PIECES = {
   // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
   // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
   mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
-             blurb: 'Get on it and pick a spot: a falling star comes down there, over any wall. Build it anywhere, even in their territory' },
+             blurb: 'Get on it and pick a spot: a falling star comes down there, on people, walls and buildings. Build it anywhere, even in their territory' },
   mech:    { kind: 11, name: 'Golem',      size: 2, cost: { wood: 200, stone: 100, coins: 200 }, hp: 1, mat: 'stone',      // (never stands on the map as a piece: see mech.js)
              blurb: 'A stone giant: climb in and drive it. Its weak spot is the crystal on its back' },
 };
@@ -1710,8 +1712,8 @@ const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
 const LOOT = {
 // Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
   // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
-  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7, spell: 6 }] },   // a spell scroll about 1 in 17   // a weapon now and then (about 1 in 15)
-  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 45, herb: 30, spell: 25 }] },   // a spell scroll 1 in 4
+  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7, spell: 20 }] },   // a spell scroll about 1 in 6   // a weapon now and then (about 1 in 15)
+  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 45, herb: 30, spell: 60 }] },   // a spell scroll 4 in 9
   ship:   { rarity: [0, 0, 0, 100] },
 };
 const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };
@@ -2681,7 +2683,7 @@ function rollItems(m, tableId, coins) {
 // A shipment: one strong weapon plus the extras.
 function shipItems(m) {
   const out = [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
-  if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
+  if (rnd(m) < 0.35) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 3
   return out;
 }
 // The tiles someone standing at (x, y) can walk to within a few steps (chests are in the way, corners aren't cut), so
@@ -2724,7 +2726,7 @@ return { rollRarity, oldPage, rollItems, shipItems, spawnLoot };
 const __shared_combat_js = (() => {
 const { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } = __shared_data_js;
 const { clamp, lerp, angTo, angDiff, segDist2 } = __shared_util_js;
-const { firstBlock, lineClear, tileAt, moveCircle, bodies } = __shared_physics_js;
+const { firstBlock, lineClear, tileAt, bodies, propAt, solidAt } = __shared_physics_js;
 const { T } = __shared_map_js;
 const { spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
@@ -2778,6 +2780,7 @@ function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
   if (f.act && f.act.type === 'blast') f.aim += clamp(angDiff(f.aim, f.act.aim), -m.cfg.mech.windTurn * dt, m.cfg.mech.windTurn * dt);   // (charging: round to where you aimed when you pressed)
+  else if (f.act && f.act.type === 'spell') f.aim = f.act.aim;
   else if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
     const M = m.cfg.mech, most = f.mech ? (!f.act ? M.turn : f.act.struck ? M.slamTurn : M.windTurn) * dt : Infinity;   // (a Golem takes time to turn, most of all just after a slam: that's when you get behind it)
     f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -most, most) : I.aim;
@@ -2823,7 +2826,10 @@ function actFighter(m, f, I, dt) {
   }
   if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
   if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
-  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f);
+  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) {
+    if (f.spell !== 'fireball') castSpell(m, f);
+    else { f.act = { type: 'spell', t: 0, aim: f.aim }; f.shieldT = 0; f.sprinting = false; emit(m, 'charge', { id: f.id, s: 'fireball' }); }   // (gathers first, and goes where you aimed when you pressed; a roll or a swap calls it off, and the scroll is kept)
+  }
 
   // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
@@ -2838,6 +2844,10 @@ function actFighter(m, f, I, dt) {
     }
   }
   if (f.act && f.act.type === 'swing') updateSwing(m, f, dt);
+  if (f.act && f.act.type === 'spell') {
+    const S = SPELLS.fireball; f.act.t += dt;
+    if (f.act.t >= S.windup) { f.act = null; f.cd = Math.max(f.cd, 0.2); if (f.spell === 'fireball') { castSpell(m, f); f.vx -= Math.cos(f.aim) * S.kick; f.vy -= Math.sin(f.aim) * S.kick; } }
+  }
   if (f.act && f.act.type === 'use') { f.act.t += dt; if (f.act.t >= f.act.dur) finishHeal(m, f); }
 }
 function useStamina(m, f, n) {
@@ -2922,7 +2932,18 @@ function updateBlast(m, f, dt) {
   }
   if (a.struck && a.t >= S.windup + S.recover) f.act = null;
 }
-// A spell scroll, read: used up at once.
+// Where a blink that way ends: as far as it goes, or the furthest open spot short of that. Through walls, trees, water and rocks, but never
+// past the cliffs (T.WALL), so nobody lands where there's no way out.
+function blinkSpot(m, f, aim) {
+  const c = Math.cos(aim), s = Math.sin(aim), map = m.map, TS = map.tile, r = f.r + 1; let best = { x: f.x, y: f.y };
+  for (let d = 4; d <= SPELLS.blink.dist; d += 3) {
+    const x = f.x + c * d, y = f.y + s * d, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    if (tx < 1 || ty < 1 || tx >= map.n - 1 || ty >= map.n - 1 || tileAt(map, tx, ty) === T.WALL) break;
+    if (!propAt(map, tx, ty) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]].every(([a, b]) => !solidAt(map, x + a, y + b, f.team))) best = { x, y };
+  }
+  return best;
+}
+// A spell scroll, read: used up at once (a Fireball when it has gathered).
 function castSpell(m, f) {
   const s = spellOf(f), S = SPELLS[s]; if (!S) return;
   if (f.mech) f.mech = Object.assign({}, f.mech, { boltT: m.time + m.cfg.mech.boltEvery }); else f.spell = '';
@@ -2931,7 +2952,10 @@ function castSpell(m, f) {
   if (s === 'mend') { const before = f.hp; f.hp = Math.min(f.maxHp, f.hp + S.heal); emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item: 'mend' }); }
   else if (s === 'ward') f.wardT = m.time + S.time;
   else if (s === 'frost') { for (const g of m.fighters) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) g.slowT = m.time + S.time; }
-  else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
+  else if (s === 'blink') {
+    const to = blinkSpot(m, f, f.aim); f.x = f.px = to.x; f.y = f.py = to.y; f.vx = f.vy = 0;
+    if (!m.guess) for (const g of bodies(m)) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) { const a = angTo(f.x, f.y, g.x, g.y); hurt(m, g, S.dmg, f, 'fire', 'blink', Math.cos(a) * S.knock, Math.sin(a) * S.knock); }
+  }
   else if (s === 'fireball' || s === 'bolt') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
     owner: f.id, team: f.team, life: S.range / S.speed, dodged: [], s });
   emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });
@@ -3168,7 +3192,7 @@ function kill(m, g, src, cause, w) {
   emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, coins: spill });
 }
 
-return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, MAN_REACH, manMortar, manning, mortarReach, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
+return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, blinkSpot, MAN_REACH, manMortar, manning, mortarReach, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
 })();
 
 // ---- shared/seats.js ----
@@ -3601,7 +3625,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -4165,7 +4189,7 @@ function adaptSkill(m) {
 }
 
 // A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
-// a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
+// a ward in a close fight, frost when enemies crowd in, a blink to flee, to jump somebody or to get into a fort, a fireball at an enemy in range or at
 // the wall in the way of a raid.
 function useSpell(m, f, b, I) {
   if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
@@ -4175,7 +4199,11 @@ function useSpell(m, f, b, I) {
   if (f.spell === 'mend') go = hp < 0.4;
   else if (f.spell === 'ward') go = near > 0 && hp < 0.75;
   else if (f.spell === 'frost') go = near >= (b.mode === 'retreat' ? 1 : 2);
-  else if (f.spell === 'blink') { go = b.mode === 'retreat' && d < 80; if (go) I.aim = angTo(tgt.x, tgt.y, f.x, f.y); }
+  else if (f.spell === 'blink') { // away when fleeing, onto somebody a jump off, or through the wall in the way of a raid
+    if (b.mode === 'retreat') { go = d < 80; if (go) I.aim = angTo(tgt.x, tgt.y, f.x, f.y); }
+    else if (hp > 0.6 && d > 100 && d < 155) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y); }
+    else if (hp > 0.6 && b.mode === 'raid' && b.job && b.job.kind === 'raid') { const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m), x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (pc && pc.team !== f.team && (pc.kind === 'wall' || pc.kind === 'stone') && Math.hypot(x - f.x, y - f.y) < 60) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
+  }
   else if (f.spell === 'fireball') {
     if (tgt && tgt.alive && d > 45 && d < 230 && lineClear(m.map, f.x, f.y, tgt.x, tgt.y, f.team)) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y) + (rnd(m) - 0.5) * b.sk.aimErr; }
     else if (b.mode === 'raid' && b.job && b.job.kind === 'raid') {
@@ -6536,22 +6564,150 @@ function drawText(ctx, str, x, y, col, align = 'center', outline) {
 return { textSprite, drawText };
 })();
 
+// ---- client/spells.js ----
+const __client_spells_js = (() => {
+const { SPELLS } = __shared_data_js;
+const { INK, ellipse } = __client_art_js;
+const { bodyFrames, place } = __client_body_js;
+// HOW SPELLS LOOK. Each has its own way of starting, travelling and landing. Everything here goes by how far along the
+// spell is (0 to 1): a handful of shapes and pictures drawn once, not hundreds of particles, so a phone keeps up.
+//   fx.spells: { k: which, x, y, (tx, ty), life, max }
+
+
+
+
+const TAU = Math.PI * 2, FIRES = ['#fff6d0', '#ffd463', '#ff9a3c', '#ff7a2b', '#d9493b', '#7a3326'];
+const px = (ctx, x, y, s, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(x - s / 2), Math.round(y - s / 2), s, s); };
+const ringDots = (ctx, x, y, r, n, turn, s, flat = 0.72) => { for (let i = 0; i < n; i++) { const a = (i / n) * TAU + turn; ctx.fillRect(Math.round(x + Math.cos(a) * r - s / 2), Math.round(y + Math.sin(a) * r * flat - s / 2), s, s); } };
+const outEase = k => 1 - (1 - k) ** 3;
+const pictures = new Map();
+function picture(key, w, h, paint) { let c = pictures.get(key); if (!c) { c = document.createElement('canvas'); c.width = w; c.height = h; paint(c.getContext('2d')); pictures.set(key, c); } return c; }
+
+// The ball of fire: ragged, white-hot in the middle, four pictures turning.
+const fireOrb = i => picture('orb' + i, 19, 19, g => {
+  for (const [r, col, wob, dx, dy] of [[8.3, INK, 0.8, 0, 0], [7.3, '#d9493b', 0.8, 0, 0], [6, '#ff7a2b', 0.9, 0, 0], [4.4, '#ffd463', 0.8, i % 2, -1], [2.5, '#fff6d0', 0.4, i % 2 ? 0 : 1, -1]]) {
+    g.fillStyle = col;
+    for (let y = -9; y <= 9; y++) for (let x = -9; x <= 9; x++) { const a = Math.atan2(y, x); if (Math.hypot(x, y) <= r + wob * Math.sin(a * 5 + i * 1.57) + wob * 0.5 * Math.sin(a * 3 - i * 1.57)) g.fillRect(9 + x + dx, 9 + y + dy, 1, 1); }
+  }
+});
+// Fireball in flight: a comet. It swells as it leaves the hand, drags a long wagging tail, and two sparks spiral round it.
+function drawComet(ctx, p, x, y, t) {
+  const S = SPELLS.fireball, sp = Math.hypot(p.vx, p.vy) || 1, c = p.vx / sp, s = p.vy / sp, gone = Math.max(0, S.range - p.life * sp), yy = y - 8, grow = Math.min(1, 0.55 + gone / 90), f = Math.floor(t * 24);
+  ctx.globalAlpha = 0.22; ellipse(ctx, x, y, 21, 12, '#ff8a3c'); ctx.globalAlpha = 0.35; ellipse(ctx, x, y, 6, 2, '#1c1512'); ctx.globalAlpha = 1;
+  for (let i = 9; i >= 1; i--) {
+    const back = i * 4.6; if (back > gone + 5) continue;
+    const w = Math.max(2, Math.round((12 - i * 1.15) * grow)), wag = Math.sin(t * 36 + i * 1.6) * (0.5 + i * 0.42);
+    px(ctx, x - c * back - s * wag, yy - s * back + c * wag - i * 0.4, w, FIRES[Math.min(5, 1 + (i >> 1))]);
+    if (i < 6) px(ctx, x - c * back - s * wag, yy - s * back + c * wag - i * 0.4, w >> 1, FIRES[i >> 1]);
+  }
+  const b = fireOrb(f & 3), w = Math.round(19 * grow); ctx.drawImage(b, Math.round(x - w / 2), Math.round(yy - w / 2), w, w);
+  for (const q of [0, Math.PI]) { const a = t * 17 + q, o = Math.cos(a) * 11 * grow; px(ctx, x - s * o - c * 3, yy + c * o - s * 3, Math.sin(a) > 0 ? 3 : 2, Math.sin(a) > 0 ? '#fff6d0' : '#ffb347'); }
+}
+// Reading a Fireball scroll: fire is drawn in from all round to a ball growing over the hands.
+function drawGather(ctx, f, x, y, t) {
+  const k = Math.min(1, f.act.t / SPELLS.fireball.windup), cx = x + Math.cos(f.aim) * 9, cy = y - 10 + Math.sin(f.aim) * 6, w = Math.round(4 + 11 * k);
+  ctx.globalAlpha = 0.12 + 0.22 * k; ellipse(ctx, x, y, 14 + 10 * k, 7 + 5 * k, '#ff8a3c'); ctx.globalAlpha = 1;
+  for (let i = 0; i < 12; i++) { const q = (t * 3.4 + i * 0.37) % 1, d = 26 * (1 - q), a = i * 2.4 + q * 2.2; px(ctx, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, q > 0.6 ? 2 : 1, q > 0.6 ? '#fff0b0' : i % 2 ? '#ffd463' : '#ff9a3c'); }
+  ctx.drawImage(fireOrb(Math.floor(t * 24) & 3), Math.round(cx - w / 2), Math.round(cy - w / 2), w, w);
+}
+// The ward: a dome of gold panes. It lights up when something hits it, and flickers in its last second.
+const dome = () => picture('dome', 31, 33, g => {
+  const inside = (x, y) => ((x - 15) / 14.5) ** 2 + ((y - 16) / 15.5) ** 2;
+  for (let y = 0; y < 33; y++) for (let x = 0; x < 31; x++) {
+    const d = inside(x, y); if (d > 1) continue;
+    const rim = d > 0.86, u = x - 15 + (Math.floor(y / 6) % 2 ? 4 : 0), line = y % 6 === 0 || ((u % 8) + 8) % 8 === 0;
+    g.fillStyle = rim ? '#fff0b0' : line ? 'rgba(255,212,99,.6)' : `rgba(235,193,82,${(0.1 + 0.22 * d).toFixed(2)})`; g.fillRect(x, y, 1, 1);
+  }
+});
+function drawWard(ctx, x, y, t, left, struck) {
+  const since = SPELLS.ward.time - left, open = Math.min(1, since / 0.22), k = open < 1 ? 1.7 - 0.7 * outEase(open) : 1, w = Math.round(31 * k), h = Math.round(33 * k), Y = Math.round(y - 8);
+  ctx.globalAlpha = struck ? 1 : left < 1 && Math.floor(t * 12) % 2 ? 0.25 : 0.62 + 0.12 * Math.sin(t * 5);
+  ctx.drawImage(dome(), Math.round(x - w / 2), Math.round(Y - h / 2), w, h);
+  ctx.globalAlpha = struck ? 1 : 0.9; ctx.fillStyle = '#ffffff';
+  for (let i = 0; i < 5; i++) { const a = t * 2.4 + i * 0.12; ctx.fillRect(Math.round(x + Math.cos(a) * 13 * k), Math.round(Y + Math.sin(a) * 14 * k), i < 3 ? 2 : 1, i < 3 ? 2 : 1); }   // (a glint going round the edge)
+  ctx.globalAlpha = 1;
+}
+const spike = i => picture('ice' + i, 9, 18, g => {
+  const h = [17, 13, 10][i], lean = [0, 1, -1][i];
+  for (let y = 0; y < h; y++) { const w = Math.max(1, Math.round((y / h) * 6)), x = 4 - (w >> 1) + Math.round(lean * (1 - y / h) * 2), Y = 17 - h + y; g.fillStyle = INK; g.fillRect(x - 1, Y, w + 2, 1); g.fillStyle = '#8fc6f0'; g.fillRect(x, Y, w, 1); g.fillStyle = '#e8f7ff'; g.fillRect(x, Y, Math.max(1, w >> 1), 1); }
+});
+const flake = () => picture('flake', 15, 15, g => { g.fillStyle = '#e8f7ff'; for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; for (let r = 0; r < 7; r++) g.fillRect(Math.round(7 + Math.cos(a) * r), Math.round(7 + Math.sin(a) * r), 1, 1); for (const q of [-0.5, 0.5]) g.fillRect(Math.round(7 + Math.cos(a + q) * 5), Math.round(7 + Math.sin(a + q) * 5), 1, 1); } });
+
+// What lies on the ground under everybody: frozen ground, scorched ground, light.
+function drawSpellGround(ctx, s) {
+  const k = 1 - s.life / s.max, { x, y } = s;
+  if (s.k === 'frost') {
+    const R = SPELLS.frost.r, r = R * outEase(Math.min(1, k * 4)), a = Math.min(1, (1 - k) * 2.5);
+    ctx.globalAlpha = 0.34 * a; ellipse(ctx, x, y, r, r * 0.72, '#bfe3ff'); ctx.globalAlpha = 0.3 * a; ellipse(ctx, x, y, r * 0.7, r * 0.5, '#e8f7ff');
+    ctx.globalAlpha = 0.8 * a; ctx.fillStyle = '#ffffff';     // (cracks, out from the middle)
+    for (let i = 0; i < 7; i++) { const b = (i / 7) * TAU + 0.3; for (let d = 8; d < r * 0.9; d += 3) ctx.fillRect(Math.round(x + Math.cos(b + Math.sin(d * 0.35 + i) * 0.09) * d), Math.round(y + Math.sin(b + Math.sin(d * 0.35 + i) * 0.09) * d * 0.72), 2, 1); }
+  } else if (s.k === 'fireball') {
+    ctx.globalAlpha = 0.45 * Math.min(1, (1 - k) * 2); ellipse(ctx, x, y, s.r * 0.75, s.r * 0.5, '#1c1512');
+    if (k < 0.45) { for (const q of [1.9, 1.45]) { ctx.globalAlpha = 0.17 * (1 - k / 0.45); ellipse(ctx, x, y, s.r * q, s.r * q * 0.66, '#ffb347'); } }
+  } else if (s.k === 'mend') { ctx.globalAlpha = 0.35 * (1 - k); ellipse(ctx, x, y, 22, 12, '#7ad66a'); }
+  ctx.globalAlpha = 1;
+}
+// And what stands over them.
+function drawSpell(ctx, s, t) {
+  const k = 1 - s.life / s.max, { x, y } = s;
+  if (s.k === 'fireball') {
+    const q = s.max * k;                                     // (in seconds: the burst is quick, its burning bits take longer)
+    if (q < 0.07) { ctx.globalAlpha = 0.9; ellipse(ctx, x, y - 6, s.r * 1.15, s.r * 0.85, '#fff6d0'); }
+    if (q < 0.42) { const e = outEase(q / 0.42); ctx.fillStyle = '#fff0b0'; ctx.globalAlpha = 1 - q / 0.42; ringDots(ctx, x, y - 2, s.r * (0.5 + 1.1 * e), 40, 0, 3); ctx.fillStyle = '#ff9a3c'; ringDots(ctx, x, y - 2, s.r * (0.4 + 0.9 * e), 34, 0.1, 2); }
+    if (q < 0.4) { const h = 60 * outEase(Math.min(1, q / 0.2)), w = 16 * (1 - q / 0.4); for (const [m, c, a] of [[1.6, '#ff7a2b', 0.35], [1, '#ffd463', 0.6], [0.45, '#fff6d0', 0.9]]) { ctx.globalAlpha = a; ctx.fillStyle = c; for (let i = 0; i < 6; i++) { const z = Math.max(1, Math.round(w * m * (1 - (i / 6) ** 2) * (0.85 + 0.15 * Math.sin(t * 40 + i * 2)))), H = Math.ceil(h / 6); ctx.fillRect(Math.round(x - z / 2 + Math.sin(t * 30 + i) * 1.2), Math.round(y - (i + 1) * H), z, H); } } }   // (a pillar of fire)
+    for (let i = 0; i < 9; i++) {                            // burning bits, thrown up and out, each with a tail
+      const T0 = 0.5 + ((i * 7) % 5) * 0.06, a = (i / 9) * TAU + s.turn, far = s.r * (0.9 + ((i * 5) % 4) * 0.28); if (q > T0) continue;
+      for (let j = 4; j >= 0; j--) { const v = q / T0 - j * 0.055; if (v <= 0) continue; ctx.globalAlpha = 1 - j * 0.16; px(ctx, x + Math.cos(a) * far * v, y + Math.sin(a) * far * 0.72 * v - Math.sin(v * Math.PI) * (24 + (i % 3) * 9) - 4 * (1 - v), j ? 4 - (j >> 1) : 4, FIRES[j + 1]); }
+    }
+  } else if (s.k === 'mend') {                               // a shaft of green light with a ring climbing it, and small crosses rising
+    const a = Math.min(1, (1 - k) * 2.2), w = 20 * Math.min(1, k * 8) * (1 - k * 0.5);
+    for (const [m, c, q] of [[1.3, '#7ad66a', 0.2], [0.8, '#a9f09a', 0.28], [0.3, '#ffffff', 0.2]]) { ctx.globalAlpha = q * a; ctx.fillStyle = c; ctx.fillRect(Math.round(x - (w * m) / 2), Math.round(y - 70), Math.round(w * m), 72); }
+    ctx.fillStyle = '#d8ffd0'; for (const o of [0, 0.18]) { const v = k * 1.6 - o; if (v > 0 && v < 1) { ctx.globalAlpha = 1 - v; ringDots(ctx, x, y - v * 44, 14 - v * 3, 22, t * 5, 2, 0.4); } }
+    for (let i = 0; i < 7; i++) { const v = k * 1.5 - i * 0.07; if (v <= 0 || v >= 1) continue; const X = Math.round(x + Math.sin(i * 2.4) * 13), Y = Math.round(y - 2 - v * 46); ctx.globalAlpha = 1 - v; ctx.fillStyle = INK; ctx.fillRect(X - 4, Y - 1, 8, 4); ctx.fillRect(X - 2, Y - 3, 4, 8); ctx.fillStyle = i % 2 ? '#d8ffd0' : '#7ad66a'; ctx.fillRect(X - 3, Y, 6, 2); ctx.fillRect(X - 1, Y - 2, 2, 6); }
+  } else if (s.k === 'frost') {                              // spikes of ice burst up in two rings, and sink again
+    const R = SPELLS.frost.r, q = s.max * k;
+    for (let i = 0; i < 24; i++) {
+      const out = i < 15, r = out ? R * 0.93 : R * 0.5, a = out ? (i / 15) * TAU : (i / 9) * TAU + 0.35, t0 = r / 420, up = Math.min(1, (q - t0) / 0.09) * Math.min(1, s.life / 0.35); if (up <= 0) continue;
+      const c = spike((i * 7) % 3), h = Math.max(1, Math.round(18 * up)); ctx.drawImage(c, 0, 0, 9, h, Math.round(x + Math.cos(a) * r) - 4, Math.round(y + Math.sin(a) * r * 0.72) - h, 9, h);
+    }
+    if (q < 0.5) { const v = q / 0.5; ctx.globalAlpha = 1 - v; ctx.fillStyle = '#ffffff'; ringDots(ctx, x, y, R * outEase(v), 54, 0, 2); const w = Math.round(15 + 40 * outEase(v)); ctx.drawImage(flake(), Math.round(x - w / 2), Math.round(y - 14 - w / 2), w, w); }
+  } else if (s.k === 'ward') {                               // two gold rings closing in, one flash
+    const v = outEase(k); ctx.fillStyle = '#ffd463'; ctx.globalAlpha = k; ringDots(ctx, x, y - 8, 46 * (1 - v) + 14, 30, k * 3, 2, 1); ctx.fillStyle = '#fff6d0'; ringDots(ctx, x, y - 8, 66 * (1 - v) + 14, 30, -k * 3, 1, 1);
+    if (k > 0.8) { ctx.globalAlpha = 0.5; ellipse(ctx, x, y - 8, 17, 18, '#fff6d0'); }
+  } else if (s.k === 'blink') {                              // a rip in the air at each end, a streak between, and yourself left behind
+    const g = s.look ? bodyFrames(s.look).side.idle : null, v = outEase(Math.min(1, k * 1.6)), dx = s.tx - x, dy = s.ty - y;
+    if (g) for (let i = 0; i < 6; i++) { const u = i / 6, a = 0.75 * (1 - k) * (0.35 + 0.65 * u); if (u < k * 1.2 - 0.2) continue; ctx.globalAlpha = a; const P = place(g, x + dx * u, y + dy * u, dx < 0); ctx.drawImage(dx < 0 ? g.f : g.n, Math.round(P.dx), Math.round(P.dy)); }
+    for (let i = 0; i < 16; i++) { const u = (i + 0.5) / 16; ctx.globalAlpha = (1 - k) * (u > k ? 1 : 0.25); px(ctx, x + dx * u, y + dy * u - 8 + Math.sin(i * 2.3 + t * 20) * 4, 3 - (i % 3), i % 2 ? '#ffffff' : '#b68cff'); }
+    for (const [X, Y, q] of [[x, y, v], [s.tx, s.ty, Math.max(0, k * 1.25 - 0.1)]]) { if (q >= 1) continue; const h = Math.round(30 * (1 - q)), w = Math.max(1, Math.round(9 * Math.sin(Math.min(1, q + 0.15) * Math.PI))); for (const [m, c, a] of [[2, '#7a4fd0', 0.5], [1.2, '#b68cff', 0.9], [0.5, '#ffffff', 1]]) { ctx.globalAlpha = a * (1 - q); ellipse(ctx, X, Y - 8, w * m, h * (0.5 + 0.1 * m), c); } }
+  } else if (s.k === 'launch') {                             // the kick as a Fireball leaves the hands: a gout of flame forward and a ring
+    const v = outEase(k), c = Math.cos(s.aim), n = Math.sin(s.aim);
+    for (let i = 0; i < 9; i++) { const a = s.aim + (i - 4) * 0.16, d = (30 - Math.abs(i - 4) * 4) * v; ctx.globalAlpha = 1 - k; px(ctx, x + Math.cos(a) * d, y - 8 + Math.sin(a) * d, Math.max(1, Math.round(7 * (1 - k))), FIRES[1 + (i % 3)]); }
+    ctx.globalAlpha = 1 - k; ctx.fillStyle = '#ffd463'; for (let i = 0; i < 18; i++) { const a = (i / 18) * TAU, u = Math.cos(a) * 17 * v, w = Math.sin(a) * 6 * v; ctx.fillRect(Math.round(x + c * (10 + w) - n * u), Math.round(y - 8 + n * (10 + w) + c * u), 2, 2); }
+  }
+  ctx.globalAlpha = 1;
+}
+
+return { drawComet, drawGather, drawWard, drawSpellGround, drawSpell };
+})();
+
 // ---- client/render.js ----
 const __client_render_js = (() => {
 const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } = __shared_data_js;
 const { firstBlock, bodies } = __shared_physics_js;
-const { hiddenFrom, weaponOf, spellOf, manning } = __shared_combat_js;
+const { hiddenFrom, weaponOf, spellOf, manning, blinkSpot } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } = __client_art_js;
 const { bodyFrames, place, strideOf } = __client_body_js;
 const { drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
+const { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } = __client_spells_js;
 const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -6945,6 +7101,7 @@ function drawWorld(V, m, cam, fx, o) {
   }
   // scorch marks and the ground under fires
   for (const fi of m.fires) if (inView(fi.x, fi.y)) { ctx.globalAlpha = 0.45; disc(ctx, fi.x, fi.y, fi.r, fi.r * 0.55, '#2a1e19'); ctx.globalAlpha = 1; }
+  for (const s of fx.spells) if (inView(s.x, s.y, 90)) drawSpellGround(ctx, s);
   // where a supply crate is about to land: its shadow, growing as it comes
   for (const d of m.drops) if (d.state === 'flying' && inView(d.x, d.y, 30)) drawLanding(ctx, m, d, t);
   // where a mortar shell is about to come down (yours too, online, before the server's shows up)
@@ -7124,6 +7281,7 @@ function drawOver(ctx, m, fx, o, see) {
       continue;
     }
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
+      if (!p.s || p.s === 'fireball') { drawComet(ctx, p, x, y, t); continue; }
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
@@ -7155,9 +7313,10 @@ function drawOver(ctx, m, fx, o, see) {
   // ---- swing trails, sparks, numbers ----
   for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
   drawParts(ctx, fx.parts, see);
-  for (const b of fx.booms) if (see(b.x, b.y, b.r + 8)) {
+  for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
     if (b.star) starfall(ctx, b);
-    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.star); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
+    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.star, b.arcane); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
+  for (const s of fx.spells) if (see(s.x, s.y, 130)) drawSpell(ctx, s, t);
   for (const r of fx.rings) {
     if (!see(r.x, r.y, r.r1 + 4)) continue;
     const k = 1 - r.life / r.max, rad = lerp(r.r0, r.r1, k), n = Math.max(10, Math.floor(rad * 1.2));
@@ -7453,15 +7612,15 @@ function starfall(ctx, b) {
   ctx.globalAlpha = 1;
 }
 const BOOM_N = 7, BOOMS = new Map();
-function boomPic(r, i, star) {
-  const key = r * 10 + i + (star ? 1e5 : 0); let c = BOOMS.get(key); if (c) return c;
+function boomPic(r, i, star, arcane) {
+  const key = r * 10 + i + (star ? 1e5 : arcane ? 2e5 : 0); let c = BOOMS.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = Math.ceil(r * 2.5) | 1; c.height = Math.ceil(r * 1.9) | 1; const g = c.getContext('2d'), cx = c.width >> 1, cy = c.height >> 1, n = r > 20 ? 11 : 7;
   const out = [0.3, 0.52, 0.66, 0.76, 0.84, 0.9, 0.95][i], big = [0.42, 0.44, 0.38, 0.31, 0.23, 0.15, 0.08][i];
   // [how much bigger than the bloom, its colour]: the ink edge first, the hottest last
-  const L = star ? [[1.5 / r, INK], [0, i < 4 ? '#7a2bc4' : '#4a2378'], [-0.05, i < 5 ? '#b44dff' : '#7a2bc4'], [-0.12, i < 4 ? '#ff6ad5' : '#b44dff'], [-0.2, '#fff6d0']]
+  const L = arcane ? [[1.5 / r, INK], [0, i < 4 ? '#4f2fa8' : '#2c1f5e'], [-0.05, i < 5 ? '#7a4fd0' : '#4f2fa8'], [-0.12, i < 4 ? '#b68cff' : '#7a4fd0'], [-0.2, '#ffffff']] : star ? [[1.5 / r, INK], [0, i < 4 ? '#7a2bc4' : '#4a2378'], [-0.05, i < 5 ? '#b44dff' : '#7a2bc4'], [-0.12, i < 4 ? '#ff6ad5' : '#b44dff'], [-0.2, '#fff6d0']]
     : [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
   for (const [k, col] of L) {
-    if (i > 2 && (col === '#fff6d0' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
+    if (i > 2 && (col === '#fff6d0' || col === '#ffffff' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
     if (i < 3) ellipse(g, cx, cy, r * (out + 0.1 + k), r * (out + 0.1 + k) * 0.72, col);   // (whole in the middle, until it tears)
     for (let q = 0; q < n; q++) {
       const a = (q / n) * Math.PI * 2 + 0.35 * Math.sin(q * 5.1 + r), d = r * out * (0.8 + 0.25 * Math.sin(q * 2.7 + 1)), w = r * (big * (0.8 + 0.3 * Math.sin(q * 3.9)) + k); if (w <= 0.6) continue;
@@ -7552,7 +7711,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   ctx.globalAlpha = 1;
   if (isMe) ctx.drawImage(ring(), Math.round(x) - 8, Math.round(y) - 3);
   if (f.inBush) ctx.globalAlpha = 0.6;
-  if (m.time < f.wardT) { ctx.globalAlpha = 0.45 + 0.25 * Math.sin(t * 8); for (let i = 0; i < 20; i++) { const a = (i / 20) * Math.PI * 2 + t; ctx.fillStyle = '#ebc152'; ctx.fillRect(Math.round(x + Math.cos(a) * 8), Math.round(y - 7 + Math.sin(a) * 9), 1, 1); } ctx.globalAlpha = 1; }   // a ward: a gold shimmer
+  if (f.act && f.act.type === 'spell') drawGather(ctx, f, x, y, t);
   if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 5 + ((t * 13 + f.id) % 10)), Math.round(y - 14 + ((t * 7) % 12)), 1, 1); }   // frost: ice glints
   if (m.time < f.shieldT && Math.floor(t * 10) % 2) ctx.globalAlpha = 0.5;          // the shield after coming back: a blink
   const white = (fx.flashes.get(f.id) || 0) > 0;
@@ -7590,6 +7749,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
+  if (m.time < f.wardT) drawWard(ctx, x, y, t, f.wardT - m.time, white);
   if (!tags) return;
   if (a && a.type === 'use' && Math.floor(t * 10) % 3 === 0) motes(fx.parts, x, y, 1, ['#9bbb55', '#cfe08a'], 7, 22);
   if (f.sprinting && f.moving && Math.floor(t * 12 + f.id) % 4 === 0) dust(fx.parts, x - f.mx * 4, y, 1, 10, EARTH, 2);
@@ -7769,11 +7929,11 @@ function drawAim(ctx, m, me, info, alpha, part) {
     return;
   }
   if (Z) {                                                 // a firebomb or spell being aimed: how far it goes, and what it catches there
-    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : spellOf(me), B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'], far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : B.range, r = s === 'fire' ? F.radius : s === 'blink' ? me.r : B.r;
-    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'bolt' || s === 'blink' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
-    const end = hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
+    const F = m.cfg.build.fire, s = Z.act === 'fire' ? 'fire' : spellOf(me), B = SPELLS[s === 'bolt' ? 'bolt' : 'fireball'], far = s === 'fire' ? F.throw : s === 'blink' ? SPELLS.blink.dist : B.range, r = s === 'fire' ? F.radius : s === 'blink' ? SPELLS.blink.r : B.r, jump = s === 'blink' ? blinkSpot(m, me, a) : null;
+    const c = Math.cos(a), sn = Math.sin(a), hit = s === 'fire' || s === 'fireball' || s === 'bolt' ? firstBlock(m.map, me.x, me.y, me.x + c * far, me.y + sn * far, me.team) : null;
+    const end = jump ? Math.hypot(jump.x - me.x, jump.y - me.y) : hit ? Math.min(far, Math.max(0, Math.hypot((hit.tx + 0.5) * m.map.tile - me.x, (hit.ty + 0.5) * m.map.tile - me.y) - 6)) : far;
     ctx.fillStyle = s === 'blink' ? '#9fd8ff' : '#ffd463'; ctx.globalAlpha = 0.85;
-    for (let d = 12; d < end - (s === 'blink' ? 4 : r * 0.6); d += 6) dot(c * d, 6 + sn * d, 2);
+    for (let d = 12; d < end - r * 0.6; d += 6) dot(c * d, 6 + sn * d, 2);
     const ex = c * end, ey = 6 + sn * end, n = Math.max(12, Math.round(r * 1.6));
     for (let i = 0; i < n; i++) dot(ex + Math.cos((i / n) * Math.PI * 2) * r, ey + Math.sin((i / n) * Math.PI * 2) * r, 2);
     ctx.globalAlpha = 1;
@@ -8993,7 +9153,7 @@ function updateHud(m, me, o) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : d.w === 'mortar' ? ' with a mortar' : ''}`;
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
     // what the armory gives you when you're back (and when you take one there)
@@ -9171,11 +9331,11 @@ function placeOf(m, team) {
 }
 
 // One match's XP, line by line: [{ label, xp }]. Only lines worth something are listed.
-function matchXP(m, me) {
+function matchXP(m, me, left = false) {
   const lines = [], add = (label, xp) => { if (xp > 0) lines.push({ label, xp: Math.round(xp) }); };
   const place = placeOf(m, me.team), won = m.winner === me.team;
   add('Played the match', 100);
-  if (won) add('Won the match', 150);
+  if (left) { /* left early: no place */ } else if (won) add('Won the match', 150);
   else if (place === 2) add('Second place', 60);
   add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
   add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
@@ -9184,6 +9344,24 @@ function matchXP(m, me) {
   add(`${me.chests} chest${me.chests === 1 ? '' : 's'} opened`, Math.min(30, me.chests * 3));
   add(`${Math.round(me.dmgDealt)} damage`, Math.min(60, Math.floor(me.dmgDealt / 50)));
   return { lines, total: lines.reduce((a, l) => a + l.xp, 0), place, won };
+}
+
+// What not winning takes off again. It grows with your level, so a level settles where you play instead of only ever going up:
+// last place costs the most, the places between less (second of three about breaks even), the winner nothing. Nobody loses
+// XP below level XP_SAFE, and nobody is taken back under it.
+const XP_SAFE = 3;
+function lossXP(level, place, teams, won) {
+  if (won || level < XP_SAFE || teams < 2) return 0;
+  const k = Math.min(1, Math.max(1, place - 1) / (teams - 1));     // 0: first, 1: last
+  return Math.round((k * 30 * level + Math.max(0, 2 * k - 1) * 100) / 5) * 5;
+}
+const XP_FLOOR = Array.from({ length: XP_SAFE - 1 }, (v, i) => LEVEL_XP(i + 1)).reduce((a, v) => a + v, 0);
+// Your XP after a match that earned this much and cost that much.
+const settleXP = (xp, earned, cost) => (earned >= cost ? xp + earned - cost : Math.max(Math.min(xp, XP_FLOOR), xp + earned - cost));
+// Leaving early counts as last place, and never as a gain: what it does to your XP (0 or less).
+function quitXP(m, me, xp) {
+  const lines = matchXP(m, me, true).lines, earned = lines.reduce((a, l) => a + l.xp, 0);
+  return Math.min(0, settleXP(xp, earned, lossXP(levelOf(xp).level, m.teams.length, m.teams.length, false)) - xp);
 }
 
 // Daily challenges: three a day, the same for everyone that day, each worth 200 XP. Progress adds up over the day's
@@ -9210,7 +9388,7 @@ function challengesFor(day) {
 }
 const FIRST_WIN_XP = 150;
 
-return { LEVEL_XP, levelOf, placeOf, matchXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP };
+return { LEVEL_XP, levelOf, placeOf, matchXP, XP_SAFE, lossXP, settleXP, quitXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP };
 })();
 
 // ---- client/audio.js ----
@@ -9452,6 +9630,14 @@ const SFX = {
     noise(d, t + 0.3, 1.4, 0.5, 'lowpass', 1500, 100, 0.7, 0.4); bits(d, t + 0.85, 0.4, 14, 420, 0.07);
   },
   ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
+  // the spells: each its own (Fireball in three: gathering, let go, going off)
+  fireGather: (d, t) => { noise(d, t, 0.3, 0.55, 'bandpass', 320, 3000, 0.9, 0.26); tone(d, t, 0.28, 0.26, 'triangle', 110, 420, 0.22); bits(d, t + 0.05, 0.12, 4, 1500, 0.05); },
+  fireLaunch: (d, t) => { thud(d, t, 0.8, 130, 0.2); flame(d, t, 0.9, 0.55); air(d, t, 0.8, 2600, 500, 0.4, 0.7); tone(d, t, 0.22, 0.22, 'sawtooth', 300, 90, 0.004); },
+  fireBurst: (d, t) => { noise(d, t, 0.03, 1, 'highpass', 1800); boom(d, t, 1, 66, 0.6); thud(d, t + 0.05, 0.7, 105, 0.35); noise(d, t, 0.8, 0.8, 'lowpass', 3600, 120); flame(d, t + 0.08, 0.8, 0.9); for (const [at, f, v] of [[0.12, 120, 0.45], [0.19, 150, 0.36], [0.27, 135, 0.28]]) { thud(d, t + at, v, f, 0.16); noise(d, t + at, 0.12, v * 0.7, 'lowpass', 2200, 300); } bits(d, t + 0.3, 0.16, 7, 500, 0.06); },
+  mending: (d, t) => { chime(d, t, [64, 69, 73, 76, 81], 0.06, 0.26); flute(d, t + 0.1, 76, 0.5, 0.12); flute(d, t + 0.28, 81, 0.7, 0.12); noise(d, t, 0.7, 0.12, 'bandpass', 1200, 4200, 1.5, 0.35); },
+  wardUp: (d, t) => { tone(d, t, 0.16, 0.3, 'triangle', 180, 520, 0.12); steel(d, t + 0.15, 0.5, 620, 0.7); glass(d, t + 0.15, 0.35, 76, 0.9); thud(d, t + 0.15, 0.6, 140, 0.2); },
+  frostNova: (d, t) => { air(d, t, 0.7, 900, 5200, 0.22, 0.8); for (let i = 0; i < 7; i++) { const at = t + 0.03 + i * 0.028; noise(d, at, 0.03, 0.55 - i * 0.05, 'highpass', 2600 + i * 250); glass(d, at, 0.24 - i * 0.02, 88 + ((i * 5) % 12), 0.5); } thud(d, t + 0.02, 0.6, 150, 0.2); noise(d, t + 0.2, 0.6, 0.18, 'highpass', 4200); },
+  blinkAway: (d, t) => { boom(d, t + 0.13, 0.8, 92, 0.35); noise(d, t + 0.13, 0.3, 0.45, 'lowpass', 2600, 200); tone(d, t, 0.12, 0.35, 'sine', 300, 1700, 0.01); air(d, t, 0.8, 700, 6000, 0.12, 1.2); thud(d, t + 0.12, 0.5, 190, 0.12); tone(d, t + 0.13, 0.2, 0.26, 'triangle', 1500, 320, 0.004); glass(d, t + 0.14, 0.18, 86, 0.5); },
   golemCharge: (d, t) => { noise(d, t, 0.42, 0.5, 'bandpass', 260, 2400, 0.8, 0.36); tone(d, t, 0.42, 0.3, 'triangle', 70, 210, 0.3); flame(d, t + 0.05, 0.4, 0.45); glass(d, t + 0.12, 0.12, 81, 0.4); },   // its fire blast: drawn in,
   golemFire: (d, t) => { boom(d, t, 1, 72, 0.4); flame(d, t, 0.9, 0.7); noise(d, t, 0.5, 0.6, 'lowpass', 2600, 180); stone(d, t + 0.02, 0.35, 480); },                                                      // let go,
   golemBlast: (d, t) => { boom(d, t, 1, 52, 0.8); thud(d, t + 0.05, 0.7, 88, 0.4); flame(d, t, 1, 1.1); noise(d, t, 0.9, 0.7, 'lowpass', 2000, 90); bits(d, t + 0.14, 0.4, 9, 460, 0.055); },            // and landing
@@ -9497,7 +9683,7 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['pickup', 'favor', 'heal', 'spell', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const TUNED = new Set(['pickup', 'favor', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
@@ -9629,7 +9815,7 @@ return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, is
 const __client_menus_js = (() => {
 const { PLAYTEST } = __shared_config_js;
 const { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
-const { matchXP, levelOf, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
+const { matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
 const { esc, fmtTime } = __client_hud_js;
 const { bodyFrames } = __client_body_js;
 const { play } = __client_audio_js;
@@ -9662,13 +9848,15 @@ const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
+const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0 });
 const saveRecords = () => save(REC, Records);
 const saveSettings = () => save(KEY, Settings);
 
 // ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const myLevel = () => levelOf(Records.xp || 0);
+// The highest level you've reached. What you've unlocked goes by this one, so losing XP never takes anything away.
+const topLevel = () => Math.max(Records.top || 1, myLevel().level);
 function daily() {
   const day = today();
   if (!Records.daily || Records.daily.day !== day) Records.daily = { day, prog: [0, 0, 0], done: [false, false, false] };
@@ -9681,15 +9869,19 @@ function unlocksBetween(a, b) {
   for (const [k, lv] of Object.entries(UNLOCKS)) lv.forEach((L, i) => { if (L > a && L <= b) out.push({ k, i, level: L, name: unlockName(k, i) }); });
   return out.sort((x, y) => x.level - y.level);
 }
+const signed = n => (n < 0 ? '−' + -n : '+' + n);
 const nextUnlock = level => unlocksBetween(level, 999)[0] || null;
 
-// A match is over (or left early: quit, which counts the match but earns nothing). Returns what it earned.
+// A match is over, or left early (quit: counts as last place, unless the connection or the match itself broke). Returns what it did to your XP.
+const leaveCost = (m, me) => quitXP(m, me, Records.xp || 0);
 function recordMatch(m, me, won, quit = false) {
   Records.matches++; Records.kills += me.kills; Records.built += me.built;
   if (won) Records.wins++;
   Records.bestKills = Math.max(Records.bestKills, me.kills);
   let res = null;
-  if (!quit) {
+  const top0 = Records.top = topLevel();
+  if (quit) Records.xp = Math.max(0, (Records.xp || 0) + (quit === 'broken' ? 0 : leaveCost(m, me)));
+  else {
     const xp0 = Records.xp || 0, before = levelOf(xp0), r = matchXP(m, me), lines = r.lines.slice();
     if (won && Records.winDay !== today()) { Records.winDay = today(); lines.push({ label: 'First win of the day', xp: FIRST_WIN_XP, gold: true }); }
     const D = daily(), challenges = [];
@@ -9701,10 +9893,13 @@ function recordMatch(m, me, won, quit = false) {
       }
       challenges.push({ text: c.text, n: c.n, prog: D.prog[i], done: D.done[i], now: D.done[i] && !was });
     });
-    const total = lines.reduce((a, l) => a + l.xp, 0);
-    Records.xp = xp0 + total;
+    const earned = lines.reduce((a, l) => a + l.xp, 0), cost = lossXP(before.level, r.place, m.teams.length, won);
+    Records.xp = settleXP(xp0, earned, cost);
+    const total = Records.xp - xp0;
+    if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
+    Records.top = topLevel();
     const after = levelOf(Records.xp);
-    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(before.level, after.level), challenges, place: r.place, won };
+    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, place: r.place, won };
   }
   save(REC, Records);
   return res;
@@ -9780,7 +9975,7 @@ function buildMenu(onPlay) {
   showRecords();
 }
 function showRecords() {
-  const r = Records, L = myLevel(), nx = nextUnlock(L.level);
+  const r = Records, L = myLevel(), nx = nextUnlock(topLevel());
   const fresh = !r.matches; $('welcome').hidden = !fresh; $('dailyCard').classList.toggle('later', fresh);   // a first visit: a welcome instead of challenges
   $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
   $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
@@ -9799,7 +9994,7 @@ function howtoHTML(touch) {
     ['Build', 'Build, then pick a piece from the grid above Place. Tap the ground to build there; drag your finger to draw a line of walls (it\'s built when you let go). Place builds on the gold corners, the next good spot along your walls (Next picks another), so one thumb can build while the other walks. Hold your finger on one of your pieces to upgrade or remove it. Done to stop'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
-    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows'],
+    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows'],
     ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
@@ -9812,7 +10007,7 @@ function howtoHTML(touch) {
     ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
-    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
+    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
     ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
@@ -9883,11 +10078,12 @@ function showResults(m, me, prog) {
   $('results').hidden = false;
   cancelAnimationFrame(anim);
   if (!prog) return;
-  const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>+${l.xp}</b></li>`);
+  const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : l.bad ? 'bad' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>${signed(l.xp)}</b></li>`);
   const tEnd = 0.25 + prog.lines.length * step;
-  lines.push(`<li class="total" style="--d:${tEnd.toFixed(2)}s"><span>XP earned</span><b>+${prog.total}</b></li>`);
+  lines.push(`<li class="total${prog.total < 0 ? ' down' : ''}" style="--d:${tEnd.toFixed(2)}s"><span>${prog.total < 0 ? 'This match' : 'XP earned'}</span><b>${signed(prog.total)}</b></li>`);
+  if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
-  const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, (prog.after.level - prog.before.level) * 0.5);
+  const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
   $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
@@ -9900,6 +10096,7 @@ function showResults(m, me, prog) {
     const t = (now - t0) / 1000 - fillAt;
     if (t >= 0) {
       const k = Math.min(1, t / dur), e = 1 - (1 - k) ** 3, lv = show(Math.round(prog.xp0 + prog.total * e));
+      if (lv < shown) shown = lv;                         // (down a level: the number changes, and that's all)
       if (lv > shown) {
         shown = lv; label.textContent = 'Level up!'; label.className = 'up';
         badge.classList.remove('up'); void badge.offsetWidth; badge.classList.add('up'); play('levelup');
@@ -9911,7 +10108,7 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Dev, setDev, matchRules, Records, saveRecords, saveSettings, today, myLevel, daily, unlocksBetween, nextUnlock, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+return { Settings, Dev, setDev, matchRules, Records, saveRecords, saveSettings, today, myLevel, topLevel, daily, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
 })();
 
 // ---- client/guide.js ----
@@ -10498,7 +10695,7 @@ return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, findMatch, cancelF
 const __client_lobby_js = (() => {
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __shared_data_js;
 const { LEVEL_XP } = __shared_progress_js;
-const { myLevel, Dev } = __client_menus_js;
+const { myLevel, topLevel, Dev } = __client_menus_js;
 const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
 const { bodyFrames } = __client_body_js;
@@ -10593,7 +10790,7 @@ function initLobby(settings, save) {
     else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
-      const c = {}, lv = myLevel().level;
+      const c = {}, lv = topLevel();
       for (const k of Object.keys(CUSTOM)) {
         const open = CUSTOM[k].options.map((o, i) => i).filter(i => unlockLevel(k, i) <= lv);
         c[k] = open[Math.floor(Math.random() * open.length)];
@@ -10825,21 +11022,21 @@ const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);            
 const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
 const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
 const seenKey = (k, i) => k + ':' + i;
-const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= myLevel().level && !(L.settings.seen || []).includes(seenKey(k, i)); };
+const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= topLevel() && !(L.settings.seen || []).includes(seenKey(k, i)); };
 const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
 function collection() {
-  const me = myLevel(), lv = me.level, got = UNLOCKABLE.filter(u => u.lv <= lv).length;
+  const me = myLevel(), lv = topLevel(), got = UNLOCKABLE.filter(u => u.lv <= lv).length;
   const next = UNLOCKABLE.filter(u => u.lv > lv).sort((a, b) => a.lv - b.lv);
   let html = `<div class="lkcoll"><div class="lkcoll-top"><b>Collection</b><span><em>${got}</em> of ${UNLOCKABLE.length} unlocked</span></div><div class="xpbar"><i style="width:${Math.round((got / UNLOCKABLE.length) * 100)}%"></i></div>`;
   if (next.length) {
     const n = next[0], same = next.filter(u => u.lv === n.lv);
-    let toGo = me.need - me.into; for (let l = lv + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
+    let toGo = me.need - me.into; for (let l = me.level + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
     html += `<div class="lknext"><img src="${portrait(lookChoices(), n.k, n.i, 2)}" alt=""><div><p>Next: <b>${same.map(u => esc(pieceName(u.k, u.i)) + (u.k === 'outfit' ? ' outfit' : u.k === 'style' ? ' hair' : '')).join(' and ')}</b> at level ${n.lv} · <span class="togo">${toGo} XP to go</span></p><small>Play matches, win, and do today's challenges.</small></div></div>`;
   } else html += `<div class="lknext"><div><p><b>Everything unlocked.</b> Well played.</p></div></div>`;
   return html + '</div>';
 }
 function drawLocker() {
-  const c = lookChoices(), lvNow = myLevel().level, ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
+  const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
   const tab = TABS.find(t => t.id === L.lkTab) || TABS[0];
   const count = k => { const o = CUSTOM[k].options; return [o.filter((x, i) => unlockLevel(k, i) <= lvNow).length, o.length]; };
   const tile = (k, i, kind) => {
@@ -10859,7 +11056,7 @@ function drawLocker() {
   let info = '';
   if (L.tryOn) {
     const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
-    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you're level ${lvNow}). Trying it on…</p>`;
+    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you've reached level ${lvNow}). Trying it on…</p>`;
   }
   $('locker').innerHTML =
     `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>` +
@@ -11592,7 +11789,7 @@ const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, st
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
-const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } = __client_menus_js;
+const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
@@ -11644,7 +11841,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_c
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -11760,6 +11957,15 @@ function finish(won) {
   G.progress = recordMatch(G.m, G.me, won);
   setSong(null);                                     // quiet for the win or loss tune
   G.resultsAt = G.time + 3;
+}
+
+// Leaving before the end counts as last place. Not if nothing's begun, the match is already counted, or it's the match or
+// the connection that broke: that's nobody's fault. Returns the XP it costs (or would, only asking).
+function leaveEarly(ask) {
+  if (G.recorded || !G.me || G.m.phase === 'countdown' || G.m.phase === 'over') return 0;
+  const broken = G.frameErr || (G.online && (!!G.rejoin || !inRoom())), cost = broken ? 0 : -leaveCost(G.m, G.me);
+  if (!ask) { recordMatch(G.m, G.me, false, broken ? 'broken' : true); G.recorded = true; }
+  return cost;
 }
 
 // ---------------- the loop ----------------
@@ -12016,7 +12222,7 @@ function updateFx(dt) {
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
   if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
-  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0);
+  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
@@ -12205,7 +12411,7 @@ function onEvent(e) {
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
-    case 'charge': sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
+    case 'charge': if (e.s === 'fireball') { sfx('fireGather', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.6 : 0); break; } sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
       const f = F(e.id), col = SPELL_COL[e.s] || STARRY[2];
       if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
@@ -12224,10 +12430,14 @@ function onEvent(e) {
         sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
         break;
       }
-      fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
-      motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
-      if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
+      const [v] = where(e.x, e.y), put = (k, max, o) => fx.spells.push(Object.assign({ k, x: e.tx, y: e.ty, life: max, max }, o)), mine = isMe(e.id);
+      if (e.s === 'fireball') { put('launch', 0.24, { aim: f.aim }); sparks(fx.parts, e.x + Math.cos(f.aim) * 10, e.y + Math.sin(f.aim) * 8, 9, 10, f.aim, 1, 220); smoke(fx.parts, e.x, e.y, 6, 2, 6); }
+      else if (e.s === 'mend') { put('mend', 1); motes(fx.parts, e.tx, e.ty, 10, ['#7ad66a', '#d8ffd0'], 12, 46); }
+      else if (e.s === 'frost') { put('frost', 1.6); burst(e.tx, e.ty, 14, ['#ffffff', '#bfe3ff', '#8fc6f0'], 170, 4, 2); }
+      else if (e.s === 'ward') put('ward', 0.24);
+      else if (e.s === 'blink') { put('blink', 0.45, { x: e.x, y: e.y, tx: e.tx, ty: e.ty, look: f.look }); motes(fx.parts, e.tx, e.ty, 8, [col, '#ffffff'], 9, 30); fx.booms.push({ x: e.tx, y: e.ty - 5, r: SPELLS.blink.r, life: 0.34, max: 0.34, arcane: true }); sparks(fx.parts, e.tx, e.ty, 6, 12, 0, 7, 240, ['#ffffff', '#d9c2ff', '#b68cff']); fx.rings.push({ x: e.tx, y: e.ty - 2, r0: 6, r1: SPELLS.blink.r * 1.4, life: 0.4, max: 0.4, col: '#d9c2ff' }); G.shake = Math.max(G.shake, mine ? 4 : v * 3); }
+      sfx({ fireball: 'fireLaunch', mend: 'mending', ward: 'wardUp', frost: 'frostNova', blink: 'blinkAway' }[e.s] || 'spell', e.x, e.y, 1, mine ? 0.7 : 0);
+      if (e.s === 'fireball' || e.s === 'frost') G.shake = Math.max(G.shake, mine ? 3 : v * 2); if (mine) buzz(e.s === 'fireball' ? 35 : 20);
       if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
@@ -12298,7 +12508,14 @@ function onEvent(e) {
         sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
         break;
       }
-      sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
+      const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke
+      if (v > 0.03) {
+        const turn = Math.random() * 6; fx.spells.push({ k: 'fireball', x: e.x, y: e.y, r: e.r, turn, life: 0.95, max: 0.95 }); fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 4, life: 0.42, max: 0.42 });
+        for (let i = 0; i < 4; i++) { const a = turn + i * 1.7, d = e.r * 0.8, max = 0.26; fx.booms.push({ x: e.x + Math.cos(a) * d, y: e.y - 6 + Math.sin(a) * d * 0.7, r: 15, life: max + 0.09 + i * 0.06, max }); }
+        sparks(fx.parts, e.x, e.y, 8, 16, 0, 7, 280); smoke(fx.parts, e.x, e.y, 12, 7, 10, ['#6b5a50', '#4a3d38', '#958d83'], 34); embers(fx.parts, e.x, e.y, 6, 10, FIRE, 40, 54); chips(fx.parts, e.x, e.y, 4, 6, EARTH, 0, 7, 140);
+      }
+      sfx('fireBurst', e.x, e.y, 1.15); G.shake = Math.max(G.shake, v * 7); if (v > 0.6) buzz(45);
+      break; }
     case 'fire': sparks(fx.parts, e.x, e.y, 3, 10, 0, 7, 110); embers(fx.parts, e.x, e.y, 3, 8, FIRE, 20, 40); burst(e.x, e.y, 8, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': chips(fx.parts, e.x, e.y, 5, 4, WOOD, 0, 7, 35); sfx('thunk', e.x, e.y, 0.6); break;
@@ -12447,7 +12664,7 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
-  if (on) closeChat();
+  if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online && G.play) rest(G.play, send);
   pauseLabels();
@@ -12633,8 +12850,8 @@ function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
-  $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
+  $('pRestart').addEventListener('click', () => { if (G.online) return; leaveEarly(); startMatch(); });
+  $('pMenu').addEventListener('click', () => dip(() => { const lost = leaveEarly(); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); if (lost) tell(`You left early, which counts as last place: −${lost} XP`, 'bad'); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', () => dip(() => { G.online = false; startTitle(); }));
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });
