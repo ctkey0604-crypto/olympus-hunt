@@ -196,7 +196,7 @@ function gunner(m, f, b, I, dt) {
   }
   return true;
 }
-// Who a mortar at x, y would go for, as whoever is at it sees it: the enemy in range with the most others about, a Golem before anyone.
+// Who a mortar at x, y would go for, as whoever is at it sees it: the enemy in range with the most others about, a Golem before anyone; else what they've built.
 function target(m, f, x, y) {
   const S = BUILDINGS.mortar; let best = null, bs = -Infinity;
   for (const g of m.fighters) {
@@ -206,7 +206,16 @@ function target(m, f, x, y) {
     for (const h of m.fighters) if (h !== g && h.alive && Math.hypot(h.x - g.x, h.y - g.y) < S.r) v += h.team === f.team ? -10 : 40;
     if (v > bs) { bs = v; best = g; }
   }
-  if (best) f.bot.gunAt = best.id;
+  if (best) { f.bot.gunAt = best.id; return best; }
+  // nobody: what they've built, what shoots back first, then where most of it stands together
+  const TS = TSZ(m); bs = -Infinity;
+  const near = Object.values(m.builds).filter(p => p.team !== f.team && p.kind !== 'hearth' && Math.hypot((p.tx + 1) * TS - x, (p.ty + 1) * TS - y) < S.range + 10);
+  for (const p of near) {
+    const h = (PIECES[p.kind].size || 1) * TS / 2, px = p.tx * TS + h, py = p.ty * TS + h, d = Math.hypot(px - x, py - y); if (d < S.near || d > S.range) continue;
+    let v = (p.kind === 'mortar' ? 60 : p.kind === 'turret' || p.kind === 'tower' ? 35 : PIECES[p.kind].size ? 15 : 0) - d * 0.05 + (1 - p.hp / p.maxHp) * 25;
+    for (const q of near) if (q !== p && Math.hypot(q.tx - p.tx, q.ty - p.ty) * TS < S.r) v += 6;
+    if (v > bs) { bs = v; best = { id: 0, x: px, y: py, px, py }; }
+  }
   return best;
 }
 // An enemy mortar that can hit our own Hearth's ground: someone has to go and break it.

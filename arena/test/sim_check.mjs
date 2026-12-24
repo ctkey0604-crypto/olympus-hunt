@@ -56,10 +56,10 @@ function run(pt, seed, inspect = true) {
       if (marked !== covered) fail(`seed ${seed}: ${marked} tiles marked built but the pieces cover ${covered}`);
       for (const b of builds) if (m.map.sKind[b.i] !== PIECES[b.kind].kind || m.map.sTeam[b.i] !== b.team) { fail(`seed ${seed}: piece ${b.kind} at ${b.tx},${b.ty} not on the map`); break; }
     }
-    // A bot that hasn't moved 16 pixels in 25 seconds is stuck, unless it's chopping, building, healing or waiting for a crate to land.
+    // A bot that hasn't moved 16 pixels in 25 seconds is stuck, unless it's chopping, building, at a mortar, healing or waiting for a crate to land.
     if (m.tick % 60 === 0 && m.phase === 'live') for (const f of m.fighters) {
       const b = f.bot;
-      if (!f.alive || !b || ['gather', 'build', 'heal'].includes(b.mode) || b.gkind === 'drop') { seen.delete(f.id); continue; }
+      if (!f.alive || !b || (f.act && f.act.type === 'man') || ['gather', 'build', 'heal'].includes(b.mode) || b.gkind === 'drop') { seen.delete(f.id); continue; }
       const s = seen.get(f.id);
       if (!s || Math.hypot(f.x - s.x, f.y - s.y) > 16) seen.set(f.id, { x: f.x, y: f.y, t: m.time });
       else if (m.time - s.t > 25 && !s.told) { s.told = true; stuck.push(`seed ${seed}, ${(m.time / 60).toFixed(1)} min: ${f.name} (${f.team}) at ${f.x | 0},${f.y | 0}, ${b.mode} ${b.gkind || ''}`); }

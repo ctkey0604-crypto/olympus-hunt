@@ -239,7 +239,7 @@ function useMortar(m, f, I, pressed, ml, dt) {
   m.projectiles.push({ id: m.nextId++, kind: 'mortar', x, y, px: x, py: y, vx: (to.x - x) / S.air, vy: (to.y - y) / S.air, high: true, owner: f.id, team: f.team, life: S.air, max: S.air, tx: to.x, ty: to.y, dodged: [] });
   emit(m, 'cast', { id: f.id, s: 'mortar', x, y, tx: to.x, ty: to.y, b: a.id });
 }
-// A mortar shell comes down: whoever is in the ring is hurt, most in the middle, and thrown outwards. Buildings aren't.
+// A mortar shell comes down: whoever is in the ring is hurt, most in the middle, and thrown outwards; so is what's built there, but never a Hearth.
 function mortarBurst(m, p) {
   const S = BUILDINGS.mortar, owner = m.fighters.find(o => o.id === p.owner) || null;
   emit(m, 'mortar', { x: p.tx, y: p.ty, team: p.team });
@@ -248,6 +248,12 @@ function mortarBurst(m, p) {
     const a = angTo(p.tx, p.ty, g.x, g.y), k = clamp(d / S.r, 0, 1);
     hurt(m, g, g.mech ? S.mech : S.dmg + (S.edge - S.dmg) * k, owner, 'fire', 'mortar', Math.cos(a) * S.knock, Math.sin(a) * S.knock);
   }
+  const TS = m.map.tile, near = new Map(), n = Math.ceil(S.r / TS), cx = Math.floor(p.tx / TS), cy = Math.floor(p.ty / TS);   // (each piece once, by its nearest tile)
+  for (let ty = cy - n; ty <= cy + n; ty++) for (let tx = cx - n; tx <= cx + n; tx++) {
+    const b = pieceAt(m, tx, ty), d = Math.hypot((tx + 0.5) * TS - p.tx, (ty + 0.5) * TS - p.ty);
+    if (b && b.team !== p.team && b.kind !== 'hearth' && d < S.r && !(near.get(b) <= d)) near.set(b, d);
+  }
+  for (const [b, d] of near) damagePiece(m, b, S[b.kind === 'stone' ? 'stone' : b.kind === 'wall' || b.kind === 'door' ? 'wood' : 'building'] * (1 - 0.5 * d / S.r), owner, 'mortar');
 }
 // The fireball bursts: everyone near hurt, and every enemy piece near takes a heavy blow (stone most of all), then it burns.
 function fireballBurst(m, p, x, y, blk) {

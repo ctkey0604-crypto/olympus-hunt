@@ -755,6 +755,7 @@ function onEvent(e) {
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': {
+      if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes pink on the map', 'bad'); }
       const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;
       if (where(e.x, e.y)[0] > 0.1) {
         const dir = Math.PI + awayFrom(by, e.x, e.y);

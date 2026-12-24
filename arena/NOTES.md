@@ -13,22 +13,25 @@ for people, that can probably go", the armor sound "more armory sounding instead
 
 - **The rules** (`PIECES.mortar`, `BUILDINGS.mortar`, data.js; `manMortar`, `useMortar`, `mortarReach`, `mortarBurst`, combat.js): 60 wood, 70 stone, 500 health, two a team, no territory of its own. It stands
   anywhere, enemy ground included (`free`, `buildCheck`), but not on the plaza, not by a chest, and not within a tile of a Hearth's own spot (a piece there would stop a Hearth being lit again).
-  Your team only, one at a time. It never fires by itself. 52 to 220 px, a shot every 5 s, 0.8 s in the air, ring of 36 px; 60 in the middle, 30 at the rim, 200 to a Golem. **Buildings and Hearths: nothing**
-  (Connor hasn't said; if walls should take damage, still never let it put out a Hearth). You can be hit while you're on it and stay on; walking, rolling, Use or a big knock gets you off. Its load belongs to the building: getting off and on doesn't help.
+  Your team only, one at a time. It never fires by itself. 52 to 220 px, a shot every 5 s, 0.8 s in the air, ring of 36 px; 60 in the middle, 30 at the rim, 200 to a Golem. **What's built there** (Connor: "it should damage buildings")
+  loses 90 (wooden walls, doors), 75 (stone) or 110 (buildings) in the middle, half at the rim: 3 shells for a wooden wall, 8 for stone, 9 for a watchtower. **A Hearth: nothing**, someone has to go in. You can be hit while you're on it and stay on; walking, rolling, Use or a big knock gets you off. Its load belongs to the building: getting off and on doesn't help.
 - **The scroll is gone**; its share of the chests went to Fireball (`SPELL_WEIGHTS`).
 - **Using it** (input.js, "THE MORTAR"; `f.act.type === 'man'`). Phone: walk up, tap Mortar, drag the one big button (all the way out at 100 px, half is half), let go; Leave is beside it. Mouse: E, the ring is under the pointer, click. Keys: J at the target it picked.
   **You see further while you're on it** (`widen`, main.js; `V.wide`, render.js): one step of the pixel grid smaller, so it stays sharp, eased by stretching the canvases for 0.24 s. The view leans to the spot. With a mouse the numbers on the screen let the pointer through.
 - **Build menu:** eleven pieces. Phone: the same 4 by 3 grid of equal cells, eleven and Done; Next is a round button beside Place now. Mouse: eleven equal cards in a row, `-` is the eleventh; the old keys are the same.
-- **Bots** (bots.js: `gunner`, `target`, `mortarOnUs`, `breakMortar`, `raidMortar`): build one when the fort has the rest, man it when someone's in reach, aim with an error and a reaction time, take one along on some raids, and go and break one that shells them.
-- **The map flashes an enemy mortar pink** for the seconds after it fires, so you can find it. "with a mortar" in the takedown line.
+- **Bots** (bots.js: `gunner`, `target`, `mortarOnUs`, `breakMortar`, `raidMortar`): build one when the fort has the rest, man it when someone's in reach, aim with an error and a reaction time, at buildings when nobody's in reach, take one along on some raids, and go and break one that shells them.
+- **The map flashes an enemy mortar pink** for the seconds after it fires, so you can find it, and a line says so when your team is being shelled. "with a mortar" in the takedown line.
 - **An older page in the match** (`PAGE` 2; `oldPage`, loot.js): no mortars; ones that stand are taken away and paid back, and the menu says why (`m.noMortar`: on the match, not in its settings, so it can start halfway).
 - **Armor:** nothing flies off people when it breaks. `armor` and `shatter` (audio.js, `plate`): a hard clank that's over at once, notes close together instead of a bell's.
+- **Headwear and hair at the diagonals** (Connor: "the head turns within the helmet looking straight at you"): `styled` (body.js) used the straight-on drawing there. Now the nose guard, cheek
+  plates, horns, feather, crown's gem, headband knot, hood, ponytail, bun and mohawk turn with the head. `tools/sprite_sheet.mjs` draws every one of them from all views, mirrored, on both bodies (`hats.png`).
 - **To try it:** Playtest, "Full pockets: On" (new): everyone always has wood, stone and coins.
 
 Measured (simulation and this machine's emulator; not the feel in the hand, the sounds in the ear, or real people):
 - `gun_check` (new), `mortar_check`: lands on the ring to 0.1 px at all of 220 px, finger never nearer the edge than 15 px, ring and you on the screen, on three phones. Online, 120 ms away: up 34 ms after the click. The live 0.10.8 page in a match with this one: no errors, no mortars.
-- Bots, 16 matches, a match: 4.3 built (2.2 away from home), 14.4 shots, 11.6 hits, 1.8 takedowns of 150, 2.2 broken. Hearths out 1.97 a match (0.10.8: 2.16); a stripped fort 1.56 against 0.50.
-- Somebody alone shelling a fort from 130 or 210 px off, never leaving: killed or the mortar broken after 4 to 21 s, 24 times of 24, about one or two takedowns a minute. So no extra limit near Hearths.
+- Bots, 16 matches, a match: 4.2 built (2.1 away from home), 15.9 shots, 11.8 people hit, 1.9 takedowns of 150, 2.4 broken. Hearths out 2.06 a match (0.10.8: 2.16); a stripped fort 1.69 against 0.44.
+- Both of a team's mortars on one fort's walls, ten forts each: alone, silenced after 17 s on average, 18% of the fort gone; with four guards 31 s (at most 65), 24 to 32% gone (at most 56%).
+- (Before shells hurt buildings:) somebody alone shelling a fort from 130 or 210 px off, never leaving: killed or the mortar broken after 4 to 21 s, 24 times of 24, about one or two takedowns a minute. So no extra limit near Hearths.
 - `bench_view`, phone slowed 6x, middle of five: 9.9 ms of work a frame, 0.10.8 9.8; at a mortar with the wider view, three shells and three bursts all the time (`+man`): 13.9. 60 a second in all.
 
 ## 0.10.8 (24 Dec 2026): the Mortar scroll. LIVE (24 Dec 2026)

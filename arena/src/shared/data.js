@@ -93,8 +93,10 @@ export const BUILDINGS = {
   turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The Mortar: someone of the team stands at it, picks a spot between near and range px of it, and the shell comes down on that very spot
   // air s later, over whatever is in between. Everyone sees the ring where it will land. every: s between shots. ready: s from getting on to
-  // the first. For people and Golems (mech: what a Golem takes); it does nothing to what's built. dmg in the middle, edge at the rim.
-  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3 },
+  // the first. dmg to people in the middle, edge at the rim; mech: a Golem.
+  // wood (walls, doors), stone (walls), building: what's built there loses that in the middle, half at the rim (Connor, 24 Dec: "it should
+  // damage buildings"). A Hearth nothing at all: someone has to walk in and put it out.
+  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 90, stone: 75, building: 110 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
