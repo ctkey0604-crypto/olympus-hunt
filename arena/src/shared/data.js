@@ -57,7 +57,7 @@ export const ITEMS = {
 // anywhere outside enemy territory (and brings its own claim with it), which is how a team spreads out.
 export const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
-  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
+  stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 800, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
   hearth:  { kind: 5, name: 'Hearth', hp: 400, mat: 'hearth' },   // (one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,

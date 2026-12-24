@@ -2,6 +2,7 @@
 // straight lines wherever they can instead of zig-zagging tile by tile.
 
 import { walkableTile, pathClear, propAt, legs } from './physics.js';
+import { PIECES } from './data.js';
 
 let cache = null;                       // working memory, kept between searches so nothing is re-allocated
 function mem(n) {
@@ -72,13 +73,13 @@ export function findPath(map, sx, sy, gx, gy, r = 5, team = -1, maxNodes = 6000)
 // of them open: over trees, rocks and its own walls, round its own buildings, chests and water. What the others have built it
 // breaks, so that only counts as further to go. No way at all: as near as it can get. (By single tiles, round enemy walls, it
 // found none to a walled fort, went straight for it, and stood pushing at its own buildings.)
-const BREAK = 2.5;                                       // how much further each enemy tile in the way counts, in tiles
+const BREAK = 2.5, BREAK_STONE = 6;                      // how much further each enemy tile in the way counts, in tiles; a stone wall holds four slams, so a door nearby is quicker
 export function golemPath(map, sx, sy, gx, gy, own, maxNodes = 7000) {
   const team = legs({ mech: true, team: own }), n = map.n, TS = map.tile, M = mem(n), gen = ++M.gen, heap = M.heap; heap.length = 0;
   const tile = (x, y) => {                               // 0 open, -1 never, else what it costs to break
     if (x < 0 || y < 0 || x >= n || y >= n || propAt(map, x, y)) return -1;
     if (walkableTile(map, x, y, team)) return 0;
-    const i = y * n + x; return map.sKind[i] && map.sTeam[i] !== own ? BREAK : -1;
+    const i = y * n + x; return map.sKind[i] && map.sTeam[i] !== own ? (map.sKind[i] === PIECES.stone.kind ? BREAK_STONE : BREAK) : -1;
   };
   const corner = (x, y) => { let c = 0; for (let k = 0; k < 4; k++) { const t = tile(x - (k & 1), y - (k >> 1)); if (t < 0) return -1; c += t; } return c; };
   const ex = Math.round(gx / TS), ey = Math.round(gy / TS), h = (x, y) => { const dx = Math.abs(x - ex), dy = Math.abs(y - ey); return Math.max(dx, dy) + 0.414 * Math.min(dx, dy); };

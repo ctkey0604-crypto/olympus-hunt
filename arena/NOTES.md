@@ -1,9 +1,36 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.10.6** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.10.7** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.10.7 (24 Dec 2026): stronger stone walls. NOT live yet
+
+**What Connor said:** "buff stone walls and make motars", then "not yet on the morters". So: walls only. **No mortars until Connor asks again.**
+
+What it takes to bring down a full-health wall (25 stone; wood costs 20 wood and hasn't changed):
+
+| | wood (240) | stone before (550) | stone now (800) |
+|---|---|---|---|
+| Golem slam | 1 | 2 | **4** (a slam does 230 to stone, was 280) |
+| Fireball scroll | 2 | 2 | **3** |
+| Golem fire blast | 2 | 7 | **10** |
+| Common axe, swings | 7 | 15 | **22** |
+| Common sword, swings | 27 | 62 | **89** |
+
+- The gap was the Golem and the Fireball: against those a stone wall was hardly better than wood.
+- Bots driving a Golem used to count every enemy wall the same, so they'd stand and slam stone right beside a wooden door. A stone tile counts for more
+  now (`BREAK_STONE` in `path.js`): they take the door or the wooden part if it's near, and go straight through if it isn't.
+- `mech_check rules` counts slams that land (it counted swings begun, one too many: it said 3 when it took 2), and checks the way round by a door.
+
+Measured (bots only; not with people):
+- **Whole matches hardly test this:** about 28 stone walls stand in a match, but bots break only about 1 (they go for wood and doors). So also a
+  Golem charging a fort whose every wall and door is stone (22 charges): Hearth out 100% → 86%, over after 20 → 23 s, defenders do 712 → 963 to
+  it. With 1 Turret 23% → 23%, with 2 9% → 9%: Turrets are still the answer, and a Golem is still worth its price.
+- `siege_check` 48: 2.04 → 1.90 Hearths out a match (should be 1.2 to 2.8), matches 7.1 → 7.0 min: no stalemates.
+- `mech_check turrets` 32 (25 charges): 96 / 36 / 12% Hearth out with 0 / 1 / 2 Turrets, the same as before.
+- `mech_check` 40 matches: 1.55 → 1.48 Golems, 85 → 83% brought down, 18 → 11% put a Hearth out (about 11 and 6 Golems: too few to say).
 
 ## 0.10.6 (24 Dec 2026): "Drive the Golem!". LIVE (24 Dec 2026)
 
@@ -220,7 +247,7 @@ and "Mech" sounds like science fiction. **The code still says `mech`** (`f.mech`
   `legs(f)` (team + 100) goes to `moveCircle`/`blocksMove`/`findPath` in place of the team, so it steps over its own walls,
   and trees and rocks go down, the same in the online prediction.
 - 2600 health that also burns down by itself in 120 s. Hits from in front count 0.4, on the crystal behind 1.8. It turns
-  slowly, so a person can get round it. It slams (three for a stone wall) and throws an ember bolt every 7 s. When it falls
+  slowly, so a person can get round it. It slams (four for a stone wall since 0.10.7; it was three, then two from when a slam did 280) and throws an ember bolt every 7 s. When it falls
   the driver climbs out alive, and whoever brought it down gets 8 points and 60 coins.
 - Bots pay in, call it up (only in teams with no people: a person decides for theirs), drive it at a Hearth, and go for its back.
 
@@ -755,7 +782,7 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
   Legendary weapons: golden chests in the middle (30%) and supply crates. Fighters have 125 health (was 100) so
   fights last a bit longer; herbs heal 30, elixirs 85. Mills and quarries show their payout (+6 wood / +4 stone to
   every teammate every 10 s) as a pop over you and sawdust or chips at the building. Bot raids also hit mills,
-  quarries and outposts out in the open, stay on task on the way, and go for the door; stone walls have 550 health.
+  quarries and outposts out in the open, stay on task on the way, and go for the door; stone walls have 550 health (800 since 0.10.7).
 - **Buildings and territory:** you build wherever you like inside your territory (near your Hearth, or near
   any of your buildings; never in the middle plaza or right by a chest). Walls don't claim ground, so nobody can wall
   in the map. 2x2 buildings (`PIECES` in data.js, what they do in `BUILDINGS`): Armory (team comes back with a sword),
