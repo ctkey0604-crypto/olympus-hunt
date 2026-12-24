@@ -15,7 +15,7 @@ import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, s
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
-import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, showRecords, teamTables } from './menus.js';
+import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
@@ -150,6 +150,15 @@ function finish(won) {
   G.progress = recordMatch(G.m, G.me, won);
   setSong(null);                                     // quiet for the win or loss tune
   G.resultsAt = G.time + 3;
+}
+
+// Leaving before the end counts as last place. Not if nothing's begun, the match is already counted, or it's the match or
+// the connection that broke: that's nobody's fault. Returns the XP it costs (or would, only asking).
+function leaveEarly(ask) {
+  if (G.recorded || !G.me || G.m.phase === 'countdown' || G.m.phase === 'over') return 0;
+  const broken = G.frameErr || (G.online && (!!G.rejoin || !inRoom())), cost = broken ? 0 : -leaveCost(G.m, G.me);
+  if (!ask) { recordMatch(G.m, G.me, false, broken ? 'broken' : true); G.recorded = true; }
+  return cost;
 }
 
 // ---------------- the loop ----------------
@@ -837,7 +846,7 @@ function onEvent(e) {
 function setPause(on) {
   if (G.state !== 'play') return;
   G.paused = on; $('pause').hidden = !on;
-  if (on) closeChat();
+  if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
   if (on && G.online && G.play) rest(G.play, send);
   pauseLabels();
@@ -1023,8 +1032,8 @@ function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pause').classList.toggle('wide', !h.hidden); });
-  $('pRestart').addEventListener('click', () => { if (G.online) return; if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); startMatch(); });
-  $('pMenu').addEventListener('click', () => dip(() => { if (!G.recorded && G.me && G.m.phase !== 'countdown') recordMatch(G.m, G.me, false, true); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); }));   // (a matchmaker's match: back to your own lobby and party)
+  $('pRestart').addEventListener('click', () => { if (G.online) return; leaveEarly(); startMatch(); });
+  $('pMenu').addEventListener('click', () => dip(() => { const lost = leaveEarly(); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); if (lost) tell(`You left early, which counts as last place: −${lost} XP`, 'bad'); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
   $('rMenu').addEventListener('click', () => dip(() => { G.online = false; startTitle(); }));
   $('slot0').addEventListener('click', () => { if (G.me && G.me.slot !== 0) Input.press('swap'); });

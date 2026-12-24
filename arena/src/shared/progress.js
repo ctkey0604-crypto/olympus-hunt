@@ -16,11 +16,11 @@ export function placeOf(m, team) {
 }
 
 // One match's XP, line by line: [{ label, xp }]. Only lines worth something are listed.
-export function matchXP(m, me) {
+export function matchXP(m, me, left = false) {
   const lines = [], add = (label, xp) => { if (xp > 0) lines.push({ label, xp: Math.round(xp) }); };
   const place = placeOf(m, me.team), won = m.winner === me.team;
   add('Played the match', 100);
-  if (won) add('Won the match', 150);
+  if (left) { /* left early: no place */ } else if (won) add('Won the match', 150);
   else if (place === 2) add('Second place', 60);
   add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
   add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
@@ -29,6 +29,24 @@ export function matchXP(m, me) {
   add(`${me.chests} chest${me.chests === 1 ? '' : 's'} opened`, Math.min(30, me.chests * 3));
   add(`${Math.round(me.dmgDealt)} damage`, Math.min(60, Math.floor(me.dmgDealt / 50)));
   return { lines, total: lines.reduce((a, l) => a + l.xp, 0), place, won };
+}
+
+// What not winning takes off again. It grows with your level, so a level settles where you play instead of only ever going up:
+// last place costs the most, the places between less (second of three about breaks even), the winner nothing. Nobody loses
+// XP below level XP_SAFE, and nobody is taken back under it.
+export const XP_SAFE = 3;
+export function lossXP(level, place, teams, won) {
+  if (won || level < XP_SAFE || teams < 2) return 0;
+  const k = Math.min(1, Math.max(1, place - 1) / (teams - 1));     // 0: first, 1: last
+  return Math.round((k * 30 * level + Math.max(0, 2 * k - 1) * 100) / 5) * 5;
+}
+const XP_FLOOR = Array.from({ length: XP_SAFE - 1 }, (v, i) => LEVEL_XP(i + 1)).reduce((a, v) => a + v, 0);
+// Your XP after a match that earned this much and cost that much.
+export const settleXP = (xp, earned, cost) => (earned >= cost ? xp + earned - cost : Math.max(Math.min(xp, XP_FLOOR), xp + earned - cost));
+// Leaving early counts as last place, and never as a gain: what it does to your XP (0 or less).
+export function quitXP(m, me, xp) {
+  const lines = matchXP(m, me, true).lines, earned = lines.reduce((a, l) => a + l.xp, 0);
+  return Math.min(0, settleXP(xp, earned, lossXP(levelOf(xp).level, m.teams.length, m.teams.length, false)) - xp);
 }
 
 // Daily challenges: three a day, the same for everyone that day, each worth 200 XP. Progress adds up over the day's

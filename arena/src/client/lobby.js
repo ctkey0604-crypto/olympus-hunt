@@ -4,7 +4,7 @@
 
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } from '../shared/data.js';
 import { LEVEL_XP } from '../shared/progress.js';
-import { myLevel, Dev } from './menus.js';
+import { myLevel, topLevel, Dev } from './menus.js';
 import { guideOn, resetGuide } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
 import { bodyFrames } from './body.js';
@@ -84,7 +84,7 @@ export function initLobby(settings, save) {
     else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
-      const c = {}, lv = myLevel().level;
+      const c = {}, lv = topLevel();
       for (const k of Object.keys(CUSTOM)) {
         const open = CUSTOM[k].options.map((o, i) => i).filter(i => unlockLevel(k, i) <= lv);
         c[k] = open[Math.floor(Math.random() * open.length)];
@@ -316,21 +316,21 @@ const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);            
 const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
 const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
 const seenKey = (k, i) => k + ':' + i;
-const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= myLevel().level && !(L.settings.seen || []).includes(seenKey(k, i)); };
+const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= topLevel() && !(L.settings.seen || []).includes(seenKey(k, i)); };
 export const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
 function collection() {
-  const me = myLevel(), lv = me.level, got = UNLOCKABLE.filter(u => u.lv <= lv).length;
+  const me = myLevel(), lv = topLevel(), got = UNLOCKABLE.filter(u => u.lv <= lv).length;
   const next = UNLOCKABLE.filter(u => u.lv > lv).sort((a, b) => a.lv - b.lv);
   let html = `<div class="lkcoll"><div class="lkcoll-top"><b>Collection</b><span><em>${got}</em> of ${UNLOCKABLE.length} unlocked</span></div><div class="xpbar"><i style="width:${Math.round((got / UNLOCKABLE.length) * 100)}%"></i></div>`;
   if (next.length) {
     const n = next[0], same = next.filter(u => u.lv === n.lv);
-    let toGo = me.need - me.into; for (let l = lv + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
+    let toGo = me.need - me.into; for (let l = me.level + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
     html += `<div class="lknext"><img src="${portrait(lookChoices(), n.k, n.i, 2)}" alt=""><div><p>Next: <b>${same.map(u => esc(pieceName(u.k, u.i)) + (u.k === 'outfit' ? ' outfit' : u.k === 'style' ? ' hair' : '')).join(' and ')}</b> at level ${n.lv} · <span class="togo">${toGo} XP to go</span></p><small>Play matches, win, and do today's challenges.</small></div></div>`;
   } else html += `<div class="lknext"><div><p><b>Everything unlocked.</b> Well played.</p></div></div>`;
   return html + '</div>';
 }
 export function drawLocker() {
-  const c = lookChoices(), lvNow = myLevel().level, ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
+  const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
   const tab = TABS.find(t => t.id === L.lkTab) || TABS[0];
   const count = k => { const o = CUSTOM[k].options; return [o.filter((x, i) => unlockLevel(k, i) <= lvNow).length, o.length]; };
   const tile = (k, i, kind) => {
@@ -350,7 +350,7 @@ export function drawLocker() {
   let info = '';
   if (L.tryOn) {
     const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
-    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you're level ${lvNow}). Trying it on…</p>`;
+    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you've reached level ${lvNow}). Trying it on…</p>`;
   }
   $('locker').innerHTML =
     `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>` +

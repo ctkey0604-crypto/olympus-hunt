@@ -3,7 +3,7 @@
 
 import { PLAYTEST } from '../shared/config.js';
 import { TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
-import { matchXP, levelOf, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
+import { matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
 import { esc, fmtTime } from './hud.js';
 import { bodyFrames } from './body.js';
 import { play } from './audio.js';
@@ -27,13 +27,15 @@ export const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0 });
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0 });
 export const saveRecords = () => save(REC, Records);
 export const saveSettings = () => save(KEY, Settings);
 
 // ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 export const myLevel = () => levelOf(Records.xp || 0);
+// The highest level you've reached. What you've unlocked goes by this one, so losing XP never takes anything away.
+export const topLevel = () => Math.max(Records.top || 1, myLevel().level);
 export function daily() {
   const day = today();
   if (!Records.daily || Records.daily.day !== day) Records.daily = { day, prog: [0, 0, 0], done: [false, false, false] };
@@ -46,15 +48,19 @@ export function unlocksBetween(a, b) {
   for (const [k, lv] of Object.entries(UNLOCKS)) lv.forEach((L, i) => { if (L > a && L <= b) out.push({ k, i, level: L, name: unlockName(k, i) }); });
   return out.sort((x, y) => x.level - y.level);
 }
+const signed = n => (n < 0 ? '−' + -n : '+' + n);
 export const nextUnlock = level => unlocksBetween(level, 999)[0] || null;
 
-// A match is over (or left early: quit, which counts the match but earns nothing). Returns what it earned.
+// A match is over, or left early (quit: counts as last place, unless the connection or the match itself broke). Returns what it did to your XP.
+export const leaveCost = (m, me) => quitXP(m, me, Records.xp || 0);
 export function recordMatch(m, me, won, quit = false) {
   Records.matches++; Records.kills += me.kills; Records.built += me.built;
   if (won) Records.wins++;
   Records.bestKills = Math.max(Records.bestKills, me.kills);
   let res = null;
-  if (!quit) {
+  const top0 = Records.top = topLevel();
+  if (quit) Records.xp = Math.max(0, (Records.xp || 0) + (quit === 'broken' ? 0 : leaveCost(m, me)));
+  else {
     const xp0 = Records.xp || 0, before = levelOf(xp0), r = matchXP(m, me), lines = r.lines.slice();
     if (won && Records.winDay !== today()) { Records.winDay = today(); lines.push({ label: 'First win of the day', xp: FIRST_WIN_XP, gold: true }); }
     const D = daily(), challenges = [];
@@ -66,10 +72,13 @@ export function recordMatch(m, me, won, quit = false) {
       }
       challenges.push({ text: c.text, n: c.n, prog: D.prog[i], done: D.done[i], now: D.done[i] && !was });
     });
-    const total = lines.reduce((a, l) => a + l.xp, 0);
-    Records.xp = xp0 + total;
+    const earned = lines.reduce((a, l) => a + l.xp, 0), cost = lossXP(before.level, r.place, m.teams.length, won);
+    Records.xp = settleXP(xp0, earned, cost);
+    const total = Records.xp - xp0;
+    if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
+    Records.top = topLevel();
     const after = levelOf(Records.xp);
-    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(before.level, after.level), challenges, place: r.place, won };
+    res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, place: r.place, won };
   }
   save(REC, Records);
   return res;
@@ -145,7 +154,7 @@ export function buildMenu(onPlay) {
   showRecords();
 }
 export function showRecords() {
-  const r = Records, L = myLevel(), nx = nextUnlock(L.level);
+  const r = Records, L = myLevel(), nx = nextUnlock(topLevel());
   const fresh = !r.matches; $('welcome').hidden = !fresh; $('dailyCard').classList.toggle('later', fresh);   // a first visit: a welcome instead of challenges
   $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
   $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
@@ -248,11 +257,12 @@ export function showResults(m, me, prog) {
   $('results').hidden = false;
   cancelAnimationFrame(anim);
   if (!prog) return;
-  const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>+${l.xp}</b></li>`);
+  const step = 0.12, lines = prog.lines.map((l, i) => `<li class="${l.gold ? 'gold' : l.bad ? 'bad' : ''}" style="--d:${(0.25 + i * step).toFixed(2)}s"><span>${esc(l.label)}</span><b>${signed(l.xp)}</b></li>`);
   const tEnd = 0.25 + prog.lines.length * step;
-  lines.push(`<li class="total" style="--d:${tEnd.toFixed(2)}s"><span>XP earned</span><b>+${prog.total}</b></li>`);
+  lines.push(`<li class="total${prog.total < 0 ? ' down' : ''}" style="--d:${tEnd.toFixed(2)}s"><span>${prog.total < 0 ? 'This match' : 'XP earned'}</span><b>${signed(prog.total)}</b></li>`);
+  if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
-  const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, (prog.after.level - prog.before.level) * 0.5);
+  const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
   $('rUnlocks').innerHTML = prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
@@ -265,6 +275,7 @@ export function showResults(m, me, prog) {
     const t = (now - t0) / 1000 - fillAt;
     if (t >= 0) {
       const k = Math.min(1, t / dur), e = 1 - (1 - k) ** 3, lv = show(Math.round(prog.xp0 + prog.total * e));
+      if (lv < shown) shown = lv;                         // (down a level: the number changes, and that's all)
       if (lv > shown) {
         shown = lv; label.textContent = 'Level up!'; label.className = 'up';
         badge.classList.remove('up'); void badge.offsetWidth; badge.classList.add('up'); play('levelup');

@@ -472,6 +472,8 @@ body.building #armoryPick{display:none}
 #rLines li{display:flex;justify-content:space-between;gap:8px;color:var(--bone-dim);opacity:0;animation:lineIn .3s ease-out forwards;animation-delay:var(--d)}
 #rLines li b{color:var(--bone);font-weight:500;white-space:nowrap}
 #rLines li.gold,#rLines li.gold b{color:var(--gold)}
+#rLines li.bad,#rLines li.bad b,#rLines li.total.down b{color:#d99a86}
+#rLines li.keep{color:var(--bone-mute);font-size:12px}
 #rLines li.total{border-top:1px solid var(--line);padding-top:4px;margin-top:2px;color:var(--bone)}
 #rLines li.total b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--gold)}
 @keyframes lineIn{from{opacity:0;transform:translateX(-6px)}to{opacity:1;transform:none}}
@@ -498,7 +500,7 @@ body.building #armoryPick{display:none}
 }
 #rMvp[hidden],.res-xp[hidden]{display:none}
 @media (max-height:500px){
-  #rLines{grid-template-columns:1fr 1fr;column-gap:12px}#rLines li.gold,#rLines li.total{grid-column:1/-1}   /* the lines in two columns, so every one shows */
+  #rLines{grid-template-columns:1fr 1fr;column-gap:12px}#rLines li.gold,#rLines li.bad,#rLines li.keep,#rLines li.total{grid-column:1/-1}   /* the lines in two columns, so every one shows */
   #rLines li{font-size:10px}
   .res.card{max-height:calc(100vh - 8px)}
   .res-head{gap:0}#rTitle{font-size:32px}
