@@ -32,8 +32,8 @@ export const RARITY = [
 // most at the golden chests in the middle, less in supply crates, rarely in chests. Fireball is the answer to stone.
 export const SPELLS = {
   mend:     { name: 'Mending scroll',  short: 'Mending',  heal: 70, blurb: 'Heals you a lot, at once' },
-  fireball: { name: 'Fireball scroll', short: 'Fireball', dmg: 40, r: 30, speed: 300, range: 260, wood: 200, stone: 300, building: 160, hearth: 60, blurb: 'Bursts on whatever it hits: hurts everyone there and smashes stone' },
-  blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 84, blurb: 'A short jump the way you aim (not through walls)' },
+  fireball: { name: 'Fireball scroll', short: 'Fireball', dmg: 45, r: 36, speed: 300, range: 260, wood: 200, stone: 300, building: 160, hearth: 60, windup: 0.26, moveMul: 0.6, kick: 60, knock: 130, blurb: 'Blows up on whatever it hits: throws everyone back, smashes stone and leaves a fire' },
+  blink:    { name: 'Blink scroll',    short: 'Blink',    dist: 130, dmg: 25, r: 36, knock: 190, blurb: 'Jumps you straight through walls and trees, with a blast where you land' },
   ward:     { name: 'Ward scroll',     short: 'Ward',     time: 6, take: 0.5, blurb: 'Half damage for 6 seconds' },
   frost:    { name: 'Frost scroll',    short: 'Frost',    r: 72, time: 4, slow: 0.5, blurb: 'Slows the enemies around you for 4 seconds' },
   // The Golem's own, never a scroll: it charges in its chest (windup) while it turns to where you aimed, then a big ball of
@@ -44,7 +44,7 @@ export const SPELLS = {
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
 export const PAGE = 2;                                      // 1: the Mortar scroll; 2: the Mortar is a building
-export const SPELL_WEIGHTS = { mend: 3, fireball: 6, blink: 2, ward: 2, frost: 1.5 };
+export const SPELL_WEIGHTS = { mend: 3, fireball: 10, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
   elixir: { name: 'Elixir', heal: 85, useTime: 3.2, max: 3 },
@@ -125,8 +125,8 @@ export const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.
 export const LOOT = {
 // Every chest is worth opening and none is a jackpot: coins, a heal, and one useful extra. Golden chests (the middle):
   // coins, a Legendary weapon now and then (else armor), an elixir, and fire or herbs.
-  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7, spell: 6 }] },   // a spell scroll about 1 in 17   // a weapon now and then (about 1 in 15)
-  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 45, herb: 30, spell: 25 }] },   // a spell scroll 1 in 4
+  chest:  { rarity: [60, 35, 5, 0], rolls: [{ herb: 70, elixir: 30 }, { scraps: 38, fire: 24, plate: 10, herb: 21, weapon: 7, spell: 20 }] },   // a spell scroll about 1 in 6   // a weapon now and then (about 1 in 15)
+  big:    { rarity: [0, 0, 0, 100], rolls: [{ weapon: 30, plate: 70 }, { elixir: 100 }, { fire: 45, herb: 30, spell: 60 }] },   // a spell scroll 4 in 9
   ship:   { rarity: [0, 0, 0, 100] },
 };
 export const SHIPMENT = { weapons: WEAPON_WEIGHTS, extras: ['plate', 'fire', 'fire', 'herb', 'elixir'] };

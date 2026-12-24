@@ -22,6 +22,7 @@ const WAYS = {
   awful: { rtt: 180, jitter: 90, stall: 700, every: 5000 },
   mech: { rtt: 90, jitter: 30, mech: true },                      // the ok connection, driving a Golem
   mortar: { rtt: 130, jitter: 60, mortar: 5300 },                 // at a mortar: got on, fired every 5.3 s at a spot, and walked off at the end
+  spell: { rtt: 130, jitter: 60, spell: 2600 },                   // walking about, a Fireball every 2.6 s
   climb: { rtt: 130, jitter: 60, mech: true, climb: 8000 },       // pushing against your own empty Golem from all sides, then climbing in
   away: { rtt: 60, jitter: 10, away: [15000, 23000] },            // another tab for 8 s, then back
 };
@@ -52,7 +53,8 @@ function run(name, W, secs = 40, seed = 11) {
       const given = me.alive ? takeInputs(L) : { spawn: 0, ...(lastInput(L) && {}) };
       if (Array.isArray(given)) out.ran += given.length;
       me.hp = me.maxHp; if (me.mech) me.mech.hp = me.mech.max; if (golem) golem.mech.hp = golem.mech.max;                                             // (never falls: this is about moving)
-      inp[me.id] = given; stepMatch(m, inp); ev.push(...m.events.map(e => ({ ...e }))); done++;
+      if (W.spell && !me.act) me.spell = 'fireball';
+      inp[me.id] = given; stepMatch(m, inp); if (W.spell) for (const e of m.events) if (e.type === 'cast' && e.id === me.id) out.cast = (out.cast || 0) + 1; ev.push(...m.events.map(e => ({ ...e }))); done++;
       if (done % 3 === 0) { const cur = syncCopy(m); down.put(t, { t: 'd', ops: diff(sent, cur), g: gridEdits(m, seen), ev, tick: m.tick, acks: L.seq === undefined ? {} : { [me.id]: L.seq } }); sent = cur; ev = []; }
     }
     const off = W.away && t >= W.away[0] && t < W.away[1];          // (nothing is drawn or pressed; updates still arrive)
@@ -78,9 +80,16 @@ function run(name, W, secs = 40, seed = 11) {
       for (; M.h < heard.length; M.h++) if (heard[M.h].type === 'mortar' && M.seen && !M.landed && Math.hypot(heard[M.h].x - M.to.x, heard[M.h].y - M.to.y) < 12) { M.landed = true; M.land++; M.late.push(t - M.at); M.end = Math.max(M.end || 0, M.left); }
       if (M.h === undefined) M.h = heard.length; if (M.go) { M.seen = 0; M.lost = 0; M.landed = false; M.left = 9; }
     }
+    if (W.spell) {
+      const Q = out.sp || (out.sp = { at: 3000, asked: 0, heard: 0, wait: [], aim: 0 });
+      shotT = 0; if (tap === 'roll' || tap === 'swap' || tap === 'atk') tap = null;
+      if (t > Q.at + W.spell && t < secs * 1000 - 3000 && G.me.alive && G.me.spell && !G.me.act && G.me.rollT <= 0) { Q.at = t; Q.asked++; tap = 'cast'; }
+      const mine = [...G.ghosts, ...copy.projectiles].filter(p => p.kind === 'fireball' && !p.s0 && (p.owner === me.id || String(p.id)[0] === 'g') && !p.hide && !p.done); if (mine.length > 1) Q.twice = (Q.twice || 0) + 1;
+    }
     const before = heard.length;
     press(G, () => { const b = { atk: false, roll: false, swap: false, use: false, ...plan }; if (W.mortar && out.mort && out.mort.go) { out.mort.go = false; b.cast = true; b.to = out.mort.to; return b; } if (t < shotT) { b.atk = true; b.sprint = false; } else if (tap) { b[tap] = true; if (tap !== 'atk' || !asked) asked = { tap, t, ok: G.me.rollT <= 0 && !G.me.act && G.me.cd <= 0 && G.me.rollCd <= -0.04 && G.me.stamina > 5 && !G.me.exhausted && G.me.slot === 0 }; tap = null; } return b; }, o => up.put(t, o));
     for (const e of heard.slice(before)) { if (e.id === me.id && asked && asked.ok && ((e.type === 'roll' && asked.tap === 'roll') || (e.type === 'swing' && asked.tap === 'atk'))) { out[e.type === 'roll' ? 'roll' : 'swing'].push(t - asked.t); asked = null; } if (e.type === 'shoot' && e.id === me.id) { out.shots++; if (!G.ghosts.length) fail('an arrow of yours should be on screen at once'); } }
+    if (W.spell) for (const e of heard.slice(before)) if (e.type === 'cast' && e.id === me.id) out.sp.wait.push(t - out.sp.at);
     if (asked && t - asked.t > 700) asked = null;
     show(G, now, 1 / 60, 1);
     if (t < 3000) continue;
@@ -100,7 +109,9 @@ function run(name, W, secs = 40, seed = 11) {
   const q = (a, p) => (a.length ? a.slice().sort((x, y) => x - y)[Math.floor((a.length - 1) * p)] : NaN);
   const big = out.fix.filter(v => v > 3).length / out.fix.length * 100, min = secs / 60;
   console.log(`${name.padEnd(6)} delay ${(G.delay * 16.7).toFixed(0)} ms · you: corrections p95 ${q(out.fix, 0.95).toFixed(2)} px, over 3 px ${big.toFixed(1)}%, worst ${q(out.fix, 1).toFixed(0)}, sudden steps ${out.back} · roll after ${q(out.roll, 0.5).toFixed(0)} ms (${out.roll.length}), swing after ${q(out.swing, 0.5).toFixed(0)} ms (${out.swing.length}), arrows ${out.shots} · others: stops ${(out.stop / min / copy.fighters.length).toFixed(1)} a minute each, jumps ${out.jump} (most ${out.jumpMax.toFixed(0)} px) · waiting buttons ${L.q.length}, played ${(out.ran / server * 100).toFixed(1)}% of the clock`);
+  if (W.spell) { const Q = out.sp; let n = 0; for (const e of heard) if (e.type === 'cast' && e.id === me.id) n++; console.log(`       Fireballs: pressed ${Q.asked}, the server let go ${out.cast}, seen leaving ${n}, ${q(Q.wait, 0.5).toFixed(0)} ms after the press (it gathers for 260) · two at once on screen in ${Q.twice || 0} frames`); if (n !== out.cast || out.cast < Q.asked - 1 || Q.twice) fail('every Fireball should leave once, and show once'); }
   if (W.mortar) { const M = out.mort; console.log(`       got on ${M.on} time(s) · walking gets you off after ${(M.stuck || 0).toFixed(0)} ms, ${Math.abs(G.me.x - M.x0).toFixed(0)} px away 3 s later`); if (!M.on || M.on > 4) fail('one press should get you on'); if (M.stuck > 60 || Math.hypot(G.me.x - M.x0) < 60) fail('walking should get you off at once'); }
+  else if (W.spell) return { ...out, big, stops: out.stop / min / copy.fighters.length, p95: q(out.fix, 0.95) };
   else if (W.mech ? !me.mech || out.swing.length < 3 || out.roll.length : out.roll.length < 3 || out.swing.length < 3 || !out.shots) fail('the test should roll, swing and shoot');
   if (W.climb) { console.log(`       in it ${(out.in || NaN).toFixed(0)} ms after pressing, at worst ${(out.through || 0).toFixed(1)} px into it before`); if (!(out.in < 450)) fail('you should be in it a moment after pressing'); if (out.through > 4) fail('nobody walks into it'); }
   if (W.mortar) {
@@ -118,7 +129,7 @@ const pick = process.argv[2];
 for (const [n, W] of Object.entries(WAYS)) {
   if (pick && pick !== n) continue;
   const o = run(n, W, n === 'mortar' ? 50 : 40);
-  const lim = { good: [2, 0, 1], ok: [4, 0, 2], mech: [4, 0, 2], climb: [4, 0, 4], mortar: [9, 4, 8], bad: [8, 4, 8], awful: [25, 60, 30], away: [4, 0, 2] }[n];
+  const lim = { good: [2, 0, 1], ok: [4, 0, 2], mech: [4, 0, 2], climb: [4, 0, 4], mortar: [9, 4, 8], spell: [9, 4, 8], bad: [8, 4, 8], awful: [25, 60, 30], away: [4, 0, 2] }[n];
   if (o.big > lim[0]) fail(`${n}: your fighter is corrected too often`);
   if (o.jump > lim[1]) fail(`${n}: other people jump`);
   if (o.stops > lim[2]) fail(`${n}: other people keep stopping`);

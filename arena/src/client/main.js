@@ -34,7 +34,7 @@ import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './cha
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -415,7 +415,7 @@ function updateFx(dt) {
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
   if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
-  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0);
+  fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
   for (const [k, v] of fx.flashes) { if (v - dt <= 0) fx.flashes.delete(k); else fx.flashes.set(k, v - dt); }
@@ -604,7 +604,7 @@ function onEvent(e) {
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
-    case 'charge': sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
+    case 'charge': if (e.s === 'fireball') { sfx('fireGather', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.6 : 0); break; } sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
     case 'cast': {                                       // a spell scroll read: a ring in its colour (blink: a puff where they were too)
       const f = F(e.id), col = SPELL_COL[e.s] || STARRY[2];
       if (e.s === 'bolt') {                              // a Golem's fire blast leaves its chest: a flash, a gout of flame, smoke, and it kicks
@@ -623,10 +623,14 @@ function onEvent(e) {
         sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
         break;
       }
-      fx.rings.push({ x: e.tx, y: e.ty - 4, r0: 3, r1: e.s === 'frost' ? SPELLS.frost.r : 18, life: 0.4, max: 0.4, col });
-      motes(fx.parts, e.tx, e.ty, 14, [col, '#ffffff'], 9, 40); if (e.s === 'frost') burst(e.tx, e.ty, 22, ['#ffffff', '#bfe3ff', '#8fc6f0'], 150, 4);
-      if (e.s === 'blink') burst(e.x, e.y - 6, 12, [col, '#ffffff'], 50, 8);
-      sfx(e.s === 'fireball' ? 'dash' : e.s === 'mend' ? 'heal' : 'spell', f.x, f.y, 0.8);
+      const [v] = where(e.x, e.y), put = (k, max, o) => fx.spells.push(Object.assign({ k, x: e.tx, y: e.ty, life: max, max }, o)), mine = isMe(e.id);
+      if (e.s === 'fireball') { put('launch', 0.24, { aim: f.aim }); sparks(fx.parts, e.x + Math.cos(f.aim) * 10, e.y + Math.sin(f.aim) * 8, 9, 10, f.aim, 1, 220); smoke(fx.parts, e.x, e.y, 6, 2, 6); }
+      else if (e.s === 'mend') { put('mend', 1); motes(fx.parts, e.tx, e.ty, 10, ['#7ad66a', '#d8ffd0'], 12, 46); }
+      else if (e.s === 'frost') { put('frost', 1.6); burst(e.tx, e.ty, 14, ['#ffffff', '#bfe3ff', '#8fc6f0'], 170, 4, 2); }
+      else if (e.s === 'ward') put('ward', 0.24);
+      else if (e.s === 'blink') { put('blink', 0.45, { x: e.x, y: e.y, tx: e.tx, ty: e.ty, look: f.look }); motes(fx.parts, e.tx, e.ty, 8, [col, '#ffffff'], 9, 30); fx.booms.push({ x: e.tx, y: e.ty - 5, r: SPELLS.blink.r, life: 0.34, max: 0.34, arcane: true }); sparks(fx.parts, e.tx, e.ty, 6, 12, 0, 7, 240, ['#ffffff', '#d9c2ff', '#b68cff']); fx.rings.push({ x: e.tx, y: e.ty - 2, r0: 6, r1: SPELLS.blink.r * 1.4, life: 0.4, max: 0.4, col: '#d9c2ff' }); G.shake = Math.max(G.shake, mine ? 4 : v * 3); }
+      sfx({ fireball: 'fireLaunch', mend: 'mending', ward: 'wardUp', frost: 'frostNova', blink: 'blinkAway' }[e.s] || 'spell', e.x, e.y, 1, mine ? 0.7 : 0);
+      if (e.s === 'fireball' || e.s === 'frost') G.shake = Math.max(G.shake, mine ? 3 : v * 2); if (mine) buzz(e.s === 'fireball' ? 35 : 20);
       if (isMe(e.id)) toast(SPELLS[e.s].name.replace(' scroll', '') + '!', 'gold');
       break;
     }
@@ -697,7 +701,14 @@ function onEvent(e) {
         sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
         break;
       }
-      sparks(fx.parts, e.x, e.y, 6, 22, 0, 7, 190); embers(fx.parts, e.x, e.y, 6, 16, FIRE, 30, 46); smoke(fx.parts, e.x, e.y, 8, 9, 7, undefined, 26); burst(e.x, e.y - 4, 12, ['#ff7a2b', '#ffd463', '#d9493b'], 110, 8, 2); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: SPELLS.fireball.r, life: 0.35, max: 0.35, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.9); if (where(e.x, e.y)[0] > 0.3) G.shake = Math.max(G.shake, 3); break; }
+      const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke
+      if (v > 0.03) {
+        const turn = Math.random() * 6; fx.spells.push({ k: 'fireball', x: e.x, y: e.y, r: e.r, turn, life: 0.95, max: 0.95 }); fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 4, life: 0.42, max: 0.42 });
+        for (let i = 0; i < 4; i++) { const a = turn + i * 1.7, d = e.r * 0.8, max = 0.26; fx.booms.push({ x: e.x + Math.cos(a) * d, y: e.y - 6 + Math.sin(a) * d * 0.7, r: 15, life: max + 0.09 + i * 0.06, max }); }
+        sparks(fx.parts, e.x, e.y, 8, 16, 0, 7, 280); smoke(fx.parts, e.x, e.y, 12, 7, 10, ['#6b5a50', '#4a3d38', '#958d83'], 34); embers(fx.parts, e.x, e.y, 6, 10, FIRE, 40, 54); chips(fx.parts, e.x, e.y, 4, 6, EARTH, 0, 7, 140);
+      }
+      sfx('fireBurst', e.x, e.y, 1.15); G.shake = Math.max(G.shake, v * 7); if (v > 0.6) buzz(45);
+      break; }
     case 'fire': sparks(fx.parts, e.x, e.y, 3, 10, 0, 7, 110); embers(fx.parts, e.x, e.y, 3, 8, FIRE, 20, 40); burst(e.x, e.y, 8, ['#ff7a2b', '#ffd463', '#d9493b'], 60, 4); sfx('ignite', e.x, e.y); break;
     case 'noFire': if (isMe(e.id)) { play('deny'); toast('No firebombs', 'bad'); } break;
     case 'thunk': chips(fx.parts, e.x, e.y, 5, 4, WOOD, 0, 7, 35); sfx('thunk', e.x, e.y, 0.6); break;

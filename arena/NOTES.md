@@ -5,11 +5,11 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.11.0 (24 Dec 2026): the Mortar is a building. NOT LIVE: waits for Connor's yes
+## 0.11.0 (24 Dec 2026): the Mortar is a building, losing costs XP, spells with life. NOT LIVE: waits for Connor's yes
 
 **What Connor said:** "I'm thinking about moving it from a spell to a entire thing that you can build, while keeping everything uniform and even in the building menu", "just make it to where you
 can put it anywhere", "you have to use it, and when your player uses it, it shoots with a cooldown", "it can be used as defensive, it can be used as offensive". And: "the armor particle effects
-for people, that can probably go", the armor sound "more armory sounding instead of like a bell". Part one of two: the second is spells with more life (Fireball first), and scrolls that turn up more often.
+for people, that can probably go", the armor sound "more armory sounding instead of like a bell". And: "once all of it's done will push it in One update", so the Mortar, XP and spells go live together.
 
 - **The rules** (`PIECES.mortar`, `BUILDINGS.mortar`, data.js; `manMortar`, `useMortar`, `mortarReach`, `mortarBurst`, combat.js): 60 wood, 70 stone, 500 health, two a team, no territory of its own. It stands
   anywhere, enemy ground included (`free`, `buildCheck`), but not on the plaza, not by a chest, and not within a tile of a Hearth's own spot (a piece there would stop a Hearth being lit again).
@@ -31,8 +31,31 @@ Measured (simulation and this machine's emulator; not the feel in the hand, the 
 - `gun_check` (new), `mortar_check`: lands on the ring to 0.1 px at all of 220 px, finger never nearer the edge than 15 px, ring and you on the screen, on three phones. Online, 120 ms away: up 34 ms after the click. The live 0.10.8 page in a match with this one: no errors, no mortars.
 - Bots, 16 matches, a match: 4.2 built (2.1 away from home), 15.9 shots, 11.8 people hit, 1.9 takedowns of 150, 2.4 broken. Hearths out 2.06 a match (0.10.8: 2.16); a stripped fort 1.69 against 0.44.
 - Both of a team's mortars on one fort's walls, ten forts each: alone, silenced after 17 s on average, 18% of the fort gone; with four guards 31 s (at most 65), 24 to 32% gone (at most 56%).
-- (Before shells hurt buildings:) somebody alone shelling a fort from 130 or 210 px off, never leaving: killed or the mortar broken after 4 to 21 s, 24 times of 24, about one or two takedowns a minute. So no extra limit near Hearths.
+- Somebody alone at a mortar 130 or 210 px from an enemy Hearth, shells hurting buildings, never leaving: killed or the mortar broken after 4 to 28 s, 24 times of 24. So no extra limit near Hearths.
 - `bench_view`, phone slowed 6x, middle of five: 9.9 ms of work a frame, 0.10.8 9.8; at a mortar with the wider view, three shells and three bursts all the time (`+man`): 13.9. 60 a second in all.
+- With 25 walls under every shell, a shell every 0.7 s (far more than a match has): 41 to 58 frames a second, against 39 to 57 for the same shells on open ground: the walls breaking aren't what costs.
+
+### Losing costs XP
+**What Connor said:** "make it so you lose xp when you loss", "it doesn't need to be super crazy, like punishing, but it should at least bring them down a little bit".
+- `lossXP`, `settleXP`, `quitXP` (progress.js). Last place: 100 + 30 for each level you have. Places between: less (second of three 15 a level, about even). The winner: nothing. What the match earned still counts, so last at level 5 is about even and at
+  level 18 about 400 down. Nobody under level 3 loses any, and nobody is taken back under it. Works for two, three and four teams.
+- **What's unlocked stays unlocked:** `Records.top`, the highest level reached (an old save starts at the level it has); the lobby and the results go by that (`topLevel`), so UNLOCKED never shows twice.
+- **Leaving early counts as last place** (`leaveEarly`, main.js), and the pause menu says what it would cost. A lost connection, a server update or a broken match costs nothing. Closing the tab isn't counted either: it can't be told from a phone closing the page.
+- The results show the minus line with why, and the bar goes down. `xp_check` (new). With the average earnings of 24 bot matches, levels settle at about 19, 25 and 37 for winning 20, 33 and 50% of the time (after 1000 matches).
+
+### Spells
+**What Connor said:** "there's not enough fireball", "I want spells to be doing a bunch of effects and cool sound effects and particles and explosions", "the blink spell is pretty useless".
+- **How they look: `spells.js`.** Each goes by how far along it is and is a few shapes and pictures drawn once (`fx.spells`), not hundreds of particles. Fireball gathers over the hands, leaves with a gout of flame, flies as a comet, and goes off as a flash,
+  a pillar, a bloom with four more round it, and burning bits flung out. Mending: a shaft of light, crosses rising. Ward: a dome of gold panes that lights up when it's hit. Frost: the ground freezes and ice spikes burst up. Blink: a rip at each end, copies of you between.
+- **Fireball**: gathers 0.26 s and goes where you aimed when you pressed (`act.type === 'spell'`; a roll or swap calls it off and keeps the scroll); 45 damage (was 40), radius 36 (was 30), throws people back. **Blink**: 130 px (was 84), through walls, trees, rocks and
+  water, never past a cliff (`blinkSpot`), and a blast where you land: 25 damage and a shove. Bots use it to get into forts, too.
+- **Scrolls**: golden chests 44%, supply crates 1 in 3, chests 1 in 6; Fireball over half of them. About 15 picked up a match (0.10.8: 5.6), Fireball about 8 (was 1.4), about half the fighters hold one at some point (was a quarter).
+- Eight new sounds (audio.js), every spell its own. Measured for loudness, not heard by anyone yet.
+- `bench_view`, same phone, middle of five: 0.10.8 11.2 ms, this 12.0 (60 a second), `+spells` (new: spells going off all the time) 15.3 (57 a second). `lag_check` (new: a Fireball every 2.6 s, 130 ms away): 13 pressed, 13 left, each shown once.
+
+### Next, not built: crates (cosmetics)
+Connor wants something to open. Whenever they're made, they must hold (24 Dec): **skins for the Golem, skins for buildings, skins for Fireballs and for spell effects**. Show Connor ideas or a mock-up first, and let Connor pick. (Not the supply crates that land in a match.)
+Then **version 1.0** ("not now but soon").
 
 ## 0.10.8 (24 Dec 2026): the Mortar scroll. LIVE (24 Dec 2026)
 
@@ -756,7 +779,7 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
   - **Scoreboard:** hold Tab (or tap the scores at the top on a phone): every team's players with takedowns and falls,
     who's down, and whose Hearth is out and when it relights.
   - **Pause menu:** Resume, Sound, Music, Controls (opens the list beside it), Restart, Leave match, and a note that
-    leaving early earns no XP. The controls list is up to date (pieces 1-8, armory, U to upgrade, Tab) and shows touch
+    leaving early earned no XP (since 0.11.0 it costs what last place does). The controls list is up to date (pieces 1-8, armory, U to upgrade, Tab) and shows touch
     controls on phones.
   - **First-match guide:** for a new player, one step at a time under your wood and stone (above the buttons on a
     phone): punch trees for wood, wall in your Hearth, build an Armory, take a weapon, take down an enemy. Each ticks

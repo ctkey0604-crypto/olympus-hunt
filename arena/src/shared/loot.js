@@ -39,7 +39,7 @@ export function rollItems(m, tableId, coins) {
 // A shipment: one strong weapon plus the extras.
 export function shipItems(m) {
   const out = [makeItem(m, 'weapon', LOOT.ship.rarity, SHIPMENT.weapons), ...SHIPMENT.extras.map(e => makeItem(m, e, LOOT.ship.rarity))];
-  if (rnd(m) < 0.125) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 8
+  if (rnd(m) < 0.35) out.push(makeItem(m, 'spell'));   // a spell scroll 1 in 3
   return out;
 }
 // The tiles someone standing at (x, y) can walk to within a few steps (chests are in the way, corners aren't cut), so

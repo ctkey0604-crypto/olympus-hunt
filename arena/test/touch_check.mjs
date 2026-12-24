@@ -235,7 +235,7 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
   if (th || (await ev(() => window.ARENA.me.items.fire)) !== 2) bad(tag, 'sliding back onto Fire should call the throw off'); else good(tag, 'sliding back onto Fire calls it off');
   await setUp([-120, -90], { spell: 'fireball' }); await sleep(300);
   const sb = await box('#tSpell');
-  await watch(); await tapAt(sb.cx, sb.cy); await sleep(200); th = await thrown();
+  await watch(); await tapAt(sb.cx, sb.cy); await sleep(550); th = await thrown();
   if (!th || angGap(th.a, Math.atan2(-90, -120)) > 0.2) bad(tag, `a tap on a Fireball should go for the enemy in reach (${JSON.stringify(th)})`); else good(tag, 'a tap on a Fireball goes for the enemy, 150 px away');
   // blink: an enemy right beside you on the right, you walk left: it goes left
   await setUp([24, 0], { spell: 'blink' }); await sleep(200);

@@ -3,7 +3,7 @@
 
 import { WEAPONS, RARITY, ITEMS, PIECES, BUILDINGS, SPELLS } from './data.js';
 import { clamp, lerp, angTo, angDiff, segDist2 } from './util.js';
-import { firstBlock, lineClear, tileAt, moveCircle, bodies } from './physics.js';
+import { firstBlock, lineClear, tileAt, bodies, propAt, solidAt } from './physics.js';
 import { T } from './map.js';
 import { spawnLoot } from './loot.js';
 import { emit } from './events.js';
@@ -44,6 +44,7 @@ export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
   f.swapCd -= dt; f.cd -= dt; f.rollCd -= dt;
   if (f.act && f.act.type === 'blast') f.aim += clamp(angDiff(f.aim, f.act.aim), -m.cfg.mech.windTurn * dt, m.cfg.mech.windTurn * dt);   // (charging: round to where you aimed when you pressed)
+  else if (f.act && f.act.type === 'spell') f.aim = f.act.aim;
   else if (typeof I.aim === 'number' && Number.isFinite(I.aim)) {
     const M = m.cfg.mech, most = f.mech ? (!f.act ? M.turn : f.act.struck ? M.slamTurn : M.windTurn) * dt : Infinity;   // (a Golem takes time to turn, most of all just after a slam: that's when you get behind it)
     f.aim = f.mech ? f.aim + clamp(angDiff(f.aim, I.aim), -most, most) : I.aim;
@@ -89,7 +90,10 @@ export function actFighter(m, f, I, dt) {
   }
   if (pressed('heal') && !f.act && f.rollT <= 0) startHeal(m, f, I.heal);
   if (pressed('fire') && !f.act && f.rollT <= 0) throwFire(m, f);
-  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) castSpell(m, f);
+  if (pressed('cast') && f.spell && !f.act && f.rollT <= 0) {
+    if (f.spell !== 'fireball') castSpell(m, f);
+    else { f.act = { type: 'spell', t: 0, aim: f.aim }; f.shieldT = 0; f.sprinting = false; emit(m, 'charge', { id: f.id, s: 'fireball' }); }   // (gathers first, and goes where you aimed when you pressed; a roll or a swap calls it off, and the scroll is kept)
+  }
 
   // Attacking stops healing and opening, and ends the shield you come back with.
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
@@ -104,6 +108,10 @@ export function actFighter(m, f, I, dt) {
     }
   }
   if (f.act && f.act.type === 'swing') updateSwing(m, f, dt);
+  if (f.act && f.act.type === 'spell') {
+    const S = SPELLS.fireball; f.act.t += dt;
+    if (f.act.t >= S.windup) { f.act = null; f.cd = Math.max(f.cd, 0.2); if (f.spell === 'fireball') { castSpell(m, f); f.vx -= Math.cos(f.aim) * S.kick; f.vy -= Math.sin(f.aim) * S.kick; } }
+  }
   if (f.act && f.act.type === 'use') { f.act.t += dt; if (f.act.t >= f.act.dur) finishHeal(m, f); }
 }
 function useStamina(m, f, n) {
@@ -188,7 +196,18 @@ function updateBlast(m, f, dt) {
   }
   if (a.struck && a.t >= S.windup + S.recover) f.act = null;
 }
-// A spell scroll, read: used up at once.
+// Where a blink that way ends: as far as it goes, or the furthest open spot short of that. Through walls, trees, water and rocks, but never
+// past the cliffs (T.WALL), so nobody lands where there's no way out.
+export function blinkSpot(m, f, aim) {
+  const c = Math.cos(aim), s = Math.sin(aim), map = m.map, TS = map.tile, r = f.r + 1; let best = { x: f.x, y: f.y };
+  for (let d = 4; d <= SPELLS.blink.dist; d += 3) {
+    const x = f.x + c * d, y = f.y + s * d, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+    if (tx < 1 || ty < 1 || tx >= map.n - 1 || ty >= map.n - 1 || tileAt(map, tx, ty) === T.WALL) break;
+    if (!propAt(map, tx, ty) && [[0, 0], [r, 0], [-r, 0], [0, r], [0, -r], [r * 0.7, r * 0.7], [-r * 0.7, r * 0.7], [r * 0.7, -r * 0.7], [-r * 0.7, -r * 0.7]].every(([a, b]) => !solidAt(map, x + a, y + b, f.team))) best = { x, y };
+  }
+  return best;
+}
+// A spell scroll, read: used up at once (a Fireball when it has gathered).
 function castSpell(m, f) {
   const s = spellOf(f), S = SPELLS[s]; if (!S) return;
   if (f.mech) f.mech = Object.assign({}, f.mech, { boltT: m.time + m.cfg.mech.boltEvery }); else f.spell = '';
@@ -197,7 +216,10 @@ function castSpell(m, f) {
   if (s === 'mend') { const before = f.hp; f.hp = Math.min(f.maxHp, f.hp + S.heal); emit(m, 'heal', { id: f.id, amount: Math.round(f.hp - before), item: 'mend' }); }
   else if (s === 'ward') f.wardT = m.time + S.time;
   else if (s === 'frost') { for (const g of m.fighters) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) g.slowT = m.time + S.time; }
-  else if (s === 'blink') { for (let d = 0; d < S.dist; d += 4) if (moveCircle(m.map, f, c * 4, sn * 4, f.r, f.team)) break; f.px = f.x; f.py = f.y; }
+  else if (s === 'blink') {
+    const to = blinkSpot(m, f, f.aim); f.x = f.px = to.x; f.y = f.py = to.y; f.vx = f.vy = 0;
+    if (!m.guess) for (const g of bodies(m)) if (g.alive && g.team !== f.team && Math.hypot(g.x - f.x, g.y - f.y) < S.r + g.r) { const a = angTo(f.x, f.y, g.x, g.y); hurt(m, g, S.dmg, f, 'fire', 'blink', Math.cos(a) * S.knock, Math.sin(a) * S.knock); }
+  }
   else if (s === 'fireball' || s === 'bolt') m.projectiles.push({ id: m.nextId++, kind: 'fireball', x: f.x + c * 6, y: f.y + sn * 6, px: f.x, py: f.y, vx: c * S.speed, vy: sn * S.speed,
     owner: f.id, team: f.team, life: S.range / S.speed, dodged: [], s });
   emit(m, 'cast', { id: f.id, s, x: x0, y: y0, tx: f.x, ty: f.y });

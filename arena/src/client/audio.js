@@ -234,6 +234,14 @@ const SFX = {
     noise(d, t + 0.3, 1.4, 0.5, 'lowpass', 1500, 100, 0.7, 0.4); bits(d, t + 0.85, 0.4, 14, 420, 0.07);
   },
   ember:  (d, t) => { flame(d, t, 0.45, 0.35); thud(d, t, 0.3, 120, 0.12); air(d, t + 0.03, 0.35, 500, 1500, 0.3); },
+  // the spells: each its own (Fireball in three: gathering, let go, going off)
+  fireGather: (d, t) => { noise(d, t, 0.3, 0.55, 'bandpass', 320, 3000, 0.9, 0.26); tone(d, t, 0.28, 0.26, 'triangle', 110, 420, 0.22); bits(d, t + 0.05, 0.12, 4, 1500, 0.05); },
+  fireLaunch: (d, t) => { thud(d, t, 0.8, 130, 0.2); flame(d, t, 0.9, 0.55); air(d, t, 0.8, 2600, 500, 0.4, 0.7); tone(d, t, 0.22, 0.22, 'sawtooth', 300, 90, 0.004); },
+  fireBurst: (d, t) => { noise(d, t, 0.03, 1, 'highpass', 1800); boom(d, t, 1, 66, 0.6); thud(d, t + 0.05, 0.7, 105, 0.35); noise(d, t, 0.8, 0.8, 'lowpass', 3600, 120); flame(d, t + 0.08, 0.8, 0.9); for (const [at, f, v] of [[0.12, 120, 0.45], [0.19, 150, 0.36], [0.27, 135, 0.28]]) { thud(d, t + at, v, f, 0.16); noise(d, t + at, 0.12, v * 0.7, 'lowpass', 2200, 300); } bits(d, t + 0.3, 0.16, 7, 500, 0.06); },
+  mending: (d, t) => { chime(d, t, [64, 69, 73, 76, 81], 0.06, 0.26); flute(d, t + 0.1, 76, 0.5, 0.12); flute(d, t + 0.28, 81, 0.7, 0.12); noise(d, t, 0.7, 0.12, 'bandpass', 1200, 4200, 1.5, 0.35); },
+  wardUp: (d, t) => { tone(d, t, 0.16, 0.3, 'triangle', 180, 520, 0.12); steel(d, t + 0.15, 0.5, 620, 0.7); glass(d, t + 0.15, 0.35, 76, 0.9); thud(d, t + 0.15, 0.6, 140, 0.2); },
+  frostNova: (d, t) => { air(d, t, 0.7, 900, 5200, 0.22, 0.8); for (let i = 0; i < 7; i++) { const at = t + 0.03 + i * 0.028; noise(d, at, 0.03, 0.55 - i * 0.05, 'highpass', 2600 + i * 250); glass(d, at, 0.24 - i * 0.02, 88 + ((i * 5) % 12), 0.5); } thud(d, t + 0.02, 0.6, 150, 0.2); noise(d, t + 0.2, 0.6, 0.18, 'highpass', 4200); },
+  blinkAway: (d, t) => { boom(d, t + 0.13, 0.8, 92, 0.35); noise(d, t + 0.13, 0.3, 0.45, 'lowpass', 2600, 200); tone(d, t, 0.12, 0.35, 'sine', 300, 1700, 0.01); air(d, t, 0.8, 700, 6000, 0.12, 1.2); thud(d, t + 0.12, 0.5, 190, 0.12); tone(d, t + 0.13, 0.2, 0.26, 'triangle', 1500, 320, 0.004); glass(d, t + 0.14, 0.18, 86, 0.5); },
   golemCharge: (d, t) => { noise(d, t, 0.42, 0.5, 'bandpass', 260, 2400, 0.8, 0.36); tone(d, t, 0.42, 0.3, 'triangle', 70, 210, 0.3); flame(d, t + 0.05, 0.4, 0.45); glass(d, t + 0.12, 0.12, 81, 0.4); },   // its fire blast: drawn in,
   golemFire: (d, t) => { boom(d, t, 1, 72, 0.4); flame(d, t, 0.9, 0.7); noise(d, t, 0.5, 0.6, 'lowpass', 2600, 180); stone(d, t + 0.02, 0.35, 480); },                                                      // let go,
   golemBlast: (d, t) => { boom(d, t, 1, 52, 0.8); thud(d, t + 0.05, 0.7, 88, 0.4); flame(d, t, 1, 1.1); noise(d, t, 0.9, 0.7, 'lowpass', 2000, 90); bits(d, t + 0.14, 0.4, 9, 460, 0.055); },            // and landing
@@ -279,7 +287,7 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 export const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['pickup', 'favor', 'heal', 'spell', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const TUNED = new Set(['pickup', 'favor', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)

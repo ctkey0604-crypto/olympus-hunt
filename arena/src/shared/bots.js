@@ -132,7 +132,7 @@ export function adaptSkill(m) {
 }
 
 // A spell scroll, used when it makes sense (with a moment's hesitation, like a person finding the key): heal when low,
-// a ward in a close fight, frost when enemies crowd in, blink away when fleeing, a fireball at an enemy in range or at
+// a ward in a close fight, frost when enemies crowd in, a blink to flee, to jump somebody or to get into a fort, a fireball at an enemy in range or at
 // the wall in the way of a raid.
 function useSpell(m, f, b, I) {
   if (!f.spell || f.act || f.prev.cast || rnd(m) > 0.06) return;
@@ -142,7 +142,11 @@ function useSpell(m, f, b, I) {
   if (f.spell === 'mend') go = hp < 0.4;
   else if (f.spell === 'ward') go = near > 0 && hp < 0.75;
   else if (f.spell === 'frost') go = near >= (b.mode === 'retreat' ? 1 : 2);
-  else if (f.spell === 'blink') { go = b.mode === 'retreat' && d < 80; if (go) I.aim = angTo(tgt.x, tgt.y, f.x, f.y); }
+  else if (f.spell === 'blink') { // away when fleeing, onto somebody a jump off, or through the wall in the way of a raid
+    if (b.mode === 'retreat') { go = d < 80; if (go) I.aim = angTo(tgt.x, tgt.y, f.x, f.y); }
+    else if (hp > 0.6 && d > 100 && d < 155) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y); }
+    else if (hp > 0.6 && b.mode === 'raid' && b.job && b.job.kind === 'raid') { const pc = pieceAt(m, b.job.tx, b.job.ty), TS = TSZ(m), x = (b.job.tx + 0.5) * TS, y = (b.job.ty + 0.5) * TS; if (pc && pc.team !== f.team && (pc.kind === 'wall' || pc.kind === 'stone') && Math.hypot(x - f.x, y - f.y) < 60) { go = true; I.aim = angTo(f.x, f.y, x, y); } }
+  }
   else if (f.spell === 'fireball') {
     if (tgt && tgt.alive && d > 45 && d < 230 && lineClear(m.map, f.x, f.y, tgt.x, tgt.y, f.team)) { go = true; I.aim = angTo(f.x, f.y, tgt.x, tgt.y) + (rnd(m) - 0.5) * b.sk.aimErr; }
     else if (b.mode === 'raid' && b.job && b.job.kind === 'raid') {
