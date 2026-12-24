@@ -178,7 +178,7 @@ export function updateHud(m, me, o) {
       const bad = g && !g.ok && g.kind !== 'select';
       const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
       const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
-        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then get in' : 'Tap the ground to build · drag for a line';
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then drive it!' : 'Tap the ground to build · drag for a line';
       const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
@@ -226,9 +226,9 @@ export function updateHud(m, me, o) {
       p = `${key}Take <span class="r${w.r}">${esc(weaponName(w))}</span>` + (old ? ` <span class="dim">(drops ${esc(weaponName(old))})</span>` : '');
       useLabel = 'Take';
     } else if (t && t.kind === 'golem') {
-      const by = m.fighters.find(g => g.id === t.o.by), own = by === me;
+      const by = m.fighters.find(g => g.id === t.o.by);
       if (t.wait) p = `<span class="dim">${esc(by ? by.name : 'A teammate')}’s Golem: anyone’s in ${Math.ceil(t.wait)} s</span>`;
-      else { p = `${key}Get into ${own ? 'your' : 'the'} Golem and drive it`; useLabel = 'Get in'; }
+      else { p = `${key}Drive the Golem!`; useLabel = 'Drive the Golem!'; }
     } else if (t && t.kind === 'chest') { p = `${key}Open ${t.o.kind === 'big' ? 'golden chest' : 'chest'}`; useLabel = 'Open'; }
     else if (t && t.kind === 'armory') {
       const lv = t.o.level || 1, L = BUILDINGS.armory.levels[lv], cost = L ? Object.entries(L.cost).map(([r, n]) => `${n} ${r}`).join(' + ') : '';
@@ -240,7 +240,7 @@ export function updateHud(m, me, o) {
     else if (t && t.kind === 'drop') { p = t.busy ? '<span class="dim">Someone is opening this. Hit them to stop it!</span>' : `${o.touch ? 'Hold' : 'Hold <kbd>E</kbd>'} to open the shipment (3 s)`; useLabel = t.busy ? '' : 'Hold'; }
   }
   set('prompt', 'html', p); set('prompt', 'hidden', !p);
-  set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel);
+  set('tUse', 'text', useLabel); set('tUse', 'hidden', !useLabel); cls('tUse', 'long', useLabel.length > 7);
   set('tUp', 'hidden', !upLabel);
   // at your armory: every weapon it makes, to take (or swap to) right there
   set('armoryPick', 'hidden', !atArmory);

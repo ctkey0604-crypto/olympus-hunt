@@ -578,7 +578,7 @@ function onEvent(e) {
       if (isMe(e.id)) setBuild(false);
       if (quiet()) break;
       sfx('mechUp', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 5);
-      if (isMe(e.id)) toast(`Your Golem is up. Get in! Nobody else can for ${G.m.cfg.mech.hold} s`, 'gold');   // (small: a banner would cover the very thing)
+      if (isMe(e.id)) toast(`Your Golem is up. Only you can drive it for ${G.m.cfg.mech.hold} s`, 'gold');   // (small: a banner would cover the very thing)
       else if (me && e.team === me.team) feed(`${dot(e.team)}${esc(f.name)} called up a Golem`);
       else if (me && G.time - (G.golemT || -99) < 40) toast(`${tm.name} called up another Golem`, 'bad');   // (the big warning once in a while: a team can have several)
       else if (me) { G.golemT = G.time; banner('A Golem is coming!', `${esc(tm.name)} called it up. Turrets hurt it most, and so do hits on the crystal on its back`, 'red', 3); }
@@ -591,7 +591,7 @@ function onEvent(e) {
       if (where(e.x, e.y)[0] > 0.02) { motes(fx.parts, e.x, e.y - 20, 18, tm.flame, 14, 50); dust(fx.parts, e.x, e.y + 4, 8, 40, EARTH, 6); fx.rings.push({ x: e.x, y: e.y, r0: 6, r1: 30, life: 0.45, max: 0.45, col: tm.light }); }
       if (quiet()) break;
       sfx('mechIn', e.x, e.y, 1, 0.35); G.shake = Math.max(G.shake, where(e.x, e.y)[0] * 3);
-      if (isMe(e.id)) banner('You drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
+      if (isMe(e.id)) banner('Drive the Golem!', `${Input.mode === 'touch' ? 'Red button: slam. Blast: a ball of fire' : 'Click: slam. R: fire blast'}. Keep them off your back`, 'gold', 3.5);
       else if (me && isMe(e.by)) toast(`${f.name} took the Golem you left standing`, 'bad');
       else if (me && e.team === me.team) toast(`${f.name} is driving a Golem: go along and guard its back`, 'gold');
       break;

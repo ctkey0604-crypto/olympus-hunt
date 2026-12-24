@@ -38,8 +38,9 @@ async function go(name, opts) {
   const off = await p.evaluate(() => [document.getElementById('prompt').hidden, document.getElementById('tUse').hidden]);
   if (touch) { const c = await p.context().newCDPSession(p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 250 }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 185, y: 250 }] }); await W(500); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
   else { await p.keyboard.down('KeyD'); await W(500); await p.keyboard.up('KeyD'); }
-  await W(200); const on = await p.evaluate(() => [document.getElementById('prompt').innerText.trim(), document.getElementById('tUse').hidden ? '' : document.getElementById('tUse').innerText.trim(), window.ARENA.me.mech]);
-  check(by !== null && off[0] && /Golem/.test(on[0]) && (!touch || on[1] === 'Get in') && !on[2], `${name}: walk up to it and it says so ("${on[0]}"${touch ? `, button "${on[1]}"` : ''})`);
+  await W(200); const on = await p.evaluate(() => [document.getElementById('prompt').innerText.trim(), document.getElementById('tUse').hidden ? '' : document.getElementById('tUse').innerText.replace(/\s+/g, ' ').trim(), window.ARENA.me.mech, (e => e.scrollWidth <= e.clientWidth && e.scrollHeight <= e.clientHeight)(document.getElementById('tUse'))]);
+  check(by !== null && off[0] && /Drive the Golem!/.test(on[0]) && (!touch || on[1] === 'Drive the Golem!') && !on[2], `${name}: walk up to it and it says so ("${on[0]}"${touch ? `, button "${on[1]}"` : ''})`);
+  check(!touch || on[3], `${name}: the words fit the button`);
   await p.screenshot({ path: `${shots}mech_${name}_3near.png` });
   if (touch) await p.tap('#tUse'); else await p.keyboard.press('KeyE', { delay: 60 }); await W(90); await p.screenshot({ path: `${shots}mech_${name}_3hop.png` }); await W(250);
   s = await st(); check(!!s.mech && !s.golems, `${name}: and you're in: now you drive it`);

@@ -176,6 +176,7 @@ body.building #tAtkKnob{background:#9bbb5588}
 #tRoll{right:max(146px,calc(env(safe-area-inset-right) + 132px));bottom:max(24px,calc(env(safe-area-inset-bottom) + 16px))}
 #tSwap{right:max(140px,calc(env(safe-area-inset-right) + 126px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px));width:48px;height:48px;font-size:12px}
 #tUse{right:calc(var(--gr) + 60px);bottom:calc(var(--gb) - 2px);width:60px;height:60px;background:#5b9bd5aa!important;font-size:14px}   /* (in the row above Place: Build, Use, Ship) */
+#tUse.long{font-size:11px;line-height:1.15;padding:0 4px;white-space:normal}   /* (more than a word: over two lines) */
 #tHeal{right:max(200px,calc(env(safe-area-inset-right) + 186px));bottom:max(70px,calc(env(safe-area-inset-bottom) + 62px));width:48px;height:48px;font-size:12px}
 #tFire{right:max(196px,calc(env(safe-area-inset-right) + 182px));bottom:max(124px,calc(env(safe-area-inset-bottom) + 116px));width:48px;height:48px;font-size:12px;box-shadow:inset 0 0 0 3px #ff7a2b99!important}
 #tBuild{right:var(--gr);bottom:var(--gb);width:52px;height:52px;font-size:12px}

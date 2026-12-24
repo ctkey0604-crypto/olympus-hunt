@@ -1,9 +1,15 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.10.5** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.10.6** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.10.6 (24 Dec 2026): "Drive the Golem!". NOT live yet
+
+Connor: 'change it to "drive the gollem!'. The touch button and the prompt beside an empty Golem ("Get in", "Get into your Golem and drive it") and the banner
+once you're in ("You drive the Golem!") all say "Drive the Golem!" now. The button puts it on two lines in smaller letters (`#tUse.long`);
+`mech_play_check` checks that the words fit it on both phones. Words only: no rule changed.
 
 ## 0.10.5 (24 Dec 2026): you climb into the Golem. LIVE (24 Dec 2026; it brought 0.10.4 with it, which never went live by itself)
 
@@ -17,7 +23,7 @@ takes one a person paid for.
 - **Bought, it stands there empty** (`raiseMech`, mech.js): `m.golems`, a synced list, each `{ id, empty, by, team, x, y, aim, holdT, mech: { hp, max, boltT,
   wakeT } }`. It's shaped like a fighter nobody steers, so blows, arrows, embers and fire work on it as on any other: loops that mean "everyone who
   can be hit or bumped into" go over `bodies(m)` (physics.js); `m.fighters` is still only the people.
-- **Getting in** is "use" (E, or the touch button "Get in") within reach of it (`useTarget` kind `golem`, before anything else in reach) → `boardMech`. From
+- **Getting in** is "use" (E, or the touch button; it said "Get in" until 0.10.6) within reach of it (`useTarget` kind `golem`, before anything else in reach) → `boardMech`. From
   there it is the Golem of before (`f.mech`). It still comes to life for 4 s from when it was bought; one that's awake already moves 0.6 s after you get in.
 - **Whose:** `mechWait(m, f, g)`: seconds until you may get in, 0 or Infinity. One standing empty per buyer. `mech.hold` and `mech.start` in config.js.
 - **Its fire** (= its health) keeps for those 20 s, then burns as usual, so one left behind is gone after 140 s. The other teams can break it:

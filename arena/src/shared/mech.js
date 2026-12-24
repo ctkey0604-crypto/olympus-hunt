@@ -18,7 +18,7 @@ export function mechCheck(m, team, f) {
   const M = m.cfg.mech;
   if (!M || !M.on) return 'No Golems in this match';
   if (m.time - m.liveT < m.cfg.match.safeTime) return 'Not while the Hearths are safe';
-  if (f && m.golems.some(g => g.by === f.id)) return 'Your Golem is still standing there: get in';
+  if (f && m.golems.some(g => g.by === f.id)) return 'Your Golem is still standing there: drive it!';
   if (M.most && bodies(m).filter(g => g.mech && g.team === team).length >= M.most) return M.most === 1 ? 'Your team has a Golem out already' : `Your team has ${M.most} Golems out already`;
   return '';
 }

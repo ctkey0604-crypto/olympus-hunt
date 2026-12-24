@@ -113,7 +113,7 @@ function rules(check) {
   const G0 = m.golems[0];
   check(!f.mech && m.golems.length === 1 && G0.by === f.id && ev.some(e => e.type === 'mechUp') && f.wood === 7 && !f.stone && !f.coins, 'bought: it stands there, empty, and it came out of your own pocket');
   { // empty: solid, safe from your team, broken by the others; whose it is, and from when
-    rich(f); check(/get in/.test(buildCheck(m, f, 'mech', s[0] + 3, s[1]).why), 'one at a time: not another while yours is waiting');
+    rich(f); check(/drive it/.test(buildCheck(m, f, 'mech', s[0] + 3, s[1]).why), 'one at a time: not another while yours is waiting');
     const mate = m.fighters.find(q => q.team === 0 && q !== f), foe = m.fighters.find(q => q.team === 1), near = q => Object.assign(q, { alive: true, x: G0.x, y: G0.y + G0.r + 12, shieldT: 0, hp: q.maxHp });
     const human = q => { q.ctrl = 'human'; return q; }, x0 = f.x, y0 = f.y; f.ctrl = 'human'; f.x = G0.x + 200; near(human(mate)); step(m, mate, { my: -1 }, 40); check(Math.hypot(mate.x - G0.x, mate.y - G0.y) >= G0.r + mate.r - 0.6, 'nobody walks through it');
     near(mate); const t = useTarget(m, mate); step(m, mate, { use: true }); step(m, mate, {}); check(t && t.kind === 'golem' && t.wait > M.hold - 5 && t.wait < M.hold && !mate.mech, `a teammate can’t get in yet: it’s yours alone for ${M.hold} s`);
