@@ -15,8 +15,8 @@ handoffs below are history.**
 
 Connor: "If the site does more damage whenever you're further away then what's the point in it drawing people closer into you". So it's flipped. The outer half of its reach **hooks**: 20 damage, and it drags them from the end of the blade into the close half (`far`, `hook`). **Close in is the full hit**: 33, and no pull. The swing takes as long as it did near enough (0.70 s, was 0.74), with more warning (0.26 s, was 0.22). Bots step in after a hook; so do the made-up players in `duels.mjs`.
 
-- Duels (200 rounds a pair, new / okay / good players): it wins 64 / 51 / 45 in a hundred against the other blades (was 54 / 48 / 52). It has changed who it beats: now the dagger (95+) and, but for good players, the spear; good sword players beat it nearly always (95). An axe is about even with it or better.
-- The other way, no pull and the damage kept at the tip, came out about as even (62 / 60 / 60) but loses to a good dagger every time (97) and it's one more wide swing: the hook gives it something of its own.
+- Duels (200 rounds a pair, new / okay / good players): it wins 64 / 51 / 45 in a hundred against the other blades (was 54 / 48 / 52). It has changed who it beats: now the dagger (95+) and, but for good players, the spear; good sword players beat it nearly always (95). The axe beats it 6 or 7 times in ten; the mace is about even.
+- The other way, no pull and the damage kept at the tip, came out about as even (62 / 51 / 53) but loses to a good dagger every time (97) and it's one more wide swing: the hook gives it something of its own.
 - Bots, 48 matches: 3.8 takedowns a minute held (was 3.7; axe 4.0, dagger 4.3). Whole matches, 60: 6.28 min, Hearths out 2.38, takedowns 143, wins 21/24/15 (0.15.0: 6.39, 2.45, 147, 17/19/24).
 - `weapon`, `sim`, `net`, `mech` and `lag` checks pass; the rest wait for the 0.16.0 build. No line in the game describes the scythe, so there was none to change.
 
