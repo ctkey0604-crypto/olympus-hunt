@@ -1126,6 +1126,9 @@ body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius
 body.pale #perf{background:#140d0bb8}
 body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
 
+/* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
+#count .mates .party{display:inline;transition:none}
+
 </style>
 </head>
 <body>
@@ -1253,7 +1256,7 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1334,12 +1337,12 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.14.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.14.2 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1360,7 +1363,7 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.14.1";
+const ARENA_VERSION = "0.14.2";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
