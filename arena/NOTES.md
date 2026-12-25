@@ -11,9 +11,9 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.16.0 (built 25 December 2026, NOT live yet; the way back is 0.15.0, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717: `npx wrangler rollback <id>`): more in crates, and more crates
+## 0.16.0 (built 25 December 2026, NOT live yet; the way back is 0.15.0, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717: `npx wrangler rollback <id>`): more in crates, and more crates; the scythe flipped, even gathering, a swing out of a run
 
-Connor: "work on more stuff to get from crates and more opportunities to get them because they are way too sparse". The scythe and the materials (next heading) are in it too. The server and the page go out together.
+Connor: "work on more stuff to get from crates and more opportunities to get them because they are way too sparse". The scythe, the materials, the swing out of a run and the bots that shut themselves in (next heading) are in it too. The server and the page go out together.
 
 - **More ways to a crate** (progress.js): one every 3 new levels (`CRATE_LEVELS`, was 5), one every 5 wins (`CRATE_WINS`, new), one every day you do all three challenges (was every seventh such day), and now and then one is hidden in a big chest in the middle (7%) or a supply crate (10%) that you open yourself (`CRATE_FIND`, new; the page rolls it, it's yours at once and opens after the match). Wins from before count for up to three crates.
 - **How often that is**, reckoned from what 432 bots did in 24 matches (0.39 big chests and 0.50 supply crates each) for somebody who plays 4 matches a day and wins 40%: a crate every 2.5 matches in the first week, one every 4 after (0.15.0: one every 11, then one every 46). 3 a day and 25% wins: 3.8, then 6.3. 6 a day and 60%: 2, then 2.7. All 91 take that middle player some 300 matches (Connor, before: "I feel like you'd very easily unlock everything").
@@ -22,9 +22,11 @@ Connor: "work on more stuff to get from crates and more opportunities to get the
 - **Saves**: `cratedWins` (wins already paid for) joins like `crated`; two devices on the same fifth win get one crate between them. An older page doesn't know the new skins and would send a save without them: the server keeps what it had (`keepSkins`). **Going back to 0.15.0 or older loses that**: whoever syncs with an old page then loses skins it doesn't know, so go back only if it's bad.
 - **Bug found, live since 0.9.1**: the bars under Today's challenges and the first match's steps always looked empty. `@property --p` (made for the ring when you hold a finger on a piece) made every other `--p` with a percentage invalid. The ring has its own name now (`--hold`).
 - `crate_check` opens all 91 beside the rest of the check (2.5 minutes), and tests found crates, wins, the bars and the headwear. `save_check`: three devices winning at random get exactly one crate for every five wins. `bench_view +skins`: everybody swings with a trail, twelve arrows about.
+- **Speed** (`bench_view`, slowed 6x, middle of five, work a frame): 16.1 ms, 0.15.0 the same; `+skins` 32.8, 0.15.0 32.2.
+- **An old page (0.15.0) with this server**: plays on in the same match, sees the new hats, opens crates, and its account keeps the skins it doesn't know.
 - **Drawing a weapon**: all seven come out of the same saved pictures: 3.5 to 4.3 µs each, mace 3.6 and scythe 4.3 (drawn afresh each time: 16 to 116).
 
-## Also in 0.16.0: the scythe the right way round
+## Also in 0.16.0: the scythe the right way round, even gathering, a swing out of a run, bots that shut themselves in
 
 Connor: "If the site does more damage whenever you're further away then what's the point in it drawing people closer into you". So it's flipped. The outer half of its reach **hooks**: 20 damage, and it drags them from the end of the blade into the close half (`far`, `hook`). **Close in is the full hit**: 33, and no pull. The swing takes as long as it did near enough (0.70 s, was 0.74), with more warning (0.26 s, was 0.22). Bots step in after a hook; so do the made-up players in `duels.mjs`.
 
