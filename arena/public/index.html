@@ -1254,7 +1254,7 @@ body.pale #perf{background:#140d0bb8}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.12.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.12.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1335,12 +1335,12 @@ body.pale #perf{background:#140d0bb8}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.12.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.12.2 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.12.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.12.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1361,7 +1361,7 @@ body.pale #perf{background:#140d0bb8}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.12.1";
+const ARENA_VERSION = "0.12.2";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -1806,9 +1806,9 @@ const PIECES = {
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
-             blurb: 'Wood for your team every 10 s. Build it by trees, anywhere' },
+             blurb: '10 wood for each of your team every 10 s. Build it by trees, anywhere' },
   quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
-             blurb: 'Stone for your team every 10 s. Build it by rocks, anywhere' },
+             blurb: '8 stone for each of your team every 10 s. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
@@ -1825,7 +1825,8 @@ const PIECES = {
 const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech', 'mortar'];   // (keys 1-9, 0 and -; tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 const BUILDINGS = {
-  income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
+  // Mills and quarries: to every teammate, every 10 s. (6 and 4 until 25 Dec. Connor: "they don't really help a whole lot". Past 10 wood, packs fill up and it's wasted.)
+  income: { every: 10, wood: 10, stone: 8 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
