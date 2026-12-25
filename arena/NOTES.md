@@ -8,14 +8,14 @@ handoffs below are history.**
 ## Checklist (25 December 2026, in this order)
 1. DONE (see 0.14.0): **Weapons balancing overhaul** (Connor: "Remember that the dagger hits faster. Add weapons balancing overhaul to the checklist"), as part of 0.14.0. Compare weapons by damage a second and by even duels, never by damage a hit alone; no new weapons, nothing gimmicky. The dagger at 13 has the most damage a second of all (44.8; axe 41.3, sword 39.1, spear 38.3, fists 22.9; it was 34.5 at 10), which the bots' takedown counts don't show.
 2. DONE: Every check on the final 0.14.0 build, `smooth_check` alone, the online ones; fill in the figures below; hand it over.
-3. The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
+3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.14.1 (built 25 December 2026, NOT live yet): the lands have no names
+## 0.14.1 (LIVE since 25 December 2026): the lands have no names
 
 Connor: "I don't really want them to have names". Greenwood, Frostfell and Sunscar are gone from the start of a match and from Playtest's map picker (Grass, Snow, Desert); the lands themselves are as they were. Everything else is 0.14.0, below. `land`, `hud`, `play` and `panel` checks pass on it.
 
-## 0.14.0 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead; it brings 0.13.2 with it): armed sooner, on the road faster, falling costs less
+## 0.14.0 (live as part of 0.14.1; it brought 0.13.2 with it): armed sooner, on the road faster, falling costs less
 
 Connor asked for a session "going over all the concepts of the game … in an effort to make the game more playable and fun". Measured first, from one seat (`tools/seats.mjs`, new: how long a life lasts, time with nobody near, what each weapon does a minute, how long buildings stand, where coins go). Bots only, plus one match watched on a laptop and one on a phone screen, with a bot in the player's seat.
 
