@@ -1592,6 +1592,7 @@ const BASE_CONFIG = {
     stamina: 100,
     staminaRegen: 34,              // per second, once you stop using it for a moment
     regenDelay: 0.55,
+    carry: 1.4,                    // a swing out of a run keeps this much of your walking speed until it lands, forwards only (or anyone running is out of reach by then)
     sprintCost: 20,                // per second of sprinting in a fight
     sprintEasy: 7,                 // ...and out of one (calm, below): it drains slowly, about 14 seconds of running (0.14.3; it was free in 0.14)
     calm: 5,                       // out of a fight: nobody has hurt you, and you nobody, for this long. Getting there shouldn't be stop and go
@@ -1626,10 +1627,9 @@ const BASE_CONFIG = {
   loot: { despawn: 60 },                     // items on the ground disappear after this long
 
   gather: {
-    wood: 8, stone: 6,             // per hit on a tree or rock
-    axe: 2, fists: 1,              // an axe gathers twice as fast (everyone starts with fists, so they gather like a weapon)
+    time: 3.7,                     // seconds of hitting to take a tree or a rock down, with fists or any weapon: a slow one takes more a hit (nature.js)
     max: 300,                      // most of each you can carry
-    tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles (about 4 axe hits, 8 sword hits)
+    tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles: exactly this, whatever you hit it with
     regrow: 150, reform: 180,      // seconds until a stump is a tree again, and pebbles a rock
   },
 
@@ -2606,9 +2606,11 @@ const __shared_nature_js = (() => {
 const { T } = __shared_map_js;
 const { emit } = __shared_events_js;
 const { bodies } = __shared_physics_js;
+const { WEAPONS } = __shared_data_js;
 // TREES AND ROCKS. Every hit on one gives wood or stone and wears it down. A tree that has given all it has falls
 // over and leaves a stump you can walk over; a rock crumbles into pebbles. Both come back after a while, as long as
 // nobody (and nothing) is in the way, so the map never runs out and the forest slowly closes back in.
+
 
 
 
@@ -2624,6 +2626,10 @@ function natureLeft(m, tx, ty) {
   return { full, left: Math.max(0, full - map.worn[i]), frac: full ? map.worn[i] / full : 0 };
 }
 
+// How long a hit is worth: the whole swing, in ticks (it ends on the first one past its time). A hit gives that much of cfg.gather.time's worth of a tree or
+// rock, so everything gathers at the same speed (Connor: "balance it out for all the weapons"), and a weapon added or changed in data.js stays even by itself.
+const swingTime = w => { const D = WEAPONS[w] || WEAPONS.fists; return (Math.floor((D.windup + D.active + D.recover) * 60 + 1e-6) + 1) / 60; };
+
 // A melee hit on the tile at (tx, ty). Returns true if it was a tree or rock.
 function hitNature(m, f, tx, ty, w, x, y) {
   const map = m.map;
@@ -2631,13 +2637,16 @@ function hitNature(m, f, tx, ty, w, x, y) {
   const i = ty * map.n + tx, v = map.tiles[i];
   if (v !== T.TREE && v !== T.ROCK) return false;
   const G = m.cfg.gather, res = v === T.TREE ? 'wood' : 'stone';
-  const n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
+  // Whole numbers only: what's left over (a fraction, or more than this tree still had) goes on your next hit. (_gather: in seconds, never more than a swing.)
+  const full = v === T.TREE ? G.tree : G.rock, swing = swingTime(w), have = swing + (f._gather || 0), a = full / G.time;
+  const n = Math.max(1, Math.min(edge(map, tx, ty) ? full : full - map.worn[i], Math.floor(have * a + 1e-6)));
+  f._gather = Math.max(0, Math.min(swing, have - n / a));
   const before = f[res];
   f[res] = Math.min(G.max, f[res] + n);
   emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max, tx, ty });
   if (edge(map, tx, ty)) return true;
   map.worn[i] = Math.min(65535, map.worn[i] + n);
-  if (map.worn[i] >= (v === T.TREE ? G.tree : G.rock)) fell(m, f, tx, ty);
+  if (map.worn[i] >= full) fell(m, f, tx, ty);
   return true;
 }
 // (also what a Golem does to whatever it walks into or hits)
@@ -3265,7 +3274,7 @@ function actFighter(m, f, I, dt) {
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
   const ready = !f.act && f.cd <= 0 && f.swapCd <= 0 && f.rollT <= 0 && f.rollCd <= 0;
   if (D.kind === 'melee') {
-    if (I.atk && ready) { f.act = { type: 'swing', w: W.w, r: W.r, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: (f.swings++ % 2) }; f.shieldT = 0; f.sprinting = false; }
+    if (I.atk && ready) { f.act = { type: 'swing', w: W.w, r: W.r, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: (f.swings++ % 2), run: Math.hypot(f.wx || 0, f.wy || 0) > C.speed * 1.3 }; f.shieldT = 0; f.sprinting = false; }
   } else if (D.kind === 'bow') {
     if (I.atk && ready) { f.act = { type: 'draw', w: W.w, r: W.r, t: 0 }; f.shieldT = 0; f.sprinting = false; emit(m, 'draw', { id: f.id }); }
     if (f.act && f.act.type === 'draw') {
@@ -4081,7 +4090,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? (carried(f, a) ? C.carry : WEAPONS[a.w].moveMul) : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -4098,6 +4107,8 @@ function moveFighter(m, f, dt) {
   if (Math.abs(f.vx) < 1) f.vx = 0;
   if (Math.abs(f.vy) < 1) f.vy = 0;
 }
+// Swinging out of a run: you keep going until the blow has landed (act.run: you were really running when it began, so never on swing after swing).
+const carried = (f, a) => a.run && a.t < WEAPONS[a.w].windup + WEAPONS[a.w].active && f.mx * Math.cos(f.aim) + f.my * Math.sin(f.aim) > 0.5;
 function moveFighters(m, dt, still) {
   const map = m.map;
   for (const f of m.fighters) {
@@ -4606,7 +4617,7 @@ function brain(m, f) {
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
-  const pick = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1, mace: 1.5, scythe: 1.5 });
+  const pick = role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1, mace: 1.5, scythe: 1.5 });
   // Habits, so no two bots play quite alike (and none plays like a machine): some steer like keyboard players (eight
   // directions, a little zigzag on a long walk), some stop now and then to look around, some celebrate a takedown.
   const habits = { keys: rnd(m) < 0.6, look: rnd(m), pause: rnd(m), cheer: rnd(m) };
@@ -5682,7 +5693,7 @@ function act(m, f, b, I, dt) {
   if (b.strafeT <= 0) { b.strafe = rnd(m) < 0.5 ? -1 : 1; b.strafeT = 0.45 + rnd(m) * 1.0; }
   const tgt = byId(m, b.tgt);
   let aimAt = null;
-  if (!f.weapons[f.slot] && f.weapons[f.slot ^ 1] && !f.act && b.swapT <= 0 && b.mode !== 'gather') { I.swap = !f.prev.swap; b.swapT = 0.4; }
+  if (!f.weapons[f.slot] && f.weapons[f.slot ^ 1] && !f.act && b.swapT <= 0 && b.mode !== 'gather' && !b.cut) { I.swap = !f.prev.swap; b.swapT = 0.4; }
   dodgeArrows(m, f, b, I);
 
   if (b.mode === 'fight' && tgt && tgt.alive) aimAt = fight(m, f, b, I, tgt, dt);
@@ -5721,7 +5732,25 @@ function act(m, f, b, I, dt) {
     if (b.callNow && !f.prev.call) { I.call = true; b.callNow = false; }
     if (!aimAt && tgt && tgt.alive && b.mode !== 'retreat') aimAt = { x: tgt.x, y: tgt.y };
   }
+  aimAt = cutOut(m, f, b, I, tgt) || aimAt;
   finishAim(m, f, b, I, aimAt, dt);
+}
+// Shut in between the trees and a building of ours (put up in a gap it had just cut): with no way through and nowhere gone for 8 seconds, it
+// cuts its way out, towards wherever it's going, as a person would. (Bots stood in there for the rest of the match.)
+function cutOut(m, f, b, I, tgt) {
+  if (Math.hypot(f.x - (b.stX ?? -99), f.y - (b.stY ?? -99)) > 24 || !b.noPath || ['gather', 'build', 'heal'].includes(b.mode) || (f.act && f.act.type !== 'swing' && f.act.type !== 'draw')) { b.stX = f.x; b.stY = f.y; b.stT = m.time; b.cut = null; return null; }
+  if (m.time - b.stT < 8) return null;
+  const TS = TSZ(m), n = m.map.n, tx = Math.floor(f.x / TS), ty = Math.floor(f.y / TS), wood = (x, y) => Math.min(x, y, n - 1 - x, n - 1 - y) >= 2 && (tileAt(m.map, x, y) === T.TREE || tileAt(m.map, x, y) === T.ROCK);
+  if (!b.cut || !wood(b.cut.tx, b.cut.ty)) {
+    const to = b.goal || (tgt && tgt.alive ? tgt : { x: m.map.cx, y: m.map.cy }), a = angTo(f.x, f.y, to.x, to.y); let best = Infinity; b.cut = null;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = Math.abs(angDiff(a, Math.atan2(oy, ox))); if (wood(tx + ox, ty + oy) && v < best) { best = v; b.cut = { tx: tx + ox, ty: ty + oy }; } }
+    if (!b.cut) return null;
+  }
+  const cx = (b.cut.tx + 0.5) * TS, cy = (b.cut.ty + 0.5) * TS, at = angTo(f.x, f.y - 4, cx, cy);
+  I.mx = Math.cos(at) * 0.3; I.my = Math.sin(at) * 0.3; I.atk = false;
+  if (WEAPONS[weaponOf(f).w].kind === 'bow') { if (!f.act && b.swapT <= 0) { I.swap = !f.prev.swap; b.swapT = 0.5; } }
+  else if (Math.abs(angDiff(b.aimA, at)) < 0.5) I.atk = true;
+  return { x: cx, y: cy + 4 };
 }
 function finishAim(m, f, b, I, aimAt, dt) {
   const want = aimAt ? angTo(f.x, f.y, aimAt.x, aimAt.y) : Math.hypot(I.mx, I.my) > 0.1 ? Math.atan2(I.my, I.mx) : b.aimA;
