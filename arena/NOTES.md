@@ -24,6 +24,8 @@ Connor: "mace that dose more damage hiting cancing a sprint and it has splash da
 
 **The screens** (Connor: "make sure it looks good and dosn't clip on moble", "look over the ui and be sure it look uniform"): seven weapons fit in one row at the armory and on the death card, on every screen `hud_check` has. Also put right: "Upgrade" spilled out of its button on phones; messages showed through the death card (on a phone they wait, on a computer they sit lower); chat lines lay on it on the shortest phones; the takedown feed ran under it on the narrowest. `hud_check` looks for all of those now, except the text in the Upgrade button.
 
+The privacy page says where the lobby chat's lines go.
+
 New check: `weapon_check`. All 35 checks pass (the online ones against a local server, with the mortar one too); `land_check` missed a fade with two others beside it, and passed alone. Not tried on a real phone, nobody has listened to `reap` and `smash`.
 
 ## 0.14.4 (LIVE since 25 December 2026, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c; the way back is 0.14.3, Worker 645d2700-f1f2-4206-a938-fe0297df2736: `npx wrangler rollback <id>`): your party can chat in the lobby
