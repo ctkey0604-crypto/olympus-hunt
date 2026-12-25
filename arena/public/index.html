@@ -1252,7 +1252,7 @@ body.pale #perf{background:#140d0bb8}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.13.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.13.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1333,12 +1333,12 @@ body.pale #perf{background:#140d0bb8}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.13.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.13.2 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.13.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.13.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1359,7 +1359,7 @@ body.pale #perf{background:#140d0bb8}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.13.1";
+const ARENA_VERSION = "0.13.2";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -10087,7 +10087,8 @@ const __client_audio_js = (() => {
 
 const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
 const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
-let muted = false;
+let muted = false;                                      // Sound off: the effects and the sounds around you. The music has its own button (music.js)
+const fxLoud = () => (muted ? 0 : VOL.fx);
 try { muted = localStorage.getItem('arena.muted') === '1'; Object.assign(VOL, JSON.parse(localStorage.getItem('arena.vol') || '{}')); } catch (e) { /* storage may be off */ }
 const volume = k => VOL[k];
 function setVolume(k, v) {
@@ -10095,8 +10096,8 @@ function setVolume(k, v) {
   try { localStorage.setItem('arena.vol', JSON.stringify(VOL)); } catch (e) { /* fine */ }
   if (!A.ac) return;
   const g = k === 'music' ? A.music : A.fx;
-  g.gain.setTargetAtTime(VOL[k], A.ac.currentTime, 0.05);
-  if (k === 'fx') A.amb.gain.setTargetAtTime(VOL.fx, A.ac.currentTime, 0.05);
+  g.gain.setTargetAtTime(k === 'music' ? VOL.music : fxLoud(), A.ac.currentTime, 0.05);
+  if (k === 'fx') A.amb.gain.setTargetAtTime(fxLoud(), A.ac.currentTime, 0.05);
 }
 const LOUD = 0.8;
 
@@ -10105,9 +10106,9 @@ function wire(ac) {
   A.ac = ac;
   const lim = ac.createDynamicsCompressor();
   lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.16;
-  A.master = ac.createGain(); A.master.gain.value = muted ? 0 : LOUD;
+  A.master = ac.createGain(); A.master.gain.value = LOUD;
   A.master.connect(lim); lim.connect(ac.destination);
-  for (const k of ['fx', 'music', 'amb']) { A[k] = ac.createGain(); A[k].gain.value = k === 'music' ? VOL.music : VOL.fx; A[k].connect(A.master); }
+  for (const k of ['fx', 'music', 'amb']) { A[k] = ac.createGain(); A[k].gain.value = k === 'music' ? VOL.music : fxLoud(); A[k].connect(A.master); }
   const sr = ac.sampleRate;
   A.noiseBuf = ac.createBuffer(1, sr, sr);
   const d = A.noiseBuf.getChannelData(0);
@@ -10138,7 +10139,7 @@ if (typeof document !== 'undefined') {
   addEventListener('pointerdown', () => { if (A.ac && !A.recording && A.ac.state !== 'running') A.ac.resume().catch(() => {}); });   // (some phones want a tap first)
 }
 const soundOn = () => !!A.ac && (A.ac.state === 'running' || !!A.recording);
-function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (A.master) A.master.gain.setTargetAtTime(v ? 0 : LOUD, A.ac.currentTime, 0.02); }
+function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (A.ac) for (const g of [A.fx, A.amb]) g.gain.setTargetAtTime(fxLoud(), A.ac.currentTime, 0.02); }
 const isMuted = () => muted;
 
 // ---- the materials ----
@@ -13820,6 +13821,14 @@ function fsLabels() {
 }
 // A short buzz on phones that can (Settings: Vibration): hit, a takedown, a fall.
 function buzz(ms) { if (Settings.buzz !== false && Input.mode === 'touch' && G.state === 'play') try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not on this phone */ } }
+// M: everything off, or back the way it was. (The buttons are for one of the two.)
+let hushed = null;
+function hush() {
+  const on = !isMuted() || isMusicOn(), was = on ? null : hushed || [true, true];
+  if (on) hushed = [!isMuted(), isMusicOn()];
+  setMuted(on || !was[0]); setMusic(!on && was[1]); pauseLabels();
+  if (G.state === 'play') toast(on ? 'Sound and music off' : was[0] && was[1] ? 'Sound and music on' : was[0] ? 'Sound on' : 'Music on');
+}
 function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
   $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -13847,7 +13856,7 @@ function boot() {
       if (Input.build.on && e.code === 'Escape') { setBuild(false); return true; }
       setPause(!G.paused); return true;
     }
-    if (e.code === 'KeyM') { setMuted(!isMuted()); if (G.state === 'play') toast(isMuted() ? 'Sound off' : 'Sound on'); return true; }
+    if (e.code === 'KeyM') { hush(); return true; }
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (G.state === 'title' && !$('menu').hidden && document.activeElement === document.body) { startMatch(); return true; }
       if (G.state === 'play' && !$('results').hidden) { startMatch(); return true; }
