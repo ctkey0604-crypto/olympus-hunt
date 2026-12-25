@@ -5,7 +5,7 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.13.0 (built and checked 25 December 2026, NOT live yet: it waits for Connor's go-ahead): teammates break in with you, better doors and Outposts, a leak
+## 0.13.0 (LIVE since 25 December 2026, Worker 8d3c5142; back to 0.12.2: `npx wrangler rollback d6bc6bb5-1715-467e-9cb9-70f3183d79e0`): teammates break in with you, better doors and Outposts, a leak
 
 Connor: "Make teammates actually break the fort when I push in, and work on making them more intelligent", "and more human like" (25 Dec).
 - **A push is a squad's job now** (`follow.js`: who comes; `squad`, `push`, `pushAt`, `pushCamp` in `bots.js`: what they do). Up to four come, the guard too, each 0.6 to 3.4 s after they notice; the builder stays home unless they're all you have (in Duos nobody ever came). They come to your side, not to the fort one by one; one keeps the defenders off, the rest break what you're hitting; with a way in and three of you there they rush the Hearth. One with 100 wood and 60 stone puts up an Outpost outside, so the fallen are back in seconds; back at an armory they take an axe. With you down they meet out of the towers' reach. The guard turns home if their own Hearth is under 75% and being hit.
@@ -34,7 +34,7 @@ Connor: "Make teammates actually break the fort when I push in, and work on maki
 
 **The page got slower the longer it was open** (Connor: "my game started to lag on my pc"; the live server was fine: 20 updates a second, evenly, 19 ms). `body.js` kept every look it ever drew, up to 300 pictures each, and since 0.12.0 the lobby brings 18 new faces every 16 s: 7,800 pictures became 15,600 in 45 s in the lobby, and it never stopped (now about 2,800, and flat). Now the 40 looks seen last are kept, and the match behind the lobby doesn't draw ahead (`newFaces`). Not proven to be what Connor saw. Any new cache that's keyed by a look, a name or a match needs a limit.
 
-## 0.12.2 (LIVE since 25 December 2026, Worker d6bc6bb5; back to 0.12.1: `npx wrangler rollback 57384e09-faea-4583-9760-d11ff660d36f`): mills and quarries pay more
+## 0.12.2 (went live 25 December 2026, Worker d6bc6bb5; back to 0.12.1: `npx wrangler rollback 57384e09-faea-4583-9760-d11ff660d36f`): mills and quarries pay more
 
 Connor: "the resource gathering part of it, the machines … don't really help a whole lot. Just make sure it's balanced, but push an update by yourself that involves buffing those maybe a little bit." (25 Dec)
 - **A Lumber mill pays 10 wood (was 6), a Quarry 8 stone (was 4)**, to each living teammate every 10 s (`BUILDINGS.income` in `data.js`). Costs, health, points and the limit of 2 each are the same. Their tips in the build menu now say the amount, and `sim_check` fails if the words and the payout differ.
