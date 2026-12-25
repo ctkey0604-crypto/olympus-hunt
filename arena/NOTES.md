@@ -1,9 +1,27 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.13.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.13.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.13.1 (built and checked 25 December 2026, NOT live yet: it waits for Connor's go-ahead): the Mortar hits harder, mills and quarries help whoever is short
+
+**The Mortar against what's built.** Connor, passing on a player: "morters need building damage buff", "take with grain of salt" (25 Dec). Measured first, and the player was right.
+- **What was wrong:** somebody alone at a mortar 150 to 200 px from a real fort (2.5 minutes in, defenders and all, 30 forts) got off 2.4 shells in 10 s before they were killed or it was broken. A wooden wall took 3 shells and stone 8, so in 60% of tries nothing broke at all. An axe opens stone in about 14 s; a mortar needed 36.
+- **Now** (`BUILDINGS.mortar`, data.js): 125 to walls and doors of wood, 112 to stone, 150 to buildings (90, 75, 110). Shells right on it: wooden wall 2, stone 5, watchtower 7, armory 8. A Hearth still takes nothing.
+- **Measured, before and now:** breaks through in 40% of tries, now 73%; the first piece after 11 s, now 6. With the shooter never dying (18 forts, 60 s) a fort loses 9%, now 10%, at worst 26 and 27%: the mortar itself gets broken. 125, 140, 180 was hardly better (77%).
+
+**The Mortar against people** ("they should proly do more player damage considering how easy they are to dodge"): 95 in the middle, 40 at the rim (60, 30). The ring shows when the shell goes up, 0.8 s before it lands, and walking clears it in 0.6 s (sprinting 0.4), so one that lands has to count. Never full health (125) in one: `gun_check`. The ring, the reload and the reach are as they were. Bots, 48 matches: takedowns 2.2 a match, now 3.4 (of about 155); 110 and 50 gave 3.8.
+
+**Mills and quarries** ("the producers are still lacking"): **double to whoever holds under 100 of it** (`BUILDINGS.income.low`, `more`; the payout's event lists them, so the number over your head is what you got).
+- Chopping gives about 17 wood a second and a mill 1, so it never felt like much; but more for everybody only spills over full packs (0.12.2). Half the players hold under 100 wood and 79% under 100 stone, and that's who is building.
+- A player a minute, from the machines: wood 38, now 47; stone 30, now 44; as much spilled as before (10%, 11%).
+- **They already mattered to a team:** one that gets no payouts won 10 of 60 (20 would be even), now 9.
+
+**Hearths have 360 health (400).** With the rest in, forts held better: 1.57 went out a match against 1.79 (144 matches each, ± 0.07), the wrong way for "actually break the fort". At 360: 1.78.
+
+**Checks:** all 32 pass (the online ones against the local server), and one payday watched in the real page. Nobody has tried it on a real phone yet.
 
 ## 0.13.0 (LIVE since 25 December 2026, Worker 8d3c5142; back to 0.12.2: `npx wrangler rollback d6bc6bb5-1715-467e-9cb9-70f3183d79e0`): teammates break in with you, better doors and Outposts, a leak
 
@@ -986,7 +1004,7 @@ says go. (Done 17 Dec: diagonal walking frames, the "tap to start" title.)
   flattens anyone standing in the ring. Rare and Legendary loot twinkles instead of having a light column.
 - **Known gaps:**
   - Bot raids: a team plans a raid every minute or two; its fighters meet outside the target fort, hack at the same
-    door or wall until there's a way in, then at the Hearth (400 health). One falls about twice a match (0.9.0; `siege_check`).
+    door or wall until there's a way in, then at the Hearth (360 health; 400 until 0.13.1). One falls about twice a match (0.9.0; `siege_check`).
   - Fists are only what's in your empty hand: everyone comes back with a weapon. The punch animation also
     shows when gathering.
 

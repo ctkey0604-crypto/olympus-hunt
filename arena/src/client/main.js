@@ -794,7 +794,7 @@ function onEvent(e) {
         fx.rings.push({ x: e.x, y: e.y + 6, r0: 6, r1: 26, life: 0.45, max: 0.45, col: TEAMS[e.team].light });
         num(e.x, e.y - 30, `+${e.n} ${e.res}`, col);
       }
-      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.low && e.low.includes(me.id) ? e.n * BUILDINGS.income.more : e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;

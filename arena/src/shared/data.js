@@ -62,13 +62,13 @@ export const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
   stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
-  hearth:  { kind: 5, name: 'Hearth', hp: 400, mat: 'hearth' },   // (one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
+  hearth:  { kind: 5, name: 'Hearth', hp: 360, mat: 'hearth' },   // (400 until 0.13.1. one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
-             blurb: '10 wood for each of your team every 10 s. Build it by trees, anywhere' },
+             blurb: '10 wood for each of your team every 10 s, double under 100. Build it by trees, anywhere' },
   quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
-             blurb: '8 stone for each of your team every 10 s. Build it by rocks, anywhere' },
+             blurb: '8 stone for each of your team every 10 s, double under 100. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
@@ -86,7 +86,8 @@ export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 
 // What the buildings do, tuned here.
 export const BUILDINGS = {
   // Mills and quarries: to every teammate, every 10 s. (6 and 4 until 25 Dec. Connor: "they don't really help a whole lot". Past 10 wood, packs fill up and it's wasted.)
-  income: { every: 10, wood: 10, stone: 8 },
+  // low, more: whoever holds less than low of it gets more times as much, so it goes to who's building (0.13.1: "the producers are still lacking").
+  income: { every: 10, wood: 10, stone: 8, low: 100, more: 2 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
@@ -97,7 +98,9 @@ export const BUILDINGS = {
   // the first. dmg to people in the middle, edge at the rim; mech: a Golem.
   // wood (walls, doors), stone (walls), building: what's built there loses that in the middle, half at the rim (Connor, 24 Dec: "it should
   // damage buildings"). A Hearth nothing at all: someone has to walk in and put it out.
-  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 90, stone: 75, building: 110 },
+  // 90, 75, 110 until 0.13.1: whoever is at one gets off two or three shells before they're stopped, and a wooden wall took three, stone eight.
+  // dmg, edge 60, 30 until 0.13.1: walking clears the ring in 0.6 s, so one that lands has to count. Never full health (125) in one.
+  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 95, edge: 40, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 125, stone: 112, building: 150 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {

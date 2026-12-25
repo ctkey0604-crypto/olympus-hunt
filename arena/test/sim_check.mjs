@@ -131,18 +131,19 @@ async function main() {
 // Mills and quarries: a payday gives every living teammate what the building's own words say, nobody else, and never past a full pack.
 {
   const B = BUILDINGS.income, was = failures, m = createMatch({ seed: 11, cfg: makeConfig({}) }), max = m.cfg.gather.max;
-  for (const [kind, res] of [['mill', 'wood'], ['quarry', 'stone']]) if (!PIECES[kind].blurb.startsWith(`${B[res]} ${res} `) || !PIECES[kind].blurb.includes(`every ${B.every} s`)) fail(`${kind}: it says "${PIECES[kind].blurb}" but pays ${B[res]} ${res} every ${B.every} s`);
+  for (const [kind, res] of [['mill', 'wood'], ['quarry', 'stone']]) if (!PIECES[kind].blurb.startsWith(`${B[res]} ${res} `) || !PIECES[kind].blurb.includes(`every ${B.every} s, double under ${B.low}.`) || B.more !== 2) fail(`${kind}: it says "${PIECES[kind].blurb}" but pays ${B[res]} ${res} every ${B.every} s`);
   while (m.phase !== 'live') stepMatch(m, {});
   const c = Math.floor(m.map.cx / m.map.tile); addPiece(m, c - 4, c, 'mill', 0); addPiece(m, c + 3, c, 'quarry', 0);
   const mates = m.fighters.filter(f => f.team === 0), foes = m.fighters.filter(f => f.team !== 0);
   for (const f of m.fighters) f.wood = f.stone = 100;
-  mates[1].wood = mates[1].stone = max - 1; mates[2].alive = false; mates[2].respawnT = 99;
-  let paid = 0; for (let i = 0; i < B.every * m.cfg.tickRate; i++) { stepMatch(m, {}); paid += m.events.filter(e => e.type === 'income').length; }
+  mates[1].wood = mates[1].stone = max - 1; mates[2].alive = false; mates[2].respawnT = 99; mates[3].wood = B.low - 1; mates[3].stone = 0;
+  let paid = 0; for (let i = 0; i < B.every * m.cfg.tickRate; i++) { stepMatch(m, {}); for (const e of m.events) if (e.type === 'income') { paid++; if (e.low.join() !== String(mates[3].id)) fail(`income: double for ${e.low}, not just ${mates[3].id}`); } }
   if (paid !== 2) fail(`income: ${paid} payouts in ${B.every} s from one mill and one quarry`);
   if (mates[0].wood !== 100 + B.wood || mates[0].stone !== 100 + B.stone) fail(`income: a teammate got ${mates[0].wood - 100} wood and ${mates[0].stone - 100} stone`);
+  if (mates[3].wood !== B.low - 1 + B.wood * 2 || mates[3].stone !== B.stone * 2) fail(`income: someone short of it got ${mates[3].wood - B.low + 1} wood and ${mates[3].stone} stone`);
   if (mates[1].wood !== max || mates[1].stone !== max) fail('income: a nearly full pack did not stop at full');
   if (mates[2].wood !== 100 || foes.some(f => f.wood !== 100 || f.stone !== 100)) fail('income: someone down, or an enemy, was paid');
-  if (failures === was) console.log(`Mills and quarries: ${B.wood} wood and ${B.stone} stone to each living teammate every ${B.every} s, nobody else, never past ${max}`);
+  if (failures === was) console.log(`Mills and quarries: ${B.wood} wood and ${B.stone} stone to each living teammate every ${B.every} s, double under ${B.low}, nobody else, never past ${max}`);
 }
 
 // Hearths: putting out an enemy Hearth scores its points (or wins the match, if set to), and only for the other team.

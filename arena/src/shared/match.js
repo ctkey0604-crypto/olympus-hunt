@@ -446,9 +446,9 @@ function updateBuildings(m, dt) {
   const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
   for (const tm of m.teams) for (const b of buildingsOf(m, tm.id)) {
     if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
-      const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res];
-      for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
-      emit(m, 'income', { id: b.id, team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+      const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res], low = [];
+      for (const f of m.fighters) if (f.team === tm.id && f.alive) { const k = f[res] < B.income.low ? B.income.more : 1; if (k > 1) low.push(f.id); f[res] = Math.min(m.cfg.gather.max, f[res] + n * k); }
+      emit(m, 'income', { id: b.id, team: tm.id, res, n, low, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
     if (b.kind === 'tower' || b.kind === 'turret') {
       const D = B[b.kind];
