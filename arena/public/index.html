@@ -872,7 +872,8 @@ body.starting #menu .lobby{opacity:0;transition:none}
 body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #menu .lobby-play,body.starting #menu .lobby-info,body.starting #menu .lobby-stage{animation-play-state:paused}
 /* a side panel slides in from the right and back out; a different tab fades in */
 .lobby-panel:not([hidden]){animation:fromRight .24s cubic-bezier(.2,.8,.3,1)}
-.lobby-panel.closing{animation:toRight .16s ease-in forwards;pointer-events:none}
+.lobby-panel.closing{animation:panelFade .2s ease-out forwards;pointer-events:none}
+@keyframes panelFade{to{opacity:0}}
 .lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
 /* a match: the scores drop in, your bars rise, the corners slide in */
 /* (backwards, not both: once in place they leave nothing behind. A finished slide that stays "on" makes its box the
@@ -1253,7 +1254,7 @@ body.pale #perf{background:#140d0bb8}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.12.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.12.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1334,12 +1335,12 @@ body.pale #perf{background:#140d0bb8}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.12.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.12.1 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.12.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.12.1.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1360,7 +1361,7 @@ body.pale #perf{background:#140d0bb8}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.12.0";
+const ARENA_VERSION = "0.12.1";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -10439,9 +10440,10 @@ function buildMenu(onPlay) {
   const open = name => {
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
     clearTimeout(closing); panel.classList.remove('closing');
-    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); }, 160); }   // slides away, then goes
-    else panel.hidden = false;
-    panel.dataset.open = same ? '' : name;
+    // Closing: it fades out just as it is, and only then is it emptied. (Its name went at once before, and with it its width: a wide menu shrank to half as it left.)
+    const cards = into => { for (const id of ['levelCard', 'dailyCard']) into.appendChild($(id)); }, side = document.querySelector('.lobby-side');
+    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); panel.dataset.open = ''; cards(side); }, 200); }
+    else { panel.hidden = false; panel.dataset.open = name; }
     $('panelTitle').textContent = TITLES[name] || '';
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
@@ -10450,11 +10452,10 @@ function buildMenu(onPlay) {
     if (!same) document.dispatchEvent(new CustomEvent('panelopen', { detail: name }));
     // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
     // panel while it's open (on a phone the left side has no room, so this is where they're seen)
-    const inPanel = !same && name === 'progress', side = document.querySelector('.lobby-side'), tab = $('tab-progress');
-    for (const id of ['levelCard', 'dailyCard']) (inPanel ? tab : side).appendChild($(id));
+    if (!same) cards(name === 'progress' ? $('tab-progress') : side);
   };
   $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
-  $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
+  $('panelClose').addEventListener('click', () => { const p = $('lobbyPanel'); if (!p.hidden && !p.classList.contains('closing')) open(p.dataset.open); });
   const rows = $('ptRows');
   const drawPt = () => {
     rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {
