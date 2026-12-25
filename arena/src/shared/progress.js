@@ -74,7 +74,11 @@ export function challengesFor(day) {
 }
 export const FIRST_WIN_XP = 150;
 
-// CRATES. Rare, and always a skin: one every CRATE_LEVELS levels, and one for every CRATE_DAYS days (any days) you finish all three challenges.
-export const CRATE_LEVELS = 5;
-export const CRATE_DAYS = 7;
-export const cratesFor = (from, to) => Math.max(0, Math.floor(to / CRATE_LEVELS) - Math.floor(from / CRATE_LEVELS));
+// CRATES, always with a skin you don't have (client/crates.js). Four ways to get one: every CRATE_LEVELS levels, every CRATE_WINS wins, each day you
+// finish all three challenges, and now and then one lies in the big chests in the middle or in a supply crate (CRATE_FIND: how often).
+export const CRATE_LEVELS = 3;
+export const CRATE_WINS = 5;
+export const CRATE_FIND = { big: 0.07, ship: 0.1 };
+export const cratesFor = (from, to, each = CRATE_LEVELS) => Math.max(0, Math.floor(to / each) - Math.floor(from / each));
+// Wins from before they gave crates (0.16.0): the last three crates' worth still count.
+export const winsPaid = wins => Math.max(0, wins - CRATE_WINS * 3);

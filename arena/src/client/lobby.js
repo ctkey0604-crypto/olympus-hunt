@@ -2,7 +2,7 @@
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
 
-import { skinTabs, skinTab, skinsShown, anyNewSkin, wear } from './crates.js';
+import { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear } from './crates.js';
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } from '../shared/data.js';
 import { LEVEL_XP } from '../shared/progress.js';
 import { myLevel, topLevel, Dev } from './menus.js';
@@ -88,7 +88,7 @@ export function initLobby(settings, save) {
       L.tryOn = { k: b.dataset.k, i: +b.dataset.i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; drawLocker();
     }
     else if (b.dataset.ck) { wear(b.dataset.ck, +b.dataset.ci); L.tryOn = null; drawLocker(); }
-    else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
+    else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }, b.dataset.k === 'hat' ? { head: 0 } : {}); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
       const c = {}, lv = topLevel();
@@ -96,7 +96,7 @@ export function initLobby(settings, save) {
         const open = CUSTOM[k].options.map((o, i) => i).filter(i => unlockLevel(k, i) <= lv);
         c[k] = open[Math.floor(Math.random() * open.length)];
       }
-      settings.look = Object.assign({}, settings.look || {}, c); save(); drawLocker();   // (skins from crates stay on)
+      settings.look = Object.assign({}, settings.look || {}, c, { head: 0 }); save(); drawLocker();   // (the rest from crates stays on)
     }
   });
   $('locker').addEventListener('input', e => {
@@ -333,7 +333,7 @@ export const playerName = () => (L.settings.name || '').trim() || Acct.name || '
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
 function portrait(c, k, i, s = 3) {                   // your fighter from the waist up, with choice i of k, s screen pixels a pixel
-  const look = lookFrom(Object.assign({}, c, { [k]: i })), key = s + JSON.stringify(look);
+  const look = lookFrom(Object.assign({}, c, { [k]: i }, k === 'hat' ? { head: 0 } : {})), key = s + JSON.stringify(look);
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
   const fr = bodyFrames(look).front.idle, img = fr.n, h = Math.max(8, img.height - 9);   // head and shoulders
   const cv = document.createElement('canvas'); cv.width = (img.width + 2) * s; cv.height = (h + 1) * s;
@@ -363,7 +363,7 @@ export function drawLocker() {
   const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
   const tab = tabNow();
   const tile = (k, i, kind) => {
-    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i, trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
+    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i && !(k === 'hat' && c.head), trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
     const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
     const pic = kind === 'tiles' ? `<img src="${portrait(c, k, i, ps)}" alt="">` : `<i class="chip" style="--c:${col[0]};--d:${col[1]}"></i>`;
     return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''} t${tier}" data-k="${k}" data-i="${i}"` +
@@ -372,7 +372,7 @@ export function drawLocker() {
   };
   const part = ([k, kind, label]) => {
     return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}` +
-      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}</div></section>`;
+      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}${k === 'hat' ? skinTiles('head', true, i => portrait(c, 'head', i, ps)) : ''}</div></section>`;
   };
   // what a tapped locked piece is, while you try it on
   let info = '';
@@ -383,7 +383,7 @@ export function drawLocker() {
   $('locker').innerHTML =
     (tab.crate ? '' : `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>`) +
     `<div class="lktabs" role="tablist">${allTabs().map(t => {
-      const nw = t.crate ? t.fresh : t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
+      const nw = t.crate ? t.fresh : (t.id === 'hat' && newHead()) || t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
       return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
     }).join('')}</div>` +
     (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s colour, with your outfit on the trim.</p>' : ''));
@@ -397,6 +397,7 @@ const lockerOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p
 function markSeen() {
   const tab = tabNow(), seen = new Set(L.settings.seen || []);
   if (tab.crate) { skinsShown(tab.id); return; }
+  if (tab.id === 'hat') skinsShown('head');
   let changed = false;
   for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
   if (changed) { L.settings.seen = [...seen]; L.save(); }
@@ -495,7 +496,7 @@ export function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
+  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
   placeStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');

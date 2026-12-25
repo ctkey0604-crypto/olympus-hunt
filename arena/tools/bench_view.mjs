@@ -28,8 +28,8 @@ async function open(name) {
     m.fighters.forEach((f, i) => { const a = i * 2.4, d = 14 + 5 * i; f.x = f.px = x0 + Math.cos(a) * d; f.y = f.py = y0 + Math.sin(a) * d * 0.6; f.moving = true; f.shieldT = 0; if (calm && f !== me) { f.x = f.px = x0 + 900; } });
     if (!calm) [[-60, 0], [50, 30], [10, -40]].forEach(([x, y], i) => m.fires.push({ id: 900 + i, x: x0 + x, y: y0 + y, r: 22, t: 1, max: 1, team: 1, owner: 0, acc: 0 }));
     if (mechs && m.cfg.mech) m.fighters.filter(f => f !== me).filter((f, i) => i % 6 === 0).slice(0, 3).forEach((f, i) => { f.mech = { hp: 1500 - i * 400, max: 2600, boltT: 1e9, wakeT: 0 }; f.r = 11; f.x = f.px = x0 + [-50, 45, 5][i]; f.y = f.py = y0 + [10, 20, -45][i]; f.aim = [0, 3, 1.6][i]; });
-    // (file.html+skins: +spells and +mechs with every one of the 18 in an aura and skins)
-    if (skins) { m.fighters.forEach((f, i) => { f.look = { ...f.look, skins: [1 + i % 10, 1 + i % 10, 1 + (i + 9) % 10, 1 + i % 10, 1 + i % 9] }; if (f.mech) f.mech.skin = 1 + i % 10; }); Object.values(m.builds).forEach((b, i) => { b.by = m.fighters[i % 18].id; }); }
+    // (file.html+skins: +spells and +mechs with every one of the 18 in an aura and skins, swinging twice a second, and a dozen arrows about)
+    if (skins) { m.fighters.forEach((f, i) => { f.look = { ...f.look, skins: [1 + i % 10, 1 + i % 10, 1 + (i + 9) % 10, 1 + i % 10, 1 + i % 9, 1 + i % 13, 1 + i % 12] }; if (f.mech) f.mech.skin = 1 + i % 10; }); Object.values(m.builds).forEach((b, i) => { b.by = m.fighters[i % 18].id; }); }
     const sk = skins ? { skin: 10 } : {}, x = me.x, y = me.y; let n = 0;
     window.hfPause(); document.getElementById('pause').style.display = 'none'; G.recs = [];
     // (file.html+mortars: three shells in the air and three bursts, all the time: far more than a match ever has)
@@ -40,8 +40,10 @@ async function open(name) {
       booms.forEach((o, i) => { o.life = o.max * (1 - ((n + i * 8) % 25) / 25) + 0.001; if (!G.fx.booms.includes(o)) G.fx.booms.push(o); });
     };
     // (file.html+spells: a Fireball going off twice a second, a frost, a mending and a ward, all the time)
+    const arrows = skins ? m.fighters.slice(0, 12).map((f, i) => ({ id: 95e4 + i, kind: 'arrow', owner: f.id, team: f.team, vx: 400 * Math.cos(i), vy: 400 * Math.sin(i), life: 9, max: 9, dodged: [], x: x - 90 + i * 16, y: y + 30 - i * 5, px: x - 90 + i * 16, py: y + 30 - i * 5 })) : []; m.projectiles.push(...arrows);
+    const swings = () => { m.fighters.forEach((f, i) => { if ((sn + i * 5) % 30 === 0) G.fx.slashes.push({ x: f.x, y: f.y, aim: i, w: ['sword', 'axe', 'scythe', 'spear', 'mace', 'dagger'][i % 6], side: i % 2 ? 1 : -1, age: 0, max: [7, 8, 9, 10, 11, 12, 6].includes(1 + i % 13) ? 0.42 : 0.14, skin: f.look.skins[5], col: '#9bbb55' }); }); };
     let sn = 0; const cast = () => {
-      sn++; const F = G.fx, on = { id: me.id }; me.wardT = m.time + 3;
+      sn++; if (skins) swings(); const F = G.fx, on = { id: me.id }; me.wardT = m.time + 3;
       if (sn % 30 === 1) { F.spells.push({ k: 'fireball', x: x + 60, y, r: 36, turn: sn % 6, life: 0.95, max: 0.95, ...sk }); F.booms.push({ x: x + 60, y: y - 6, r: 40, life: 0.42, max: 0.42 }); for (let i = 0; i < 4; i++) F.booms.push({ x: x + 60 + Math.cos(i * 1.7) * 29, y: y - 6 + Math.sin(i * 1.7) * 20, r: 15, life: 0.35 + i * 0.06, max: 0.26 }); }
       if (sn % 60 === 5) F.spells.push({ k: 'frost', x: x - 20, y, life: 1.6, max: 1.6, ...sk }, { k: 'mend', x: x - 50, y: y + 20, life: 1, max: 1, ...sk });
     };

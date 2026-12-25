@@ -12,7 +12,7 @@ import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { joinSeat, leaveSeat, teamForPeople } from '../src/shared/seats.js';
 import { TEAMS, lookFrom, PAGE } from '../src/shared/data.js';
-import { cleanSave } from '../src/shared/save.js';
+import { keepSkins } from '../src/shared/save.js';
 import { oldPage } from '../src/shared/loot.js';
 import { syncCopy, diff, keyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
 import { cleanChat } from '../src/shared/chat.js';
@@ -413,7 +413,7 @@ async function saveApi(req, env, key) {
   const text = await req.text(); if (text.length > 12000) return json({ error: 'Too big' }, 413);
   let b; try { b = JSON.parse(text); } catch (e) { b = null; }
   if (!b || !Number.isInteger(b.rev) || b.rev < 0 || typeof b.id !== 'string' || !/^[a-z0-9]{4,16}$/.test(b.id) || !b.data || typeof b.data !== 'object') return json({ error: 'Not a save' }, 400);
-  const data = JSON.stringify(cleanSave(b.data)), was = await row();
+  const was = await row(), data = JSON.stringify(keepSkins(b.data, was.data));
   if (was.rev === b.rev) {
     const ids = JSON.stringify([...was.ids, b.id].slice(-20));
     const r = b.rev ? await DB.prepare('UPDATE saves SET rev = rev + 1, data = ?, ids = ?, at = ? WHERE key = ? AND rev = ?').bind(data, ids, now, key, b.rev).run()

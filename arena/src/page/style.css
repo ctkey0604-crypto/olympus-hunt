@@ -415,6 +415,7 @@ body.building #armoryPick{display:none}
 #daily li.done span{color:var(--bone-mute);text-decoration:line-through}
 #daily li.done i::after{background:var(--olive)}
 #daily li.done small{color:var(--olive)}
+#daily .dcrate{display:flex;align-items:center;gap:8px;padding-top:7px;border-top:1px solid var(--line)}#daily .dcrate span{flex:1}#daily .dcrate .cratepic{height:24px;width:30px;zoom:.5}#daily .dcrate:not(.done) small{color:var(--gold)}#daily .dcrate.done span{text-decoration:none}
 #meLv{font-size:12px;color:var(--gold);letter-spacing:.08em;text-shadow:0 1px 0 #000;margin-top:-2px}
 @media (max-height:620px){#dailyCard{display:none}}
 @media (max-height:500px){.lobby-side{display:none}}
@@ -870,7 +871,8 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 .lobby-panel[data-open="locker"]{width:min(560px,94vw)}
 #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
 #locker{display:grid;gap:10px}
-.lktabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.lktabs button{grid-column:span 4}.lktabs button:nth-child(-n+4){grid-column:span 5}   /* four of clothes, then five out of crates */
+.lktabs{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
 .lktabs::-webkit-scrollbar{display:none}
 .lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .lktabs button small{font-size:10.5px;color:var(--bone-mute)}
@@ -1056,17 +1058,19 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 @media (max-width:1599px){#hud:has(#board:not([hidden])) :is(#mini,#perf){visibility:hidden}}
 @media (max-height:500px){#hud:has(#board:not([hidden])) #chatLog{visibility:hidden}}
 /* building on a phone: a finger held on one of your pieces fills this ring, then its panel opens (input.js) */
-#holdRing{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;--p:0;background:conic-gradient(#ebc152 calc(var(--p) * 1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);filter:drop-shadow(0 0 2px #000)}
+#holdRing{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;--hold:0;background:conic-gradient(#ebc152 calc(var(--hold) * 1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);filter:drop-shadow(0 0 2px #000)}
 #holdRing.go{animation:holdFill .45s linear forwards}
-@property --p{syntax:'<number>';inherits:false;initial-value:0}
-@keyframes holdFill{to{--p:100}}
+@property --hold{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes holdFill{to{--hold:100}}
 body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left third; the rest of the ground is for building (tap, drag) */
 
 /* crates (crates.js): the panel, and one being opened over everything */
 .lobby-panel[data-open="crates"]{width:min(560px,94vw)}
 #crates{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0 10px}
 #crates canvas{width:120px;height:108px;image-rendering:pixelated}#crates b{font-family:var(--display);font-weight:400;font-size:26px;line-height:1;color:var(--bone)}
-#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{max-width:270px;font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
+#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
+.crways{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:9px;width:min(300px,100%);text-align:left}.crways li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:baseline;font-size:14px;color:var(--bone)}
+.crways li i{grid-column:1/-1;display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}.crways li i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--gold)}.crways li.done i::after{background:var(--olive)}#crates .crways li.done small{color:var(--olive)}
 .crshow{display:flex;align-items:center;gap:14px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .crshow canvas{width:300px;height:172px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}
 .crshow div{display:grid;gap:5px;justify-items:start;padding-right:10px}.crshow b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--bone)}.crshow span{font-size:13px}.crshow small{font-size:12px;color:var(--bone-mute)}.crshow .word{min-height:40px;padding:8px 16px}
@@ -1074,7 +1078,8 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 .lobby-nav button.hascrate{position:relative}
 .lobby-nav button.hascrate::after{content:attr(data-n);position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;font-size:10.5px;line-height:15px;text-align:center;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
 .cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
-.unlock .cratepic{width:30px;height:24px;margin:6px;background:linear-gradient(#5a3a22,#5a3a22) 0 7px/100% 2px no-repeat,linear-gradient(90deg,transparent 12px,#ebc152 12px 18px,transparent 18px),linear-gradient(#9c6a3e,#8a5a34);box-shadow:0 0 0 2px #000}
+.unlock .cratepic{width:30px;height:24px;margin:6px}
+.cratepic{flex:none;background:linear-gradient(#5a3a22,#5a3a22) 0 7px/100% 2px no-repeat,linear-gradient(90deg,transparent 12px,#ebc152 12px 18px,transparent 18px),linear-gradient(#9c6a3e,#8a5a34);box-shadow:0 0 0 2px #000}
 #crateBox{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--r) 20%,#120c09) 0,#0b0706f7 62%);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #crateBox[hidden]{display:none}
 #crTap{background:none;border:0;box-shadow:none;padding:0;cursor:pointer;outline-offset:-6px}
@@ -1083,7 +1088,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crSay{margin:0;font-family:var(--display);font-size:26px;line-height:1;color:var(--bone)}#crSay:empty{display:none}
 #crName{display:grid;gap:4px;animation:popIn .3s ease-out}#crName[hidden]{display:none}#crName b{font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;color:var(--bone)}#crName small{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--r)}
 #crBtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;animation:fadeIn .3s .15s both}#crBtns[hidden]{display:none}#crBtns button:not(.big){min-height:44px;padding:8px 16px;background:#2a1e14;color:var(--bone);border:0;border-radius:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line)}#crBtns .big{font-size:24px;padding:10px 28px}
-@media (max-height:500px){#crates{gap:9px;padding:4px 0}#crates canvas{width:80px;height:72px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
+@media (max-height:500px){#crates{gap:7px;padding:0}#crates canvas{width:60px;height:54px}.crways{gap:6px}.crways li{font-size:13px;gap:3px 10px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
   #crFoot{height:104px;gap:7px}#crCanvas{width:min(760px,100vw,calc((100vh - 108px)*1.532))}#crName b{font-size:28px}#crName small{font-size:11px}#crBtns .big{font-size:19px;padding:8px 22px}}
 @media (max-width:460px){.crshow{flex-direction:column;align-items:stretch;padding-bottom:10px}.crshow canvas{align-self:center}.crshow div{padding:0 12px}}
 #crateBox.hit{animation:crHit .42s steps(12)}

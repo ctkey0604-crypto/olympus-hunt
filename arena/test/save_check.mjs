@@ -1,18 +1,26 @@
 // Progress saved to accounts. The joining rules first; then, with a server in test sign-in mode (npx wrangler dev --var OH_API:stub), two browsers and one account.
 //   node test/save_check.mjs [http://127.0.0.1:8787]
 import { createRequire } from 'node:module';
-import { cleanSave, mergeSave, sameSave } from '../src/shared/save.js';
+import { cleanSave, mergeSave, sameSave, keepSkins } from '../src/shared/save.js';
+import { cratesFor, CRATE_WINS } from '../src/shared/progress.js';
 import { readFileSync } from 'node:fs';
 let bad = 0; const ok = (v, what) => { if (!v) bad++; console.log(v ? 'ok  ' : 'FAIL', what); }, sleep = ms => new Promise(r => setTimeout(r, ms));
 // ---- the rules ----
 const sv = o => cleanSave({ matches: 0, xp: 0, crated: 1, ...o });
 { const j = cleanSave({ xp: 'lots', kills: -5, wins: 1e99, skins: ['golem:3', 'golem:3', 'golem:999', '__proto__'], crates: 1e9, look: { golem: 99, hair: 1, x: 5 }, daily: { day: 'now' }, evil: 1 });
-  ok(j.xp === 0 && j.kills === 0 && j.skins.length === 1 && j.crates <= 39 && j.look.hair === 1 && !j.look.golem && !j.daily && !('evil' in j), 'only what a save should hold gets in'); ok(sameSave(j, cleanSave(j)) && cleanSave(null).xp === 0, 'and cleaning twice changes nothing'); }
+  ok(j.xp === 0 && j.kills === 0 && j.skins.length === 1 && j.crates < 200 && j.look.hair === 1 && !j.look.golem && !j.daily && !('evil' in j), 'only what a save should hold gets in'); ok(sameSave(j, cleanSave(j)) && cleanSave(null).xp === 0, 'and cleaning twice changes nothing'); }
 const base = sv({ matches: 10, xp: 1000, crates: 2, crated: 4, skins: ['fire:1'] });
 { const a = mergeSave(base, sv({ ...base, matches: 12, xp: 1300 }), sv({ ...base, matches: 11, xp: 900 })); ok(a.matches === 13 && a.xp === 1200, 'two devices: what each did is added, a loss on one too'); }
-{ const a = mergeSave(base, sv({ ...base, crates: 3, crated: 5 }), sv({ ...base, crates: 3, crated: 5 })); ok(a.crates === 3, 'the same new level on both gives one crate'); }
+{ const a = mergeSave(base, sv({ ...base, crates: 3, crated: 6 }), sv({ ...base, crates: 3, crated: 6 })); ok(a.crates === 3, 'the same new level on both gives one crate'); }
 { const a = mergeSave(base, sv({ ...base, crates: 1, skins: ['fire:1', 'golem:2'] }), sv({ ...base, crates: 1, skins: ['fire:1', 'golem:2'] })); ok(a.crates === 1 && a.skins.length === 2, 'the same skin out of a crate on both: one of the crates comes back'); }
 { const d = { day: '2026-12-25', prog: [9, 9, 9], done: [true, true, true], crate: true }, b0 = sv({ ...base, days: 6 }), x = sv({ ...b0, days: 7, crates: 3, daily: d }), a = mergeSave(b0, x, x); ok(a.days === 7 && a.crates === 3, 'the same day finished on both counts once'); }
+{ const x = { ...base, wins: 4, cratedWins: 4 }, a = mergeSave(sv(x), sv({ ...x, wins: 5, cratedWins: 5, crates: 3 }), sv({ ...x, wins: 6, cratedWins: 6, crates: 3 })); ok(a.wins === 7 && a.crates === 3, 'the same fifth win on both gives one crate'); }
+{ let r = 7, off = 0; const R = n => (r = (r * 16807) % 2147483647) % n, give = s => { s.crates += cratesFor(s.cratedWins, s.wins, CRATE_WINS); s.cratedWins = Math.max(s.cratedWins, s.wins); };   // three devices winning at random: a crate for every five, however they join
+  for (let g = 0; g < 200; g++) { let srv = sv({}), won = 0; const D = [0, 1, 2].map(() => ({ me: sv({}), base: sv({}) }));
+    const sync = d => { d.me = mergeSave(d.base, d.me, srv); give(d.me); srv = keepSkins(d.me, srv); d.base = srv; };
+    for (let k = 0; k < 60; k++) { const d = D[R(3)]; if (R(3)) { d.me.wins++; won++; give(d.me); } else sync(d); } D.forEach(sync); D.forEach(sync); if (srv.wins !== won || srv.crates !== Math.floor(won / CRATE_WINS)) off++; }
+  ok(!off, 'three devices winning at random: one crate for every five wins, never more or fewer' + (off ? ` (${off} of 200 wrong)` : '')); }
+{ const a = keepSkins({ ...base, skins: ['fire:1'] }, { ...base, wins: 20, cratedWins: 20, skins: ['fire:1', 'head:3', 'trail:2'] }); ok(a.skins.length === 3 && !a.cratedWins && keepSkins({ ...base, wins: 20 }, { ...base, wins: 20, cratedWins: 20 }).cratedWins === 20, 'a page from before a skin existed can’t lose it for you'); }
 { const a = mergeSave(null, sv({ xp: 500, crates: 3, crated: 6 }), sv({ xp: 9000, crates: 0, crated: 6, skins: ['fire:1', 'fire:2', 'fire:3'] })); ok(a.xp === 9000 && a.crates === 0 && a.skins.length === 3, 'a device joining an account: the better of the two, and no second lot of crates'); }
 { let r = 5, wrong = 0; const R = n => (r = (r * 16807) % 2147483647) % n;       // three devices at random, some answers lost: nothing lost, nothing twice
   for (let g = 0; g < 300; g++) {

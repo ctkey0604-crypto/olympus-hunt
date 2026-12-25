@@ -213,15 +213,16 @@ export const UNLOCKS = {
   outfit: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 8, 11, 15],
 };
 export const unlockLevel = (k, i) => (UNLOCKS[k] && UNLOCKS[k][i]) || 1;
-// SKINS, out of crates (client/crates.js): how your Golem, the buildings you put up, your Fireball and your other spells look, to everybody. Looks only:
+// SKINS, out of crates (client/crates.js): how your Golem, the buildings you put up, your Fireball, your other spells, your swings and you look, to everybody. Looks only:
 // nothing here changes a rule. (Buildings: the big ones, each in its builder's skin. Walls,
 // fences and doors are shared and join up, so they're always plain: teammates' skins can't clash. Connor, 24 Dec.) 0 is the plain one everyone has. Saves keep the number: add new ones at the end of a list. tier: SKIN_TIERS.
 //   golem, build   cols: stone and wood, dark to light. gem: crystal, light to dark. fleck, every: a pixel here and there in another colour.
-//                  pat: that other colour as a pattern instead (stripes, check, drip, shine).
+//                  pat: that other colour as a pattern instead (stripes, check, drip, shine, spots, patches). bands: several sets of cols, in slanting bands.
 //   fire           bit: little leaves, petals, stars... that fly with it (BITS in client/skins.js; magic too).
 //                  cols: white-hot, then cooler: six. magic: brightest to deepest: four. sets: several of those, one after another.
 const RAINBOW = [['#ffffff', '#ffd1d1', '#ff6a6a', '#e03a4a', '#a8203a', '#5a1020'], ['#ffffff', '#fff0b0', '#ffc23c', '#f08a1e', '#b85a12', '#5e2c0a'], ['#ffffff', '#e0ffc8', '#8fe65a', '#46b83a', '#23802e', '#0f401c'],
   ['#ffffff', '#c8fff6', '#4fe0d8', '#22a8c0', '#176a94', '#0c3450'], ['#ffffff', '#d4e0ff', '#7aa0ff', '#4a6af0', '#3040b0', '#181f5e'], ['#ffffff', '#ffd6fa', '#f07ae0', '#c444c0', '#842a90', '#401248']];
+const AURORA = [['#ffffff', '#d0ffe8', '#6af0b0', '#2cb888', '#1c7a6c', '#0c3a3c'], ['#ffffff', '#c8fbff', '#5cd8e8', '#2c9ac8', '#20609c', '#0e2a50'], ['#ffffff', '#e8d4ff', '#b48cff', '#7c50e0', '#4c2c9c', '#22124e']];
 export const SKIN_TIERS = [{ name: 'Everyone’s', color: '#d8ccb4', odds: 0 }, { name: 'Fine', color: '#9bbb55', odds: 50 }, { name: 'Rare', color: '#5b9bd5', odds: 28 }, { name: 'Epic', color: '#b46aff', odds: 14 }, { name: 'Legendary', color: '#ebc152', odds: 6.5 }, { name: 'Mythic', color: '#ff4a6e', odds: 1.5 }];   // odds: of 100 crates
 export const SKINS = {
   golem: [{ name: 'Stone' },
@@ -234,7 +235,14 @@ export const SKINS = {
     { name: 'Cobalt check', tier: 3, cols: ['#1a2c6a', '#28469c', '#3c68cc', '#6c98ee', '#c0dcff'], gem: ['#ffffff', '#fff0a8', '#ebc152'], fleck: '#e8f0ff', pat: 'check' },
     { name: 'Molten', tier: 4, cols: ['#1d1416', '#33201f', '#4a2c26', '#6a3a2a', '#ff8a2b'], gem: ['#fff6d0', '#ffd463', '#ff5a1e'], fleck: '#ff7a2b', every: 9 },
     { name: 'Solid gold', tier: 4, cols: ['#7a4a10', '#b0761a', '#e2ac34', '#ffd463', '#fff6c8'], gem: ['#ffffff', '#ffc8d0', '#e03a4a'], fleck: '#ffffff', pat: 'shine' },
-    { name: 'Starforged', tier: 5, cols: ['#141432', '#22224e', '#343674', '#4e52a0', '#8c92e0'], gem: ['#ffffff', '#ffe8ff', '#ff8fe0'], fleck: '#ffffff', every: 21 }],
+    { name: 'Starforged', tier: 5, cols: ['#141432', '#22224e', '#343674', '#4e52a0', '#8c92e0'], gem: ['#ffffff', '#ffe8ff', '#ff8fe0'], fleck: '#ffffff', every: 21 },
+    { name: 'Copper', tier: 1, cols: ['#5a2a18', '#8c4a28', '#c0703c', '#e09a64', '#f8d0a8'], gem: ['#f0fffc', '#a8f0e4', '#3cc4b8'], fleck: '#6cc4a8', pat: 'drip' },
+    { name: 'Cookie', tier: 2, cols: ['#7a4a22', '#a8703a', '#d09a58', '#e8c084', '#fae4b8'], gem: ['#ffffff', '#ffd1e0', '#ff82ac'], fleck: '#4a2814', pat: 'spots' },
+    { name: 'Slime', tier: 2, cols: ['#1c5a2c', '#2c8a3c', '#4cc04c', '#8ce86a', '#dcffb0'], gem: ['#ffffff', '#f0ffd0', '#c4f06a'], fleck: '#c8ff8c', pat: 'drip' },
+    { name: 'Cow', tier: 3, cols: ['#8c8478', '#bcb4a6', '#e2dccf', '#f6f2ea', '#ffffff'], gem: ['#ffffff', '#ffd1dc', '#ff8fa8'], fleck: '#2c2628', pat: 'patches' },
+    { name: 'Candy cane', tier: 3, cols: ['#a89c98', '#cfc6c0', '#efe8e2', '#fbf8f4', '#ffffff'], gem: ['#f0ffe8', '#a8f08a', '#3cb84a'], fleck: '#e0364a', pat: 'stripes' },
+    { name: 'Poison', tier: 4, cols: ['#161a14', '#242c20', '#36422e', '#4c5c3e', '#a4ff3c'], gem: ['#fbffd8', '#d4ff5a', '#86e01c'], fleck: '#9cff2c', pat: 'drip' },
+    { name: 'Rainbow', tier: 5, gem: ['#ffffff', '#fff6d0', '#ffe07a'], bands: RAINBOW.map(r => [r[4], r[3], r[2], r[1], '#ffffff']) }],
   build: [{ name: 'Plain' }],                              // (no building skins any more, 0.12.0. The place stays: a look's skins go by their order, on older pages too)
   fire: [{ name: 'Fire' },
     { name: 'Emerald', tier: 1, cols: ['#f2ffe0', '#c4f58a', '#7ddc4a', '#46b83a', '#23802e', '#123f1c'] },
@@ -246,7 +254,14 @@ export const SKINS = {
     { name: 'Snowball', tier: 3, bit: 'flake', cols: ['#ffffff', '#f2fbff', '#cfeaff', '#9ccdf0', '#6a9cc8', '#35587c'] },
     { name: 'Shadow', tier: 4, cols: ['#ffffff', '#d8b0ff', '#7a2ad0', '#3c1466', '#241038', '#0e0816'] },
     { name: 'Shooting star', tier: 4, bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#7a9cff', '#3c50c0', '#181f5e'] },
-    { name: 'Rainbow', tier: 5, sets: RAINBOW }],
+    { name: 'Rainbow', tier: 5, sets: RAINBOW },
+    { name: 'Mint', tier: 1, cols: ['#f4fffa', '#c0ffe4', '#6ef0c0', '#30c498', '#1c7e68', '#0e3e38'] },
+    { name: 'Poison', tier: 2, bit: 'bubble', cols: ['#fbffd8', '#dcff6a', '#a4f02c', '#66b81c', '#3a6c1c', '#1c3414'] },
+    { name: 'Lucky clover', tier: 3, bit: 'clover', cols: ['#fbffe8', '#c4f58a', '#6cd04c', '#3a9c3c', '#226a30', '#103a20'] },
+    { name: 'Bats', tier: 3, bit: 'bat', cols: ['#fff0d0', '#ffae48', '#8a4cc8', '#5a2a94', '#38185e', '#180a2c'] },
+    { name: 'Ghost fire', tier: 4, bit: 'ghost', cols: ['#ffffff', '#e4fff8', '#a0f4ec', '#54bcd0', '#2c6e94', '#142c48'] },
+    { name: 'Butterflies', tier: 4, bit: 'butterfly', cols: ['#ffffff', '#ffe28a', '#ff9a5c', '#e05a9c', '#8a3aa8', '#3a1658'] },
+    { name: 'Aurora', tier: 5, sets: AURORA }],
   magic: [{ name: 'Plain magic' },
     { name: 'Amber', tier: 1, cols: ['#fff6d0', '#ffd48a', '#e8963a', '#9c5419'] },
     { name: 'Tide', tier: 1, cols: ['#f0fffc', '#a8f0e4', '#3cc4b8', '#1d6e7a'] },
@@ -257,7 +272,14 @@ export const SKINS = {
     { name: 'Blossom', tier: 3, bit: 'petal', cols: ['#ffffff', '#ffe0ec', '#ff9cc4', '#a83a6c'] },
     { name: 'Heartfelt', tier: 3, bit: 'heart', cols: ['#fff0f4', '#ffb0c4', '#ff5a80', '#a01c44'] },
     { name: 'Starlight', tier: 4, bit: 'star', cols: ['#ffffff', '#cfd8ff', '#5a68d8', '#1e2260'] },
-    { name: 'Rainbow', tier: 5, sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) }],
+    { name: 'Rainbow', tier: 5, sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) },
+    { name: 'Citrus', tier: 1, cols: ['#fdffe0', '#f0f58a', '#c8d83c', '#7a8a1c'] },
+    { name: 'Moonlight', tier: 1, cols: ['#ffffff', '#e4e8f4', '#a8b4d0', '#5a6484'] },
+    { name: 'Bubbles', tier: 2, bit: 'bubble', cols: ['#ffffff', '#d4f6ff', '#7ccff0', '#3a86b8'] },
+    { name: 'Melody', tier: 3, bit: 'note', cols: ['#fff8e0', '#ffd98a', '#f0a03c', '#8a4c9c'] },
+    { name: 'Bats', tier: 3, bit: 'bat', cols: ['#f4e4ff', '#c49af0', '#7a48b8', '#341858'] },
+    { name: 'Butterflies', tier: 4, bit: 'butterfly', cols: ['#ffffff', '#ffe28a', '#ff8ac0', '#7a3ab0'] },
+    { name: 'Aurora', tier: 5, sets: AURORA.map(r => [r[0], r[1], r[2], r[4]]) }],
 };
 // Auras (only Legendary and Mythic: Connor wants them rare): round you as you go about (drawAura in client/skins.js). cols: brightest to deepest. move: rise (up from your feet), orbit (round you), fall, bolt.
 SKINS.aura = [{ name: 'None' },
@@ -269,13 +291,40 @@ SKINS.aura = [{ name: 'None' },
   { name: 'Lovestruck', tier: 4, move: 'rise', bit: 'heart', cols: ['#fff0f4', '#ffb0c4', '#ff5a80', '#a01c44'] },
   { name: 'Storm', tier: 5, move: 'bolt', cols: ['#ffffff', '#cfe4ff', '#7aa8ff', '#3a50c8'] },
   { name: 'Halo of stars', tier: 5, move: 'orbit', bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#b8862a'] },
-  { name: 'Void', tier: 5, move: 'rise', cols: ['#f0d8ff', '#b46aff', '#6a24c0', '#1e0c38'] }];
+  { name: 'Void', tier: 5, move: 'rise', cols: ['#f0d8ff', '#b46aff', '#6a24c0', '#1e0c38'] },
+  { name: 'Bubbles', tier: 4, move: 'rise', bit: 'bubble', cols: ['#ffffff', '#d4f6ff', '#7ccff0', '#3a86b8'] },
+  { name: 'Butterflies', tier: 4, move: 'orbit', bit: 'butterfly', cols: ['#ffffff', '#ffd98a', '#ff8ac0', '#7a3ab0'] },
+  { name: 'Melody', tier: 4, move: 'rise', bit: 'note', cols: ['#fff8e0', '#ffe28a', '#f0a03c', '#8a4c1c'] },
+  { name: 'Bat swarm', tier: 4, move: 'orbit', bit: 'bat', cols: ['#e4d0ff', '#9a6ad0', '#54308a', '#1c0c34'] },
+  { name: 'Haunted', tier: 5, move: 'orbit', bit: 'ghost', cols: ['#ffffff', '#f0fffc', '#a8f0ec', '#2c4a64'] },
+  { name: 'Rainbow', tier: 5, move: 'orbit', bit: 'star', sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) }];
+// Weapon trails: the sweep behind your swings and the streak behind your arrows (drawSlash and drawStreak in client/skins.js). cols: the edge, then inward.
+SKINS.trail = [{ name: 'Plain' },
+  { name: 'Ember', tier: 1, cols: ['#fff0c0', '#ffae48', '#e8632a', '#8a2c1a'] },
+  { name: 'Tide', tier: 1, cols: ['#f0fffc', '#8af0e4', '#30b8b4', '#1d5e74'] },
+  { name: 'Moss', tier: 1, cols: ['#fbffe0', '#c4e86a', '#7aae3a', '#3e5e24'] },
+  { name: 'Violet', tier: 2, cols: ['#fbf4ff', '#d8b0ff', '#9a5cf0', '#4c2494'] },
+  { name: 'Coral', tier: 2, cols: ['#fff4f0', '#ffb8a4', '#ff6c6a', '#9c2c4c'] },
+  { name: 'Leaves', tier: 2, bit: 'leaf', cols: ['#fff2c0', '#f6b04a', '#d9742a', '#8a3218'] },
+  { name: 'Petals', tier: 3, bit: 'petal', cols: ['#ffffff', '#ffe0ec', '#ff9cc4', '#c85a88'] },
+  { name: 'Frost', tier: 3, bit: 'flake', cols: ['#ffffff', '#e4f6ff', '#94ccf4', '#4a7eb4'] },
+  { name: 'Hearts', tier: 3, bit: 'heart', cols: ['#fff0f4', '#ffb0c4', '#ff5a80', '#a01c44'] },
+  { name: 'Bats', tier: 3, bit: 'bat', cols: ['#f4e4ff', '#b48ae8', '#6a3ca8', '#281048'] },
+  { name: 'Stardust', tier: 4, bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#6a70e0'] },
+  { name: 'Butterflies', tier: 4, bit: 'butterfly', cols: ['#ffffff', '#ffd98a', '#ff8ac0', '#7a3ab0'] },
+  { name: 'Rainbow', tier: 5, sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) }];
+// Headwear that only comes out of crates: worn in place of what you have on (hat: its shape, in client/body.js). Customize has it under Headwear.
+SKINS.head = [{ name: 'None' },
+  { name: 'Straw hat', tier: 1, hat: 'straw' }, { name: 'Laurel wreath', tier: 1, hat: 'laurel' },
+  { name: 'Flower crown', tier: 2, hat: 'flower' }, { name: 'Fox ears', tier: 2, hat: 'fox' }, { name: 'Party hat', tier: 2, hat: 'party' },
+  { name: 'Bunny ears', tier: 3, hat: 'bunny' }, { name: 'Witch hat', tier: 3, hat: 'witch' }, { name: 'Top hat', tier: 3, hat: 'tophat' }, { name: 'Santa hat', tier: 3, hat: 'santa' },
+  { name: 'Champion’s helm', tier: 4, hat: 'plume' }, { name: 'Antlers', tier: 4, hat: 'antlers' }, { name: 'Halo', tier: 5, hat: 'halo' }];
 export const SKIN_KINDS = Object.keys(SKINS);
 // The look to draw from saved choices. team (one of TEAMS): wear its colour on the tunic, your outfit colour as trim.
 export function lookFrom(c = {}, team = null) {
   const pick = k => { const o = CUSTOM[k].options, i = Number.isInteger(c[k]) && c[k] >= 0 && c[k] < o.length ? c[k] : DEFAULT_LOOK[k]; return o[i]; };
   const outfit = pick('outfit'), skins = SKIN_KINDS.map(k => (Number.isInteger(c[k]) && c[k] > 0 && c[k] < SKINS[k].length ? c[k] : 0));
-  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'), hat: pick('hat'),
+  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'), hat: SKINS.head[skins[SKIN_KINDS.indexOf('head')]].hat || pick('hat'),
     tunic: team ? [team.color, team.shade] : outfit, trim: team ? outfit[0] : '#5a3a22', outfit, ...(skins.some(Boolean) ? { skins } : {}) };
 }
 

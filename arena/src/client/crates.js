@@ -1,10 +1,11 @@
-// CRATES: one every few levels (your highest: losing XP and climbing back gives none) and one for a week's worth of finished challenges. Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
+// CRATES: for levels (your highest: losing XP and climbing back gives none), wins and a day's challenges, and now and then one found in a match (shared/progress.js). Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
 // panel in the lobby is for opening them, and Customize has what came out; opening one fills the screen: three taps, each shaking it harder; then it
 // swells and hums, longer the better what's in it, and bursts.
-import { SKINS, SKIN_TIERS, TEAMS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
-import { CRATE_LEVELS, CRATE_DAYS } from '../shared/progress.js';
-import { Records, saveRecords, Settings, saveSettings } from './menus.js';
-import { dressed, drawAura, fireCols, spellCols } from './skins.js';
+import { SKINS, SKIN_TIERS, TEAMS, WEAPONS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
+import { CRATE_LEVELS, CRATE_WINS } from '../shared/progress.js';
+import { Records, saveRecords, Settings, saveSettings, daily, topLevel, myLevel } from './menus.js';
+import { dressed, drawAura, fireCols, spellCols, drawSlash, drawStreak, slashTime } from './skins.js';
+import { drawWeaponNow } from './render.js';
 import { mechSprite, mkCanvas, ellipse, INK } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawComet, drawWard, drawSpell, drawSpellGround } from './spells.js';
@@ -12,8 +13,8 @@ import { play, unlockAudio } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const KINDS = { golem: 'Golem', fire: 'Fireball', magic: 'Spells', aura: 'Aura' };
-const ONE = { golem: 'Golem skin', fire: 'Fireball skin', magic: 'Spell effects', aura: 'Aura' };
+export const KINDS = { golem: 'Golem', fire: 'Fireball', magic: 'Spells', trail: 'Trail', aura: 'Aura' };   // (their tabs in Customize; head is under Headwear)
+const ONE = { golem: 'Golem skin', fire: 'Fireball skin', magic: 'Spell effects', trail: 'Weapon trail', aura: 'Aura', head: 'Headwear' };
 const ODDS = SKIN_TIERS.map(t => t.odds), BEST = SKIN_TIERS.length - 1;
 const all = Object.keys(SKINS).flatMap(k => SKINS[k].map((s, i) => ({ k, i, s })).filter(e => e.i));
 const keyOf = (k, i) => k + ':' + i;
@@ -37,13 +38,24 @@ function takeCrate() {
 }
 export function wear(k, i) { if (!has(k, i)) return; Settings.look = Object.assign({}, DEFAULT_LOOK, Settings.look || {}, { [k]: i }); saveSettings(); }
 
+const TURN = [['front', false], ['fdiag', false], ['side', false], ['bdiag', false], ['back', false], ['bdiag', true], ['side', true], ['fdiag', true]];
 // ---- what a skin looks like: a small moving scene, w by h picture pixels ----
 export function drawSkin(x, k, i, t, w, h) {
   const tm = TEAMS[1], cx = w >> 1, by = h - 12, S = (s, X, Y) => x.drawImage(s.c, Math.round(X - s.ax), Math.round(Y - s.ay));
   x.globalAlpha = 1;
   if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 'rest', 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
   else if (k === 'aura') { const F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, X = cx >> 1, Y = (by - 2) >> 1, p = place(F, X, Y, false); x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); if (i) drawAura(x, i, X, Y, t, true); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); if (i) drawAura(x, i, X, Y, t, false); x.restore(); }
-  else if (k === 'fire') {                                      // it flies across and goes off, again and again
+  else if (k === 'head') {                                      // on you, turning round
+    const [v, flip] = TURN[Math.floor(t / 0.6) % 8], F = bodyFrames(lookFrom({ ...Settings.look, head: i }))[v].idle, X = Math.round(cx / 3), Y = Math.floor((h - 4) / 3), p = place(F, X, Y, flip);
+    x.save(); x.scale(3, 3); ellipse(x, X, Y, 6, 2, '#0005'); x.drawImage(flip ? F.f : F.n, Math.round(p.dx), Math.round(p.dy)); x.restore();
+  } else if (k === 'trail') {                                   // two swings, then an arrow overhead
+    const q = t % 2.4, n = q < 0.9 ? 0 : 1, s = q - (n ? 0.9 : 0.3), side = n ? -1 : 1, arc = WEAPONS.sword.arc, S = bodyFrames(lookFrom(Settings.look || {})).side, F = s >= 0 && s < 0.22 ? S.hit : S.idle;
+    const X = (cx >> 1) - 9, Y = (by - 2) >> 1, p = place(F, X, Y, false), a = s < 0 ? side * -arc / 2 : side * arc * (Math.min(1, s / 0.07) - 0.5), ax = (q - 1.5) * 130 - 8;
+    x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); drawWeaponNow(x, 'sword', 0, p.hx, p.hy, a, 0, 0, side);
+    if (s >= 0 && s < slashTime(i)) drawSlash(x, { x: X, y: Y, aim: 0, w: 'sword', side, age: s, max: slashTime(i), skin: i, col: '#d8ccb4' });
+    if (ax > 0) { drawStreak(x, i, ax, 7, 0, t); x.fillStyle = INK; x.fillRect(Math.round(ax) - 8, 6, 12, 3); x.fillStyle = '#c09a63'; x.fillRect(Math.round(ax) - 7, 7, 8, 1); x.fillStyle = '#d5dbe5'; x.fillRect(Math.round(ax) + 1, 7, 2, 1); }
+    x.restore();
+  } else if (k === 'fire') {                                      // it flies across and goes off, again and again
     const T0 = 1.7, q = t % T0, from = cx - 48, to = cx + 14, go = 0.62;
     if (q < go) drawComet(x, { vx: 300, vy: 0, life: (260 - (q / go) * 120) / 300 }, from + (to - from) * (q / go), by - 8, t, i);
     else { const s = { k: 'fireball', x: to, y: by - 8, r: 22, turn: 1, skin: i, max: 0.95, life: 0.95 - (q - go) }; if (s.life > 0) { drawSpellGround(x, s, t); bloom(x, to, by - 12, 22, (q - go) / 0.45, fireCols(i, t)); drawSpell(x, s, t); } }
@@ -62,32 +74,43 @@ function bloom(x, X, Y, r, k, F) {
   if (k >= 1) return; const o = 1 - (1 - k) ** 3;
   for (let j = 0; j < 7; j++) { const a = j * 0.9 + 1, d = r * 0.7 * o, z = r * (0.62 - 0.55 * k); [[1.15, INK], [1, F[4]], [0.82, F[3]], [0.6, F[1]], [0.35, F[0]]].forEach(([m, c]) => ellipse(x, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.7, z * m, z * m * 0.9, c)); }
 }
-const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21 };
+const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21, trail: 0.36 };
 function still(k, i) {                                            // one moment of it, for the tiles
   const key = keyOf(k, i); if (PICS.has(key)) return PICS.get(key);
   const c = mkCanvas(64, 76), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } drawSkin(x, k, i, PIC_T[k], c.width, 76); }
+  if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } else if (k === 'trail') x.translate(-8, 0); drawSkin(x, k, i, PIC_T[k], c.width, 76); }
   const url = c.toDataURL(); PICS.set(key, url); return url;
 }
 
+// How to get the next one: how far along each way is.
+function waysHTML() {
+  const top = topLevel(), next = (Math.floor(top / CRATE_LEVELS) + 1) * CRATE_LEVELS, L = myLevel(), up = (L.level + L.into / L.need - next + CRATE_LEVELS) / CRATE_LEVELS;
+  const w = Records.wins % CRATE_WINS, D = daily(), d = D.done.filter(Boolean).length;
+  const row = (text, say, k) => `<li${k >= 1 ? ' class="done"' : ''}><span>${text}</span><small>${say}</small><i style="--p:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%"></i></li>`;
+  return `<ul class="crways">${row(`Reach level ${next}`, `Level ${L.level}`, up)}${row(`Win ${CRATE_WINS} matches`, `${w} / ${CRATE_WINS}`, w / CRATE_WINS)}${row('Today’s challenges', d === 3 ? 'Done' : `${d} / 3`, d / 3)}</ul><small>Supply crates and the big chests sometimes hide one.</small>`;
+}
 // ---- the panel: the crate you have, and opening it. The skins themselves are in Customize (skinTab) ----
 export function drawCrates() {
   const el = $('crates'); if (!el) return;
-  const n = Records.crates || 0, more = left().length; badge();
-  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more ? 'No crates yet' : 'You have every skin'}</b>` +
-    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more ? `<small>One every ${CRATE_LEVELS} levels, and one for ${CRATE_DAYS} days of finishing all three challenges.</small>` : ''}`;
+  const n = Records.crates || 0, more = left().length - n; badge();
+  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more > 0 ? 'No crates yet' : 'You have every skin'}</b>` +
+    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more > 0 ? waysHTML() : ''}`;
   const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0);
 }
 // Customize's tabs for what comes out of crates: the one you wear, moving; under it the ones you have, the rarest first.
 const newSkin = k => SKINS[k].some((v, i) => i && has(k, i) && !(Records.skinsSeen || []).includes(keyOf(k, i)));
-export const anyNewSkin = () => Object.keys(KINDS).some(newSkin);
+export const anyNewSkin = () => Object.keys(SKINS).some(newSkin);
+export const newHead = () => newSkin('head');
 export const skinTabs = () => Object.keys(KINDS).map(k => ({ id: k, name: KINDS[k], crate: true, fresh: newSkin(k) }));
 export function skinTab(k) {
-  const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0], seen = Records.skinsSeen || [];
-  const yours = SKINS[k].map((v, i) => i).filter(i => has(k, i)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
+  const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0];
   return `<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
-    `<div class="lkgrid tiles crgrid">${yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${still(k, i)}" alt=""><span>${esc(v.name)}</span><small>${T.name}</small>${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('')}</div>` +
-    (yours.length < 2 ? '<p class="hint">Open crates to find more.</p>' : '');
+    `<div class="lkgrid tiles crgrid">${skinTiles(k)}</div>` + (SKINS[k].some((v, i) => i && has(k, i)) ? '' : '<p class="hint">Open crates to find more.</p>');
+}
+// A tile for each one you have, the rarest first (bare: only those out of crates, among tiles that say less).
+export function skinTiles(k, bare, pic = i => still(k, i)) {
+  const W = worn(k), seen = Records.skinsSeen || [], yours = SKINS[k].map((v, i) => i).filter(i => has(k, i) && (i || !bare)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
+  return yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${pic(i)}" alt=""><span>${esc(v.name)}</span>${bare ? '' : `<small>${T.name}</small>`}${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('');
 }
 export function skinsShown(k) {                                    // that tab is on the screen: what's new in it has been seen
   const now = SKINS[k].map((v, i) => i).filter(i => i && has(k, i)).map(i => keyOf(k, i)).filter(q => !(Records.skinsSeen || []).includes(q));

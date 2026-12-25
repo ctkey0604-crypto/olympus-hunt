@@ -159,7 +159,7 @@ const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaa
 // At the diagonals (fdiag, bdiag: turned to the right) the middle of the face and what's on the back of the head move with the head,
 // and the nearer side (left in fdiag, right in bdiag) shows more than the far one. All of them, all views: tools/sprite_sheet.mjs.
 const HAIRY = c => c === 'h' || c === 'H';
-const COVERS = ['hood', 'cap', 'helm', 'horns'];      // these hide the hair on top (no spikes or bun poking through)
+const COVERS = ['hood', 'cap', 'helm', 'horns', 'straw', 'party', 'witch', 'tophat', 'santa', 'plume'];      // these hide the hair on top (no spikes or bun poking through)
 function styled(def, dir, style, body, hat) {
   if ((!style || style === 'short') && body !== 'b' && (!hat || hat === 'none')) return def;
   let rows = def.rows.map(r => [...r]), hand = [...def.hand];
@@ -193,7 +193,7 @@ function styled(def, dir, style, body, hat) {
     else if (dir === 'bdiag') shave((x, y) => (y < y0 + 2 && x >= mid - 2 && x <= mid + 1) || (y < y0 + 4 && (x === mid - 2 || x === mid - 1)));
     else shave((x, y) => y < y0 + 3 && (x === mid - 1 || x === mid));
   }
-  if (!covered && hat !== 'crown' && (style === 'spiky' || style === 'bun' || style === 'mohawk')) {   // these stand up above the head
+  if (!covered && !['crown', 'fox', 'bunny', 'antlers'].includes(hat) && (style === 'spiky' || style === 'bun' || style === 'mohawk')) {   // these stand up above the head
     const n = style === 'spiky' ? 1 : 2;
     addTop(n);
     if (style === 'spiky') for (let x = L + 1; x < R; x += 2) rows[0][x] = 'h';
@@ -202,8 +202,9 @@ function styled(def, dir, style, body, hat) {
     else if (dir !== 'front' && dir !== 'back') { for (let x = mid - 2; x <= mid + 1; x++) { rows[1][x] = x % 2 ? 'h' : 'H'; if (x % 2) rows[0][x] = 'h'; } }
     else { rows[0][mid - 1] = 'h'; rows[0][mid] = 'H'; rows[1][mid - 1] = 'h'; rows[1][mid] = 'H'; }
   }
-  // headwear
+  // headwear (up: k rows above the top of the head, wherever that is: the arms can be higher)
   const t = top;
+  const up = (k, x, c, over = '.') => put(top - k, x, c, over), wide = (k, a, b, c, over) => { for (let x = a; x <= b; x++) up(k, x, c, over); };
   const hairRows = (a, b, c) => { for (let y = t + a; y <= t + b; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x)) || (c && 'sS'.includes(at(y, x)) && y < t + 3)) rows[y][x] = at(y, x) === 'H' ? 'U' : c || 'u'; };
   if (hat === 'band') {
     for (let x = L; x <= R; x++) put(t + 2, x, x % 3 ? 'u' : 'U', 'hHsS');
@@ -223,7 +224,7 @@ function styled(def, dir, style, body, hat) {
     addTop(2);
     const fx = { front: R - 1, fdiag: R - 2, side: mid, bdiag: L + 2 }[dir] || L + 1;   // (round the head with it)
     rows[1][fx] = 'v'; rows[0][fx - 1] = 'v'; rows[2][fx] = 'v'; rows[1][fx + 1] = 'u';
-  } else if (hat === 'helm' || hat === 'horns') {
+  } else if (hat === 'helm' || hat === 'horns' || hat === 'plume') {
     hairRows(0, 2, 'u');
     for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsSu');
     if (dir === 'front') { put(t + 3, mid - 1, 'U', 'sSk'); put(t + 3, mid, 'U', 'sSk'); put(t + 4, mid - 1, 'U', 'sS'); put(t + 4, mid, 'U', 'sS'); for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hHsS'); put(y, R, 'U', 'hHsS'); } }
@@ -231,6 +232,13 @@ function styled(def, dir, style, body, hat) {
     else if (away) for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
     else { for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= mid + 1; x++) put(y, x, x === mid + 1 || y === t + 5 ? 'U' : 'u', 'hH'); const n = Math.max(...rows[t + 3].map((c, x) => ('sSk'.includes(c) ? x : -1))); put(t + 3, n, 'U', 'sS'); put(t + 4, n, 'U', 'sS'); }   // (side on: steel down over the ear and the back of the head, the nose guard at the front)
     if (dir === 'bdiag') put(t + 3, R, 'U', 'sS');
+    if (hat === 'plume') {                            // the crest: over the top and down the back, seen end on from the front
+      addTop(3); const row = (k, a, b) => { for (let x = a; x <= b; x++) up(k, x, x === a ? 'V' : 'v'); };
+      if (dir === 'side') { row(1, L, R - 2); row(2, L, R - 2); row(3, L + 2, R - 3); for (let y = 0; y < 6; y++) { up(-y, L - 1, 'v', '.uUhH'); if (y > 1) up(-y, L - 2, 'V'); } }
+      else if (dir === 'fdiag') { row(1, mid - 2, mid + 1); row(2, mid - 2, mid + 1); row(3, mid - 1, mid); up(0, mid - 3, 'v', '.uU'); up(-1, mid - 4, 'v', '.uU'); }
+      else if (dir === 'bdiag') { row(1, mid - 2, mid + 1); row(2, mid - 2, mid + 1); row(3, mid - 1, mid); for (let y = 0; y < 7; y++) { up(-y, mid - 2, 'V', '.uUhHsStaA'); up(-y, mid - 1, 'v', '.uUhHsStaA'); } }
+      else { for (let k = 1; k < 4; k++) row(k, mid - 1, mid); if (away) for (let y = 0; y < 7; y++) { up(-y, mid - 1, 'V', '.uUhHsStaA'); up(-y, mid, 'v', '.uUhHsStaA'); } }
+    }
     if (hat === 'horns') {
       addTop(2);
       if (dir === 'side') { rows[0][mid + 2] = 'v'; rows[1][mid + 2] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid + 1] = 'v'; rows[2][mid] = 'v'; rows[3][mid] = 'v'; rows[3][mid - 1] = 'v'; }   // (the near one, sweeping up and forward over the side of the helm; the far one is right behind it)
@@ -244,6 +252,40 @@ function styled(def, dir, style, body, hat) {
     rows[1][L + 1] = 'U'; rows[1][R - 1] = 'U';
     if (!away) rows[1][dir === 'side' ? R - 1 : dir === 'fdiag' ? mid + 1 : mid] = 'v';
     for (let x = L + 1; x <= R - 1; x++) put(2, x, 'U', 'hH');
+  } else if (hat === 'straw') {
+    addTop(1); wide(1, L + 2, R - 2, 'u'); wide(0, L + 1, R - 1, 'u', '.hHsS'); wide(-1, L + 1, R - 1, 'v', '.hHsS');
+    for (let x = L - 2; x <= R + 2; x++) up(-2, x, x % 3 ? 'u' : 'U', '.hHsS'); up(0, L + 2, 'U', 'u');
+  } else if (hat === 'laurel') {                      // leaves round the head, open at the brow
+    const open = facing ? (dir === 'front' ? [mid - 1, mid] : [mid + 1, mid + 2]) : [99, 99];
+    for (let x = L; x <= R; x++) { if (x >= open[0] && x <= open[1]) continue; up(-2, x, x % 2 ? 'u' : 'U', 'hHsS'); if (x % 2 && x > L && x < R) up(-1, x, 'u', 'hHsS'); }
+    up(-1, L, 'u'); up(-1, R, 'u'); if (away) up(-3, dir === 'bdiag' ? mid - 2 : mid, 'v', 'hH');
+  } else if (hat === 'flower') {
+    for (let x = L; x <= R; x++) { const n = (x - L) % 3, c = n > 1 ? 'U' : 'uvq'[Math.floor((x - L) / 3)]; up(-2, x, c, 'hHsS'); up(-1, x, c, n > 1 ? 'hHsS' : '.hHsS'); }   // (three blossoms, leaves between)
+  } else if (hat === 'fox') {
+    addTop(3);
+    if (dir === 'side') { up(3, mid - 1, 'U'); wide(2, mid - 1, mid, 'u'); wide(1, mid - 2, mid + 1, 'u'); up(1, mid, 'v', 'u'); up(1, mid - 1, 'v', 'u'); }
+    else for (const [e, d] of [[L, 1], [R, -1]]) { up(2, e, 'U'); up(1, e, 'u'); up(1, e + d, 'u'); up(0, e, 'u'); up(0, e + d, away ? 'u' : 'v'); up(0, e + 2 * d, 'u', '.hHsS'); up(-1, e, 'u'); }
+  } else if (hat === 'bunny') {
+    addTop(6); const ear = (x, d, n) => { for (let k = 0; k <= n; k++) { up(k, x, 'u'); up(k, x + d, k === n || away ? (away ? 'U' : 'u') : 'v'); } };
+    if (dir === 'side') { ear(mid - 3, 1, 4); ear(mid, 1, 6); } else if (dir === 'fdiag') { ear(L + 1, 1, 6); ear(R - 1, -1, 5); } else if (dir === 'bdiag') { ear(L + 1, 1, 5); ear(R - 1, -1, 6); } else { ear(L + 1, 1, 6); ear(R - 1, -1, 6); }
+  } else if (hat === 'party') {
+    addTop(6); wide(0, mid - 3, mid + 2, 'u', '.hHsS'); [[-3, 2], [-2, 1], [-2, 1], [-1, 0], [-1, 0]].forEach(([a, b], k) => { for (let x = mid + a; x <= mid + b; x++) up(k, x, (x + k) % 4 < 2 ? 'u' : 'U', k ? '.' : '.u'); });
+    wide(5, mid - 1, mid, 'v'); up(6, mid - 1, 'v'); up(6, mid, 'v');
+  } else if (hat === 'witch') {
+    addTop(6); for (let x = L - 2; x <= R + 2; x++) up(-2, x, x < L ? 'U' : 'u', '.hHsS'); wide(-1, L + 1, R - 1, 'v', '.hHsS'); if (facing) up(-1, dir === 'front' ? mid : mid + 1, 'q', 'v');
+    [[-3, 2], [-2, 1], [-2, 1], [-1, 1], [0, 1], [1, 2], [2, 3]].forEach(([a, b], k) => { for (let x = mid + a; x <= mid + b; x++) up(k, x, x === mid + a ? 'U' : 'u', '.hHsS'); });
+  } else if (hat === 'tophat') {
+    addTop(5); for (let x = L - 1; x <= R + 1; x++) up(-2, x, 'u', '.hHsS'); wide(-1, L + 1, R - 1, 'v', '.hHsS'); for (let k = 0; k < 5; k++) for (let x = L + 1; x < R; x++) up(k, x, x === L + 1 ? 'U' : x === R - 2 && k < 4 ? 'q' : 'u', '.hHsS'); wide(5, L + 1, R - 1, 'U');
+  } else if (hat === 'santa') {
+    addTop(3); for (let x = L - 1; x <= R + 1; x++) up(-2, x, 'q', '.hHsS'); wide(-1, L, R, 'u', '.hHsS'); wide(0, L + 1, R - 1, 'u', '.hHsS'); up(0, L + 1, 'U', 'u'); up(-1, L, 'U', 'u');
+    const d = dir === 'side' || dir === 'fdiag' ? -1 : 1, e = d < 0 ? L : R; wide(1, L + 2, R - 1, 'u'); wide(2, mid - 1, mid + 2, 'u'); if (d < 0) { wide(1, L + 1, L + 1, 'u'); up(2, mid - 2, 'u'); }
+    up(2, e - d, 'u'); up(1, e, 'u'); up(0, e, 'U'); for (const k of [1, 0]) for (const x of [1, 2]) up(k, e + d * x, 'q');       // (the end hangs over, with its bobble)
+  } else if (hat === 'antlers') {
+    addTop(5); const P = [[0, 1], [1, 1], [2, 1], [2, 0], [2, -1], [3, 1], [4, 1], [3, -2], [2, -2], [4, -2], [5, -2]];   // (a stem that forks: one point up, one out and up)
+    if (dir === 'side') { for (const [k, x] of [[1, 2], [2, 2], [2, 3], [3, 3], [4, 3]]) up(k, mid + x, 'U'); for (const [k, x] of P) up(k, mid - 1 + x, k > 3 ? 'v' : 'u'); }
+    else for (const [e, d] of [[L, 1], [R, -1]]) for (const [k, x] of P) up(k, e + d * x, k > 3 ? 'v' : 'u');
+  } else if (hat === 'halo') {
+    addTop(6); wide(6, L + 1, R - 1, 'U'); for (const k of [5, 4]) { up(k, L, 'u'); up(k, R, 'u'); wide(k, L + 1, R - 1, '_'); } wide(3, L + 1, R - 1, 'v'); up(3, L + 1, 'u'); up(3, R - 1, 'u');   // (_: see through, and no outline either)
   }
   if (body === 'b') {                                 // a flared hem: the last tunic row widens a pixel each side
     for (let y = rows.length - 1; y >= 0; y--) {
@@ -265,6 +307,19 @@ const HAT_PAL = {
   helm: { u: '#a7adb3', U: '#636a72' },
   horns: { u: '#a7adb3', U: '#636a72', v: '#e8dcc4' },
   crown: { u: '#e9c04f', U: '#a8842a', v: '#c0392b' },
+  // out of crates (SKINS.head in shared/data.js); q: a fourth colour
+  straw: { u: '#ecc868', U: '#b8903a', v: '#b8403a' },
+  laurel: { u: '#8cc04c', U: '#4c7a2e', v: '#ffd463' },
+  flower: { u: '#ff8ab8', U: '#5c9a3c', v: '#ffd463', q: '#ffffff' },
+  fox: { u: '#ec8a34', U: '#4a2a1c', v: '#ffe0c4' },
+  party: { u: '#ff5aa8', U: '#46d0e0', v: '#ffe06a' },
+  bunny: { u: '#fbf4ee', U: '#d8ccc8', v: '#ff9cb8' },
+  witch: { u: '#5a3a90', U: '#3a2262', v: '#e08a2a', q: '#ffe06a' },
+  tophat: { u: '#3e3a46', U: '#28252e', v: '#c0392b', q: '#6a6474' },
+  santa: { u: '#d83a3a', U: '#9c2028', q: '#ffffff' },
+  plume: { u: '#d8a044', U: '#946420' },              // the crest in your outfit colour
+  antlers: { u: '#c08a54', U: '#8a5c34', v: '#ecd0a0' },
+  halo: { u: '#ffe07a', U: '#e0a83a', v: '#fff6c8' },
 };
 
 // A picture made the first time it's asked for, then kept. Those not asked for yet are also made in the browser's spare
@@ -325,7 +380,7 @@ function framesOf(look) {
   const own = look.outfit || [look.trim || '#5a3a22', '#3a2416'], hp = HAT_PAL[hat] || {};
   const pal = Object.assign({}, PAL, {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
-    u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0],
+    u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
   const out = {};
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {

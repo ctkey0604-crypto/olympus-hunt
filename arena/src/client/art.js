@@ -50,18 +50,18 @@ function rgba(col) {
   RGBA.set(col, v);
   return v;
 }
-export function spritePixels(rows, pal = PAL, outline = OUTLINE) {
+export function spritePixels(rows, pal = PAL, outline = OUTLINE) {   // ('.': nothing there; '_': nothing, and no outline either)
   const h = rows.length, w = Math.max(...rows.map(r => r.length)), W = w + 2, H = h + 2, px = new Uint32Array(W * H);
-  const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.';
+  const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.' && rows[j][i] !== '_';
   if (outline) {
     const o = rgba(outline);
     for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-      if (filled(i, j)) continue;
+      if (filled(i, j) || (rows[j] && rows[j][i] === '_')) continue;
       if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) px[(j + 1) * W + i + 1] = o;
     }
   }
   for (let j = 0; j < h; j++) for (let i = 0; i < rows[j].length; i++) {
-    const ch = rows[j][i]; if (ch === '.') continue;
+    const ch = rows[j][i]; if (ch === '.' || ch === '_') continue;
     px[(j + 1) * W + i + 1] = rgba(pal[ch] || '#f0f');
   }
   return { w: W, h: H, px };
