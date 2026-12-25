@@ -1253,7 +1253,7 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1334,12 +1334,12 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.14.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.14.1 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.1.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1360,18 +1360,17 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.14.0";
+const ARENA_VERSION = "0.14.1";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
-// WHICH LAND THE MATCH IS ON: 'green' (Greenwood), 'snow' (Frostfell) or 'desert' (Sunscar). The map says (map.land, shared/map.js); this holds how each looks: the
+// WHICH LAND THE MATCH IS ON: 'green', 'snow' or 'desert' (they have no names: Connor, 25 Dec). The map says (map.land, shared/map.js); this holds how each looks: the
 // ground's colours, the details on it, and what drifts through the air. The trees and rocks are in art.js, which asks here.
 // (No land on the map, from a server before 0.12: green.)
 
-const LAND_NAMES = { green: 'Greenwood', snow: 'Frostfell', desert: 'Sunscar' };
 const Land = { id: 'green', snow: false, desert: false, soft: false };   // soft: the ground takes footprints (and is pale: body.pale)
 function setLand(map) {
-  Land.id = LAND_NAMES[map.land] ? map.land : 'green'; Land.snow = Land.id === 'snow'; Land.desert = Land.id === 'desert'; Land.soft = Land.snow || Land.desert;
+  Land.id = map.land === 'snow' || map.land === 'desert' ? map.land : 'green'; Land.snow = Land.id === 'snow'; Land.desert = Land.id === 'desert'; Land.soft = Land.snow || Land.desert;
   document.body.classList.toggle('pale', Land.soft);
 }
 
@@ -1465,7 +1464,7 @@ function drawPrints(ctx, now, see) {
   ctx.globalAlpha = 1;
 }
 
-return { LAND_NAMES, Land, setLand, LAND_GROUNDS, LAND_EDGES, LAND_MINI, SNOW, drawAir, Prints, clearPrints, stepPrint, drawPrints };
+return { Land, setLand, LAND_GROUNDS, LAND_EDGES, LAND_MINI, SNOW, drawAir, Prints, clearPrints, stepPrint, drawPrints };
 })();
 
 // ---- shared/util.js ----
@@ -1664,7 +1663,7 @@ const PLAYTEST = {
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
   rich:     { label: 'Full pockets', choices: [0, 1], names: ['Off', 'On'], def: 0 },   // everyone always has wood, stone and coins: for trying what you can build
-  land:     { label: 'Map', choices: ['any', 'green', 'snow', 'desert'], names: ['Any', 'Greenwood', 'Frostfell', 'Sunscar'], def: 'any' },
+  land:     { label: 'Map', choices: ['any', 'green', 'snow', 'desert'], names: ['Any', 'Grass', 'Snow', 'Desert'], def: 'any' },
   scroll:   { label: 'Free scrolls', choices: ['', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 
@@ -12944,7 +12943,7 @@ return { newPace, pace, frameTime };
 
 // ---- client/main.js ----
 const __client_main_js = (() => {
-const { Land, setLand, clearPrints, stepPrint, LAND_NAMES } = __client_land_js;
+const { Land, setLand, clearPrints, stepPrint } = __client_land_js;
 const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
@@ -13262,7 +13261,7 @@ function frameBody(ts) {
           const hp = m.cfg.match.hearthPoints;
           c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
             + (names ? `<p class="mates">with ${names}</p>` : '')
-            + `<p class="goal">${LAND_NAMES[Land.id]} · first to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
