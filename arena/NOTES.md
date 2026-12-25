@@ -24,7 +24,7 @@ Connor: "Make teammates actually break the fort when I push in, and work on maki
 
 **The ground you stand on in the menu** (Connor: "the pedestals overlap and it looks dumb"): one land's ground faded out over the next one's. Now the new one spreads out from under your feet, each spot one or the other (`spreadOver` in `lobby.js`).
 
-**Checks:** all pass (28 of them, the online ones against the local server). Nobody has tried it on a real phone yet.
+**Checks:** all 33 pass (the online ones against the local server). Nobody has tried it on a real phone yet.
 
 **Doors** (Connor: "they kinda suck at placing doors", "making sure that you don't place doors that are obstructed"; and not by the shortest walk, "humans don't think about things like" that). `doorSpot`, `doorFits`: in a straight bit of wall with two clear tiles in front and behind, a front door facing the middle and a back door well away from it, and nothing is built in front of one later. In a closed ring: 1.98 doors (1.06 before), 93% lead from inside to outside (82%), 98% clear. Auto-lock prefers a clear spot for yours too. `node test/door_check.mjs`.
 
