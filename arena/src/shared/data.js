@@ -13,8 +13,9 @@ export const WEAPONS = {
   // Mace: slow and short. Someone it hits while they sprint takes smash times as much and can't sprint again for trip seconds
   // (they can still walk and roll); everyone else within splash.r of whoever it hits takes splash.dmg of the blow.
   mace:   { name: 'Mace',   kind: 'melee', dmg: 32, reach: 21, arc: 1.3, windup: 0.3, active: 0.08, recover: 0.5, moveMul: 0.45, knock: 120, lunge: 50, sfx: 'heavy', smash: 1.5, trip: 0.8, splash: { r: 26, dmg: 0.4 } },
-  // Scythe: a wide, slow sweep. Full damage at the end of the blade (beyond tip of its reach), near times that closer in; it pulls instead of pushing.
-  scythe: { name: 'Scythe', kind: 'melee', dmg: 32, reach: 31, arc: 2.8, windup: 0.22, active: 0.1, recover: 0.42, moveMul: 0.5, knock: -40, lunge: 20, sfx: 'reap', tip: 0.5, near: 0.7 },
+  // Scythe: a wide, slow sweep in two halves. The outer half (beyond tip of its reach) hooks: far times the damage, and it drags them in
+  // (hook: how hard) to where the next one lands in full. Connor: more damage further away made no sense with a pull.
+  scythe: { name: 'Scythe', kind: 'melee', dmg: 33, reach: 31, arc: 2.8, windup: 0.26, active: 0.1, recover: 0.34, moveMul: 0.5, knock: 30, lunge: 20, sfx: 'reap', tip: 0.5, far: 0.6, hook: 150 },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },

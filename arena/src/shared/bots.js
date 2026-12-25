@@ -1378,7 +1378,8 @@ function fight(m, f, b, I, tgt, dt) {
       return { x: tgt.x, y: tgt.y };
     }
   }
-  const want = D.reach + tgt.r - 4;
+  if (f.act && f.act.hooked) b.inT = m.time + 1.2;             // a scythe that hooked them: step in, where the next one lands in full
+  const want = D.tip && b.inT > m.time ? D.reach * D.tip + tgt.r - 6 : D.reach + tgt.r - 4;
   if (!clear && d > want) steer(m, f, b, I, tgt.x, tgt.y, dt, 0);
   else if ((tgt.mech ? Math.hypot(tgt.x - X, tgt.y - Y) : d) > want) {
     const weave = d > want + 30 ? b.sk.strafe * 0.55 : 0;

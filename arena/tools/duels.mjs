@@ -40,7 +40,7 @@ if (isMainThread) {
   let dice = 1 + k; const rnd = () => { dice = (dice + 0x6d2b79f5) | 0; let t = Math.imul(dice ^ (dice >>> 15), 1 | dice); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   const bell = () => Math.sqrt(-2 * Math.log(1 - rnd())) * Math.cos(6.2832 * rnd()), reachOf = f => { const D = data.WEAPONS[f.weapons[0] ? f.weapons[0].w : 'fists']; return D.kind === 'bow' ? 0 : D.reach; };
   function player(f, g, P) {
-    const q = f.pl || (f.pl = { log: [], err: bell() * P.aim, far: bell() * P.far, side: rnd() < 0.5 ? 1 : -1, sideT: 0, wait: 0, away: 0, was: null, seen: null, goal: 1 }), D = data.WEAPONS[f.weapons[0] ? f.weapons[0].w : 'fists'], dt = 1 / 60;
+    const q = f.pl || (f.pl = { log: [], err: bell() * P.aim, far: bell() * P.far, side: rnd() < 0.5 ? 1 : -1, sideT: 0, inT: 0, wait: 0, away: 0, was: null, seen: null, goal: 1 }), D = data.WEAPONS[f.weapons[0] ? f.weapons[0].w : 'fists'], dt = 1 / 60;
     q.log.push([g.x, g.y, g.act && g.act.type === 'swing' ? g.act : null, g.act ? g.act.t : 0]); if (q.log.length > Math.round(P.see * 60)) q.log.shift();
     const [ox, oy, sw, st] = q.log[0], [nx, ny] = q.log[Math.min(4, q.log.length - 1)], lag = P.see * 0.6, vx = (nx - ox) * 15, vy = (ny - oy) * 15;   // (they guess on from how you were moving, not quite far enough)
     const x = ox + vx * lag, y = oy + vy * lag, d = Math.hypot(x - f.x, y - f.y), to = Math.atan2(y - f.y, x - f.x), I = { aim: to, mx: 0, my: 0 }, go = (a, l = 1) => { I.mx = Math.cos(a) * l; I.my = Math.sin(a) * l; };
@@ -55,7 +55,7 @@ if (isMainThread) {
       if (d < 110) { go(to + Math.PI + q.side * 0.5); if (!drawing && f.stamina > 40) I.sprint = true; } else go(to + 1.57 * q.side, d > 260 ? 0 : 1);
       return I;
     }
-    const foeBow = reachOf(g) === 0, shorter = reachOf(g) - D.reach > 2, mine = D.reach + g.r, busy = f.act && f.act.type === 'swing';
+    const foeBow = reachOf(g) === 0, shorter = reachOf(g) - D.reach > 2, busy = f.act && f.act.type === 'swing'; if (busy && f.act.hooked) q.inT = m.time + 1.2; const mine = (D.hook && q.inT > m.time ? D.reach * D.tip + 5 : D.reach) + g.r;
     if (busy) { q.was = f.act; if (f.act.struck && !q.away && !shorter && rnd() < P.space * 0.25) q.away = 0.25 + rnd() * 0.25; } else if (q.was) { q.was = null; q.wait = rnd() * P.wait; q.err = bell() * P.aim; q.far = bell() * P.far; }
     q.wait -= dt; q.away = Math.max(0, q.away - dt); I.aim = to + q.err;
     const longer = !foeBow && D.reach - reachOf(g) > 5, hold = longer ? mine - 5 : mine - 9;

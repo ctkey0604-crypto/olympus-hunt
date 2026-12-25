@@ -1,6 +1,6 @@
 // The mace and the scythe (0.15.0), without a browser:  node test/weapon_check.mjs
 //   the mace stops a sprint and hits harder for it, splashes whoever is beside the one it hits, and swapping after it wins nothing extra;
-//   the scythe is strongest at the end of its blade and pulls; a match someone joins on an older page has neither.
+//   the scythe's outer half hooks: it hits softer and drags them in, where the next one lands in full; a match someone joins on an older page has neither.
 import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch, armoryWeapon } from '../src/shared/match.js';
 import { oldPage, shipItems } from '../src/shared/loot.js';
@@ -30,9 +30,10 @@ const swing = (s, foe = {}, n = 24) => { const ev = []; for (let k = 0; k < n; k
   const c = M.recover + 0.2, D = WEAPONS.dagger, n = Math.max(0, Math.floor((M.trip - c - D.windup) / (D.windup + D.active + D.recover)) + 1); ok(n <= 1, `swapping weapons after it fits ${n} dagger hit in before they can run`); }
 { const s = scene('mace', [[20, 0], [36, 14], [36, -40], [28, -14, true]]); swing(s); const [a, b, c, mate] = s.on.map(f => 125 - f.hp);
   ok(a === M.dmg && b === Math.round(M.dmg * M.splash.dmg) && c === 0 && mate === 0, `its splash: the one hit ${a}, beside them ${b}, further off ${c}, your own side ${mate}`); }
-{ const far = scene('scythe', [[34, 0]]), near = scene('scythe', [[14, 0]]); swing(far); swing(near); const a = 125 - far.on[0].hp, b = 125 - near.on[0].hp;
-  ok(a === S.dmg && b === Math.round(S.dmg * S.near), `the scythe: ${a} at the end of its blade, ${b} close in`);
-  const d = far.on[0].x - far.me.x; ok(far.on[0].x < far.m.map.cx + 34 - 1, `it pulls them ${(far.m.map.cx + 34 - far.on[0].x).toFixed(1)} px toward you (${d.toFixed(0)} apart now)`); }
+{ const far = scene('scythe', [[32, 0]]), near = scene('scythe', [[14, 0]]); swing(far); swing(near); const a = 125 - far.on[0].hp, b = 125 - near.on[0].hp;
+  ok(a === Math.round(S.dmg * S.far) && b === S.dmg && a < b, `the scythe: ${a} at the end of its blade, ${b} close in`);
+  const d = far.on[0].x - far.me.x; ok(d < S.reach * S.tip + far.on[0].r, `the end of its blade drags them from 32 px to ${d.toFixed(0)}, into the close half`); ok(d > 12, 'and not onto you');
+  ok(near.on[0].x >= near.m.map.cx + 14, 'close in, it pulls nobody'); far.on[0].hp = 125; far.me.cd = 0; for (let k = 0; k < 30; k++) far.step({ [far.me.id]: { ...N } }); swing(far); ok(125 - far.on[0].hp === S.dmg, `so the next one lands in full: ${125 - far.on[0].hp}`); }
 { const s = scene('mace', []), { m, me } = s; me.weapons = [{ w: 'mace', r: 1 }, { w: 'scythe', r: 2 }]; m.loot = [{ id: 1, x: 0, y: 0, item: { k: 'weapon', w: 'scythe', r: 0 } }]; me.pick = 'mace'; m.builds = { 9: { id: 9, team: me.team, kind: 'armory', level: 1 } };
   oldPage(m, 2); const seen = new Set(); for (let i = 0; i < 300; i++) for (const it of shipItems(m)) if (it.k === 'weapon') seen.add(it.w);
   ok(!m.noMortar && me.weapons.map(w => w.w).join() === 'axe,spear' && m.loot[0].item.w === 'spear' && armoryWeapon(m, me).w === 'axe' && !seen.has('mace') && !seen.has('scythe'), 'someone joins on an older page: an axe and a spear instead, in hands, on the ground, from crates and the armory; its mortars stay'); }

@@ -155,10 +155,10 @@ function meleeHits(m, f, a, D) {
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
-    const run = D.smash && g.sprinting, tip = D.tip && d < D.reach * D.tip + g.r ? D.near : 1;   // (the mace on someone sprinting; the scythe closer in than its blade)
-    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * tip;
-    if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) continue;
-    f.hits++; struck.push(g);
+    const run = D.smash && g.sprinting, far = D.tip && d >= D.reach * D.tip + g.r, push = far ? -D.hook : D.knock;   // (the mace on someone sprinting; the scythe's outer half hooks)
+    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * (far ? D.far : 1);
+    if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * push, Math.sin(ang) * push)) continue;
+    if (far) a.hooked = true; f.hits++; struck.push(g);
     if (run) { g.tripT = m.time + D.trip; g.sprinting = false; }
     if (D.splash) emit(m, 'smash', { id: g.id, by: f.id, run: !!run, x: g.x, y: g.y });
   }
