@@ -134,9 +134,10 @@ export function buildMenu(onPlay) {
   const open = name => {
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
     clearTimeout(closing); panel.classList.remove('closing');
-    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); }, 160); }   // slides away, then goes
-    else panel.hidden = false;
-    panel.dataset.open = same ? '' : name;
+    // Closing: it fades out just as it is, and only then is it emptied. (Its name went at once before, and with it its width: a wide menu shrank to half as it left.)
+    const cards = into => { for (const id of ['levelCard', 'dailyCard']) into.appendChild($(id)); }, side = document.querySelector('.lobby-side');
+    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); panel.dataset.open = ''; cards(side); }, 200); }
+    else { panel.hidden = false; panel.dataset.open = name; }
     $('panelTitle').textContent = TITLES[name] || '';
     for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
     for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
@@ -145,11 +146,10 @@ export function buildMenu(onPlay) {
     if (!same) document.dispatchEvent(new CustomEvent('panelopen', { detail: name }));
     // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
     // panel while it's open (on a phone the left side has no room, so this is where they're seen)
-    const inPanel = !same && name === 'progress', side = document.querySelector('.lobby-side'), tab = $('tab-progress');
-    for (const id of ['levelCard', 'dailyCard']) (inPanel ? tab : side).appendChild($(id));
+    if (!same) cards(name === 'progress' ? $('tab-progress') : side);
   };
   $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
-  $('panelClose').addEventListener('click', () => open($('lobbyPanel').dataset.open));
+  $('panelClose').addEventListener('click', () => { const p = $('lobbyPanel'); if (!p.hidden && !p.classList.contains('closing')) open(p.dataset.open); });
   const rows = $('ptRows');
   const drawPt = () => {
     rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {

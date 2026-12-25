@@ -851,7 +851,8 @@ body.starting #menu .lobby{opacity:0;transition:none}
 body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #menu .lobby-play,body.starting #menu .lobby-info,body.starting #menu .lobby-stage{animation-play-state:paused}
 /* a side panel slides in from the right and back out; a different tab fades in */
 .lobby-panel:not([hidden]){animation:fromRight .24s cubic-bezier(.2,.8,.3,1)}
-.lobby-panel.closing{animation:toRight .16s ease-in forwards;pointer-events:none}
+.lobby-panel.closing{animation:panelFade .2s ease-out forwards;pointer-events:none}
+@keyframes panelFade{to{opacity:0}}
 .lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
 /* a match: the scores drop in, your bars rise, the corners slide in */
 /* (backwards, not both: once in place they leave nothing behind. A finished slide that stays "on" makes its box the

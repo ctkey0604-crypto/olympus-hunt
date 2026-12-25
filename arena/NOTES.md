@@ -5,6 +5,10 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
+## 0.12.1 (not live yet): a menu fades out whole
+
+Connor: "it very quickly turns into a half menu … I just want it to fade back to normal". Closing took the panel's name off at once, and its width goes by its name, so Customize and Crates shrank from 560 to 380 px on their way out. Now it keeps its name, size and cards until it has faded (`open` in `menus.js`). `node test/panel_check.mjs`.
+
 ## 0.12.0 (not live yet): progress saved to accounts, a snowy map, crates with filler, less drawing
 
 Connor: "Save progress to accounts" (25 Dec). Signed in, your level, XP, crates, skins, records, challenges, tutorial and look are kept on the server too.
@@ -35,7 +39,7 @@ Connor: "Save progress to accounts" (25 Dec). Signed in, your level, XP, crates,
 
 **Less drawing** (Connor: "optimize mobile/Chromebook performance"). `tools/calls.mjs` counts a frame's drawing calls and who makes them; `tools/profile.mjs` shows where the script's time goes. Calls a frame: 227 to 154 on green, 309 to 130 on snow (an earlier build of 0.12.0) (snowfall and footprints were a square each). The ring round a safe Hearth, glows and small shadows are pictures made once; trees are found by number, not by a name put together each time. In `bench_view` it's level with 0.11.1 on both: the gain should show on a weak graphics chip, which can't be measured here.
 
-## 0.11.1 (not live yet): small fixes
+## 0.11.1 (LIVE since 25 December 2026, Worker 46af781c): small fixes
 
 - Wood and stone paid out together no longer print over each other (`income`, main.js): wood on one line, stone under it.
 - **The Mortar's colours** (Connor: "The mortar does not match the color scheme", "If it has to be flame then do it"): it was purple and pink. Then "It can be artillery alike", "No", "Regular mortar" (so the Mortar is let off "weapons on machines are magic, not guns"; the Golem isn't). Now a short, fat, banded iron barrel with the team's band, tilted up on a timber bed, two shells beside it, an iron shell trailing fire, a fiery burst with no beam of light, and a rolling boom with no glass or chimes: its mouth, shell, blast and icon use the turret's ember colours (`STARRY`). Rings: an enemy's red, your team's gold; aiming, bone, gold with an enemy in it. The map flashes an enemy one orange.
