@@ -8,7 +8,7 @@ import { LEVEL_XP } from '../shared/progress.js';
 import { myLevel, topLevel, Dev } from './menus.js';
 import { guideOn, resetGuide } from './guide.js';
 import { PLAYTEST } from '../shared/config.js';
-import { bodyFrames } from './body.js';
+import { bodyFrames, place } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted, volume, setVolume } from './audio.js';
 import { setMusic, isMusicOn } from './music.js';
@@ -20,7 +20,7 @@ import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
-const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back'];   // the turn on the stage: a step at a time, through the three-quarter views
+const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag-', 'side-', 'fdiag-'];   // the turn on the stage: all the way round, an eighth at a time (-: the other side, the same picture flipped)
 
 export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
 
@@ -491,7 +491,7 @@ export function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), set = F[L.dir];
+  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
   placeStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
@@ -499,7 +499,7 @@ export function drawLobby(dt) {
   x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
   // the stage: a soft glow in your outfit colour
   x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
-  const k = 3, img = fr.n, gw = img.width, gh = img.height;
+  const k = 3, img = flip ? fr.f : fr.n, gw = img.width, gh = img.height;
   const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
-  x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
+  x.drawImage(img, Math.round(W / 2 + place(fr, 0, 0, flip).dx * k), H - 14 - gh * k + bob, gw * k, gh * k);
 }

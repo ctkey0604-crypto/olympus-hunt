@@ -8,7 +8,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
@@ -764,8 +764,8 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
-    const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0;   // (a mortar leans the way it's aimed)
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0, left = b.kind === 'mortar' ? (b.ready || 0) - m.time : 0;   // (a mortar leans the way it's aimed; left: until it's loaded)
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -786,11 +786,15 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
       flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
       const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
     }
-    if (b.kind === 'mortar') {                         // its mouth: dark just after a shot, brighter and brighter as it loads, and light drifting up out of it when it's ready
-      const k = clamp(1 - Math.max(0, (b.ready || 0) - m.time) / SHELL.every, 0, 1), [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my;
-      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#d9493b' : Math.floor(t * 5 + b.id) % 2 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
-      if (k >= 1) for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + (b.id % 7) * 0.13) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = STARRY[i % 3]; ctx.fillRect(Math.round(X + Math.sin(ph * 6 + i * 2) * 3), Math.round(Y - 2 - ph * 14), 1, 1); }
-      ctx.globalAlpha = 1;
+    if (b.kind === 'mortar' && left < 0.45) {          // a mortar: all but loaded, a shell hops from the pile into its mouth; then it catches, and burns down there until it's fired
+      const [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my, lit = clamp(-left / 0.25, 0, 1);
+      if (left > 0) {
+        const k = 1 - left / 0.45, sx = x0 + 16 + (lean < 0 ? 8 : -8), sy = bot - 4, x = Math.round(sx + (X - sx) * k), y = Math.round(sy + (Y - sy) * k - 52 * k * (1 - k)), r = k > 0.9 ? 3 : 4;
+        disc(ctx, x, y, r, r, INK); disc(ctx, x, y, r - 1, r - 1, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(x - 2, y - 2, 2, 1);
+      } else {
+        const F = mortarFire(lean); ctx.save(); ctx.translate(x0, bot); ctx.clip(F.path);   // (behind the near lip: the fire is in the barrel)
+        flames(ctx, mx, F.low, 9, 5 + 9 * lit, t, EMBER, b.id); ctx.restore();
+      }
     }
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
     if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
@@ -883,6 +887,7 @@ function blastBall(i, C) {
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
 // THE MORTAR. Its shell is an iron ball on a tail of fire: up out of the mortar, over the top, and down on the spot. Everything about it goes
 // by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
+const EMBER = ['#d9493b', '#ff8a2b', '#ffe08a'];             // (the fire in a loaded mortar: outer, middle, core)
 const SHELL = BUILDINGS.mortar, MOUTH = 18;                // (MOUTH: how high over the ground the shell leaves the building)
 const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
 const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far

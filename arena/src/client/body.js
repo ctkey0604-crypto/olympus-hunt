@@ -213,7 +213,7 @@ function styled(def, dir, style, body, hat) {
   } else if (hat === 'hood') {
     for (let y = t; y < t + 7; y++) for (let x = 0; x < W; x++) { if (at(y, x) === 'h') rows[y][x] = 'u'; else if (at(y, x) === 'H') rows[y][x] = 'U'; }
     for (let y = t; y < t + 3; y++) for (let x = L; x <= R; x++) if ('sS'.includes(at(y, x)) && !facing) rows[y][x] = 'u';   // shaved heads too
-    for (let y = t + 1; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir === 'front' || dir === 'back') put(y, R + 1, 'U'); }
+    for (let y = t + 2; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir === 'front' || dir === 'back') put(y, R + 1, 'U'); }
     if (dir === 'fdiag') for (let y = t + 2; y < t + 6; y++) { put(y, R, 'U', 'usS'); if (y > t + 2) put(y, L + 2, 'u', 'U'); }   // (deep on the near side, a thin edge past the face)
     if (dir === 'bdiag') { put(t + 3, R, 'U', 'usS'); put(t + 4, R - 1, 'U', 'usS'); put(t + 5, R - 1, 'U', 'usS'); }
     put(t + 6, dir === 'side' ? L : L, 'U', '.tsaA'); if (dir !== 'side') put(t + 6, R, 'U', '.tsaA');
@@ -221,7 +221,7 @@ function styled(def, dir, style, body, hat) {
     hairRows(0, 1, 'u');
     for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsS');
     addTop(2);
-    const fx = { front: R - 1, fdiag: mid + 1, side: L + 2 }[dir] || L + 1;   // (round the head with it)
+    const fx = { front: R - 1, fdiag: R - 2, side: mid, bdiag: L + 2 }[dir] || L + 1;   // (round the head with it)
     rows[1][fx] = 'v'; rows[0][fx - 1] = 'v'; rows[2][fx] = 'v'; rows[1][fx + 1] = 'u';
   } else if (hat === 'helm' || hat === 'horns') {
     hairRows(0, 2, 'u');
@@ -229,11 +229,11 @@ function styled(def, dir, style, body, hat) {
     if (dir === 'front') { put(t + 3, mid - 1, 'U', 'sSk'); put(t + 3, mid, 'U', 'sSk'); put(t + 4, mid - 1, 'U', 'sS'); put(t + 4, mid, 'U', 'sS'); for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hHsS'); put(y, R, 'U', 'hHsS'); } }
     else if (dir === 'fdiag') { for (let y = t + 3; y < t + 5; y++) { put(y, mid, 'u', 'sS'); put(y, mid + 1, 'U', 'sS'); put(y, R, 'U', 'hHsS'); } for (let y = t + 3; y < t + 6; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); } }   // the nose guard over the nose, between the eyes; the near cheek plate wide, the far one an edge
     else if (away) for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
-    else for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); }
+    else { for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= mid + 1; x++) put(y, x, x === mid + 1 || y === t + 5 ? 'U' : 'u', 'hH'); const n = Math.max(...rows[t + 3].map((c, x) => ('sSk'.includes(c) ? x : -1))); put(t + 3, n, 'U', 'sS'); put(t + 4, n, 'U', 'sS'); }   // (side on: steel down over the ear and the back of the head, the nose guard at the front)
     if (dir === 'bdiag') put(t + 3, R, 'U', 'sS');
     if (hat === 'horns') {
       addTop(2);
-      if (dir === 'side') { rows[0][mid + 1] = 'v'; rows[1][mid] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid - 1] = 'v'; }
+      if (dir === 'side') { rows[0][mid + 2] = 'v'; rows[1][mid + 2] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid + 1] = 'v'; rows[2][mid] = 'v'; rows[3][mid] = 'v'; rows[3][mid - 1] = 'v'; }   // (the near one, sweeping up and forward over the side of the helm; the far one is right behind it)
       else if (dir === 'fdiag') { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L] = 'v'; rows[2][L + 1] = 'v'; rows[3][L + 2] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }   // (the near one whole and in front, the far one behind the helm)
       else if (dir === 'bdiag') { rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R] = 'v'; rows[2][R - 1] = 'v'; rows[3][R - 2] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; }
       else { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }

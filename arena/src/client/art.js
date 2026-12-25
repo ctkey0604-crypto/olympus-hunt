@@ -545,19 +545,39 @@ function stones(x, l, t, r, b) {
 // where its mouth is, from the building's bottom left.
 const TILT = { '-2': -0.85, '-1': -0.62, 0: 0.45, 1: 0.62, 2: 0.85 }, BARREL = 15, BREECH = 11;
 export const mortarMouth = lean => [16 + Math.round(Math.sin(TILT[lean]) * BARREL), -BREECH - Math.round(Math.cos(TILT[lean]) * BARREL)];
-function barrel(x, mid, bot, lean, col, shade, light) {
-  const s = Math.sin(TILT[lean]), c = Math.cos(TILT[lean]), wide = u => (u > BARREL - 4 ? 9.4 : u < 0 ? Math.sqrt(Math.max(0, 64 - u * u)) : 8), put = (X, Y, k) => { x.fillStyle = k; x.fillRect(mid + X, bot - BREECH + Y, 1, 1); };
-  // (u: how far along it, v: how far across; `e` 1 is the ink edge)
-  const at = (X, Y) => [X * s - Y * c, X * c + Y * s], body = (u, v, e) => (u > -8 - e && u <= BARREL && Math.abs(v) <= wide(u) + e) || (v / (9.4 + e)) ** 2 + ((u - BARREL) / (4 + e)) ** 2 <= 1;
+// u: how far along the barrel, v: how far across it; `e` 1 is the ink edge.
+function barrelShape(lean) {
+  const s = Math.sin(TILT[lean]), c = Math.cos(TILT[lean]), wide = u => (u > BARREL - 4 ? 9.4 : u < 0 ? Math.sqrt(Math.max(0, 64 - u * u)) : 8);
+  return { at: (X, Y) => [X * s - Y * c, X * c + Y * s], hole: (u, v) => (v / 6.2) ** 2 + ((u - BARREL) / 2.6) ** 2,
+    body: (u, v, e) => (u > -8 - e && u <= BARREL && Math.abs(v) <= wide(u) + e) || (v / (9.4 + e)) ** 2 + ((u - BARREL) / (4 + e)) ** 2 <= 1 };
+}
+// Where fire in the barrel can be seen, from the building's bottom left: inside the mouth and up out of it, never over the near lip or the iron's
+// sides. `low`: how far down the mouth goes (the fire's foot).
+const FIRE_IN = new Map();
+export function mortarFire(lean) {
+  let F = FIRE_IN.get(lean); if (F) return F;
+  const { at, body, hole } = barrelShape(lean), path = new Path2D(), top = -34; let low = -99;
+  for (let X = -24; X <= 24; X++) {
+    let y = null, iron = null;                         // the lowest of the mouth in this column; where the iron starts
+    for (let Y = -30; Y <= 12; Y++) { const [u, v] = at(X, Y); if (hole(u, v) <= 0.72) y = Y; if (iron === null && body(u, v, 1.1)) iron = Y; }
+    const end = y !== null ? y + 1 : iron !== null ? iron : 0; if (y !== null) low = Math.max(low, y + 1);
+    path.rect(16 + X, top - BREECH, 1, end - top);
+  }
+  FIRE_IN.set(lean, F = { path, low: low - BREECH }); return F;
+}
+const BORE = [['#1f1715', '#1f1715', '#1f1715'], ['#7a2a1a', '#4a1a12', '#1f1715'], ['#ffb03c', '#d9493b', '#7a2418']];   // (down the barrel, from the middle out: cold after a shot, warming, loaded and burning)
+function barrel(x, mid, bot, lean, col, shade, light, hot) {
+  const { at, body, hole: holeAt } = barrelShape(lean), put = (X, Y, k) => { x.fillStyle = k; x.fillRect(mid + X, bot - BREECH + Y, 1, 1); };
   for (let Y = -30; Y <= 12; Y++) for (let X = -24; X <= 24; X++) {
     const [u, v] = at(X, Y); if (!body(u, v, 1.1)) continue;
-    const lip = (v / 9.4) ** 2 + ((u - BARREL) / 4) ** 2, hole = (v / 6.2) ** 2 + ((u - BARREL) / 2.6) ** 2, team = u >= 3 && u < 8, band = u > BARREL - 4 || (u >= 0 && u < 2);
-    put(X, Y, !body(u, v, 0) ? INK : hole <= 1 ? (hole > 0.6 ? INK : '#4a1a12') : lip <= 1 ? '#8d8780' : team ? (v < -5 ? light : v < 3 ? col : shade) : v < -5 ? '#aaa39a' : v < 3 ? (band ? '#5a554f' : '#77716a') : band ? '#3f3b37' : '#5a554f');
+    const lip = (v / 9.4) ** 2 + ((u - BARREL) / 4) ** 2, hole = holeAt(u, v), team = u >= 3 && u < 8, band = u > BARREL - 4 || (u >= 0 && u < 2);
+    put(X, Y, !body(u, v, 0) ? INK : hole <= 1 ? (hole > 0.72 ? INK : BORE[hot][hole < 0.16 ? 0 : hole < 0.42 ? 1 : 2]) : lip <= 1 ? '#8d8780' : team ? (v < -5 ? light : v < 3 ? col : shade) : v < -5 ? '#aaa39a' : v < 3 ? (band ? '#5a554f' : '#77716a') : band ? '#3f3b37' : '#5a554f');
   }
 }
-export function buildingSprite(kind, col, shade, light, lean = 0) {
+// lean, hot: a Mortar's (the way it's aimed; how far it has loaded, 0 to 2: BORE).
+export function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
   if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
-  return cached('bld' + kind + col + (lean || ''), 40, 64, 4, 61, (x, sx, sy) => {
+  return cached('bld' + kind + col + (lean || '') + (hot ? 'hot' + hot : ''), 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
     if (kind === 'armory') {                           // a stone hall, team roof, crossed swords over the door
@@ -598,8 +618,8 @@ export function buildingSprite(kind, col, shade, light, lean = 0) {
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
       ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
-    } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it, fire in its mouth
-      barrel(x, mid, B, lean, col, shade, light);
+    } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it
+      barrel(x, mid, B, lean, col, shade, light, hot);
       planks(x, L + 2, B - 7, R - 2, B, '#8a5a34', '#6b4528'); x.fillStyle = '#5a554f'; x.fillRect(L + 5, B - 7, 2, 7); x.fillRect(R - 7, B - 7, 2, 7);
       for (let k = 0; k < 7; k++) { x.fillStyle = INK; x.fillRect(mid - 9 + k, B - 7 - k, 20 - k * 2, 1); } for (let k = 0; k < 6; k++) { x.fillStyle = k < 5 ? '#8a5a34' : '#a8744a'; x.fillRect(mid - 8 + k, B - 7 - k, 18 - k * 2, 1); }   // the cheek that holds it
       ellipse(x, mid + 1, B - 9, 3, 3, INK); ellipse(x, mid + 1, B - 9, 2, 2, '#ebc152');                      // and its pin
