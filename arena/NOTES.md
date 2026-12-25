@@ -7,7 +7,7 @@ handoffs below are history.**
 
 ## Checklist (25 December 2026, in this order)
 1. DONE (see 0.14.0): **Weapons balancing overhaul** (Connor: "Remember that the dagger hits faster. Add weapons balancing overhaul to the checklist"), as part of 0.14.0. Compare weapons by damage a second and by even duels, never by damage a hit alone; no new weapons, nothing gimmicky. The dagger at 13 has the most damage a second of all (44.8; axe 41.3, sword 39.1, spear 38.3, fists 22.9; it was 34.5 at 10), which the bots' takedown counts don't show.
-2. Every check on the final 0.14.0 build, `smooth_check` alone, the online ones; fill in the figures below; hand it over.
+2. DONE: Every check on the final 0.14.0 build, `smooth_check` alone, the online ones; fill in the figures below; hand it over.
 3. The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
@@ -43,6 +43,8 @@ Connor asked for a session "going over all the concepts of the game … in an ef
 **The fire in the Mortar** (Connor: "get rid of the weird fireball … unless you can animate it better", then "you can have fire animated in it, just make it to where it looks better", "make sure the fire doesn't clip the barrel"). A cold iron bore after a shot, warming; a shell hops in from the pile; then real flames (the Hearth's) burn down in it until it's fired. `mortarFire` (art.js) cuts them to the mouth at every tilt: behind the near lip, out of the top. Whoever is at it still has the seconds on the button and the ring that fills.
 
 **Hats in the menu** (Connor: "some areas where hats don't move with the character whenever you rotate them"). The feather goes round the head, the iron helm keeps its steel and nose guard side on, the horned helm's horn no longer looks like a cone, the hood has no ears. And you turn all the way round, eight ways: it jumped from your back to your front (`VIEWS`, lobby.js).
+
+**Checks**: all 26 offline ones, `smooth_check` on its own, and save, online, friends, matchmaking and rejoin against the local server, all pass on this build. `gun_check` counted shots for the old 5 s reload; it now works the count out from `mortar.every`. `land`, `mortar` and `panel` time real seconds: they failed while something heavy ran beside them and passed alone. Everything here was measured with bots and made-up players; **nobody has tried it on a real phone.**
 
 ## 0.13.2 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead): Sound and Music each do their own thing
 

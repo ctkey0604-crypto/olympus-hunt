@@ -59,7 +59,7 @@ const spot = (x, y) => c => ({ x: c.x + x, y: c.y + y });
 }
 { // loading
   const g = gun(); g.fire(spot(120, 0)); let n = 1, last = g.m.time - S.air; const gaps = []; for (let i = 0; i < 60 * 16; i++) { g.step({ cast: i % 2 === 0, to: { x: g.c.x + 120, y: g.c.y } }); if (g.m.events.some(e => e.type === 'cast')) { n++; gaps.push(g.m.time - last); last = g.m.time; } }
-  expect(n === 4 && gaps.every(v => v > S.every - 0.1), `mashing it: a shot every ${(gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(2)} s, no faster`);
+  expect(n === 1 + Math.floor((16 + S.air) / S.every) && gaps.every(v => v > S.every - 0.1), `mashing it: a shot every ${(gaps.reduce((a, b) => a + b, 0) / gaps.length).toFixed(2)} s, no faster`);
   g.step({ use: true }); for (let i = 0; i < 12; i++) g.step(); g.step({ use: true }); for (let i = 0; i < 30; i++) g.step(); expect(g.me.act && g.me.act.ready === g.b.ready, 'getting off and on again doesn’t load it'); let own = 0; const q = gun(); for (let i = 0; i < 600; i++) { q.step(); if (q.m.projectiles.some(p => p.kind === 'mortar')) own++; } expect(!own, 'it never fires by itself');
 }
 { // a player's page can send anything
