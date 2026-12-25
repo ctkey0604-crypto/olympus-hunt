@@ -5,11 +5,11 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.12.1 (not live yet): a menu fades out whole
+## 0.12.1 (LIVE since 25 December 2026, Worker 57384e09): a menu fades out whole
 
 Connor: "it very quickly turns into a half menu … I just want it to fade back to normal". Closing took the panel's name off at once, and its width goes by its name, so Customize and Crates shrank from 560 to 380 px on their way out. Now it keeps its name, size and cards until it has faded (`open` in `menus.js`). `node test/panel_check.mjs`.
 
-## 0.12.0 (not live yet): progress saved to accounts, a snowy map, crates with filler, less drawing
+## 0.12.0 (live as part of 0.12.1; a real sign-in saving progress is still to be checked): progress saved to accounts, a snowy map, crates with filler, less drawing
 
 Connor: "Save progress to accounts" (25 Dec). Signed in, your level, XP, crates, skins, records, challenges, tutorial and look are kept on the server too.
 - **The game still plays from the browser's copy** (`Records`, `Settings.look`), signed in or not. `cloud.js` joins it with the account's when the game opens, 2 s after anything is saved, and when you come back to the tab. No answer: it tries again, 15 s and then longer.
