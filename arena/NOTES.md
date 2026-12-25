@@ -5,7 +5,7 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.13.1 (built and checked 25 December 2026, NOT live yet: it waits for Connor's go-ahead): the Mortar hits harder, mills and quarries help whoever is short
+## 0.13.1 (LIVE since 25 December 2026, Worker 30ada1f9; back to 0.13.0: `npx wrangler rollback 8d3c5142-2018-4ab0-88c3-e3da649bcc07`): the Mortar hits harder, mills and quarries help whoever is short
 
 **The Mortar against what's built.** Connor, passing on a player: "morters need building damage buff", "take with grain of salt" (25 Dec). Measured first, and the player was right.
 - **What was wrong:** somebody alone at a mortar 150 to 200 px from a real fort (2.5 minutes in, defenders and all, 30 forts) got off 2.4 shells in 10 s before they were killed or it was broken. A wooden wall took 3 shells and stone 8, so in 60% of tries nothing broke at all. An axe opens stone in about 14 s; a mortar needed 36.
@@ -23,7 +23,7 @@ handoffs below are history.**
 
 **Checks:** all 32 pass (the online ones against the local server), and one payday watched in the real page. Nobody has tried it on a real phone yet.
 
-## 0.13.0 (LIVE since 25 December 2026, Worker 8d3c5142; back to 0.12.2: `npx wrangler rollback d6bc6bb5-1715-467e-9cb9-70f3183d79e0`): teammates break in with you, better doors and Outposts, a leak
+## 0.13.0 (went live 25 December 2026, Worker 8d3c5142; back to 0.12.2: `npx wrangler rollback d6bc6bb5-1715-467e-9cb9-70f3183d79e0`): teammates break in with you, better doors and Outposts, a leak
 
 Connor: "Make teammates actually break the fort when I push in, and work on making them more intelligent", "and more human like" (25 Dec).
 - **A push is a squad's job now** (`follow.js`: who comes; `squad`, `push`, `pushAt`, `pushCamp` in `bots.js`: what they do). Up to four come, the guard too, each 0.6 to 3.4 s after they notice; the builder stays home unless they're all you have (in Duos nobody ever came). They come to your side, not to the fort one by one; one keeps the defenders off, the rest break what you're hitting; with a way in and three of you there they rush the Hearth. One with 100 wood and 60 stone puts up an Outpost outside, so the fallen are back in seconds; back at an armory they take an axe. With you down they meet out of the towers' reach. The guard turns home if their own Hearth is under 75% and being hit.
