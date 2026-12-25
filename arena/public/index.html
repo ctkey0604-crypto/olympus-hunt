@@ -1124,6 +1124,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
 body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
 body.pale #perf{background:#140d0bb8}
+body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
 
 </style>
 </head>
@@ -1252,7 +1253,7 @@ body.pale #perf{background:#140d0bb8}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.13.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1333,12 +1334,12 @@ body.pale #perf{background:#140d0bb8}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.13.2 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.14.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.13.2.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1359,7 +1360,7 @@ body.pale #perf{background:#140d0bb8}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.13.2";
+const ARENA_VERSION = "0.14.0";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -1556,6 +1557,7 @@ const BASE_CONFIG = {
     staminaRegen: 34,              // per second, once you stop using it for a moment
     regenDelay: 0.55,
     sprintCost: 20,                // per second of sprinting
+    calm: 5,                       // ...but nothing when nobody has hurt you, and you nobody, for this long: getting there shouldn't be stop and go (0.14)
     rollCost: 30,
     exhaustedUntil: 35,            // run dry and you can't roll or sprint until it refills this far
     exhaustedSpeed: 0.8,
@@ -1577,7 +1579,8 @@ const BASE_CONFIG = {
 
   coins: {
     kill: 25,                      // to the one who lands the kill
-    dropShare: 0.5,                // share of a fallen fighter's coins that spills on the ground
+    assist: 10, assistFrom: 45,    // to everyone else who did them at least this much harm in the last 8 seconds (0.14)
+    dropShare: 0.25,               // share of a fallen fighter's coins that spills on the ground (half until 0.14: two of every three coins earned were lost by falling)
     chest: [6, 12],                // coins in an ordinary chest (lowest, highest)
     bigChest: [25, 35],
   },
@@ -1744,7 +1747,7 @@ const __shared_data_js = (() => {
 // knock: how hard it pushes; lunge: a small step forward as it lands. Damage is per hit.
 const WEAPONS = {
   fists:  { name: 'Fists',  kind: 'melee', dmg: 8,  reach: 15, arc: 1.7, windup: 0.08, active: 0.07, recover: 0.2,  moveMul: 0.8,  knock: 70,  lunge: 55, sfx: 'punch' },
-  dagger: { name: 'Dagger', kind: 'melee', dmg: 10, reach: 18, arc: 1.5, windup: 0.05, active: 0.07, recover: 0.17, moveMul: 0.85, knock: 55,  lunge: 55, sfx: 'swing' },
+  dagger: { name: 'Dagger', kind: 'melee', dmg: 13, reach: 18, arc: 1.5, windup: 0.05, active: 0.07, recover: 0.17, moveMul: 0.85, knock: 55,  lunge: 55, sfx: 'swing' },
   sword:  { name: 'Sword',  kind: 'melee', dmg: 18, reach: 24, arc: 2.3, windup: 0.1,  active: 0.09, recover: 0.27, moveMul: 0.6,  knock: 110, lunge: 60, sfx: 'swing' },
   spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.36, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
   axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.5,  moveMul: 0.4,  knock: 230, lunge: 50, sfx: 'heavy' },
@@ -1804,9 +1807,9 @@ const PIECES = {
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
-             blurb: '10 wood for each of your team every 10 s, double under 100. Build it by trees, anywhere' },
+             blurb: '10 wood for each of your team every 10 s, double under 100. Mends wood. Build it by trees, anywhere' },
   quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
-             blurb: '8 stone for each of your team every 10 s, double under 100. Build it by rocks, anywhere' },
+             blurb: '8 stone for each of your team every 10 s, double under 100. Mends stone. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
@@ -1826,6 +1829,9 @@ const BUILDINGS = {
   // Mills and quarries: to every teammate, every 10 s. (6 and 4 until 25 Dec. Connor: "they don't really help a whole lot". Past 10 wood, packs fill up and it's wasted.)
   // low, more: whoever holds less than low of it gets more times as much, so it goes to who's building (0.13.1: "the producers are still lacking").
   income: { every: 10, wood: 10, stone: 8, low: 100, more: 2 },
+  // and with every payout, each piece of your team's that's worn gets this share of its health back: a mill the wooden ones, a quarry the stone ones, once
+  // nobody has hit it for quiet seconds. Never a Hearth. (0.14: nothing in the game mended anything.)
+  mend: { share: 0.1, quiet: 8 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
@@ -1837,9 +1843,10 @@ const BUILDINGS = {
   // wood (walls, doors), stone (walls), building: what's built there loses that in the middle, half at the rim (Connor, 24 Dec: "it should
   // damage buildings"). A Hearth nothing at all: someone has to walk in and put it out.
   // 90, 75, 110 until 0.13.1: whoever is at one gets off two or three shells before they're stopped, and a wooden wall took three, stone eight.
+  // every 5 s until 0.14: a turn at one was a single shell and a wait.
   // dmg, edge 60, 30 until 0.13.1: walking clears the ring in 0.6 s, so one that lands has to count. Never full health (125) in one.
-  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 95, edge: 40, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 125, stone: 112, building: 150 },
-  // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
+  mortar: { range: 220, near: 52, every: 4, ready: 0.5, dmg: 95, edge: 40, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 125, stone: 112, building: 150, cover: 0.7 },   // (cover: whoever is at it takes this much of a hit: half of them were killed before their second shell)
+  // The armory: when it goes up (or up a level) everyone alive gets their weapon at once (armTeam, build.js); your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
     weapons: ['sword', 'spear', 'axe', 'bow', 'dagger'],
@@ -2799,7 +2806,7 @@ function tryBuild(m, f, req) {
     for (const [res, n2] of Object.entries(c.cost)) f[res] -= n2;
     a.level = c.level; a.maxHp += L.hp; a.hp += L.hp; f.built++;
     const at = pieceCenter(m, a);
-    emit(m, 'armoryUp', { id: f.id, team: f.team, level: a.level, x: at.x, y: at.y });
+    emit(m, 'armoryUp', { id: f.id, team: f.team, level: a.level, x: at.x, y: at.y }); armTeam(m, a);
     return a;
   }
   for (const [res, n2] of Object.entries(P.cost)) f[res] -= n2;
@@ -2813,8 +2820,19 @@ function tryBuild(m, f, req) {
   f.built++;
   const at = pieceCenter(m, b);
   emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y, pid: b.id });
+  if (req.kind === 'armory') armTeam(m, b);
   if (!c.upgrade && !isBuilding(req.kind)) linkCorners(m, f, b);
   return b;
+}
+// The armory is up, or up a level: whoever is alive with empty hands gets the weapon they picked, and weapons that aren't as good as it makes them
+// now are. (Until 0.14 you had to walk there or fall first: nearly five of a team's six stood there with their fists.)
+function armTeam(m, a) {
+  const A = BUILDINGS.armory, r = A.levels[(a.level || 1) - 1].r;
+  for (const f of m.fighters) {
+    if (f.team !== a.team || !f.alive || f.mech) continue;
+    if (!f.weapons[0] && !f.weapons[1]) { f.weapons[f.slot] = { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r }; emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...f.weapons[f.slot] }, armory: true }); }
+    else f.weapons = f.weapons.map(w => (w && w.r < r ? { ...w, r } : w));
+  }
 }
 // Walls complete themselves: a piece that only touches another of yours at a corner gets the corner filled in (free),
 // so the run joins up instead of leaving a diagonal step that looks like a gap.
@@ -2993,6 +3011,9 @@ function gainCoins(m, f, n, why) {
   emit(m, 'coins', { id: f.id, amount: n, why });
 }
 
+// Out of any fight: nobody has hurt them, nor they anybody, for a while. Sprinting is free then.
+const calm = (m, f) => m.time - Math.max(f.hurtT, f.fightT ?? -99) > m.cfg.fighter.calm;
+
 // The buttons one fighter pressed this tick: aim, roll, sprint, swap, heal, firebombs, attack.
 function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
@@ -3032,7 +3053,7 @@ function actFighter(m, f, I, dt) {
   if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
   // Sprint: held, while moving, with stamina left, not attacking.
   f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
-  if (f.sprinting) useStamina(m, f, C.sprintCost * dt);
+  if (f.sprinting && !calm(m, f)) useStamina(m, f, C.sprintCost * dt);
   // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
   if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
   if (f.exhausted && f.stamina >= C.exhaustedUntil) f.exhausted = false;
@@ -3370,12 +3391,13 @@ function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
   if (m.time < g.shieldT) return 0;
   if (m.time < g.wardT) amount *= SPELLS.ward.take;           // a ward: half damage
+  if (g.act && g.act.type === 'man') amount *= BUILDINGS.mortar.cover;   // behind the barrel of a mortar
   amount = Math.max(1, Math.round(amount));
   const toArmor = Math.min(g.armor, amount);
   g.armor -= toArmor;
   g.hp -= amount - toArmor;
   g.dmgTaken += amount;
-  if (src) src.dmgDealt += amount;
+  if (src) { src.dmgDealt += amount; src.fightT = m.time; const H = g._hits || (g._hits = {}), h = H[src.id]; H[src.id] = { t: m.time, n: (h && m.time - h.t < 8 ? h.n : 0) + amount }; }   // (who did how much lately: assists)
   g.vx += kx; g.vy += ky;
   g.hurtT = m.time; g.revealT = Math.max(g.revealT, m.time + 0.6);
   if (src) { g.hurtBy = src.id; g.lastHitBy = src.id; g.lastHitT = m.time; }
@@ -3405,12 +3427,18 @@ function kill(m, g, src, cause, w) {
     m.teams[killer.team].kills++; m.teams[killer.team].score++;
     gainCoins(m, killer, m.cfg.coins.kill, 'kill');
   }
+  for (const h of m.fighters) {                          // and whoever helped gets something for it
+    const H = g._hits && g._hits[h.id];
+    if (!H || h === killer || h.team === g.team || m.time - H.t > 8 || H.n < m.cfg.coins.assistFrom) continue;
+    h.assists++; emit(m, 'assist', { id: h.id, of: g.id }); gainCoins(m, h, m.cfg.coins.assist, 'assist');
+  }
+  g._hits = null;
   const tm = m.teams[g.team];
   g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
   emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, coins: spill });
 }
 
-return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, actFighter, cancelAct, blinkSpot, MAN_REACH, manMortar, manning, mortarReach, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
+return { weaponOf, spellOf, NO_INPUT, rolling, rollSafe, hiddenFrom, gainCoins, calm, actFighter, cancelAct, blinkSpot, MAN_REACH, manMortar, manning, mortarReach, towerShot, turretShot, updateProjectiles, updateFires, hurt, emit };
 })();
 
 // ---- shared/seats.js ----
@@ -3636,7 +3664,7 @@ const { rnd, pick, hash } = __shared_rng_js;
 const { generateMap } = __shared_map_js;
 const { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs, bodies } = __shared_physics_js;
 const { F } = __shared_map_js;
-const { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } = __shared_data_js;
+const { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { clamp } = __shared_util_js;
@@ -3709,8 +3737,8 @@ function makeFighter(m, o) {
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
-    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
-    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
+    kills: 0, assists: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
+    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, fightT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
   };
 }
 // A bot's look: random choices from the customizing lists.
@@ -4090,6 +4118,15 @@ function openDrop(m, f, d) {
 
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
+// A mill or quarry sees to what's worn: each wooden (or stone) piece of the team's that nobody has hit for a moment. Returns where, for the screen.
+function mend(m, team, mat) {
+  const M = BUILDINGS.mend, out = [];
+  for (const b of Object.values(m.builds)) {
+    if (b.team !== team || b.hp >= b.maxHp || b.kind === 'hearth' || PIECES[b.kind].mat !== mat || m.time - b.hitT < M.quiet) continue;
+    b.hp = Math.min(b.maxHp, b.hp + Math.round(b.maxHp * M.share)); if (out.length < 24) out.push([b.tx, b.ty]);
+  }
+  return out;
+}
 // The buildings at work: mills and quarries hand out wood and stone, watchtowers and turrets shoot.
 function updateBuildings(m, dt) {
   const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
@@ -4097,7 +4134,8 @@ function updateBuildings(m, dt) {
     if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
       const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res], low = [];
       for (const f of m.fighters) if (f.team === tm.id && f.alive) { const k = f[res] < B.income.low ? B.income.more : 1; if (k > 1) low.push(f.id); f[res] = Math.min(m.cfg.gather.max, f[res] + n * k); }
-      emit(m, 'income', { id: b.id, team: tm.id, res, n, low, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+      const mended = mend(m, tm.id, res);
+      emit(m, 'income', { id: b.id, team: tm.id, res, n, low, mended, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
     if (b.kind === 'tower' || b.kind === 'turret') {
       const D = B[b.kind];
@@ -6275,19 +6313,39 @@ function stones(x, l, t, r, b) {
 // where its mouth is, from the building's bottom left.
 const TILT = { '-2': -0.85, '-1': -0.62, 0: 0.45, 1: 0.62, 2: 0.85 }, BARREL = 15, BREECH = 11;
 const mortarMouth = lean => [16 + Math.round(Math.sin(TILT[lean]) * BARREL), -BREECH - Math.round(Math.cos(TILT[lean]) * BARREL)];
-function barrel(x, mid, bot, lean, col, shade, light) {
-  const s = Math.sin(TILT[lean]), c = Math.cos(TILT[lean]), wide = u => (u > BARREL - 4 ? 9.4 : u < 0 ? Math.sqrt(Math.max(0, 64 - u * u)) : 8), put = (X, Y, k) => { x.fillStyle = k; x.fillRect(mid + X, bot - BREECH + Y, 1, 1); };
-  // (u: how far along it, v: how far across; `e` 1 is the ink edge)
-  const at = (X, Y) => [X * s - Y * c, X * c + Y * s], body = (u, v, e) => (u > -8 - e && u <= BARREL && Math.abs(v) <= wide(u) + e) || (v / (9.4 + e)) ** 2 + ((u - BARREL) / (4 + e)) ** 2 <= 1;
+// u: how far along the barrel, v: how far across it; `e` 1 is the ink edge.
+function barrelShape(lean) {
+  const s = Math.sin(TILT[lean]), c = Math.cos(TILT[lean]), wide = u => (u > BARREL - 4 ? 9.4 : u < 0 ? Math.sqrt(Math.max(0, 64 - u * u)) : 8);
+  return { at: (X, Y) => [X * s - Y * c, X * c + Y * s], hole: (u, v) => (v / 6.2) ** 2 + ((u - BARREL) / 2.6) ** 2,
+    body: (u, v, e) => (u > -8 - e && u <= BARREL && Math.abs(v) <= wide(u) + e) || (v / (9.4 + e)) ** 2 + ((u - BARREL) / (4 + e)) ** 2 <= 1 };
+}
+// Where fire in the barrel can be seen, from the building's bottom left: inside the mouth and up out of it, never over the near lip or the iron's
+// sides. `low`: how far down the mouth goes (the fire's foot).
+const FIRE_IN = new Map();
+function mortarFire(lean) {
+  let F = FIRE_IN.get(lean); if (F) return F;
+  const { at, body, hole } = barrelShape(lean), path = new Path2D(), top = -34; let low = -99;
+  for (let X = -24; X <= 24; X++) {
+    let y = null, iron = null;                         // the lowest of the mouth in this column; where the iron starts
+    for (let Y = -30; Y <= 12; Y++) { const [u, v] = at(X, Y); if (hole(u, v) <= 0.72) y = Y; if (iron === null && body(u, v, 1.1)) iron = Y; }
+    const end = y !== null ? y + 1 : iron !== null ? iron : 0; if (y !== null) low = Math.max(low, y + 1);
+    path.rect(16 + X, top - BREECH, 1, end - top);
+  }
+  FIRE_IN.set(lean, F = { path, low: low - BREECH }); return F;
+}
+const BORE = [['#1f1715', '#1f1715', '#1f1715'], ['#7a2a1a', '#4a1a12', '#1f1715'], ['#ffb03c', '#d9493b', '#7a2418']];   // (down the barrel, from the middle out: cold after a shot, warming, loaded and burning)
+function barrel(x, mid, bot, lean, col, shade, light, hot) {
+  const { at, body, hole: holeAt } = barrelShape(lean), put = (X, Y, k) => { x.fillStyle = k; x.fillRect(mid + X, bot - BREECH + Y, 1, 1); };
   for (let Y = -30; Y <= 12; Y++) for (let X = -24; X <= 24; X++) {
     const [u, v] = at(X, Y); if (!body(u, v, 1.1)) continue;
-    const lip = (v / 9.4) ** 2 + ((u - BARREL) / 4) ** 2, hole = (v / 6.2) ** 2 + ((u - BARREL) / 2.6) ** 2, team = u >= 3 && u < 8, band = u > BARREL - 4 || (u >= 0 && u < 2);
-    put(X, Y, !body(u, v, 0) ? INK : hole <= 1 ? (hole > 0.6 ? INK : '#4a1a12') : lip <= 1 ? '#8d8780' : team ? (v < -5 ? light : v < 3 ? col : shade) : v < -5 ? '#aaa39a' : v < 3 ? (band ? '#5a554f' : '#77716a') : band ? '#3f3b37' : '#5a554f');
+    const lip = (v / 9.4) ** 2 + ((u - BARREL) / 4) ** 2, hole = holeAt(u, v), team = u >= 3 && u < 8, band = u > BARREL - 4 || (u >= 0 && u < 2);
+    put(X, Y, !body(u, v, 0) ? INK : hole <= 1 ? (hole > 0.72 ? INK : BORE[hot][hole < 0.16 ? 0 : hole < 0.42 ? 1 : 2]) : lip <= 1 ? '#8d8780' : team ? (v < -5 ? light : v < 3 ? col : shade) : v < -5 ? '#aaa39a' : v < 3 ? (band ? '#5a554f' : '#77716a') : band ? '#3f3b37' : '#5a554f');
   }
 }
-function buildingSprite(kind, col, shade, light, lean = 0) {
+// lean, hot: a Mortar's (the way it's aimed; how far it has loaded, 0 to 2: BORE).
+function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
   if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
-  return cached('bld' + kind + col + (lean || ''), 40, 64, 4, 61, (x, sx, sy) => {
+  return cached('bld' + kind + col + (lean || '') + (hot ? 'hot' + hot : ''), 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
     if (kind === 'armory') {                           // a stone hall, team roof, crossed swords over the door
@@ -6328,8 +6386,8 @@ function buildingSprite(kind, col, shade, light, lean = 0) {
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
       ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
-    } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it, fire in its mouth
-      barrel(x, mid, B, lean, col, shade, light);
+    } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it
+      barrel(x, mid, B, lean, col, shade, light, hot);
       planks(x, L + 2, B - 7, R - 2, B, '#8a5a34', '#6b4528'); x.fillStyle = '#5a554f'; x.fillRect(L + 5, B - 7, 2, 7); x.fillRect(R - 7, B - 7, 2, 7);
       for (let k = 0; k < 7; k++) { x.fillStyle = INK; x.fillRect(mid - 9 + k, B - 7 - k, 20 - k * 2, 1); } for (let k = 0; k < 6; k++) { x.fillStyle = k < 5 ? '#8a5a34' : '#a8744a'; x.fillRect(mid - 8 + k, B - 7 - k, 18 - k * 2, 1); }   // the cheek that holds it
       ellipse(x, mid + 1, B - 9, 3, 3, INK); ellipse(x, mid + 1, B - 9, 2, 2, '#ebc152');                      // and its pin
@@ -6485,7 +6543,7 @@ function mechSprite(view, arms, leg, col, shade, light) {
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, mortarFire, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
 })();
 
 // ---- client/body.js ----
@@ -6706,7 +6764,7 @@ function styled(def, dir, style, body, hat) {
   } else if (hat === 'hood') {
     for (let y = t; y < t + 7; y++) for (let x = 0; x < W; x++) { if (at(y, x) === 'h') rows[y][x] = 'u'; else if (at(y, x) === 'H') rows[y][x] = 'U'; }
     for (let y = t; y < t + 3; y++) for (let x = L; x <= R; x++) if ('sS'.includes(at(y, x)) && !facing) rows[y][x] = 'u';   // shaved heads too
-    for (let y = t + 1; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir === 'front' || dir === 'back') put(y, R + 1, 'U'); }
+    for (let y = t + 2; y < t + 6; y++) { put(y, L - 1, 'U'); if (dir === 'front' || dir === 'back') put(y, R + 1, 'U'); }
     if (dir === 'fdiag') for (let y = t + 2; y < t + 6; y++) { put(y, R, 'U', 'usS'); if (y > t + 2) put(y, L + 2, 'u', 'U'); }   // (deep on the near side, a thin edge past the face)
     if (dir === 'bdiag') { put(t + 3, R, 'U', 'usS'); put(t + 4, R - 1, 'U', 'usS'); put(t + 5, R - 1, 'U', 'usS'); }
     put(t + 6, dir === 'side' ? L : L, 'U', '.tsaA'); if (dir !== 'side') put(t + 6, R, 'U', '.tsaA');
@@ -6714,7 +6772,7 @@ function styled(def, dir, style, body, hat) {
     hairRows(0, 1, 'u');
     for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsS');
     addTop(2);
-    const fx = { front: R - 1, fdiag: mid + 1, side: L + 2 }[dir] || L + 1;   // (round the head with it)
+    const fx = { front: R - 1, fdiag: R - 2, side: mid, bdiag: L + 2 }[dir] || L + 1;   // (round the head with it)
     rows[1][fx] = 'v'; rows[0][fx - 1] = 'v'; rows[2][fx] = 'v'; rows[1][fx + 1] = 'u';
   } else if (hat === 'helm' || hat === 'horns') {
     hairRows(0, 2, 'u');
@@ -6722,11 +6780,11 @@ function styled(def, dir, style, body, hat) {
     if (dir === 'front') { put(t + 3, mid - 1, 'U', 'sSk'); put(t + 3, mid, 'U', 'sSk'); put(t + 4, mid - 1, 'U', 'sS'); put(t + 4, mid, 'U', 'sS'); for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hHsS'); put(y, R, 'U', 'hHsS'); } }
     else if (dir === 'fdiag') { for (let y = t + 3; y < t + 5; y++) { put(y, mid, 'u', 'sS'); put(y, mid + 1, 'U', 'sS'); put(y, R, 'U', 'hHsS'); } for (let y = t + 3; y < t + 6; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); } }   // the nose guard over the nose, between the eyes; the near cheek plate wide, the far one an edge
     else if (away) for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
-    else for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hH'); put(y, L + 1, 'u', 'hH'); }
+    else { for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= mid + 1; x++) put(y, x, x === mid + 1 || y === t + 5 ? 'U' : 'u', 'hH'); const n = Math.max(...rows[t + 3].map((c, x) => ('sSk'.includes(c) ? x : -1))); put(t + 3, n, 'U', 'sS'); put(t + 4, n, 'U', 'sS'); }   // (side on: steel down over the ear and the back of the head, the nose guard at the front)
     if (dir === 'bdiag') put(t + 3, R, 'U', 'sS');
     if (hat === 'horns') {
       addTop(2);
-      if (dir === 'side') { rows[0][mid + 1] = 'v'; rows[1][mid] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid - 1] = 'v'; }
+      if (dir === 'side') { rows[0][mid + 2] = 'v'; rows[1][mid + 2] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid + 1] = 'v'; rows[2][mid] = 'v'; rows[3][mid] = 'v'; rows[3][mid - 1] = 'v'; }   // (the near one, sweeping up and forward over the side of the helm; the far one is right behind it)
       else if (dir === 'fdiag') { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L] = 'v'; rows[2][L + 1] = 'v'; rows[3][L + 2] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }   // (the near one whole and in front, the far one behind the helm)
       else if (dir === 'bdiag') { rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R] = 'v'; rows[2][R - 1] = 'v'; rows[3][R - 2] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; }
       else { rows[0][L - 1] = 'v'; rows[1][L - 1] = 'v'; rows[1][L] = 'v'; rows[2][L + 1] = 'v'; rows[0][R + 1] = 'v'; rows[1][R + 1] = 'v'; rows[1][R] = 'v'; rows[2][R - 1] = 'v'; }
@@ -7316,7 +7374,7 @@ const { firstBlock, bodies } = __shared_physics_js;
 const { hiddenFrom, weaponOf, spellOf, manning, blinkSpot } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
+const { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
 const { bodyFrames, place, strideOf } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
@@ -8090,8 +8148,8 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
-    const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0;   // (a mortar leans the way it's aimed)
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0, left = b.kind === 'mortar' ? (b.ready || 0) - m.time : 0;   // (a mortar leans the way it's aimed; left: until it's loaded)
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -8112,11 +8170,15 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
       flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
       const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
     }
-    if (b.kind === 'mortar') {                         // its mouth: dark just after a shot, brighter and brighter as it loads, and light drifting up out of it when it's ready
-      const k = clamp(1 - Math.max(0, (b.ready || 0) - m.time) / SHELL.every, 0, 1), [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my;
-      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#d9493b' : Math.floor(t * 5 + b.id) % 2 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
-      if (k >= 1) for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + (b.id % 7) * 0.13) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = STARRY[i % 3]; ctx.fillRect(Math.round(X + Math.sin(ph * 6 + i * 2) * 3), Math.round(Y - 2 - ph * 14), 1, 1); }
-      ctx.globalAlpha = 1;
+    if (b.kind === 'mortar' && left < 0.45) {          // a mortar: all but loaded, a shell hops from the pile into its mouth; then it catches, and burns down there until it's fired
+      const [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my, lit = clamp(-left / 0.25, 0, 1);
+      if (left > 0) {
+        const k = 1 - left / 0.45, sx = x0 + 16 + (lean < 0 ? 8 : -8), sy = bot - 4, x = Math.round(sx + (X - sx) * k), y = Math.round(sy + (Y - sy) * k - 52 * k * (1 - k)), r = k > 0.9 ? 3 : 4;
+        disc(ctx, x, y, r, r, INK); disc(ctx, x, y, r - 1, r - 1, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(x - 2, y - 2, 2, 1);
+      } else {
+        const F = mortarFire(lean); ctx.save(); ctx.translate(x0, bot); ctx.clip(F.path);   // (behind the near lip: the fire is in the barrel)
+        flames(ctx, mx, F.low, 9, 5 + 9 * lit, t, EMBER, b.id); ctx.restore();
+      }
     }
     if (b.hp < b.maxHp * 0.5) { pline(ctx, x0 + 8, bot - 16, x0 + 13, bot - 9, INK); pline(ctx, x0 + 13, bot - 9, x0 + 11, bot - 4, INK); }
     if (t - b.hitT < 3) tag(tags, x0 + TS, bot - 42, c => bar(c, x0 + TS, bot - (b.kind === 'tower' ? 66 : b.kind === 'turret' ? 62 : 42), 22, b.hp / b.maxHp, tm.light));
@@ -8209,6 +8271,7 @@ function blastBall(i, C) {
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
 // THE MORTAR. Its shell is an iron ball on a tail of fire: up out of the mortar, over the top, and down on the spot. Everything about it goes
 // by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
+const EMBER = ['#d9493b', '#ff8a2b', '#ffe08a'];             // (the fire in a loaded mortar: outer, middle, core)
 const SHELL = BUILDINGS.mortar, MOUTH = 18;                // (MOUTH: how high over the ground the shell leaves the building)
 const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
 const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far
@@ -10018,6 +10081,7 @@ function matchXP(m, me, left = false) {
   if (left) { /* left early: no place */ } else if (won) add('Won the match', 150);
   else if (place === 2) add('Second place', 60);
   add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
+  add(`${me.assists} assist${me.assists === 1 ? '' : 's'}`, (me.assists || 0) * 4);
   add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
   add(`${me.wrecked} building${me.wrecked === 1 ? '' : 's'} wrecked`, me.wrecked * 20);
   add(`${me.built} piece${me.built === 1 ? '' : 's'} built`, Math.min(60, me.built * 2));
@@ -11778,7 +11842,7 @@ const { LEVEL_XP } = __shared_progress_js;
 const { myLevel, topLevel, Dev } = __client_menus_js;
 const { guideOn, resetGuide } = __client_guide_js;
 const { PLAYTEST } = __shared_config_js;
-const { bodyFrames } = __client_body_js;
+const { bodyFrames, place } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
 const { setMuted, isMuted, volume, setVolume } = __client_audio_js;
 const { setMusic, isMusicOn } = __client_music_js;
@@ -11808,7 +11872,7 @@ const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, s
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
-const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back'];   // the turn on the stage: a step at a time, through the three-quarter views
+const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag-', 'side-', 'fdiag-'];   // the turn on the stage: all the way round, an eighth at a time (-: the other side, the same picture flipped)
 
 const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
 
@@ -12069,8 +12133,8 @@ function drawEmblem(c = $('emblem'), t = 0) {
 const TIPS = [
   'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
   'In build mode, walk along your walls pressing 1 (or tapping Place): the walls carry on and close up by themselves.',
-  'Build an Armory: your team comes back with weapons, and you can swap weapons there.',
-  'A Lumber mill or Quarry gives your whole team wood or stone every 10 seconds.',
+  'Build an Armory: your whole team gets weapons at once. Upgrade it and they all get better.',
+  'A Lumber mill gives your whole team wood and mends your wooden walls. A Quarry does the same for stone.',
   'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
   'Roll through an attack: for a moment nothing can hurt you.',
   'Tap one of your pieces in build mode to upgrade it or take it down.',
@@ -12279,7 +12343,7 @@ function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), set = F[L.dir];
+  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
   placeStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
@@ -12287,9 +12351,9 @@ function drawLobby(dt) {
   x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
   // the stage: a soft glow in your outfit colour
   x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
-  const k = 3, img = fr.n, gw = img.width, gh = img.height;
+  const k = 3, img = flip ? fr.f : fr.n, gw = img.width, gh = img.height;
   const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
-  x.drawImage(img, Math.round(W / 2 - fr.ox * k - k), H - 14 - gh * k + bob, gw * k, gh * k);
+  x.drawImage(img, Math.round(W / 2 + place(fr, 0, 0, flip).dx * k), H - 14 - gh * k + bob, gw * k, gh * k);
 }
 
 return { lookChoices, initLobby, showRoom, drawEmblem, playerName, anyNew, drawLocker, autoJoin, drawLobby };
@@ -13701,6 +13765,7 @@ function onEvent(e) {
     }
     case 'unbuild': { dust(fx.parts, e.x, e.y + 6, 6, 28); chips(fx.parts, e.x, e.y, 6, 6, WOOD); sfx('splinter', e.x, e.y, 0.6); break; }
     case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
+      for (const [tx, ty] of e.mended || []) { const TS = m.map.tile, x = (tx + 0.5) * TS, y = (ty + 0.5) * TS; if (where(x, y)[0] > 0.05) chips(fx.parts, x, y, 6, 3, e.res === 'wood' ? ['#d8b98a', '#c09a63'] : ['#cfc9bc', '#a39d91'], 0, 7, 60); }   // (and what it mended: a few chips off each)
       if (where(e.x, e.y)[0] > 0.05) {                    // the building at work: a bounce, a ring, sawdust or chips, and what it made
         const col = e.res === 'wood' ? '#c09a63' : '#cfc9bc';
         fx.pulse.set(e.id, 0);
@@ -13785,6 +13850,7 @@ function onEvent(e) {
     }
     case 'shipNo': if (isMe(e.id)) { play('deny'); toast(e.why === 'coins' ? `A shipment costs ${shipCost(G.m)} coins` : 'Your shipment is still on its way', 'bad'); } break;
     case 'heal': if (isMe(e.id)) { play('heal'); num(me.x, me.y - 6, '+' + e.amount, '#9bbb55'); } break;
+    case 'assist': if (isMe(e.id)) toast(`Assist: ${F(e.of).name}`, 'gold'); break;
     case 'healFull': if (isMe(e.id)) toast('Already at full health'); break;
     case 'noHeal': if (isMe(e.id)) { play('deny'); toast('No heals left: find Herbs or an Elixir', 'bad'); } break;
     case 'swap': if (isMe(e.id)) play('click', 0.6); break;
