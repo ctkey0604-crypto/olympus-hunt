@@ -12,6 +12,7 @@ import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { joinSeat, leaveSeat, teamForPeople } from '../src/shared/seats.js';
 import { TEAMS, lookFrom, PAGE } from '../src/shared/data.js';
+import { cleanSave } from '../src/shared/save.js';
 import { oldPage } from '../src/shared/loot.js';
 import { syncCopy, diff, keyframe, gridEdits, newLine, pushInput, takeInputs, lastInput } from '../src/shared/net.js';
 import { cleanChat } from '../src/shared/chat.js';
@@ -45,7 +46,7 @@ export default {
       for (const b of r) code += CODE_ABC[b % CODE_ABC.length];
       return json({ code });
     }
-    if (path.startsWith('/api/friends') || path === '/api/hello' || path === '/api/forget') return friendsApi(req, env, path);
+    if (path.startsWith('/api/friends') || path === '/api/hello' || path === '/api/forget' || path === '/api/save') return friendsApi(req, env, path);
     if (path === '/hub') {                                  // signed in: who's online, invites (one Hub for everyone)
       if (req.headers.get('Upgrade') !== 'websocket') return json({ error: 'Expected a websocket' }, 426);
       const me = await who(env, url.searchParams.get('token'));
@@ -374,7 +375,7 @@ async function who(env, token) {
   if (WHO.size > 5000) WHO.clear();
   return me;
 }
-// Hearthenfell's own database (not Olympus Hunt's): profiles (who has played, their look), friends, requests.
+// Hearthenfell's own database (not Olympus Hunt's): profiles (who has played, their look), friends, requests, saves (progress).
 let tablesReady = false;
 async function tables(env) {
   if (tablesReady) return;
@@ -382,6 +383,7 @@ async function tables(env) {
     env.DB.prepare('CREATE TABLE IF NOT EXISTS profiles (key TEXT PRIMARY KEY, name TEXT NOT NULL, look TEXT, seen INTEGER NOT NULL)'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS friends (a TEXT NOT NULL, b TEXT NOT NULL, since INTEGER NOT NULL, PRIMARY KEY (a, b))'),
     env.DB.prepare('CREATE TABLE IF NOT EXISTS requests (src TEXT NOT NULL, dst TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (src, dst))'),
+    env.DB.prepare('CREATE TABLE IF NOT EXISTS saves (key TEXT PRIMARY KEY, rev INTEGER NOT NULL, data TEXT NOT NULL, ids TEXT NOT NULL, at INTEGER NOT NULL)'),
   ]);
   tablesReady = true;
 }
@@ -397,10 +399,34 @@ function dist(a, b) {
   }
   return prev[b.length];
 }
+// Your progress (shared/save.js says what's in it and how two copies join; the page does the joining). Every save has a number: a page sends what it wants kept and
+// the number it started from, and if somebody else (your phone) saved in between, it gets that one back to join with its own first. `ids`: the last
+// few saves that got here, so a page that never heard back can tell. (It can't check that you really won those matches: the page counts them.)
+const SAVED = new Map();                                    // key -> times it saved in the last minute
+async function saveApi(req, env, key) {
+  const now = Date.now(), DB = env.DB;
+  const row = async () => { const r = await DB.prepare('SELECT rev, data, ids FROM saves WHERE key = ?').bind(key).first(); return r ? { rev: r.rev, data: JSON.parse(r.data), ids: JSON.parse(r.ids) } : { rev: 0, data: null, ids: [] }; };
+  if (req.method === 'GET') return json(await row());
+  if (req.method !== 'POST') return json({ error: 'Not found' }, 404);
+  const seen = (SAVED.get(key) || []).filter(t => now - t < 60e3); if (seen.length >= 40) return json({ error: 'Saving too often. Try again in a minute.' }, 429);
+  seen.push(now); if (SAVED.size > 5000) SAVED.clear(); SAVED.set(key, seen);
+  const text = await req.text(); if (text.length > 12000) return json({ error: 'Too big' }, 413);
+  let b; try { b = JSON.parse(text); } catch (e) { b = null; }
+  if (!b || !Number.isInteger(b.rev) || b.rev < 0 || typeof b.id !== 'string' || !/^[a-z0-9]{4,16}$/.test(b.id) || !b.data || typeof b.data !== 'object') return json({ error: 'Not a save' }, 400);
+  const data = JSON.stringify(cleanSave(b.data)), was = await row();
+  if (was.rev === b.rev) {
+    const ids = JSON.stringify([...was.ids, b.id].slice(-20));
+    const r = b.rev ? await DB.prepare('UPDATE saves SET rev = rev + 1, data = ?, ids = ?, at = ? WHERE key = ? AND rev = ?').bind(data, ids, now, key, b.rev).run()
+      : await DB.prepare('INSERT OR IGNORE INTO saves (key, rev, data, ids, at) VALUES (?, 1, ?, ?, ?)').bind(key, data, ids, now).run();
+    if (r.meta && r.meta.changes) return json({ ok: true, rev: b.rev + 1 });
+  }
+  return json({ clash: true, ...(await row()) });
+}
 async function friendsApi(req, env, path) {
   const h = req.headers.get('Authorization') || '', me = await who(env, h.startsWith('Bearer ') ? h.slice(7).trim() : '');
   if (!me) return json({ error: 'Sign in with your InspiraPixel account first' }, 401);
   await tables(env);
+  if (path === '/api/save') return saveApi(req, env, me.key);
   const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
   const now = Date.now(), DB = env.DB;
   const profile = async key => DB.prepare('SELECT key, name FROM profiles WHERE key = ?').bind(key).first();
@@ -415,6 +441,7 @@ async function friendsApi(req, env, path) {
     const was = ((await DB.prepare('SELECT b FROM friends WHERE a = ? UNION SELECT dst FROM requests WHERE src = ? UNION SELECT src FROM requests WHERE dst = ?').bind(me.key, me.key, me.key).all()).results || []).map(r => Object.values(r)[0]);
     await DB.batch([DB.prepare('DELETE FROM friends WHERE a = ? OR b = ?').bind(me.key, me.key),
       DB.prepare('DELETE FROM requests WHERE src = ? OR dst = ?').bind(me.key, me.key),
+      DB.prepare('DELETE FROM saves WHERE key = ?').bind(me.key),
       DB.prepare('DELETE FROM profiles WHERE key = ?').bind(me.key)]);
     if (was.length) await poke(was);                        // (their friends lists drop you)
     return json({ ok: true });

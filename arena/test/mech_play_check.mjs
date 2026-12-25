@@ -44,12 +44,12 @@ async function go(name, opts) {
   await p.screenshot({ path: `${shots}mech_${name}_3near.png` });
   if (touch) await p.tap('#tUse'); else await p.keyboard.press('KeyE', { delay: 60 }); await W(90); await p.screenshot({ path: `${shots}mech_${name}_3hop.png` }); await W(250);
   s = await st(); check(!!s.mech && !s.golems, `${name}: and you're in: now you drive it`);
-  await p.screenshot({ path: `${shots}mech_${name}_3wake.png` }); await W(3800);
+  await p.screenshot({ path: `${shots}mech_${name}_3wake.png` }); await W(2600); await p.waitForFunction(() => window.ARENA.m.time > window.ARENA.me.mech.boltT + 0.1);   // (by the game's own clock: on a busy machine it runs behind)
   s = await st(); console.log('     on screen: ' + s.vis.join(' ') + ' · health ' + s.hp);
   check(!s.vis.some(i => ['tRoll', 'tSwap', 'tHeal', 'tFire', 'tBuild', 'tShip', 'slots', 'itBuild'].includes(i)) && s.vis.includes(touch ? 'tSpell' : 'itSpell'), `${name}: only its own buttons`);
   if (touch) { const g = await p.evaluate(() => { const q = i => { const r = document.querySelector(i).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }, a = q('#tSpell'), b = q('#tAtk'); return Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2]; }); check(g > 4 && g < 40, `${name}: the blast button is by the thumb, ${g.toFixed(0)} px from the red one`); }
-  if (touch) await p.tap('#tSpell'); else await p.keyboard.press('KeyR'); await W(250); await p.screenshot({ path: `${shots}mech_${name}_4charge.png` });
-  check((await p.evaluate(() => window.ARENA.me.act?.type)) === 'blast', `${name}: charging as soon as it's pressed`); await W(330);
+  if (touch) await p.tap('#tSpell'); else await p.keyboard.press('KeyR'); const charged = await p.waitForFunction(() => window.ARENA.me.act?.type === 'blast', null, { timeout: 900, polling: 16 }).then(() => true, () => false); await p.screenshot({ path: `${shots}mech_${name}_4charge.png` });
+  check(charged, `${name}: charging as soon as it's pressed`); await W(330);
   s = await st(); check(s.mech.boltT > 0 && await p.evaluate(() => window.ARENA.m.projectiles.some(q => q.s === 'bolt')), `${name}: fire blast`);
   await p.screenshot({ path: `${shots}mech_${name}_4bolt.png` }); await W(900);
   const at = await st();

@@ -10,6 +10,7 @@
 //   (none)  a plain bit that flies and falls
 // How many there may be depends on the device, and on how smoothly the game is running (setBudget).
 
+import { Land, SNOW } from './land.js';
 import { T } from '../shared/map.js';
 import { PIECES, TEAMS } from '../shared/data.js';
 import { sizeOf } from '../shared/build.js';
@@ -47,6 +48,7 @@ export function sparks(P, x, y, z, n, dir = 0, wide = 7, speed = 130, cols = FIR
   for (let i = room(P, n); i > 0; i--) { const a = dir + (R() - 0.5) * wide, s = speed * (0.4 + R() * 0.8), l = 0.12 + R() * 0.16; P.push({ k: 'spark', x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 10 + R() * 50, g: 160, life: l, max: l, col: any(cols), s: 1 }); }
 }
 export function dust(P, x, y, n, speed = 26, cols = EARTH, size = 3) {
+  if (Land.snow && cols === EARTH) cols = SNOW;
   for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, s = speed * (0.4 + R() * 0.7), l = 0.4 + R() * 0.35; P.push({ k: 'dust', x: x + Math.cos(a) * 2, y: y + Math.sin(a), z: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.55, vz: 3 + R() * 5, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6) }); }
 }
 export function smoke(P, x, y, z, n, size = 4, cols = SMOKE, spread = 3) {
@@ -56,6 +58,7 @@ export function embers(P, x, y, z, n, cols = FIRE, spread = 8, up = 24) {
   for (let i = room(P, n); i > 0; i--) { const l = 0.7 + R() * 1.1; P.push({ k: 'ember', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: (R() - 0.5) * 8, vy: 0, vz: up * (0.6 + R() * 0.7), g: 0, life: l, max: l, col: any(cols), s: R() < 0.45 ? 2 : 1, r: R() * 9 }); }
 }
 export function leaves(P, x, y, z, n, spread = 14, cols = LEAF) {
+  if (Land.snow && cols === LEAF) { for (let i = room(P, n); i > 0; i--) P.push({ k: 'dust', x: x + (R() - 0.5) * spread, y, z: z * (0.6 + R() * 0.5), vx: (R() - 0.5) * 8, vy: 0, vz: -6, g: 60, life: 0.7, max: 0.7, col: SNOW[(R() * 2) | 0], s: 2 }); return; }   // (snow shaken off the branches)
   for (let i = room(P, n); i > 0; i--) { const l = 1.6 + R() * 1.4; P.push({ k: 'leaf', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 3, z: z * (0.7 + R() * 0.5), vx: 3 + R() * 5, vy: 0, vz: 4, g: 40, life: l, max: l, col: any(cols), s: 2, r: R() * 9 }); }
 }
 export function motes(P, x, y, n, cols, r = 6, up = 34) {

@@ -2,6 +2,7 @@
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
 
+import { Land, setLand, clearPrints, stepPrint, LAND_NAMES } from './land.js';
 import { makeConfig } from '../shared/config.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
@@ -10,7 +11,7 @@ import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { mechCheck } from '../shared/mech.js';
 import { clamp, lerp } from '../shared/util.js';
-import { T } from '../shared/map.js';
+import { T, LANDS } from '../shared/map.js';
 import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
@@ -49,6 +50,7 @@ const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing i
 function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
+  setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
@@ -56,7 +58,7 @@ function startTitle() {
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
   G.m.phase = 'live'; G.m.countdown = 0;
-  G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0;
+  G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; G.fadeT = undefined; G.nextM = null;
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
   showRecords(); drawLocker(); drawCrates();   // (a level up may have unlocked something)
@@ -234,7 +236,7 @@ function frameBody(ts) {
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
-    const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
+    const skip = behind && G.time - (G.bgT ?? -1) < (fading() < 1 && Budget.k > 0.6 ? 0.03 : 0.064), tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
     if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
@@ -282,7 +284,7 @@ function frameBody(ts) {
           const hp = m.cfg.match.hearthPoints;
           c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
             + (names ? `<p class="mates">with ${names}</p>` : '')
-            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+            + `<p class="goal">${LAND_NAMES[Land.id]} · first to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
@@ -326,7 +328,8 @@ function soften(V) {
   if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; G.vig = null; }
   const x = bg.getContext('2d');
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  x.drawImage(h, 0, 0, W, H);
+  const f = fading(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, e = f * f * (3 - 2 * f), big = (p, k) => { const z = still ? 1 : k; x.drawImage(p, W / 2 * (1 - z), H / 2 * (1 - z), W * z, H * z); };
+  if (f < 1) { big(h, 1 + 0.14 * (1 - e)); x.globalAlpha = 1 - e; big(G.softOld, 1 + 0.18 * e); x.globalAlpha = 1; } else x.drawImage(h, 0, 0, W, H);   // (one land melting into the next)
   x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, W, H);
   if (!G.vig) {                                        // darker towards the edges, so you and the menus at the sides read well
     const g = x.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.2, W / 2, H * 0.55, Math.max(W, H) * 0.72);
@@ -335,8 +338,21 @@ function soften(V) {
   x.fillStyle = G.vig; x.fillRect(0, 0, W, H);
   bg.hidden = false;
 }
+// Every so often the lobby moves on to the next land: the old one swells a little and melts away over the new one, which settles into place.
+// Both are the small softened pictures (soften), so the fade costs two more stretched pictures and only while it lasts.
+const LAND_FOR = 16, MELT = 2.8;
+function nextLand() {
+  if (!G.nextM) {                                      // (its map is made half a second ahead: two short pauses, not a long one)
+    const land = LANDS[(LANDS.indexOf(Land.id) + 1) % LANDS.length]; G.nextM = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ land }) }); G.landAt = G.time + 0.5; return;
+  }
+  if (G.softH) { const o = G.softOld || (G.softOld = document.createElement('canvas')); o.width = G.softH.width; o.height = G.softH.height; o.getContext('2d').drawImage(G.softH, 0, 0); G.fadeT = G.time; }
+  useMatch(G.nextM); G.nextM = null; G.m.phase = 'live'; G.m.countdown = 0;
+  G.viewer = G.m.fighters[(Math.random() * G.m.fighters.length) | 0]; G.titleSwitch = G.time + 14; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; snapCam();
+}
+const fading = () => (G.state === 'title' && G.fadeT !== undefined && G.time - G.fadeT < MELT ? (G.time - G.fadeT) / MELT : 1);
 function titleDirector() {
   const m = G.m;
+  if (G.time > G.landAt && !$('menu').hidden && !document.hidden) { nextLand(); return; }
   if (m.phase === 'over') { if (!G.titleOverAt) G.titleOverAt = G.time + 4; else if (G.time > G.titleOverAt) { const keep = !$('menu').hidden; startTitle(); $('menu').hidden = !keep; } return; }
   if (!G.viewer || !G.viewer.alive || G.time > G.titleSwitch) {
     const alive = m.fighters.filter(f => f.alive && f.bot && f.bot.role === 'fighter');
@@ -416,7 +432,7 @@ function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
-  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
+  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
@@ -452,6 +468,7 @@ const STEP = { [T.DIRT]: 'stepDirt', [T.SAND]: 'stepDirt', [T.RUBBLE]: 'stepSton
 // A mortar shell on its way down whistles, louder the nearer the spot is to you.
 const whistled = { m: null, id: 0 };
 function whistles() { if (whistled.m !== G.m) { whistled.m = G.m; whistled.id = 0; } for (const p of G.m.projectiles) if (p.kind === 'mortar' && p.id > whistled.id && (p.left !== undefined ? p.left : p.life) < 0.46) { whistled.id = p.id; sfx('mortarFall', p.tx, p.ty, 0.8); } }
+function prints() { const m = G.m, TS = m.map.tile; for (const f of m.fighters) { if (!f.alive) continue; const x = G.online ? f.px : f.x, y = G.online ? f.py : f.y, t = m.map.tiles[Math.floor(y / TS) * m.map.n + Math.floor(x / TS)]; if (t !== T.SAND && t !== T.MARBLE && t !== T.RUBBLE && (f === G.me || !hiddenFrom(m, f, G.viewer))) stepPrint(f.id, x, y, G.time, !!f.mech); } }   // (in snow; never those of somebody hiding from you)
 function footsteps() {
   if (quiet() || G.paused) return;
   const m = G.m, feet = G.feet || (G.feet = new Map()), gap = Budget.k < 0.6 ? Infinity : 0.09;   // (others' steps: about 11 a second between them; none on a struggling device)
@@ -471,7 +488,7 @@ function footsteps() {
     s.d = 0;
     if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
     const t = m.map.tiles[Math.floor(y / m.map.tile) * m.map.n + Math.floor(x / m.map.tile)];
-    sfx(STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
+    sfx(Land.desert && t === T.SAND ? 'stepGrass' : Land.desert && (t === T.GRASS || t === T.MEADOW || t === T.FOREST) ? 'stepSand' : Land.snow && t !== T.MARBLE && t !== T.RUBBLE ? (t === T.SAND ? 'stepStone' : t === T.DIRT ? 'stepDirt' : 'stepSnow') : STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
   }
 }
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
@@ -499,7 +516,7 @@ function around() {
     if (top > m.cfg.match.killsToWin * 0.85 || left < 60) d = Math.max(d, 0.35) + 0.1;            // the last stretch
   }
   setDanger(m.phase === 'over' ? 0 : d);
-  ambience({ fire, firePan, water, waterPan, wind: 1, birds: d < 0.3 && m.phase !== 'over' });
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: !Land.soft && d < 0.3 && m.phase !== 'over' });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -1039,7 +1056,7 @@ function boot() {
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin(); initPerf();
-  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates();
+  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));

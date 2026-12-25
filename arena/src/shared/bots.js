@@ -320,7 +320,9 @@ function decide(m, f, b) {
   if (mode === 'retreat') { b.goal = nearestOpen(m.map, fort.x, fort.y, f.team); b.gkind = 'home'; }
 }
 
+const onlyBow = f => twoBows(f) || (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1]);
 function breakMortar(m, f, b) {
+  if (onlyBow(f)) return false;                          // (it used to be sent, find a bow no use there, and be sent again, standing still)
   const p = mortarOnUs(m, f); if (!p) return false;
   if (m.fighters.filter(g => g !== f && g.alive && g.team === f.team && g.bot && g.bot.job && g.bot.job.gun === p.id).length >= 3) return false;
   const TS = TSZ(m), x = (p.tx + 1) * TS, y = (p.ty + 1) * TS, a = Math.atan2(f.y - y, f.x - x);
@@ -480,7 +482,7 @@ function raid(m, f, b) {
   const lead = f.items.fire ? leader(m, f) : m.teams[b.raidTeam ?? leader(m, f).id], TS = TSZ(m);
   let target = null, bd = Infinity;
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
-    if (twoBows(f) || (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1])) return null;   // a bow alone can't hack walls: fight instead
+    if (onlyBow(f)) return null;   // a bow alone can't hack walls: fight instead
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];

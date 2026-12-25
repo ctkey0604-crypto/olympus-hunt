@@ -2,6 +2,7 @@
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
 
+import { skinTabs, skinTab, skinsShown, anyNewSkin, wear } from './crates.js';
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } from '../shared/data.js';
 import { LEVEL_XP } from '../shared/progress.js';
 import { myLevel, topLevel, Dev } from './menus.js';
@@ -12,6 +13,8 @@ import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted, volume, setVolume } from './audio.js';
 import { setMusic, isMusicOn } from './music.js';
 import { chatMode, setChatMode } from './chatbox.js';
+import { Land } from './land.js';
+import { Cloud, cloudLine, syncSave } from './cloud.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
 
 const $ = id => document.getElementById(id);
@@ -60,13 +63,16 @@ export function initLobby(settings, save) {
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
-      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tap again: delete your look, level and records'; return; }
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records'; return; }
+      Cloud.off = true;
       try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.')) localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
       location.reload(); return;
     }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
     drawSettings();
   });
+  document.addEventListener('cratesleft', () => drawLocker());      // (one was opened: its skin is here now)
+  document.addEventListener('cloud', e => { if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (e.detail === 'new') { drawLocker(); showName(); } });   // (your account's save came in)
   settings.onPlaytest = () => { drawModes(); drawParty(); };
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
@@ -81,6 +87,7 @@ export function initLobby(settings, save) {
     else if (b.dataset.k && b.classList.contains('locked')) {   // not yours yet: try it on for a few seconds
       L.tryOn = { k: b.dataset.k, i: +b.dataset.i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; drawLocker();
     }
+    else if (b.dataset.ck) { wear(b.dataset.ck, +b.dataset.ci); L.tryOn = null; drawLocker(); }
     else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
@@ -154,13 +161,16 @@ function drawFriend(cv, look) {
 // Your friends stand a little further back than you, in a half circle behind you.
 let stageKey = '';
 function drawStage(col, W, H) {
-  const c = $('stage'), key = W + 'x' + H; if (!c || stageKey === key) return;
+  const c = $('stage'), sn = Land.snow, de = Land.desert, key = W + 'x' + H + Land.id; if (!c || stageKey === key) return;
+  if (stageKey && !stageKey.endsWith(Land.id) && stageKey.startsWith(W + 'x' + H)) {   // another land behind the lobby: the ground under you melts over to it too
+    const o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').drawImage(c, 0, 0); o.className = 'stageold'; o.style.cssText = c.style.cssText; c.after(o); setTimeout(() => o.remove(), 2800);
+  }
   stageKey = key; c.width = W; c.height = H;
   const x = c.getContext('2d'), side = 2, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
   x.clearRect(0, 0, W, H);
   x.globalAlpha = 0.35; ellipse(x, cx, cy + side + 1, rx, ry, '#000'); x.globalAlpha = 1;
   ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#5a3d27');   // the earth under the turf
-  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, '#4f8f3f');
+  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, sn ? '#a6b6c8' : de ? '#b58f56' : '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, sn ? '#c0ccd9' : de ? '#cba86c' : '#4f8f3f');   // (snow, when what's behind the lobby is snow)
   ellipse(x, cx, cy + 1, Math.round(rx * 0.42), Math.round(ry * 0.5), '#6f5236'); ellipse(x, cx, cy, Math.round(rx * 0.42) - 2, Math.round(ry * 0.5) - 1, '#86653f');   // worn earth
   let sd = 11;
   const rand = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
@@ -168,10 +178,10 @@ function drawStage(col, W, H) {
   for (let i = 0; i < W * 0.9; i++) {                 // grass blades and lighter spots
     const a = rand() * Math.PI * 2, r = Math.sqrt(rand()), px = Math.round(cx + Math.cos(a) * (rx - 4) * r), py = Math.round(cy + Math.sin(a) * (ry - 2) * r);
     if (inside(px, py, 0.18)) continue;
-    x.fillStyle = i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
+    x.fillStyle = sn ? (i % 4 === 0 ? '#9dafc2' : i % 4 === 1 ? '#ffffff' : '#dce5ee') : de ? (i % 4 === 0 ? '#a07c47' : '#dfbf85') : i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
     x.fillRect(px, py, 1, i % 4 === 0 ? 2 : 1);
   }
-  const FL = ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
+  const FL = sn ? ['#8d7f5e', '#ffffff', '#776a4f', '#ffffff'] : de ? ['#7d9348', '#8f6c49', '#e6d2a0', '#678038'] : ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
   for (let i = 0; i < Math.round(W / 18); i++) {      // a few flowers
     const a = rand() * Math.PI * 2, r = 0.45 + rand() * 0.5, px = Math.round(cx + Math.cos(a) * (rx - 5) * r), py = Math.round(cy + Math.sin(a) * (ry - 3) * r);
     x.fillStyle = FL[i % FL.length]; x.fillRect(px, py, 1, 1);
@@ -181,7 +191,7 @@ const FEET = 82 / 96;                                // where the feet are, down
 function placeStage(col) {
   const P = $('party'), c = $('stage'), hero = $('meCanvas');
   if (!P || !c || !hero || $('menu').hidden) return;
-  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Math.floor(performance.now() / 1000);
+  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
   if (key === L.placeKey) return;
   L.placeKey = key;
   const pr = P.getBoundingClientRect(), hr = hero.getBoundingClientRect();
@@ -278,7 +288,7 @@ function drawSettings() {
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
     <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
-    <p class="hint">Everything here is saved on this device.</p>
+    <p class="hint">${cloudLine()}${Acct.name ? ' Delete saved data clears this device; your account’s copy goes with Delete my online profile, in Friends.' : ''}</p>
     <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
 }
 // Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
@@ -301,39 +311,26 @@ function portrait(c, k, i, s = 3) {                   // your fighter from the w
   const url = cv.toDataURL(); if (PORTRAITS.size > 400) PORTRAITS.clear(); PORTRAITS.set(key, url);
   return url;
 }
-// Customize, built round what you've unlocked and what you wear. At the top: your collection (how many of the
-// unlockables are yours, what's next and how much XP to it). Then tabs, Headwear first, each with how many of its
-// pieces are yours. Each piece is a picture of you wearing it: gold and a tick for what you wear, a lock and its level
-// for what you haven't reached (tap it to try it on for a few seconds), NEW for what you've just unlocked; a strip
-// underneath in its rarity (Fine, Rare or Legendary, like weapons).
-const TABS = [
+// Customize: everything you can wear. Clothes first (levels open them), then what comes out of crates (skinTab, in crates.js).
+// Each piece is a picture of you wearing it: gold and a tick for what you wear, a lock and its level for what you haven't
+// reached (tap it to try it on for a few seconds), NEW for what you've just unlocked; a strip underneath in its rarity.
+const CLOTHES = [
   { id: 'hat', name: 'Headwear', parts: [['hat', 'tiles']] },
   { id: 'style', name: 'Hair', parts: [['style', 'tiles'], ['hair', 'colours', 'Colour']] },
   { id: 'outfit', name: 'Outfit', parts: [['outfit', 'tiles']] },
-  { id: 'body', name: 'Body', parts: [['body', 'tiles'], ['skin', 'colours', 'Skin']] },
-  { id: 'eyes', name: 'Eyes', parts: [['eyes', 'colours']] },
+  { id: 'body', name: 'Body', parts: [['body', 'tiles'], ['skin', 'colours', 'Skin'], ['eyes', 'colours', 'Eyes']] },
 ];
+const allTabs = () => [...CLOTHES, ...skinTabs()];
+const tabNow = () => { const T = allTabs(); return T.find(t => t.id === L.lkTab) || T[0]; };
 const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);                 // Common (open from the start), Fine, Rare, Legendary
 const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
 const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
 const seenKey = (k, i) => k + ':' + i;
 const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= topLevel() && !(L.settings.seen || []).includes(seenKey(k, i)); };
 export const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
-function collection() {
-  const me = myLevel(), lv = topLevel(), got = UNLOCKABLE.filter(u => u.lv <= lv).length;
-  const next = UNLOCKABLE.filter(u => u.lv > lv).sort((a, b) => a.lv - b.lv);
-  let html = `<div class="lkcoll"><div class="lkcoll-top"><b>Collection</b><span><em>${got}</em> of ${UNLOCKABLE.length} unlocked</span></div><div class="xpbar"><i style="width:${Math.round((got / UNLOCKABLE.length) * 100)}%"></i></div>`;
-  if (next.length) {
-    const n = next[0], same = next.filter(u => u.lv === n.lv);
-    let toGo = me.need - me.into; for (let l = me.level + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
-    html += `<div class="lknext"><img src="${portrait(lookChoices(), n.k, n.i, 2)}" alt=""><div><p>Next: <b>${same.map(u => esc(pieceName(u.k, u.i)) + (u.k === 'outfit' ? ' outfit' : u.k === 'style' ? ' hair' : '')).join(' and ')}</b> at level ${n.lv} · <span class="togo">${toGo} XP to go</span></p><small>Play matches, win, and do today's challenges.</small></div></div>`;
-  } else html += `<div class="lknext"><div><p><b>Everything unlocked.</b> Well played.</p></div></div>`;
-  return html + '</div>';
-}
 export function drawLocker() {
   const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
-  const tab = TABS.find(t => t.id === L.lkTab) || TABS[0];
-  const count = k => { const o = CUSTOM[k].options; return [o.filter((x, i) => unlockLevel(k, i) <= lvNow).length, o.length]; };
+  const tab = tabNow();
   const tile = (k, i, kind) => {
     const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i, trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
     const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
@@ -343,35 +340,32 @@ export function drawLocker() {
       `${pic}<span>${esc(name)}</span>${on ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${lock ? `<em><i class="lockic" aria-hidden="true"></i>Lv ${lock}</em>` : ''}${nw ? '<strong>New</strong>' : ''}${tier ? '<u aria-hidden="true"></u>' : ''}</button>`;
   };
   const part = ([k, kind, label]) => {
-    const [got, all] = count(k), wearing = pieceName(k, c[k]);
-    return `<section class="lkpart"><h4>${esc(label || CUSTOM[k].name)}<small>${all > got ? `${got}/${all} unlocked · ` : ''}wearing <b>${esc(wearing)}</b></small></h4>` +
+    return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}` +
       `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}</div></section>`;
   };
   // what a tapped locked piece is, while you try it on
   let info = '';
   if (L.tryOn) {
     const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
-    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you've reached level ${lvNow}). Trying it on…</p>`;
+    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv}</p>`;
   }
   $('locker').innerHTML =
-    `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>` +
-    collection() +
-    `<div class="lktabs" role="tablist">${TABS.map(t => {
-      const ks = t.parts.map(p => p[0]), [got, all] = count(ks[0]);   // (the count is of the pieces, not their colours)
-      const nw = ks.some(k => CUSTOM[k].options.some((o, i) => isNew(k, i)));
-      return `<button type="button" role="tab" aria-selected="${t === tab}" class="${t === tab ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${got < all ? `<small>${got}/${all}</small>` : ''}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
+    (tab.crate ? '' : `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>`) +
+    `<div class="lktabs" role="tablist">${allTabs().map(t => {
+      const nw = t.crate ? t.fresh : t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
+      return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
     }).join('')}</div>` +
-    tab.parts.map(part).join('') + info +
-    `<p class="hint lkhint">${tab.id === 'outfit' ? 'In a match your tunic shows your team’s colour, with your outfit colour on the trim. ' : ''}Tap a locked piece to try it on. Tap your fighter to turn them round.</p>`;
+    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s colour, with your outfit on the trim.</p>' : ''));
   drawUiIcons();
   if (lockerOpen()) markSeen();
   const navB = document.querySelector('.lobby-nav [data-panel="locker"]');
-  if (navB) navB.classList.toggle('hasnew', anyNew());
+  if (navB) navB.classList.toggle('hasnew', anyNew() || anyNewSkin());
 }
 const lockerOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'locker'; };
 // What's new in the tab you're looking at has now been seen (its badge stays until the panel is next drawn).
 function markSeen() {
-  const tab = TABS.find(t => t.id === L.lkTab) || TABS[0], seen = new Set(L.settings.seen || []);
+  const tab = tabNow(), seen = new Set(L.settings.seen || []);
+  if (tab.crate) { skinsShown(tab.id); return; }
   let changed = false;
   for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
   if (changed) { L.settings.seen = [...seen]; L.save(); }
@@ -392,7 +386,7 @@ function drawFriends() {
 function friendsHTML() {
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
-  if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, friends or requests. Playing online again (next time you open the game, signed in) starts a new, empty profile.</p>`;
+  if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, progress, friends or requests. What’s on this device stays. The next time you open the game signed in, a new profile starts from it (to stop that, use Delete saved data in Settings too).</p>`;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
   const inv = 'Invite';
   return `<h3>Friends <small class="who">signed in as ${esc(Acct.name)}</small></h3>
@@ -434,7 +428,7 @@ async function netAction(act, name) {
 export async function autoJoin() {
   if (!(await checkOnline())) { drawFriends(); return false; }
   drawFriends();
-  startAccount(lookChoices());                       // signed in? then friends, who's online, invites
+  startAccount(lookChoices()).then(ok => { if (ok) syncSave(true); });                       // signed in? then friends, who's online, invites
   return false;
 }
 

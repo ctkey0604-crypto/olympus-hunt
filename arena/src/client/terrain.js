@@ -2,22 +2,14 @@
 // first time it comes into view, then kept. Borders between grass, dirt, sand and marble are roughened so the tile
 // grid never shows.
 
+import { LAND_GROUNDS, LAND_EDGES, LAND_MINI } from './land.js';
 import { T } from '../shared/map.js';
 import { mkCanvas, ellipse, pline, INK, groundShadow, h2 } from './art.js';
 
 const rgb = h => { const n = parseInt(h.slice(1), 16); return (255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | (n >> 16); };   // ABGR for the pixel buffer
-const GROUNDS = {
-  grass:  ['#64883a', '#59793a', '#759a42', '#4e6b2d'],
-  meadow: ['#6f9440', '#65883a', '#7fa548', '#5c7d33'],
-  forest: ['#3f5f2a', '#375425', '#4a6d30', '#30491f'],
-  dirt:   ['#a8834f', '#9a774a', '#93703f', '#b8915a'],
-  sand:   ['#d8c08a', '#c9ae74', '#e6d2a0', '#cdb47c'],
-  water:  ['#2c6a8a', '#2a6383', '#3b82a3', '#2f7092'],
-  rubble: ['#8f8677', '#7d7466', '#a39a8a', '#6f675a'],
-  marble: ['#b4b0a6', '#a39f95', '#aca89e', '#97938a'],   // the stone plaza in the middle (grey flagstones)
-  planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
-};
-const G_IDX = Object.keys(GROUNDS), GC = G_IDX.map(k => GROUNDS[k].map(rgb));
+const G_IDX = Object.keys(LAND_GROUNDS.green);
+const LAND_GC = Object.fromEntries(Object.entries(LAND_GROUNDS).map(([k, G]) => [k, G_IDX.map(g => G[g].map(rgb))]));
+const LAND_EC = Object.fromEntries(Object.entries(LAND_EDGES).map(([k, E]) => [k, E.map(rgb)]));
 const gi = k => G_IDX.indexOf(k);
 const GROUND_OF = [];
 GROUND_OF[T.GRASS] = gi('grass'); GROUND_OF[T.MEADOW] = gi('meadow'); GROUND_OF[T.DIRT] = gi('dirt'); GROUND_OF[T.MARBLE] = gi('marble');
@@ -25,19 +17,12 @@ GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.T
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
 GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('grass'); GROUND_OF[T.PEBBLES] = gi('grass');   // a felled tree leaves no dark forest floor behind
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
-const C_GROUT = rgb('#87837b'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#d2cec3'), C_RING_D = rgb('#7c7870'), C_RING_IN = rgb('#c0bcb2'), C_INK = rgb('#1a1210');
-
-export const MINI_COLORS = [];
-Object.assign(MINI_COLORS, {
-  [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#b4b0a6', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
-  [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
-  [T.RUBBLE]: '#8f8677', [T.STUMP]: '#3f5f2a', [T.PEBBLES]: '#6b7550',
-});
 
 // A fast mix of three whole numbers into one (the ground is painted pixel by pixel, so this runs a lot).
 function hash(a, b, c) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return h >>> 0; }
 
 export function makeTerrain(map) {
+  const land = LAND_GROUNDS[map.land] ? map.land : 'green', bits = { snow: snowBits, desert: sandBits }[land], GC = LAND_GC[land], [C_GROUT, C_FOAM, C_WET, C_RING, C_RING_D, C_RING_IN] = LAND_EC[land], MINI_COLORS = LAND_MINI[land];
   const TS = map.tile, n = map.n, CH = 256, chunks = new Map(), seed = map.seed;
   const rawType = (tx, ty) => (tx < 0 || ty < 0 || tx >= n || ty >= n ? T.TREE : map.tiles[ty * n + tx]);
   // The dark forest floor only lies under living trees: within 2 tiles of one. Where the trees are cut down (or there
@@ -103,6 +88,7 @@ export function makeTerrain(map) {
     for (let ty = dy0; ty <= dy1; ty++) for (let tx = dx0; tx <= dx1; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
+      if (bits && bits(t, R, dot)) continue;
       if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES || t === T.STUMP) {
         if (R() < 0.22) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
         const fl = t === T.MEADOW ? 2 : R() < 0.06 ? 1 : 0;
@@ -193,6 +179,39 @@ export function makeTerrain(map) {
     // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
   });
+}
+// What lies on the snow: small drifts (lit above, shaded below), dead grass poking through, twigs in the woods, cracks and swept streaks on the ice.
+function snowBits(t, R, dot) {
+  if (t === T.WATER) { if (R() < 0.5) dot('#3f7a9c', 2 + R() * 9, 3 + R() * 10, 3 + ((R() * 3) | 0), 1); return true; }
+  if (t === T.SAND) {
+    if (R() < 0.35) { let px = 2 + R() * 10, py = 2 + R() * 10; const dx = R() < 0.5 ? 1 : -1; for (let k = 0; k < 7; k++) { dot('#d9eef6', px, py); px += dx; py += R() < 0.5 ? 1 : 0; } }
+    if (R() < 0.3) { const px = R() * 9, py = R() * 14; dot('#c3e2ee', px, py, 5, 1); dot('#c3e2ee', px + 2, py + 1, 4, 1); }
+    return true;
+  }
+  if (t === T.DIRT) { for (let k = 0; k < 2; k++) if (R() < 0.5) { const px = R() * 12, py = R() * 14; dot('#c6d2df', px, py, 3, 1); dot('#a9b4c0', px, py + 1, 3, 1); } return true; }
+  if (t === T.MARBLE || t === T.RUBBLE || t === T.WALL) { if (R() < 0.3) { const px = R() * 11, py = R() * 13; dot('#cfdae5', px, py, 4, 1); dot('#cfdae5', px - 1, py + 1, 6, 1); dot('#8e99a6', px, py + 2, 4, 1); } return true; }
+  const wood = t === T.FOREST || t === T.TREE;
+  if (R() < (t === T.MEADOW ? 0.34 : 0.2)) { const px = 1 + R() * 9, py = 1 + R() * 12, w = 4 + ((R() * 3) | 0); dot(wood ? '#aebccc' : '#dce5ee', px, py, w, 1); dot(wood ? '#74869b' : '#9dafc2', px + 1, py + 1, w, 1); }
+  if (R() < (wood ? 0.12 : 0.07)) { const px = R() * 13, py = 2 + R() * 12, c = R() < 0.5 ? '#8d7f5e' : '#776a4f'; dot(c, px, py, 1, 2); dot(c, px + 2, py, 1, 2); dot(c, px + 1, py - 1, 1, 3); }
+  if (wood && R() < 0.3) dot('#5f5148', R() * 14, R() * 15, 3, 1);
+  if (R() < 0.06) dot('#ffffff', R() * 15, R() * 15);
+  return true;
+}
+// What lies on the desert: ripples the wind leaves, dry tufts, small stones, now and then a bone; reeds and flowers round an oasis.
+function sandBits(t, R, dot) {
+  if (t === T.WATER) { if (R() < 0.5) dot('#5cb8bc', 2 + R() * 9, 3 + R() * 10, 3 + ((R() * 3) | 0), 1); return true; }
+  if (t === T.SAND) {
+    if (R() < 0.55) { const px = R() * 12, py = 3 + R() * 10, c = R() < 0.5 ? '#a3ba66' : '#4f682b'; dot(c, px, py, 1, 3); dot(c, px + 2, py - 1, 1, 4); dot(c, px + 4, py + 1, 1, 2); }
+    if (R() < 0.12) dot(R() < 0.5 ? '#f0e4cc' : '#e58aa0', R() * 15, R() * 15); return true;
+  }
+  if (t === T.DIRT) { if (R() < 0.45) { const px = R() * 13, py = R() * 14; dot('#b8925f', px, py, 2, 1); dot('#6b4e33', px, py + 1, 2, 1); } return true; }
+  if (t === T.MARBLE || t === T.RUBBLE || t === T.WALL) { if (R() < 0.3) { const px = R() * 11, py = R() * 13; dot('#d2ae72', px, py, 4, 1); dot('#d2ae72', px - 1, py + 1, 6, 1); dot('#8a795f', px, py + 2, 4, 1); } return true; }
+  const wood = t === T.FOREST || t === T.TREE;
+  if (R() < (t === T.MEADOW ? 0.3 : 0.2)) { const px = R() * 8, py = 1 + R() * 12; dot('#dfbf85', px, py, 5, 1); dot('#dfbf85', px + 4, py + 1, 4, 1); dot('#a8844d', px + 1, py + 1, 3, 1); dot('#a8844d', px + 5, py + 2, 3, 1); }
+  if (R() < (wood ? 0.16 : 0.05)) { const px = R() * 12, py = 3 + R() * 11, c = R() < 0.5 ? '#8a8a45' : '#7a6a38'; dot(c, px, py, 1, 2); dot(c, px + 1, py - 1, 1, 3); dot(c, px + 3, py, 1, 2); }
+  if (R() < 0.05) { const px = R() * 13, py = R() * 14; dot('#8a6a48', px, py, 2, 1); dot('#7a5c3c', px, py + 1, 2, 1); }
+  if (R() < 0.004) { const px = 2 + R() * 9, py = 4 + R() * 8; dot('#efe6d2', px, py, 5, 1); dot('#efe6d2', px, py - 1); dot('#efe6d2', px + 4, py - 1); dot('#b3a58a', px, py + 1, 5, 1); }
+  return true;
 }
 function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
 export { pline };

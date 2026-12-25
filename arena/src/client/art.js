@@ -1,6 +1,7 @@
 // PIXEL ART, drawn in code the Olympus Hunt way: sprites are text grids, one letter = one pixel, '.' = empty,
 // and a dark outline is added around every sprite automatically. Swap any grid for your own art.
 
+import { Land, SNOW } from './land.js';
 export const OUTLINE = '#140d0b';
 export const INK = '#1a1210';
 export const PAL = {
@@ -177,6 +178,12 @@ export function iconURL(k) {
 }
 
 /* ---------------------------------- THE WORLD'S TALL THINGS ---------------------------------- */
+// In the snow most trees are pines, the rest bare birches (kind 1); each keeps its number, so its shadow, its stump and its fallen log match.
+export const treeKind = v => (Land.snow ? (v % 3 === 1 ? 1 : 2) : Land.desert ? (v % 3 === 2 ? 2 : 1) : v % 3);   // (the desert: palms, and a cactus for each two of them)
+const nature = k => (Land.id === 'green' ? '' : Land.id) + k;
+// The same picture again, by its number: no name put together for every tree, every frame.
+const QUICK = { green: {}, snow: {}, desert: {} };
+const quick = (kind, v, make) => { const L = QUICK[Land.id], A = L[kind] || (L[kind] = []); return A[v] || (A[v] = make(v)); };
 // Each is a small picture drawn once and reused, anchored at its base (ax, ay).
 const SPR_CACHE = new Map();
 function cached(key, w, h, ax, ay, draw) {
@@ -184,10 +191,47 @@ function cached(key, w, h, ax, ay, draw) {
   if (!s) { const c = mkCanvas(w, h); draw(cx2(c), ax, ay); s = { c, ax, ay }; SPR_CACHE.set(key, s); }
   return s;
 }
+// A bare birch: pale bark with dark nicks, branches up and out, snow along the top of each.
+function birch(x, sx, sy, R) {
+  const arms = [[0, -14, -11, -27], [0, -17, 10, -30], [-1, -24, -7, -38], [1, -26, 6, -40], [-6, -21, -13, -22], [6, -24, 13, -25], [0, -30, 1, -43]];
+  x.fillStyle = INK; x.fillRect(sx - 3, sy - 32, 6, 33);
+  for (const [a, b, c, d] of arms) for (const [ox, oy] of [[-1, 0], [2, 0], [0, 1], [0, -2], [1, 1]]) pline(x, sx + a + ox, sy + b + oy, sx + c + ox, sy + d + oy, INK);
+  for (const [a, b, c, d] of arms) { pline(x, sx + a, sy + b, sx + c, sy + d, '#a59d94'); pline(x, sx + a + 1, sy + b, sx + c + 1, sy + d, '#857c74'); pline(x, sx + a, sy + b - 1, sx + c, sy + d - 1, SNOW[0]); }
+  x.fillStyle = '#cfc9c1'; x.fillRect(sx - 2, sy - 31, 4, 31); x.fillStyle = '#a59d94'; x.fillRect(sx + 1, sy - 31, 1, 31);
+  for (let i = 0; i < 6; i++) { x.fillStyle = '#3d3632'; x.fillRect(sx - 2 + ((R() * 2) | 0), sy - 28 + i * 5, 2, 1); }
+  x.fillStyle = SNOW[1]; x.fillRect(sx - 3, sy - 1, 6, 1);
+}
+// A palm: a leaning ringed trunk and a spray of fronds, lit from the top left; dates under some.
+const FROND = ['#2f4a22', '#4a6a2c', '#6a8f3a', '#8fb04c'];
+function frond(x, X, Y, dx, dy, droop) {                        // from the crown out, over and down
+  for (const pass of [0, 1]) for (let i = 0; i <= 11; i++) {
+    const k = i / 11, px = Math.round(X + dx * k), py = Math.round(Y + dy * k + droop * k * k), h = i < 2 ? 1 : i > 9 ? 2 : 3;
+    if (!pass) { x.fillStyle = INK; x.fillRect(px - 1, py - 1, 3, h + 2); } else { x.fillStyle = dx < 0 || dy < -6 ? FROND[2] : FROND[1]; x.fillRect(px, py, 1, h); x.fillStyle = i % 3 ? FROND[3] : FROND[2]; x.fillRect(px, py, 1, 1); if (h > 2 && i % 2) { x.fillStyle = FROND[0]; x.fillRect(px, py + 2, 1, 1); } }
+  }
+}
+function palm(x, sx, sy, v) {
+  const lean = v % 2 ? 1 : -1, at = i => sx + Math.round(lean * 5 * (i / 28) ** 2), X = at(28), Y = sy - 29;
+  for (let i = 0; i <= 28; i++) { x.fillStyle = INK; x.fillRect(at(i) - (i < 4 ? 4 : 3), sy - i, i < 4 ? 8 : 6, 1); }
+  x.fillStyle = INK; x.fillRect(sx - 3, sy + 1, 6, 1);
+  for (let i = 0; i <= 28; i++) { const w = i < 4 ? 6 : 4, l = at(i) - w / 2, ring = i % 4 === 0; x.fillStyle = ring ? '#6b4a2c' : '#a07848'; x.fillRect(l, sy - i, w, 1); x.fillStyle = ring ? '#8a6238' : '#c09a63'; x.fillRect(l, sy - i, 1, 1); x.fillStyle = '#6b4a2c'; x.fillRect(l + w - 1, sy - i, 1, 1); }
+  for (const [a, b, c] of [[-5, -11, 6], [6, -11, 6], [-13, -7, 14], [13, -7, 14], [-14, 0, 13], [14, 0, 13], [-7, 3, 11], [8, 3, 11]]) frond(x, X, Y, a, b, c);
+  ellipse(x, X, Y, 2, 2, FROND[1]); if (v % 3 === 0) for (const [a, b] of [[-3, 4], [2, 5], [0, 3]]) { ellipse(x, X + a, Y + b, 2, 2, INK); x.fillStyle = '#b5622c'; x.fillRect(X + a - 1, Y + b - 1, 2, 2); x.fillStyle = '#e09a4a'; x.fillRect(X + a - 1, Y + b - 1, 1, 1); }
+}
+// A cactus: a ribbed column and two arms, a flower on top of some.
+function cactus(x, sx, sy, v) {
+  const hi = v % 2, parts = [[-4, -34, 8, 35], [-12, hi ? -26 : -22, 5, 12], [-12, hi ? -17 : -13, 10, 5], [7, hi ? -20 : -28, 5, 12], [3, hi ? -11 : -19, 9, 5]];
+  for (const [a, b, w, h] of parts) { x.fillStyle = INK; x.fillRect(sx + a - 1, sy + b, w + 2, h); x.fillRect(sx + a, sy + b - 1, w, h + 2); }
+  for (const [a, b, w, h] of parts) { x.fillStyle = '#4c7a3c'; x.fillRect(sx + a, sy + b, w, h); }
+  for (const [a, b, w, h] of parts) { if (h < 8) continue; x.fillStyle = '#6c9c4e'; x.fillRect(sx + a, sy + b + 1, 2, h - 2); x.fillStyle = '#8fbc66'; x.fillRect(sx + a, sy + b + 1, 1, h - 3); x.fillStyle = '#355a2c'; x.fillRect(sx + a + w - 2, sy + b + 1, 2, h - 1); if (w > 6) x.fillRect(sx, sy + b + 2, 1, h - 3); }
+  for (let i = 0; i < 8; i++) { x.fillStyle = '#e6e0b8'; x.fillRect(sx + (i % 2 ? 1 : -2), sy - 31 + i * 4, 1, 1); }
+  if (v % 4 < 2) { x.fillStyle = INK; x.fillRect(sx - 3, sy - 37, 6, 4); x.fillStyle = '#e0608a'; x.fillRect(sx - 2, sy - 36, 4, 2); x.fillStyle = '#ffd0dc'; x.fillRect(sx - 1, sy - 36, 1, 1); }
+}
 // shadow: false gives the tree with no shadow on the ground (for one that's falling over).
-export function treeSprite(v, shadow = true) {
-  return cached('tree' + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
-    const kind = v % 3, R = seeded(v * 977 + 13);
+export const treeSprite = (v, shadow = true) => (shadow ? quick('tree', v, makeTree) : makeTree(v, false));
+function makeTree(v, shadow = true) {
+  return cached(nature('tree') + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
+    const kind = treeKind(v), R = seeded(v * 977 + 13);
+    if (Land.desert) { (kind === 2 ? cactus : palm)(x, sx, sy, v); return; }
     if (kind === 2) {                                 // pine
       /* (shadow: groundShadow) */
       x.fillStyle = INK; x.fillRect(sx - 2, sy - 6, 4, 7); x.fillStyle = '#5a3a22'; x.fillRect(sx - 1, sy - 6, 2, 6);
@@ -196,8 +240,13 @@ export function treeSprite(v, shadow = true) {
         x.fillStyle = '#0e160a'; for (let k = 0; k < 9; k++) { const ww = Math.round((w * (k + 1)) / 9); x.fillRect(sx - ww - 1, y - 9 + k, ww * 2 + 2, 1); }
         for (let k = 0; k < 8; k++) { const ww = Math.round((w * (k + 1)) / 9); x.fillStyle = k < 2 ? '#3c6a30' : '#22391c'; x.fillRect(sx - ww, y - 8 + k, ww * 2, 1); x.fillStyle = '#2b4724'; x.fillRect(sx - ww, y - 8 + k, ww, 1); }
       }
+      if (Land.snow) for (let i = 0; i < 4; i++) {        // snow lying on each tier: thick on the left, ragged below, the green showing under it
+        const y = sy - 6 - i * 7, w = 11 - i * 2;
+        for (let k = 0; k < 6 - (i < 1 ? 1 : 0); k++) { const ww = Math.round((w * (k + 1)) / 9), cut = k > 3 ? (R() * 3) | 0 : 0; x.fillStyle = SNOW[k < 2 ? 0 : 1]; x.fillRect(sx - ww + cut, y - 8 + k, ww + Math.round(ww * 0.45) - cut, 1); x.fillStyle = SNOW[2]; x.fillRect(sx + Math.round(ww * 0.45), y - 8 + k, Math.max(0, Math.ceil(ww * 0.3)), 1); }
+      }
       return;
     }
+    if (Land.snow) { birch(x, sx, sy, R); return; }
     const olive = kind === 1;
     /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - 3, sy - 12, 6, 13);
@@ -208,8 +257,10 @@ export function treeSprite(v, shadow = true) {
     if (olive) for (let i = 0; i < 5; i++) { x.fillStyle = '#3a2f4a'; x.fillRect(Math.round(sx - 7 + R() * 14), Math.round(cy - 4 + R() * 8), 1, 1); }
   });
 }
-export function rockSprite(v) {
-  return cached('rock' + (v % 3), 32, 28, 16, 22, (x, sx, sy) => {
+export const rockSprite = v => quick('rock', v, makeRockSprite);
+function makeRockSprite(v) {
+  return cached(nature('rock') + (v % 3), 32, 28, 16, 22, (x, sx, sy) => {
+    if (Land.desert) { const b = v % 3 === 0, w = b ? 8 : 10, h = b ? 6 : 8, y = sy - (b ? 4 : 6); ellipse(x, sx, y, w + 1, h + 1, INK); ellipse(x, sx, y, w, h, '#8a5038'); ellipse(x, sx - 1, y - 1, w - 2, h - 2, '#a96a48'); ellipse(x, sx - 2, y - 3, w - 5, h - 5, '#c98a5e'); for (let i = 0; i < (b ? 2 : 3); i++) { x.fillStyle = '#744130'; x.fillRect(sx - w + 3 + i, y - 1 + i * 3, w * 2 - 6 - i * 2, 1); } x.fillStyle = '#e0ab7c'; x.fillRect(sx - (b ? 4 : 6), y - h + 2, b ? 4 : 6, 1); return; }
     if (v % 3 === 0) {
       /* (shadow: groundShadow) */
       ellipse(x, sx, sy - 4, 9, 7, INK); ellipse(x, sx, sy - 4, 8, 6, '#6f6a64'); ellipse(x, sx - 1, sy - 5, 6, 4, '#8d8780'); ellipse(x, sx - 2, sy - 7, 2, 1, '#aaa39a');
@@ -219,14 +270,19 @@ export function rockSprite(v) {
       ellipse(x, sx - 4, sy - 11, 3, 1, v % 3 === 1 ? '#a08c74' : '#cfc9bc');
       pline(x, sx + 3, sy - 11, sx + 6, sy - 4, '#4e4235'); pline(x, sx - 6, sy - 3, sx - 1, sy - 2, '#4e4235');
     }
+    if (Land.snow) { const b = v % 3 === 0, y = sy - (b ? 9 : 12), w = b ? 6 : 8; ellipse(x, sx, y + 1, w, 2, SNOW[2]); ellipse(x, sx - 1, y, w - 1, 2, SNOW[1]); ellipse(x, sx - 2, y - 1, w - 3, 1, SNOW[0]); x.fillStyle = SNOW[1]; x.fillRect(sx - w + 1, y + 2, 2, 2); x.fillRect(sx + 1, y + 2, 3, 1); }
   });
 }
 // A tree lying where it fell: a long log from the stump, its crown squashed flat on the ground at the far end.
 // dir 1 lies to the right of the stump, -1 to the left. The anchor (ax, ay) is the stump end of the log.
 export function fallenSprite(v, dir) {
-  return cached('fallen' + v + '_' + dir, 64, 30, dir > 0 ? 4 : 59, 22, (x, sx, sy) => {
-    const kind = v % 3, olive = kind === 1, pine = kind === 2, R = seeded(v * 977 + 13);
+  return cached(nature('fallen') + v + '_' + dir, 64, 30, dir > 0 ? 4 : 59, 22, (x, sx, sy) => {
+    const kind = treeKind(v), olive = kind === 1, pine = kind === 2, R = seeded(v * 977 + 13);
     const X = (d) => sx + d * dir, len = pine ? 20 : 17, cx = X(len + 10), cy = sy - 4;
+    if (Land.desert && pine) {                       // a cactus on its side
+      ellipse(x, X(17), sy + 1, 19, 3, 'rgba(0,0,0,.28)'); const bar = (a, b, w, h) => { const l = Math.min(X(a), X(a + w)); x.fillStyle = INK; x.fillRect(l - 1, cy + b - 1, w + 2, h + 2); x.fillStyle = '#4c7a3c'; x.fillRect(l, cy + b, w, h); x.fillStyle = '#8fbc66'; x.fillRect(l, cy + b, w, 1); x.fillStyle = '#355a2c'; x.fillRect(l, cy + b + h - 1, w, 1); };
+      bar(12, -9, 4, 7); bar(12, -9, 11, 4); bar(0, -3, 34, 7); return;
+    }
     // shadow along the ground
     ellipse(x, X(len / 2 + 6), sy + 1, len / 2 + 14 | 0, 3, 'rgba(0,0,0,.28)');
     // the log
@@ -242,7 +298,10 @@ export function fallenSprite(v, dir) {
     // the crown, flattened
     if (pine) {
       for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 6 - i, 5 - i, INK); }
-      for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 5 - i, 4 - i, i === 0 ? '#22391c' : '#2b4724'); x.fillStyle = '#3c6a30'; x.fillRect(px - 1, cy - 3 + i, 3, 1); }
+      for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 5 - i, 4 - i, i === 0 ? '#22391c' : '#2b4724'); x.fillStyle = '#3c6a30'; x.fillRect(px - 1, cy - 3 + i, 3, 1); if (Land.snow) { x.fillStyle = SNOW[0]; x.fillRect(px - 2, cy - 4 + i, 4, 1); x.fillStyle = SNOW[1]; x.fillRect(px - 3, cy - 3 + i, 5, 1); } }
+    } else if (Land.desert) { for (const [a, b, c] of [[13, -9, 5], [16, -4, 5], [15, 1, 4], [5, -9, 3], [6, 3, 3]]) frond(x, X(len), cy, a * dir, b, c);
+    } else if (Land.snow) {                          // a birch: its branches on the ground
+      for (const [a, b] of [[14, -6], [16, 3], [9, -8], [18, -2]]) { pline(x, X(len - 2), cy + 1, X(len + a - 6), cy + b + 1, INK); pline(x, X(len - 2), cy, X(len + a - 6), cy + b, '#a59d94'); pline(x, X(len + 2), cy - 1, X(len + a - 6), cy + b - 1, SNOW[1]); }
     } else {
       const c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
       ellipse(x, cx, cy, 13, 8, INK); ellipse(x, cx, cy, 12, 7, c[0]); ellipse(x, cx - dir, cy - 2, 9, 5, c[1]); ellipse(x, cx - 2 * dir, cy - 3, 5, 2, c[2]);
@@ -251,22 +310,24 @@ export function fallenSprite(v, dir) {
   });
 }
 // What a felled tree leaves: a stump with its rings showing. Pines leave a thinner one.
-export function stumpSprite(v) {
-  return cached('stump' + (v % 3), 20, 16, 10, 12, (x, sx, sy) => {
-    const kind = v % 3, olive = kind === 1, w = kind === 2 ? 2 : 3;
+export const stumpSprite = v => quick('stump', v, makeStumpSprite);
+function makeStumpSprite(v) {
+  return cached(nature('stump') + v % 3, 20, 16, 10, 12, (x, sx, sy) => {
+    const kind = treeKind(v), olive = kind === 1, w = kind === 2 ? 2 : 3;
     /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - w - 1, sy - 5, w * 2 + 2, 6);
     x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
     x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
     ellipse(x, sx, sy - 5, w + 1, 1, INK); ellipse(x, sx, sy - 5, w, 1, '#d8b98a');
     x.fillStyle = '#b58a5a'; x.fillRect(sx - 1, sy - 5, 2, 1);
-    x.fillStyle = '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
+    x.fillStyle = Land.snow ? SNOW[0] : Land.desert ? '#8a8a45' : '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
   });
 }
 // What a broken rock leaves: a little heap of stones you can walk over.
-export function pebblesSprite(v) {
-  return cached('pebbles' + (v % 3), 24, 14, 12, 11, (x, sx, sy) => {
-    const brown = v % 3 === 1, cols = brown ? ['#6d5d4b', '#857360', '#a08c74'] : ['#6f6a64', '#8d8780', '#aaa39a'];
+export const pebblesSprite = v => quick('pebbles', v, makePebblesSprite);
+function makePebblesSprite(v) {
+  return cached(nature('pebbles') + (v % 3), 24, 14, 12, 11, (x, sx, sy) => {
+    const brown = v % 3 === 1, cols = Land.desert ? ['#8a5038', '#a96a48', '#c98a5e'] : brown ? ['#6d5d4b', '#857360', '#a08c74'] : ['#6f6a64', '#8d8780', '#aaa39a'];
     const stones = [[-5, -1, 2], [1, -2, 3], [5, 0, 2], [-1, 1, 2], [-3, -3, 1]];
     for (const [ox, oy] of stones) ellipse(x, sx + ox, sy + oy + 1, 2, 1, 'rgba(0,0,0,.25)');
     for (const [ox, oy, r] of stones) ellipse(x, sx + ox, sy + oy - 1, r + 1, Math.max(1, r - 1) + 1, INK);
@@ -274,9 +335,10 @@ export function pebblesSprite(v) {
     x.fillStyle = cols[1]; x.fillRect(sx, sy - 3, 2, 1);
   });
 }
-export function bushSprite(v) {
-  return cached('bush' + (v % 4), 26, 22, 13, 17, (x, sx, sy) => {
-    const R = seeded(v * 131 + 7), cols = ['#2f4720', '#3b5a26', '#4a6e2e', '#5f8a38'];
+export const bushSprite = v => quick('bush', v, makeBushSprite);
+function makeBushSprite(v) {
+  return cached(nature('bush') + (v % 4), 26, 22, 13, 17, (x, sx, sy) => {
+    const R = seeded(v * 131 + 7), cols = Land.snow ? ['#23413a', '#2f5548', '#3f6a58', '#54826c'] : Land.desert ? ['#59602f', '#6f773a', '#8a9149', '#aeb064'] : ['#2f4720', '#3b5a26', '#4a6e2e', '#5f8a38'];
     /* (shadow: groundShadow) */
     const blobs = [[-5, -4, 6, 5], [4, -4, 6, 5], [0, -8, 7, 5], [-1, -2, 8, 4]];
     for (const [ox, oy, rx, ry] of blobs) ellipse(x, sx + ox, sy + oy, rx + 1, ry + 1, INK);
@@ -284,12 +346,16 @@ export function bushSprite(v) {
     for (const [ox, oy, rx, ry] of blobs) ellipse(x, sx + ox - 1, sy + oy - 1, rx - 2, ry - 2, cols[2]);
     for (let i = 0; i < 22; i++) { x.fillStyle = R() < 0.4 ? cols[3] : R() < 0.5 ? cols[0] : cols[2]; x.fillRect(Math.round(sx - 9 + R() * 18), Math.round(sy - 12 + R() * 11), 1, 1); }
     if (v % 4 === 3) for (let i = 0; i < 4; i++) { x.fillStyle = '#c0412e'; x.fillRect(Math.round(sx - 6 + R() * 12), Math.round(sy - 9 + R() * 6), 1, 1); }
+    if (Land.snow) {                                      // a snowed-on holly: green below, snow on top, red berries
+      for (const [ox, oy, rx] of [[-5, -8, 5], [4, -8, 5], [0, -12, 6]]) { ellipse(x, sx + ox, sy + oy + 1, rx - 1, 1, SNOW[2]); ellipse(x, sx + ox - 1, sy + oy, rx - 1, 1, SNOW[0]); }
+      for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#d9493b' : '#a8322a'; x.fillRect(Math.round(sx - 8 + R() * 15), Math.round(sy - 6 + R() * 6), 1, 1); }
+    }
   });
 }
 // A block of ruined wall. mask: which sides have more wall (1 north, 2 east, 4 south, 8 west).
 export const WALL_H = 10;
 export function wallSprite(mask, v, band = null, slit = false) {
-  return cached('wall' + mask + '_' + (v % 4) + band + slit, 18, 30, 1, 27, (x, sx, sy) => {
+  return cached((band ? '' : nature('')) + 'wall' + mask + '_' + (v % 4) + band + slit, 18, 30, 1, 27, (x, sx, sy) => {
     const top = sy - 16 - WALL_H, front = sy - WALL_H, R = seeded(v * 31 + mask);
     const L = '#bdb29b', M = '#a99d86', D = '#8f8470', E = '#77705f';
     const S = mask & 4;
@@ -305,6 +371,7 @@ export function wallSprite(mask, v, band = null, slit = false) {
     }
     if (R() < 0.35) { x.fillStyle = '#6f8a3e'; for (let i = 0; i < 5; i++) x.fillRect(Math.round(sx + R() * 15), Math.round(top + R() * 15), 1, 1); }
     if (R() < 0.4) pline(x, sx + 3 + R() * 8, top + 2, sx + 5 + R() * 8, top + 9, '#8f8470');
+    if (Land.snow && !band) { x.fillStyle = SNOW[1]; x.fillRect(sx, top + 1, 16, S ? 15 : 13); x.fillStyle = SNOW[0]; x.fillRect(sx + 1, top + 1, 11, 7); x.fillStyle = SNOW[2]; for (let i = 0; i < 16; i += 2) x.fillRect(sx + i, top + (S ? 15 : 13 + ((R() * 3) | 0)), 2, 1); if (!S) for (let i = 0; i < 4; i++) { x.fillStyle = SNOW[1]; x.fillRect(sx + 1 + i * 4, front, 2, 1 + ((R() * 3) | 0)); } }
     // outline on the open sides
     x.fillStyle = INK;
     if (!(mask & 1)) x.fillRect(sx, top - 1, 16, 1);
@@ -577,10 +644,11 @@ export function tentSprite(band, shade) {
 // trunk or a fighter behind it and two shadows never darken each other. The light comes from the top left (where the
 // crowns and rocks have their highlights), so each shadow falls down and to the right, in the shape of what casts it:
 // a round crown, a pine's point, a rock, a stump, a bush. Solid black here; the layer is drawn see-through once.
-export function groundShadow(kind, v) {
-  return cached('sh' + kind + (kind === 'tree' ? v % 3 : 0), 48, 18, 14, 8, (x, sx, sy) => {
+export const groundShadow = (kind, v) => { const L = QUICK[Land.id], K = L.shade || (L.shade = {}), A = K[kind] || (K[kind] = []); return A[v] || (A[v] = makeShadow(kind, v)); };
+function makeShadow(kind, v) {
+  return cached(nature('sh') + kind + (kind === 'tree' ? v % 3 : 0), 48, 18, 14, 8, (x, sx, sy) => {
     const ink = '#000';
-    if (kind === 'tree' && v % 3 === 2) {                 // pine: a long narrow point
+    if (kind === 'tree' && treeKind(v) === 2) {                 // pine: a long narrow point
       x.fillStyle = ink; x.fillRect(sx - 2, sy - 1, 6, 2);
       ellipse(x, sx + 7, sy + 1, 8, 3, ink); ellipse(x, sx + 15, sy + 2, 4, 2, ink); x.fillRect(sx + 19, sy + 2, 3, 1);
     } else if (kind === 'tree') {                         // a round crown, thrown down and right, joined to the trunk

@@ -218,17 +218,7 @@ export const SKINS = {
     { name: 'Molten', tier: 4, cols: ['#1d1416', '#33201f', '#4a2c26', '#6a3a2a', '#ff8a2b'], gem: ['#fff6d0', '#ffd463', '#ff5a1e'], fleck: '#ff7a2b', every: 9 },
     { name: 'Solid gold', tier: 4, cols: ['#7a4a10', '#b0761a', '#e2ac34', '#ffd463', '#fff6c8'], gem: ['#ffffff', '#ffc8d0', '#e03a4a'], fleck: '#ffffff', pat: 'shine' },
     { name: 'Starforged', tier: 5, cols: ['#141432', '#22224e', '#343674', '#4e52a0', '#8c92e0'], gem: ['#ffffff', '#ffe8ff', '#ff8fe0'], fleck: '#ffffff', every: 21 }],
-  build: [{ name: 'Oak and stone' },
-    { name: 'Birch', tier: 1, cols: ['#6c6258', '#988c7c', '#c2b6a2', '#e2d8c4', '#faf4e6'], gem: ['#ffffff', '#cfe8ff', '#7fb8e0'], fleck: '#4a4238', every: 29 },
-    { name: 'Desert clay', tier: 1, cols: ['#6a3420', '#96502e', '#c27644', '#dfa06a', '#f6cf9c'], gem: ['#fff6d0', '#8fe0d0', '#2f9d9d'] },
-    { name: 'Winter', tier: 2, cols: ['#34506e', '#5880a4', '#8cb4d2', '#c4e0f0', '#ffffff'], gem: ['#ffffff', '#d8f0ff', '#7fb8ff'] },
-    { name: 'Blossom', tier: 2, cols: ['#5e2c44', '#8c4a68', '#bc7694', '#e4a8be', '#ffe2ea'], gem: ['#ffffff', '#ffe0a0', '#f0a040'], fleck: '#ffffff', every: 19 },
-    { name: 'Swamp', tier: 1, cols: ['#2a3420', '#435232', '#667a48', '#90a464', '#c4d092'], gem: ['#f0ffd0', '#c4f06a', '#6cb83a'], fleck: '#4a5a24', pat: 'drip' },
-    { name: 'Candy cane', tier: 3, cols: ['#8c8088', '#b8acb4', '#dcd2d8', '#f4eef0', '#ffffff'], gem: ['#ffffff', '#c8ffd0', '#4ac06a'], fleck: '#e03a4a', pat: 'stripes' },
-    { name: 'Checkerboard', tier: 3, cols: ['#4a4440', '#7a726a', '#aaa298', '#d4ccc0', '#f6f0e6'], gem: ['#ffffff', '#cfe8ff', '#7fb8e0'], fleck: '#2a2430', pat: 'check' },
-    { name: 'Gilded', tier: 4, cols: ['#2a2430', '#453c4e', '#6a5c70', '#d8a838', '#fff0a8'], gem: ['#ffffff', '#fff0a8', '#ebc152'], fleck: '#ffd463', every: 13 },
-    { name: 'Lava rock', tier: 4, cols: ['#1a1214', '#2e2022', '#443032', '#5e4442', '#8a6a60'], gem: ['#fff6d0', '#ffd463', '#ff5a1e'], fleck: '#ff7a2b', pat: 'drip' },
-    { name: 'Midnight', tier: 5, cols: ['#12142c', '#1f2448', '#313a6c', '#4c5a98', '#8ea0e4'], gem: ['#ffffff', '#d2b0f2', '#9b5fd0'], fleck: '#dfe6ff', every: 17 }],
+  build: [{ name: 'Plain' }],                              // (no building skins any more, 0.12.0. The place stays: a look's skins go by their order, on older pages too)
   fire: [{ name: 'Fire' },
     { name: 'Emerald', tier: 1, cols: ['#f2ffe0', '#c4f58a', '#7ddc4a', '#46b83a', '#23802e', '#123f1c'] },
     { name: 'Azure', tier: 1, cols: ['#f0fbff', '#b0e4ff', '#5cb8ff', '#2f86f0', '#2450b4', '#14265c'] },
@@ -263,7 +253,7 @@ SKINS.aura = [{ name: 'None' },
   { name: 'Storm', tier: 5, move: 'bolt', cols: ['#ffffff', '#cfe4ff', '#7aa8ff', '#3a50c8'] },
   { name: 'Halo of stars', tier: 5, move: 'orbit', bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#b8862a'] },
   { name: 'Void', tier: 5, move: 'rise', cols: ['#f0d8ff', '#b46aff', '#6a24c0', '#1e0c38'] }];
-const SKIN_KINDS = Object.keys(SKINS);
+export const SKIN_KINDS = Object.keys(SKINS);
 // The look to draw from saved choices. team (one of TEAMS): wear its colour on the tunic, your outfit colour as trim.
 export function lookFrom(c = {}, team = null) {
   const pick = k => { const o = CUSTOM[k].options, i = Number.isInteger(c[k]) && c[k] >= 0 && c[k] < o.length ? c[k] : DEFAULT_LOOK[k]; return o[i]; };

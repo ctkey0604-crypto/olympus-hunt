@@ -1,9 +1,9 @@
 // MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
-// Choices and records are kept in this browser only (localStorage), and the game works without them.
+// Choices and records are kept in this browser (localStorage), and the game works without them. Signed in, cloud.js shares them with your account.
 
 import { PLAYTEST } from '../shared/config.js';
 import { SKINS, TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
-import { matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
+import { cratesFor, CRATE_DAYS, matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
 import { esc, fmtTime } from './hud.js';
 import { bodyFrames } from './body.js';
 import { play } from './audio.js';
@@ -27,9 +27,14 @@ export const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, skins: [], skinsSeen: [] });
-export const saveRecords = () => save(REC, Records);
-export const saveSettings = () => save(KEY, Settings);
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, days: 0, skins: [], skinsSeen: [] });
+// Building skins went in 0.12.0: each one somebody had is a crate to open instead.
+{ const gone = (Records.skins || []).filter(k => k.startsWith('build:')).length; if (gone) { Records.skins = Records.skins.filter(k => !k.startsWith('build:')); Records.crates += gone; save(REC, Records); } }
+export const SaveHook = { saved: null };                    // (cloud.js: something was saved)
+export const saveKeep = save;
+export const saveLoad = load;
+export const saveRecords = () => { save(REC, Records); if (SaveHook.saved) SaveHook.saved(); };
+export const saveSettings = () => { save(KEY, Settings); if (SaveHook.saved) SaveHook.saved(); };
 
 // ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
 export const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -42,12 +47,12 @@ export function daily() {
   return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
 }
 const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
-// Crates (opened in crates.js): one for each level above the last one that gave one, never more than there are skins left. A save from before
+// Crates (opened in crates.js): one every five levels, never more than there are skins left. A save from before
 // there were crates starts with up to five.
 const SKIN_N = Object.values(SKINS).reduce((a, l) => a + l.length - 1, 0);
 export function giveCrates(extra = 0) {
   const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5);
-  const n = Math.max(0, Math.min(Math.max(0, lv - Records.crated) + extra, SKIN_N - Records.skins.length - Records.crates));
+  const n = Math.max(0, Math.min(cratesFor(Records.crated, lv) + extra, SKIN_N - Records.skins.length - Records.crates));
   Records.crated = Math.max(Records.crated, lv); Records.crates += n; return n;
 }
 // Everything that unlocks above level a, up to and including level b.
@@ -85,12 +90,12 @@ export function recordMatch(m, me, won, quit = false) {
     const total = Records.xp - xp0;
     if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
     Records.top = topLevel();
-    const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) Records.daily.crate = true;
-    const crates = giveCrates(daily3 ? 1 : 0);
+    const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) { Records.daily.crate = true; Records.days++; }
+    const crates = giveCrates(daily3 && Records.days % CRATE_DAYS === 0 ? 1 : 0);
     const after = levelOf(Records.xp);
     res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, crates, place: r.place, won };
   }
-  save(REC, Records);
+  saveRecords();
   return res;
 }
 
@@ -177,28 +182,28 @@ export function showRecords() {
 
 export function howtoHTML(touch) {
   const rows = touch ? [
-    ['Move', 'Left thumb, anywhere on the left half: the stick appears under it. Push past its ring to sprint'],
-    ['Attack', 'Tap or hold the red button: it goes for the enemy with red corners (the nearest in reach), or the tree or rock beside you. Drag from where your thumb lands to aim by hand. A bow draws while held, leads a runner, and shoots when you let go'],
-    ['Roll', 'Roll button: the way you\'re moving, or away from your target if you stand still. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', 'Build, then pick a piece from the grid above Place. Tap the ground to build there; drag your finger to draw a line of walls (it\'s built when you let go). Place builds on the gold corners, the next good spot along your walls (Next picks another), so one thumb can build while the other walks. Hold your finger on one of your pieces to upgrade or remove it. Done to stop'],
+    ['Move', 'Left thumb. Push past the ring to sprint'],
+    ['Attack', 'Tap or hold the red button. Drag it to aim by hand'],
+    ['Roll', 'Dodges anything for a moment. Costs stamina'],
+    ['Build', 'Pick a piece, then tap the ground, or drag a line of walls. Hold one of your pieces to upgrade or remove it'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
-    ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
-    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a burning shell comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
-    ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
+    ['Firebomb', 'Tap to throw, or drag to aim. Burns wooden walls'],
+    ['Spells', 'One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
+    ['The Mortar', 'Get on, drag its button to aim, let go to fire. It hits anything where its shell lands, over walls, but not right beside it'],
+    ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
-    ['Attack', 'Click (aims at the pointer, with a little help onto an enemy), or <kbd>J</kbd> to auto-aim: easiest on a trackpad, no pointing needed. Hold to keep swinging, or to draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
-    ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
-    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, two fingers on a trackpad, or <kbd>1</kbd> <kbd>2</kbd>'],
-    ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
-    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a burning shell comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
-    ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
+    ['Attack', 'Click, or <kbd>J</kbd> to auto-aim. Hold to keep swinging or draw a bow'],
+    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Dodges anything for a moment. Costs stamina'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it'],
+    ['Open · take', '<kbd>E</kbd>. Hold it on a supply crate. <kbd>U</kbd> upgrades a weapon at your armory'],
+    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
+    ['Firebomb', '<kbd>G</kbd>. Burns wooden walls'],
+    ['Spells', '<kbd>R</kbd>. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
+    ['The Mortar', '<kbd>E</kbd> to get on, aim and click. It hits anything where its shell lands, over walls, but not right beside it'],
+    ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],

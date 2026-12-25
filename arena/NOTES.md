@@ -1,9 +1,39 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.11.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.12.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.12.0 (not live yet): progress saved to accounts, a snowy map, crates with filler, less drawing
+
+Connor: "Save progress to accounts" (25 Dec). Signed in, your level, XP, crates, skins, records, challenges, tutorial and look are kept on the server too.
+- **The game still plays from the browser's copy** (`Records`, `Settings.look`), signed in or not. `cloud.js` joins it with the account's when the game opens, 2 s after anything is saved, and when you come back to the tab. No answer: it tries again, 15 s and then longer.
+- **Joining** (`shared/save.js`, `mergeSave`): the browser remembers the copy it last shared (`arena.sync.v1`: owner, rev, base, pend). What it did since is added to what the server has now, so a phone and a laptop never overwrite each other. A level both gave a crate for counts once; the same skin on both gives a crate back. A first sign-in takes the better of the two, never both lots of crates.
+- **The server** (`/api/save`, `saveApi`, table `saves`, made by itself): each save has a number, and a page that started from an old one gets the new one back to join first. `ids` tells a page whose answer got lost that its save did arrive. `cleanSave` lets only what belongs in through. It can't check you won those matches: the page counts them.
+- **Another account on the same browser** gets its own; the first one's waits in `arena.save.<name>`.
+- **Deleting:** Delete my online profile takes the save too, and a page open elsewhere doesn't put it back. Delete saved data clears only the device. `about.html` (privacy) says all this.
+- `node test/save_check.mjs` (needs the stub server): 300 random histories on three devices with lost requests and answers, then real browsers.
+- **The crate menu** (Connor: "Don't show the rarity rates in the crate menu it looks too cluttered", "only show what you have in your inventory and of course it's rarity"): only yours, the rarest first, each with its rarity. The odds are in `SKIN_TIERS`, and above.
+
+**Frostfell, the snowy map** (Connor: "a snowy map first then others"). The match's seed picks the land (`map.land`, a third each with the desert below; Playtest has a Map row to choose). Same forts, roads and rules; in the snow a pond is frozen but for a hole in the middle, so you can walk and build on it.
+- The ice is the SAND tile, and the server sends every page the tiles, so a page from before 0.12 plays on it too (it draws grass and sand).
+- `client/land.js` holds how each land looks: ground colours, the small map, snowfall, footprints (6 s, never those of somebody hiding from you). Trees, rocks and bushes ask it in `art.js` (`treeKind`: two pines to one bare birch). `body.pale` puts something dark behind the numbers at the top.
+- **The next land:** colours in `land.js`, its trees in `art.js`, details in `terrain.js` (`snowBits`, `sandBits`), a name, and its id in `LANDS` in `map.js`. `node test/land_check.mjs`.
+
+**Sunscar, the desert** (Connor: "Just make one more map"). Laid out exactly like the green, so only the looks differ: palms and cacti (a cactus for every two palms), red sandstone, dry bushes, a green oasis round each pond, sand blowing across, footprints, its own step (`stepSand`). Every match's woods, ponds, ruins, roads and chests were already random ("maybe make the maps randomized"); now the land is too.
+
+**The lobby goes round the lands** (Connor: "the menu can transition from each map cinematically. In the background blur"). Every 16 s the match behind the lobby melts into one on the next land over 2.8 s (`nextLand`, `soften` in `main.js`), and the ground under your fighter with it (`drawStage`).
+
+**Rarer crates** (Connor: "a new crate on every level I feel like you'd very easily unlock everything"; then "Just make crates really occasional and it's okay if that means that all of them have a skin in them"). One every 5 levels (`CRATE_LEVELS`) and one for every 7 days, any days, you finish all three challenges (`CRATE_DAYS`, `Records.days`); before, one a level and one a day. Always a skin you don't have. (Small prizes in most crates, and shards towards a sure skin, were tried first and taken out: they looked unfinished.)
+
+**Simpler menus** (Connor: "Make sure the menus stay relatively minimalistic. It keeps the games looking more finished", "Make sure the crates and their unlockables are all in the customizable section. And the crate section is just for opening"). Crates is a crate, how many you have, and Open. Customize has everything you can wear: four tabs of clothes, four of skins (`skinTabs`, `skinTab` in `crates.js`). The Collection box, the counts on tabs and the extra tips are gone (Your progress has the next unlock); How to play is a line or two each. Keep new menu text this short.
+
+**No more building skins** (Connor: "Why do I still see the buildings tab", "I thought we got rid of those"). They went live in 0.11.0 and never should have stayed: buildings are plain for everybody, 39 skins are left, and each building skin somebody had turns into a crate (`menus.js`). `SKINS.build` stays in the list, empty: a look's skins go by their order, on older pages too.
+
+**A bot with only a bow stood still for the rest of the match**: sent to break a Mortar, it found a bow no use there and was sent again, for ever (`onlyBow`, `bots.js`; since 0.10). `sim_check` found it.
+
+**Less drawing** (Connor: "optimize mobile/Chromebook performance"). `tools/calls.mjs` counts a frame's drawing calls and who makes them; `tools/profile.mjs` shows where the script's time goes. Calls a frame: 227 to 154 on green, 309 to 130 on snow (an earlier build of 0.12.0) (snowfall and footprints were a square each). The ring round a safe Hearth, glows and small shadows are pictures made once; trees are found by number, not by a name put together each time. In `bench_view` it's level with 0.11.1 on both: the gain should show on a weak graphics chip, which can't be measured here.
 
 ## 0.11.1 (not live yet): small fixes
 

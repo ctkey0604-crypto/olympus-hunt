@@ -189,6 +189,8 @@ const SFX = {
   cannon: (d, t) => { thud(d, t, 0.8, 95, 0.4); noise(d, t, 0.45, 0.4, 'lowpass', 700, 90); },              // someone falls
   // feet
   stepGrass: (d, t) => { noise(d, t, 0.07, 0.3, 'bandpass', 2300, 1300, 0.6, 0.015); tone(d, t, 0.05, 0.12, 'sine', 95, 60); },
+  stepSand:  (d, t) => { noise(d, t, 0.09, 0.26, 'bandpass', 2100, 1100, 0.7, 0.02); noise(d, t + 0.05, 0.08, 0.14, 'bandpass', 3000, 1800, 0.6, 0.02); },   // a soft slide
+  stepSnow:  (d, t) => { noise(d, t, 0.05, 0.3, 'bandpass', 3400, 2300, 1.1, 0.012); noise(d, t + 0.035, 0.07, 0.24, 'bandpass', 1500, 900, 0.9, 0.012); },   // a crunch, then it packs down
   stepDirt:  (d, t) => { noise(d, t, 0.05, 0.32, 'lowpass', 900, 350, 0.7, 0.006); tone(d, t, 0.05, 0.2, 'sine', 105, 60); },
   stepStone: (d, t) => { noise(d, t, 0.03, 0.3, 'bandpass', 2600, 1700, 1.2); tone(d, t, 0.03, 0.16, 'sine', 210, 120); },
   stepWater: (d, t) => { noise(d, t, 0.14, 0.32, 'bandpass', 900, 2000, 1.4, 0.02); tone(d, t + 0.03, 0.07, 0.07, 'sine', 500, 900); },
@@ -302,7 +304,7 @@ function horn(d, t, n, dur, vol) {
 }
 export const SOUNDS = Object.keys(SFX);
 const TUNED = new Set(['pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
-const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
+const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 

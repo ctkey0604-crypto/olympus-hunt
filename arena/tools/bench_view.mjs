@@ -2,19 +2,20 @@
 // held still, with your fighter pushed to and fro so the camera moves. The two are measured in turns, on an otherwise idle
 // computer. (An emulated phone: no real graphics chip, 60 Hz.)
 // The middle turn counts, not the average: something else on the computer slows one now and then.
-//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--calm: a quiet walk, nobody near] [--mechs: three Golems in the fight, in builds that have them; or only for one file: path/index.html+mechs]
+//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--seed 0.32: a snowy map] [--calm: a quiet walk, nobody near] [--mechs: three Golems in the fight, in builds that have them; or only for one file: path/index.html+mechs]
 // The pages waiting their turn are frozen: they used to go on drawing, and in a slow turn their work was counted as this one's.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : +process.argv.splice(i, 2)[1]; };
+const seed = opt('seed', 0.3);                          // (which map: 0.3 is green, 0.32 snow)
 const calm = process.argv.includes('--calm') && !!process.argv.splice(process.argv.indexOf('--calm'), 1), allMechs = process.argv.includes('--mechs') && !!process.argv.splice(process.argv.indexOf('--mechs'), 1), rate = opt('rate', 6), turns = opt('turns', 5), secs = opt('secs', 2), files = process.argv.slice(2), mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], sleep = ms => new Promise(r => setTimeout(r, ms));
 const b = await chromium.launch();
 async function open(name) {
   const file = name.replace(/\+(mechs|mortars|man|spells|skins)$/, ''), skins = name.endsWith('+skins'), mechs = allMechs || skins || name.endsWith('+mechs'), man = name.endsWith('+man'), mortars = man || name.endsWith('+mortars'), spells = skins || name.endsWith('+spells');   // (+man: those, and you at a mortar aiming, with the wider view)
   const ctx = await b.newContext({ ...devices['Pixel 7 landscape'] }), p = await ctx.newPage();
   p.on('pageerror', e => console.log('ERROR', e.message)); p.on('console', c => { if (c.type() === 'error') console.log('ERROR (the numbers below are no good)', c.text().slice(0, 300)); });
-  await p.addInitScript(() => { let s = 5; window.same = true; Math.random = () => { if (window.same) return 0.3; s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; });
+  await p.addInitScript(pick => { window.pick = pick; let s = 5; window.same = true; Math.random = () => { if (window.same) return window.pick; s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }, seed);
   await p.goto(pathToFileURL(file).href ); await sleep(900);
   for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen'); await sleep(700); }
   await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');

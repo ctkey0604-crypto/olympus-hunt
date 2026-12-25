@@ -363,6 +363,8 @@ body.building #armoryPick{display:none}
 #emblem{width:clamp(48px,calc(var(--u)*9),84px)}
 .lobby-stage{position:relative}
 #stage{position:absolute;left:50%;bottom:26px;width:calc(100% + 80px);max-width:92vw;height:auto;transform:translate(-50%,42%);image-rendering:pixelated;pointer-events:none;z-index:-1}
+.stageold{position:absolute;image-rendering:pixelated;pointer-events:none;z-index:-1;animation:stageMelt 2.7s ease-in-out both}
+@keyframes stageMelt{to{opacity:0}}
 .party{position:relative;z-index:1}
 .pslot.invite{background:none;border:0;width:auto;height:auto;margin-bottom:0;place-content:end;gap:2px}
 .pslot.invite canvas{width:clamp(96px,calc(var(--u)*18),170px);height:auto;aspect-ratio:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}
@@ -869,17 +871,7 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 .lobby-panel[data-open="locker"]{width:min(560px,94vw)}
 #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
 #locker{display:grid;gap:10px}
-.lkcoll{display:grid;gap:6px;padding:10px 12px;background:linear-gradient(#21170f,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 #ffffff10}
-.lkcoll-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.lkcoll-top b{font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-.lkcoll-top span{font-size:13px;color:var(--bone-dim)}
-.lkcoll-top em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone);margin-right:2px}
-.lkcoll .xpbar{height:6px}
-.lknext{display:flex;gap:10px;align-items:center;margin-top:2px;font-size:13px;line-height:1.3;color:var(--bone-dim)}
-.lknext img{width:auto;height:auto;image-rendering:pixelated;filter:brightness(.55) saturate(.5);background:#0008;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);padding:2px}
-.lknext p{margin:0}.lknext b{color:var(--bone);font-weight:500}.lknext .togo{color:var(--gold)}
-.lknext small{display:block;font-size:11px;color:var(--bone-mute)}
-.lktabs{display:flex;gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.lktabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
 .lktabs::-webkit-scrollbar{display:none}
 .lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .lktabs button small{font-size:10.5px;color:var(--bone-mute)}
@@ -922,10 +914,8 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 @media (max-height:500px){
   .lobby-panel[data-open="locker"]{width:min(520px,64vw)}
   #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(110px,13vw)))}
-  .lknext small{display:none}.lkcoll{gap:4px}
   .lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
   .lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
-  .lkcoll{padding:8px 10px}
   .lkhint{display:none}
 }
 /* Building on a phone: the build bar sits over the left thumb's move area, which caught taps meant for pieces on the
@@ -1072,17 +1062,13 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 
 /* crates (crates.js): the panel, and one being opened over everything */
 .lobby-panel[data-open="crates"]{width:min(560px,94vw)}
-#crates{display:grid;gap:10px}
-.crtop{display:flex;align-items:center;gap:12px;padding:10px 12px;background:linear-gradient(#2a1e12,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px #ebc15244}
-.crtop canvas{width:80px;height:72px;image-rendering:pixelated;flex:none}
-.crtop div{flex:1;display:grid;gap:3px}.crtop b{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.05;color:var(--bone)}.crtop small{font-size:12px;line-height:1.35;color:var(--bone-dim)}
-.crtop .word{font-size:16px;padding:10px 20px;min-height:44px}
-.crgot{margin:0;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--bone-dim)}.crgot em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone)}.crgot .xpbar{flex:1;height:6px;display:block}
+#crates{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0 10px}
+#crates canvas{width:120px;height:108px;image-rendering:pixelated}#crates b{font-family:var(--display);font-weight:400;font-size:26px;line-height:1;color:var(--bone)}
+#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{max-width:270px;font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
 .crshow{display:flex;align-items:center;gap:14px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .crshow canvas{width:300px;height:172px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}
 .crshow div{display:grid;gap:5px;justify-items:start;padding-right:10px}.crshow b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--bone)}.crshow span{font-size:13px}.crshow small{font-size:12px;color:var(--bone-mute)}.crshow .word{min-height:40px;padding:8px 16px}
 .crgrid .tile img{height:76px;width:auto;image-rendering:pixelated}
-.crgrid .tile.locked img{filter:brightness(.82) saturate(.9)}
 .lobby-nav button.hascrate{position:relative}
 .lobby-nav button.hascrate::after{content:attr(data-n);position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;font-size:10.5px;line-height:15px;text-align:center;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
 .cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
@@ -1095,7 +1081,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crSay{margin:0;font-family:var(--display);font-size:26px;line-height:1;color:var(--bone)}#crSay:empty{display:none}
 #crName{display:grid;gap:4px;animation:popIn .3s ease-out}#crName[hidden]{display:none}#crName b{font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;color:var(--bone)}#crName small{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--r)}
 #crBtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;animation:fadeIn .3s .15s both}#crBtns[hidden]{display:none}#crBtns button:not(.big){min-height:44px;padding:8px 16px;background:#2a1e14;color:var(--bone);border:0;border-radius:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line)}#crBtns .big{font-size:24px;padding:10px 28px}
-@media (max-height:500px){#crates{gap:7px}.crshow canvas{width:188px;height:108px}.crtop{padding:3px 10px}.crtop canvas{width:40px;height:36px}.crtop b{font-size:17px}.crtop small{font-size:11px}.crgot{display:none}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
+@media (max-height:500px){#crates{gap:9px;padding:4px 0}#crates canvas{width:80px;height:72px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
   #crFoot{height:104px;gap:7px}#crCanvas{width:min(760px,100vw,calc((100vh - 108px)*1.532))}#crName b{font-size:28px}#crName small{font-size:11px}#crBtns .big{font-size:19px;padding:8px 22px}}
 @media (max-width:460px){.crshow{flex-direction:column;align-items:stretch;padding-bottom:10px}.crshow canvas{align-self:center}.crshow div{padding:0 12px}}
 #crateBox.hit{animation:crHit .42s steps(12)}
@@ -1105,7 +1091,6 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crName em{font-style:normal;font-size:12px;color:var(--bone-mute)}
 #crName b{text-shadow:0 0 18px color-mix(in srgb,var(--r) 55%,transparent),0 3px 0 #000}#crName.t4 b{color:#ffe9a8}#crName.t5 b{color:#ffd7a8;animation:crMyth 1.6s ease-in-out infinite alternate}#crName.t4 small,#crName.t5 small{font-size:16px}
 @keyframes crMyth{from{color:#ffb0c0}to{color:#fff0b0}}
-.crodds{margin:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px}
 .crgrid .tile.q4:not(.locked) img,.crgrid .tile.q5:not(.locked) img{filter:drop-shadow(0 0 5px var(--tier))}
 .crgrid .tile.q5 u{height:5px}
 @media (prefers-reduced-motion:reduce){#crName{animation:none}}
@@ -1113,3 +1098,9 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crateBox::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #crateBox.hit::after{animation:crFlash .22s ease-out}
 @keyframes crFlash{from{opacity:.8}to{opacity:0}}
+.hint a{color:var(--gold)}
+.crgrid .tile small{display:block;font-size:10.5px;line-height:1;color:var(--tier);margin-top:2px}
+/* on snow: something dark behind the numbers that stand straight on the picture */
+body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
+body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
+body.pale #perf{background:#140d0bb8}

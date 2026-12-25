@@ -32,6 +32,7 @@ export function fortAngles(teams) {
   return Array.from({ length: teams }, (_, i) => -Math.PI / 2 + (i / teams) * Math.PI * 2);
 }
 
+export const LANDS = ['green', 'snow', 'desert'];
 export function generateMap(seed, cfg) {
   const n = mapTiles(cfg), TS = cfg.map.tile, R = makeRng(hash(seed, 77)), teams = cfg.match.teams;
   const t = new Uint8Array(n * n).fill(T.GRASS);
@@ -42,6 +43,10 @@ export function generateMap(seed, cfg) {
   const ct = Math.floor(n / 2), half = n / 2;
   const dc = (x, y) => Math.hypot(x - ct, y - ct);
   const AGORA = 7, CLEAR = cfg.map.fortClear;
+
+  // The land: green, snow or desert (the same rules and the same ways round; in the snow a pond is frozen, all but a hole in the middle, so you can walk and build on
+  // its ice, which is the SAND tile: a page from before there was snow gets the tiles from the server and draws sand there).
+  const land = LANDS.includes(cfg.map.land) ? cfg.map.land : LANDS[hash(seed, 4242) % LANDS.length], open = land === 'snow' ? 0.22 : 1, shore = land === 'snow' ? 1.35 : 1.6;
 
   // 1. The forts' places, first, so nothing else lands on them.
   const forts = fortAngles(teams).map((a, team) => {
@@ -72,8 +77,8 @@ export function generateMap(seed, cfg) {
     ponds.push({ x: px, y: py, rx, ry }); i++;
     for (let y = Math.floor(py - ry - 2); y <= py + ry + 2; y++) for (let x = Math.floor(px - rx - 2); x <= px + rx + 2; x++) {
       const e = ((x - px) / rx) ** 2 + ((y - py) / ry) ** 2, wob = (vnoise(seed + 9, x * 0.7, y * 0.7) - 0.5) * 0.5;
-      if (e + wob < 1) set(x, y, T.WATER);
-      else if (e + wob < 1.6 && get(x, y) !== T.WATER) set(x, y, T.SAND);
+      if (e + wob < open) set(x, y, T.WATER);
+      else if (e + wob < shore && get(x, y) !== T.WATER) set(x, y, T.SAND);
     }
   }
 
@@ -210,7 +215,7 @@ export function generateMap(seed, cfg) {
   for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; prop[c.ty * n + c.tx] = 1; }
 
   return {
-    seed, n, tile: TS, w: n * TS, h: n * TS, tiles: t, cx: (ct + 0.5) * TS, cy: (ct + 0.5) * TS, agoraR: AGORA * TS,
+    seed, land, n, tile: TS, w: n * TS, h: n * TS, tiles: t, cx: (ct + 0.5) * TS, cy: (ct + 0.5) * TS, agoraR: AGORA * TS,
     forts, chests, ruins, ponds,
     // Pieces built on the map (walls, doors, Hearths): which kind and whose, tile by tile. The match keeps the pieces
     // themselves; these two arrays are a quick lookup for moving and shooting.

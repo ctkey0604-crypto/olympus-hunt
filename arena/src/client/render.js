@@ -8,9 +8,10 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } from './art.js';
+import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
-import { drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
+import { Land, drawPrints, drawAir } from './land.js';
+import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
 import { dressed, drawAura, fireCols, spellCols, skinOf } from './skins.js';
 import { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } from './spells.js';
@@ -251,7 +252,7 @@ const backOut = p => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;      // oversh
 function wear(ctx, k, v, cx, by, frac, h) {
   if (!(frac > 0)) return;
   if (k === T.TREE) {
-    const pine = v % 3 === 2, half = pine ? 2 : 3, d = Math.min(half + 1, 1 + Math.floor(frac * (half + 1))), right = h & 1;
+    const pine = treeKind(v) === 2, half = pine ? 2 : 3, d = Math.min(half + 1, 1 + Math.floor(frac * (half + 1))), right = h & 1;
     const x0 = right ? cx + half - d + 1 : cx - half, y = by - (pine ? 4 : 5);
     ctx.fillStyle = INK; ctx.fillRect(x0, y - 1, d, 1); ctx.fillRect(right ? x0 : x0 + d - 1, y - 1, 1, 3);
     ctx.fillStyle = '#d8b98a'; ctx.fillRect(x0, y, d - 1 || 1, 1);
@@ -339,7 +340,7 @@ export function drawWorld(V, m, cam, fx, o) {
     near = (x, y, pad = 30, up = pad) => x > mx - 30 - big - pad && x < mx + 30 + big + pad && y > my - 40 - big * 2 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = Land.snow ? '#4a5a6c' : Land.desert ? '#5c4a2a' : '#1a2a12'; ctx.fillRect(0, 0, W, H);
   o.terrain.draw(ctx, camX, camY, W, H);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   const inView = (x, y, pad = 30, up = pad) => x > camX - pad && x < camX + W + pad && y > camY - up && y < camY + H + up + 20;
@@ -379,11 +380,12 @@ export function drawWorld(V, m, cam, fx, o) {
       ctx.globalAlpha = 1;
     }
   }
+  if (Land.soft) drawPrints(ctx, t, inView);
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
     const f = map.forts[tm.id];
     if (!inView(f.x, f.y)) continue;
-    ellipse(ctx, f.x, f.y - 2, 9, 5, '#2a1e19');
+    disc(ctx, f.x, f.y - 2, 9, 5, '#2a1e19');
     for (let i = 0; i < 6; i++) { const h = h2(i, Math.floor(t * 3)); if (h & 1) { ctx.fillStyle = h & 2 ? '#ff7a2b' : '#d9493b'; ctx.fillRect(Math.round(f.x - 6 + (h % 12)), Math.round(f.y - 5 + ((h >> 4) % 5)), 1, 1); } }
     drawText(ctx, String(Math.max(0, Math.ceil(tm.hearthBackT - m.time))), f.x, f.y - 16, TEAMS[tm.id].light);
   }
@@ -408,7 +410,7 @@ export function drawWorld(V, m, cam, fx, o) {
     const x = lerp(l.ox, l.x, p), y = lerp(l.oy, l.y, p) - Math.sin(p * Math.PI) * 10;
     const spr = itemSprite(l.item), rc = l.item.k === 'weapon' ? RARITY[l.item.r].color : null;
     const fade = age > m.cfg.loot.despawn - 5 && l.t >= 0 ? (Math.floor(t * 6) % 2 ? 0.4 : 1) : 1;
-    ctx.globalAlpha = 0.4 * fade; ellipse(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
+    ctx.globalAlpha = 0.4 * fade; disc(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
     const bob = p >= 1 ? Math.round(Math.sin(t * 3 + l.id)) : 0;
     ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob));
     if (rc && l.item.r >= 2) {                          // Rare and Legendary twinkle now and then
@@ -493,7 +495,7 @@ export function drawWorld(V, m, cam, fx, o) {
     tg.draw(ctx);
     if (own && near(tg.x, tg.y, 34, 10)) { mc.globalCompositeOperation = 'source-atop'; tg.draw(mc); }
   }
-  drawOver(ctx, m, fx, o, inView);
+  drawOver(ctx, m, fx, o, inView); drawAir(ctx, camX, camY, W, H, t, Budget.k);
   const me = o.me, aim = me && me.alive && o.aimLine && !o.ghost;
   if (aim) drawAim(ctx, m, me, o.aimLine, alpha, own ? [mx, my, false] : null);
   if (own) {
@@ -570,7 +572,7 @@ function drawOver(ctx, m, fx, o, see) {
     if (p.s === 'bolt') { drawBlast(ctx, p, x, y, t, fireSkin(p.owner)); continue; }
     if (p.s === 'cinder') {                                // a cinder, thrown up out of the burst and coming down
       const k = clamp(p.life / SPELLS.bolt.cinder.time, 0, 1), up = Math.sin(k * Math.PI) * 20 + 3, C = fireCols(fireSkin(p.owner), t), X = Math.round(x), Y = Math.round(y - up);
-      ellipse(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
+      disc(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
       ctx.fillStyle = C[4]; ctx.fillRect(Math.round(x - p.vx * 0.05) - 1, Y + (k > 0.5 ? 4 : -4), 2, 2); ctx.fillStyle = C[3]; ctx.fillRect(Math.round(x - p.vx * 0.025) - 1, Y + (k > 0.5 ? 2 : -2), 3, 3);
       ctx.fillStyle = INK; ctx.fillRect(X - 3, Y - 2, 6, 4); ctx.fillRect(X - 2, Y - 3, 4, 6); ctx.fillStyle = C[2]; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.fillStyle = C[0]; ctx.fillRect(X - 1, Y - 1, 2, 2);
       continue;
@@ -578,7 +580,7 @@ function drawOver(ctx, m, fx, o, see) {
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       if (!p.s || p.s === 'fireball') { drawComet(ctx, p, x, y, t, fireSkin(p.owner)); continue; }
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
-      ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
       ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 3, Math.round(yy) - 2, 6, 5); ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 3, 4, 7);
       ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 2, 4, 4);
@@ -587,7 +589,7 @@ function drawOver(ctx, m, fx, o, see) {
     }
     if (p.kind === 'jar') {
       const k = 1 - p.life / p.max, lift = Math.sin(k * Math.PI) * 14 + 6, s = ITEM_SPR.fire;
-      ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - lift - s.height / 2));
       continue;
     }
@@ -669,17 +671,15 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 // rounds a shade differently.)
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
 // Whose skins are in this match: looked up once a frame, by the fighter's number.
-const WORN = { build: new Map(), fire: new Map() }, FLAMES = new Map();
-function lookUpSkins(m) { for (const k of ['build', 'fire']) { WORN[k].clear(); for (const f of m.fighters) { const i = skinOf(f.look, k); if (i) WORN[k].set(f.id, i); } } }
+const WORN = { fire: new Map() }, FLAMES = new Map();
+function lookUpSkins(m) { WORN.fire.clear(); for (const f of m.fighters) { const i = skinOf(f.look, 'fire'); if (i) WORN.fire.set(f.id, i); } }
 const fireSkin = id => WORN.fire.get(id) || 0;
 const flameCols = i => { if (!i) return FIRE_COLS; let c = FLAMES.get(i); if (!c) { const C = fireCols(i, 0.6); FLAMES.set(i, c = [C[4], C[2], C[1]]); } return c; };
-// (a building in its builder's skin; walls, fences and doors never)
-const wornBy = (s, b, tm) => (WORN.build.size && WORN.build.has(b.by) ? dressed(s, 'build', WORN.build.get(b.by), tm) : s);
 // An ellipse of a size that's drawn a lot (the ground under a fire): its picture, made once. (ellipse() draws it row by row)
 const DISCS = new Map();
 function disc(ctx, x, y, rx, ry, col) {
   const key = col + rx + ',' + ry; let c = DISCS.get(key);
-  if (!c) { if (DISCS.size > 40) DISCS.clear(); c = document.createElement('canvas'); c.width = Math.ceil(rx) * 2 + 3; c.height = Math.ceil(ry) * 2 + 3; ellipse(c.getContext('2d'), c.width >> 1, c.height >> 1, rx, ry, col); DISCS.set(key, c); }
+  if (!c) { if (DISCS.size > 120) DISCS.clear(); c = document.createElement('canvas'); c.width = Math.ceil(rx) * 2 + 3; c.height = Math.ceil(ry) * 2 + 3; ellipse(c.getContext('2d'), c.width >> 1, c.height >> 1, rx, ry, col); DISCS.set(key, c); }
   ctx.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
 }
 function fireArt(fi, n = 8) {
@@ -749,6 +749,14 @@ function drawPiece(ctx, m, b, t, o, tags) {
   ctx.restore();
 }
 // A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
+// The shimmering ring round a safe Hearth: 22 dots going round, as a loop of pictures (22 small squares a frame, for two minutes of every match, was a tenth of all the drawing).
+const RING_N = 12, RINGS = new Map();
+function safeRing(col, k) {
+  let F = RINGS.get(col); if (!F) RINGS.set(col, F = []); if (F[k]) return F[k];
+  const c = F[k] = mkCanvas(35, 21), x = c.getContext('2d'), n = 22, r = 15, q = k / RING_N;
+  for (let i = 0; i < n; i++) { const a = ((i + q * 2) / n) * Math.PI * 2; x.globalAlpha = 0.45 + 0.35 * Math.sin((i - q * 9) * Math.PI * 2 / 11 * 3); x.fillStyle = i % 2 ? '#ffffff' : col; x.fillRect(Math.round(17 + Math.cos(a) * r), Math.round(10 + Math.sin(a) * r * 0.55), 1, 1); }
+  return c;
+}
 function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
@@ -757,7 +765,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
     const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0;   // (a mortar leans the way it's aimed)
-    const s = wornBy(buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), b, tm), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -803,12 +811,10 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   } else if (b.kind === 'hearth') {
     const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
-    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); ellipse(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
+    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); disc(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
     flames(ctx, cx, fy, 11, 5 + 9 * k, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
     if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
-      const n = 22, r = 15;
-      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 1.5; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + i); ctx.fillStyle = i % 2 ? '#ffffff' : tm.light; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(by - 7 + Math.sin(a) * r * 0.55), 1, 1); }
-      ctx.globalAlpha = 1;
+      const c = safeRing(tm.light, Math.floor(t * 32) % RING_N); ctx.drawImage(c, Math.round(cx) - 17, Math.round(by - 7) - 10);
     }
     if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }
@@ -899,7 +905,7 @@ function drawShell(ctx, p, alpha, t, see) {
     if (i % 3 === (Math.floor(t * 30) % 3)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + ((i * 5) % 7) - 3, y + ((i * 3) % 7) - 3, 1, 1); }
   }
   ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff8a2b'); ctx.globalAlpha = 1;
-  ellipse(ctx, X, Y, 5, 5, INK); ellipse(ctx, X, Y, 4, 4, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(X - 2, Y - 2, 2, 1);   // the shell: an iron ball, its back end burning
+  disc(ctx, X, Y, 5, 5, INK); disc(ctx, X, Y, 4, 4, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(X - 2, Y - 2, 2, 1);   // the shell: an iron ball, its back end burning
   const [bx, by] = at(Math.max(0, k - 0.02)), ux = Math.sign(bx - X), uy = Math.sign(by - Y), f = Math.floor(t * 20) % 2; ctx.fillStyle = '#ff8a2b'; ctx.fillRect(X + ux * 3 - 2, Y + uy * 3 - 2, 4, 4); ctx.fillStyle = f ? '#fff6d0' : '#ffd463'; ctx.fillRect(X + ux * 4 - 1, Y + uy * 4 - 1, 2, 2);
 }
 const BOOM_N = 7, BOOMS = new Map();
@@ -923,7 +929,7 @@ function boomPic(r, i, arcane, C) {
 const BLAST_TAIL = [1, 2, 3, 3, 4, 4, 5];               // (which of the fire's colours, from the ball back)
 function drawBlast(ctx, p, x, y, t, skin) {
   const C = fireCols(skin, t), S = SPELLS.bolt, sp = Math.hypot(p.vx, p.vy) || 1, c = p.vx / sp, s = p.vy / sp, gone = S.range - p.life * sp, yy = y - 8 - 14 * clamp(1 - gone / 70, 0, 1), f = Math.floor(t * 24);
-  ctx.globalAlpha = 0.2; disc(ctx, x, y, 24, 14, '#ff8a3c'); ctx.globalAlpha = 0.35; ellipse(ctx, x, y, 8, 3, '#1c1512'); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.2; disc(ctx, x, y, 24, 14, '#ff8a3c'); ctx.globalAlpha = 0.35; disc(ctx, x, y, 8, 3, '#1c1512'); ctx.globalAlpha = 1;
   for (let i = BLAST_TAIL.length; i >= 1; i--) {
     const back = i * 5.2, w = Math.max(2, 14 - i * 1.7), wag = Math.sin(t * 34 + i * 1.7) * (0.6 + i * 0.45); if (back > gone + 6) continue;
     const X = Math.round(x - c * back - s * wag - w / 2), Y = Math.round(yy - s * back + c * wag - w / 2 - i * 0.4), q = Math.max(1, Math.round(w * 0.25)), W = Math.round(w);

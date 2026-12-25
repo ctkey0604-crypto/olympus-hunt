@@ -120,8 +120,9 @@ export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Ne
 // the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
 export const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, friends: null, invite: null, note: null } };
 export function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
-async function api(path, body) {
-  const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+export const accountApi = (path, body, last = false) => api(path, body, last);
+async function api(path, body, last = false) {
+  const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, keepalive: last });
   const d = await r.json().catch(() => ({ error: 'The server didn’t answer' }));
   if (r.status === 401) { Acct.name = null; Acct.data = null; }
   return d;

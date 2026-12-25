@@ -1,19 +1,19 @@
-// CRATES: one for every new level you reach (your highest: losing XP and climbing back gives none) and one for doing all three of a day's
-// challenges. Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
-// panel in the lobby shows everything there is; opening one fills the screen: three taps, each shaking it harder; then it
+// CRATES: one every few levels (your highest: losing XP and climbing back gives none) and one for a week's worth of finished challenges. Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
+// panel in the lobby is for opening them, and Customize has what came out; opening one fills the screen: three taps, each shaking it harder; then it
 // swells and hums, longer the better what's in it, and bursts.
 import { SKINS, SKIN_TIERS, TEAMS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
+import { CRATE_LEVELS, CRATE_DAYS } from '../shared/progress.js';
 import { Records, saveRecords, Settings, saveSettings } from './menus.js';
 import { dressed, drawAura, fireCols, spellCols } from './skins.js';
-import { buildingSprite, mechSprite, mkCanvas, ellipse, INK } from './art.js';
+import { mechSprite, mkCanvas, ellipse, INK } from './art.js';
 import { bodyFrames, place } from './body.js';
 import { drawComet, drawWard, drawSpell, drawSpellGround } from './spells.js';
 import { play, unlockAudio } from './audio.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-export const KINDS = { golem: 'Golem', build: 'Buildings', fire: 'Fireball', magic: 'Spells', aura: 'Aura' };
-const ONE = { golem: 'Golem skin', build: 'Building skin', fire: 'Fireball skin', magic: 'Spell effects', aura: 'Aura' };
+export const KINDS = { golem: 'Golem', fire: 'Fireball', magic: 'Spells', aura: 'Aura' };
+const ONE = { golem: 'Golem skin', fire: 'Fireball skin', magic: 'Spell effects', aura: 'Aura' };
 const ODDS = SKIN_TIERS.map(t => t.odds), BEST = SKIN_TIERS.length - 1;
 const all = Object.keys(SKINS).flatMap(k => SKINS[k].map((s, i) => ({ k, i, s })).filter(e => e.i));
 const keyOf = (k, i) => k + ':' + i;
@@ -21,7 +21,7 @@ const has = (k, i) => !i || (Records.skins || []).includes(keyOf(k, i));
 const left = () => all.filter(e => !has(e.k, e.i));
 const worn = k => { const i = (Settings.look || {})[k] || 0; return has(k, i) ? i : 0; };
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const C = { tab: 'golem', look: null, open: null, raf: 0 };
+const C = { open: null, raf: 0 };
 
 // What's in the next crate: a tier by its chance (only tiers with something left), then any of that tier you don't have.
 export function pickSkin(r = Math.random) {
@@ -35,7 +35,7 @@ function takeCrate() {
   Records.crates--; Records.skins = [...(Records.skins || []), keyOf(e.k, e.i)]; if (!left().length) Records.crates = 0;
   saveRecords(); return e;                                        // (yours before the first shake: closing the page can't lose it)
 }
-function wear(k, i) { if (!has(k, i)) return; Settings.look = Object.assign({}, DEFAULT_LOOK, Settings.look || {}, { [k]: i }); saveSettings(); }
+export function wear(k, i) { if (!has(k, i)) return; Settings.look = Object.assign({}, DEFAULT_LOOK, Settings.look || {}, { [k]: i }); saveSettings(); }
 
 // ---- what a skin looks like: a small moving scene, w by h picture pixels ----
 export function drawSkin(x, k, i, t, w, h) {
@@ -43,10 +43,7 @@ export function drawSkin(x, k, i, t, w, h) {
   x.globalAlpha = 1;
   if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 'rest', 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
   else if (k === 'aura') { const F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, X = cx >> 1, Y = (by - 2) >> 1, p = place(F, X, Y, false); x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); if (i) drawAura(x, i, X, Y, t, true); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); if (i) drawAura(x, i, X, Y, t, false); x.restore(); }
-  else if (k === 'build') {
-    const wd = s => dressed(s, k, i, tm);
-    S(wd(buildingSprite('tower', tm.color, tm.shade, tm.light)), cx - 38, by); S(wd(buildingSprite('turret', tm.color, tm.shade, tm.light)), cx + 6, by); S(wd(buildingSprite('armory', tm.color, tm.shade, tm.light)), cx - 16, by + 7);
-  } else if (k === 'fire') {                                      // it flies across and goes off, again and again
+  else if (k === 'fire') {                                      // it flies across and goes off, again and again
     const T0 = 1.7, q = t % T0, from = cx - 48, to = cx + 14, go = 0.62;
     if (q < go) drawComet(x, { vx: 300, vy: 0, life: (260 - (q / go) * 120) / 300 }, from + (to - from) * (q / go), by - 8, t, i);
     else { const s = { k: 'fireball', x: to, y: by - 8, r: 22, turn: 1, skin: i, max: 0.95, life: 0.95 - (q - go) }; if (s.life > 0) { drawSpellGround(x, s, t); bloom(x, to, by - 12, 22, (q - go) / 0.45, fireCols(i, t)); drawSpell(x, s, t); } }
@@ -65,31 +62,39 @@ function bloom(x, X, Y, r, k, F) {
   if (k >= 1) return; const o = 1 - (1 - k) ** 3;
   for (let j = 0; j < 7; j++) { const a = j * 0.9 + 1, d = r * 0.7 * o, z = r * (0.62 - 0.55 * k); [[1.15, INK], [1, F[4]], [0.82, F[3]], [0.6, F[1]], [0.35, F[0]]].forEach(([m, c]) => ellipse(x, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.7, z * m, z * m * 0.9, c)); }
 }
-const PICS = new Map(), PIC_T = { golem: 0, build: 0, fire: 0.3, magic: 1.98, aura: 0.21 };
+const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21 };
 function still(k, i) {                                            // one moment of it, for the tiles
   const key = keyOf(k, i); if (PICS.has(key)) return PICS.get(key);
-  const c = mkCanvas(k === 'build' ? 84 : 64, 76), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  const c = mkCanvas(64, 76), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
   if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } drawSkin(x, k, i, PIC_T[k], c.width, 76); }
   const url = c.toDataURL(); PICS.set(key, url); return url;
 }
 
-// ---- the panel ----
+// ---- the panel: the crate you have, and opening it. The skins themselves are in Customize (skinTab) ----
 export function drawCrates() {
   const el = $('crates'); if (!el) return;
-  const n = Records.crates || 0, got = all.length - left().length, k = C.tab, W = worn(k), seen = new Set(Records.skinsSeen || []);
-  badge();
-  if (C.look && C.look.k !== k) C.look = null;
-  const at = C.look || { k, i: W }, s = SKINS[k][at.i], mine = has(k, at.i);
-  el.innerHTML = `<div class="crtop"><canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><div><b>${n ? `${n} crate${n > 1 ? 's' : ''} to open` : left().length ? 'No crates right now' : 'You have every skin'}</b><small>${left().length ? 'One for every new level, one for all three of today’s challenges.' : 'Well played.'}</small></div>${n ? '<button type="button" class="word on" id="crOpen">Open</button>' : ''}</div>` +
-    `<p class="crgot"><span><em>${got}</em> of ${all.length} skins</span><i class="xpbar"><i style="width:${Math.round((got / all.length) * 100)}%"></i></i></p>` +
-    `<div class="lktabs" role="tablist">${Object.keys(KINDS).map(q => `<button type="button" role="tab" aria-selected="${q === k}" class="${q === k ? 'on' : ''}" data-ck="${q}">${KINDS[q]}<small>${SKINS[q].filter((v, i) => i && has(q, i)).length}/${SKINS[q].length - 1}</small>${SKINS[q].some((v, i) => i && has(q, i) && !seen.has(keyOf(q, i))) ? '<i class="newdot"></i>' : ''}</button>`).join('')}</div>` +
-    `<div class="crshow"><canvas id="crView" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${SKIN_TIERS[s.tier || 0].color}">${SKIN_TIERS[s.tier || 0].name}</span>${at.i === W ? '<small>In use</small>' : mine ? '<button type="button" class="word on" id="crWear">Use it</button>' : '<small>Comes out of a crate</small>'}</div></div>` +
-    `<div class="lkgrid tiles crgrid">${SKINS[k].map((v, i) => { const own = has(k, i), nw = i && own && !seen.has(keyOf(k, i)); return `<button type="button" style="--tier:${SKIN_TIERS[v.tier || 0].color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}${own ? '' : ' locked'}${at.i === i && i !== W ? ' trying' : ''}" data-ci="${i}" aria-label="${esc(v.name)}${i === W ? ', in use' : own ? '' : ', not yours yet'}"><img src="${still(k, i)}" alt=""><span>${esc(v.name)}</span>${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${own ? '' : '<em><i class="lockic" aria-hidden="true"></i></em>'}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('')}</div>` +
-    `<p class="hint">In a match everybody sees your skins. ${k === 'build' ? 'Every big building you put up wears yours; walls, fences and doors are shared, so they stay plain. ' : ''} Your team’s colour stays, and skins never change what anything does. Always one you don’t have.</p><p class="crodds">${SKIN_TIERS.slice(1).map(q => `<span style="color:${q.color}">${q.name} ${q.odds}%</span>`).join('')}</p>`;
-  const x = $('crMini').getContext('2d'); if (n) crateArt(x, 20, 33, 0, 0); else { x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0); }
-  if (panelOpen()) { const now = SKINS[k].map((v, i) => keyOf(k, i)).filter((q, i) => i && has(k, i) && !seen.has(q)); if (now.length) { Records.skinsSeen = [...seen, ...now]; saveRecords(); badge(); } run(); }
+  const n = Records.crates || 0, more = left().length; badge();
+  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more ? 'No crates yet' : 'You have every skin'}</b>` +
+    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more ? `<small>One every ${CRATE_LEVELS} levels, and one for ${CRATE_DAYS} days of finishing all three challenges.</small>` : ''}`;
+  const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0);
 }
-const panelOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'crates'; };
+// Customize's tabs for what comes out of crates: the one you wear, moving; under it the ones you have, the rarest first.
+const newSkin = k => SKINS[k].some((v, i) => i && has(k, i) && !(Records.skinsSeen || []).includes(keyOf(k, i)));
+export const anyNewSkin = () => Object.keys(KINDS).some(newSkin);
+export const skinTabs = () => Object.keys(KINDS).map(k => ({ id: k, name: KINDS[k], crate: true, fresh: newSkin(k) }));
+export function skinTab(k) {
+  const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0], seen = Records.skinsSeen || [];
+  const yours = SKINS[k].map((v, i) => i).filter(i => has(k, i)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
+  return `<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
+    `<div class="lkgrid tiles crgrid">${yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${still(k, i)}" alt=""><span>${esc(v.name)}</span><small>${T.name}</small>${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('')}</div>` +
+    (yours.length < 2 ? '<p class="hint">Open crates to find more.</p>' : '');
+}
+export function skinsShown(k) {                                    // that tab is on the screen: what's new in it has been seen
+  const now = SKINS[k].map((v, i) => i).filter(i => i && has(k, i)).map(i => keyOf(k, i)).filter(q => !(Records.skinsSeen || []).includes(q));
+  if (now.length) { Records.skinsSeen = [...(Records.skinsSeen || []), ...now]; saveRecords(); }
+  run();
+}
+const viewOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'locker' && $('crView'); };
 const badge = () => { const b = document.querySelector('.lobby-nav [data-panel="crates"]'); if (!b) return; const n = Records.crates || 0; b.classList.toggle('hascrate', n > 0); b.dataset.n = n > 9 ? '9+' : n; };
 
 // ---- the crate itself: oak, iron bands and a lock; lit from inside through the cracks as it gives (crack 0 to 3) ----
@@ -107,7 +112,7 @@ function crateArt(x, cx, by, crack, lift, col = '#ffd463') {
 // Open one: it fills the screen till it's put away.
 export function openCrate() {
   unlockAudio(); const e = takeCrate(); if (!e) return;
-  C.open = { e, taps: 0, n: Records.skins.length, chargeT: 0, shakeT: -9, burstT: 0, t0: performance.now() / 1000 };
+  C.open = { e, taps: 0, chargeT: 0, shakeT: -9, burstT: 0, t0: performance.now() / 1000 };
   $('crateBox').hidden = false; $('crName').hidden = true; $('crSay').textContent = 'Tap the crate'; $('crBtns').hidden = true; $('crateBox').style.setProperty('--r', '#ffd463');
   play('crate', 0.8); run(); $('crTap').focus({ preventScroll: true });
 }
@@ -129,20 +134,20 @@ function burst(O) {
   box.style.setProperty('--r', R.color); box.classList.remove('hit'); void box.offsetWidth; if (!calm()) box.classList.add('hit');   // the whole screen jumps
   setTimeout(() => {
     if (C.open !== O) return;
-    play('crateName', 0.8); $('crName').className = 't' + T; $('crName').innerHTML = `<small>${R.name} · ${ONE[O.e.k]}</small><b>${esc(O.e.s.name)}</b><em>${O.n} of ${all.length} skins</em>`; $('crName').hidden = false;
+    play('crateName', 0.8); $('crName').className = 't' + T; $('crName').innerHTML = `<small>${R.name} · ${ONE[O.e.k]}</small><b>${esc(O.e.s.name)}</b>`; $('crName').hidden = false;
     $('crNext').hidden = !Records.crates; $('crNext').textContent = `Next crate (${Records.crates})`; $('crBtns').hidden = false; $('crUse').focus({ preventScroll: true });
   }, calm() ? 100 : 620);
 }
 function closeCrate(use) {
   const O = C.open; if (!O || !O.burstT) return;
   if (use) wear(O.e.k, O.e.i);
-  C.tab = O.e.k; C.look = null; C.open = null; $('crateBox').hidden = true; play('click'); drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
+  C.open = null; $('crateBox').hidden = true; play('click'); drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
 }
 // The moving pictures: only while one is on the screen.
 function run() { if (!C.raf) C.raf = requestAnimationFrame(step); }
 function step() {
   C.raf = 0; const t = performance.now() / 1000;
-  if (C.open) drawOpening(t); else if (panelOpen()) { const c = $('crView'), x = c && c.getContext('2d'); if (x) { x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false; const i = C.look ? C.look.i : worn(C.tab); drawSkin(x, C.tab, i, t, c.width, c.height); } } else return;
+  if (C.open) drawOpening(t); else { const c = viewOpen(); if (!c) return; const x = c.getContext('2d'), k = c.dataset.kind; x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false; drawSkin(x, k, worn(k), t, c.width, c.height); }
   run();
 }
 function drawOpening(t) {
@@ -184,17 +189,11 @@ function drawOpening(t) {
   x.globalAlpha = 1;
 }
 export function initCrates() {
-  $('crates').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'crOpen') { openCrate(); return; }
-    if (b.dataset.ck) { C.tab = b.dataset.ck; C.look = null; }
-    else if (b.id === 'crWear' && C.look) { wear(C.look.k, C.look.i); C.look = null; }
-    else if (b.dataset.ci !== undefined) { const i = +b.dataset.ci; if (has(C.tab, i)) { wear(C.tab, i); C.look = null; } else C.look = { k: C.tab, i }; }   // (yours: worn at once; not yet: have a look)
-    play('click'); const p = $('lobbyPanel'), y = p.scrollTop; drawCrates(); p.scrollTop = y;
-  });
+  $('crates').addEventListener('click', e => { if (e.target.closest('#crOpen')) openCrate(); });
   $('crTap').addEventListener('click', tapCrate);
   $('crUse').addEventListener('click', () => closeCrate(true)); $('crKeep').addEventListener('click', () => closeCrate(false)); $('crNext').addEventListener('click', () => { closeCrate(false); openCrate(); });
-  document.addEventListener('panelopen', e => { if (e.detail === 'crates') { C.look = null; drawCrates(); } });
+  document.addEventListener('cloud', () => { if (!C.open) drawCrates(); });
+  document.addEventListener('panelopen', e => { if (e.detail === 'crates') drawCrates(); });
   $('rCrate').addEventListener('click', openCrate); document.addEventListener('cratesleft', resultCrates);
   drawCrates();
 }

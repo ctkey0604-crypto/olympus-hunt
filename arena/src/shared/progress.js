@@ -72,3 +72,8 @@ export function challengesFor(day) {
   return out;
 }
 export const FIRST_WIN_XP = 150;
+
+// CRATES. Rare, and always a skin: one every CRATE_LEVELS levels, and one for every CRATE_DAYS days (any days) you finish all three challenges.
+export const CRATE_LEVELS = 5;
+export const CRATE_DAYS = 7;
+export const cratesFor = (from, to) => Math.max(0, Math.floor(to / CRATE_LEVELS) - Math.floor(from / CRATE_LEVELS));

@@ -23,6 +23,7 @@ export const BASE_CONFIG = {
 
   map: {
     tile: 16,
+    land: 'any',                   // 'green', 'snow', 'desert', or 'any': the match's seed picks (map.js)
     baseTiles: 76,                 // map width in tiles = baseTiles + tilesPerSqrtPlayer x the square root of the players
     tilesPerSqrtPlayer: 9,         // 18 players: 114 tiles across (1,800 pixels)
     fortDistance: 0.64,            // how far the forts sit from the middle (share of half the map)
@@ -149,6 +150,7 @@ export const PLAYTEST = {
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
   rich:     { label: 'Full pockets', choices: [0, 1], names: ['Off', 'On'], def: 0 },   // everyone always has wood, stone and coins: for trying what you can build
+  land:     { label: 'Map', choices: ['any', 'green', 'snow', 'desert'], names: ['Any', 'Greenwood', 'Frostfell', 'Sunscar'], def: 'any' },
   scroll:   { label: 'Free scrolls', choices: ['', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 
@@ -159,6 +161,7 @@ export const players = cfg => cfg.match.teams * cfg.match.teamSize;
 export function makeConfig(pt = {}) {
   const v = k => (pt[k] !== undefined ? pt[k] : PLAYTEST[k].def);
   const cfg = deepMerge(BASE_CONFIG, {
+    map: { land: v('land') },
     match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), hearthPoints: v('hearth'), timeLimit: v('minutes') * 60 },
     bots: { skill: v('skill'), foes: v('foes') === 'level' ? null : v('foes') },
   });
