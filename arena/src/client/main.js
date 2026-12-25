@@ -787,6 +787,7 @@ function onEvent(e) {
     }
     case 'unbuild': { dust(fx.parts, e.x, e.y + 6, 6, 28); chips(fx.parts, e.x, e.y, 6, 6, WOOD); sfx('splinter', e.x, e.y, 0.6); break; }
     case 'income': {                                     // mills and quarries paying out: show it, at the building and on you
+      for (const [tx, ty] of e.mended || []) { const TS = m.map.tile, x = (tx + 0.5) * TS, y = (ty + 0.5) * TS; if (where(x, y)[0] > 0.05) chips(fx.parts, x, y, 6, 3, e.res === 'wood' ? ['#d8b98a', '#c09a63'] : ['#cfc9bc', '#a39d91'], 0, 7, 60); }   // (and what it mended: a few chips off each)
       if (where(e.x, e.y)[0] > 0.05) {                    // the building at work: a bounce, a ring, sawdust or chips, and what it made
         const col = e.res === 'wood' ? '#c09a63' : '#cfc9bc';
         fx.pulse.set(e.id, 0);
@@ -871,6 +872,7 @@ function onEvent(e) {
     }
     case 'shipNo': if (isMe(e.id)) { play('deny'); toast(e.why === 'coins' ? `A shipment costs ${shipCost(G.m)} coins` : 'Your shipment is still on its way', 'bad'); } break;
     case 'heal': if (isMe(e.id)) { play('heal'); num(me.x, me.y - 6, '+' + e.amount, '#9bbb55'); } break;
+    case 'assist': if (isMe(e.id)) toast(`Assist: ${F(e.of).name}`, 'gold'); break;
     case 'healFull': if (isMe(e.id)) toast('Already at full health'); break;
     case 'noHeal': if (isMe(e.id)) { play('deny'); toast('No heals left: find Herbs or an Elixir', 'bad'); } break;
     case 'swap': if (isMe(e.id)) play('click', 0.6); break;

@@ -206,7 +206,7 @@ export function tryBuild(m, f, req) {
     for (const [res, n2] of Object.entries(c.cost)) f[res] -= n2;
     a.level = c.level; a.maxHp += L.hp; a.hp += L.hp; f.built++;
     const at = pieceCenter(m, a);
-    emit(m, 'armoryUp', { id: f.id, team: f.team, level: a.level, x: at.x, y: at.y });
+    emit(m, 'armoryUp', { id: f.id, team: f.team, level: a.level, x: at.x, y: at.y }); armTeam(m, a);
     return a;
   }
   for (const [res, n2] of Object.entries(P.cost)) f[res] -= n2;
@@ -220,8 +220,19 @@ export function tryBuild(m, f, req) {
   f.built++;
   const at = pieceCenter(m, b);
   emit(m, 'build', { id: f.id, kind: req.kind, team: f.team, upgrade: c.upgrade, x: at.x, y: at.y, pid: b.id });
+  if (req.kind === 'armory') armTeam(m, b);
   if (!c.upgrade && !isBuilding(req.kind)) linkCorners(m, f, b);
   return b;
+}
+// The armory is up, or up a level: whoever is alive with empty hands gets the weapon they picked, and weapons that aren't as good as it makes them
+// now are. (Until 0.14 you had to walk there or fall first: nearly five of a team's six stood there with their fists.)
+function armTeam(m, a) {
+  const A = BUILDINGS.armory, r = A.levels[(a.level || 1) - 1].r;
+  for (const f of m.fighters) {
+    if (f.team !== a.team || !f.alive || f.mech) continue;
+    if (!f.weapons[0] && !f.weapons[1]) { f.weapons[f.slot] = { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r }; emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...f.weapons[f.slot] }, armory: true }); }
+    else f.weapons = f.weapons.map(w => (w && w.r < r ? { ...w, r } : w));
+  }
 }
 // Walls complete themselves: a piece that only touches another of yours at a corner gets the corner filled in (free),
 // so the run joins up instead of leaving a diagonal step that looks like a gap.

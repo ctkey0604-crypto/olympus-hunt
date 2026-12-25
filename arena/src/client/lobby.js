@@ -281,8 +281,8 @@ export function drawEmblem(c = $('emblem'), t = 0) {
 const TIPS = [
   'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
   'In build mode, walk along your walls pressing 1 (or tapping Place): the walls carry on and close up by themselves.',
-  'Build an Armory: your team comes back with weapons, and you can swap weapons there.',
-  'A Lumber mill or Quarry gives your whole team wood or stone every 10 seconds.',
+  'Build an Armory: your whole team gets weapons at once. Upgrade it and they all get better.',
+  'A Lumber mill gives your whole team wood and mends your wooden walls. A Quarry does the same for stone.',
   'Putting out an enemy Hearth is worth 25 points. Doors are the weak spot.',
   'Roll through an attack: for a moment nothing can hurt you.',
   'Tap one of your pieces in build mode to upgrade it or take it down.',

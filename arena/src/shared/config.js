@@ -45,6 +45,7 @@ export const BASE_CONFIG = {
     staminaRegen: 34,              // per second, once you stop using it for a moment
     regenDelay: 0.55,
     sprintCost: 20,                // per second of sprinting
+    calm: 5,                       // ...but nothing when nobody has hurt you, and you nobody, for this long: getting there shouldn't be stop and go (0.14)
     rollCost: 30,
     exhaustedUntil: 35,            // run dry and you can't roll or sprint until it refills this far
     exhaustedSpeed: 0.8,
@@ -66,7 +67,8 @@ export const BASE_CONFIG = {
 
   coins: {
     kill: 25,                      // to the one who lands the kill
-    dropShare: 0.5,                // share of a fallen fighter's coins that spills on the ground
+    assist: 10, assistFrom: 45,    // to everyone else who did them at least this much harm in the last 8 seconds (0.14)
+    dropShare: 0.25,               // share of a fallen fighter's coins that spills on the ground (half until 0.14: two of every three coins earned were lost by falling)
     chest: [6, 12],                // coins in an ordinary chest (lowest, highest)
     bigChest: [25, 35],
   },

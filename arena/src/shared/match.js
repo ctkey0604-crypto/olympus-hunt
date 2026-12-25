@@ -7,7 +7,7 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs, bodies } from './physics.js';
 import { F } from './map.js';
-import { WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } from './data.js';
+import { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { clamp } from './util.js';
@@ -60,8 +60,8 @@ function makeFighter(m, o) {
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
     stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
-    kills: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
-    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
+    kills: 0, assists: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
+    act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, fightT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
   };
 }
 // A bot's look: random choices from the customizing lists.
@@ -441,6 +441,15 @@ function openDrop(m, f, d) {
 
 // ---- The world ticking along: chests refill, old loot fades, Hearths relight ----
 
+// A mill or quarry sees to what's worn: each wooden (or stone) piece of the team's that nobody has hit for a moment. Returns where, for the screen.
+function mend(m, team, mat) {
+  const M = BUILDINGS.mend, out = [];
+  for (const b of Object.values(m.builds)) {
+    if (b.team !== team || b.hp >= b.maxHp || b.kind === 'hearth' || PIECES[b.kind].mat !== mat || m.time - b.hitT < M.quiet) continue;
+    b.hp = Math.min(b.maxHp, b.hp + Math.round(b.maxHp * M.share)); if (out.length < 24) out.push([b.tx, b.ty]);
+  }
+  return out;
+}
 // The buildings at work: mills and quarries hand out wood and stone, watchtowers and turrets shoot.
 function updateBuildings(m, dt) {
   const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
@@ -448,7 +457,8 @@ function updateBuildings(m, dt) {
     if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
       const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res], low = [];
       for (const f of m.fighters) if (f.team === tm.id && f.alive) { const k = f[res] < B.income.low ? B.income.more : 1; if (k > 1) low.push(f.id); f[res] = Math.min(m.cfg.gather.max, f[res] + n * k); }
-      emit(m, 'income', { id: b.id, team: tm.id, res, n, low, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+      const mended = mend(m, tm.id, res);
+      emit(m, 'income', { id: b.id, team: tm.id, res, n, low, mended, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
     if (b.kind === 'tower' || b.kind === 'turret') {
       const D = B[b.kind];

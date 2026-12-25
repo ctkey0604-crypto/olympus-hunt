@@ -39,6 +39,9 @@ export function gainCoins(m, f, n, why) {
   emit(m, 'coins', { id: f.id, amount: n, why });
 }
 
+// Out of any fight: nobody has hurt them, nor they anybody, for a while. Sprinting is free then.
+export const calm = (m, f) => m.time - Math.max(f.hurtT, f.fightT ?? -99) > m.cfg.fighter.calm;
+
 // The buttons one fighter pressed this tick: aim, roll, sprint, swap, heal, firebombs, attack.
 export function actFighter(m, f, I, dt) {
   const C = m.cfg.fighter, P = f.prev, pressed = k => !!I[k] && !P[k];
@@ -78,7 +81,7 @@ export function actFighter(m, f, I, dt) {
   if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
   // Sprint: held, while moving, with stamina left, not attacking.
   f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
-  if (f.sprinting) useStamina(m, f, C.sprintCost * dt);
+  if (f.sprinting && !calm(m, f)) useStamina(m, f, C.sprintCost * dt);
   // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
   if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
   if (f.exhausted && f.stamina >= C.exhaustedUntil) f.exhausted = false;
@@ -416,12 +419,13 @@ export function hurt(m, g, amount, src, cause, w = null, kx = 0, ky = 0) {
   if (rollSafe(m, g)) { emit(m, 'dodge', { id: g.id }); return 0; }
   if (m.time < g.shieldT) return 0;
   if (m.time < g.wardT) amount *= SPELLS.ward.take;           // a ward: half damage
+  if (g.act && g.act.type === 'man') amount *= BUILDINGS.mortar.cover;   // behind the barrel of a mortar
   amount = Math.max(1, Math.round(amount));
   const toArmor = Math.min(g.armor, amount);
   g.armor -= toArmor;
   g.hp -= amount - toArmor;
   g.dmgTaken += amount;
-  if (src) src.dmgDealt += amount;
+  if (src) { src.dmgDealt += amount; src.fightT = m.time; const H = g._hits || (g._hits = {}), h = H[src.id]; H[src.id] = { t: m.time, n: (h && m.time - h.t < 8 ? h.n : 0) + amount }; }   // (who did how much lately: assists)
   g.vx += kx; g.vy += ky;
   g.hurtT = m.time; g.revealT = Math.max(g.revealT, m.time + 0.6);
   if (src) { g.hurtBy = src.id; g.lastHitBy = src.id; g.lastHitT = m.time; }
@@ -451,6 +455,12 @@ function kill(m, g, src, cause, w) {
     m.teams[killer.team].kills++; m.teams[killer.team].score++;
     gainCoins(m, killer, m.cfg.coins.kill, 'kill');
   }
+  for (const h of m.fighters) {                          // and whoever helped gets something for it
+    const H = g._hits && g._hits[h.id];
+    if (!H || h === killer || h.team === g.team || m.time - H.t > 8 || H.n < m.cfg.coins.assistFrom) continue;
+    h.assists++; emit(m, 'assist', { id: h.id, of: g.id }); gainCoins(m, h, m.cfg.coins.assist, 'assist');
+  }
+  g._hits = null;
   const tm = m.teams[g.team];
   g.respawnT = tm.hearth ? m.cfg.match.respawn : m.cfg.match.fallbackRespawn;
   emit(m, 'death', { id: g.id, by: g.killedBy, w: key, x: g.x, y: g.y, team: g.team, byTeam: killer ? killer.team : -1, coins: spill });

@@ -1,9 +1,37 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.13.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.14.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.14.0 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead; it brings 0.13.2 with it): armed sooner, on the road faster, falling costs less
+
+Connor asked for a session "going over all the concepts of the game … in an effort to make the game more playable and fun". Measured first, from one seat (`tools/seats.mjs`, new: how long a life lasts, time with nobody near, what each weapon does a minute, how long buildings stand, where coins go). Bots only, plus one match watched on a laptop and one on a phone screen, with a bot in the player's seat.
+
+**What hurt most, and what changed** (before: 48 matches; now: SEATS_N; most of these differences are clear, those marked ~ are within chance):
+| | before | now |
+|---|---|---|
+| time with bare fists | 32% | FISTS |
+| coins earned that were lost by falling | 63% | SPILT |
+| fort to fort, sprint held | 11.8 s | 10.0 s |
+| dagger, takedowns a minute with someone near (sword 3.6) | 2.3 (fists 2.4) | DAGGER |
+| walls worn (under 70%) at the end | 9% | WORN |
+| ~ ahead halfway and won | 52% | HALF |
+| Hearths out a match | 2.06 | HEARTHS |
+
+- **The Armory arms everyone at once** (`armTeam`, build.js). When one went up, 4.8 of a team's 6 stood there empty-handed until they walked over or fell. An upgrade makes the weapons people already hold better too.
+- **Sprinting is free out of a fight** (`CFG.fighter.calm`, `calm` in combat.js): nobody has hurt you, nor you anybody, for 5 s. Bots are with nobody near for half of a match, and that hardly moved: they don't sprint more. It's people who'll notice.
+- **A quarter of your coins spills when you fall**, not half.
+- **Assists**: 10 coins and a line to whoever did 45 or more to somebody in the 8 s before a teammate finished them (`_hits`, `coins.assist`), and 4 XP each at the end (a takedown is 10, as before). No points. 4.3 a match for a seat, against 7.7 takedowns (from 20 damage it was 7.8: too many, Connor: "not too crazy"). **XP is still balanced** (his ask): a win pays 445 (426), last place 251 (236); after 1000 matches levels settle at 15.6, 20.7 and 30.3 for winning 20, 33 and 50%, against 14.8, 19.3 and 29.2 without them (20 bot matches, same sum both ways).
+- **The Mortar**: a shot every 4 s (5), and whoever is at it takes 30% less (`cover`). 1.22 shells a turn, now 1.45 (12 matches). Two in three still get broken; more health for it (700) made no difference.
+- **Dagger**: 13 damage (10). It was no better than fists.
+- **Mills mend wood, quarries mend stone** (`BUILDINGS.mend`, `mend` in match.js): a tenth of its health with every payout, to every piece nobody has hit for 8 s. Never a Hearth. Few walls are worn at any moment (they're broken or untouched), so this is about seeing your fort recover, not about balance.
+- **Tried and taken out**: health and stamina for a takedown, stamina back for a clean roll. Connor: "Try not to make it too gimmicky", "a clean roll costs as much as a panicked one. I'm actually fine with that".
+
+**The fire in the Mortar** (Connor: "get rid of the weird fireball … unless you can animate it better", then "you can have fire animated in it, just make it to where it looks better", "make sure the fire doesn't clip the barrel"). A cold iron bore after a shot, warming; a shell hops in from the pile; then real flames (the Hearth's) burn down in it until it's fired. `mortarFire` (art.js) cuts them to the mouth at every tilt: behind the near lip, out of the top. Whoever is at it still has the seconds on the button and the ring that fills.
+
+**Hats in the menu** (Connor: "some areas where hats don't move with the character whenever you rotate them"). The feather goes round the head, the iron helm keeps its steel and nose guard side on, the horned helm's horn no longer looks like a cone, the hood has no ears. And you turn all the way round, eight ways: it jumped from your back to your front (`VIEWS`, lobby.js).
 
 ## 0.13.2 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead): Sound and Music each do their own thing
 
@@ -1262,6 +1290,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
 | `node tools/try.mjs "PIECES.hearth.hp=300; CFG.fighter.hp=140"` (about 3 minutes; `--n`, `--team`, `--seed`) | what a number does: whole matches, bots only, today's and yours on the same maps, side by side, with how much is chance |
+| `node tools/seats.mjs [--n 32] [--team 2]` (a minute) | what a match is like from one seat: lives, waiting, weapons, buildings, coins, whether being ahead decides it |
 | `node tools/bench_view.mjs <old.html> <new.html[+mechs\|+mortars\|+man]> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
 
 **Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.

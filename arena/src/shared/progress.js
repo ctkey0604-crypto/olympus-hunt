@@ -23,6 +23,7 @@ export function matchXP(m, me, left = false) {
   if (left) { /* left early: no place */ } else if (won) add('Won the match', 150);
   else if (place === 2) add('Second place', 60);
   add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
+  add(`${me.assists} assist${me.assists === 1 ? '' : 's'}`, (me.assists || 0) * 4);
   add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
   add(`${me.wrecked} building${me.wrecked === 1 ? '' : 's'} wrecked`, me.wrecked * 20);
   add(`${me.built} piece${me.built === 1 ? '' : 's'} built`, Math.min(60, me.built * 2));
