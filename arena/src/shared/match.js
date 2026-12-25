@@ -7,7 +7,7 @@ import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
 import { moveCircle, nearestOpen, walkableTile, flagsAt, legs, bodies, propAt } from './physics.js';
 import { F } from './map.js';
-import { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } from './data.js';
+import { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName, fits } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
 import { emit } from './events.js';
 import { clamp } from './util.js';
@@ -58,7 +58,7 @@ function makeFighter(m, o) {
     id: m.nextId++, name: o.name, team: o.team, ctrl: 'bot', look: o.look,
     x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, wx: 0, wy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
-    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
+    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, tripT: 0, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, assists: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, fightT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
@@ -80,7 +80,7 @@ export function armoryWeapon(m, f) {
   const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
   if (!a) return null;
   const A = BUILDINGS.armory;
-  return { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r: A.levels[(a.level || 1) - 1].r };
+  return { w: fits(m, A.weapons.includes(f.pick) ? f.pick : 'sword'), r: A.levels[(a.level || 1) - 1].r };
 }
 // What you come back with: your armory's weapon if your team has one standing, else nothing but fists.
 function arm(m, f) {
@@ -172,7 +172,7 @@ function respawn(m, f) {
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
-  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, tripT: 0, exhausted: false,
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);

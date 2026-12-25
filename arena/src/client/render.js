@@ -102,13 +102,13 @@ function fillPoly(ctx, pts, col) {
 const TURNS = 72 / (Math.PI * 2);
 // So each way it can be held (not thrust out or drawn back) is drawn once, then it's one picture instead of 15 to 60 little
 // boxes: with everyone in a fight, those were over half of all the drawing there was.
-const HELD = new Map(), KIND = { dagger: 0, sword: 1, spear: 2, axe: 3, bow: 4 };
+const HELD = new Map(), KIND = { dagger: 0, sword: 1, spear: 2, axe: 3, bow: 4, mace: 5, scythe: 6 };
 export function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
   if (ext || drawFrac || ctx.globalAlpha !== 1) return drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge);
   const n = ((Math.round(a * TURNS) % 72) + 72) % 72, key = (KIND[w] * 8 + r) * 144 + n * 2 + (edge > 0 ? 1 : 0); let c = HELD.get(key);
   if (!c) {
     if (HELD.size > 1200) HELD.clear();
-    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = 18, wide = w === 'axe' || w === 'bow' ? 10 : 5;   // (no bigger than it has to be)
+    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = w === 'scythe' ? 21 : 18, wide = w === 'scythe' ? 14 : w === 'axe' || w === 'bow' ? 10 : w === 'mace' ? 7 : 5;   // (no bigger than it has to be)
     const W = Math.ceil(co * long + si * wide), H = Math.ceil(si * long + co * wide);
     c = mkCanvas(W * 2 + 1, H * 2 + 1); drawWeaponNow(c.getContext('2d'), w, r, W, H, n / TURNS, 0, 0, edge); HELD.set(key, c);
   }
@@ -146,6 +146,27 @@ export function drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
       ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 8), Math.round(hy + s * 8), 1, 1);
       break;
     }
+    case 'mace': {
+      // a short thick handle and a flanged iron head, the same from every side
+      seg(ctx, hx, hy, a, -2, 9, '#6b4528', 1);
+      const at = (u, v) => [hx + c * u + px * v, hy + s * u + py * v], eight = R => [0, 1, 2, 3, 4, 5, 6, 7].map(i => at(11.5 + R * Math.cos((i + 0.5) * Math.PI / 4), R * Math.sin((i + 0.5) * Math.PI / 4)));
+      fillPoly(ctx, eight(4.9), INK); fillPoly(ctx, eight(3.7), '#8b929a');
+      for (const [u, v] of [[15.6, 0], [11.5, 4.1], [11.5, -4.1]]) { const [X, Y] = at(u, v); ctx.fillStyle = INK; ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 3, 3); }
+      for (const [u, v] of [[15.2, 0], [11.5, 3.7], [11.5, -3.7]]) { const [X, Y] = at(u, v); ctx.fillStyle = bl; ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); }
+      ctx.fillStyle = bl; { const [X, Y] = at(11.5, 0); ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 2, 2); }
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 6), Math.round(hy + s * 6), 1, 1);
+      break;
+    }
+    case 'scythe': {
+      // a long handle, and at its end a blade that curves away to the side it's moving toward, down to a point
+      seg(ctx, hx, hy, a, -5, 15, '#7a5232', 1);
+      const at = (u, v) => [hx + c * u + px * v, hy + s * u + py * v];
+      fillPoly(ctx, [at(17.3, -1.6), at(18, 3.5), at(16.4, 8.6), at(12, 12.6), at(11.4, 11.4), at(13, 7), at(13, 2.5), at(12.4, -1.6)], INK);
+      fillPoly(ctx, [at(16.3, -0.6), at(16.9, 3.5), at(15.4, 8), at(12.5, 11.2), at(14.2, 7), at(14.2, 2.5), at(13.6, -0.6)], '#a7adb3');
+      pline(ctx, ...at(14, 1.5), ...at(14.2, 6.5), bl); pline(ctx, ...at(14.2, 6.5), ...at(12.6, 11), bl);   // the cutting edge: the inside of the curve
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 11), Math.round(hy + s * 11), 1, 1);
+      break;
+    }
     case 'bow': {
       // A short hunting bow: about as tall as the fighter's chest, not the whole fighter.
       const H = 5, pull = drawFrac * 3.5, arc = (k) => 2.5 * (1 - (k / H) ** 2);
@@ -174,12 +195,14 @@ function carryAngle(w, aim, dir, flip) {
     case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
     case 'spear':  return mixAngle(aim, side ? R(-0.9, -Math.PI + 0.9) : dir === 'front' ? DOWN - 0.45 : -DOWN - 0.35, 0.45);
     case 'axe':    return mixAngle(aim, side ? R(-2.3, -Math.PI + 2.3) : dir === 'front' ? DOWN - 0.8 : -DOWN + 0.6, 0.6);
+    case 'mace':   return mixAngle(aim, side ? R(-2.1, -Math.PI + 2.1) : dir === 'front' ? DOWN - 0.7 : -DOWN + 0.6, 0.5);   // on the shoulder, like the axe
+    case 'scythe': return mixAngle(aim, side ? R(-1.2, -Math.PI + 1.2) : dir === 'front' ? DOWN - 0.6 : -DOWN - 0.4, 0.55);
     case 'bow':    return mixAngle(aim, side ? R(0.6, Math.PI - 0.6) : dir === 'front' ? DOWN : -DOWN, 0.35);
   }
   return aim;
 }
 // How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
-const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 300 };
+const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, mace: 110, scythe: 110, bow: 230, fists: 300 };
 // Eight ways to face, by where you aim: east, south-east, south... (screen y points down). Each is a view and whether
 // it's flipped (the views are drawn turned to the right).
 const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true], ['side', true], ['bdiag', true], ['back', false], ['bdiag', false]];
@@ -231,17 +254,18 @@ function poseOf(m, f, t, st) {
     let side = a.side ? -1 : 1;
     // The axe always chops from up high: it starts at whichever end of its sweep is nearer overhead and comes down
     // and across (swinging up from the hip looked like a scoop). Its blade leads, from the wind-up on.
-    if (a.w === 'axe') { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
+    const over = a.w === 'axe' || a.w === 'mace', back = a.w === 'mace' ? 1.1 : 0;   // (back: the mace goes up further than its short blow is wide)
+    if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
     out.edge = side;
     if (a.t < S.windup) {
       const p = a.t / S.windup;
-      out.frame = a.w === 'axe' ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
-      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = a.w === 'axe' ? f.aim - side * (S.arc / 2 + 0.45 * p) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
+      out.frame = over ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
+      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = over ? f.aim - side * (S.arc / 2 + (0.45 + back) * p) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
       out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
-      else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
+      else out.ang = a.aim - side * (S.arc / 2 + back * (1 - e)) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
     return stride(f, st, out);
   }
@@ -1136,7 +1160,7 @@ function drawSlash(ctx, s) {
     const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3);
     for (let i = 0; i <= n * sweep; i++) {
       const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n;
-      for (let r = D.reach * 0.55; r <= D.reach; r += 2) {
+      for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
         ctx.fillStyle = r > D.reach - 3 ? '#ffffff' : s.col;
         ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
       }

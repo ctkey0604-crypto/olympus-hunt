@@ -76,11 +76,11 @@ const open = async opt => {
 { const src = join(HERE, 'src/client/_weapons_test.js'); writeFileSync(src, "import { drawWeapon } from './render.js';\nwindow.DRAW = drawWeapon;\n"); let code; try { code = bundle(src); } finally { rmSync(src); }
   const p = await b.newPage(); p.on('pageerror', e => check(false, 'no errors: ' + e.message)); await p.goto('about:blank'); await p.addScriptTag({ content: code });
   const R = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 48; const x = c.getContext('2d', { willReadFrequently: true }), out = {};
-    for (const w of ['sword', 'spear', 'dagger', 'axe']) { let holes = 0, off = 0; for (let k = 0; k < 144; k++) { const a = (k / 144) * Math.PI * 2; x.clearRect(0, 0, 48, 48); window.DRAW(x, w, 0, 24, 24, a, 0, 0); const d = x.getImageData(0, 0, 48, 48).data;
+    for (const w of ['sword', 'spear', 'dagger', 'axe', 'mace', 'scythe']) { let holes = 0, off = 0; for (let k = 0; k < 144; k++) { const a = (k / 144) * Math.PI * 2; x.clearRect(0, 0, 48, 48); window.DRAW(x, w, 0, 24, 24, a, 0, 0); const d = x.getImageData(0, 0, 48, 48).data;
       const is = (X, Y, f) => f(d[(Y * 48 + X) * 4 + 3] ? d[(Y * 48 + X) * 4] + d[(Y * 48 + X) * 4 + 1] + d[(Y * 48 + X) * 4 + 2] : -1), dark = v => v < 200, metal = v => v > 600; let far = 0;
       for (let Y = 1; Y < 47; Y++) for (let X = 1; X < 47; X++) { if (is(X, Y, dark) && ((is(X - 1, Y, metal) && is(X + 1, Y, metal)) || (is(X, Y - 1, metal) && is(X, Y + 1, metal)))) holes++;
         if (!is(X, Y, v => v < 0)) far = Math.max(far, Math.abs((X - 24) * -Math.sin(a) + (Y - 24) * Math.cos(a))); }
-      if (far > (w === 'axe' ? 9.5 : 4)) off++; } out[w] = [holes, off]; } return out; });
+      if (far > ({ axe: 9.5, mace: 7, scythe: 14 }[w] || 4)) off++; } out[w] = [holes, off]; } return out; });
   check(Object.values(R).every(([h]) => !h), `no holes in a blade at any of 144 angles (${Object.entries(R).map(([w, [h]]) => w + ' ' + h).join(', ')})`);
   check(Object.values(R).every(([, o]) => !o), `and each lies along the way it points${Object.values(R).some(([, o]) => o) ? ': ' + JSON.stringify(R) : ''}`); }
 await b.close();

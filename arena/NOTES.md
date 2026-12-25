@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.14.4** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.15.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -10,6 +10,21 @@ handoffs below are history.**
 2. DONE: Every check on the final 0.14.0 build, `smooth_check` alone, the online ones; fill in the figures below; hand it over.
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
+
+## 0.15.0 (built 25 December 2026, NOT live; has 0.14.4 in it): the mace and the scythe
+
+Connor: "mace that dose more damage hiting cancing a sprint and it has splash dammage and give an idea for syths", then "yes" to building both as described. (Earlier the same day a mace was trashed: "you can just weapon swap". This one's bonus is only on someone sprinting, and what it stops is the sprint, not their walking or rolling: at most one dagger hit fits in before they can run again.)
+
+- **Mace**: 32 a hit, slow (0.88 s) and short. On someone sprinting: half as much again, and no sprinting for 0.8 s (`tripT`). Everyone else within 26 px of whoever it hits takes 40% (`splash`). A ring on the ground as wide as the splash, no bits off anyone.
+- **Scythe**: 32 at the outer half of its reach, 22 closer in (`tip`, `near`), a wide slow sweep, and it pulls a few pixels instead of pushing.
+- Both come from the armory, chests and crates; bots use them. Walls: like a sword.
+- **An older page** can't draw them: PAGE is 3 now. A match someone joins on one has neither (`noNew`: an axe and a spear instead). A page from 0.13 on keeps its mortars (`oldPage(m, pg)`). **So the Worker and the page go out together.**
+
+**Balance.** Duels (`duels.mjs --players`, 150 rounds a pair, made-up players new / okay / good). The mace wins 62 / 58 / 48 in a hundred against the other blades: best against the sword and the axe, hopeless against a good spear. The scythe 54 / 48 / 52: beats the spear, loses to the dagger. At 31 damage instead of 32 both take five hits rather than four and fall right off. In bot matches (48), takedowns a minute held: axe 4.0, dagger 4.0, scythe 3.7, sword 3.6, spear 3.5, mace 2.9 (bots don't pick sprinters out for it: people will do better). Whole matches, 60 each, 0.14.4 then this: 6.28 and 6.39 min, Hearths out 2.42 and 2.45, takedowns 139 and 147, wins 23/16/21 and 17/19/24.
+
+**The screens** (Connor: "make sure it looks good and dosn't clip on moble", "look over the ui and be sure it look uniform"): seven weapons fit in one row at the armory and on the death card, on every screen `hud_check` has. Also put right: "Upgrade" spilled out of its button on phones; messages showed through the death card (on a phone they wait, on a computer they sit lower); chat lines lay on it on the shortest phones; the takedown feed ran under it on the narrowest. `hud_check` looks for all of those now, except the text in the Upgrade button.
+
+New check: `weapon_check`. All 35 checks pass (the online ones against a local server, with the mortar one too); `land_check` missed a fade with two others beside it, and passed alone. Not tried on a real phone, nobody has listened to `reap` and `smash`.
 
 ## 0.14.4 (built 25 December 2026, NOT live): your party can chat in the lobby
 
@@ -1329,6 +1344,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
+| `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |

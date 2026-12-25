@@ -80,7 +80,7 @@ export function actFighter(m, f, I, dt) {
   }
   if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
   // Sprint: held, while moving, with stamina left, not attacking.
-  f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
+  f.sprinting = !!I.sprint && ml > 0.3 && m.time >= (f.tripT || 0) && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
   if (f.sprinting) useStamina(m, f, (calm(m, f) ? C.sprintEasy : C.sprintCost) * dt);
   // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
   if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
@@ -144,6 +144,7 @@ function updateSwing(m, f, dt) {
 
 function meleeHits(m, f, a, D) {
   if (m.guess) return;                                    // (your own screen, ahead of the server: match.js guessTick)
+  const struck = [];
   for (const g of bodies(m)) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
@@ -154,8 +155,18 @@ function meleeHits(m, f, a, D) {
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
-    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
-    if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
+    const run = D.smash && g.sprinting, tip = D.tip && d < D.reach * D.tip + g.r ? D.near : 1;   // (the mace on someone sprinting; the scythe closer in than its blade)
+    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * tip;
+    if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) continue;
+    f.hits++; struck.push(g);
+    if (run) { g.tripT = m.time + D.trip; g.sprinting = false; }
+    if (D.splash) emit(m, 'smash', { id: g.id, by: f.id, run: !!run, x: g.x, y: g.y });
+  }
+  // The mace's splash: everyone else close to whoever it hit (once a swing each, not through walls).
+  if (D.splash) for (const c of struck) for (const g of bodies(m)) {
+    if (!g.alive || g.team === f.team || a.hit.includes(g.id) || Math.hypot(g.x - c.x, g.y - c.y) > D.splash.r + g.r || !lineClear(m.map, c.x, c.y, g.x, g.y, f.team)) continue;
+    a.hit.push(g.id); const an = angTo(c.x, c.y, g.x, g.y);
+    hurt(m, g, D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * D.splash.dmg, f, 'melee', a.w, Math.cos(an) * D.knock * 0.5, Math.sin(an) * D.knock * 0.5);
   }
   // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
   // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to

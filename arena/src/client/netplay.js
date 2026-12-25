@@ -21,7 +21,7 @@ const LATE_MAX = 9, CARRY = 6;         // the most extra delay, and how long peo
 const SNAP = 72;                       // further off than this (px): no easing, straight there
 const GUESS_MAX = 90;                  // no word from the server for this long: your fighter stops too
 // What your own screen decides about your fighter; everything else (health, coins, what you carry) is the server's.
-const MINE = ['vx', 'vy', 'wx', 'wy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'exhausted', 'sprinting', 'slot', 'moving'];
+const MINE = ['vx', 'vy', 'wx', 'wy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'tripT', 'exhausted', 'sprinting', 'slot', 'moving'];
 // What you do is heard and seen at once; the server's word of the same thing, a moment later, is then skipped.
 const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'charge', 'raise', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
 

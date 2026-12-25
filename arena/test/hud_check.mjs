@@ -174,9 +174,9 @@ async function run([tag, opts]) {
   const fell = await ev(() => {
     const b = document.querySelector('#respawn').getBoundingClientRect(), out = [];
     if (b.width < 50) return ['the card did not open'];
-    if (document.querySelectorAll('#weaponPick button').length < 5 || document.querySelectorAll('#spawnPick button').length < 3) out.push('nothing to pick on it');
+    if (document.querySelectorAll('#weaponPick button').length < 7 || document.querySelectorAll('#spawnPick button').length < 3) out.push('nothing to pick on it');
     if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(`off screen [${[b.left, b.top, b.right, b.bottom].map(Math.round)}]`);
-    for (const sel of ['#banner', '#mini', '#hLeft .cnt', '#score .tm', '#clockBox', '#touch button', '#bars', '#slots .slot', '#pauseBtn', '#chatBtn']) for (const el of document.querySelectorAll(sel)) {
+    for (const sel of ['#banner', '#mini', '#hLeft .cnt', '#score .tm', '#clockBox', '#touch button', '#bars', '#slots .slot', '#pauseBtn', '#chatBtn', '#feed > div', '#toasts > div', '#chatLog > p']) for (const el of document.querySelectorAll(sel)) {
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const r = el.getBoundingClientRect(), w = Math.min(r.right, b.right) - Math.max(r.left, b.left), h = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
       if (r.width > 2 && w > 1 && h > 1) out.push(`${sel}${el.id ? ' ' + el.id : ''} (${Math.round(w)}x${Math.round(h)})`);

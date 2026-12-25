@@ -2,7 +2,7 @@
 // the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
-import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
+import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } from '../shared/data.js';
 import { weaponOf, spellOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
@@ -26,6 +26,7 @@ const set = (id, prop, v) => { const k = id + prop; if (cache[k] !== v) { cache[
 const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cache[k] = on; $(id).classList.toggle(c, on); } };
 export const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 export const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const weaponsIn = m => BUILDINGS.armory.weapons.filter(w => !(m.noNew && OLD_FOR[w]));   // (someone here has an older page: no mace, no scythe)
 export const weaponName = w => (w.r ? RARITY[w.r].name + ' ' : '') + WEAPONS[w.w].name;
 export const itemName = it => it.k === 'spell' ? (SPELLS[it.s] || { name: 'Spell scroll' }).name : it.k === 'weapon' ? weaponName(it) : it.k === 'coins' ? `${it.n} coins` : (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') ? `${ITEMS[it.k].name}${it.n > 1 ? ' x' + it.n : ''}` : ITEMS[it.k].name;
 
@@ -220,7 +221,7 @@ export function updateHud(m, me, o) {
     if (cache.weaponPick !== wkey) {
       cache.weaponPick = wkey;
       const r = a ? BUILDINGS.armory.levels[(a.level || 1) - 1].r : 0;
-      $('weaponPick').innerHTML = a ? BUILDINGS.armory.weapons.map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
+      $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
     const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
@@ -267,7 +268,7 @@ export function updateHud(m, me, o) {
     const r = atArmory.item.r, held = me.weapons.map(w => (w ? w.w + w.r : '')).join(','), key = r + ':' + o.pick + ':' + held;
     if (cache.armoryPick !== key) {
       cache.armoryPick = key;
-      $('armoryPick').innerHTML = BUILDINGS.armory.weapons.map(w => {
+      $('armoryPick').innerHTML = weaponsIn(m).map(w => {
         const has = me.weapons.some(x => x && x.w === w && x.r >= r);
         return `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}${has ? ' has' : ''}" style="--r:${RARITY[r].color}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`;
       }).join('');

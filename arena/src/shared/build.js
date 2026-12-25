@@ -3,7 +3,7 @@
 // building's other tiles back to it. The map keeps a quick lookup of every covered tile (sKind, sTeam) for moving
 // and shooting. You may build inside your territory: near your Hearth, or near one of your buildings.
 
-import { PIECES, BUILD_MENU, BUILDINGS } from './data.js';
+import { PIECES, BUILD_MENU, BUILDINGS, fits } from './data.js';
 import { T, TILE_FLAGS, F } from './map.js';
 import { emit } from './events.js';
 import { mechCheck, raiseMech } from './mech.js';
@@ -230,7 +230,7 @@ function armTeam(m, a) {
   const A = BUILDINGS.armory, r = A.levels[(a.level || 1) - 1].r;
   for (const f of m.fighters) {
     if (f.team !== a.team || !f.alive || f.mech) continue;
-    if (!f.weapons[0] && !f.weapons[1]) { f.weapons[f.slot] = { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r }; emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...f.weapons[f.slot] }, armory: true }); }
+    if (!f.weapons[0] && !f.weapons[1]) { f.weapons[f.slot] = { w: fits(m, A.weapons.includes(f.pick) ? f.pick : 'sword'), r }; emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...f.weapons[f.slot] }, armory: true }); }
     else f.weapons = f.weapons.map(w => (w && w.r < r ? { ...w, r } : w));
   }
 }

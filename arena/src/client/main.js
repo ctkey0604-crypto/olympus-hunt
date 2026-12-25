@@ -579,7 +579,7 @@ function onEvent(e) {
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id) && e.cause !== 'fire') buzz(25);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
-      if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' ? 0.075 : 0.035); }
+      if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' || e.w === 'mace' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' || e.w === 'mace' ? 0.075 : 0.035); }
       break;
     }
     case 'death': {
@@ -624,6 +624,11 @@ function onEvent(e) {
       dust(fx.parts, f.x - (f.rdx || 0) * 3, f.y, 5, 22, EARTH, 3);        // a puff of dust as you push off
       break;
     }
+    case 'smash':                                         // the mace lands: a ring on the ground as wide as its splash, wider and brighter on someone it stopped mid-run
+      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.run ? 32 : 26, life: 0.28, max: 0.28, col: e.run ? '#ffd463' : '#d8ccb4' });
+      sfx('smash', e.x, e.y, e.run ? 1 : 0.7);
+      if (e.run && isMe(e.id)) toast('Knocked out of your sprint', 'bad');
+      break;
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;

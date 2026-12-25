@@ -3,7 +3,7 @@
 // { k: 'scraps' }, { k: 'plate' }, { k: 'coins', n: 12 }.
 
 import { rnd, pickWeighted } from './rng.js';
-import { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS, PIECES } from './data.js';
+import { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS, PIECES, OLD_FOR, fits } from './data.js';
 import { removePiece } from './build.js';
 import { walkableTile, solidAt, propAt } from './physics.js';
 
@@ -12,7 +12,7 @@ export function rollRarity(m, weights) {
   return +pickWeighted(m, w);
 }
 function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
-  if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
+  if (kind === 'weapon') return { k: 'weapon', w: fits(m, pickWeighted(m, weaponWeights)), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
   if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
   if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
@@ -20,8 +20,13 @@ function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
 }
 // Someone's here with a page from before the Mortar was a building, which can't draw one: nobody can build it in this match, and any
 // that stand go, their price back to whoever paid it. (m.noMortar: sent to everyone with the rest of the match, so their menus know.)
-export function oldPage(m) {
-  if (m.noMortar) return;
+export function oldPage(m, pg = 1) {
+  if (!m.noNew) {
+    m.noNew = true;
+    for (const f of m.fighters) { for (const w of f.weapons) if (w) w.w = fits(m, w.w); if (f.act && OLD_FOR[f.act.w]) f.act = null; }
+    for (const l of m.loot) if (l.item.k === 'weapon') l.item.w = fits(m, l.item.w);
+  }
+  if (pg >= 2 || m.noMortar) return;
   m.noMortar = true; m.projectiles = m.projectiles.filter(p => p.kind !== 'mortar');
   for (const f of m.fighters) if (f.act && f.act.type === 'man') f.act = null;
   for (const b of Object.values(m.builds)) if (b.kind === 'mortar') {

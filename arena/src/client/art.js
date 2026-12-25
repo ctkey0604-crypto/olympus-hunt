@@ -145,6 +145,8 @@ const ICONS = {
   spear:  ['.......hw', '......hWh', '.......n.', '......n..', '.....n...', '....n....', '...n.....', '..n......', '.n.......'],
   axe:    ['...hhh...', '..hhhhh..', '..hWWn...', '...hn....', '...n.....', '..n......', '.n.......', 'n........'],
   bow:    ['..nnw...', '.n..w...', 'n...w...', 'n...w...', 'n...w...', 'n...w...', '.n..w...', '..nnw...'],
+  mace:   ['....h.h..', '...hhhhh.', '....hWWhh', '...hhWhh.', '....hhhhh', '...n.h.h.', '..n......', '.n.......', 'n........'],
+  scythe: ['..WWWWn..', '.hWhhhn..', 'hW...nn..', 'h....n...', '.....n...', '....n....', '....n....', '...n.....', '...n.....'],
   fists:  ['.s.s.s..', 'sssssss.', 'sSsSsSs.', 'sssssssS', 'SSSSsssS', '.ssSSssS', '..sssSS.', '..NnnN..', '..NnnN..'],   // a clenched fist and a leather cuff
   herb:   ['..g.g..', '.gGgGg.', 'gGgggGg', '.ggGgg.', '..yny..', '...n...', '..n.n..'],
   elixir: ['..NN..', '..ww..', '..ww..', '.rrrr.', 'rrwrrr', 'rrrrRr', '.rrRR.'],

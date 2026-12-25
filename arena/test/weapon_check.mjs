@@ -1,0 +1,39 @@
+// The mace and the scythe (0.15.0), without a browser:  node test/weapon_check.mjs
+//   the mace stops a sprint and hits harder for it, splashes whoever is beside the one it hits, and swapping after it wins nothing extra;
+//   the scythe is strongest at the end of its blade and pulls; a match someone joins on an older page has neither.
+import { makeConfig } from '../src/shared/config.js';
+import { createMatch, stepMatch, armoryWeapon } from '../src/shared/match.js';
+import { oldPage, shipItems } from '../src/shared/loot.js';
+import { WEAPONS } from '../src/shared/data.js';
+let bad = 0; const ok = (v, what) => { console.log(`${v ? 'ok  ' : 'FAIL'} ${what}`); if (!v) bad++; };
+const N = { mx: 0, my: 0, aim: 0 }, M = WEAPONS.mace, S = WEAPONS.scythe;
+// me at the middle of open ground with weapon w; foes (and a mate) where they're put, [dx, dy, team], each holding still or running
+function scene(w, others) {
+  const m = createMatch({ seed: 9, cfg: makeConfig({}), people: [{ name: 'A' }] }), me = m.fighters.find(f => f.ctrl === 'human');
+  m.phase = 'live'; m.countdown = 0; m.liveT = m.time; m.map.tiles.fill(0); m.map.sKind.fill(0); m.map.prop.fill(0); m.builds = {}; m.chests = []; m.loot = [];
+  const rest = m.fighters.filter(f => f !== me); for (const f of rest) { f.alive = false; f.respawnT = 1e9; f.ctrl = 'none'; }
+  const put = (f, x, y) => Object.assign(f, { alive: true, hp: 125, armor: 0, shieldT: 0, x, y, px: x, py: y, vx: 0, vy: 0, wx: 0, wy: 0, stamina: 100, exhausted: false, act: null });
+  put(me, m.map.cx, m.map.cy); me.weapons = [{ w, r: 0 }, { w: 'dagger', r: 0 }]; me.slot = 0;
+  const on = others.map(([dx, dy, mate]) => put(rest.splice(rest.findIndex(f => (f.team === me.team) === !!mate), 1)[0], me.x + dx, me.y + dy));
+  return { m, me, on, step: (I = {}) => stepMatch(m, I), log: [] };
+}
+const swing = (s, foe = {}, n = 24) => { const ev = []; for (let k = 0; k < n; k++) { s.step({ [s.me.id]: { ...N, atk: k < 2 }, ...Object.fromEntries(s.on.map((f, i) => [f.id, { ...N, ...(i ? {} : foe) }])) }); ev.push(...s.m.events); } return ev; };
+{ const s = scene('mace', [[20, 0]]), still = (swing(s), 125 - s.on[0].hp); ok(still === M.dmg, `the mace on someone standing: ${still}`); }
+{ const s = scene('mace', [[24, -30]]), ev = [];
+  // running past, in front of you
+  for (let k = 0; k < 60; k++) { s.step({ [s.me.id]: { ...N, atk: k < 2 }, [s.on[0].id]: { ...N, my: k < 22 ? 1 : 0, sprint: true, mx: 0 } }); ev.push(...s.m.events); if (s.on[0].tripT > s.m.time) break; }
+  const f = s.on[0], took = 125 - f.hp; ok(took === Math.round(M.dmg * M.smash) && ev.some(e => e.type === 'smash' && e.run), `on someone sprinting: ${took}`);
+  let ran = 0, t = 0; const at = s.m.time; while (s.m.time < at + 2 && !ran) { s.step({ [f.id]: { ...N, mx: 1, sprint: true } }); if (f.sprinting) ran = s.m.time - at; t++; }
+  ok(Math.abs(ran - M.trip) < 0.05, `they can't sprint for ${ran.toFixed(2)} s, then they can`);
+  const g = scene('mace', [[24, 0]]), h = g.on[0]; h.tripT = g.m.time + 5; h.rollCd = -1; g.step({ [h.id]: { ...N, mx: 1, roll: true } }); ok(h.rollT > 0 && !h.exhausted, 'but they can still roll away'); }
+{ // hit the runner, swap to the dagger at once: how much more than the mace's own next swing by the time they can run again?
+  const c = M.recover + 0.2, D = WEAPONS.dagger, n = Math.max(0, Math.floor((M.trip - c - D.windup) / (D.windup + D.active + D.recover)) + 1); ok(n <= 1, `swapping weapons after it fits ${n} dagger hit in before they can run`); }
+{ const s = scene('mace', [[20, 0], [36, 14], [36, -40], [28, -14, true]]); swing(s); const [a, b, c, mate] = s.on.map(f => 125 - f.hp);
+  ok(a === M.dmg && b === Math.round(M.dmg * M.splash.dmg) && c === 0 && mate === 0, `its splash: the one hit ${a}, beside them ${b}, further off ${c}, your own side ${mate}`); }
+{ const far = scene('scythe', [[34, 0]]), near = scene('scythe', [[14, 0]]); swing(far); swing(near); const a = 125 - far.on[0].hp, b = 125 - near.on[0].hp;
+  ok(a === S.dmg && b === Math.round(S.dmg * S.near), `the scythe: ${a} at the end of its blade, ${b} close in`);
+  const d = far.on[0].x - far.me.x; ok(far.on[0].x < far.m.map.cx + 34 - 1, `it pulls them ${(far.m.map.cx + 34 - far.on[0].x).toFixed(1)} px toward you (${d.toFixed(0)} apart now)`); }
+{ const s = scene('mace', []), { m, me } = s; me.weapons = [{ w: 'mace', r: 1 }, { w: 'scythe', r: 2 }]; m.loot = [{ id: 1, x: 0, y: 0, item: { k: 'weapon', w: 'scythe', r: 0 } }]; me.pick = 'mace'; m.builds = { 9: { id: 9, team: me.team, kind: 'armory', level: 1 } };
+  oldPage(m, 2); const seen = new Set(); for (let i = 0; i < 300; i++) for (const it of shipItems(m)) if (it.k === 'weapon') seen.add(it.w);
+  ok(!m.noMortar && me.weapons.map(w => w.w).join() === 'axe,spear' && m.loot[0].item.w === 'spear' && armoryWeapon(m, me).w === 'axe' && !seen.has('mace') && !seen.has('scythe'), 'someone joins on an older page: an axe and a spear instead, in hands, on the ground, from crates and the armory; its mortars stay'); }
+console.log(bad ? `${bad} FAILED` : 'all good'); process.exit(bad ? 1 : 0);

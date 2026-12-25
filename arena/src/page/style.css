@@ -140,7 +140,7 @@ body.building.touch #banner.start{display:none}   /* phones: the start banner gi
 #hud.down #banner{visibility:hidden}
 #respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
   background:rgba(16,11,8,.6);border-radius:10px;padding:10px 18px 12px;width:max-content;max-width:94vw}
-@media (max-height:500px){#respawn{top:calc(var(--top) + 56px);gap:6px;padding:6px 14px 8px}#respawnText{gap:2px}#respawn #weaponPick button{width:44px;height:38px;place-content:center}#respawn #weaponPick span{display:none}}
+@media (max-height:500px){#respawn{top:calc(var(--top) + 56px);gap:6px;padding:6px 14px 8px}#respawnText{gap:2px}#respawn #weaponPick button{width:38px;height:38px;place-content:center}#respawn #weaponPick{gap:3px;flex-wrap:nowrap}#respawn #weaponPick span{display:none}}
 #respawnText{display:grid;gap:5px;justify-items:center;text-align:center;font-size:14px;line-height:1.3}
 #respawnText em{font-style:normal}
 #respawnText .how{font-size:16px;color:var(--bone)}
@@ -283,7 +283,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #spawnPick:empty{display:none}
 #spawnPick button{padding:6px 10px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);color:var(--bone);font-size:12px}
 #spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
-#weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:340px}
+#weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:430px}
 #weaponPick:empty{display:none}
 #weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
 #weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
@@ -298,7 +298,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #pmActs button.rm small{color:#ff9a84}
 #pmActs button.no{opacity:.5}
 #pmActs button.no small{color:#ff8a6c}
-#tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:13px}   /* at your armory it takes Ship's place */
+#tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:11px;letter-spacing:0;padding:0}   /* at your armory it takes Ship's place */
 #touch:has(#tUp:not([hidden])) #tShip{display:none}
 /* (the glow is a picture that fades in and out: a changing shadow would be painted again every frame, blur and all) */
 @keyframes buildHint{0%,100%{opacity:0}50%{opacity:1}}
@@ -1019,8 +1019,8 @@ body.touch.building #toasts div{max-width:min(420px,calc(75vw - var(--gr) - var(
 #tHeal.off{opacity:.45}
 /* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,
    the newest two; messages two lines at most */
-body.touch #armoryPick{left:calc(62.5vw - 126px);bottom:calc(var(--bot) + 54px);gap:3px}
-body.touch #armoryPick button{width:44px;padding:4px 1px 3px;font-size:9px}
+body.touch #armoryPick{left:calc(62.5vw - 147px);bottom:calc(var(--bot) + 54px);gap:3px}
+body.touch #armoryPick button{width:38px;padding:4px 0 3px;font-size:9px}   /* (seven of them, clear of Heal on the narrowest phone) */
 body.touch #armoryPick button img{width:20px;height:20px}
 body.touch:has(#armoryPick:not([hidden])) #chatLog{visibility:hidden}
 body.touch #chatLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1127,3 +1127,8 @@ body.partychat #tip{display:none}
 @media (max-height:500px){#partyChat{left:max(12px,env(safe-area-inset-left));transform:none;bottom:max(8px,env(safe-area-inset-bottom));width:min(300px,30vw);font-size:12px;gap:4px}#pcLines{max-height:40px;padding:3px 7px}#pcIn{padding:4px 8px}#pcForm button{padding:0 10px}}
 /* a phone's keyboard covers the bottom half: while you type, the chat is at the top */
 @media (pointer:coarse){#partyChat:focus-within{padding:6px;background:#130d0b;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));bottom:auto;width:min(460px,70vw);z-index:30}#partyChat:focus-within #pcLines{max-height:84px}#partyChat:focus-within #pcLines,#partyChat:focus-within #pcIn{background:#130d0b}}
+/* While you're down, nothing lies on the card or shows through it: on a phone the messages wait, on a computer they sit lower; the shortest phones have no room for chat lines either */
+body.touch #hud.down #toasts{visibility:hidden}
+body:not(.touch) #hud.down #toasts{bottom:calc(var(--bot) + 84px)}
+@media (max-height:350px){body.touch #hud.down #chatLog{visibility:hidden}}
+body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)))}   /* (beside the card, not under its edge) */

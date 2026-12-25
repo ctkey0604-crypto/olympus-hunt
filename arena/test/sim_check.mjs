@@ -190,7 +190,7 @@ for (const set of SETS) {
   }
   const E = all.ev, deaths = E.death || 0, n = set.n;
   const avg = all.time.reduce((a, b) => a + b, 0) / all.time.length, sorted = all.time.slice().sort((a, b) => a - b);
-  const weapons = ['fists', 'dagger', 'sword', 'spear', 'axe', 'bow', 'fire'].map(w => `${w} ${pct(E['by_' + w] || 0, deaths)}`).join(' · ');
+  const weapons = ['fists', 'dagger', 'sword', 'spear', 'axe', 'bow', 'mace', 'scythe', 'fire'].map(w => `${w} ${pct(E['by_' + w] || 0, deaths)}`).join(' · ');
   console.log(`\n${pt.teams} teams of ${pt.teamSize}, ${pt.skill} bots, ${n} matches to 50 kills`);
   console.log(`  length: avg ${(avg / 60).toFixed(1)} min (${(sorted[0] / 60).toFixed(1)}-${(sorted[sorted.length - 1] / 60).toFixed(1)}) · winning margin avg ${(all.margin.reduce((a, b) => a + b, 0) / n).toFixed(1)} kills · slowest tick ${all.tick.toFixed(2)} ms`);
   console.log(`  kills by: ${weapons}`);

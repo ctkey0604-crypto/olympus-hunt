@@ -134,7 +134,7 @@ export class Room {
     if (msg.t === 'hello') {
       p.name = cleanName(msg.name); p.look = msg.look && typeof msg.look === 'object' ? msg.look : null; p.hello = true;
       p.lv = Math.max(1, Math.min(99, msg.lv | 0 || 1));
-      p.old = !(msg.pg >= PAGE);                             // (a page left open from before an update)
+      p.old = !(msg.pg >= PAGE); p.pg = msg.pg | 0;                             // (a page left open from before an update)
       p.party = /^[A-Z]{5}$/.test(msg.party || '') ? msg.party : '';   // (came from a party: they play together, gold names)
       // The same page again, on a new connection: its old one is dead even if nobody told us (a phone that lost its
       // signal). Close that one first, so a bot takes the seat and this person gets it straight back.
@@ -188,7 +188,7 @@ export class Room {
     f.lv = p.lv || 1;
     f.party = this.auto ? (p.party ? 1 : 0) : 1;            // people who came together: gold names (strangers from matchmaking: none)
     p.fid = f.id; p.team = f.team; p.line = newLine(); p.needKey = true;
-    if (p.old) { oldPage(m); this.send([...this.people].find(([, q]) => q === p)[0], { t: 'note', text: 'A new version is out: refresh the page to get it' }); }
+    if (p.old) { oldPage(m, p.pg); this.send([...this.people].find(([, q]) => q === p)[0], { t: 'note', text: 'A new version is out: refresh the page to get it' }); }
   }
   start() {
     const people = [...this.people.values()].filter(p => p.hello);

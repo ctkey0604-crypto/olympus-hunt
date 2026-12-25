@@ -10,15 +10,20 @@ export const WEAPONS = {
   sword:  { name: 'Sword',  kind: 'melee', dmg: 18, reach: 24, arc: 2.3, windup: 0.1,  active: 0.09, recover: 0.27, moveMul: 0.6,  knock: 110, lunge: 60, sfx: 'swing' },
   spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.4, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
   axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.54,  moveMul: 0.4,  knock: 150, lunge: 50, sfx: 'heavy' },
+  // Mace: slow and short. Someone it hits while they sprint takes smash times as much and can't sprint again for trip seconds
+  // (they can still walk and roll); everyone else within splash.r of whoever it hits takes splash.dmg of the blow.
+  mace:   { name: 'Mace',   kind: 'melee', dmg: 32, reach: 21, arc: 1.3, windup: 0.3, active: 0.08, recover: 0.5, moveMul: 0.45, knock: 120, lunge: 50, sfx: 'heavy', smash: 1.5, trip: 0.8, splash: { r: 26, dmg: 0.4 } },
+  // Scythe: a wide, slow sweep. Full damage at the end of the blade (beyond tip of its reach), near times that closer in; it pulls instead of pushing.
+  scythe: { name: 'Scythe', kind: 'melee', dmg: 32, reach: 31, arc: 2.8, windup: 0.22, active: 0.1, recover: 0.42, moveMul: 0.5, knock: -40, lunge: 20, sfx: 'reap', tip: 0.5, near: 0.7 },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
   // The Golem's fists (nobody carries it): a long windup you can see coming. What it does to walls is in config.js.
   slam:   { name: 'Golem', kind: 'melee', dmg: 42, reach: 38, arc: 2.2, windup: 0.55, active: 0.1, recover: 0.75, moveMul: 0.45, knock: 260, lunge: 20, sfx: 'slam' },
 };
-export const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
+export const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger', 'mace', 'scythe'];
 // How much a bot values each weapon (before rarity). Fists are almost nothing.
-export const WEAPON_VALUE = { fists: 0.35, dagger: 0.85, sword: 1, spear: 1, axe: 1.05, bow: 1 };
+export const WEAPON_VALUE = { fists: 0.35, dagger: 0.85, sword: 1, spear: 1, axe: 1.05, bow: 1, mace: 1, scythe: 1 };
 
 export const RARITY = [
   { name: 'Common',    mult: 1,    color: '#d8ccb4' },
@@ -43,7 +48,10 @@ export const SPELLS = {
 };
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
-export const PAGE = 2;                                      // 1: the Mortar scroll; 2: the Mortar is a building
+export const PAGE = 3;                                      // 1: the Mortar scroll; 2: the Mortar is a building; 3: the mace and the scythe
+export const OLD_FOR = { mace: 'axe', scythe: 'spear' };     // what an older page gets instead (it can't draw these)
+// The weapon as everyone's page in this match can draw it (m.noNew: someone has a page from before the mace and the scythe).
+export const fits = (m, w) => (m.noNew && OLD_FOR[w]) || w;
 export const SPELL_WEIGHTS = { mend: 3, fireball: 10, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
@@ -108,7 +116,7 @@ export const BUILDINGS = {
   // The armory: when it goes up (or up a level) everyone alive gets their weapon at once (armTeam, build.js); your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
-    weapons: ['sword', 'spear', 'axe', 'bow', 'dagger'],
+    weapons: ['sword', 'spear', 'axe', 'bow', 'dagger', 'mace', 'scythe'],
     levels: [{ r: 0 }, { r: 1, cost: { stone: 80, coins: 60 }, hp: 300 }, { r: 2, cost: { stone: 140, coins: 120 }, hp: 300 }],
     takeEvery: 1,                                            // seconds between taking weapons there
   },
@@ -127,7 +135,7 @@ export const TEAMS = [
 ];
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
-export const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
+export const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5, mace: 2, scythe: 2 };
 // Weapons come mostly from your armory; a chest holds one only now and then (Common or Fine, rarely Rare). The only
 // Legendary weapons: the golden chests in the middle (sometimes) and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
 export const LOOT = {
