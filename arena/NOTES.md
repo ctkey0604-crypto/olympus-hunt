@@ -49,7 +49,7 @@ Connor: "If the site does more damage whenever you're further away then what's t
 
 **Bots that shut themselves in.** `sim_check` found 3 bots stood still. They had put a building in the mouth of a gap cut into a forest, between the trees and it, for good. An old bug (1 in 64 matches before, 9 with the new gathering); now they cut their way out (`cutOut`, bots.js): 1 in 64, and that one was hacking at a door.
 
-`sim`, `net`, `mech`, `weapon`, `feel`, `siege`, `xp`, `gather`, `lag`, `walk` and `gun` pass. `lag_check` now allows for a wall built across the way as you walk off a mortar (it met one). The browser checks wait for the 0.16.0 build.
+`sim`, `net`, `mech`, `weapon`, `feel`, `siege`, `xp`, `gather`, `lag`, `walk` and `gun` pass. `lag_check` now allows for a wall built across the way as you walk off a mortar (it met one). On the final 0.16.0 build all 36 checks pass, the online ones against the local server too, with a page from 0.15.0 and one from before the Mortar.
 
 ## 0.15.0 (LIVE since 25 December 2026, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717; the way back is 0.14.4, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c: `npx wrangler rollback <id>`): the mace and the scythe
 
