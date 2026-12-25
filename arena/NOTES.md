@@ -1,9 +1,17 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.11.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 24 Dec 2026, version **0.11.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.11.1 (not live yet): small fixes
+
+- Wood and stone paid out together no longer print over each other (`income`, main.js): wood on one line, stone under it.
+- **The Mortar's colours** (Connor: "The mortar does not match the color scheme", "If it has to be flame then do it"): it was purple and pink. Then "It can be artillery alike", "No", "Regular mortar" (so the Mortar is let off "weapons on machines are magic, not guns"; the Golem isn't). Now a short, fat, banded iron barrel with the team's band, tilted up on a timber bed, two shells beside it, an iron shell trailing fire, a fiery burst with no beam of light, and a rolling boom with no glass or chimes: its mouth, shell, blast and icon use the turret's ember colours (`STARRY`). Rings: an enemy's red, your team's gold; aiming, bone, gold with an enemy in it. The map flashes an enemy one orange.
+- **Its firepower** (Connor: "I don't want the fire power to be too like weak looking"): looks only, the damage is the same. The blast fills its ring (it was smaller than it), throws fire up over it, four more go off round it, the ground stays burnt for 5 s, a bigger flash at the mouth, more shake. Made of the pictures drawn once (`fx.booms`), so few more particles.
+- **Speed** (`bench_view`, slowed 6x, middle of five): 13.0 ms a frame, 0.11.0 13.0; firing a mortar (`+man`) 17.9, 0.11.0 17.1. All 28 checks pass.
+- Build menu: Connor asked "Is the build UI on mobile uniform too". Every cell measures the same (Pixel 7 58 px, iPhone 13 56.7, iPhone SE 49.3). The Golem's gold outline when you could afford it looked like a second picked piece: gone ("ready" stays gold). The hint over your health goes onto two lines on a small phone instead of being cut off.
 
 ## 0.11.0 (24 Dec 2026): the Mortar is a building, losing costs XP, spells with life, crates. LIVE (24 Dec 2026)
 
@@ -23,7 +31,7 @@ for people, that can probably go", the armor sound "more armory sounding instead
   **You see further while you're on it** (`widen`, main.js; `V.wide`, render.js): one step of the pixel grid smaller, so it stays sharp, eased by stretching the canvases for 0.24 s. The view leans to the spot. With a mouse the numbers on the screen let the pointer through.
 - **Build menu:** eleven pieces. Phone: the same 4 by 3 grid of equal cells, eleven and Done; Next is a round button beside Place now. Mouse: eleven equal cards in a row, `-` is the eleventh; the old keys are the same.
 - **Bots** (bots.js: `gunner`, `target`, `mortarOnUs`, `breakMortar`, `raidMortar`): build one when the fort has the rest, man it when someone's in reach, aim with an error and a reaction time, at buildings when nobody's in reach, take one along on some raids, and go and break one that shells them.
-- **The map flashes an enemy mortar pink** for the seconds after it fires, so you can find it, and a line says so when your team is being shelled. "with a mortar" in the takedown line.
+- **The map flashes an enemy mortar** (pink; orange since 0.11.1) for the seconds after it fires, so you can find it, and a line says so when your team is being shelled. "with a mortar" in the takedown line.
 - **An older page in the match** (`PAGE` 2; `oldPage`, loot.js): no mortars; ones that stand are taken away and paid back, and the menu says why (`m.noMortar`: on the match, not in its settings, so it can start halfway).
 - **Armor:** nothing flies off people when it breaks. `armor` and `shatter` (audio.js, `plate`): a hard clank that's over at once, notes close together instead of a bell's.
 - **Headwear and hair at the diagonals** (Connor: "the head turns within the helmet looking straight at you"): `styled` (body.js) used the straight-on drawing there. Now the nose guard, cheek

@@ -609,8 +609,7 @@ function drawOver(ctx, m, fx, o, see) {
   for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
   drawParts(ctx, fx.parts, see);
   for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
-    if (b.star) starfall(ctx, b);
-    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.star, b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
+    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
   for (const s of fx.spells) if (see(s.x, s.y, 130)) drawSpell(ctx, s, t);
   for (const r of fx.rings) {
     if (!see(r.x, r.y, r.r1 + 4)) continue;
@@ -781,7 +780,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.kind === 'mortar') {                         // its mouth: dark just after a shot, brighter and brighter as it loads, and light drifting up out of it when it's ready
       const k = clamp(1 - Math.max(0, (b.ready || 0) - m.time) / SHELL.every, 0, 1), [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my;
-      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#b44dff' : Math.floor(t * 5 + b.id) % 2 ? '#ff6ad5' : '#ffd1f3'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
+      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#d9493b' : Math.floor(t * 5 + b.id) % 2 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
       if (k >= 1) for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + (b.id % 7) * 0.13) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = STARRY[i % 3]; ctx.fillRect(Math.round(X + Math.sin(ph * 6 + i * 2) * 3), Math.round(Y - 2 - ph * 14), 1, 1); }
       ctx.globalAlpha = 1;
     }
@@ -876,18 +875,18 @@ function blastBall(i, C) {
   BLAST.set(key, c); return c;
 }
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
-// THE MORTAR. Its shell is a star on a string of light: up out of the mortar, over the top, and down on the spot. Everything about it goes
+// THE MORTAR. Its shell is an iron ball on a tail of fire: up out of the mortar, over the top, and down on the spot. Everything about it goes
 // by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
-const SHELL = BUILDINGS.mortar, MOUTH = 26;                // (MOUTH: how high over the ground the shell leaves the building)
+const SHELL = BUILDINGS.mortar, MOUTH = 18;                // (MOUTH: how high over the ground the shell leaves the building)
 const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
 const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far
 const roundDots = (ctx, x, y, r, n, turn, s, skip = 1) => { for (let i = 0; i < n; i += skip) { const a = (i / n) * 6.2832 + turn; ctx.fillRect(Math.round(x + Math.cos(a) * r - s / 2), Math.round(y + Math.sin(a) * r - s / 2), s, s); } };
 function drawStrike(ctx, p, alpha, t, foe) {
-  const k = lobK(p, alpha), R = SHELL.r, X = p.tx, Y = p.ty, last = k > 0.72 && Math.floor(t * 16) % 2, col = foe ? '#ff4b3e' : '#ff8fe0';
-  ctx.globalAlpha = 0.1 + 0.16 * k; disc(ctx, X, Y, R, R, foe ? '#d9203b' : '#b44dff');
+  const k = lobK(p, alpha), R = SHELL.r, X = p.tx, Y = p.ty, last = k > 0.72 && Math.floor(t * 16) % 2, col = foe ? '#ff4b3e' : '#ffd463';
+  ctx.globalAlpha = 0.1 + 0.16 * k; disc(ctx, X, Y, R, R, foe ? '#d9203b' : '#c8862a');
   ctx.globalAlpha = 0.2 + 0.25 * k; ellipse(ctx, X, Y, Math.round(3 + 8 * k), Math.round(2 + 4 * k), '#000');
   ctx.globalAlpha = 0.95; ctx.fillStyle = last ? '#ffffff' : col; roundDots(ctx, X, Y, R, 44, t * 0.9, 2, 1);
-  ctx.globalAlpha = 0.8; ctx.fillStyle = last ? '#ffffff' : foe ? '#ffb0a0' : '#ffd1f3'; roundDots(ctx, X, Y, Math.max(2, R * (1 - k)), 24, -t * 1.6, 1, 1);   // (closing in: when it gets to the middle, it lands)
+  ctx.globalAlpha = 0.8; ctx.fillStyle = last ? '#ffffff' : foe ? '#ffb0a0' : '#fff0c0'; roundDots(ctx, X, Y, Math.max(2, R * (1 - k)), 24, -t * 1.6, 1, 1);   // (closing in: when it gets to the middle, it lands)
   ctx.globalAlpha = 1;
 }
 function drawShell(ctx, p, alpha, t, see) {
@@ -899,27 +898,17 @@ function drawShell(ctx, p, alpha, t, see) {
     const [x, y] = at(q), s = i < 3 ? 5 : i < 6 ? 3 : 2; ctx.globalAlpha = 0.95 - i * 0.09; ctx.fillStyle = STARRY[i < 3 ? 1 : i < 6 ? 2 : 3]; ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
     if (i % 3 === (Math.floor(t * 30) % 3)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + ((i * 5) % 7) - 3, y + ((i * 3) % 7) - 3, 1, 1); }
   }
-  ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff6ad5'); ctx.globalAlpha = 1;
-  const f = Math.floor(t * 20) % 2, l = f ? 7 : 5;       // the star: a cross of light round a bright middle, turning a step at a time
-  ctx.fillStyle = INK; ctx.fillRect(X - 4, Y - 3, 8, 6); ctx.fillRect(X - 3, Y - 4, 6, 8);
-  ctx.fillStyle = '#ff6ad5'; ctx.fillRect(X - 3, Y - 3, 6, 6); ctx.fillStyle = '#ffd1f3'; ctx.fillRect(X - l, Y, l * 2, 1); ctx.fillRect(X, Y - l, 1, l * 2);
-  if (f) for (const [a, b] of [[-4, -4], [3, -4], [-4, 3], [3, 3]]) ctx.fillRect(X + a, Y + b, 1, 1);
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 1, Y - 1, 3, 3);
-}
-// The moment it lands: a shaft of light down onto the spot, thinning out.
-function starfall(ctx, b) {
-  const k = 1 - b.life / b.max; if (k > 0.55) return;
-  const w = Math.round(9 * (1 - k / 0.55)) + 1, x = Math.round(b.x), y = Math.round(b.y);
-  for (const [q, c, a] of [[w + 6, '#b44dff', 0.25], [w + 2, '#ff6ad5', 0.5], [w, '#ffffff', 0.9]]) { ctx.globalAlpha = a * (1 - k); ctx.fillStyle = c; ctx.fillRect(x - (q >> 1), y - 130, q, 130); }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff8a2b'); ctx.globalAlpha = 1;
+  ellipse(ctx, X, Y, 5, 5, INK); ellipse(ctx, X, Y, 4, 4, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(X - 2, Y - 2, 2, 1);   // the shell: an iron ball, its back end burning
+  const [bx, by] = at(Math.max(0, k - 0.02)), ux = Math.sign(bx - X), uy = Math.sign(by - Y), f = Math.floor(t * 20) % 2; ctx.fillStyle = '#ff8a2b'; ctx.fillRect(X + ux * 3 - 2, Y + uy * 3 - 2, 4, 4); ctx.fillStyle = f ? '#fff6d0' : '#ffd463'; ctx.fillRect(X + ux * 4 - 1, Y + uy * 4 - 1, 2, 2);
 }
 const BOOM_N = 7, BOOMS = new Map();
-function boomPic(r, i, star, arcane, C) {
-  const key = r * 10 + i + (C ? C[2] + C[3] : star ? 'star' : arcane ? 'arcane' : ''); let c = BOOMS.get(key); if (c) return c;
+function boomPic(r, i, arcane, C) {
+  const key = r * 10 + i + (C ? C[2] + C[3] : arcane ? 'arcane' : ''); let c = BOOMS.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = Math.ceil(r * 2.5) | 1; c.height = Math.ceil(r * 1.9) | 1; const g = c.getContext('2d'), cx = c.width >> 1, cy = c.height >> 1, n = r > 20 ? 11 : 7;
   const out = [0.3, 0.52, 0.66, 0.76, 0.84, 0.9, 0.95][i], big = [0.42, 0.44, 0.38, 0.31, 0.23, 0.15, 0.08][i];
   // [how much bigger than the bloom, its colour]: the ink edge first, the hottest last
-  const L = C ? [[1.5 / r, INK], [0, i < 4 ? C[4] : C[5]], [-0.05, i < 5 ? C[3] : C[4]], [-0.12, i < 4 ? C[1] : C[2]], [-0.2, C[0]]] : arcane ? [[1.5 / r, INK], [0, i < 4 ? '#4f2fa8' : '#2c1f5e'], [-0.05, i < 5 ? '#7a4fd0' : '#4f2fa8'], [-0.12, i < 4 ? '#b68cff' : '#7a4fd0'], [-0.2, '#ffffff']] : star ? [[1.5 / r, INK], [0, i < 4 ? '#7a2bc4' : '#4a2378'], [-0.05, i < 5 ? '#b44dff' : '#7a2bc4'], [-0.12, i < 4 ? '#ff6ad5' : '#b44dff'], [-0.2, '#fff6d0']]
+  const L = C ? [[1.5 / r, INK], [0, i < 4 ? C[4] : C[5]], [-0.05, i < 5 ? C[3] : C[4]], [-0.12, i < 4 ? C[1] : C[2]], [-0.2, C[0]]] : arcane ? [[1.5 / r, INK], [0, i < 4 ? '#4f2fa8' : '#2c1f5e'], [-0.05, i < 5 ? '#7a4fd0' : '#4f2fa8'], [-0.12, i < 4 ? '#b68cff' : '#7a4fd0'], [-0.2, '#ffffff']]
     : [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
   for (const [k, col] of L) {
     if (i > 2 && ((C ? col === C[0] : col === '#fff6d0') || col === '#ffffff' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
@@ -1220,11 +1209,11 @@ function drawAim(ctx, m, me, info, alpha, part) {
   const Z = info.toss;
   if (Z && Z.spot) {                                       // a mortar: how far it reaches, the way it will go, and the ring it lands in (gold with an enemy in it, dull while it loads)
     const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), gx = Z.from.x - wx, gy = Z.from.y - wy, lx = Z.spot.x - Z.from.x, ly = Z.spot.y - Z.from.y, dx = gx + lx, dy = gy + ly, H = lobH(Math.hypot(lx, ly)), R = SHELL.r, t = performance.now() / 1000;
-    const left = Math.max(0, Z.from.ready - m.time), on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = left > 0 ? '#b9a4cc' : on ? '#ffd463' : '#ff8fe0';
+    const left = Math.max(0, Z.from.ready - m.time), on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = left > 0 ? '#a39d91' : on ? '#ffd463' : '#f0e4cc';
     if (!mine) {
       ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col);
-      if (left > 0) { ctx.globalAlpha = 0.22; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), Math.round(R * (1 - left / SHELL.every)), Math.round(R * (1 - left / SHELL.every)), '#ff8fe0'); }   // (it fills up as it loads)
-      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd1f3'; roundDots(ctx, Z.from.x, Z.from.y, SHELL.range, 110, 0, 2); ctx.globalAlpha = 0.4; roundDots(ctx, Z.from.x, Z.from.y, SHELL.near, 32, 0, 1);
+      if (left > 0) { ctx.globalAlpha = 0.22; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), Math.round(R * (1 - left / SHELL.every)), Math.round(R * (1 - left / SHELL.every)), '#ff8a2b'); }   // (it fills up as it loads)
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#f0e4cc'; roundDots(ctx, Z.from.x, Z.from.y, SHELL.range, 110, 0, 2); ctx.globalAlpha = 0.4; roundDots(ctx, Z.from.x, Z.from.y, SHELL.near, 32, 0, 1);
     }
     for (let i = 0; i < 14; i++) { const q = (i + (t * 2.2) % 1) / 14, X = gx + lx * q, Y = 6 + gy + ly * q - MOUTH * (1 - q) - H * 4 * q * (1 - q); if (q < 0.05) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
     ctx.fillStyle = col;

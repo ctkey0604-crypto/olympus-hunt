@@ -68,6 +68,11 @@ const flake = C => picture('flake' + C[1], 15, 15, g => { g.fillStyle = C[1]; fo
 
 // What lies on the ground under everybody: frozen ground, scorched ground, light.
 export function drawSpellGround(ctx, s, t = 0) {
+  if (s.k === 'scorch') {                                  // where a mortar shell came down: burnt earth, glowing for a moment, gone in 5 s
+    const q = 1 - s.life / s.max, X = Math.round(s.x), Y = Math.round(s.y); ctx.globalAlpha = 0.5 * Math.min(1, (1 - q) * 2.5); ellipse(ctx, X, Y, 27, 17, '#2a1e19'); ellipse(ctx, X, Y + 1, 16, 10, '#120c0a');
+    for (let i = 0; i < 12; i++) { const b = i * 2.4, d = 7 + ((i * 7) % 5) * 4; ctx.globalAlpha = Math.max(0, 1 - q * 2.2) * (0.6 + 0.4 * Math.sin(t * 6 + i)); ctx.fillStyle = i % 3 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(Math.round(X + Math.cos(b) * d), Math.round(Y + Math.sin(b) * d * 0.62), 2, 1); }
+    ctx.globalAlpha = 1; return;
+  }
   const C = fireCols(s.skin || 0, t), M = spellCols(s.skin || 0, s.k, t), k = 1 - s.life / s.max, { x, y } = s;
   if (s.k === 'frost') {
     const R = SPELLS.frost.r, r = R * outEase(Math.min(1, k * 4)), a = Math.min(1, (1 - k) * 2.5);
@@ -82,6 +87,7 @@ export function drawSpellGround(ctx, s, t = 0) {
 }
 // And what stands over them.
 export function drawSpell(ctx, s, t) {
+  if (s.k === 'scorch') return;                            // (only on the ground)
   const C = fireCols(s.skin || 0, t), M = spellCols(s.skin || 0, s.k, t), k = 1 - s.life / s.max, { x, y } = s;
   const bit = s.k === 'launch' ? null : bitOf(s.k === 'fireball' ? 'fire' : 'magic', s.skin || 0);
   if (bit) { const B = s.k === 'fireball' ? C : M, R = s.k === 'mend' ? 16 : s.k === 'ward' ? 20 : (s.r || 40) * 0.95, q = 1 - (1 - k) ** 2; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.4 + k, d = R * q * (0.6 + (i % 3) * 0.2); drawBit(ctx, bit, (s.tx || s.x) + Math.cos(a) * d, (s.ty || s.y) - 8 + Math.sin(a) * d * 0.7 - (s.k === 'mend' ? k * 30 : 0), B, Math.floor(t * 6 + i)); } ctx.globalAlpha = 1; }

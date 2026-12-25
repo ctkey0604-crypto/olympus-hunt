@@ -159,11 +159,11 @@ for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, IC
 ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
 export const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
-export const STARRY = ['#ffffff', '#ffd1f3', '#ff6ad5', '#b44dff'];   // the mortar's falling star
+export const STARRY = ['#fff6d0', '#ffd463', '#ff8a2b', '#d9493b'];   // the mortar's fire: the same as the turret's ember
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
 // The Golem's own: its fist, its fire blast, and the giant itself, small.
 ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
-ITEM_SPR.mortar = makeSprite(['....v....', '...vwv...', '..vpwpv..', 'vvpwwwpvv', '.vwwwwwv.', '..pwwwp..', '.vpwpwpv.', '.vpv.vpv.', '.v.....v.'], { v: '#b44dff', p: '#ff6ad5', w: '#ffe6f8' });   // (its star)
+ITEM_SPR.mortar = makeSprite(['......v..', '...v.vpv.', '..vpvpwv.', '.vpwpwpv.', '.vaaaapv.', '.ahhaaav.', '.ahaaaa..', '.aaaaab..', '..abbb...'], { v: '#d9493b', p: '#ff8a2b', w: '#ffd463', a: '#5a554f', h: '#aaa39a', b: '#3f3b37' });   // (its shell: iron, burning)
 ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
 ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
 export function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k === 'spell' ? 'spell_' + item.s : item.k]; }
@@ -474,14 +474,19 @@ function stones(x, l, t, r, b) {
   for (let y = t, row = 0; y < b; y += 5, row++) for (let xx = l + (row % 2 ? 3 : 6); xx < r; xx += 7) x.fillRect(xx, y, 1, Math.min(4, b - y));
   x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
 }
-// The Mortar's barrel, leaning -2 .. 2 steps the way it's aimed: where its mouth is, from the building's bottom left.
-const LEAN = 0.24, BARREL = 20;
-export const mortarMouth = lean => [16 + Math.round(Math.sin(lean * LEAN) * BARREL), -12 - Math.round(Math.cos(lean * LEAN) * BARREL)];
+// The Mortar's barrel: short and fat, tilted up over its bed, to the side it's aimed at (-2 .. 2 steps; 0 stands a little steeper). `mortarMouth`:
+// where its mouth is, from the building's bottom left.
+const TILT = { '-2': -0.85, '-1': -0.62, 0: 0.45, 1: 0.62, 2: 0.85 }, BARREL = 15, BREECH = 11;
+export const mortarMouth = lean => [16 + Math.round(Math.sin(TILT[lean]) * BARREL), -BREECH - Math.round(Math.cos(TILT[lean]) * BARREL)];
 function barrel(x, mid, bot, lean, col, shade, light) {
-  const s = Math.sin(lean * LEAN), c = Math.cos(lean * LEAN), at = i => [Math.round(mid + s * i), Math.round(bot - 12 - c * i)], w = i => (i > BARREL - 4 ? 9 : i < 6 ? 9 : 8);
-  for (let i = -3; i <= BARREL; i++) { const [X, Y] = at(i); ellipse(x, X, Y, w(i) + 1, 5, INK); }
-  for (let i = -3; i <= BARREL; i++) { const [X, Y] = at(i), h = w(i), team = i >= 7 && i < 12; ellipse(x, X, Y, h, 4, team ? shade : '#6d5a8c'); x.fillStyle = team ? col : '#8d78b0'; x.fillRect(X - h + 2, Y, Math.round(h * 1.1), 1); x.fillStyle = team ? light : '#c3b2df'; x.fillRect(X - h + 3, Y, 2, 1); }
-  const [X, Y] = at(BARREL); ellipse(x, X, Y, 9, 4, '#a08cc4'); ellipse(x, X, Y, 6, 3, INK); ellipse(x, X, Y, 5, 2, '#3a1d57');
+  const s = Math.sin(TILT[lean]), c = Math.cos(TILT[lean]), wide = u => (u > BARREL - 4 ? 9.4 : u < 0 ? Math.sqrt(Math.max(0, 64 - u * u)) : 8), put = (X, Y, k) => { x.fillStyle = k; x.fillRect(mid + X, bot - BREECH + Y, 1, 1); };
+  // (u: how far along it, v: how far across; `e` 1 is the ink edge)
+  const at = (X, Y) => [X * s - Y * c, X * c + Y * s], body = (u, v, e) => (u > -8 - e && u <= BARREL && Math.abs(v) <= wide(u) + e) || (v / (9.4 + e)) ** 2 + ((u - BARREL) / (4 + e)) ** 2 <= 1;
+  for (let Y = -30; Y <= 12; Y++) for (let X = -24; X <= 24; X++) {
+    const [u, v] = at(X, Y); if (!body(u, v, 1.1)) continue;
+    const lip = (v / 9.4) ** 2 + ((u - BARREL) / 4) ** 2, hole = (v / 6.2) ** 2 + ((u - BARREL) / 2.6) ** 2, team = u >= 3 && u < 8, band = u > BARREL - 4 || (u >= 0 && u < 2);
+    put(X, Y, !body(u, v, 0) ? INK : hole <= 1 ? (hole > 0.6 ? INK : '#4a1a12') : lip <= 1 ? '#8d8780' : team ? (v < -5 ? light : v < 3 ? col : shade) : v < -5 ? '#aaa39a' : v < 3 ? (band ? '#5a554f' : '#77716a') : band ? '#3f3b37' : '#5a554f');
+  }
 }
 export function buildingSprite(kind, col, shade, light, lean = 0) {
   if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
@@ -526,11 +531,12 @@ export function buildingSprite(kind, col, shade, light, lean = 0) {
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
       ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
-    } else if (kind === 'mortar') {                    // a fat barrel of dark metal in a stone cradle, crystals at its foot, its mouth full of light
+    } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it, fire in its mouth
       barrel(x, mid, B, lean, col, shade, light);
-      stones(x, L + 3, B - 7, R - 3, B); planks(x, L + 2, B - 17, L + 7, B - 2, '#8a5a34', '#6b4528'); planks(x, R - 7, B - 17, R - 2, B - 2, '#8a5a34', '#6b4528');
-      for (const lx of [L + 3, R - 6]) { box(x, lx, B - 14, lx + 3, B - 11, '#ebc152'); }
-      for (const [lx, h] of [[L + 10, 5], [L + 13, 8], [R - 13, 6]]) { box(x, lx, B - 2 - h, lx + 2, B - 2, '#ff6ad5'); x.fillStyle = '#ffd1f3'; x.fillRect(lx, B - 2 - h, 1, h - 1); }
+      planks(x, L + 2, B - 7, R - 2, B, '#8a5a34', '#6b4528'); x.fillStyle = '#5a554f'; x.fillRect(L + 5, B - 7, 2, 7); x.fillRect(R - 7, B - 7, 2, 7);
+      for (let k = 0; k < 7; k++) { x.fillStyle = INK; x.fillRect(mid - 9 + k, B - 7 - k, 20 - k * 2, 1); } for (let k = 0; k < 6; k++) { x.fillStyle = k < 5 ? '#8a5a34' : '#a8744a'; x.fillRect(mid - 8 + k, B - 7 - k, 18 - k * 2, 1); }   // the cheek that holds it
+      ellipse(x, mid + 1, B - 9, 3, 3, INK); ellipse(x, mid + 1, B - 9, 2, 2, '#ebc152');                      // and its pin
+      for (const dx of [-15, -8]) { const X = lean < 0 ? -dx : dx; ellipse(x, mid + X, B - 2, 4, 4, INK); ellipse(x, mid + X, B - 2, 3, 3, '#5a554f'); x.fillStyle = '#aaa39a'; x.fillRect(mid + X - 2, B - 4, 2, 1); }
     } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
       for (let k = 0; k <= 14; k++) {
         const w = Math.round(k * 0.95), y = B - 18 + k;

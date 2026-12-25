@@ -958,7 +958,6 @@ body.touch .bp.short .nm{color:#ff8a6c}
 body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=mortar]{grid-area:1/2}body.touch .bp[data-k=turret]{grid-area:1/3}body.touch .bp[data-k=tower]{grid-area:1/4}
 body.touch .bp[data-k=outpost]{grid-area:2/1}body.touch .bp[data-k=quarry]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}body.touch .bp[data-k=armory]{grid-area:2/4}
 body.touch .bp[data-k=door]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}body.touch .bp[data-k=wall]{grid-area:3/3}
-.bp[data-k=mech]:not(.short,.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}
 .bp[data-k=mech] em span{display:contents}.bp[data-k=mech] em .sum{display:none}
 body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em .sum{display:inline}body.touch .bp[data-k=mech]:not(.short) .sum{color:var(--gold)}body.touch .bp[data-k=mech].short .sum{color:#ff8a6c}
 /* driving the Golem: only what it can do */
@@ -969,18 +968,18 @@ body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em 
 /* at a mortar: its trigger, big, far enough from the corner to be dragged all the way out on the smallest phone; Leave and Roll beside it */
 #hud.gun :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.gun :is(#tAtk,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
 body:not(.touch) #hud.gun :not(#pauseBtn,#fsBtn,#chatBtn,#chatBox,#chatBox *){pointer-events:none!important}   /* (aiming up at the score or the map: the mouse goes through them) */
-#touch.gun #tSpell{right:max(72px,calc(env(safe-area-inset-right) + 54px));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;font-size:12px;box-shadow:inset 0 0 0 3px #ff6ad5cc!important}
+#touch.gun #tSpell{right:max(72px,calc(env(safe-area-inset-right) + 54px));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;font-size:12px;box-shadow:inset 0 0 0 3px #ff8a2bcc!important}
 #touch.gun #tSpell .bi{height:36px}
 #touch.gun #tUse{right:max(170px,calc(env(safe-area-inset-right) + 156px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px))}
 #touch.gun #tRoll{right:max(172px,calc(env(safe-area-inset-right) + 158px))}
 #buildTip{display:none}
-body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
+body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:2px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
 body.touch #buildTip b{font-weight:500;color:var(--bone)}body.touch #buildTip :is(b,em){flex:none}
 body.touch #buildTip em{display:flex;gap:4px;font-style:normal}
 body.touch #buildTip em i{display:inline-flex;align-items:center;gap:2px;font-style:normal}
 body.touch #buildTip em i img{width:10px;height:10px}
 body.touch #buildTip em i.no{color:#ff5f4a}
-body.touch #buildTip span{color:var(--bone-dim);overflow:hidden;text-overflow:ellipsis}
+body.touch #buildTip span{color:var(--bone-dim);white-space:normal;line-height:1;padding:1px 0}body.touch #buildTip b{white-space:nowrap}
 body.touch #buildTip span.bad{color:#ffb38a}
 body.touch.building :is(#mini,#perf,#perfBox){visibility:hidden}
 body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:center;font-size:12px;line-height:1.25}   /* a long message (a building's blurb) wraps instead of running off both edges */

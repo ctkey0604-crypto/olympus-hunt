@@ -21,7 +21,7 @@ import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
-import { iconURL, SPELL_COL, STARRY } from './art.js';
+import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
 import { fireCols, spellCols, skinOf } from './skins.js';
 import { bodyFrames } from './body.js';
@@ -615,11 +615,12 @@ function onEvent(e) {
         sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
         break;
       }
-      if (e.s === 'mortar') {                            // a mortar fires: a flash at its mouth, a fountain of light, smoke rolling out all round, and it kicks
-        const [v] = where(e.x, e.y), y = e.y - 22; if (e.b) fx.pulse.set(e.b, 0);
+      if (e.s === 'mortar') {                            // a mortar fires: a flash at its mouth, a fountain of sparks, smoke rolling out all round, and it kicks
+        const [v] = where(e.x, e.y), y = e.y - 10; if (e.b) fx.pulse.set(e.b, 0);
         if (v > 0.03) {
-          fx.booms.push({ x: e.x, y: y - 6, r: 15, life: 0.2, max: 0.2, star: true }); sparks(fx.parts, e.x, e.y, 26, 18, -Math.PI / 2, 1.3, 270, STARRY); motes(fx.parts, e.x, y, 12, STARRY, 8, 80);
-          smoke(fx.parts, e.x, e.y + 8, 2, 8, 14, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, e.x, e.y + 14, 9, 60, EARTH, 6);
+          const gx = Math.cos(f.aim), [mx, my] = mortarMouth(Math.round(gx * 2)), X = e.x - 16 + mx, Y = e.y + 16 + my, out = mx < 16 ? -1 : 1;   // (out of its mouth, and on the way the barrel points)
+          fx.booms.push({ x: X + out * 3, y: Y - 7, r: 21, life: 0.26, max: 0.26 }, { x: X + out * 11, y: Y - 22, r: 13, life: 0.26, max: 0.22 }); sparks(fx.parts, X, e.y, 24, 18, -Math.PI / 2 + out * 0.4, 1, 290, STARRY); embers(fx.parts, X, e.y, 24, 8, STARRY, 12, 60);
+          smoke(fx.parts, e.x, e.y + 8, 2, 8, 14, ['#cfc9bc', '#a39d91', '#77716a'], 16); dust(fx.parts, e.x, e.y + 14, 9, 60, EARTH, 6);
           for (const [r, l, c] of [[24, 0.25, '#ffffff'], [44, 0.45, col]]) fx.rings.push({ x: e.x, y: e.y + 8, r0: 8, r1: r, life: l, max: l, col: c });
         }
         sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
@@ -678,14 +679,17 @@ function onEvent(e) {
       break;
     }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
-    case 'mortar': {                                       // and down: the star bursts on its spot
+    case 'mortar': {                                       // and down: the shell bursts on its spot
       const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
-        fx.booms.push({ x: e.x, y: e.y - 4, r: R - 4, life: 0.42, max: 0.42, star: true });
-        sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); motes(fx.parts, e.x, e.y, 16, STARRY, 20, 56); burst(e.x, e.y - 3, 12, STARRY, 150, 6, 2); chips(fx.parts, e.x, e.y, 3, 6, EARTH, 0, 7, 120); smoke(fx.parts, e.x, e.y, 6, 5, 9, ['#cbb8d8', '#a893b8', '#8a7a9c'], 30);
-        for (const [q, l, c] of [[1, 0.3, '#ffffff'], [1.35, 0.5, '#ff6ad5'], [1.8, 0.7, '#b44dff']]) fx.rings.push({ x: e.x, y: e.y, r0: 5, r1: R * q, life: l, max: l, col: c });
+        // (pictures made once, not bits: one that fills the ring it was seen coming down in, fire thrown up over it, and four more going off round it)
+        fx.booms.push({ x: e.x, y: e.y - 4, r: R + 3, life: 0.5, max: 0.5 }, { x: e.x, y: e.y - 24, r: 22, life: 0.5, max: 0.45 }, { x: e.x + 2, y: e.y - 42, r: 14, life: 0.54, max: 0.42 });
+        for (const [dx, dy, r, w] of [[-25, 4, 14, 0.07], [24, -4, 15, 0.12], [-9, 13, 12, 0.17], [15, 12, 11, 0.22]]) fx.booms.push({ x: e.x + dx, y: e.y + dy - 4, r, life: 0.32 + w, max: 0.32 });
+        fx.spells.push({ k: 'scorch', x: e.x, y: e.y, life: 5, max: 5 });
+        sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); embers(fx.parts, e.x, e.y, 10, 14, STARRY, 44, 50); chips(fx.parts, e.x, e.y, 3, 14, EARTH, 0, 7, 170); smoke(fx.parts, e.x, e.y, 8, 11, 14, ['#77716a', '#5a554f', '#3f3b37'], 40);
+        for (const [q, l, c] of [[1.2, 0.25, '#ffffff'], [1.7, 0.45, '#ffd463'], [2.3, 0.65, '#ff8a2b']]) fx.rings.push({ x: e.x, y: e.y, r0: 5, r1: R * q, life: l, max: l, col: c });
       }
-      sfx('mortarHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 6); if (v > 0.6) buzz(30);
+      sfx('mortarHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 9); if (v > 0.6) buzz(60);
       break;
     }
     case 'fireball': {
@@ -773,12 +777,12 @@ function onEvent(e) {
         fx.rings.push({ x: e.x, y: e.y + 6, r0: 6, r1: 26, life: 0.45, max: 0.45, col: TEAMS[e.team].light });
         num(e.x, e.y - 30, `+${e.n} ${e.res}`, col);
       }
-      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x + (e.res === 'wood' ? -6 : 6), me.y - 2, `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': {
-      if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes pink on the map', 'bad'); }
+      if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes orange on the map', 'bad'); }
       const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;
       if (where(e.x, e.y)[0] > 0.1) {
         const dir = Math.PI + awayFrom(by, e.x, e.y);
