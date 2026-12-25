@@ -1,9 +1,18 @@
 # Hearthenfell · notes
 
-Updated 24 Dec 2026, version **0.12.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.12.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.12.2 (not live yet): mills and quarries pay more
+
+Connor: "the resource gathering part of it, the machines … don't really help a whole lot. Just make sure it's balanced, but push an update by yourself that involves buffing those maybe a little bit." (25 Dec)
+- **A Lumber mill pays 10 wood (was 6), a Quarry 8 stone (was 4)**, to each living teammate every 10 s (`BUILDINGS.income` in `data.js`). Costs, health, points and the limit of 2 each are the same. Their tips in the build menu now say the amount, and `sim_check` fails if the words and the payout differ.
+- **Measured in whole matches, bots only, 3 teams of 6.** What a player gets a minute from the machines: 22 wood and 14 stone before, 34 and 28 now (by hand: about 33 and 13). Stone walls built a match: 32 before, 36 now (28 matches, so not much more than chance).
+- **Balance:** one team got no payouts at all, 56 matches each (even would be 19 wins). It won 20 at 6/4, 16 at 10/8, 9 at 12/8. So before, machines made no difference to who won; now a small one at most. Kills, Hearths and match length stayed the same.
+- **Not higher**, because packs hold 300: at 12 wood 15% of it is lost to full packs, at 18 wood 30% (10% now).
+- All checks pass but `follow_check`, whose "a push should break more of that fort" is a coin flip on its 4 matches, and not from this change: over 40 matches each, a push broke 2.20 pieces against 2.52 at home in 0.12.1, and 2.17 against 1.88 now (both within chance). Any 4 matches fail it 63% of the time in 0.12.1, 45% now. Teammates do come (2.7 against 1.3), they just don't break more. The check is as it was: either the bots or the check should change.
 
 ## 0.12.1 (LIVE since 25 December 2026, Worker 57384e09): a menu fades out whole
 

@@ -13,8 +13,8 @@ import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch } from '../src/shared/match.js';
 import { botInputs } from '../src/shared/bots.js';
 import { blocksMove, legs } from '../src/shared/physics.js';
-import { PIECES } from '../src/shared/data.js';
-import { damagePiece } from '../src/shared/build.js';
+import { BUILDINGS, PIECES } from '../src/shared/data.js';
+import { addPiece, damagePiece } from '../src/shared/build.js';
 import { joinSeat, leaveSeat, humansOn, teamForPeople } from '../src/shared/seats.js';
 
 const quick = process.argv.includes('quick');
@@ -126,6 +126,23 @@ async function main() {
   if (someone.ctrl !== 'bot' || humansOn(m, someone.team) !== (someone.team === first[0] ? 5 : 2)) fail('seats: leaving did not hand the seat to a bot');
   if (teamForPeople(m) !== someone.team) fail('seats: the next person should take the seat that just opened on the busiest team');
   if (!failures) console.log(`Seats: 9 people joined as ${first.length} on one team and ${rest.length} on the next; leaving handed the seat to a bot`);
+}
+
+// Mills and quarries: a payday gives every living teammate what the building's own words say, nobody else, and never past a full pack.
+{
+  const B = BUILDINGS.income, was = failures, m = createMatch({ seed: 11, cfg: makeConfig({}) }), max = m.cfg.gather.max;
+  for (const [kind, res] of [['mill', 'wood'], ['quarry', 'stone']]) if (!PIECES[kind].blurb.startsWith(`${B[res]} ${res} `) || !PIECES[kind].blurb.includes(`every ${B.every} s`)) fail(`${kind}: it says "${PIECES[kind].blurb}" but pays ${B[res]} ${res} every ${B.every} s`);
+  while (m.phase !== 'live') stepMatch(m, {});
+  const c = Math.floor(m.map.cx / m.map.tile); addPiece(m, c - 4, c, 'mill', 0); addPiece(m, c + 3, c, 'quarry', 0);
+  const mates = m.fighters.filter(f => f.team === 0), foes = m.fighters.filter(f => f.team !== 0);
+  for (const f of m.fighters) f.wood = f.stone = 100;
+  mates[1].wood = mates[1].stone = max - 1; mates[2].alive = false; mates[2].respawnT = 99;
+  let paid = 0; for (let i = 0; i < B.every * m.cfg.tickRate; i++) { stepMatch(m, {}); paid += m.events.filter(e => e.type === 'income').length; }
+  if (paid !== 2) fail(`income: ${paid} payouts in ${B.every} s from one mill and one quarry`);
+  if (mates[0].wood !== 100 + B.wood || mates[0].stone !== 100 + B.stone) fail(`income: a teammate got ${mates[0].wood - 100} wood and ${mates[0].stone - 100} stone`);
+  if (mates[1].wood !== max || mates[1].stone !== max) fail('income: a nearly full pack did not stop at full');
+  if (mates[2].wood !== 100 || foes.some(f => f.wood !== 100 || f.stone !== 100)) fail('income: someone down, or an enemy, was paid');
+  if (failures === was) console.log(`Mills and quarries: ${B.wood} wood and ${B.stone} stone to each living teammate every ${B.every} s, nobody else, never past ${max}`);
 }
 
 // Hearths: putting out an enemy Hearth scores its points (or wins the match, if set to), and only for the other team.

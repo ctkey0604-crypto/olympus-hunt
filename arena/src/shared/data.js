@@ -66,9 +66,9 @@ export const PIECES = {
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
-             blurb: 'Wood for your team every 10 s. Build it by trees, anywhere' },
+             blurb: '10 wood for each of your team every 10 s. Build it by trees, anywhere' },
   quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
-             blurb: 'Stone for your team every 10 s. Build it by rocks, anywhere' },
+             blurb: '8 stone for each of your team every 10 s. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
@@ -85,7 +85,8 @@ export const PIECES = {
 export const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower', 'outpost', 'turret', 'mech', 'mortar'];   // (keys 1-9, 0 and -; tap one of yours to upgrade or remove it)
 // What the buildings do, tuned here.
 export const BUILDINGS = {
-  income: { every: 10, wood: 6, stone: 4 },                  // mills and quarries: to every teammate, every 10 s
+  // Mills and quarries: to every teammate, every 10 s. (6 and 4 until 25 Dec. Connor: "they don't really help a whole lot". Past 10 wood, packs fill up and it's wasted.)
+  income: { every: 10, wood: 10, stone: 8 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
