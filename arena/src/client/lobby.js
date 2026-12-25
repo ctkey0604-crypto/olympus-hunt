@@ -12,7 +12,7 @@ import { bodyFrames, place } from './body.js';
 import { ellipse, INK, makeSprite, PAL } from './art.js';
 import { setMuted, isMuted, volume, setVolume } from './audio.js';
 import { setMusic, isMusicOn } from './music.js';
-import { chatMode, setChatMode } from './chatbox.js';
+import { chatMode, setChatMode, showPartyChat, partySounds } from './chatbox.js';
 import { Land } from './land.js';
 import { Cloud, cloudLine, syncSave } from './cloud.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
@@ -59,7 +59,7 @@ export function initLobby(settings, save) {
     else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
     else if (b.dataset.act === 'buzz') { settings.buzz = settings.buzz === false; save(); if (settings.buzz) navigator.vibrate(25); }
     else if (b.dataset.act === 'guide') resetGuide();
-    else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
+    else if (b.dataset.act === 'chat') { setChatMode(b.dataset.v); showRoom(); }
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
@@ -122,7 +122,11 @@ function drawModes() {
   }
 }
 // The room changed (someone came or went, the leader picked a team size): redraw the stage, the panel and Play.
-export function showRoom() { drawModes(); drawParty(); drawFriends(); }
+export function showRoom() {
+  drawModes(); drawParty(); drawFriends();
+  const away = !!(Net.room && Net.room.auto) || (!Net.room && !!(Net.party || Net.ws));   // in a match, or between your party's room and one
+  partySounds(Net.room, away); showPartyChat(Net.room, away);
+}
 // Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
 // size picker already says how many play on a team). With online play, friends who join stand either side of you
 // as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.

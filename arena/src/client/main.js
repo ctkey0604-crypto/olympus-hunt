@@ -33,7 +33,7 @@ import { fromKeyframe } from '../shared/net.js';
 import { newPlay, hear, press, rest, show, viewLag } from './netplay.js';
 import { newPace, pace, frameTime } from './pace.js';
 import { Perf, clock, took, frameStart, frameEnd, showPerf, initPerf } from './perf.js';
-import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './chatbox.js';
+import { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat, partyLine } from './chatbox.js';
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
@@ -992,6 +992,8 @@ function boot() {
     if (verTaps.length >= 5) { verTaps = []; setDev(!Dev.on); toast(Dev.on ? 'Developer mode on: Playtest is in the menu' : 'Developer mode off'); showRoom(); }
   });
   // ---- online rooms ----
+  initPartyChat(text => send({ t: 'chat', text }));
+  Net.on.chat = msg => partyLine(msg, msg.pid === Net.you);
   Net.on.room = room => {
     // Reconnected too late: the server has forgotten the match and its room, and this is a new, empty room by the same code.
     if (room.phase === 'lobby' && G.state === 'play' && G.online && G.rejoin && G.rejoin.auto && !room.auto) { Net.on.back(); return; }
@@ -1114,6 +1116,7 @@ function boot() {
     if (!$('chatBox').hidden) { closeChat(); return true; }
     if (!$('results').hidden) { $('rMenu').click(); return true; }
     if (G.state === 'play') { setPause(!G.paused); return true; }
+    if ($('partyChat').contains(document.activeElement)) { document.activeElement.blur(); return true; }
     if (!$('lobbyPanel').hidden) { $('panelClose').click(); return true; }
     return false;
   };

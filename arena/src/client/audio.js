@@ -296,6 +296,8 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   click:  (d, t) => { knock(d, t, 0.22, 700, 0.04); },
   begin:  (d, t) => { flame(d, t, 0.45, 0.8); chime(d, t + 0.08, [57, 64, 69, 72, 76, 81], 0.08, 0.32); },   // the start screen: a fire catching, and a rising strum
   chatSend: (d, t) => { pluck(d, t, 81, 0.16, 'mute'); },
+  partyJoin:  (d, t) => { knock(d, t, 0.3, 190, 0.09); pluck(d, t + 0.02, 64, 0.26); pluck(d, t + 0.11, 69, 0.26); pluck(d, t + 0.2, 76, 0.3); },   // a friend steps up to the fire: three notes up
+  partyLeave: (d, t) => { pluck(d, t, 72, 0.24, 'mute'); pluck(d, t + 0.13, 67, 0.22, 'mute'); pluck(d, t + 0.27, 60, 0.24); },                 // and goes: three down
   chatGet:  (d, t) => { pluck(d, t, 81, 0.2, 'mute'); pluck(d, t + 0.08, 76, 0.2, 'mute'); },
   deny:   (d, t) => { knock(d, t, 0.35, 150, 0.08); knock(d, t + 0.09, 0.3, 130, 0.08); },
 };
@@ -308,7 +310,7 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 export const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const TUNED = new Set(['partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)

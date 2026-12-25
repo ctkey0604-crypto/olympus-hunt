@@ -192,6 +192,10 @@
 </div>
 
 <div id="lobbyMsg" role="status" hidden></div>
+<div id="partyChat" hidden>
+  <div id="pcLines" aria-live="polite"></div>
+  <form id="pcForm" autocomplete="off"><input id="pcIn" type="text" enterkeyhint="send" spellcheck="false" aria-label="Say something to your party" placeholder="Message your party"><button type="submit">Send</button></form>
+</div>
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 

@@ -1107,6 +1107,23 @@ body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
 body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
 body.pale #perf{background:#140d0bb8}
 body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
-
 /* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
 #count .mates .party{display:inline;transition:none}
+
+/* ---- the lobby: your party's chat (only while someone's in your party): bottom middle, between the tip and Play ---- */
+#partyChat{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;width:min(380px,36vw);display:grid;gap:5px;font:14px/1.35 var(--ui)}
+#partyChat[hidden],#pcLines[hidden]{display:none}
+#pcLines{max-height:88px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:2px;align-content:start;padding:6px 9px;background:#130d0be0;color:var(--bone);box-shadow:0 0 0 1px var(--line)}
+#pcLines p{margin:0;overflow-wrap:anywhere;user-select:text}
+#pcLines b{font-weight:400;color:var(--gold);margin-right:.25em}
+#pcLines b.mine{color:var(--bone-dim)}
+#pcForm{display:flex;gap:6px}
+#pcIn{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--bone);background:#130d0be0;border:0;outline:0;padding:7px 10px;box-shadow:0 0 0 1px var(--line)}
+#pcIn:focus{box-shadow:0 0 0 1px var(--gold)}
+#pcIn::placeholder{color:var(--bone-mute)}
+#pcForm button{font:inherit;font-weight:600;border:0;border-radius:2px;background:var(--clay);color:#160e0b;padding:0 14px;cursor:pointer}
+#menu[hidden]~#partyChat{display:none}
+body.partychat #tip{display:none}
+@media (max-height:500px){#partyChat{left:max(12px,env(safe-area-inset-left));transform:none;bottom:max(8px,env(safe-area-inset-bottom));width:min(300px,30vw);font-size:12px;gap:4px}#pcLines{max-height:40px;padding:3px 7px}#pcIn{padding:4px 8px}#pcForm button{padding:0 10px}}
+/* a phone's keyboard covers the bottom half: while you type, the chat is at the top */
+@media (pointer:coarse){#partyChat:focus-within{padding:6px;background:#130d0b;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));bottom:auto;width:min(460px,70vw);z-index:30}#partyChat:focus-within #pcLines{max-height:84px}#partyChat:focus-within #pcLines,#partyChat:focus-within #pcIn{background:#130d0b}}

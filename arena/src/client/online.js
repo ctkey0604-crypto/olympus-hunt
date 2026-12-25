@@ -77,6 +77,7 @@ export function joinRoom(code, hello) {
     else if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg);
     else if (msg.t === 'move' && Net.on.move) Net.on.move(msg);       // your party's off to a match the matchmaker found
     else if (msg.t === 'back' && Net.on.back) Net.on.back();          // a matchmaker's match is over: back to the lobby
+    else if (msg.t === 'chat' && typeof msg.text === 'string' && Net.on.chat) Net.on.chat(msg);   // a line from someone in your party, in the lobby
     else if (msg.t === 'pong' && Number.isFinite(msg.c)) Net.ping = Math.round(Net.ping ? Net.ping * 0.6 + (performance.now() - msg.c) * 0.4 : performance.now() - msg.c);   // the round trip, smoothed
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
     tookMessage(t);

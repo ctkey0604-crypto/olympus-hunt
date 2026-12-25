@@ -83,5 +83,57 @@ function drawBox() {
   $('chatTo').classList.toggle('all', Chat.all);
   $('chatIn').placeholder = Chat.all ? 'Say something to everyone' : 'Say something to your team';
 }
+// ---- the lobby: your party's chat ----
+// Shown under the stage while someone else is in your party: the last few lines, and a line to type in. The server
+// passes the lines on (cleaned, five in eight seconds at most). They stay until you leave the party.
+const Party = { code: '', lines: [] };
+export function initPartyChat(send) {
+  const inp = $('pcIn'); inp.maxLength = CHAT_MAX;
+  $('pcForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = inp.value.replace(/\s+/g, ' ').trim();
+    if (text) { send(text.slice(0, CHAT_MAX)); play('chatSend', 0.6); }
+    inp.value = '';
+  });
+  $('pcForm').querySelector('button').addEventListener('pointerdown', e => e.preventDefault());   // (Send keeps a phone's keyboard up)
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); inp.blur(); } e.stopPropagation(); });
+}
+// room: your party's room, or null; away: in a match (or on the way to one), so the lines wait.
+export function showPartyChat(room, away) {
+  const box = $('partyChat');
+  if (!away && (!room || (Party.code && Party.code !== room.code))) { Party.code = ''; Party.lines = []; }
+  if (!away && room) Party.code = room.code;
+  const on = !away && !!room && room.people.length > 1 && chatMode() !== 'off';
+  if (!on && box.contains(document.activeElement)) document.activeElement.blur();
+  box.hidden = !on;
+  document.body.classList.toggle('partychat', on);
+  if (on) drawParty();
+}
+export function partyLine(msg, mine) {
+  if (chatMode() === 'off') return;
+  Party.lines.push({ name: msg.name, text: msg.text, mine });
+  if (Party.lines.length > KEEP) Party.lines.shift();
+  if (!mine) play('chatGet', 0.45);
+  drawParty();
+}
+// Someone joins your party, or leaves it: a sound for each. Not when everyone files back in after a match, or goes off to one.
+const Who = { code: '', at: 0, back: false, pids: null };
+export function partySounds(room, away) {
+  if (away || !room) { Who.pids = null; return; }
+  const now = performance.now(), pids = new Set(room.people.map(p => p.pid));
+  if (Who.pids && Who.code === room.code) {
+    const came = [...pids].some(p => !Who.pids.has(p)), went = [...Who.pids].some(p => !pids.has(p));
+    if (now - Who.at > 5000 || !Who.back) { if (came) play('partyJoin', 0.8); else if (went) play('partyLeave', 0.7); }
+  } else {                                               // you've just come in: a new party, or the same one after a match
+    Who.back = Who.code === room.code; Who.at = now; Who.code = room.code;
+    if (!Who.back && pids.size > 1) play('partyJoin', 0.8);
+  }
+  Who.pids = pids;
+}
+function drawParty() {
+  const el = $('pcLines');
+  el.innerHTML = Party.lines.map(l => `<p><b${l.mine ? ' class="mine"' : ''}>${esc(l.name)}</b> ${esc(l.text)}</p>`).join('');
+  el.hidden = !Party.lines.length; el.scrollTop = el.scrollHeight;
+}
 // Settings: who you hear.
 export function setChatMode(v) { Settings.chat = v; saveSettings(); if (v === 'off') { closeChat(); Chat.lines = []; drawLog(); } }

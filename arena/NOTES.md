@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.14.3** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.14.4** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -10,6 +10,10 @@ handoffs below are history.**
 2. DONE: Every check on the final 0.14.0 build, `smooth_check` alone, the online ones; fill in the figures below; hand it over.
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
+
+## 0.14.4 (built 25 December 2026, NOT live): your party can chat in the lobby
+
+Connor: "The game needs a chat in the lobby", and on 25 December "send it". Only while someone else is in your party: the last few lines and a line to type in, bottom middle on a laptop, bottom left on a phone (at the top while you type, clear of the keyboard). Your party only, nobody else; it goes through the room the party already has, so nothing in the rules or the server changed. Settings > Chat off hides it. The lines go when you leave the party. A sound when someone joins your party (`partyJoin`, three notes up), leaves it (`partyLeave`, three down), and for a line sent and a line that comes in (the match chat's); none when everyone goes off to a match or comes back from one. (Connor: "and sound effects when a player joins and leaves and chats". Nobody has listened to them.) New check: `party_chat_check` (two pages, against a local server). All 34 checks pass (the online ones against a local server); `chromebook_check` missed one roll on an earlier run with others beside it, and passed on this build. Not tried on a real phone.
 
 ## 0.14.3 (LIVE since 25 December 2026, Worker 645d2700-f1f2-4206-a938-fe0297df2736; has 0.14.2 in it; the way back is 0.14.1, Worker 9bb036e4-4093-47b6-b14b-a3308be81a8f: `npx wrangler rollback <id>`): building by thumb, a smoother start, solid crates, turrets with some fire in them
 
@@ -34,7 +38,7 @@ Not tried on a real phone or Chromebook.
 
 With friends in your party, their names on the "You're on RED" band stacked in a crooked column: `.party` is also the lobby's grid. Now they're in the line with the rest (one rule at the end of style.css). `hud` and `play` checks pass; nothing else changed since 0.14.1.
 
-**Not in the game, waiting for Connor's yes or no:** a chat for your party in the lobby (`drafts/party-chat.patch`; `git apply --directory=arena arena/drafts/party-chat.patch` from the repo root, then build). It passed its own check (in the patch) with two pages against the local server; the full checks haven't been run on it. A trident and a mace were asked for by Connor's brother: Connor said no.
+(The lobby chat that waited here is in 0.14.4.) A trident and a mace were asked for by Connor's brother: Connor said no.
 
 ## 0.14.1 (live 25 December 2026, until 0.14.3, Worker 9bb036e4-4093-47b6-b14b-a3308be81a8f; the way back is 0.13.1, Worker 30ada1f9-76b6-4f41-a827-76e77a01d77d: `npx wrangler rollback <id>`): the lands have no names
 
@@ -1324,6 +1328,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
 | `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
+| `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |
