@@ -1252,7 +1252,7 @@ body.pale #perf{background:#140d0bb8}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.13.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.13.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1333,12 +1333,12 @@ body.pale #perf{background:#140d0bb8}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.13.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.13.1 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.13.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.13.1.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1359,7 +1359,7 @@ body.pale #perf{background:#140d0bb8}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.13.0";
+const ARENA_VERSION = "0.13.1";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -1800,13 +1800,13 @@ const PIECES = {
   wall:    { kind: 1, name: 'Wooden wall', cost: { wood: 20 }, hp: 240, mat: 'wood' },
   stone:   { kind: 2, name: 'Stone wall',  cost: { stone: 25 }, hp: 550, mat: 'stone' },
   door:    { kind: 3, name: 'Door',        cost: { wood: 30 }, hp: 280, mat: 'wood' },
-  hearth:  { kind: 5, name: 'Hearth', hp: 400, mat: 'hearth' },   // (one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
+  hearth:  { kind: 5, name: 'Hearth', hp: 360, mat: 'hearth' },   // (400 until 0.13.1. one falls about twice a match, and a badly defended one again and again: Connor, 21 Dec. test/siege_check.mjs)
   armory:  { kind: 6, name: 'Armory',      size: 2, cost: { wood: 80, stone: 40 }, hp: 900, mat: 'stone', max: 1, points: 5, claim: 5,
              blurb: 'Your team’s weapons come from here. Build onto it to upgrade' },
   mill:    { kind: 7, name: 'Lumber mill', size: 2, cost: { wood: 50 }, hp: 600, mat: 'wood', max: 2, points: 3, claim: 5, near: 'tree', anywhere: true,
-             blurb: '10 wood for each of your team every 10 s. Build it by trees, anywhere' },
+             blurb: '10 wood for each of your team every 10 s, double under 100. Build it by trees, anywhere' },
   quarry:  { kind: 8, name: 'Quarry',      size: 2, cost: { wood: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 5, near: 'rock', anywhere: true,
-             blurb: '8 stone for each of your team every 10 s. Build it by rocks, anywhere' },
+             blurb: '8 stone for each of your team every 10 s, double under 100. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
   outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
@@ -1824,7 +1824,8 @@ const BUILD_MENU = ['wall', 'stone', 'door', 'armory', 'mill', 'quarry', 'tower'
 // What the buildings do, tuned here.
 const BUILDINGS = {
   // Mills and quarries: to every teammate, every 10 s. (6 and 4 until 25 Dec. Connor: "they don't really help a whole lot". Past 10 wood, packs fill up and it's wasted.)
-  income: { every: 10, wood: 10, stone: 8 },
+  // low, more: whoever holds less than low of it gets more times as much, so it goes to who's building (0.13.1: "the producers are still lacking").
+  income: { every: 10, wood: 10, stone: 8, low: 100, more: 2 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
   // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
   // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
@@ -1835,7 +1836,9 @@ const BUILDINGS = {
   // the first. dmg to people in the middle, edge at the rim; mech: a Golem.
   // wood (walls, doors), stone (walls), building: what's built there loses that in the middle, half at the rim (Connor, 24 Dec: "it should
   // damage buildings"). A Hearth nothing at all: someone has to walk in and put it out.
-  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 60, edge: 30, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 90, stone: 75, building: 110 },
+  // 90, 75, 110 until 0.13.1: whoever is at one gets off two or three shells before they're stopped, and a wooden wall took three, stone eight.
+  // dmg, edge 60, 30 until 0.13.1: walking clears the ring in 0.6 s, so one that lands has to count. Never full health (125) in one.
+  mortar: { range: 220, near: 52, every: 5, ready: 0.5, dmg: 95, edge: 40, mech: 200, r: 36, air: 0.8, knock: 150, seen: 0.3, wood: 125, stone: 112, building: 150 },
   // The armory: your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
@@ -4092,9 +4095,9 @@ function updateBuildings(m, dt) {
   const B = BUILDINGS, payday = m.tick % Math.round(B.income.every * m.cfg.tickRate) === 0;
   for (const tm of m.teams) for (const b of buildingsOf(m, tm.id)) {
     if (payday && (b.kind === 'mill' || b.kind === 'quarry')) {
-      const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res];
-      for (const f of m.fighters) if (f.team === tm.id && f.alive) f[res] = Math.min(m.cfg.gather.max, f[res] + n);
-      emit(m, 'income', { id: b.id, team: tm.id, res, n, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
+      const res = b.kind === 'mill' ? 'wood' : 'stone', n = B.income[res], low = [];
+      for (const f of m.fighters) if (f.team === tm.id && f.alive) { const k = f[res] < B.income.low ? B.income.more : 1; if (k > 1) low.push(f.id); f[res] = Math.min(m.cfg.gather.max, f[res] + n * k); }
+      emit(m, 'income', { id: b.id, team: tm.id, res, n, low, x: (b.tx + 1) * m.map.tile, y: (b.ty + 1) * m.map.tile });
     }
     if (b.kind === 'tower' || b.kind === 'turret') {
       const D = B[b.kind];
@@ -13704,7 +13707,7 @@ function onEvent(e) {
         fx.rings.push({ x: e.x, y: e.y + 6, r0: 6, r1: 26, life: 0.45, max: 0.45, col: TEAMS[e.team].light });
         num(e.x, e.y - 30, `+${e.n} ${e.res}`, col);
       }
-      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.low && e.low.includes(me.id) ? e.n * BUILDINGS.income.more : e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
