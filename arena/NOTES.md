@@ -11,6 +11,12 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.14.2 (built 25 December 2026, NOT live): your party's names at the start of a match
+
+With friends in your party, their names on the "You're on RED" band stacked in a crooked column: `.party` is also the lobby's grid. Now they're in the line with the rest (one rule at the end of style.css). `hud` and `play` checks pass; nothing else changed since 0.14.1.
+
+**Not in the game, waiting for Connor's yes or no:** a chat for your party in the lobby (`drafts/party-chat.patch`; `git apply --directory=arena arena/drafts/party-chat.patch` from the repo root, then build). It passed its own check (in the patch) with two pages against the local server; the full checks haven't been run on it. A trident and a mace were asked for by Connor's brother: Connor said no.
+
 ## 0.14.1 (LIVE since 25 December 2026, Worker 9bb036e4-4093-47b6-b14b-a3308be81a8f; the way back is 0.13.1, Worker 30ada1f9-76b6-4f41-a827-76e77a01d77d: `npx wrangler rollback <id>`): the lands have no names
 
 Connor: "I don't really want them to have names". Greenwood, Frostfell and Sunscar are gone from the start of a match and from Playtest's map picker (Grass, Snow, Desert); the lands themselves are as they were. Everything else is 0.14.0, below. `land`, `hud`, `play` and `panel` checks pass on it.

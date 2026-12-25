@@ -1104,3 +1104,6 @@ body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
 body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
 body.pale #perf{background:#140d0bb8}
 body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
+
+/* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
+#count .mates .party{display:inline;transition:none}
