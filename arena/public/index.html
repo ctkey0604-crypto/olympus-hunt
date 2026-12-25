@@ -436,6 +436,7 @@ body.building #armoryPick{display:none}
 #daily li.done span{color:var(--bone-mute);text-decoration:line-through}
 #daily li.done i::after{background:var(--olive)}
 #daily li.done small{color:var(--olive)}
+#daily .dcrate{display:flex;align-items:center;gap:8px;padding-top:7px;border-top:1px solid var(--line)}#daily .dcrate span{flex:1}#daily .dcrate .cratepic{height:24px;width:30px;zoom:.5}#daily .dcrate:not(.done) small{color:var(--gold)}#daily .dcrate.done span{text-decoration:none}
 #meLv{font-size:12px;color:var(--gold);letter-spacing:.08em;text-shadow:0 1px 0 #000;margin-top:-2px}
 @media (max-height:620px){#dailyCard{display:none}}
 @media (max-height:500px){.lobby-side{display:none}}
@@ -891,7 +892,8 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 .lobby-panel[data-open="locker"]{width:min(560px,94vw)}
 #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
 #locker{display:grid;gap:10px}
-.lktabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.lktabs button{grid-column:span 4}.lktabs button:nth-child(-n+4){grid-column:span 5}   /* four of clothes, then five out of crates */
+.lktabs{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
 .lktabs::-webkit-scrollbar{display:none}
 .lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .lktabs button small{font-size:10.5px;color:var(--bone-mute)}
@@ -1077,17 +1079,19 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 @media (max-width:1599px){#hud:has(#board:not([hidden])) :is(#mini,#perf){visibility:hidden}}
 @media (max-height:500px){#hud:has(#board:not([hidden])) #chatLog{visibility:hidden}}
 /* building on a phone: a finger held on one of your pieces fills this ring, then its panel opens (input.js) */
-#holdRing{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;--p:0;background:conic-gradient(#ebc152 calc(var(--p) * 1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);filter:drop-shadow(0 0 2px #000)}
+#holdRing{position:fixed;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;pointer-events:none;--hold:0;background:conic-gradient(#ebc152 calc(var(--hold) * 1%),#0000 0);-webkit-mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);mask:radial-gradient(circle,#0000 0 21px,#000 22px 27px,#0000 28px);filter:drop-shadow(0 0 2px #000)}
 #holdRing.go{animation:holdFill .45s linear forwards}
-@property --p{syntax:'<number>';inherits:false;initial-value:0}
-@keyframes holdFill{to{--p:100}}
+@property --hold{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes holdFill{to{--hold:100}}
 body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left third; the rest of the ground is for building (tap, drag) */
 
 /* crates (crates.js): the panel, and one being opened over everything */
 .lobby-panel[data-open="crates"]{width:min(560px,94vw)}
 #crates{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0 10px}
 #crates canvas{width:120px;height:108px;image-rendering:pixelated}#crates b{font-family:var(--display);font-weight:400;font-size:26px;line-height:1;color:var(--bone)}
-#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{max-width:270px;font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
+#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
+.crways{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:9px;width:min(300px,100%);text-align:left}.crways li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:baseline;font-size:14px;color:var(--bone)}
+.crways li i{grid-column:1/-1;display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}.crways li i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--gold)}.crways li.done i::after{background:var(--olive)}#crates .crways li.done small{color:var(--olive)}
 .crshow{display:flex;align-items:center;gap:14px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .crshow canvas{width:300px;height:172px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}
 .crshow div{display:grid;gap:5px;justify-items:start;padding-right:10px}.crshow b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--bone)}.crshow span{font-size:13px}.crshow small{font-size:12px;color:var(--bone-mute)}.crshow .word{min-height:40px;padding:8px 16px}
@@ -1095,7 +1099,8 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 .lobby-nav button.hascrate{position:relative}
 .lobby-nav button.hascrate::after{content:attr(data-n);position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;font-size:10.5px;line-height:15px;text-align:center;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
 .cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
-.unlock .cratepic{width:30px;height:24px;margin:6px;background:linear-gradient(#5a3a22,#5a3a22) 0 7px/100% 2px no-repeat,linear-gradient(90deg,transparent 12px,#ebc152 12px 18px,transparent 18px),linear-gradient(#9c6a3e,#8a5a34);box-shadow:0 0 0 2px #000}
+.unlock .cratepic{width:30px;height:24px;margin:6px}
+.cratepic{flex:none;background:linear-gradient(#5a3a22,#5a3a22) 0 7px/100% 2px no-repeat,linear-gradient(90deg,transparent 12px,#ebc152 12px 18px,transparent 18px),linear-gradient(#9c6a3e,#8a5a34);box-shadow:0 0 0 2px #000}
 #crateBox{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--r) 20%,#120c09) 0,#0b0706f7 62%);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #crateBox[hidden]{display:none}
 #crTap{background:none;border:0;box-shadow:none;padding:0;cursor:pointer;outline-offset:-6px}
@@ -1104,7 +1109,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crSay{margin:0;font-family:var(--display);font-size:26px;line-height:1;color:var(--bone)}#crSay:empty{display:none}
 #crName{display:grid;gap:4px;animation:popIn .3s ease-out}#crName[hidden]{display:none}#crName b{font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;color:var(--bone)}#crName small{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--r)}
 #crBtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;animation:fadeIn .3s .15s both}#crBtns[hidden]{display:none}#crBtns button:not(.big){min-height:44px;padding:8px 16px;background:#2a1e14;color:var(--bone);border:0;border-radius:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line)}#crBtns .big{font-size:24px;padding:10px 28px}
-@media (max-height:500px){#crates{gap:9px;padding:4px 0}#crates canvas{width:80px;height:72px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
+@media (max-height:500px){#crates{gap:7px;padding:0}#crates canvas{width:60px;height:54px}.crways{gap:6px}.crways li{font-size:13px;gap:3px 10px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
   #crFoot{height:104px;gap:7px}#crCanvas{width:min(760px,100vw,calc((100vh - 108px)*1.532))}#crName b{font-size:28px}#crName small{font-size:11px}#crBtns .big{font-size:19px;padding:8px 22px}}
 @media (max-width:460px){.crshow{flex-direction:column;align-items:stretch;padding-bottom:10px}.crshow canvas{align-self:center}.crshow div{padding:0 12px}}
 #crateBox.hit{animation:crHit .42s steps(12)}
@@ -1281,7 +1286,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.15.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.16.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1366,12 +1371,12 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.15.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.16.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.15.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.16.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1392,7 +1397,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.15.0";
+const ARENA_VERSION = "0.16.0";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -1724,6 +1729,97 @@ const mapTiles = cfg => Math.max(80, Math.min(170, Math.round(cfg.map.baseTiles 
 return { BASE_CONFIG, PLAYTEST, players, makeConfig, mapTiles };
 })();
 
+// ---- shared/progress.js ----
+const __shared_progress_js = (() => {
+
+// PROGRESS: what a match is worth in XP, the levels XP adds up to, and today's three challenges.
+// Plain rules with no screen and no storage, so the online server can use the same ones later (see PLAN.md).
+
+// XP from one level to the next: 300 for level 1 to 2, then 60 more each level.
+const LEVEL_XP = lv => 300 + 60 * (lv - 1);
+function levelOf(xp) {
+  let lv = 1;
+  while (xp >= LEVEL_XP(lv)) { xp -= LEVEL_XP(lv); lv++; }
+  return { level: lv, into: xp, need: LEVEL_XP(lv) };
+}
+
+// Where your team finished: 1 for first. Teams level on points share a place.
+function placeOf(m, team) {
+  const mine = m.teams[team].score;
+  return 1 + m.teams.filter(t => t.score > mine).length;
+}
+
+// One match's XP, line by line: [{ label, xp }]. Only lines worth something are listed.
+function matchXP(m, me, left = false) {
+  const lines = [], add = (label, xp) => { if (xp > 0) lines.push({ label, xp: Math.round(xp) }); };
+  const place = placeOf(m, me.team), won = m.winner === me.team;
+  add('Played the match', 100);
+  if (left) { /* left early: no place */ } else if (won) add('Won the match', 150);
+  else if (place === 2) add('Second place', 60);
+  add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
+  add(`${me.assists} assist${me.assists === 1 ? '' : 's'}`, (me.assists || 0) * 4);
+  add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
+  add(`${me.wrecked} building${me.wrecked === 1 ? '' : 's'} wrecked`, me.wrecked * 20);
+  add(`${me.built} piece${me.built === 1 ? '' : 's'} built`, Math.min(60, me.built * 2));
+  add(`${me.chests} chest${me.chests === 1 ? '' : 's'} opened`, Math.min(30, me.chests * 3));
+  add(`${Math.round(me.dmgDealt)} damage`, Math.min(60, Math.floor(me.dmgDealt / 50)));
+  return { lines, total: lines.reduce((a, l) => a + l.xp, 0), place, won };
+}
+
+// What not winning takes off again. It grows with your level, so a level settles where you play instead of only ever going up:
+// last place costs the most, the places between less (second of three about breaks even), the winner nothing. Nobody loses
+// XP below level XP_SAFE, and nobody is taken back under it.
+const XP_SAFE = 3;
+function lossXP(level, place, teams, won) {
+  if (won || level < XP_SAFE || teams < 2) return 0;
+  const k = Math.min(1, Math.max(1, place - 1) / (teams - 1));     // 0: first, 1: last
+  return Math.round((k * 30 * level + Math.max(0, 2 * k - 1) * 100) / 5) * 5;
+}
+const XP_FLOOR = Array.from({ length: XP_SAFE - 1 }, (v, i) => LEVEL_XP(i + 1)).reduce((a, v) => a + v, 0);
+// Your XP after a match that earned this much and cost that much.
+const settleXP = (xp, earned, cost) => (earned >= cost ? xp + earned - cost : Math.max(Math.min(xp, XP_FLOOR), xp + earned - cost));
+// Leaving early counts as last place, and never as a gain: what it does to your XP (0 or less).
+function quitXP(m, me, xp) {
+  const lines = matchXP(m, me, true).lines, earned = lines.reduce((a, l) => a + l.xp, 0);
+  return Math.min(0, settleXP(xp, earned, lossXP(levelOf(xp).level, m.teams.length, m.teams.length, false)) - xp);
+}
+
+// Daily challenges: three a day, the same for everyone that day, each worth 200 XP. Progress adds up over the day's
+// matches. stat(me, m, won) is how much one match counts toward it.
+const CHALLENGE_XP = 200;
+const CHALLENGES = [
+  { id: 'kills', text: 'Take down 12 enemies', n: 12, stat: me => me.kills },
+  { id: 'build', text: 'Build 30 pieces', n: 30, stat: me => me.built },
+  { id: 'chests', text: 'Open 15 chests', n: 15, stat: me => me.chests },
+  { id: 'hearth', text: 'Help put out an enemy Hearth', n: 1, stat: (me, m) => m.teams[me.team].hearths },
+  { id: 'wreck', text: 'Wreck 3 enemy buildings', n: 3, stat: me => me.wrecked },
+  { id: 'win', text: 'Win 2 matches', n: 2, stat: (me, m, won) => (won ? 1 : 0) },
+  { id: 'damage', text: 'Deal 3000 damage', n: 3000, stat: me => Math.round(me.dmgDealt) },
+  { id: 'ships', text: 'Open 2 supply crates', n: 2, stat: me => me.ships },
+  { id: 'play', text: 'Play 3 matches', n: 3, stat: () => 1 },
+];
+// The day's three, picked from the date (YYYY-MM-DD) so everyone gets the same ones.
+function challengesFor(day) {
+  let h = 2166136261;
+  for (const c of day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
+  const pool = CHALLENGES.slice(), out = [];
+  while (out.length < 3) { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
+  return out;
+}
+const FIRST_WIN_XP = 150;
+
+// CRATES, always with a skin you don't have (client/crates.js). Four ways to get one: every CRATE_LEVELS levels, every CRATE_WINS wins, each day you
+// finish all three challenges, and now and then one lies in the big chests in the middle or in a supply crate (CRATE_FIND: how often).
+const CRATE_LEVELS = 3;
+const CRATE_WINS = 5;
+const CRATE_FIND = { big: 0.07, ship: 0.1 };
+const cratesFor = (from, to, each = CRATE_LEVELS) => Math.max(0, Math.floor(to / each) - Math.floor(from / each));
+// Wins from before they gave crates (0.16.0): the last three crates' worth still count.
+const winsPaid = wins => Math.max(0, wins - CRATE_WINS * 3);
+
+return { LEVEL_XP, levelOf, placeOf, matchXP, XP_SAFE, lossXP, settleXP, quitXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP, CRATE_LEVELS, CRATE_WINS, CRATE_FIND, cratesFor, winsPaid };
+})();
+
 // ---- shared/rng.js ----
 const __shared_rng_js = (() => {
 
@@ -1786,8 +1882,9 @@ const WEAPONS = {
   // Mace: slow and short. Someone it hits while they sprint takes smash times as much and can't sprint again for trip seconds
   // (they can still walk and roll); everyone else within splash.r of whoever it hits takes splash.dmg of the blow.
   mace:   { name: 'Mace',   kind: 'melee', dmg: 32, reach: 21, arc: 1.3, windup: 0.3, active: 0.08, recover: 0.5, moveMul: 0.45, knock: 120, lunge: 50, sfx: 'heavy', smash: 1.5, trip: 0.8, splash: { r: 26, dmg: 0.4 } },
-  // Scythe: a wide, slow sweep. Full damage at the end of the blade (beyond tip of its reach), near times that closer in; it pulls instead of pushing.
-  scythe: { name: 'Scythe', kind: 'melee', dmg: 32, reach: 31, arc: 2.8, windup: 0.22, active: 0.1, recover: 0.42, moveMul: 0.5, knock: -40, lunge: 20, sfx: 'reap', tip: 0.5, near: 0.7 },
+  // Scythe: a wide, slow sweep in two halves. The outer half (beyond tip of its reach) hooks: far times the damage, and it drags them in
+  // (hook: how hard) to where the next one lands in full. Connor: more damage further away made no sense with a pull.
+  scythe: { name: 'Scythe', kind: 'melee', dmg: 33, reach: 31, arc: 2.8, windup: 0.26, active: 0.1, recover: 0.34, moveMul: 0.5, knock: 30, lunge: 20, sfx: 'reap', tip: 0.5, far: 0.6, hook: 150 },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
@@ -1985,15 +2082,16 @@ const UNLOCKS = {
   outfit: [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 5, 8, 11, 15],
 };
 const unlockLevel = (k, i) => (UNLOCKS[k] && UNLOCKS[k][i]) || 1;
-// SKINS, out of crates (client/crates.js): how your Golem, the buildings you put up, your Fireball and your other spells look, to everybody. Looks only:
+// SKINS, out of crates (client/crates.js): how your Golem, the buildings you put up, your Fireball, your other spells, your swings and you look, to everybody. Looks only:
 // nothing here changes a rule. (Buildings: the big ones, each in its builder's skin. Walls,
 // fences and doors are shared and join up, so they're always plain: teammates' skins can't clash. Connor, 24 Dec.) 0 is the plain one everyone has. Saves keep the number: add new ones at the end of a list. tier: SKIN_TIERS.
 //   golem, build   cols: stone and wood, dark to light. gem: crystal, light to dark. fleck, every: a pixel here and there in another colour.
-//                  pat: that other colour as a pattern instead (stripes, check, drip, shine).
+//                  pat: that other colour as a pattern instead (stripes, check, drip, shine, spots, patches). bands: several sets of cols, in slanting bands.
 //   fire           bit: little leaves, petals, stars... that fly with it (BITS in client/skins.js; magic too).
 //                  cols: white-hot, then cooler: six. magic: brightest to deepest: four. sets: several of those, one after another.
 const RAINBOW = [['#ffffff', '#ffd1d1', '#ff6a6a', '#e03a4a', '#a8203a', '#5a1020'], ['#ffffff', '#fff0b0', '#ffc23c', '#f08a1e', '#b85a12', '#5e2c0a'], ['#ffffff', '#e0ffc8', '#8fe65a', '#46b83a', '#23802e', '#0f401c'],
   ['#ffffff', '#c8fff6', '#4fe0d8', '#22a8c0', '#176a94', '#0c3450'], ['#ffffff', '#d4e0ff', '#7aa0ff', '#4a6af0', '#3040b0', '#181f5e'], ['#ffffff', '#ffd6fa', '#f07ae0', '#c444c0', '#842a90', '#401248']];
+const AURORA = [['#ffffff', '#d0ffe8', '#6af0b0', '#2cb888', '#1c7a6c', '#0c3a3c'], ['#ffffff', '#c8fbff', '#5cd8e8', '#2c9ac8', '#20609c', '#0e2a50'], ['#ffffff', '#e8d4ff', '#b48cff', '#7c50e0', '#4c2c9c', '#22124e']];
 const SKIN_TIERS = [{ name: 'Everyone’s', color: '#d8ccb4', odds: 0 }, { name: 'Fine', color: '#9bbb55', odds: 50 }, { name: 'Rare', color: '#5b9bd5', odds: 28 }, { name: 'Epic', color: '#b46aff', odds: 14 }, { name: 'Legendary', color: '#ebc152', odds: 6.5 }, { name: 'Mythic', color: '#ff4a6e', odds: 1.5 }];   // odds: of 100 crates
 const SKINS = {
   golem: [{ name: 'Stone' },
@@ -2006,7 +2104,14 @@ const SKINS = {
     { name: 'Cobalt check', tier: 3, cols: ['#1a2c6a', '#28469c', '#3c68cc', '#6c98ee', '#c0dcff'], gem: ['#ffffff', '#fff0a8', '#ebc152'], fleck: '#e8f0ff', pat: 'check' },
     { name: 'Molten', tier: 4, cols: ['#1d1416', '#33201f', '#4a2c26', '#6a3a2a', '#ff8a2b'], gem: ['#fff6d0', '#ffd463', '#ff5a1e'], fleck: '#ff7a2b', every: 9 },
     { name: 'Solid gold', tier: 4, cols: ['#7a4a10', '#b0761a', '#e2ac34', '#ffd463', '#fff6c8'], gem: ['#ffffff', '#ffc8d0', '#e03a4a'], fleck: '#ffffff', pat: 'shine' },
-    { name: 'Starforged', tier: 5, cols: ['#141432', '#22224e', '#343674', '#4e52a0', '#8c92e0'], gem: ['#ffffff', '#ffe8ff', '#ff8fe0'], fleck: '#ffffff', every: 21 }],
+    { name: 'Starforged', tier: 5, cols: ['#141432', '#22224e', '#343674', '#4e52a0', '#8c92e0'], gem: ['#ffffff', '#ffe8ff', '#ff8fe0'], fleck: '#ffffff', every: 21 },
+    { name: 'Copper', tier: 1, cols: ['#5a2a18', '#8c4a28', '#c0703c', '#e09a64', '#f8d0a8'], gem: ['#f0fffc', '#a8f0e4', '#3cc4b8'], fleck: '#6cc4a8', pat: 'drip' },
+    { name: 'Cookie', tier: 2, cols: ['#7a4a22', '#a8703a', '#d09a58', '#e8c084', '#fae4b8'], gem: ['#ffffff', '#ffd1e0', '#ff82ac'], fleck: '#4a2814', pat: 'spots' },
+    { name: 'Slime', tier: 2, cols: ['#1c5a2c', '#2c8a3c', '#4cc04c', '#8ce86a', '#dcffb0'], gem: ['#ffffff', '#f0ffd0', '#c4f06a'], fleck: '#c8ff8c', pat: 'drip' },
+    { name: 'Cow', tier: 3, cols: ['#8c8478', '#bcb4a6', '#e2dccf', '#f6f2ea', '#ffffff'], gem: ['#ffffff', '#ffd1dc', '#ff8fa8'], fleck: '#2c2628', pat: 'patches' },
+    { name: 'Candy cane', tier: 3, cols: ['#a89c98', '#cfc6c0', '#efe8e2', '#fbf8f4', '#ffffff'], gem: ['#f0ffe8', '#a8f08a', '#3cb84a'], fleck: '#e0364a', pat: 'stripes' },
+    { name: 'Poison', tier: 4, cols: ['#161a14', '#242c20', '#36422e', '#4c5c3e', '#a4ff3c'], gem: ['#fbffd8', '#d4ff5a', '#86e01c'], fleck: '#9cff2c', pat: 'drip' },
+    { name: 'Rainbow', tier: 5, gem: ['#ffffff', '#fff6d0', '#ffe07a'], bands: RAINBOW.map(r => [r[4], r[3], r[2], r[1], '#ffffff']) }],
   build: [{ name: 'Plain' }],                              // (no building skins any more, 0.12.0. The place stays: a look's skins go by their order, on older pages too)
   fire: [{ name: 'Fire' },
     { name: 'Emerald', tier: 1, cols: ['#f2ffe0', '#c4f58a', '#7ddc4a', '#46b83a', '#23802e', '#123f1c'] },
@@ -2018,7 +2123,14 @@ const SKINS = {
     { name: 'Snowball', tier: 3, bit: 'flake', cols: ['#ffffff', '#f2fbff', '#cfeaff', '#9ccdf0', '#6a9cc8', '#35587c'] },
     { name: 'Shadow', tier: 4, cols: ['#ffffff', '#d8b0ff', '#7a2ad0', '#3c1466', '#241038', '#0e0816'] },
     { name: 'Shooting star', tier: 4, bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#7a9cff', '#3c50c0', '#181f5e'] },
-    { name: 'Rainbow', tier: 5, sets: RAINBOW }],
+    { name: 'Rainbow', tier: 5, sets: RAINBOW },
+    { name: 'Mint', tier: 1, cols: ['#f4fffa', '#c0ffe4', '#6ef0c0', '#30c498', '#1c7e68', '#0e3e38'] },
+    { name: 'Poison', tier: 2, bit: 'bubble', cols: ['#fbffd8', '#dcff6a', '#a4f02c', '#66b81c', '#3a6c1c', '#1c3414'] },
+    { name: 'Lucky clover', tier: 3, bit: 'clover', cols: ['#fbffe8', '#c4f58a', '#6cd04c', '#3a9c3c', '#226a30', '#103a20'] },
+    { name: 'Bats', tier: 3, bit: 'bat', cols: ['#fff0d0', '#ffae48', '#8a4cc8', '#5a2a94', '#38185e', '#180a2c'] },
+    { name: 'Ghost fire', tier: 4, bit: 'ghost', cols: ['#ffffff', '#e4fff8', '#a0f4ec', '#54bcd0', '#2c6e94', '#142c48'] },
+    { name: 'Butterflies', tier: 4, bit: 'butterfly', cols: ['#ffffff', '#ffe28a', '#ff9a5c', '#e05a9c', '#8a3aa8', '#3a1658'] },
+    { name: 'Aurora', tier: 5, sets: AURORA }],
   magic: [{ name: 'Plain magic' },
     { name: 'Amber', tier: 1, cols: ['#fff6d0', '#ffd48a', '#e8963a', '#9c5419'] },
     { name: 'Tide', tier: 1, cols: ['#f0fffc', '#a8f0e4', '#3cc4b8', '#1d6e7a'] },
@@ -2029,7 +2141,14 @@ const SKINS = {
     { name: 'Blossom', tier: 3, bit: 'petal', cols: ['#ffffff', '#ffe0ec', '#ff9cc4', '#a83a6c'] },
     { name: 'Heartfelt', tier: 3, bit: 'heart', cols: ['#fff0f4', '#ffb0c4', '#ff5a80', '#a01c44'] },
     { name: 'Starlight', tier: 4, bit: 'star', cols: ['#ffffff', '#cfd8ff', '#5a68d8', '#1e2260'] },
-    { name: 'Rainbow', tier: 5, sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) }],
+    { name: 'Rainbow', tier: 5, sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) },
+    { name: 'Citrus', tier: 1, cols: ['#fdffe0', '#f0f58a', '#c8d83c', '#7a8a1c'] },
+    { name: 'Moonlight', tier: 1, cols: ['#ffffff', '#e4e8f4', '#a8b4d0', '#5a6484'] },
+    { name: 'Bubbles', tier: 2, bit: 'bubble', cols: ['#ffffff', '#d4f6ff', '#7ccff0', '#3a86b8'] },
+    { name: 'Melody', tier: 3, bit: 'note', cols: ['#fff8e0', '#ffd98a', '#f0a03c', '#8a4c9c'] },
+    { name: 'Bats', tier: 3, bit: 'bat', cols: ['#f4e4ff', '#c49af0', '#7a48b8', '#341858'] },
+    { name: 'Butterflies', tier: 4, bit: 'butterfly', cols: ['#ffffff', '#ffe28a', '#ff8ac0', '#7a3ab0'] },
+    { name: 'Aurora', tier: 5, sets: AURORA.map(r => [r[0], r[1], r[2], r[4]]) }],
 };
 // Auras (only Legendary and Mythic: Connor wants them rare): round you as you go about (drawAura in client/skins.js). cols: brightest to deepest. move: rise (up from your feet), orbit (round you), fall, bolt.
 SKINS.aura = [{ name: 'None' },
@@ -2041,13 +2160,40 @@ SKINS.aura = [{ name: 'None' },
   { name: 'Lovestruck', tier: 4, move: 'rise', bit: 'heart', cols: ['#fff0f4', '#ffb0c4', '#ff5a80', '#a01c44'] },
   { name: 'Storm', tier: 5, move: 'bolt', cols: ['#ffffff', '#cfe4ff', '#7aa8ff', '#3a50c8'] },
   { name: 'Halo of stars', tier: 5, move: 'orbit', bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#b8862a'] },
-  { name: 'Void', tier: 5, move: 'rise', cols: ['#f0d8ff', '#b46aff', '#6a24c0', '#1e0c38'] }];
+  { name: 'Void', tier: 5, move: 'rise', cols: ['#f0d8ff', '#b46aff', '#6a24c0', '#1e0c38'] },
+  { name: 'Bubbles', tier: 4, move: 'rise', bit: 'bubble', cols: ['#ffffff', '#d4f6ff', '#7ccff0', '#3a86b8'] },
+  { name: 'Butterflies', tier: 4, move: 'orbit', bit: 'butterfly', cols: ['#ffffff', '#ffd98a', '#ff8ac0', '#7a3ab0'] },
+  { name: 'Melody', tier: 4, move: 'rise', bit: 'note', cols: ['#fff8e0', '#ffe28a', '#f0a03c', '#8a4c1c'] },
+  { name: 'Bat swarm', tier: 4, move: 'orbit', bit: 'bat', cols: ['#e4d0ff', '#9a6ad0', '#54308a', '#1c0c34'] },
+  { name: 'Haunted', tier: 5, move: 'orbit', bit: 'ghost', cols: ['#ffffff', '#f0fffc', '#a8f0ec', '#2c4a64'] },
+  { name: 'Rainbow', tier: 5, move: 'orbit', bit: 'star', sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) }];
+// Weapon trails: the sweep behind your swings and the streak behind your arrows (drawSlash and drawStreak in client/skins.js). cols: the edge, then inward.
+SKINS.trail = [{ name: 'Plain' },
+  { name: 'Ember', tier: 1, cols: ['#fff0c0', '#ffae48', '#e8632a', '#8a2c1a'] },
+  { name: 'Tide', tier: 1, cols: ['#f0fffc', '#8af0e4', '#30b8b4', '#1d5e74'] },
+  { name: 'Moss', tier: 1, cols: ['#fbffe0', '#c4e86a', '#7aae3a', '#3e5e24'] },
+  { name: 'Violet', tier: 2, cols: ['#fbf4ff', '#d8b0ff', '#9a5cf0', '#4c2494'] },
+  { name: 'Coral', tier: 2, cols: ['#fff4f0', '#ffb8a4', '#ff6c6a', '#9c2c4c'] },
+  { name: 'Leaves', tier: 2, bit: 'leaf', cols: ['#fff2c0', '#f6b04a', '#d9742a', '#8a3218'] },
+  { name: 'Petals', tier: 3, bit: 'petal', cols: ['#ffffff', '#ffe0ec', '#ff9cc4', '#c85a88'] },
+  { name: 'Frost', tier: 3, bit: 'flake', cols: ['#ffffff', '#e4f6ff', '#94ccf4', '#4a7eb4'] },
+  { name: 'Hearts', tier: 3, bit: 'heart', cols: ['#fff0f4', '#ffb0c4', '#ff5a80', '#a01c44'] },
+  { name: 'Bats', tier: 3, bit: 'bat', cols: ['#f4e4ff', '#b48ae8', '#6a3ca8', '#281048'] },
+  { name: 'Stardust', tier: 4, bit: 'star', cols: ['#ffffff', '#fff6b0', '#ffd463', '#6a70e0'] },
+  { name: 'Butterflies', tier: 4, bit: 'butterfly', cols: ['#ffffff', '#ffd98a', '#ff8ac0', '#7a3ab0'] },
+  { name: 'Rainbow', tier: 5, sets: RAINBOW.map(r => [r[0], r[1], r[2], r[4]]) }];
+// Headwear that only comes out of crates: worn in place of what you have on (hat: its shape, in client/body.js). Customize has it under Headwear.
+SKINS.head = [{ name: 'None' },
+  { name: 'Straw hat', tier: 1, hat: 'straw' }, { name: 'Laurel wreath', tier: 1, hat: 'laurel' },
+  { name: 'Flower crown', tier: 2, hat: 'flower' }, { name: 'Fox ears', tier: 2, hat: 'fox' }, { name: 'Party hat', tier: 2, hat: 'party' },
+  { name: 'Bunny ears', tier: 3, hat: 'bunny' }, { name: 'Witch hat', tier: 3, hat: 'witch' }, { name: 'Top hat', tier: 3, hat: 'tophat' }, { name: 'Santa hat', tier: 3, hat: 'santa' },
+  { name: 'Champion’s helm', tier: 4, hat: 'plume' }, { name: 'Antlers', tier: 4, hat: 'antlers' }, { name: 'Halo', tier: 5, hat: 'halo' }];
 const SKIN_KINDS = Object.keys(SKINS);
 // The look to draw from saved choices. team (one of TEAMS): wear its colour on the tunic, your outfit colour as trim.
 function lookFrom(c = {}, team = null) {
   const pick = k => { const o = CUSTOM[k].options, i = Number.isInteger(c[k]) && c[k] >= 0 && c[k] < o.length ? c[k] : DEFAULT_LOOK[k]; return o[i]; };
   const outfit = pick('outfit'), skins = SKIN_KINDS.map(k => (Number.isInteger(c[k]) && c[k] > 0 && c[k] < SKINS[k].length ? c[k] : 0));
-  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'), hat: pick('hat'),
+  return { body: pick('body'), style: pick('style'), skin: pick('skin'), hair: pick('hair'), eyes: pick('eyes'), hat: SKINS.head[skins[SKIN_KINDS.indexOf('head')]].hat || pick('hat'),
     tunic: team ? [team.color, team.shade] : outfit, trim: team ? outfit[0] : '#5a3a22', outfit, ...(skins.some(Boolean) ? { skins } : {}) };
 }
 
@@ -3172,10 +3318,10 @@ function meleeHits(m, f, a, D) {
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
-    const run = D.smash && g.sprinting, tip = D.tip && d < D.reach * D.tip + g.r ? D.near : 1;   // (the mace on someone sprinting; the scythe closer in than its blade)
-    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * tip;
-    if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) continue;
-    f.hits++; struck.push(g);
+    const run = D.smash && g.sprinting, far = D.tip && d >= D.reach * D.tip + g.r, push = far ? -D.hook : D.knock;   // (the mace on someone sprinting; the scythe's outer half hooks)
+    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * (far ? D.far : 1);
+    if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * push, Math.sin(ang) * push)) continue;
+    if (far) a.hooked = true; f.hits++; struck.push(g);
     if (run) { g.tripT = m.time + D.trip; g.sprinting = false; }
     if (D.splash) emit(m, 'smash', { id: g.id, by: f.id, run: !!run, x: g.x, y: g.y });
   }
@@ -3804,8 +3950,8 @@ function botLook(m, T) {
   if (c.style === 5 && rnd(m) < 0.6) c.style = 0;     // fewer bald heads
   c.hat = rnd(m) < 0.55 ? 0 : Math.min(c.hat, 4);      // bots wear the plainer hats (the horned helm and crown are earned)
   if (c.outfit >= 10) c.outfit -= 10;
-  // about one in three has a skin from a crate, never better than Rare, and none for buildings. Not from the match's dice.
-  const q = Math.imul((m.seed | 0) ^ (m.nextId * 7919), 2654435761) >>> 0, on = ['golem', 'fire', 'magic'][(q >>> 20) % 9]; if (on) { const ok = SKINS[on].map((s, i) => i).filter(i => i && SKINS[on][i].tier < 3); c[on] = ok[(q >>> 9) % ok.length]; }
+  // about one in three has a skin from a crate, never better than Rare. Not from the match's dice.
+  const q = Math.imul((m.seed | 0) ^ (m.nextId * 7919), 2654435761) >>> 0, on = ['golem', 'fire', 'magic', 'trail', 'head'][(q >>> 20) % 15]; if (on) { const ok = SKINS[on].map((s, i) => i).filter(i => i && SKINS[on][i].tier < 3); c[on] = ok[(q >>> 9) % ok.length]; }
   return lookFrom(c, T);
 }
 // The weapon your team's armory gives you (the kind you picked, at the armory's level), or null with no armory.
@@ -5772,7 +5918,8 @@ function fight(m, f, b, I, tgt, dt) {
       return { x: tgt.x, y: tgt.y };
     }
   }
-  const want = D.reach + tgt.r - 4;
+  if (f.act && f.act.hooked) b.inT = m.time + 1.2;             // a scythe that hooked them: step in, where the next one lands in full
+  const want = D.tip && b.inT > m.time ? D.reach * D.tip + tgt.r - 6 : D.reach + tgt.r - 4;
   if (!clear && d > want) steer(m, f, b, I, tgt.x, tgt.y, dt, 0);
   else if ((tgt.mech ? Math.hypot(tgt.x - X, tgt.y - Y) : d) > want) {
     const weave = d > want + 30 ? b.sk.strafe * 0.55 : 0;
@@ -6009,18 +6156,18 @@ function rgba(col) {
   RGBA.set(col, v);
   return v;
 }
-function spritePixels(rows, pal = PAL, outline = OUTLINE) {
+function spritePixels(rows, pal = PAL, outline = OUTLINE) {   // ('.': nothing there; '_': nothing, and no outline either)
   const h = rows.length, w = Math.max(...rows.map(r => r.length)), W = w + 2, H = h + 2, px = new Uint32Array(W * H);
-  const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.';
+  const filled = (i, j) => j >= 0 && j < h && i >= 0 && i < rows[j].length && rows[j][i] !== '.' && rows[j][i] !== '_';
   if (outline) {
     const o = rgba(outline);
     for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-      if (filled(i, j)) continue;
+      if (filled(i, j) || (rows[j] && rows[j][i] === '_')) continue;
       if (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1)) px[(j + 1) * W + i + 1] = o;
     }
   }
   for (let j = 0; j < h; j++) for (let i = 0; i < rows[j].length; i++) {
-    const ch = rows[j][i]; if (ch === '.') continue;
+    const ch = rows[j][i]; if (ch === '.' || ch === '_') continue;
     px[(j + 1) * W + i + 1] = rgba(pal[ch] || '#f0f');
   }
   return { w: W, h: H, px };
@@ -6906,7 +7053,7 @@ const ROLL = ['...hhhh...', '..hhhhhh..', '.hhhhhhaa.', '.aaaaaaaa.', 'aaaAaasaa
 // At the diagonals (fdiag, bdiag: turned to the right) the middle of the face and what's on the back of the head move with the head,
 // and the nearer side (left in fdiag, right in bdiag) shows more than the far one. All of them, all views: tools/sprite_sheet.mjs.
 const HAIRY = c => c === 'h' || c === 'H';
-const COVERS = ['hood', 'cap', 'helm', 'horns'];      // these hide the hair on top (no spikes or bun poking through)
+const COVERS = ['hood', 'cap', 'helm', 'horns', 'straw', 'party', 'witch', 'tophat', 'santa', 'plume'];      // these hide the hair on top (no spikes or bun poking through)
 function styled(def, dir, style, body, hat) {
   if ((!style || style === 'short') && body !== 'b' && (!hat || hat === 'none')) return def;
   let rows = def.rows.map(r => [...r]), hand = [...def.hand];
@@ -6940,7 +7087,7 @@ function styled(def, dir, style, body, hat) {
     else if (dir === 'bdiag') shave((x, y) => (y < y0 + 2 && x >= mid - 2 && x <= mid + 1) || (y < y0 + 4 && (x === mid - 2 || x === mid - 1)));
     else shave((x, y) => y < y0 + 3 && (x === mid - 1 || x === mid));
   }
-  if (!covered && hat !== 'crown' && (style === 'spiky' || style === 'bun' || style === 'mohawk')) {   // these stand up above the head
+  if (!covered && !['crown', 'fox', 'bunny', 'antlers'].includes(hat) && (style === 'spiky' || style === 'bun' || style === 'mohawk')) {   // these stand up above the head
     const n = style === 'spiky' ? 1 : 2;
     addTop(n);
     if (style === 'spiky') for (let x = L + 1; x < R; x += 2) rows[0][x] = 'h';
@@ -6949,8 +7096,9 @@ function styled(def, dir, style, body, hat) {
     else if (dir !== 'front' && dir !== 'back') { for (let x = mid - 2; x <= mid + 1; x++) { rows[1][x] = x % 2 ? 'h' : 'H'; if (x % 2) rows[0][x] = 'h'; } }
     else { rows[0][mid - 1] = 'h'; rows[0][mid] = 'H'; rows[1][mid - 1] = 'h'; rows[1][mid] = 'H'; }
   }
-  // headwear
+  // headwear (up: k rows above the top of the head, wherever that is: the arms can be higher)
   const t = top;
+  const up = (k, x, c, over = '.') => put(top - k, x, c, over), wide = (k, a, b, c, over) => { for (let x = a; x <= b; x++) up(k, x, c, over); };
   const hairRows = (a, b, c) => { for (let y = t + a; y <= t + b; y++) for (let x = 0; x < W; x++) if (HAIRY(at(y, x)) || (c && 'sS'.includes(at(y, x)) && y < t + 3)) rows[y][x] = at(y, x) === 'H' ? 'U' : c || 'u'; };
   if (hat === 'band') {
     for (let x = L; x <= R; x++) put(t + 2, x, x % 3 ? 'u' : 'U', 'hHsS');
@@ -6970,7 +7118,7 @@ function styled(def, dir, style, body, hat) {
     addTop(2);
     const fx = { front: R - 1, fdiag: R - 2, side: mid, bdiag: L + 2 }[dir] || L + 1;   // (round the head with it)
     rows[1][fx] = 'v'; rows[0][fx - 1] = 'v'; rows[2][fx] = 'v'; rows[1][fx + 1] = 'u';
-  } else if (hat === 'helm' || hat === 'horns') {
+  } else if (hat === 'helm' || hat === 'horns' || hat === 'plume') {
     hairRows(0, 2, 'u');
     for (let x = L - 1; x <= R + 1; x++) put(t + 2, x, 'U', '.hHsSu');
     if (dir === 'front') { put(t + 3, mid - 1, 'U', 'sSk'); put(t + 3, mid, 'U', 'sSk'); put(t + 4, mid - 1, 'U', 'sS'); put(t + 4, mid, 'U', 'sS'); for (let y = t + 3; y < t + 5; y++) { put(y, L, 'U', 'hHsS'); put(y, R, 'U', 'hHsS'); } }
@@ -6978,6 +7126,13 @@ function styled(def, dir, style, body, hat) {
     else if (away) for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= R; x++) put(y, x, (y + x) % 4 ? 'u' : 'U', 'hH');
     else { for (let y = t + 3; y < t + 6; y++) for (let x = L; x <= mid + 1; x++) put(y, x, x === mid + 1 || y === t + 5 ? 'U' : 'u', 'hH'); const n = Math.max(...rows[t + 3].map((c, x) => ('sSk'.includes(c) ? x : -1))); put(t + 3, n, 'U', 'sS'); put(t + 4, n, 'U', 'sS'); }   // (side on: steel down over the ear and the back of the head, the nose guard at the front)
     if (dir === 'bdiag') put(t + 3, R, 'U', 'sS');
+    if (hat === 'plume') {                            // the crest: over the top and down the back, seen end on from the front
+      addTop(3); const row = (k, a, b) => { for (let x = a; x <= b; x++) up(k, x, x === a ? 'V' : 'v'); };
+      if (dir === 'side') { row(1, L, R - 2); row(2, L, R - 2); row(3, L + 2, R - 3); for (let y = 0; y < 6; y++) { up(-y, L - 1, 'v', '.uUhH'); if (y > 1) up(-y, L - 2, 'V'); } }
+      else if (dir === 'fdiag') { row(1, mid - 2, mid + 1); row(2, mid - 2, mid + 1); row(3, mid - 1, mid); up(0, mid - 3, 'v', '.uU'); up(-1, mid - 4, 'v', '.uU'); }
+      else if (dir === 'bdiag') { row(1, mid - 2, mid + 1); row(2, mid - 2, mid + 1); row(3, mid - 1, mid); for (let y = 0; y < 7; y++) { up(-y, mid - 2, 'V', '.uUhHsStaA'); up(-y, mid - 1, 'v', '.uUhHsStaA'); } }
+      else { for (let k = 1; k < 4; k++) row(k, mid - 1, mid); if (away) for (let y = 0; y < 7; y++) { up(-y, mid - 1, 'V', '.uUhHsStaA'); up(-y, mid, 'v', '.uUhHsStaA'); } }
+    }
     if (hat === 'horns') {
       addTop(2);
       if (dir === 'side') { rows[0][mid + 2] = 'v'; rows[1][mid + 2] = 'v'; rows[1][mid + 1] = 'v'; rows[2][mid + 1] = 'v'; rows[2][mid] = 'v'; rows[3][mid] = 'v'; rows[3][mid - 1] = 'v'; }   // (the near one, sweeping up and forward over the side of the helm; the far one is right behind it)
@@ -6991,6 +7146,40 @@ function styled(def, dir, style, body, hat) {
     rows[1][L + 1] = 'U'; rows[1][R - 1] = 'U';
     if (!away) rows[1][dir === 'side' ? R - 1 : dir === 'fdiag' ? mid + 1 : mid] = 'v';
     for (let x = L + 1; x <= R - 1; x++) put(2, x, 'U', 'hH');
+  } else if (hat === 'straw') {
+    addTop(1); wide(1, L + 2, R - 2, 'u'); wide(0, L + 1, R - 1, 'u', '.hHsS'); wide(-1, L + 1, R - 1, 'v', '.hHsS');
+    for (let x = L - 2; x <= R + 2; x++) up(-2, x, x % 3 ? 'u' : 'U', '.hHsS'); up(0, L + 2, 'U', 'u');
+  } else if (hat === 'laurel') {                      // leaves round the head, open at the brow
+    const open = facing ? (dir === 'front' ? [mid - 1, mid] : [mid + 1, mid + 2]) : [99, 99];
+    for (let x = L; x <= R; x++) { if (x >= open[0] && x <= open[1]) continue; up(-2, x, x % 2 ? 'u' : 'U', 'hHsS'); if (x % 2 && x > L && x < R) up(-1, x, 'u', 'hHsS'); }
+    up(-1, L, 'u'); up(-1, R, 'u'); if (away) up(-3, dir === 'bdiag' ? mid - 2 : mid, 'v', 'hH');
+  } else if (hat === 'flower') {
+    for (let x = L; x <= R; x++) { const n = (x - L) % 3, c = n > 1 ? 'U' : 'uvq'[Math.floor((x - L) / 3)]; up(-2, x, c, 'hHsS'); up(-1, x, c, n > 1 ? 'hHsS' : '.hHsS'); }   // (three blossoms, leaves between)
+  } else if (hat === 'fox') {
+    addTop(3);
+    if (dir === 'side') { up(3, mid - 1, 'U'); wide(2, mid - 1, mid, 'u'); wide(1, mid - 2, mid + 1, 'u'); up(1, mid, 'v', 'u'); up(1, mid - 1, 'v', 'u'); }
+    else for (const [e, d] of [[L, 1], [R, -1]]) { up(2, e, 'U'); up(1, e, 'u'); up(1, e + d, 'u'); up(0, e, 'u'); up(0, e + d, away ? 'u' : 'v'); up(0, e + 2 * d, 'u', '.hHsS'); up(-1, e, 'u'); }
+  } else if (hat === 'bunny') {
+    addTop(6); const ear = (x, d, n) => { for (let k = 0; k <= n; k++) { up(k, x, 'u'); up(k, x + d, k === n || away ? (away ? 'U' : 'u') : 'v'); } };
+    if (dir === 'side') { ear(mid - 3, 1, 4); ear(mid, 1, 6); } else if (dir === 'fdiag') { ear(L + 1, 1, 6); ear(R - 1, -1, 5); } else if (dir === 'bdiag') { ear(L + 1, 1, 5); ear(R - 1, -1, 6); } else { ear(L + 1, 1, 6); ear(R - 1, -1, 6); }
+  } else if (hat === 'party') {
+    addTop(6); wide(0, mid - 3, mid + 2, 'u', '.hHsS'); [[-3, 2], [-2, 1], [-2, 1], [-1, 0], [-1, 0]].forEach(([a, b], k) => { for (let x = mid + a; x <= mid + b; x++) up(k, x, (x + k) % 4 < 2 ? 'u' : 'U', k ? '.' : '.u'); });
+    wide(5, mid - 1, mid, 'v'); up(6, mid - 1, 'v'); up(6, mid, 'v');
+  } else if (hat === 'witch') {
+    addTop(6); for (let x = L - 2; x <= R + 2; x++) up(-2, x, x < L ? 'U' : 'u', '.hHsS'); wide(-1, L + 1, R - 1, 'v', '.hHsS'); if (facing) up(-1, dir === 'front' ? mid : mid + 1, 'q', 'v');
+    [[-3, 2], [-2, 1], [-2, 1], [-1, 1], [0, 1], [1, 2], [2, 3]].forEach(([a, b], k) => { for (let x = mid + a; x <= mid + b; x++) up(k, x, x === mid + a ? 'U' : 'u', '.hHsS'); });
+  } else if (hat === 'tophat') {
+    addTop(5); for (let x = L - 1; x <= R + 1; x++) up(-2, x, 'u', '.hHsS'); wide(-1, L + 1, R - 1, 'v', '.hHsS'); for (let k = 0; k < 5; k++) for (let x = L + 1; x < R; x++) up(k, x, x === L + 1 ? 'U' : x === R - 2 && k < 4 ? 'q' : 'u', '.hHsS'); wide(5, L + 1, R - 1, 'U');
+  } else if (hat === 'santa') {
+    addTop(3); for (let x = L - 1; x <= R + 1; x++) up(-2, x, 'q', '.hHsS'); wide(-1, L, R, 'u', '.hHsS'); wide(0, L + 1, R - 1, 'u', '.hHsS'); up(0, L + 1, 'U', 'u'); up(-1, L, 'U', 'u');
+    const d = dir === 'side' || dir === 'fdiag' ? -1 : 1, e = d < 0 ? L : R; wide(1, L + 2, R - 1, 'u'); wide(2, mid - 1, mid + 2, 'u'); if (d < 0) { wide(1, L + 1, L + 1, 'u'); up(2, mid - 2, 'u'); }
+    up(2, e - d, 'u'); up(1, e, 'u'); up(0, e, 'U'); for (const k of [1, 0]) for (const x of [1, 2]) up(k, e + d * x, 'q');       // (the end hangs over, with its bobble)
+  } else if (hat === 'antlers') {
+    addTop(5); const P = [[0, 1], [1, 1], [2, 1], [2, 0], [2, -1], [3, 1], [4, 1], [3, -2], [2, -2], [4, -2], [5, -2]];   // (a stem that forks: one point up, one out and up)
+    if (dir === 'side') { for (const [k, x] of [[1, 2], [2, 2], [2, 3], [3, 3], [4, 3]]) up(k, mid + x, 'U'); for (const [k, x] of P) up(k, mid - 1 + x, k > 3 ? 'v' : 'u'); }
+    else for (const [e, d] of [[L, 1], [R, -1]]) for (const [k, x] of P) up(k, e + d * x, k > 3 ? 'v' : 'u');
+  } else if (hat === 'halo') {
+    addTop(6); wide(6, L + 1, R - 1, 'U'); for (const k of [5, 4]) { up(k, L, 'u'); up(k, R, 'u'); wide(k, L + 1, R - 1, '_'); } wide(3, L + 1, R - 1, 'v'); up(3, L + 1, 'u'); up(3, R - 1, 'u');   // (_: see through, and no outline either)
   }
   if (body === 'b') {                                 // a flared hem: the last tunic row widens a pixel each side
     for (let y = rows.length - 1; y >= 0; y--) {
@@ -7012,6 +7201,19 @@ const HAT_PAL = {
   helm: { u: '#a7adb3', U: '#636a72' },
   horns: { u: '#a7adb3', U: '#636a72', v: '#e8dcc4' },
   crown: { u: '#e9c04f', U: '#a8842a', v: '#c0392b' },
+  // out of crates (SKINS.head in shared/data.js); q: a fourth colour
+  straw: { u: '#ecc868', U: '#b8903a', v: '#b8403a' },
+  laurel: { u: '#8cc04c', U: '#4c7a2e', v: '#ffd463' },
+  flower: { u: '#ff8ab8', U: '#5c9a3c', v: '#ffd463', q: '#ffffff' },
+  fox: { u: '#ec8a34', U: '#4a2a1c', v: '#ffe0c4' },
+  party: { u: '#ff5aa8', U: '#46d0e0', v: '#ffe06a' },
+  bunny: { u: '#fbf4ee', U: '#d8ccc8', v: '#ff9cb8' },
+  witch: { u: '#5a3a90', U: '#3a2262', v: '#e08a2a', q: '#ffe06a' },
+  tophat: { u: '#3e3a46', U: '#28252e', v: '#c0392b', q: '#6a6474' },
+  santa: { u: '#d83a3a', U: '#9c2028', q: '#ffffff' },
+  plume: { u: '#d8a044', U: '#946420' },              // the crest in your outfit colour
+  antlers: { u: '#c08a54', U: '#8a5c34', v: '#ecd0a0' },
+  halo: { u: '#ffe07a', U: '#e0a83a', v: '#fff6c8' },
 };
 
 // A picture made the first time it's asked for, then kept. Those not asked for yet are also made in the browser's spare
@@ -7072,7 +7274,7 @@ function framesOf(look) {
   const own = look.outfit || [look.trim || '#5a3a22', '#3a2416'], hp = HAT_PAL[hat] || {};
   const pal = Object.assign({}, PAL, {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
-    u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0],
+    u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
   const out = {};
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
@@ -7338,8 +7540,8 @@ return { textSprite, drawText };
 
 // ---- client/skins.js ----
 const __client_skins_js = (() => {
-const { SKINS } = __shared_data_js;
-const { mkCanvas, pixelsOf, ellipse, INK, OUTLINE, h2 } = __client_art_js;
+const { SKINS, WEAPONS } = __shared_data_js;
+const { mkCanvas, pixelsOf, ellipse, pline, INK, OUTLINE, h2 } = __client_art_js;
 // SKINS on screen: what crates give you (the list: SKINS in shared/data.js). Golems and buildings are the same pictures with their
 // stone, wood and crystal in other colours (made once each, then kept); a team's own colours are never touched, so you always see whose it is.
 // Fireballs and spells are drawn from a few colours, hottest first, so a skin is another set of those.
@@ -7369,6 +7571,8 @@ function inPattern(S, x, y) {
     case 'stripes': return (x + y + ((y >> 2) % 2)) % 7 < 2;
     case 'check': return ((x >> 2) + (y >> 2)) % 2 === 0;
     case 'drip': return h2(x >> 1, 7) % 3 === 0 && (y + h2(x >> 1, 3)) % 17 < 5 + h2(x >> 1, 9) % 6;
+    case 'spots': { const X = (x + ((y / 6) | 0) * 4) % 8, Y = y % 6; return X < 2 && Y < 2 && h2((x + ((y / 6) | 0) * 4) >> 3, (y / 6) | 0) % 4 > 0; }
+    case 'patches': return Math.sin(x * 0.42 + Math.sin(y * 0.31) * 2) + Math.sin(y * 0.37 + x * 0.13) > 0.75;
     case 'shine': return (x + y) % 19 === 0 || (x + y) % 19 === 1;
     default: return h2(x, y) % S.every === 0;
   }
@@ -7377,23 +7581,25 @@ function inPattern(S, x, y) {
 const BITS = {
   leaf: ['..11.', '.1221', '12231', '1231.', '31...'], petal: ['.11.', '1121', '1221', '.23.'], flake: ['1.1.1', '.111.', '11211', '.111.', '1.1.1'],
   star: ['..1..', '..1..', '11111', '.121.', '1...1'], heart: ['11.11', '12222', '12223', '.223.', '..3..'],
+  bubble: ['.12.', '1..2', '2..2', '.22.'], clover: ['.1.1.', '11211', '.232.', '11211', '.1.13'], note: ['..11', '..1.', '..1.', '221.', '22..'],
+  bat: ['2..1.1..2', '222222222', '.2.222.2.', '....2....'], ghost: ['.111.', '13131', '11111', '11121', '1.1.1'], butterfly: ['11.11', '12321', '.232.', '22.22'],
 }, BIT_PICS = new Map();
 const bitOf = (kind, i) => (SKINS[kind][i] || {}).bit;
 function drawBit(ctx, bit, x, y, C, turn = 0) {
-  const key = bit + C[1] + (turn & 1); let c = BIT_PICS.get(key);
+  const key = bit + C[1] + C[2] + C[3] + (turn & 1); let c = BIT_PICS.get(key);
   if (!c) { const G = BITS[bit]; c = mkCanvas(G[0].length, G.length); const g = c.getContext('2d'); G.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] !== '.') { g.fillStyle = C[+r[k]]; g.fillRect(turn & 1 ? r.length - 1 - k : k, j, 1, 1); } }); BIT_PICS.set(key, c); }
   ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
 }
 // An aura: under says which half, the glow on the ground and what passes behind you, or what passes in front.
 const AURA_N = 7;
 function drawAura(ctx, i, x, y, t, under) {
-  const A = SKINS.aura[i], C = A.cols, a0 = ctx.globalAlpha;
+  const A = SKINS.aura[i], all = A.sets, a0 = ctx.globalAlpha; let C = all ? all[Math.floor(t * 0.8) % all.length] : A.cols;   // (several sets: one for each thing that goes round, the ground slowly through them all)
   if (under) {
     ctx.globalAlpha = a0 * (0.24 + 0.05 * Math.sin(t * 2.4)); ellipse(ctx, x, y, 14, 7, C[2]);
     ctx.globalAlpha = a0 * 0.75; ctx.fillStyle = C[1]; for (let k = 0; k < 10; k++) { const a = k * 0.6283 + t * 0.7; ctx.fillRect(Math.round(x + Math.cos(a) * 13), Math.round(y + Math.sin(a) * 6), k % 2 ? 1 : 2, 1); }
   }
   for (let k = 0; k < AURA_N; k++) {
-    let X, Y, z = 1, front;
+    let X, Y, z = 1, front; if (all) C = all[k % all.length];
     if (A.move === 'orbit') { const a = t * 1.7 + k * 0.8976; X = Math.cos(a) * 14; Y = -9 + Math.sin(a) * 5 + Math.sin(t * 2 + k * 2) * 4; front = Math.sin(a) > 0; }
     else if (A.move === 'bolt') { if (k > 2) break; const q = (t * 1.4 + k * 0.37) % 1; front = k !== 1; if (q > 0.3 || front === under) continue;   // (a short crackle now here, now there: a line, not a flash)
       const n = Math.floor(t * 1.4 + k * 0.37), px = ((h2(n, k) % 25) - 12); ctx.globalAlpha = a0 * (1 - q / 0.3); let bx = px; for (let j = 0; j < 8; j++) { const nx = bx + (h2(n * 9 + j, k) % 5) - 2; ctx.fillStyle = j % 3 ? C[1] : C[0]; ctx.fillRect(Math.round(x + Math.min(bx, nx)), Math.round(y - 23 + j * 3), Math.abs(nx - bx) + 1, 1); ctx.fillRect(Math.round(x + nx), Math.round(y - 23 + j * 3), 1, 3); bx = nx; } continue; }
@@ -7406,7 +7612,7 @@ function drawAura(ctx, i, x, y, t, under) {
 }
 function repaint(src, S, tm) {
   const w = src.width, h = src.height, from = pixelsOf(src), c = mkCanvas(w, h), x = c.getContext('2d'), out = x.createImageData(w, h), D = out.data;
-  const keep = new Set([INK, OUTLINE, tm.color, tm.shade, tm.light, ...tm.flame].map(k => rgb(k).join())), ramp = S.cols.map(rgb), gem = S.gem.map(rgb), fleck = S.fleck && rgb(S.fleck);
+  const keep = new Set([INK, OUTLINE, tm.color, tm.shade, tm.light, ...tm.flame].map(k => rgb(k).join())), ramps = (S.bands || [S.cols]).map(c => c.map(rgb)), gem = S.gem.map(rgb), fleck = S.fleck && rgb(S.fleck);
   for (let p = 0; p < w * h; p++) {
     const o = p * 4, r = from[o], g = from[o + 1], b = from[o + 2], a = from[o + 3]; let to = [r, g, b];
     if (a > 200 && !keep.has(r + ',' + g + ',' + b)) {
@@ -7414,6 +7620,7 @@ function repaint(src, S, tm) {
       if (lum > 34) {
         if (b > r + 25 && g > r + 15) to = gem[lum > 235 ? 0 : lum > 190 ? 1 : 2];                       // crystal
         else if (sat < 0.32 || (r >= g && g >= b && (g - b) < (r - b) * 0.72 && sat < 0.66 && r < 225)) {   // stone and wood
+          const ramp = ramps[(((p % w) + ((p / w) | 0)) >> 3) % ramps.length];
           to = ramp[Math.min(ramp.length - 1, Math.floor(Math.max(0, lum - 34) / 200 * ramp.length))];
           if (fleck && inPattern(S, p % w, (p / w) | 0)) to = fleck;
         }
@@ -7424,7 +7631,49 @@ function repaint(src, S, tm) {
   x.putImageData(out, 0, 0); return c;
 }
 
-return { skinOf, fireCols, spellCols, dressed, bitOf, drawBit, drawAura };
+// ---- weapon trails ----
+// The sweep behind a swing (s: where, which way, with what, how old). In the weapon's rarity's colour, or in your trail's: a light edge and two
+// deeper colours inward, and with some of them little shapes that ride the end of the blade and stay hanging a moment.
+const trailCols = (i, k = 0) => { const T = SKINS.trail[i]; return T.sets ? T.sets[k % T.sets.length] : T.cols; };
+function drawSlash(ctx, s) {
+  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, k = Math.min(1, s.age / 0.14), a0 = ctx.globalAlpha;
+  const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
+  if (k < 1) {
+    ctx.globalAlpha = a0 * (1 - k);
+    if (thrust) {
+      const r0 = D.reach * 0.35, r1 = D.reach + 2;
+      for (let i = -1; i <= 1; i++) {
+        const px = -Math.sin(s.aim) * i * 2, py = Math.cos(s.aim) * i * 2, C = skin ? trailCols(skin, i + 1 + (s.turn || 0)) : null;
+        pline(ctx, s.x + Math.cos(s.aim) * (r0 + k * 6) + px, s.y - 7 + Math.sin(s.aim) * (r0 + k * 6) + py, s.x + Math.cos(s.aim) * r1 + px, s.y - 7 + Math.sin(s.aim) * r1 + py, i === 0 ? (C ? C[1] : '#ffffff') : C ? C[2] : s.col);
+      }
+    } else {
+      const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3), many = skin && T.sets ? T.sets.length : 1;
+      for (let i = 0; i <= n * sweep; i++) {
+        const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n, C = skin ? trailCols(skin, Math.floor((i / (n + 1)) * many)) : null;
+        for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
+          ctx.fillStyle = C ? C[r > D.reach - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach - 3 ? '#ffffff' : s.col;
+          ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
+        }
+      }
+    }
+  }
+  if (skin && T.bit) for (let i = 0; i < 4; i++) {
+    const v = (s.age - i * 0.03) / (s.max - 0.1); if (v < 0 || v >= 1) continue;
+    const an = thrust ? s.aim : s.aim + s.side * D.arc * ((i + 0.5) / 4 - 0.5), r = thrust ? D.reach * (0.45 + i * 0.2) : D.reach - 1 + v * 4;
+    ctx.globalAlpha = a0 * Math.min(1, (1 - v) * 1.8); drawBit(ctx, T.bit, s.x + Math.cos(an) * r + (thrust ? -Math.sin(an) * (i % 2 ? 3 : -3) : 0), s.y - 6 + Math.sin(an) * r * 0.85 + v * 3, T.cols, i + Math.floor(s.age * 8));
+  }
+  ctx.globalAlpha = a0;
+}
+const slashTime = skin => ((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14);
+// The streak behind an arrow in flight: x, y its middle, a the way it's going.
+function drawStreak(ctx, i, x, y, a, t) {
+  const T = SKINS.trail[i], ca = Math.cos(a), sa = Math.sin(a), a0 = ctx.globalAlpha; if (!T || !T.tier) return;
+  for (let k = 11; k >= 0; k--) { const d = 8 + k * 2, C = trailCols(i, k >> 1); ctx.globalAlpha = a0 * (0.9 - k * 0.07); ctx.fillStyle = C[T.sets ? 2 : k < 3 ? 1 : k < 8 ? 2 : 3]; ctx.fillRect(Math.round(x - ca * d) - (k < 6 ? 1 : 0), Math.round(y - sa * d), k < 6 ? 2 : 1, k < 6 ? 2 : 1); }
+  if (T.bit) for (let k = 0; k < 3; k++) { const v = (t * 3 + k / 3) % 1, d = 10 + v * 24; ctx.globalAlpha = a0 * (1 - v); drawBit(ctx, T.bit, x - ca * d - sa * Math.sin(t * 9 + k * 2) * 3, y - sa * d + ca * Math.sin(t * 9 + k * 2) * 3, T.cols, k); }
+  ctx.globalAlpha = a0;
+}
+
+return { skinOf, fireCols, spellCols, dressed, bitOf, drawBit, drawAura, trailCols, drawSlash, slashTime, drawStreak };
 })();
 
 // ---- client/spells.js ----
@@ -7579,7 +7828,7 @@ const { bodyFrames, place, strideOf } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
-const { dressed, drawAura, fireCols, spellCols, skinOf } = __client_skins_js;
+const { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak } = __client_skins_js;
 const { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } = __client_spells_js;
 const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
@@ -8221,7 +8470,7 @@ function drawOver(ctx, m, fx, o, see) {
       ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - lift - s.height / 2));
       continue;
     }
-    const a = Math.atan2(p.vy, p.vx), yy = y - 7;
+    const a = Math.atan2(p.vy, p.vx), yy = y - 7, trail = WORN.trail.get(p.owner); if (trail) drawStreak(ctx, trail, x, yy, a, t);
     seg(ctx, x, yy, a, -7, 0, '#c09a63', 1);
     seg(ctx, x, yy, a, 0, 2, p.full ? '#ffe28a' : '#d5dbe5', 1, false);
     ctx.fillStyle = '#f3e9d4'; ctx.fillRect(Math.round(x - Math.cos(a) * 7), Math.round(yy - Math.sin(a) * 7), 1, 1);
@@ -8299,8 +8548,8 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 // rounds a shade differently.)
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
 // Whose skins are in this match: looked up once a frame, by the fighter's number.
-const WORN = { fire: new Map() }, FLAMES = new Map();
-function lookUpSkins(m) { WORN.fire.clear(); for (const f of m.fighters) { const i = skinOf(f.look, 'fire'); if (i) WORN.fire.set(f.id, i); } }
+const WORN = { fire: new Map(), trail: new Map() }, FLAMES = new Map();
+function lookUpSkins(m) { for (const k in WORN) { WORN[k].clear(); for (const f of m.fighters) { const i = skinOf(f.look, k); if (i) WORN[k].set(f.id, i); } } }
 const fireSkin = id => WORN.fire.get(id) || 0;
 const flameCols = i => { if (!i) return FIRE_COLS; let c = FLAMES.get(i); if (!c) { const C = fireCols(i, 0.6); FLAMES.set(i, c = [C[4], C[2], C[1]]); } return c; };
 // An ellipse of a size that's drawn a lot (the ground under a fire): its picture, made once. (ellipse() draws it row by row)
@@ -8730,27 +8979,6 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
       if (target) drawText(ctx, f.name, x, by2 - 8, tc.light);        // just the one you're after: a crowd of names is clutter
     }
   }, isMe);
-}
-function drawSlash(ctx, s) {
-  const k = s.age / s.max, D = WEAPONS[s.w];
-  ctx.globalAlpha = 1 - k;
-  if (s.w === 'spear' || s.w === 'dagger' || s.w === 'fists') {
-    const r0 = D.reach * 0.35, r1 = D.reach + 2;
-    for (let i = -1; i <= 1; i++) {
-      const px = -Math.sin(s.aim) * i * 2, py = Math.cos(s.aim) * i * 2;
-      pline(ctx, s.x + Math.cos(s.aim) * (r0 + k * 6) + px, s.y - 7 + Math.sin(s.aim) * (r0 + k * 6) + py, s.x + Math.cos(s.aim) * r1 + px, s.y - 7 + Math.sin(s.aim) * r1 + py, i === 0 ? '#ffffff' : s.col);
-    }
-  } else {
-    const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3);
-    for (let i = 0; i <= n * sweep; i++) {
-      const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n;
-      for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
-        ctx.fillStyle = r > D.reach - 3 ? '#ffffff' : s.col;
-        ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
-      }
-    }
-  }
-  ctx.globalAlpha = 1;
 }
 // A supply crate on its way: a dashed ring where it will land (stand clear!) and its shadow, which grows and darkens as
 // the crate comes in. Then the crate itself, flung by a catapult from home's side of the map, tumbling as it comes.
@@ -10368,93 +10596,6 @@ function bump(id) { const el = $(id).parentElement; el.classList.remove('bump');
 return { sizeHud, fmtTime, esc, weaponName, itemName, pieceURL, initHud, updateHud, updatePieceMenu, setMiniMap, drawMini, feed, toast, banner, bump, buildCheck, weaponOf };
 })();
 
-// ---- shared/progress.js ----
-const __shared_progress_js = (() => {
-
-// PROGRESS: what a match is worth in XP, the levels XP adds up to, and today's three challenges.
-// Plain rules with no screen and no storage, so the online server can use the same ones later (see PLAN.md).
-
-// XP from one level to the next: 300 for level 1 to 2, then 60 more each level.
-const LEVEL_XP = lv => 300 + 60 * (lv - 1);
-function levelOf(xp) {
-  let lv = 1;
-  while (xp >= LEVEL_XP(lv)) { xp -= LEVEL_XP(lv); lv++; }
-  return { level: lv, into: xp, need: LEVEL_XP(lv) };
-}
-
-// Where your team finished: 1 for first. Teams level on points share a place.
-function placeOf(m, team) {
-  const mine = m.teams[team].score;
-  return 1 + m.teams.filter(t => t.score > mine).length;
-}
-
-// One match's XP, line by line: [{ label, xp }]. Only lines worth something are listed.
-function matchXP(m, me, left = false) {
-  const lines = [], add = (label, xp) => { if (xp > 0) lines.push({ label, xp: Math.round(xp) }); };
-  const place = placeOf(m, me.team), won = m.winner === me.team;
-  add('Played the match', 100);
-  if (left) { /* left early: no place */ } else if (won) add('Won the match', 150);
-  else if (place === 2) add('Second place', 60);
-  add(`${me.kills} takedown${me.kills === 1 ? '' : 's'}`, me.kills * 10);
-  add(`${me.assists} assist${me.assists === 1 ? '' : 's'}`, (me.assists || 0) * 4);
-  add(`${me.hearthsOut} Hearth${me.hearthsOut === 1 ? '' : 's'} put out`, me.hearthsOut * 75);
-  add(`${me.wrecked} building${me.wrecked === 1 ? '' : 's'} wrecked`, me.wrecked * 20);
-  add(`${me.built} piece${me.built === 1 ? '' : 's'} built`, Math.min(60, me.built * 2));
-  add(`${me.chests} chest${me.chests === 1 ? '' : 's'} opened`, Math.min(30, me.chests * 3));
-  add(`${Math.round(me.dmgDealt)} damage`, Math.min(60, Math.floor(me.dmgDealt / 50)));
-  return { lines, total: lines.reduce((a, l) => a + l.xp, 0), place, won };
-}
-
-// What not winning takes off again. It grows with your level, so a level settles where you play instead of only ever going up:
-// last place costs the most, the places between less (second of three about breaks even), the winner nothing. Nobody loses
-// XP below level XP_SAFE, and nobody is taken back under it.
-const XP_SAFE = 3;
-function lossXP(level, place, teams, won) {
-  if (won || level < XP_SAFE || teams < 2) return 0;
-  const k = Math.min(1, Math.max(1, place - 1) / (teams - 1));     // 0: first, 1: last
-  return Math.round((k * 30 * level + Math.max(0, 2 * k - 1) * 100) / 5) * 5;
-}
-const XP_FLOOR = Array.from({ length: XP_SAFE - 1 }, (v, i) => LEVEL_XP(i + 1)).reduce((a, v) => a + v, 0);
-// Your XP after a match that earned this much and cost that much.
-const settleXP = (xp, earned, cost) => (earned >= cost ? xp + earned - cost : Math.max(Math.min(xp, XP_FLOOR), xp + earned - cost));
-// Leaving early counts as last place, and never as a gain: what it does to your XP (0 or less).
-function quitXP(m, me, xp) {
-  const lines = matchXP(m, me, true).lines, earned = lines.reduce((a, l) => a + l.xp, 0);
-  return Math.min(0, settleXP(xp, earned, lossXP(levelOf(xp).level, m.teams.length, m.teams.length, false)) - xp);
-}
-
-// Daily challenges: three a day, the same for everyone that day, each worth 200 XP. Progress adds up over the day's
-// matches. stat(me, m, won) is how much one match counts toward it.
-const CHALLENGE_XP = 200;
-const CHALLENGES = [
-  { id: 'kills', text: 'Take down 12 enemies', n: 12, stat: me => me.kills },
-  { id: 'build', text: 'Build 30 pieces', n: 30, stat: me => me.built },
-  { id: 'chests', text: 'Open 15 chests', n: 15, stat: me => me.chests },
-  { id: 'hearth', text: 'Help put out an enemy Hearth', n: 1, stat: (me, m) => m.teams[me.team].hearths },
-  { id: 'wreck', text: 'Wreck 3 enemy buildings', n: 3, stat: me => me.wrecked },
-  { id: 'win', text: 'Win 2 matches', n: 2, stat: (me, m, won) => (won ? 1 : 0) },
-  { id: 'damage', text: 'Deal 3000 damage', n: 3000, stat: me => Math.round(me.dmgDealt) },
-  { id: 'ships', text: 'Open 2 supply crates', n: 2, stat: me => me.ships },
-  { id: 'play', text: 'Play 3 matches', n: 3, stat: () => 1 },
-];
-// The day's three, picked from the date (YYYY-MM-DD) so everyone gets the same ones.
-function challengesFor(day) {
-  let h = 2166136261;
-  for (const c of day) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619) >>> 0; }
-  const pool = CHALLENGES.slice(), out = [];
-  while (out.length < 3) { h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0; out.push(pool.splice(h % pool.length, 1)[0]); }
-  return out;
-}
-const FIRST_WIN_XP = 150;
-
-// CRATES. Rare, and always a skin: one every CRATE_LEVELS levels, and one for every CRATE_DAYS days (any days) you finish all three challenges.
-const CRATE_LEVELS = 5;
-const CRATE_DAYS = 7;
-const cratesFor = (from, to) => Math.max(0, Math.floor(to / CRATE_LEVELS) - Math.floor(from / CRATE_LEVELS));
-
-return { LEVEL_XP, levelOf, placeOf, matchXP, XP_SAFE, lossXP, settleXP, quitXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP, CRATE_LEVELS, CRATE_DAYS, cratesFor };
-})();
-
 // ---- client/audio.js ----
 const __client_audio_js = (() => {
 
@@ -10904,7 +11045,7 @@ return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, is
 const __client_menus_js = (() => {
 const { PLAYTEST } = __shared_config_js;
 const { SKINS, TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
-const { cratesFor, CRATE_DAYS, matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
+const { cratesFor, CRATE_WINS, winsPaid, matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
 const { esc, fmtTime } = __client_hud_js;
 const { bodyFrames } = __client_body_js;
 const { play } = __client_audio_js;
@@ -10937,7 +11078,7 @@ const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, days: 0, skins: [], skinsSeen: [] });
+const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, cratedWins: 0, days: 0, skins: [], skinsSeen: [] });
 // Building skins went in 0.12.0: each one somebody had is a crate to open instead.
 { const gone = (Records.skins || []).filter(k => k.startsWith('build:')).length; if (gone) { Records.skins = Records.skins.filter(k => !k.startsWith('build:')); Records.crates += gone; save(REC, Records); } }
 const SaveHook = { saved: null };                    // (cloud.js: something was saved)
@@ -10957,14 +11098,18 @@ function daily() {
   return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
 }
 const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
-// Crates (opened in crates.js): one every five levels, never more than there are skins left. A save from before
-// there were crates starts with up to five.
+// Crates (opened in crates.js): for levels and wins (shared/progress.js), and extra: why, for each other one. Never more than there are skins
+// left. A save from before there were crates counts its last five levels. Returns why, for each one it gave.
 const SKIN_N = Object.values(SKINS).reduce((a, l) => a + l.length - 1, 0);
-function giveCrates(extra = 0) {
-  const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5);
-  const n = Math.max(0, Math.min(cratesFor(Records.crated, lv) + extra, SKIN_N - Records.skins.length - Records.crates));
-  Records.crated = Math.max(Records.crated, lv); Records.crates += n; return n;
+const cratesLeft = () => Math.max(0, SKIN_N - Records.skins.length - Records.crates);   // (how many more there can be)
+function giveCrates(extra = []) {
+  const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5); if (!Records.cratedWins) Records.cratedWins = winsPaid(Records.wins);
+  const why = [...Array(cratesFor(Records.crated, lv)).fill(`Level ${lv}`), ...Array(cratesFor(Records.cratedWins, Records.wins, CRATE_WINS)).fill(`${CRATE_WINS} wins`), ...extra].slice(0, cratesLeft());
+  Records.crated = Math.max(Records.crated, lv); Records.cratedWins = Math.max(Records.cratedWins, Records.wins); Records.crates += why.length; return why;
 }
+// One you came across in a match: yours at once, whatever becomes of the match.
+const FOUND = [];
+function foundCrate() { if (!cratesLeft()) return false; Records.crates++; FOUND.push('Found one'); saveRecords(); return true; }
 // Everything that unlocks above level a, up to and including level b.
 function unlocksBetween(a, b) {
   const out = [];
@@ -10980,7 +11125,7 @@ function recordMatch(m, me, won, quit = false) {
   Records.matches++; Records.kills += me.kills; Records.built += me.built;
   if (won) Records.wins++;
   Records.bestKills = Math.max(Records.bestKills, me.kills);
-  let res = null;
+  const found = FOUND.splice(0); let res = null;
   const top0 = Records.top = topLevel();
   if (quit) Records.xp = Math.max(0, (Records.xp || 0) + (quit === 'broken' ? 0 : leaveCost(m, me)));
   else {
@@ -11001,7 +11146,7 @@ function recordMatch(m, me, won, quit = false) {
     if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
     Records.top = topLevel();
     const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) { Records.daily.crate = true; Records.days++; }
-    const crates = giveCrates(daily3 && Records.days % CRATE_DAYS === 0 ? 1 : 0);
+    const crates = [...giveCrates(daily3 ? ['Today’s challenges'] : []), ...found];
     const after = levelOf(Records.xp);
     res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, crates, place: r.place, won };
   }
@@ -11087,7 +11232,7 @@ function showRecords() {
   $('lvText').textContent = `${L.into} / ${L.need} XP`;
   $('lvNext').innerHTML = nx ? `Next: <b>${esc(nx.name)}</b> at level ${nx.level}` : 'Everything unlocked';
   const D = daily();
-  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.round((D.prog[i] / c.n) * 100)}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('');
+  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.min(100, Math.round((D.prog[i] / c.n) * 100))}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('') + (cratesLeft() || Records.daily.crate ? `<li class="dcrate${Records.daily.crate ? ' done' : ''}"><b class="cratepic" aria-hidden="true"></b><span>All three</span><small>${Records.daily.crate ? 'Done' : 'A crate'}</small></li>` : '');
 }
 
 function howtoHTML(touch) {
@@ -11188,7 +11333,7 @@ function showResults(m, me, prog) {
   if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
   const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
-  $('rUnlocks').innerHTML = (prog.crates ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>NEW</b><span>${prog.crates > 1 ? prog.crates + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  $('rUnlocks').innerHTML = (prog.crates.length ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>${[...new Set(prog.crates)].join(' · ').toUpperCase()}</b><span>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
   const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };
@@ -11212,20 +11357,21 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Dev, setDev, matchRules, Records, SaveHook, saveKeep, saveLoad, saveRecords, saveSettings, today, myLevel, topLevel, daily, giveCrates, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+return { Settings, Dev, setDev, matchRules, Records, SaveHook, saveKeep, saveLoad, saveRecords, saveSettings, today, myLevel, topLevel, daily, cratesLeft, giveCrates, foundCrate, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
 })();
 
 // ---- client/crates.js ----
 const __client_crates_js = (() => {
-const { SKINS, SKIN_TIERS, TEAMS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
-const { CRATE_LEVELS, CRATE_DAYS } = __shared_progress_js;
-const { Records, saveRecords, Settings, saveSettings } = __client_menus_js;
-const { dressed, drawAura, fireCols, spellCols } = __client_skins_js;
+const { SKINS, SKIN_TIERS, TEAMS, WEAPONS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
+const { CRATE_LEVELS, CRATE_WINS } = __shared_progress_js;
+const { Records, saveRecords, Settings, saveSettings, daily, topLevel, myLevel } = __client_menus_js;
+const { dressed, drawAura, fireCols, spellCols, drawSlash, drawStreak, slashTime } = __client_skins_js;
+const { drawWeaponNow } = __client_render_js;
 const { mechSprite, mkCanvas, ellipse, INK } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
 const { drawComet, drawWard, drawSpell, drawSpellGround } = __client_spells_js;
 const { play, unlockAudio } = __client_audio_js;
-// CRATES: one every few levels (your highest: losing XP and climbing back gives none) and one for a week's worth of finished challenges. Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
+// CRATES: for levels (your highest: losing XP and climbing back gives none), wins and a day's challenges, and now and then one found in a match (shared/progress.js). Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
 // panel in the lobby is for opening them, and Customize has what came out; opening one fills the screen: three taps, each shaking it harder; then it
 // swells and hums, longer the better what's in it, and bursts.
 
@@ -11237,10 +11383,11 @@ const { play, unlockAudio } = __client_audio_js;
 
 
 
+
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KINDS = { golem: 'Golem', fire: 'Fireball', magic: 'Spells', aura: 'Aura' };
-const ONE = { golem: 'Golem skin', fire: 'Fireball skin', magic: 'Spell effects', aura: 'Aura' };
+const KINDS = { golem: 'Golem', fire: 'Fireball', magic: 'Spells', trail: 'Trail', aura: 'Aura' };   // (their tabs in Customize; head is under Headwear)
+const ONE = { golem: 'Golem skin', fire: 'Fireball skin', magic: 'Spell effects', trail: 'Weapon trail', aura: 'Aura', head: 'Headwear' };
 const ODDS = SKIN_TIERS.map(t => t.odds), BEST = SKIN_TIERS.length - 1;
 const all = Object.keys(SKINS).flatMap(k => SKINS[k].map((s, i) => ({ k, i, s })).filter(e => e.i));
 const keyOf = (k, i) => k + ':' + i;
@@ -11264,13 +11411,24 @@ function takeCrate() {
 }
 function wear(k, i) { if (!has(k, i)) return; Settings.look = Object.assign({}, DEFAULT_LOOK, Settings.look || {}, { [k]: i }); saveSettings(); }
 
+const TURN = [['front', false], ['fdiag', false], ['side', false], ['bdiag', false], ['back', false], ['bdiag', true], ['side', true], ['fdiag', true]];
 // ---- what a skin looks like: a small moving scene, w by h picture pixels ----
 function drawSkin(x, k, i, t, w, h) {
   const tm = TEAMS[1], cx = w >> 1, by = h - 12, S = (s, X, Y) => x.drawImage(s.c, Math.round(X - s.ax), Math.round(Y - s.ay));
   x.globalAlpha = 1;
   if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 'rest', 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
   else if (k === 'aura') { const F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, X = cx >> 1, Y = (by - 2) >> 1, p = place(F, X, Y, false); x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); if (i) drawAura(x, i, X, Y, t, true); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); if (i) drawAura(x, i, X, Y, t, false); x.restore(); }
-  else if (k === 'fire') {                                      // it flies across and goes off, again and again
+  else if (k === 'head') {                                      // on you, turning round
+    const [v, flip] = TURN[Math.floor(t / 0.6) % 8], F = bodyFrames(lookFrom({ ...Settings.look, head: i }))[v].idle, X = Math.round(cx / 3), Y = Math.floor((h - 4) / 3), p = place(F, X, Y, flip);
+    x.save(); x.scale(3, 3); ellipse(x, X, Y, 6, 2, '#0005'); x.drawImage(flip ? F.f : F.n, Math.round(p.dx), Math.round(p.dy)); x.restore();
+  } else if (k === 'trail') {                                   // two swings, then an arrow overhead
+    const q = t % 2.4, n = q < 0.9 ? 0 : 1, s = q - (n ? 0.9 : 0.3), side = n ? -1 : 1, arc = WEAPONS.sword.arc, S = bodyFrames(lookFrom(Settings.look || {})).side, F = s >= 0 && s < 0.22 ? S.hit : S.idle;
+    const X = (cx >> 1) - 9, Y = (by - 2) >> 1, p = place(F, X, Y, false), a = s < 0 ? side * -arc / 2 : side * arc * (Math.min(1, s / 0.07) - 0.5), ax = (q - 1.5) * 130 - 8;
+    x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); drawWeaponNow(x, 'sword', 0, p.hx, p.hy, a, 0, 0, side);
+    if (s >= 0 && s < slashTime(i)) drawSlash(x, { x: X, y: Y, aim: 0, w: 'sword', side, age: s, max: slashTime(i), skin: i, col: '#d8ccb4' });
+    if (ax > 0) { drawStreak(x, i, ax, 7, 0, t); x.fillStyle = INK; x.fillRect(Math.round(ax) - 8, 6, 12, 3); x.fillStyle = '#c09a63'; x.fillRect(Math.round(ax) - 7, 7, 8, 1); x.fillStyle = '#d5dbe5'; x.fillRect(Math.round(ax) + 1, 7, 2, 1); }
+    x.restore();
+  } else if (k === 'fire') {                                      // it flies across and goes off, again and again
     const T0 = 1.7, q = t % T0, from = cx - 48, to = cx + 14, go = 0.62;
     if (q < go) drawComet(x, { vx: 300, vy: 0, life: (260 - (q / go) * 120) / 300 }, from + (to - from) * (q / go), by - 8, t, i);
     else { const s = { k: 'fireball', x: to, y: by - 8, r: 22, turn: 1, skin: i, max: 0.95, life: 0.95 - (q - go) }; if (s.life > 0) { drawSpellGround(x, s, t); bloom(x, to, by - 12, 22, (q - go) / 0.45, fireCols(i, t)); drawSpell(x, s, t); } }
@@ -11289,32 +11447,43 @@ function bloom(x, X, Y, r, k, F) {
   if (k >= 1) return; const o = 1 - (1 - k) ** 3;
   for (let j = 0; j < 7; j++) { const a = j * 0.9 + 1, d = r * 0.7 * o, z = r * (0.62 - 0.55 * k); [[1.15, INK], [1, F[4]], [0.82, F[3]], [0.6, F[1]], [0.35, F[0]]].forEach(([m, c]) => ellipse(x, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.7, z * m, z * m * 0.9, c)); }
 }
-const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21 };
+const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21, trail: 0.36 };
 function still(k, i) {                                            // one moment of it, for the tiles
   const key = keyOf(k, i); if (PICS.has(key)) return PICS.get(key);
   const c = mkCanvas(64, 76), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } drawSkin(x, k, i, PIC_T[k], c.width, 76); }
+  if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } else if (k === 'trail') x.translate(-8, 0); drawSkin(x, k, i, PIC_T[k], c.width, 76); }
   const url = c.toDataURL(); PICS.set(key, url); return url;
 }
 
+// How to get the next one: how far along each way is.
+function waysHTML() {
+  const top = topLevel(), next = (Math.floor(top / CRATE_LEVELS) + 1) * CRATE_LEVELS, L = myLevel(), up = (L.level + L.into / L.need - next + CRATE_LEVELS) / CRATE_LEVELS;
+  const w = Records.wins % CRATE_WINS, D = daily(), d = D.done.filter(Boolean).length;
+  const row = (text, say, k) => `<li${k >= 1 ? ' class="done"' : ''}><span>${text}</span><small>${say}</small><i style="--p:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%"></i></li>`;
+  return `<ul class="crways">${row(`Reach level ${next}`, `Level ${L.level}`, up)}${row(`Win ${CRATE_WINS} matches`, `${w} / ${CRATE_WINS}`, w / CRATE_WINS)}${row('Today’s challenges', d === 3 ? 'Done' : `${d} / 3`, d / 3)}</ul><small>Supply crates and the big chests sometimes hide one.</small>`;
+}
 // ---- the panel: the crate you have, and opening it. The skins themselves are in Customize (skinTab) ----
 function drawCrates() {
   const el = $('crates'); if (!el) return;
-  const n = Records.crates || 0, more = left().length; badge();
-  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more ? 'No crates yet' : 'You have every skin'}</b>` +
-    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more ? `<small>One every ${CRATE_LEVELS} levels, and one for ${CRATE_DAYS} days of finishing all three challenges.</small>` : ''}`;
+  const n = Records.crates || 0, more = left().length - n; badge();
+  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more > 0 ? 'No crates yet' : 'You have every skin'}</b>` +
+    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more > 0 ? waysHTML() : ''}`;
   const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0);
 }
 // Customize's tabs for what comes out of crates: the one you wear, moving; under it the ones you have, the rarest first.
 const newSkin = k => SKINS[k].some((v, i) => i && has(k, i) && !(Records.skinsSeen || []).includes(keyOf(k, i)));
-const anyNewSkin = () => Object.keys(KINDS).some(newSkin);
+const anyNewSkin = () => Object.keys(SKINS).some(newSkin);
+const newHead = () => newSkin('head');
 const skinTabs = () => Object.keys(KINDS).map(k => ({ id: k, name: KINDS[k], crate: true, fresh: newSkin(k) }));
 function skinTab(k) {
-  const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0], seen = Records.skinsSeen || [];
-  const yours = SKINS[k].map((v, i) => i).filter(i => has(k, i)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
+  const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0];
   return `<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
-    `<div class="lkgrid tiles crgrid">${yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${still(k, i)}" alt=""><span>${esc(v.name)}</span><small>${T.name}</small>${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('')}</div>` +
-    (yours.length < 2 ? '<p class="hint">Open crates to find more.</p>' : '');
+    `<div class="lkgrid tiles crgrid">${skinTiles(k)}</div>` + (SKINS[k].some((v, i) => i && has(k, i)) ? '' : '<p class="hint">Open crates to find more.</p>');
+}
+// A tile for each one you have, the rarest first (bare: only those out of crates, among tiles that say less).
+function skinTiles(k, bare, pic = i => still(k, i)) {
+  const W = worn(k), seen = Records.skinsSeen || [], yours = SKINS[k].map((v, i) => i).filter(i => has(k, i) && (i || !bare)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
+  return yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${pic(i)}" alt=""><span>${esc(v.name)}</span>${bare ? '' : `<small>${T.name}</small>`}${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('');
 }
 function skinsShown(k) {                                    // that tab is on the screen: what's new in it has been seen
   const now = SKINS[k].map((v, i) => i).filter(i => i && has(k, i)).map(i => keyOf(k, i)).filter(q => !(Records.skinsSeen || []).includes(q));
@@ -11427,7 +11596,7 @@ function initCrates() {
 // On the results screen: the crates you have, to open there and then.
 function resultCrates() { const n = Records.crates || 0, b = $('rCrate'); b.hidden = !n; b.textContent = n > 1 ? `Open a crate (${n})` : 'Open your crate'; }
 
-return { KINDS, pickSkin, wear, drawSkin, drawCrates, anyNewSkin, skinTabs, skinTab, skinsShown, openCrate, initCrates, resultCrates };
+return { KINDS, pickSkin, wear, drawSkin, drawCrates, anyNewSkin, newHead, skinTabs, skinTab, skinTiles, skinsShown, openCrate, initCrates, resultCrates };
 })();
 
 // ---- client/guide.js ----
@@ -11774,7 +11943,7 @@ return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, in
 // ---- shared/save.js ----
 const __shared_save_js = (() => {
 const { SKINS, SKIN_KINDS, CUSTOM } = __shared_data_js;
-const { levelOf, cratesFor, CRATE_DAYS } = __shared_progress_js;
+const { levelOf, cratesFor, CRATE_WINS, winsPaid } = __shared_progress_js;
 // YOUR SAVE: what an account keeps (level, crates, skins, records, challenges, the look you wear), and how two copies of it become one.
 // Every device plays from its own copy and remembers the last one it shared with the server (its "base"). What it did since then is added to
 // whatever the server has by now, so a phone and a laptop never overwrite each other or count anything twice. No screen, no storage: the page and
@@ -11783,7 +11952,7 @@ const { levelOf, cratesFor, CRATE_DAYS } = __shared_progress_js;
 
 
 
-const SAVE_SUMS = ['matches', 'wins', 'kills', 'built', 'xp', 'days'], SAVE_TOPS = ['bestKills', 'top', 'crated'];
+const SAVE_SUMS = ['matches', 'wins', 'kills', 'built', 'xp', 'days'], SAVE_TOPS = ['bestKills', 'top', 'crated', 'cratedWins'];
 const SAVE_SKINS = SKIN_KINDS.flatMap(k => SKINS[k].map((s, i) => k + ':' + i).slice(1));
 const whole = (v, max = 1e8) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
 const isDay = d => (typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) ? d : '');
@@ -11794,7 +11963,7 @@ function cleanSave(o) {
   o = o && typeof o === 'object' ? o : {};
   const out = {}, list = v => { const s = new Set(Array.isArray(v) ? v : []); return SAVE_SKINS.filter(k => s.has(k)); };
   for (const k of [...SAVE_SUMS, 'bestKills']) out[k] = whole(o[k]);
-  out.crated = whole(o.crated, 9999); out.top = Math.max(whole(o.top, 9999), levelOf(out.xp).level);
+  out.crated = whole(o.crated, 9999); out.cratedWins = Math.min(out.wins, whole(o.cratedWins)); out.top = Math.max(whole(o.top, 9999), levelOf(out.xp).level);
   out.skins = list(o.skins); out.skinsSeen = list(o.skinsSeen);
   out.crates = whole(o.crates, SAVE_SKINS.length - out.skins.length); out.guide = whole(o.guide, 99); out.winDay = isDay(o.winDay);
   const d = o.daily, three = (v, f) => [0, 1, 2].map(i => f(Array.isArray(v) ? v[i] : 0));
@@ -11805,6 +11974,13 @@ function cleanSave(o) {
   return out;
 }
 
+const paidWins = s => s.cratedWins || winsPaid(s.wins);
+// What the server keeps of a save that a page sends: skins never go away, so the ones it had stay (a page from before a skin existed leaves it out).
+function keepSkins(sent, had) {
+  const S = cleanSave(sent); if (!had) return S;
+  const H = cleanSave(had); return cleanSave({ ...S, skins: [...S.skins, ...H.skins], skinsSeen: [...S.skinsSeen, ...H.skinsSeen], cratedWins: Math.max(S.cratedWins, H.cratedWins) });
+}
+
 // base: what this device and the server last agreed on (null: never, so this device's progress joins an account that may have its own).
 function mergeSave(base, mine, theirs) {
   const M = cleanSave(mine), T = cleanSave(theirs), B = base ? cleanSave(base) : null, out = {};
@@ -11813,11 +11989,11 @@ function mergeSave(base, mine, theirs) {
   out.skins = [...new Set([...T.skins, ...M.skins])]; out.skinsSeen = [...new Set([...T.skinsSeen, ...M.skinsSeen])];
   if (B) {
     const had = new Set(B.skins), theirsNew = new Set(T.skins.filter(k => !had.has(k))), twice = M.skins.filter(k => theirsNew.has(k)).length;   // (the same skin out of a crate on both: that crate back)
-    const both = B.crated ? cratesFor(B.crated, Math.min(M.crated, T.crated)) : 0;                 // (a level both gave a crate for: once)
-    const day = M.daily && T.daily && M.daily.day === T.daily.day && M.daily.crate && T.daily.crate && !(B.daily && B.daily.day === M.daily.day && B.daily.crate) ? 1 : 0;   // (and a day both finished: once, with its crate if it gave one)
+    const both = (B.crated ? cratesFor(B.crated, Math.min(M.crated, T.crated)) : 0) + cratesFor(paidWins(B), Math.min(M.cratedWins, T.cratedWins), CRATE_WINS);   // (a level both gave a crate for, or a number of wins: once)
+    const day = M.daily && T.daily && M.daily.day === T.daily.day && M.daily.crate && T.daily.crate && !(B.daily && B.daily.day === M.daily.day && B.daily.crate) ? 1 : 0;   // (and a day both finished: once, and its crate)
     out.days = Math.max(0, out.days - day);
-    out.crates = T.crates + M.crates - B.crates + twice - both - (day && M.days % CRATE_DAYS === 0 && T.days % CRATE_DAYS === 0 ? 1 : 0);
-  } else out.crates = T.crates + Math.min(M.crates, cratesFor(T.crated, M.crated));   // (never two lots for the same levels)
+    out.crates = T.crates + M.crates - B.crates + twice - both - day;
+  } else out.crates = T.crates + Math.min(M.crates, cratesFor(T.crated, M.crated) + cratesFor(paidWins(T), M.cratedWins, CRATE_WINS));   // (never two lots for the same levels or wins)
   out.guide = B && M.guide !== B.guide ? M.guide : B ? T.guide : Math.max(M.guide, T.guide);
   out.winDay = M.winDay > T.winDay ? M.winDay : T.winDay;
   const a = M.daily, b = T.daily;
@@ -11826,7 +12002,7 @@ function mergeSave(base, mine, theirs) {
   return cleanSave(out);
 }
 
-return { sameSave, cleanSave, mergeSave };
+return { sameSave, cleanSave, keepSkins, mergeSave };
 })();
 
 // ---- client/online.js ----
@@ -12099,7 +12275,7 @@ return { Cloud, syncSave, cloudLine };
 
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
-const { skinTabs, skinTab, skinsShown, anyNewSkin, wear } = __client_crates_js;
+const { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear } = __client_crates_js;
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __shared_data_js;
 const { LEVEL_XP } = __shared_progress_js;
 const { myLevel, topLevel, Dev } = __client_menus_js;
@@ -12203,7 +12379,7 @@ function initLobby(settings, save) {
       L.tryOn = { k: b.dataset.k, i: +b.dataset.i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; drawLocker();
     }
     else if (b.dataset.ck) { wear(b.dataset.ck, +b.dataset.ci); L.tryOn = null; drawLocker(); }
-    else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
+    else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }, b.dataset.k === 'hat' ? { head: 0 } : {}); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
       const c = {}, lv = topLevel();
@@ -12211,7 +12387,7 @@ function initLobby(settings, save) {
         const open = CUSTOM[k].options.map((o, i) => i).filter(i => unlockLevel(k, i) <= lv);
         c[k] = open[Math.floor(Math.random() * open.length)];
       }
-      settings.look = Object.assign({}, settings.look || {}, c); save(); drawLocker();   // (skins from crates stay on)
+      settings.look = Object.assign({}, settings.look || {}, c, { head: 0 }); save(); drawLocker();   // (the rest from crates stays on)
     }
   });
   $('locker').addEventListener('input', e => {
@@ -12448,7 +12624,7 @@ const playerName = () => (L.settings.name || '').trim() || Acct.name || 'You';  
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
 function portrait(c, k, i, s = 3) {                   // your fighter from the waist up, with choice i of k, s screen pixels a pixel
-  const look = lookFrom(Object.assign({}, c, { [k]: i })), key = s + JSON.stringify(look);
+  const look = lookFrom(Object.assign({}, c, { [k]: i }, k === 'hat' ? { head: 0 } : {})), key = s + JSON.stringify(look);
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
   const fr = bodyFrames(look).front.idle, img = fr.n, h = Math.max(8, img.height - 9);   // head and shoulders
   const cv = document.createElement('canvas'); cv.width = (img.width + 2) * s; cv.height = (h + 1) * s;
@@ -12478,7 +12654,7 @@ function drawLocker() {
   const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
   const tab = tabNow();
   const tile = (k, i, kind) => {
-    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i, trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
+    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i && !(k === 'hat' && c.head), trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
     const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
     const pic = kind === 'tiles' ? `<img src="${portrait(c, k, i, ps)}" alt="">` : `<i class="chip" style="--c:${col[0]};--d:${col[1]}"></i>`;
     return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''} t${tier}" data-k="${k}" data-i="${i}"` +
@@ -12487,7 +12663,7 @@ function drawLocker() {
   };
   const part = ([k, kind, label]) => {
     return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}` +
-      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}</div></section>`;
+      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}${k === 'hat' ? skinTiles('head', true, i => portrait(c, 'head', i, ps)) : ''}</div></section>`;
   };
   // what a tapped locked piece is, while you try it on
   let info = '';
@@ -12498,7 +12674,7 @@ function drawLocker() {
   $('locker').innerHTML =
     (tab.crate ? '' : `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>`) +
     `<div class="lktabs" role="tablist">${allTabs().map(t => {
-      const nw = t.crate ? t.fresh : t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
+      const nw = t.crate ? t.fresh : (t.id === 'hat' && newHead()) || t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
       return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
     }).join('')}</div>` +
     (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s colour, with your outfit on the trim.</p>' : ''));
@@ -12512,6 +12688,7 @@ const lockerOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p
 function markSeen() {
   const tab = tabNow(), seen = new Set(L.settings.seen || []);
   if (tab.crate) { skinsShown(tab.id); return; }
+  if (tab.id === 'hat') skinsShown('head');
   let changed = false;
   for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
   if (changed) { L.settings.seen = [...seen]; L.save(); }
@@ -12610,7 +12787,7 @@ function drawLobby(dt) {
   else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
   if (L.walkT > 0) L.walkT -= dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
+  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
   placeStage(look.outfit[0]);
   const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
   const fr = set[name] || set.idle, x = cv.getContext('2d');
@@ -13213,6 +13390,7 @@ return { newPace, pace, frameTime };
 const __client_main_js = (() => {
 const { Land, setLand, clearPrints, stepPrint } = __client_land_js;
 const { makeConfig } = __shared_config_js;
+const { CRATE_FIND } = __shared_progress_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
 const { hurt, hiddenFrom } = __shared_combat_js;
@@ -13225,7 +13403,7 @@ const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, st
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
-const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, saveRecords, showRecords, teamTables } = __client_menus_js;
+const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } = __client_menus_js;
 const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
@@ -13233,7 +13411,7 @@ const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star,
 const { setSong, setMusic, isMusicOn, setDanger } = __client_music_js;
 const { iconURL, SPELL_COL, STARRY, mortarMouth } = __client_art_js;
 const { initCrates, drawCrates, resultCrates } = __client_crates_js;
-const { fireCols, spellCols, skinOf } = __client_skins_js;
+const { fireCols, spellCols, skinOf, slashTime } = __client_skins_js;
 const { bodyFrames, newFaces, makeFaces, looksKept } = __client_body_js;
 const { showStart } = __client_start_js;
 const { dip, reveal } = __client_fade_js;
@@ -13246,6 +13424,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
 
 
 
@@ -13675,6 +13854,12 @@ function toWorld(cx, cy) { return { x: G.cam.x + (cx * V.dpr) / V.scale, y: G.ca
 
 // ---------------- effects ----------------
 const burst = (x, y, n, cols, speed, z, size) => burstIn(G.fx.parts, x, y, n, cols, speed, z, size);   // (every other kind: parts.js)
+// Now and then there's a crate for you in there (to open in the lobby; the page keeps count of crates, not the match).
+function lookForCrate(chance, e) {
+  if (Math.random() >= chance || !foundCrate()) return;
+  toast('You found a crate! Open it after the match', 'gold'); play('reveal2', 0.8); G.fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 26, life: 0.5, max: 0.5, col: '#ebc152' });
+  G.fx.nums.push({ x: e.x, y: e.y - 14, dx: 0, text: 'A crate!', col: '#ebc152', t: 0, max: 1.6 });
+}
 function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
@@ -13795,7 +13980,7 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
+      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: slashTime(skinOf(f.look, 'trail')), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
       if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
@@ -14105,7 +14290,7 @@ function onEvent(e) {
     }
     case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
     case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) , e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
-    case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
+    case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); if (e.kind === 'big' && isMe(e.id)) lookForCrate(CRATE_FIND.big, e); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
     case 'shipCall': {
       if (quiet()) break;
@@ -14126,6 +14311,7 @@ function onEvent(e) {
     case 'crateStart': { const f = F(e.id); sfx('crackle', f.x, f.y); break; }
     case 'crateOpen': {
       burst(e.x, e.y - 4, 16, ['#a87a48', '#ebc152', '#fff0b0'], 70, 8); sfx('crate', e.x, e.y);
+      if (isMe(e.id)) lookForCrate(CRATE_FIND.ship, e);
       if (quiet()) break;
       const f = F(e.id), o = F(e.owner);
       if (e.stolen) feed(`${dot(f.team)}${esc(f.name)} stole ${esc(o.name)}’s shipment!`, isMe(e.id) || isMe(e.owner) ? 'me' : '');
@@ -14330,7 +14516,7 @@ function boot() {
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin(); initPerf();
-  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
+  initLobby(Settings, saveSettings); if (giveCrates().length) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
