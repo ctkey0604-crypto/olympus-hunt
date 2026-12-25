@@ -85,6 +85,9 @@ window.SHOTS = (() => {
     set() { const m = world('green', 11), o = m.map.forts[0]; fort(m, 0, stone); again(m); side(m, 0).forEach((f, i) => { const a = 0.2 + i * 0.55; put(f, o.x + Math.cos(a) * 44, o.y + Math.sin(a) * 36, ['sword', 'spear', 'axe', 'bow', 'dagger', 'axe'][i], 2, a); }); hold = { m, o }; return m; }, go: () => ({}), cam: () => ({ x: hold.o.x, y: hold.o.y - 4 }) };
 
   S.end = { bars: 3, card: true, dark: () => 1, zoom: t => lerp(1.12, 1.2, t / 7), set: S.keep.set, go: () => ({}), cam: S.keep.cam };
+  // Upright (--tall): how many of the map's pixels wide each shot is, from its start to its end, and the seconds it takes to get there.
+  const TALL = { ember: [165, 200, 4.6], gather: [185, 185, 1], build: [185, 245, 4], arm: [178, 168, 2.3], march: [170, 195, 4.4], clash: [195, 180, 4], mortar: [200, 215, 1.8], fire: [190, 190, 1], golem: [185, 210, 3], snow: [195, 185, 2], desert: [195, 185, 2], hearth: [180, 120, 4.4], keep: [180, 245, 4.6], end: [245, 230, 7] };
+  S.tall = (name, t) => { const [a, b, d] = TALL[name]; return 360 / lerp(a, b, ease(t / d)); };
   S.ORDER = ['ember', 'gather', 'build', 'arm', 'march', 'clash', 'mortar', 'fire', 'golem', 'snow', 'desert', 'hearth', 'keep', 'end'];
   S.BAR = BAR; return S;
 })();

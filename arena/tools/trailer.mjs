@@ -3,6 +3,7 @@
 //
 //   node tools/trailer.mjs out.mp4                       all of it, 1920x1080, 60 frames a second (needs ffmpeg; about ten minutes)
 //   node tools/trailer.mjs out.mp4 --fps 30 --only march,golem
+//   node tools/trailer.mjs tall.mp4 --tall               upright, 1080x1920, for phones: every shot framed anew, no black bars
 //   node tools/trailer.mjs sheet.png --sheet             three stills of every shot, to look over (under a minute)
 import { createRequire } from 'node:module';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -12,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bundle } from '../build.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf('--' + k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const FPS = +opt('fps', 60), only = opt('only', ''), W = +opt('w', 1920), H = +opt('h', 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), OUT = resolve(args[0] || 'trailer.mp4');
+const FPS = +opt('fps', 60), only = opt('only', ''), TALL = flag('tall'), W = +opt('w', TALL ? 1080 : 1920), H = +opt('h', TALL ? 1920 : 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), OUT = resolve(args[0] || 'trailer.mp4');
 const { chromium } = createRequire(import.meta.url)('playwright'), tmp = mkdtempSync(join(tmpdir(), 'trailer-'));
 
 // The page, with four small doors cut in it: who does what, where the camera is, what sounds play, and the modules.
@@ -22,6 +23,7 @@ cut('const inputs = botInputs(m, {});', 'const inputs = window.GOING ? window.GO
 cut('widen(); moveCam(dt);', 'if (window.CAMERA) { const c = window.CAMERA(); G.cam.x = c.x - V.w / 2; G.cam.y = c.y - V.h / 2; } else { widen(); moveCam(dt); }');
 cut('window.ARENA = G;', 'window.ARENA = G; window.GO = m => beginMatch(m, null);');
 cut('function play(name, vol = 1, pan = 0) {', 'function play(name, vol = 1, pan = 0) {\n  if (window.HEARD) window.HEARD.push([window.VT, name, vol, pan]);');
+if (TALL) cut('V.scale = s; V.dpr = dpr;', 's = Math.max(1, Math.round(pw / 360)); V.scale = s; V.dpr = dpr;');
 const mods = [...page.matchAll(/^const (__shared_(\w+)_js) = /gm)].map(x => `${x[2]}: ${x[1]}`).join(', '), end = page.lastIndexOf('})();');
 page = page.slice(0, end) + `window.MOD = { ${mods}, lobby: __client_lobby_js };\n` + page.slice(end);
 const file = join(tmp, 'page.html'); writeFileSync(file, page);
@@ -39,7 +41,7 @@ async function open(name) {
   await p.addStyleTag({ content: `body>*:not(#film):not(#over){display:none!important} #film{position:fixed;inset:0;overflow:hidden;transform-origin:50% 50%} #film canvas{filter:none!important}
 #over{position:fixed;inset:0;z-index:99;color:#f6ead2;font-family:"Jersey 10";text-align:center} #dark,#warm,#black{position:absolute;inset:0} #dark{background:radial-gradient(ellipse 46% 50% at 50% 50%,rgba(20,8,4,0) 0,rgba(12,8,14,.72) 55%,rgba(6,5,10,1) 100%)}
 #black{background:#000} .edge{position:absolute;left:0;right:0;height:11.5%;background:#000} #cap{position:absolute;left:0;right:0;bottom:15%;font-size:108px;line-height:1;letter-spacing:.02em;text-shadow:0 6px 0 #000,0 0 30px #000,0 0 60px #000a}
-#card{position:absolute;inset:0;background:rgba(6,5,10,.72);display:grid;place-content:center;justify-items:center;gap:14px} #card canvas{image-rendering:pixelated;width:264px;height:374px;margin-bottom:-6px} #card h1{font:400 230px/0.8 "Jersey 10";margin:0;color:#ffe2a4;text-shadow:0 9px 0 #000,0 0 80px #ff8a3a88} #card p{margin:0;font-size:64px;text-shadow:0 4px 0 #000} #card .url{font-size:76px;color:#ffc65c}` });
+#card{position:absolute;inset:0;background:rgba(6,5,10,.72);display:grid;place-content:center;justify-items:center;gap:14px} #card canvas{image-rendering:pixelated;width:264px;height:374px;margin-bottom:-6px} #card h1{font:400 230px/0.8 "Jersey 10";margin:0;color:#ffe2a4;text-shadow:0 9px 0 #000,0 0 80px #ff8a3a88} #card p{margin:0;font-size:64px;text-shadow:0 4px 0 #000} #card .url{font-size:76px;color:#ffc65c}${TALL ? '.edge{display:none} #cap{bottom:27%;font-size:104px} #dark{background:radial-gradient(ellipse 90% 46% at 50% 48%,rgba(20,8,4,0) 0,rgba(12,8,14,.72) 60%,rgba(6,5,10,1) 100%)} #card h1{font-size:222px} #card p{font-size:58px} #card .url{font-size:70px}' : ''}` });
   await p.addScriptTag({ content: `(() => { const f = document.createElement('div'); f.id = 'film'; for (const id of ['game','gameMe','gameMarks']) f.append(document.getElementById(id)); document.body.append(f); const o = document.createElement('div'); o.id = 'over'; o.innerHTML = '<div id="dark"></div><div id="cap"></div><div id="card" hidden></div><div class="edge" style="top:0"></div><div class="edge" style="bottom:0"></div><div id="black"></div>'; document.body.append(o); })();` });
   await p.addScriptTag({ path: join(HERE, 'trailer', 'shots.js') });
   await p.evaluate(async () => { await document.fonts.load('40px "Jersey 10"'); await document.fonts.ready; });
@@ -51,20 +53,20 @@ const total = list.at(-1).at + list.at(-1).secs, shots = only ? list.filter(s =>
 
 async function film(s) {
   const p = await open(s.name), f0 = Math.ceil(s.at * FPS - 1e-6), f1 = Math.ceil((s.at + s.secs) * FPS - 1e-6), n = f1 - f0;
-  await p.evaluate(({ name, last, first }) => {
-    const S = SHOTS[name], m = S.set(), $ = id => document.getElementById(id), ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }; let T = 0; window.HEARD = [];
+  await p.evaluate(({ name, last, first, tall }) => {
+    const S0 = SHOTS, S = SHOTS[name], m = S.set(), $ = id => document.getElementById(id), ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }; let T = 0; window.HEARD = [];
     window.GOING = m => S.go(m, T) || {}; window.CAMERA = () => S.cam(T);
     if (S.card) { $('card').hidden = false; $('card').innerHTML = '<canvas id="flame" width="24" height="34"></canvas><h1>Hearthenfell</h1><p>Play with friends, on your phone or computer</p><p class="url">olympushunt.com/hearthenfell</p>'; }
     // a moment of play before the cut, so nothing starts from a standstill of dust and dice; then it's filmed
     window.SHOOT = (t, dt) => {                          // t: seconds into the shot; dt: since the last picture
       T = t; window.VT = t; const N = Math.max(1, Math.round(dt * 60)); for (let i = 0; i < N; i++) window.STEP((dt / N) * 1000 * (S.rate ? S.rate(t) : 1));
-      ARENA.state = 'play'; ARENA.paused = false; const z = S.zoom ? S.zoom(t) : 1; $('film').style.transform = `scale(${z})`;
+      ARENA.state = 'play'; ARENA.paused = false; const z = tall ? S0.tall(name, t) : S.zoom ? S.zoom(t) : 1; $('film').style.transform = `scale(${z})`;
       $('dark').style.opacity = S.dark ? S.dark(t) : 0.28;
       const L = [S.line, S.line2].find(l => l && t >= l[1] - 0.01 && t <= l[2]), c = $('cap'); if (L) { const a = Math.min(ease((t - L[1]) / 0.22), ease((L[2] - t) / 0.3)); if (c.textContent !== L[0]) c.textContent = L[0]; c.style.opacity = a; c.style.transform = `translateY(${(1 - ease((t - L[1]) / 0.3)) * 26}px)`; } else c.style.opacity = 0;
       if (S.card) { MOD.lobby.drawEmblem($('flame'), t + 1); $('card').style.opacity = ease((t - 0.35) / 0.8); }
       $('black').style.opacity = Math.max(first ? 1 - ease(t / 1.6) : 0, last ? ease((t - last + 1.3) / 1.1) : 0);
     };
-  }, { name: s.name, last: s === list.at(-1) ? s.secs : 0, first: s === list[0] });
+  }, { name: s.name, last: s === list.at(-1) ? s.secs : 0, first: s === list[0], tall: TALL });
   const shoot = i => p.evaluate(async ([t, dt]) => { window.SHOOT(t, dt); await window.PAINT(); }, [(f0 + i) / FPS - s.at, 1 / FPS]);
   if (SHEET) { const pics = []; let k = 0; const want = [0.2, 0.55, 0.9].map(q => Math.floor(q * n)); for (let i = 0; i <= want[2]; i++) { if (i === want[k]) { await shoot(i); pics.push(await p.screenshot({ type: 'jpeg', quality: 80 })); k++; } else await p.evaluate(([t, dt]) => window.SHOOT(t, dt), [(f0 + i) / FPS - s.at, 1 / FPS]); } await p.close(); pics.forEach((b, j) => writeFileSync(join(tmp, `${String(list.indexOf(s)).padStart(2, '0')}${j}.jpg`), b)); return; }
   s.file = join(tmp, s.name + '.mp4');
@@ -74,7 +76,7 @@ async function film(s) {
 }
 const queue = [...shots]; await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) await film(s); }));
 
-if (SHEET) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-pattern_type', 'glob', '-i', join(tmp, '*.jpg'), '-vf', `scale=640:-1,tile=6x${Math.ceil(shots.length / 2)}`, '-frames:v', '1', OUT]);
+if (SHEET) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-pattern_type', 'glob', '-i', join(tmp, '*.jpg'), '-vf', TALL ? 'scale=270:-1,tile=14x3' : `scale=640:-1,tile=6x${Math.ceil(shots.length / 2)}`, '-frames:v', '1', OUT]);
 else {
   // the sound: every one the game played, at its moment, over the battle music as it builds
   const secs = shots.reduce((a, s) => a + s.secs, 0), all = []; let at = 0; const cuts = {}; for (const s of shots) { cuts[s.name] = at; for (const [t, n, v, pan] of s.heard) all.push([at + t, n, v, pan]); at += s.secs; }
