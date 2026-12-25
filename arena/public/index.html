@@ -979,7 +979,6 @@ body.touch .bp.short .nm{color:#ff8a6c}
 body.touch .bp[data-k=mech]{grid-area:1/1}body.touch .bp[data-k=mortar]{grid-area:1/2}body.touch .bp[data-k=turret]{grid-area:1/3}body.touch .bp[data-k=tower]{grid-area:1/4}
 body.touch .bp[data-k=outpost]{grid-area:2/1}body.touch .bp[data-k=quarry]{grid-area:2/2}body.touch .bp[data-k=mill]{grid-area:2/3}body.touch .bp[data-k=armory]{grid-area:2/4}
 body.touch .bp[data-k=door]{grid-area:3/1}body.touch .bp[data-k=stone]{grid-area:3/2}body.touch .bp[data-k=wall]{grid-area:3/3}
-.bp[data-k=mech]:not(.short,.on){box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--gold)}
 .bp[data-k=mech] em span{display:contents}.bp[data-k=mech] em .sum{display:none}
 body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em .sum{display:inline}body.touch .bp[data-k=mech]:not(.short) .sum{color:var(--gold)}body.touch .bp[data-k=mech].short .sum{color:#ff8a6c}
 /* driving the Golem: only what it can do */
@@ -990,18 +989,18 @@ body.touch .bp[data-k=mech] em span{display:none}body.touch .bp[data-k=mech] em 
 /* at a mortar: its trigger, big, far enough from the corner to be dragged all the way out on the smallest phone; Leave and Roll beside it */
 #hud.gun :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#touch.gun :is(#tAtk,#tSwap,#tHeal,#tFire,#tBuild,#tShip,#tUp){display:none!important}
 body:not(.touch) #hud.gun :not(#pauseBtn,#fsBtn,#chatBtn,#chatBox,#chatBox *){pointer-events:none!important}   /* (aiming up at the score or the map: the mouse goes through them) */
-#touch.gun #tSpell{right:max(72px,calc(env(safe-area-inset-right) + 54px));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;font-size:12px;box-shadow:inset 0 0 0 3px #ff6ad5cc!important}
+#touch.gun #tSpell{right:max(72px,calc(env(safe-area-inset-right) + 54px));bottom:max(72px,calc(env(safe-area-inset-bottom) + 60px));width:88px;height:88px;font-size:12px;box-shadow:inset 0 0 0 3px #ff8a2bcc!important}
 #touch.gun #tSpell .bi{height:36px}
 #touch.gun #tUse{right:max(170px,calc(env(safe-area-inset-right) + 156px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 84px))}
 #touch.gun #tRoll{right:max(172px,calc(env(safe-area-inset-right) + 158px))}
 #buildTip{display:none}
-body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:3px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
+body.touch #buildTip{display:flex;position:fixed;left:calc(50% - 40px);bottom:calc(var(--bot) + 52px);transform:translateX(-50%);align-items:center;gap:6px;max-width:min(420px,46vw);padding:2px 8px;background:#0d0907d9;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);border-radius:2px;font-size:11px;white-space:nowrap;pointer-events:none}
 body.touch #buildTip b{font-weight:500;color:var(--bone)}body.touch #buildTip :is(b,em){flex:none}
 body.touch #buildTip em{display:flex;gap:4px;font-style:normal}
 body.touch #buildTip em i{display:inline-flex;align-items:center;gap:2px;font-style:normal}
 body.touch #buildTip em i img{width:10px;height:10px}
 body.touch #buildTip em i.no{color:#ff5f4a}
-body.touch #buildTip span{color:var(--bone-dim);overflow:hidden;text-overflow:ellipsis}
+body.touch #buildTip span{color:var(--bone-dim);white-space:normal;line-height:1;padding:1px 0}body.touch #buildTip b{white-space:nowrap}
 body.touch #buildTip span.bad{color:#ffb38a}
 body.touch.building :is(#mini,#perf,#perfBox){visibility:hidden}
 body.touch #toasts div{white-space:normal;max-width:min(420px,50vw);text-align:center;font-size:12px;line-height:1.25}   /* a long message (a building's blurb) wraps instead of running off both edges */
@@ -1263,7 +1262,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.11.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.11.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1344,12 +1343,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.11.0 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.11.1 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.11.0.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.11.1.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1370,7 +1369,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.11.0";
+const ARENA_VERSION = "0.11.1";
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1717,7 +1716,7 @@ const PIECES = {
   // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
   // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
   mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
-             blurb: 'Get on it and pick a spot: a falling star comes down there, on people, walls and buildings. Build it anywhere, even in their territory' },
+             blurb: 'Get on it and pick a spot: a burning shell comes down there, on people, walls and buildings. Build it anywhere, even in their territory' },
   mech:    { kind: 11, name: 'Golem',      size: 2, cost: { wood: 200, stone: 100, coins: 200 }, hp: 1, mat: 'stone',      // (never stands on the map as a piece: see mech.js)
              blurb: 'A stone giant: climb in and drive it. Its weak spot is the crystal on its back' },
 };
@@ -5582,11 +5581,11 @@ for (const [k, rows] of Object.entries(ICONS)) ITEM_SPR[k] = makeSprite(rows, IC
 ITEM_SPR.ship = CRATE_SPR;
 // Spell scrolls: a rolled parchment with a rune in the spell's colour.
 const SPELL_COL = { mend: '#7ad66a', fireball: '#ff7a2b', blink: '#b68cff', ward: '#ebc152', frost: '#8fd0ff', bolt: '#ff9a3c' };
-const STARRY = ['#ffffff', '#ffd1f3', '#ff6ad5', '#b44dff'];   // the mortar's falling star
+const STARRY = ['#fff6d0', '#ffd463', '#ff8a2b', '#d9493b'];   // the mortar's fire: the same as the turret's ember
 for (const [s, col] of Object.entries(SPELL_COL)) ITEM_SPR['spell_' + s] = makeSprite(['.NnnnN.', 'Nwwwwwn', '.wcwcw.', '.wwcww.', '.wcwcw.', 'Nwwwwwn', '.NnnnN.'], Object.assign({}, ICON_PAL, { c: col, w: '#f0e4cc', n: '#b58a5a', N: '#6b4528' }));
 // The Golem's own: its fist, its fire blast, and the giant itself, small.
 ITEM_SPR.slam = makeSprite(['..aaaaaa..', '.aAaAaAaa.', 'aaAaAaAaaa', 'aaAaAaAaab', 'baaaaaaabb', 'bbaaaaabbb', '.bbbbbbbb.', '..nnnnnn..', '..nNnNnN..'], { a: '#c9bea6', A: '#8f8470', b: '#a99d86', n: '#ebc152', N: '#a8842a' });
-ITEM_SPR.mortar = makeSprite(['....v....', '...vwv...', '..vpwpv..', 'vvpwwwpvv', '.vwwwwwv.', '..pwwwp..', '.vpwpwpv.', '.vpv.vpv.', '.v.....v.'], { v: '#b44dff', p: '#ff6ad5', w: '#ffe6f8' });   // (its star)
+ITEM_SPR.mortar = makeSprite(['......v..', '...v.vpv.', '..vpvpwv.', '.vpwpwpv.', '.vaaaapv.', '.ahhaaav.', '.ahaaaa..', '.aaaaab..', '..abbb...'], { v: '#d9493b', p: '#ff8a2b', w: '#ffd463', a: '#5a554f', h: '#aaa39a', b: '#3f3b37' });   // (its shell: iron, burning)
 ITEM_SPR.spell_bolt = makeSprite(['....r....', '...rr....', '..rroo.r.', '.rroyorr.', '.royyoor.', 'rroywyorr', 'rroywyoor', '.rroyorr.', '..rrrrr..'], { r: '#d9493b', o: '#ff8a2b', y: '#ffd463', w: '#fff6d0' });
 ITEM_SPR.mech = makeSprite(['...aaaa...', '...yaya...', '.aaaaaaaa.', 'aabbbbbbaa', 'ab.boob.ba', 'ab.byob.ba', 'ab.bbbb.ba', 'aa.a..a.aa', '..aa..aa..', '..aa..aa..'], { a: '#c9bea6', b: '#8f8470', y: '#ffd463', o: '#ff8a2b' });
 function itemSprite(item) { return ITEM_SPR[item.k === 'weapon' ? item.w : item.k === 'spell' ? 'spell_' + item.s : item.k]; }
@@ -5897,14 +5896,19 @@ function stones(x, l, t, r, b) {
   for (let y = t, row = 0; y < b; y += 5, row++) for (let xx = l + (row % 2 ? 3 : 6); xx < r; xx += 7) x.fillRect(xx, y, 1, Math.min(4, b - y));
   x.fillStyle = '#c9bea6'; x.fillRect(l, t, r - l, 1);
 }
-// The Mortar's barrel, leaning -2 .. 2 steps the way it's aimed: where its mouth is, from the building's bottom left.
-const LEAN = 0.24, BARREL = 20;
-const mortarMouth = lean => [16 + Math.round(Math.sin(lean * LEAN) * BARREL), -12 - Math.round(Math.cos(lean * LEAN) * BARREL)];
+// The Mortar's barrel: short and fat, tilted up over its bed, to the side it's aimed at (-2 .. 2 steps; 0 stands a little steeper). `mortarMouth`:
+// where its mouth is, from the building's bottom left.
+const TILT = { '-2': -0.85, '-1': -0.62, 0: 0.45, 1: 0.62, 2: 0.85 }, BARREL = 15, BREECH = 11;
+const mortarMouth = lean => [16 + Math.round(Math.sin(TILT[lean]) * BARREL), -BREECH - Math.round(Math.cos(TILT[lean]) * BARREL)];
 function barrel(x, mid, bot, lean, col, shade, light) {
-  const s = Math.sin(lean * LEAN), c = Math.cos(lean * LEAN), at = i => [Math.round(mid + s * i), Math.round(bot - 12 - c * i)], w = i => (i > BARREL - 4 ? 9 : i < 6 ? 9 : 8);
-  for (let i = -3; i <= BARREL; i++) { const [X, Y] = at(i); ellipse(x, X, Y, w(i) + 1, 5, INK); }
-  for (let i = -3; i <= BARREL; i++) { const [X, Y] = at(i), h = w(i), team = i >= 7 && i < 12; ellipse(x, X, Y, h, 4, team ? shade : '#6d5a8c'); x.fillStyle = team ? col : '#8d78b0'; x.fillRect(X - h + 2, Y, Math.round(h * 1.1), 1); x.fillStyle = team ? light : '#c3b2df'; x.fillRect(X - h + 3, Y, 2, 1); }
-  const [X, Y] = at(BARREL); ellipse(x, X, Y, 9, 4, '#a08cc4'); ellipse(x, X, Y, 6, 3, INK); ellipse(x, X, Y, 5, 2, '#3a1d57');
+  const s = Math.sin(TILT[lean]), c = Math.cos(TILT[lean]), wide = u => (u > BARREL - 4 ? 9.4 : u < 0 ? Math.sqrt(Math.max(0, 64 - u * u)) : 8), put = (X, Y, k) => { x.fillStyle = k; x.fillRect(mid + X, bot - BREECH + Y, 1, 1); };
+  // (u: how far along it, v: how far across; `e` 1 is the ink edge)
+  const at = (X, Y) => [X * s - Y * c, X * c + Y * s], body = (u, v, e) => (u > -8 - e && u <= BARREL && Math.abs(v) <= wide(u) + e) || (v / (9.4 + e)) ** 2 + ((u - BARREL) / (4 + e)) ** 2 <= 1;
+  for (let Y = -30; Y <= 12; Y++) for (let X = -24; X <= 24; X++) {
+    const [u, v] = at(X, Y); if (!body(u, v, 1.1)) continue;
+    const lip = (v / 9.4) ** 2 + ((u - BARREL) / 4) ** 2, hole = (v / 6.2) ** 2 + ((u - BARREL) / 2.6) ** 2, team = u >= 3 && u < 8, band = u > BARREL - 4 || (u >= 0 && u < 2);
+    put(X, Y, !body(u, v, 0) ? INK : hole <= 1 ? (hole > 0.6 ? INK : '#4a1a12') : lip <= 1 ? '#8d8780' : team ? (v < -5 ? light : v < 3 ? col : shade) : v < -5 ? '#aaa39a' : v < 3 ? (band ? '#5a554f' : '#77716a') : band ? '#3f3b37' : '#5a554f');
+  }
 }
 function buildingSprite(kind, col, shade, light, lean = 0) {
   if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
@@ -5949,11 +5953,12 @@ function buildingSprite(kind, col, shade, light, lean = 0) {
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
       ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
-    } else if (kind === 'mortar') {                    // a fat barrel of dark metal in a stone cradle, crystals at its foot, its mouth full of light
+    } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it, fire in its mouth
       barrel(x, mid, B, lean, col, shade, light);
-      stones(x, L + 3, B - 7, R - 3, B); planks(x, L + 2, B - 17, L + 7, B - 2, '#8a5a34', '#6b4528'); planks(x, R - 7, B - 17, R - 2, B - 2, '#8a5a34', '#6b4528');
-      for (const lx of [L + 3, R - 6]) { box(x, lx, B - 14, lx + 3, B - 11, '#ebc152'); }
-      for (const [lx, h] of [[L + 10, 5], [L + 13, 8], [R - 13, 6]]) { box(x, lx, B - 2 - h, lx + 2, B - 2, '#ff6ad5'); x.fillStyle = '#ffd1f3'; x.fillRect(lx, B - 2 - h, 1, h - 1); }
+      planks(x, L + 2, B - 7, R - 2, B, '#8a5a34', '#6b4528'); x.fillStyle = '#5a554f'; x.fillRect(L + 5, B - 7, 2, 7); x.fillRect(R - 7, B - 7, 2, 7);
+      for (let k = 0; k < 7; k++) { x.fillStyle = INK; x.fillRect(mid - 9 + k, B - 7 - k, 20 - k * 2, 1); } for (let k = 0; k < 6; k++) { x.fillStyle = k < 5 ? '#8a5a34' : '#a8744a'; x.fillRect(mid - 8 + k, B - 7 - k, 18 - k * 2, 1); }   // the cheek that holds it
+      ellipse(x, mid + 1, B - 9, 3, 3, INK); ellipse(x, mid + 1, B - 9, 2, 2, '#ebc152');                      // and its pin
+      for (const dx of [-15, -8]) { const X = lean < 0 ? -dx : dx; ellipse(x, mid + X, B - 2, 4, 4, INK); ellipse(x, mid + X, B - 2, 3, 3, '#5a554f'); x.fillStyle = '#aaa39a'; x.fillRect(mid + X - 2, B - 4, 2, 1); }
     } else if (kind === 'outpost') {                   // a small camp: a team tent, a banner pole and a brazier
       for (let k = 0; k <= 14; k++) {
         const w = Math.round(k * 0.95), y = B - 18 + k;
@@ -6853,6 +6858,11 @@ const flake = C => picture('flake' + C[1], 15, 15, g => { g.fillStyle = C[1]; fo
 
 // What lies on the ground under everybody: frozen ground, scorched ground, light.
 function drawSpellGround(ctx, s, t = 0) {
+  if (s.k === 'scorch') {                                  // where a mortar shell came down: burnt earth, glowing for a moment, gone in 5 s
+    const q = 1 - s.life / s.max, X = Math.round(s.x), Y = Math.round(s.y); ctx.globalAlpha = 0.5 * Math.min(1, (1 - q) * 2.5); ellipse(ctx, X, Y, 27, 17, '#2a1e19'); ellipse(ctx, X, Y + 1, 16, 10, '#120c0a');
+    for (let i = 0; i < 12; i++) { const b = i * 2.4, d = 7 + ((i * 7) % 5) * 4; ctx.globalAlpha = Math.max(0, 1 - q * 2.2) * (0.6 + 0.4 * Math.sin(t * 6 + i)); ctx.fillStyle = i % 3 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(Math.round(X + Math.cos(b) * d), Math.round(Y + Math.sin(b) * d * 0.62), 2, 1); }
+    ctx.globalAlpha = 1; return;
+  }
   const C = fireCols(s.skin || 0, t), M = spellCols(s.skin || 0, s.k, t), k = 1 - s.life / s.max, { x, y } = s;
   if (s.k === 'frost') {
     const R = SPELLS.frost.r, r = R * outEase(Math.min(1, k * 4)), a = Math.min(1, (1 - k) * 2.5);
@@ -6867,6 +6877,7 @@ function drawSpellGround(ctx, s, t = 0) {
 }
 // And what stands over them.
 function drawSpell(ctx, s, t) {
+  if (s.k === 'scorch') return;                            // (only on the ground)
   const C = fireCols(s.skin || 0, t), M = spellCols(s.skin || 0, s.k, t), k = 1 - s.life / s.max, { x, y } = s;
   const bit = s.k === 'launch' ? null : bitOf(s.k === 'fireball' ? 'fire' : 'magic', s.skin || 0);
   if (bit) { const B = s.k === 'fireball' ? C : M, R = s.k === 'mend' ? 16 : s.k === 'ward' ? 20 : (s.r || 40) * 0.95, q = 1 - (1 - k) ** 2; ctx.globalAlpha = k > 0.7 ? (1 - k) / 0.3 : 1; for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.4 + k, d = R * q * (0.6 + (i % 3) * 0.2); drawBit(ctx, bit, (s.tx || s.x) + Math.cos(a) * d, (s.ty || s.y) - 8 + Math.sin(a) * d * 0.7 - (s.k === 'mend' ? k * 30 : 0), B, Math.floor(t * 6 + i)); } ctx.globalAlpha = 1; }
@@ -7536,8 +7547,7 @@ function drawOver(ctx, m, fx, o, see) {
   for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
   drawParts(ctx, fx.parts, see);
   for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
-    if (b.star) starfall(ctx, b);
-    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.star, b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
+    const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
   for (const s of fx.spells) if (see(s.x, s.y, 130)) drawSpell(ctx, s, t);
   for (const r of fx.rings) {
     if (!see(r.x, r.y, r.r1 + 4)) continue;
@@ -7708,7 +7718,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.kind === 'mortar') {                         // its mouth: dark just after a shot, brighter and brighter as it loads, and light drifting up out of it when it's ready
       const k = clamp(1 - Math.max(0, (b.ready || 0) - m.time) / SHELL.every, 0, 1), [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my;
-      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#b44dff' : Math.floor(t * 5 + b.id) % 2 ? '#ff6ad5' : '#ffd1f3'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
+      ctx.globalAlpha = 0.25 + 0.7 * k; ctx.fillStyle = k < 1 ? '#d9493b' : Math.floor(t * 5 + b.id) % 2 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(X - 3, Y - 1, 6, 2); ctx.fillStyle = '#ffffff'; if (k >= 1) ctx.fillRect(X - 1, Y - 1, 2, 1);
       if (k >= 1) for (let i = 0; i < 3; i++) { const ph = (t * 0.7 + i / 3 + (b.id % 7) * 0.13) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = STARRY[i % 3]; ctx.fillRect(Math.round(X + Math.sin(ph * 6 + i * 2) * 3), Math.round(Y - 2 - ph * 14), 1, 1); }
       ctx.globalAlpha = 1;
     }
@@ -7803,18 +7813,18 @@ function blastBall(i, C) {
   BLAST.set(key, c); return c;
 }
 // A burst: seven pictures, white-hot, then a ragged bloom of fire that tears apart and goes dark. Each size drawn once.
-// THE MORTAR. Its shell is a star on a string of light: up out of the mortar, over the top, and down on the spot. Everything about it goes
+// THE MORTAR. Its shell is an iron ball on a tail of fire: up out of the mortar, over the top, and down on the spot. Everything about it goes
 // by how far along it is, so it's as smooth on any screen, and the ring it lands in is the true size of what it hits.
-const SHELL = BUILDINGS.mortar, MOUTH = 26;                // (MOUTH: how high over the ground the shell leaves the building)
+const SHELL = BUILDINGS.mortar, MOUTH = 18;                // (MOUTH: how high over the ground the shell leaves the building)
 const lobK = (p, alpha) => clamp(1 - (p.left !== undefined ? p.left : p.life + (1 - alpha) / 60) / p.max, 0, 1);
 const lobH = d => 62 + d * 0.3;                          // how high it goes, for how far
 const roundDots = (ctx, x, y, r, n, turn, s, skip = 1) => { for (let i = 0; i < n; i += skip) { const a = (i / n) * 6.2832 + turn; ctx.fillRect(Math.round(x + Math.cos(a) * r - s / 2), Math.round(y + Math.sin(a) * r - s / 2), s, s); } };
 function drawStrike(ctx, p, alpha, t, foe) {
-  const k = lobK(p, alpha), R = SHELL.r, X = p.tx, Y = p.ty, last = k > 0.72 && Math.floor(t * 16) % 2, col = foe ? '#ff4b3e' : '#ff8fe0';
-  ctx.globalAlpha = 0.1 + 0.16 * k; disc(ctx, X, Y, R, R, foe ? '#d9203b' : '#b44dff');
+  const k = lobK(p, alpha), R = SHELL.r, X = p.tx, Y = p.ty, last = k > 0.72 && Math.floor(t * 16) % 2, col = foe ? '#ff4b3e' : '#ffd463';
+  ctx.globalAlpha = 0.1 + 0.16 * k; disc(ctx, X, Y, R, R, foe ? '#d9203b' : '#c8862a');
   ctx.globalAlpha = 0.2 + 0.25 * k; ellipse(ctx, X, Y, Math.round(3 + 8 * k), Math.round(2 + 4 * k), '#000');
   ctx.globalAlpha = 0.95; ctx.fillStyle = last ? '#ffffff' : col; roundDots(ctx, X, Y, R, 44, t * 0.9, 2, 1);
-  ctx.globalAlpha = 0.8; ctx.fillStyle = last ? '#ffffff' : foe ? '#ffb0a0' : '#ffd1f3'; roundDots(ctx, X, Y, Math.max(2, R * (1 - k)), 24, -t * 1.6, 1, 1);   // (closing in: when it gets to the middle, it lands)
+  ctx.globalAlpha = 0.8; ctx.fillStyle = last ? '#ffffff' : foe ? '#ffb0a0' : '#fff0c0'; roundDots(ctx, X, Y, Math.max(2, R * (1 - k)), 24, -t * 1.6, 1, 1);   // (closing in: when it gets to the middle, it lands)
   ctx.globalAlpha = 1;
 }
 function drawShell(ctx, p, alpha, t, see) {
@@ -7826,27 +7836,17 @@ function drawShell(ctx, p, alpha, t, see) {
     const [x, y] = at(q), s = i < 3 ? 5 : i < 6 ? 3 : 2; ctx.globalAlpha = 0.95 - i * 0.09; ctx.fillStyle = STARRY[i < 3 ? 1 : i < 6 ? 2 : 3]; ctx.fillRect(x - (s >> 1), y - (s >> 1), s, s);
     if (i % 3 === (Math.floor(t * 30) % 3)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + ((i * 5) % 7) - 3, y + ((i * 3) % 7) - 3, 1, 1); }
   }
-  ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff6ad5'); ctx.globalAlpha = 1;
-  const f = Math.floor(t * 20) % 2, l = f ? 7 : 5;       // the star: a cross of light round a bright middle, turning a step at a time
-  ctx.fillStyle = INK; ctx.fillRect(X - 4, Y - 3, 8, 6); ctx.fillRect(X - 3, Y - 4, 6, 8);
-  ctx.fillStyle = '#ff6ad5'; ctx.fillRect(X - 3, Y - 3, 6, 6); ctx.fillStyle = '#ffd1f3'; ctx.fillRect(X - l, Y, l * 2, 1); ctx.fillRect(X, Y - l, 1, l * 2);
-  if (f) for (const [a, b] of [[-4, -4], [3, -4], [-4, 3], [3, 3]]) ctx.fillRect(X + a, Y + b, 1, 1);
-  ctx.fillStyle = '#ffffff'; ctx.fillRect(X - 1, Y - 1, 3, 3);
-}
-// The moment it lands: a shaft of light down onto the spot, thinning out.
-function starfall(ctx, b) {
-  const k = 1 - b.life / b.max; if (k > 0.55) return;
-  const w = Math.round(9 * (1 - k / 0.55)) + 1, x = Math.round(b.x), y = Math.round(b.y);
-  for (const [q, c, a] of [[w + 6, '#b44dff', 0.25], [w + 2, '#ff6ad5', 0.5], [w, '#ffffff', 0.9]]) { ctx.globalAlpha = a * (1 - k); ctx.fillStyle = c; ctx.fillRect(x - (q >> 1), y - 130, q, 130); }
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff8a2b'); ctx.globalAlpha = 1;
+  ellipse(ctx, X, Y, 5, 5, INK); ellipse(ctx, X, Y, 4, 4, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(X - 2, Y - 2, 2, 1);   // the shell: an iron ball, its back end burning
+  const [bx, by] = at(Math.max(0, k - 0.02)), ux = Math.sign(bx - X), uy = Math.sign(by - Y), f = Math.floor(t * 20) % 2; ctx.fillStyle = '#ff8a2b'; ctx.fillRect(X + ux * 3 - 2, Y + uy * 3 - 2, 4, 4); ctx.fillStyle = f ? '#fff6d0' : '#ffd463'; ctx.fillRect(X + ux * 4 - 1, Y + uy * 4 - 1, 2, 2);
 }
 const BOOM_N = 7, BOOMS = new Map();
-function boomPic(r, i, star, arcane, C) {
-  const key = r * 10 + i + (C ? C[2] + C[3] : star ? 'star' : arcane ? 'arcane' : ''); let c = BOOMS.get(key); if (c) return c;
+function boomPic(r, i, arcane, C) {
+  const key = r * 10 + i + (C ? C[2] + C[3] : arcane ? 'arcane' : ''); let c = BOOMS.get(key); if (c) return c;
   c = document.createElement('canvas'); c.width = Math.ceil(r * 2.5) | 1; c.height = Math.ceil(r * 1.9) | 1; const g = c.getContext('2d'), cx = c.width >> 1, cy = c.height >> 1, n = r > 20 ? 11 : 7;
   const out = [0.3, 0.52, 0.66, 0.76, 0.84, 0.9, 0.95][i], big = [0.42, 0.44, 0.38, 0.31, 0.23, 0.15, 0.08][i];
   // [how much bigger than the bloom, its colour]: the ink edge first, the hottest last
-  const L = C ? [[1.5 / r, INK], [0, i < 4 ? C[4] : C[5]], [-0.05, i < 5 ? C[3] : C[4]], [-0.12, i < 4 ? C[1] : C[2]], [-0.2, C[0]]] : arcane ? [[1.5 / r, INK], [0, i < 4 ? '#4f2fa8' : '#2c1f5e'], [-0.05, i < 5 ? '#7a4fd0' : '#4f2fa8'], [-0.12, i < 4 ? '#b68cff' : '#7a4fd0'], [-0.2, '#ffffff']] : star ? [[1.5 / r, INK], [0, i < 4 ? '#7a2bc4' : '#4a2378'], [-0.05, i < 5 ? '#b44dff' : '#7a2bc4'], [-0.12, i < 4 ? '#ff6ad5' : '#b44dff'], [-0.2, '#fff6d0']]
+  const L = C ? [[1.5 / r, INK], [0, i < 4 ? C[4] : C[5]], [-0.05, i < 5 ? C[3] : C[4]], [-0.12, i < 4 ? C[1] : C[2]], [-0.2, C[0]]] : arcane ? [[1.5 / r, INK], [0, i < 4 ? '#4f2fa8' : '#2c1f5e'], [-0.05, i < 5 ? '#7a4fd0' : '#4f2fa8'], [-0.12, i < 4 ? '#b68cff' : '#7a4fd0'], [-0.2, '#ffffff']]
     : [[1.5 / r, INK], [0, i < 4 ? '#d9493b' : '#7a3326'], [-0.05, i < 5 ? '#ff7a2b' : '#d9493b'], [-0.12, i < 4 ? '#ffd463' : '#ff9a3c'], [-0.2, '#fff6d0']];
   for (const [k, col] of L) {
     if (i > 2 && ((C ? col === C[0] : col === '#fff6d0') || col === '#ffffff' || (r < 20 && (col === INK || col === '#7a3326')))) continue;   // (small ones: no dark bits, too fussy)
@@ -8147,11 +8147,11 @@ function drawAim(ctx, m, me, info, alpha, part) {
   const Z = info.toss;
   if (Z && Z.spot) {                                       // a mortar: how far it reaches, the way it will go, and the ring it lands in (gold with an enemy in it, dull while it loads)
     const wx = lerp(me.px, me.x, alpha), wy = lerp(me.py, me.y, alpha), gx = Z.from.x - wx, gy = Z.from.y - wy, lx = Z.spot.x - Z.from.x, ly = Z.spot.y - Z.from.y, dx = gx + lx, dy = gy + ly, H = lobH(Math.hypot(lx, ly)), R = SHELL.r, t = performance.now() / 1000;
-    const left = Math.max(0, Z.from.ready - m.time), on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = left > 0 ? '#b9a4cc' : on ? '#ffd463' : '#ff8fe0';
+    const left = Math.max(0, Z.from.ready - m.time), on = m.fighters.some(g => g.alive && g.team !== me.team && Math.hypot(g.x - Z.spot.x, g.y - Z.spot.y) < R + g.r && !hiddenFrom(m, g, me)), col = left > 0 ? '#a39d91' : on ? '#ffd463' : '#f0e4cc';
     if (!mine) {
       ctx.globalAlpha = 0.16; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), R, R, col);
-      if (left > 0) { ctx.globalAlpha = 0.22; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), Math.round(R * (1 - left / SHELL.every)), Math.round(R * (1 - left / SHELL.every)), '#ff8fe0'); }   // (it fills up as it loads)
-      ctx.globalAlpha = 0.6; ctx.fillStyle = '#ffd1f3'; roundDots(ctx, Z.from.x, Z.from.y, SHELL.range, 110, 0, 2); ctx.globalAlpha = 0.4; roundDots(ctx, Z.from.x, Z.from.y, SHELL.near, 32, 0, 1);
+      if (left > 0) { ctx.globalAlpha = 0.22; disc(ctx, Math.round(Z.spot.x), Math.round(Z.spot.y), Math.round(R * (1 - left / SHELL.every)), Math.round(R * (1 - left / SHELL.every)), '#ff8a2b'); }   // (it fills up as it loads)
+      ctx.globalAlpha = 0.6; ctx.fillStyle = '#f0e4cc'; roundDots(ctx, Z.from.x, Z.from.y, SHELL.range, 110, 0, 2); ctx.globalAlpha = 0.4; roundDots(ctx, Z.from.x, Z.from.y, SHELL.near, 32, 0, 1);
     }
     for (let i = 0; i < 14; i++) { const q = (i + (t * 2.2) % 1) / 14, X = gx + lx * q, Y = 6 + gy + ly * q - MOUTH * (1 - q) - H * 4 * q * (1 - q); if (q < 0.05) continue; ctx.globalAlpha = 0.45; ctx.fillStyle = INK; dot(X - 1, Y - 1, 4); ctx.globalAlpha = 1; ctx.fillStyle = col; dot(X, Y, 2); }
     ctx.fillStyle = col;
@@ -9402,7 +9402,7 @@ function updateHud(m, me, o) {
       const bad = g && !g.ok && g.kind !== 'select';
       const yoursHere = g && !g.ok && g.kind !== 'select' && I_OWN(m, me, g);
       const tip = !g ? '' : yoursHere ? 'Yours already: hold it to upgrade or remove' : g.kind === 'select' ? 'Yours: hold it to upgrade or remove'
-        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then drive it!' : 'Tap the ground to build · drag for a line';
+        : bad ? g.why : g.line ? `Let go to build ${g.count}` : o.piece === 'mech' ? 'Place calls it up here. Then drive it!' : sizeOf(o.piece) > 1 ? 'Tap the ground to build' : 'Tap the ground to build · drag for a line';
       const cost = costs[o.piece] && Object.keys(costs[o.piece]).length ? costHTML(costs[o.piece], me) : '';
       set('buildTip', 'html', `<b>${esc(name(o.piece))}</b><em>${cost}</em><span class="${bad ? 'bad' : ''}">${esc(tip)}</span>`);
     }
@@ -9516,7 +9516,7 @@ function drawMini(m, me, t) {
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
   for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
-  for (const b of Object.values(m.builds)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff6ad5'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
+  for (const b of Object.values(m.builds)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff8a2b'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;
@@ -9932,11 +9932,11 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   coins:  (d, t) => { steel(d, t, 0.2, 2900, 0.2); steel(d, t + 0.06, 0.2, 3500, 0.3); },
   favor:  (d, t) => { chime(d, t, [81, 85], 0.06, 0.25); },
   heal:   (d, t) => { flute(d, t, 76, 0.16, 0.13); flute(d, t + 0.13, 81, 0.3, 0.13); chime(d, t, [57, 64], 0.06, 0.2); },
-  // the mortar: a deep cough and a bright note thrown up after it; the whistle of it coming down; and the star bursting, glass over a boom
-  mortar: (d, t) => { boom(d, t, 1, 66, 0.4); noise(d, t, 0.3, 0.55, 'lowpass', 1800, 140); tone(d, t + 0.03, 0.42, 0.3, 'triangle', 320, 1500, 0.01); air(d, t + 0.02, 0.5, 500, 3200, 0.42); glass(d, t + 0.05, 0.16, 88, 0.6); },
-  gunOn:  (d, t) => { knock(d, t, 0.4, 230, 0.09); grind(d, t + 0.06, 0.3, 0.24, 300, 420); stone(d, t + 0.28, 0.35, 420); glass(d, t + 0.3, 0.16, 74, 0.7); glass(d, t + 0.36, 0.12, 81, 0.7); },   // someone gets on it: the cradle turns, and it lights
+  // the mortar, like artillery: a deep cough and the rush of the shell leaving; the whistle of it coming down; and the burst, a boom that rolls on, with earth raining down
+  mortar: (d, t) => { boom(d, t, 1, 66, 0.4); noise(d, t, 0.3, 0.55, 'lowpass', 1800, 140); thud(d, t, 0.5, 74, 0.22); steel(d, t + 0.02, 0.14, 420, 0.3); air(d, t + 0.02, 0.5, 500, 2600, 0.42); },
+  gunOn:  (d, t) => { knock(d, t, 0.4, 230, 0.09); grind(d, t + 0.06, 0.3, 0.24, 300, 420); stone(d, t + 0.28, 0.35, 420); steel(d, t + 0.32, 0.2, 520, 0.25); },   // someone gets on it: the cradle turns, a shell drops in
   mortarFall: (d, t) => { tone(d, t, 0.44, 0.2, 'sine', 2100, 620, 0.08); tone(d, t, 0.44, 0.09, 'triangle', 2130, 640, 0.1); air(d, t, 0.22, 3000, 900, 0.44); },
-  mortarHit: (d, t) => { boom(d, t, 1, 58, 0.6); thud(d, t + 0.03, 0.6, 96, 0.3); noise(d, t, 0.6, 0.65, 'lowpass', 3200, 110); glass(d, t + 0.01, 0.3, 84, 0.9); glass(d, t + 0.06, 0.2, 91, 0.8); chime(d, t + 0.05, [81, 88, 93], 0.05, 0.16); },
+  mortarHit: (d, t) => { boom(d, t, 1, 58, 0.6); thud(d, t + 0.03, 0.6, 96, 0.3); noise(d, t, 0.6, 0.65, 'lowpass', 3200, 110); noise(d, t + 0.12, 0.9, 0.22, 'lowpass', 700, 60); flame(d, t + 0.04, 0.3, 0.5); stone(d, t + 0.26, 0.22, 380); stone(d, t + 0.4, 0.15, 520); },
   spell:  (d, t) => { noise(d, t, 0.5, 0.12, 'bandpass', 1500, 5200, 2, 0.12); chime(d, t, [69, 76, 80, 83], 0.05, 0.24); },
   respawn:(d, t) => { flame(d, t, 0.35, 0.5); chime(d, t + 0.05, [57, 61, 64, 69], 0.08, 0.28); },
   streak: (d, t) => { chime(d, t, [69, 73, 76, 81], 0.06, 0.34); flute(d, t + 0.2, 81, 0.35, 0.12); },
@@ -10285,7 +10285,7 @@ function howtoHTML(touch) {
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
     ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
     ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
+    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a burning shell comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
@@ -10298,7 +10298,7 @@ function howtoHTML(touch) {
     ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, two fingers on a trackpad, or <kbd>1</kbd> <kbd>2</kbd>'],
     ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
     ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a falling star comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
+    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a burning shell comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
     ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
@@ -11250,7 +11250,7 @@ const TIPS = [
   'Firebombs burn wooden walls down fast. Stone takes longer.',
   'Save up wood, stone and coins, and buy a Golem from Build. Then climb in and drive it.',
   'A Golem can hardly turn just after a slam. Get behind it and hit the crystal on its back.',
-  'A Mortar lobs falling stars over any wall. Build one anywhere, walk up to it and get on.',
+  'A Mortar lobs burning shells over any wall. Build one anywhere, walk up to it and get on.',
   'A Mortar wears walls down, wood faster than stone, but it can’t put out a Hearth: someone has to go in.',
   'Being shelled? Find the mortar and go for whoever is using it: it can’t hit anyone right beside it.',
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
@@ -12301,7 +12301,7 @@ const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
 const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
 const { setSong, setMusic, isMusicOn, setDanger } = __client_music_js;
-const { iconURL, SPELL_COL, STARRY } = __client_art_js;
+const { iconURL, SPELL_COL, STARRY, mortarMouth } = __client_art_js;
 const { initCrates, drawCrates, resultCrates } = __client_crates_js;
 const { fireCols, spellCols, skinOf } = __client_skins_js;
 const { bodyFrames } = __client_body_js;
@@ -12930,11 +12930,12 @@ function onEvent(e) {
         sfx('golemFire', x, y, 1, isMe(e.id) ? 0.8 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 4 : v * 3); if (isMe(e.id)) buzz(45);
         break;
       }
-      if (e.s === 'mortar') {                            // a mortar fires: a flash at its mouth, a fountain of light, smoke rolling out all round, and it kicks
-        const [v] = where(e.x, e.y), y = e.y - 22; if (e.b) fx.pulse.set(e.b, 0);
+      if (e.s === 'mortar') {                            // a mortar fires: a flash at its mouth, a fountain of sparks, smoke rolling out all round, and it kicks
+        const [v] = where(e.x, e.y), y = e.y - 10; if (e.b) fx.pulse.set(e.b, 0);
         if (v > 0.03) {
-          fx.booms.push({ x: e.x, y: y - 6, r: 15, life: 0.2, max: 0.2, star: true }); sparks(fx.parts, e.x, e.y, 26, 18, -Math.PI / 2, 1.3, 270, STARRY); motes(fx.parts, e.x, y, 12, STARRY, 8, 80);
-          smoke(fx.parts, e.x, e.y + 8, 2, 8, 14, ['#cbb8d8', '#a893b8', '#8a7a9c'], 16); dust(fx.parts, e.x, e.y + 14, 9, 60, EARTH, 6);
+          const gx = Math.cos(f.aim), [mx, my] = mortarMouth(Math.round(gx * 2)), X = e.x - 16 + mx, Y = e.y + 16 + my, out = mx < 16 ? -1 : 1;   // (out of its mouth, and on the way the barrel points)
+          fx.booms.push({ x: X + out * 3, y: Y - 7, r: 21, life: 0.26, max: 0.26 }, { x: X + out * 11, y: Y - 22, r: 13, life: 0.26, max: 0.22 }); sparks(fx.parts, X, e.y, 24, 18, -Math.PI / 2 + out * 0.4, 1, 290, STARRY); embers(fx.parts, X, e.y, 24, 8, STARRY, 12, 60);
+          smoke(fx.parts, e.x, e.y + 8, 2, 8, 14, ['#cfc9bc', '#a39d91', '#77716a'], 16); dust(fx.parts, e.x, e.y + 14, 9, 60, EARTH, 6);
           for (const [r, l, c] of [[24, 0.25, '#ffffff'], [44, 0.45, col]]) fx.rings.push({ x: e.x, y: e.y + 8, r0: 8, r1: r, life: l, max: l, col: c });
         }
         sfx('mortar', e.x, e.y, 1, isMe(e.id) ? 0.7 : 0); G.shake = Math.max(G.shake, isMe(e.id) ? 5 : v * 3); if (isMe(e.id)) buzz(40);
@@ -12993,14 +12994,17 @@ function onEvent(e) {
       break;
     }
     case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
-    case 'mortar': {                                       // and down: the star bursts on its spot
+    case 'mortar': {                                       // and down: the shell bursts on its spot
       const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
-        fx.booms.push({ x: e.x, y: e.y - 4, r: R - 4, life: 0.42, max: 0.42, star: true });
-        sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); motes(fx.parts, e.x, e.y, 16, STARRY, 20, 56); burst(e.x, e.y - 3, 12, STARRY, 150, 6, 2); chips(fx.parts, e.x, e.y, 3, 6, EARTH, 0, 7, 120); smoke(fx.parts, e.x, e.y, 6, 5, 9, ['#cbb8d8', '#a893b8', '#8a7a9c'], 30);
-        for (const [q, l, c] of [[1, 0.3, '#ffffff'], [1.35, 0.5, '#ff6ad5'], [1.8, 0.7, '#b44dff']]) fx.rings.push({ x: e.x, y: e.y, r0: 5, r1: R * q, life: l, max: l, col: c });
+        // (pictures made once, not bits: one that fills the ring it was seen coming down in, fire thrown up over it, and four more going off round it)
+        fx.booms.push({ x: e.x, y: e.y - 4, r: R + 3, life: 0.5, max: 0.5 }, { x: e.x, y: e.y - 24, r: 22, life: 0.5, max: 0.45 }, { x: e.x + 2, y: e.y - 42, r: 14, life: 0.54, max: 0.42 });
+        for (const [dx, dy, r, w] of [[-25, 4, 14, 0.07], [24, -4, 15, 0.12], [-9, 13, 12, 0.17], [15, 12, 11, 0.22]]) fx.booms.push({ x: e.x + dx, y: e.y + dy - 4, r, life: 0.32 + w, max: 0.32 });
+        fx.spells.push({ k: 'scorch', x: e.x, y: e.y, life: 5, max: 5 });
+        sparks(fx.parts, e.x, e.y, 6, 18, 0, 7, 250, STARRY); embers(fx.parts, e.x, e.y, 10, 14, STARRY, 44, 50); chips(fx.parts, e.x, e.y, 3, 14, EARTH, 0, 7, 170); smoke(fx.parts, e.x, e.y, 8, 11, 14, ['#77716a', '#5a554f', '#3f3b37'], 40);
+        for (const [q, l, c] of [[1.2, 0.25, '#ffffff'], [1.7, 0.45, '#ffd463'], [2.3, 0.65, '#ff8a2b']]) fx.rings.push({ x: e.x, y: e.y, r0: 5, r1: R * q, life: l, max: l, col: c });
       }
-      sfx('mortarHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 6); if (v > 0.6) buzz(30);
+      sfx('mortarHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 9); if (v > 0.6) buzz(60);
       break;
     }
     case 'fireball': {
@@ -13088,12 +13092,12 @@ function onEvent(e) {
         fx.rings.push({ x: e.x, y: e.y + 6, r0: 6, r1: 26, life: 0.45, max: 0.45, col: TEAMS[e.team].light });
         num(e.x, e.y - 30, `+${e.n} ${e.res}`, col);
       }
-      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x + (e.res === 'wood' ? -6 : 6), me.y - 2, `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
+      if (me && e.team === me.team && me.alive && !quiet()) { num(me.x, me.y + (e.res === 'wood' ? -6 : 3), `+${e.n} ${e.res.toUpperCase()}`, e.res === 'wood' ? '#c09a63' : '#cfc9bc'); bump(e.res === 'wood' ? 'hWood' : 'hStone'); }
       break;
     }
     case 'buildNo': if (isMe(e.id) && e.why) { play('deny', 0.5); toast(e.why, 'bad'); } break;
     case 'pieceHit': {
-      if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes pink on the map', 'bad'); }
+      if (e.cause === 'mortar' && me && e.team === me.team && !quiet() && G.time - (G.shelledT ?? -99) > 45) { G.shelledT = G.time; toast('A mortar is shelling your team! It flashes orange on the map', 'bad'); }
       const wood = isWood(e.kind) || e.kind === 'door', by = e.by ? F(e.by) : null;
       if (where(e.x, e.y)[0] > 0.1) {
         const dir = Math.PI + awayFrom(by, e.x, e.y);
