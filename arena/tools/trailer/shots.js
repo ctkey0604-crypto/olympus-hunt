@@ -85,9 +85,34 @@ window.SHOTS = (() => {
     set() { const m = world('green', 11), o = m.map.forts[0]; fort(m, 0, stone); again(m); side(m, 0).forEach((f, i) => { const a = 0.2 + i * 0.55; put(f, o.x + Math.cos(a) * 44, o.y + Math.sin(a) * 36, ['sword', 'spear', 'axe', 'bow', 'dagger', 'axe'][i], 2, a); }); hold = { m, o }; return m; }, go: () => ({}), cam: () => ({ x: hold.o.x, y: hold.o.y - 4 }) };
 
   S.end = { bars: 3, card: true, dark: () => 1, zoom: t => lerp(1.12, 1.2, t / 7), set: S.keep.set, go: () => ({}), cam: S.keep.cam };
+  // ---- online ----
+  const FRIENDS = [['Mika', { skin: 1, style: 1, hair: 4, hat: 0, outfit: 0 }], ['Jax', { skin: 5, style: 6, hair: 7, hat: 0, outfit: 6 }], ['Wren', { skin: 2, style: 0, hair: 2, hat: 3, outfit: 3 }], ['Theo', { skin: 6, style: 0, hair: 1, hat: 4, outfit: 1 }]];
+  // The real lobby: friends come into your party one by one, then a match is found. (Their names are made up.)
+  S.party = { bars: 2, ui: true, set() { const m = world('green', 11), $ = id => document.getElementById(id), N = M.online.Net; ARENA.state = 'title'; ARENA.me = null; ARENA.landAt = 1e9; document.body.classList.remove('starting'); document.body.classList.add('party'); for (const id of ['menu', 'lobbyBg', 'mmBox']) $(id).classList.add('kept'); $('menu').hidden = false; $('hud').hidden = true; $('meName').textContent = 'You'; const me = { pid: 1, name: 'You', leader: true }; N.you = 1; N.room = { code: 'x', size: 6, phase: 'lobby', people: [me] }; M.lobby.showRoom(); hold = { m, N, n: 0 }; return m; },
+    go: () => ({}), cam: () => ({ x: hold.m.map.forts[0].x + 40, y: hold.m.map.forts[0].y }),
+    each(t) { const n = Math.min(4, Math.floor((t - 0.05) / (BAR / 4)) + 0), $ = id => document.getElementById(id); if (n > hold.n) { hold.n = n; hold.N.room = { ...hold.N.room, people: [hold.N.room.people[0], ...FRIENDS.slice(0, n).map(([name, look], i) => ({ pid: i + 2, name, look }))] }; M.lobby.showRoom(); window.HEARD.push([window.VT, 'streak', 0.8, 0]); }
+      const f = t > BAR * 1.35; if (f && !hold.f) { hold.f = 1; $('mmBox').hidden = false; $('mmText').textContent = 'Match found!'; window.HEARD.push([window.VT, 'begin', 1, 0]); } } };
+  // The game's own team reveal, with your party in gold
+  S.reveal = { bars: 1, zoom: () => 1.25, set() { const m = world('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 170, 130); squad(m); m.phase = 'countdown'; m.countdown = 2.95; again(m); side(m, 0).forEach((f, i) => put(f, o.x - 68 + i * 34, o.y + 54, null, 0, 1.3)); document.getElementById('hud').classList.add('kept'); document.body.classList.add('count'); hold = { m, o }; return m; }, go: () => ({}), cam: () => ({ x: hold.o.x, y: hold.o.y - 14 }) };
+  const squad = m => { const me = m.fighters.find(f => f.ctrl === 'human'); me.party = 1; side(m, me.team).forEach((f, i) => { if (FRIENDS[i]) { f.name = FRIENDS[i][0]; f.party = 1; f.look = M.data.lookFrom({ ...M.data.DEFAULT_LOOK, ...FRIENDS[i][1] }, M.data.TEAMS[f.team]); } else f.name = 'Nova'; }); };
+  const march = S.march.set; S.march.set = () => { const m = march(); squad(m); return m; };
+  // three teams at once
+  S.brawl = { bars: 2, zoom: t => 1.6 + t * 0.04, set() { const m = world('green', 23), x = m.map.cx, y = m.map.cy + 20; clear(m, x, y, 210, 150); squad(m); again(m); const W = ['sword', 'axe', 'spear', 'dagger', 'sword']; for (const t of [0, 1, 2]) { const a = -2.6 + t * 2.094; side(m, t).slice(0, 5).forEach((f, i) => { put(f, x + Math.cos(a) * 50 + (i % 3 - 1) * 20, y + Math.sin(a) * 44 + (i > 2 ? 18 : -6), W[(i + t) % 5], 1 + (i % 2), a + Math.PI); f.ctrl = 'bot'; }); } hold = { m, x, y }; for (let i = 0; i < 40; i++) stepMatch(m, S.brawl.go(m)); return m; },
+    go: m => bots(m, m.fighters.filter(f => f.ctrl === 'bot' && f.alive)), cam: () => { const A = hold.m.fighters.filter(f => f.ctrl === 'bot' && f.alive), L = A.filter(f => A.some(g => g.team !== f.team && Math.hypot(f.x - g.x, f.y - g.y) < 48)), n = L.length; return n ? drift({ x: L.reduce((q, f) => q + f.x, 0) / n, y: 6 + L.reduce((q, f) => q + f.y, 0) / n }) : hold.at || { x: hold.x, y: hold.y }; } };
+
+  // ---- THE EDITS ---- [shot, bars, what else]: from: where in the shot the cut comes in, secs; speed: how fast it all goes; line: what it says; feel: the music, 0 calm to 1 battle.
+  S.EDITS = {
+    hype: [
+      ['golem', 0.5, { from: 2.2, line: '' }], ['mortar', 0.5, { from: 1.3, line: '' }], ['brawl', 0.5, { from: 0.4, line: '' }], ['fire', 0.5, { from: 0.55, line: '' }],
+      ['ember', 1, { from: 1.7, line: 'Every team has a fire', feel: 0.15, soft: true }], ['gather', 0.5, { from: 0.5, line: 'Gather', feel: 0.7 }], ['build', 1, { from: 0.1, speed: 1.9, line: 'Build', feel: 0.7 }], ['arm', 0.5, { from: 0.8, line: 'Arm up', feel: 0.8 }],
+      ['party', 2, { line: 'Party up with friends', feel: 0.75 }], ['reveal', 1, { line: '', feel: 0.8 }], ['march', 1, { from: 0.4, line: 'Go put out theirs' }],
+      ['brawl', 1.5, { from: 0.1, line: 'Battle other players online' }], ['mortar', 1, { from: 1.75, line: 'Break their walls' }], ['fire', 0.5, { from: 0.5, line: 'Throw fire' }], ['golem', 1, { from: 1.2, line: 'Drive a Golem' }],
+      ['snow', 0.5, { from: 0.2, line: 'Across snow' }], ['desert', 0.5, { from: 0.5, line: 'And sand' }], ['hearth', 2, { from: 1.35, line: 'Put out their fire' }], ['end', 2.5, { line: '' }]],
+    story: ['ember', 'gather', 'build', 'arm', 'march', 'clash', 'mortar', 'fire', 'golem', 'snow', 'desert', 'hearth', 'keep', 'end'].map(n => [n, S[n].bars, { soft: true }]),
+  };
   // Upright (--tall): how many of the map's pixels wide each shot is, from its start to its end, and the seconds it takes to get there.
-  const TALL = { ember: [165, 200, 4.6], gather: [185, 185, 1], build: [185, 245, 4], arm: [178, 168, 2.3], march: [170, 195, 4.4], clash: [195, 180, 4], mortar: [200, 215, 1.8], fire: [190, 190, 1], golem: [185, 210, 3], snow: [195, 185, 2], desert: [195, 185, 2], hearth: [180, 120, 4.4], keep: [180, 245, 4.6], end: [245, 230, 7] };
+  const TALL = { ember: [165, 200, 4.6], gather: [185, 185, 1], build: [185, 245, 4], arm: [178, 168, 2.3], march: [170, 195, 4.4], clash: [195, 180, 4], mortar: [200, 215, 1.8], fire: [190, 190, 1], golem: [185, 210, 3], brawl: [215, 195, 3], party: [230, 230, 1], reveal: [200, 200, 1], snow: [195, 185, 2], desert: [195, 185, 2], hearth: [180, 120, 4.4], keep: [180, 245, 4.6], end: [245, 230, 7] };
   S.tall = (name, t) => { const [a, b, d] = TALL[name]; return 360 / lerp(a, b, ease(t / d)); };
-  S.ORDER = ['ember', 'gather', 'build', 'arm', 'march', 'clash', 'mortar', 'fire', 'golem', 'snow', 'desert', 'hearth', 'keep', 'end'];
+  S.BAR = BAR; return S;
   S.BAR = BAR; return S;
 })();
