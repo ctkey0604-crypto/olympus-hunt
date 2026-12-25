@@ -1390,7 +1390,7 @@ function fight(m, f, b, I, tgt, dt) {
     I.mx = Math.cos(a) * 0.5; I.my = Math.sin(a) * 0.5;
   }
   if (f.act && f.act.type === 'swing') b.swung = true;
-  else if (b.swung) { b.swung = false; b.holdT = rnd(m) * b.sk.pause; }   // a breather after each swing, longer for weaker bots
+  else if (b.swung) { b.swung = false; b.holdT = rnd(m) * b.sk.pause * (D.windup + D.active + D.recover) / 0.46; }   // a breather after each swing, longer for weaker bots, and as long as the weapon is slow (the sword's swing: 0.46 s). It was the same for all, which made quick weapons useless to them
   b.holdT = (b.holdT || 0) - dt;
   if (b.react <= 0 && b.holdT <= 0 && d < want + 6 && clear && Math.abs(angDiff(b.aimA, toT)) < 0.6) I.atk = true;
   if (clear && !tgt.mech) hands(m, b, I);

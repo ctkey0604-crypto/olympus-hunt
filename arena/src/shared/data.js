@@ -8,8 +8,8 @@ export const WEAPONS = {
   fists:  { name: 'Fists',  kind: 'melee', dmg: 8,  reach: 15, arc: 1.7, windup: 0.08, active: 0.07, recover: 0.2,  moveMul: 0.8,  knock: 70,  lunge: 55, sfx: 'punch' },
   dagger: { name: 'Dagger', kind: 'melee', dmg: 13, reach: 18, arc: 1.5, windup: 0.05, active: 0.07, recover: 0.17, moveMul: 0.85, knock: 55,  lunge: 55, sfx: 'swing' },
   sword:  { name: 'Sword',  kind: 'melee', dmg: 18, reach: 24, arc: 2.3, windup: 0.1,  active: 0.09, recover: 0.27, moveMul: 0.6,  knock: 110, lunge: 60, sfx: 'swing' },
-  spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.36, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
-  axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.5,  moveMul: 0.4,  knock: 230, lunge: 50, sfx: 'heavy' },
+  spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.4, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
+  axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.54,  moveMul: 0.4,  knock: 150, lunge: 50, sfx: 'heavy' },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
