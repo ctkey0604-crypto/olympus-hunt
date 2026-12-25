@@ -11,6 +11,10 @@ handoffs below are history.**
 3. The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## 0.14.1 (built 25 December 2026, NOT live yet): the lands have no names
+
+Connor: "I don't really want them to have names". Greenwood, Frostfell and Sunscar are gone from the start of a match and from Playtest's map picker (Grass, Snow, Desert); the lands themselves are as they were. Everything else is 0.14.0, below. `land`, `hud`, `play` and `panel` checks pass on it.
+
 ## 0.14.0 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead; it brings 0.13.2 with it): armed sooner, on the road faster, falling costs less
 
 Connor asked for a session "going over all the concepts of the game … in an effort to make the game more playable and fun". Measured first, from one seat (`tools/seats.mjs`, new: how long a life lasts, time with nobody near, what each weapon does a minute, how long buildings stand, where coins go). Bots only, plus one match watched on a laptop and one on a phone screen, with a bot in the player's seat.

@@ -84,6 +84,11 @@ else {
     const on = n => cuts[n] ?? 1e9, feel = t => (t < on('build') ? 0.3 : t < on('march') ? 0.55 : t < on('clash') ? 0.7 : t < on('hearth') + 4 ? 1 : 0);
     const go = L.stream('match', feel), M = L.A.music.gain, base = M.value, h = on('hearth'); if (h < 1e8) { M.setValueAtTime(base, h + 3.3); M.linearRampToValueAtTime(base * 0.12, h + 3.9); M.setValueAtTime(base * 0.12, on('keep') - 0.05); M.linearRampToValueAtTime(base * 1.1, on('keep') + 1.2); }
     M.setValueAtTime(base * 1.1, secs - 2.6); M.linearRampToValueAtTime(0.0001, secs - 0.1); go(0.6);
+    // the quiet shots: their Hearth crackling (as ambience() in audio.js makes it, which doesn't play into a recording)
+    const fire = (from, to, v) => { if (!(from < secs)) return; const R = Math.random, n = Math.floor(sr * (to - from)), y = new Float32Array(n); let a = 0, b = 0; for (let i = 0; i < n; i++) { const w = R() * 2 - 1; a += (w - a) * 0.06; b += (a - b) * 0.06; y[i] = b * 3.2 * (0.7 + 0.3 * Math.sin(i / sr * 2.1)); }
+      for (let t = 0; t < n - 4000;) { t += Math.floor(sr * (R() < 0.4 ? 0.003 + R() * 0.022 : 0.03 + R() * 0.12)); const big = R() < 0.05, u = big ? 0.5 + R() * 0.4 : 0.05 + R() ** 3 * 0.35, len = big ? 60 + R() * 120 : 6 + R() * 30; let lp = 0; for (let i = 0; i < len * 5 && t + i < n; i++) { const w = R() * 2 - 1; lp += (w - lp) * (big ? 0.35 : 0.7); y[t + i] += lp * u * Math.exp(-i / len); } }
+      const bf = ac.createBuffer(1, n, sr), q = ac.createBufferSource(), g = ac.createGain(); bf.copyToChannel(y, 0); q.buffer = bf; q.connect(g); g.connect(L.A.fx); g.gain.setValueAtTime(0.0001, from); g.gain.linearRampToValueAtTime(v, from + 0.8); g.gain.setValueAtTime(v, to - 0.9); g.gain.linearRampToValueAtTime(0.0001, to - 0.02); q.start(from); };
+    fire(on('ember'), Math.min(secs, on('ember') + 5), 0.5); fire(on('keep'), secs, 0.5);
     const at = new Map(), add = (t, f) => { const k = Math.max(1, Math.round(t * sr / 128)); if (!at.has(k)) at.set(k, []); at.get(k).push(f); };
     for (let k = 0.5; k < secs - 0.6; k += 0.5) add(k, () => go(k + 0.6)); for (const [t, n, v, pan] of all) if (t > 0.01 && t < secs - 0.1) add(t, () => L.play(n, v, pan));
     for (const [k, l] of at) ac.suspend(k * 128 / sr).then(() => { for (const f of l) f(); ac.resume(); });
@@ -91,7 +96,7 @@ else {
     let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s);
   }, { all, secs, cuts });
   const pcm = join(tmp, 'a.pcm'), names = join(tmp, 'list.txt'); writeFileSync(pcm, Buffer.from(b64, 'base64')); writeFileSync(names, shots.map(s => `file '${s.file}'`).join('\n'));
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', pcm, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT]);
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', pcm, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT]);
 }
 await browser.close(); rmSync(tmp, { recursive: true, force: true });
 console.log(OUT, SHEET ? '' : `${shots.reduce((a, s) => a + s.secs, 0).toFixed(1)} s`);

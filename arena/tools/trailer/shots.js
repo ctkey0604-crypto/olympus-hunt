@@ -30,7 +30,7 @@ window.SHOTS = (() => {
 
   S.ember = { bars: 2, line: ['Every team has a fire', 1.2, 4.3], dark: t => 0.62 - 0.12 * ease(t / 4), zoom: t => lerp(2.7, 1.9, ease(t / 4.6)),
     set() { const m = world('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 170, 130); again(m); side(m, 0).slice(0, 5).forEach((f, i) => { const a = 0.35 + i * 0.62; put(f, o.x + Math.cos(a) * 46, o.y + Math.sin(a) * 34, null, 0, a + Math.PI); }); hold = { m, o }; return m; },
-    go: () => ({}), cam: () => ({ x: hold.o.x, y: hold.o.y + 2 }) };
+    go: () => ({}), cam: () => ({ x: hold.o.x, y: hold.o.y + 17 }) };
 
   S.gather = { bars: 2, line: ['Chop', 0.3, 2.0], line2: ['Mine', 2.3, 4.2],
     set() { const m = world('green', 11), o = m.map.forts[0], cx = o.x, cy = o.y; clear(m, cx, cy, 260, 150); const n = m.map.n, A = [], tile = (x, y, k) => { m.map.tiles[(o.ty + y) * n + o.tx + x] = k; };
@@ -41,7 +41,7 @@ window.SHOTS = (() => {
 
   S.build = { bars: 2, line: ['Build', 0.4, 2.2], zoom: t => lerp(1.3, 1, ease(t / 4)),
     set() { const m = world('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 190, 150); again(m); side(m, 0).forEach((f, i) => { const a = i * 1.05 + 0.3; put(f, o.x + Math.cos(a) * 50, o.y + Math.sin(a) * 44, 'axe', 0, a); }); hold = { m, o, i: 0 }; return m; },
-    go(m, t) { const n = PLAN.length, want = t < 3.4 ? Math.floor((n - 5) * clamp((t - 0.25) / 3, 0, 1)) : n - 5 + Math.floor(clamp((t - 3.4) / 0.2, 0, 4)); const I = {}; while (hold.i < want) raise(m, 0, PLAN[hold.i++], true); side(m, 0).forEach((f, i) => { const a = i * 1.05 + 0.3 + t * 0.55; I[f.id] = to(f, hold.o.x + Math.cos(a) * 62, hold.o.y + Math.sin(a) * 58, { atk: false }); }); return I; }, cam: () => ({ x: hold.o.x, y: hold.o.y - 6 }) };
+    go(m, t) { const n = PLAN.length, want = t < 3.4 ? Math.floor((n - 5) * clamp((t + 0.35) / 3.5, 0, 1)) : n - 5 + Math.floor(clamp((t - 3.4) / 0.2, 0, 4)); const I = {}; while (hold.i < want) raise(m, 0, PLAN[hold.i++], true); side(m, 0).forEach((f, i) => { const a = i * 1.05 + 0.3 + t * 0.55; I[f.id] = to(f, hold.o.x + Math.cos(a) * 62, hold.o.y + Math.sin(a) * 58, { atk: false }); }); return I; }, cam: () => ({ x: hold.o.x, y: hold.o.y - 6 }) };
 
   S.arm = { bars: 1, line: ['Arm up', 0.15, 2.1], zoom: t => lerp(1.5, 1.62, t / 2.3),
     set() { const m = world('green', 11), o = m.map.forts[0]; fort(m, 0, PLAN.filter(p => p[0] !== 'armory')); again(m); side(m, 0).forEach((f, i) => { put(f, o.x - 78 + i * 20, o.y - 14 + (i % 2) * 14, null, 0, -1.6); f.pick = ['sword', 'spear', 'axe', 'bow', 'dagger'][i % 5]; }); hold = { m, o, up: 0 }; return m; },
@@ -51,13 +51,16 @@ window.SHOTS = (() => {
     set() { const m = world('green', 23), o = m.map.forts[0], e = m.map.forts[1], a = Math.atan2(e.y - o.y, e.x - o.x), x = m.map.cx, y = m.map.cy + 190; clear(m, x, y, 420, 34); again(m); side(m, 0).forEach((f, i) => put(f, x - 250 - (i % 3) * 26 - (i > 2 ? 14 : 0), y - 22 + Math.floor(i / 2) * 22, ['sword', 'spear', 'axe', 'bow', 'dagger', 'sword'][i], 2)); hold = { m, x, y }; return m; },
     go(m, t) { const I = {}; side(m, 0).forEach((f, i) => { I[f.id] = to(f, f.x + 90, hold.y - 22 + Math.floor(i / 2) * 22, { run: true, aim: 0 }); }); return I; }, cam: () => { const L = side(hold.m, 0); return { x: L.reduce((s, f) => s + f.x, 0) / L.length + 22, y: hold.y + 6 }; } };
 
+  // the camera on a crowd: it drifts after them, it doesn't jump when somebody falls
+  const drift = c => { const o = hold.at || (hold.at = { ...c }); o.x += (c.x - o.x) * 0.04; o.y += (c.y - o.y) * 0.04; return { x: o.x, y: o.y }; };
   // two teams' own bots, let loose on each other
   const clash = (land, seed, line) => ({ bars: 1, line, zoom: t => 1.65 + t * 0.05,
     set() { const m = world(land, seed), x = m.map.cx, y = m.map.cy + 40; clear(m, x, y, 200, 110); m.map.forts.forEach(() => {}); again(m); const W = ['sword', 'axe', 'spear', 'dagger', 'sword', 'bow']; for (const t of [0, 1]) side(m, t).forEach((f, i) => { const s = t ? 1 : -1; put(f, x + s * (34 + (i % 3) * 20 + (i === 5 ? 40 : 0)), y - 44 + i * 18, W[i], 1 + (i % 2), t ? Math.PI : 0); f.ctrl = 'bot'; }); hold = { m, x, y }; for (let i = 0; i < 50; i++) { stepMatch(m, bots(m, [...side(m, 0), ...side(m, 1)])); } return m; },
-    go: m => bots(m, [...side(m, 0), ...side(m, 1)]), cam: () => { const L = [...side(hold.m, 0), ...side(hold.m, 1)].filter(f => f.alive && Math.hypot(f.x - hold.x, f.y - hold.y) < 170); return { x: lerp(hold.x, L.reduce((s, f) => s + f.x, 0) / Math.max(1, L.length), 0.5), y: lerp(hold.y, L.reduce((s, f) => s + f.y, 0) / Math.max(1, L.length), 0.5) }; } });
+    go: m => bots(m, [...side(m, 0), ...side(m, 1)]), cam: () => { const A = [...side(hold.m, 0), ...side(hold.m, 1)].filter(f => f.alive), L = A.filter(f => A.some(g => g.team !== f.team && Math.hypot(f.x - g.x, f.y - g.y) < 48)), n = L.length;   // (whoever is in it: not the archers off to the side)
+      return n ? drift({ x: L.reduce((q, f) => q + f.x, 0) / n, y: 6 + L.reduce((q, f) => q + f.y, 0) / n }) : hold.at || { x: hold.x, y: hold.y }; } });
   S.clash = Object.assign(clash('green', 23, ['Fight as one', 0.3, 3.2]), { bars: 2 });
-  S.snow = clash('snow', 31, ['Frostfell', 0.2, 2.1]);
-  S.desert = clash('desert', 37, ['Sunscar', 0.2, 2.1]);
+  S.snow = clash('snow', 31, ['Across snow', 0.2, 2.1]);
+  S.desert = clash('desert', 37, ['And sand', 0.2, 2.1]);
 
   S.mortar = { bars: 2, line: ['Break their walls', 0.5, 3.9], zoom: t => lerp(1.45, 1.3, ease((t - 0.8) / 1)),
     set() { const m = world('green', 11), o = m.map.forts[1]; fort(m, 1); clear(m, o.x - 190, o.y, 160, 110); const b = addPiece(m, o.tx - 17, o.ty - 1, 'mortar', 0); again(m); const c = pieceCenter(m, b), L = side(m, 0), D = side(m, 1); const f = put(L[0], c.x - 2, c.y + 8, 'sword', 2); M.combat.manMortar(m, f, b); f.act.ready = m.time; L.slice(1, 5).forEach((g, i) => put(g, c.x + 40 + (i % 2) * 18, c.y - 40 + i * 26, ['axe', 'sword', 'spear', 'axe'][i], 2)); D.slice(0, 4).forEach((g, i) => put(g, o.x - 72 + (i % 2) * 14, o.y - 34 + i * 20, ['sword', 'bow', 'spear', 'axe'][i], 1, Math.PI)); hold = { m, o, c, f, L, D, n: 0 }; return m; },

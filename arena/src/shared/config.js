@@ -152,7 +152,7 @@ export const PLAYTEST = {
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
   rich:     { label: 'Full pockets', choices: [0, 1], names: ['Off', 'On'], def: 0 },   // everyone always has wood, stone and coins: for trying what you can build
-  land:     { label: 'Map', choices: ['any', 'green', 'snow', 'desert'], names: ['Any', 'Greenwood', 'Frostfell', 'Sunscar'], def: 'any' },
+  land:     { label: 'Map', choices: ['any', 'green', 'snow', 'desert'], names: ['Any', 'Grass', 'Snow', 'Desert'], def: 'any' },
   scroll:   { label: 'Free scrolls', choices: ['', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 

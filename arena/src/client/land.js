@@ -1,11 +1,10 @@
-// WHICH LAND THE MATCH IS ON: 'green' (Greenwood), 'snow' (Frostfell) or 'desert' (Sunscar). The map says (map.land, shared/map.js); this holds how each looks: the
+// WHICH LAND THE MATCH IS ON: 'green', 'snow' or 'desert' (they have no names: Connor, 25 Dec). The map says (map.land, shared/map.js); this holds how each looks: the
 // ground's colours, the details on it, and what drifts through the air. The trees and rocks are in art.js, which asks here.
 // (No land on the map, from a server before 0.12: green.)
 
-export const LAND_NAMES = { green: 'Greenwood', snow: 'Frostfell', desert: 'Sunscar' };
 export const Land = { id: 'green', snow: false, desert: false, soft: false };   // soft: the ground takes footprints (and is pale: body.pale)
 export function setLand(map) {
-  Land.id = LAND_NAMES[map.land] ? map.land : 'green'; Land.snow = Land.id === 'snow'; Land.desert = Land.id === 'desert'; Land.soft = Land.snow || Land.desert;
+  Land.id = map.land === 'snow' || map.land === 'desert' ? map.land : 'green'; Land.snow = Land.id === 'snow'; Land.desert = Land.id === 'desert'; Land.soft = Land.snow || Land.desert;
   document.body.classList.toggle('pale', Land.soft);
 }
 
