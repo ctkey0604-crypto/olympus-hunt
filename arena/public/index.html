@@ -1128,9 +1128,26 @@ body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
 body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
 body.pale #perf{background:#140d0bb8}
 body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{white-space:normal}   /* (the last word: two lines, the title not squeezed beside it) */
-
 /* The start of a match: your party's names in the line with the rest (.party is the lobby's grid: it stacked them in a crooked column) */
 #count .mates .party{display:inline;transition:none}
+
+/* ---- the lobby: your party's chat (only while someone's in your party): bottom middle, between the tip and Play ---- */
+#partyChat{position:fixed;left:50%;bottom:max(18px,env(safe-area-inset-bottom));transform:translateX(-50%);z-index:4;width:min(380px,36vw);display:grid;gap:5px;font:14px/1.35 var(--ui)}
+#partyChat[hidden],#pcLines[hidden]{display:none}
+#pcLines{max-height:88px;overflow-y:auto;overscroll-behavior:contain;display:grid;gap:2px;align-content:start;padding:6px 9px;background:#130d0be0;color:var(--bone);box-shadow:0 0 0 1px var(--line)}
+#pcLines p{margin:0;overflow-wrap:anywhere;user-select:text}
+#pcLines b{font-weight:400;color:var(--gold);margin-right:.25em}
+#pcLines b.mine{color:var(--bone-dim)}
+#pcForm{display:flex;gap:6px}
+#pcIn{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--bone);background:#130d0be0;border:0;outline:0;padding:7px 10px;box-shadow:0 0 0 1px var(--line)}
+#pcIn:focus{box-shadow:0 0 0 1px var(--gold)}
+#pcIn::placeholder{color:var(--bone-mute)}
+#pcForm button{font:inherit;font-weight:600;border:0;border-radius:2px;background:var(--clay);color:#160e0b;padding:0 14px;cursor:pointer}
+#menu[hidden]~#partyChat{display:none}
+body.partychat #tip{display:none}
+@media (max-height:500px){#partyChat{left:max(12px,env(safe-area-inset-left));transform:none;bottom:max(8px,env(safe-area-inset-bottom));width:min(300px,30vw);font-size:12px;gap:4px}#pcLines{max-height:40px;padding:3px 7px}#pcIn{padding:4px 8px}#pcForm button{padding:0 10px}}
+/* a phone's keyboard covers the bottom half: while you type, the chat is at the top */
+@media (pointer:coarse){#partyChat:focus-within{padding:6px;background:#130d0b;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));bottom:auto;width:min(460px,70vw);z-index:30}#partyChat:focus-within #pcLines{max-height:84px}#partyChat:focus-within #pcLines,#partyChat:focus-within #pcIn{background:#130d0b}}
 
 </style>
 </head>
@@ -1259,7 +1276,7 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.3</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.4</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1329,6 +1346,10 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
 </div>
 
 <div id="lobbyMsg" role="status" hidden></div>
+<div id="partyChat" hidden>
+  <div id="pcLines" aria-live="polite"></div>
+  <form id="pcForm" autocomplete="off"><input id="pcIn" type="text" enterkeyhint="send" spellcheck="false" aria-label="Say something to your party" placeholder="Message your party"><button type="submit">Send</button></form>
+</div>
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
@@ -1340,12 +1361,12 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.14.3 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.14.4 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.3.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.4.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1366,7 +1387,7 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.14.3";
+const ARENA_VERSION = "0.14.4";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -10679,6 +10700,8 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   click:  (d, t) => { knock(d, t, 0.22, 700, 0.04); },
   begin:  (d, t) => { flame(d, t, 0.45, 0.8); chime(d, t + 0.08, [57, 64, 69, 72, 76, 81], 0.08, 0.32); },   // the start screen: a fire catching, and a rising strum
   chatSend: (d, t) => { pluck(d, t, 81, 0.16, 'mute'); },
+  partyJoin:  (d, t) => { knock(d, t, 0.3, 190, 0.09); pluck(d, t + 0.02, 64, 0.26); pluck(d, t + 0.11, 69, 0.26); pluck(d, t + 0.2, 76, 0.3); },   // a friend steps up to the fire: three notes up
+  partyLeave: (d, t) => { pluck(d, t, 72, 0.24, 'mute'); pluck(d, t + 0.13, 67, 0.22, 'mute'); pluck(d, t + 0.27, 60, 0.24); },                 // and goes: three down
   chatGet:  (d, t) => { pluck(d, t, 81, 0.2, 'mute'); pluck(d, t + 0.08, 76, 0.2, 'mute'); },
   deny:   (d, t) => { knock(d, t, 0.35, 150, 0.08); knock(d, t + 0.09, 0.3, 130, 0.08); },
 };
@@ -10691,7 +10714,7 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const TUNED = new Set(['partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
@@ -11632,10 +11655,62 @@ function drawBox() {
   $('chatTo').classList.toggle('all', Chat.all);
   $('chatIn').placeholder = Chat.all ? 'Say something to everyone' : 'Say something to your team';
 }
+// ---- the lobby: your party's chat ----
+// Shown under the stage while someone else is in your party: the last few lines, and a line to type in. The server
+// passes the lines on (cleaned, five in eight seconds at most). They stay until you leave the party.
+const Party = { code: '', lines: [] };
+function initPartyChat(send) {
+  const inp = $('pcIn'); inp.maxLength = CHAT_MAX;
+  $('pcForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const text = inp.value.replace(/\s+/g, ' ').trim();
+    if (text) { send(text.slice(0, CHAT_MAX)); play('chatSend', 0.6); }
+    inp.value = '';
+  });
+  $('pcForm').querySelector('button').addEventListener('pointerdown', e => e.preventDefault());   // (Send keeps a phone's keyboard up)
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); inp.blur(); } e.stopPropagation(); });
+}
+// room: your party's room, or null; away: in a match (or on the way to one), so the lines wait.
+function showPartyChat(room, away) {
+  const box = $('partyChat');
+  if (!away && (!room || (Party.code && Party.code !== room.code))) { Party.code = ''; Party.lines = []; }
+  if (!away && room) Party.code = room.code;
+  const on = !away && !!room && room.people.length > 1 && chatMode() !== 'off';
+  if (!on && box.contains(document.activeElement)) document.activeElement.blur();
+  box.hidden = !on;
+  document.body.classList.toggle('partychat', on);
+  if (on) drawParty();
+}
+function partyLine(msg, mine) {
+  if (chatMode() === 'off') return;
+  Party.lines.push({ name: msg.name, text: msg.text, mine });
+  if (Party.lines.length > KEEP) Party.lines.shift();
+  if (!mine) play('chatGet', 0.45);
+  drawParty();
+}
+// Someone joins your party, or leaves it: a sound for each. Not when everyone files back in after a match, or goes off to one.
+const Who = { code: '', at: 0, back: false, pids: null };
+function partySounds(room, away) {
+  if (away || !room) { Who.pids = null; return; }
+  const now = performance.now(), pids = new Set(room.people.map(p => p.pid));
+  if (Who.pids && Who.code === room.code) {
+    const came = [...pids].some(p => !Who.pids.has(p)), went = [...Who.pids].some(p => !pids.has(p));
+    if (now - Who.at > 5000 || !Who.back) { if (came) play('partyJoin', 0.8); else if (went) play('partyLeave', 0.7); }
+  } else {                                               // you've just come in: a new party, or the same one after a match
+    Who.back = Who.code === room.code; Who.at = now; Who.code = room.code;
+    if (!Who.back && pids.size > 1) play('partyJoin', 0.8);
+  }
+  Who.pids = pids;
+}
+function drawParty() {
+  const el = $('pcLines');
+  el.innerHTML = Party.lines.map(l => `<p><b${l.mine ? ' class="mine"' : ''}>${esc(l.name)}</b> ${esc(l.text)}</p>`).join('');
+  el.hidden = !Party.lines.length; el.scrollTop = el.scrollHeight;
+}
 // Settings: who you hear.
 function setChatMode(v) { Settings.chat = v; saveSettings(); if (v === 'off') { closeChat(); Chat.lines = []; drawLog(); } }
 
-return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, setChatMode };
+return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, initPartyChat, showPartyChat, partyLine, partySounds, setChatMode };
 })();
 
 // ---- shared/save.js ----
@@ -11779,6 +11854,7 @@ function joinRoom(code, hello) {
     else if (msg.t === 'd' && Net.on.delta) Net.on.delta(msg);
     else if (msg.t === 'move' && Net.on.move) Net.on.move(msg);       // your party's off to a match the matchmaker found
     else if (msg.t === 'back' && Net.on.back) Net.on.back();          // a matchmaker's match is over: back to the lobby
+    else if (msg.t === 'chat' && typeof msg.text === 'string' && Net.on.chat) Net.on.chat(msg);   // a line from someone in your party, in the lobby
     else if (msg.t === 'pong' && Number.isFinite(msg.c)) Net.ping = Math.round(Net.ping ? Net.ping * 0.6 + (performance.now() - msg.c) * 0.4 : performance.now() - msg.c);   // the round trip, smoothed
     else if ((msg.t === 'note' || msg.t === 'full') && Net.on.note) Net.on.note(msg.t === 'full' ? 'That room is full' : msg.text);
     tookMessage(t);
@@ -11975,7 +12051,7 @@ const { bodyFrames, place } = __client_body_js;
 const { ellipse, INK, makeSprite, PAL } = __client_art_js;
 const { setMuted, isMuted, volume, setVolume } = __client_audio_js;
 const { setMusic, isMusicOn } = __client_music_js;
-const { chatMode, setChatMode } = __client_chatbox_js;
+const { chatMode, setChatMode, showPartyChat, partySounds } = __client_chatbox_js;
 const { Land } = __client_land_js;
 const { Cloud, cloudLine, syncSave } = __client_cloud_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } = __client_online_js;
@@ -12040,7 +12116,7 @@ function initLobby(settings, save) {
     else if (b.dataset.act === 'shake') { settings.shake = settings.shake === false; save(); }
     else if (b.dataset.act === 'buzz') { settings.buzz = settings.buzz === false; save(); if (settings.buzz) navigator.vibrate(25); }
     else if (b.dataset.act === 'guide') resetGuide();
-    else if (b.dataset.act === 'chat') setChatMode(b.dataset.v);
+    else if (b.dataset.act === 'chat') { setChatMode(b.dataset.v); showRoom(); }
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
@@ -12103,7 +12179,11 @@ function drawModes() {
   }
 }
 // The room changed (someone came or went, the leader picked a team size): redraw the stage, the panel and Play.
-function showRoom() { drawModes(); drawParty(); drawFriends(); }
+function showRoom() {
+  drawModes(); drawParty(); drawFriends();
+  const away = !!(Net.room && Net.room.auto) || (!Net.room && !!(Net.party || Net.ws));   // in a match, or between your party's room and one
+  partySounds(Net.room, away); showPartyChat(Net.room, away);
+}
 // Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
 // size picker already says how many play on a team). With online play, friends who join stand either side of you
 // as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
@@ -13104,7 +13184,7 @@ const { fromKeyframe } = __shared_net_js;
 const { newPlay, hear, press, rest, show, viewLag } = __client_netplay_js;
 const { newPace, pace, frameTime } = __client_pace_js;
 const { Perf, clock, took, frameStart, frameEnd, showPerf, initPerf } = __client_perf_js;
-const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_chatbox_js;
+const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat, partyLine } = __client_chatbox_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
@@ -14099,6 +14179,8 @@ function boot() {
     if (verTaps.length >= 5) { verTaps = []; setDev(!Dev.on); toast(Dev.on ? 'Developer mode on: Playtest is in the menu' : 'Developer mode off'); showRoom(); }
   });
   // ---- online rooms ----
+  initPartyChat(text => send({ t: 'chat', text }));
+  Net.on.chat = msg => partyLine(msg, msg.pid === Net.you);
   Net.on.room = room => {
     // Reconnected too late: the server has forgotten the match and its room, and this is a new, empty room by the same code.
     if (room.phase === 'lobby' && G.state === 'play' && G.online && G.rejoin && G.rejoin.auto && !room.auto) { Net.on.back(); return; }
@@ -14221,6 +14303,7 @@ function boot() {
     if (!$('chatBox').hidden) { closeChat(); return true; }
     if (!$('results').hidden) { $('rMenu').click(); return true; }
     if (G.state === 'play') { setPause(!G.paused); return true; }
+    if ($('partyChat').contains(document.activeElement)) { document.activeElement.blur(); return true; }
     if (!$('lobbyPanel').hidden) { $('panelClose').click(); return true; }
     return false;
   };
