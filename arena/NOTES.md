@@ -11,11 +11,11 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.14.1 (LIVE since 25 December 2026): the lands have no names
+## 0.14.1 (LIVE since 25 December 2026, Worker 9bb036e4-4093-47b6-b14b-a3308be81a8f; the way back is 0.13.1, Worker 30ada1f9-76b6-4f41-a827-76e77a01d77d: `npx wrangler rollback <id>`): the lands have no names
 
 Connor: "I don't really want them to have names". Greenwood, Frostfell and Sunscar are gone from the start of a match and from Playtest's map picker (Grass, Snow, Desert); the lands themselves are as they were. Everything else is 0.14.0, below. `land`, `hud`, `play` and `panel` checks pass on it.
 
-## 0.14.0 (live as part of 0.14.1; it brought 0.13.2 with it): armed sooner, on the road faster, falling costs less
+## 0.14.0 (built 25 December 2026, went live as part of 0.14.1): armed sooner, on the road faster, falling costs less
 
 Connor asked for a session "going over all the concepts of the game … in an effort to make the game more playable and fun". Measured first, from one seat (`tools/seats.mjs`, new: how long a life lasts, time with nobody near, what each weapon does a minute, how long buildings stand, where coins go). Bots only, plus one match watched on a laptop and one on a phone screen, with a bot in the player's seat.
 
@@ -50,7 +50,7 @@ Connor asked for a session "going over all the concepts of the game … in an ef
 
 **Checks**: all 26 offline ones, `smooth_check` on its own, and save, online, friends, matchmaking and rejoin against the local server, all pass on this build. `gun_check` counted shots for the old 5 s reload; it now works the count out from `mortar.every`. `land`, `mortar` and `panel` time real seconds: they failed while something heavy ran beside them and passed alone. Everything here was measured with bots and made-up players; **nobody has tried it on a real phone.**
 
-## 0.13.2 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead): Sound and Music each do their own thing
+## 0.13.2 (built 25 December 2026, went live as part of 0.14.1): Sound and Music each do their own thing
 
 Connor: "the music and sound button dont work sepperatly". Sound off turned the whole output down, the music with it (`setMuted`, audio.js). Now it's the effects and the world around you only (`fxLoud`: A.fx, A.amb), in the pause menu and in Settings; the music has its own button, as before. **M** still silences everything, and again brings back what was on (`hush`, main.js). `sound_check` listens to each of them; it fails on 0.13.1.
 
