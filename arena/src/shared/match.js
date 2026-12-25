@@ -5,7 +5,7 @@
 
 import { rnd, pick, hash } from './rng.js';
 import { generateMap } from './map.js';
-import { moveCircle, nearestOpen, walkableTile, flagsAt, solidAt, legs, bodies } from './physics.js';
+import { moveCircle, nearestOpen, walkableTile, flagsAt, legs, bodies, propAt } from './physics.js';
 import { F } from './map.js';
 import { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } from './data.js';
 import { rollItems, shipItems, spawnLoot } from './loot.js';
@@ -394,17 +394,34 @@ function openChest(m, f, c) {
 export const shipCost = m => m.cfg.shipment.cost;
 export const ownDrop = (m, f) => m.drops.find(d => d.owner === f.id && d.state !== 'open');
 
+// Could a crate land on this tile? With `round` 1, only with open ground all round it, so it never plugs a doorway or a gap in a wall.
+function dropRoom(m, tx, ty, round) {
+  const map = m.map, i = ty * map.n + tx;
+  for (let y = ty - round; y <= ty + round; y++) for (let x = tx - round; x <= tx + round; x++) if (!walkableTile(map, x, y) || propAt(map, x, y)) return false;
+  return !m.drops.some(d => d.state !== 'open' && Math.floor(d.y / map.tile) * map.n + Math.floor(d.x / map.tile) === i);
+}
+// The nearest tile with room, open ground all round if there's any close by.
+function dropNear(m, x, y) {
+  const TS = m.map.tile, tx = Math.floor(x / TS), ty = Math.floor(y / TS);
+  for (const round of [1, 0]) for (let r = 1; r <= 6; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++)
+    if (Math.max(Math.abs(dx), Math.abs(dy)) === r && dropRoom(m, tx + dx, ty + dy, round)) return { x: (tx + dx + 0.5) * TS, y: (ty + dy + 0.5) * TS };
+  return nearestOpen(m.map, x, y);
+}
+// Landed, a crate is solid (nobody walks through it); opened, it's out of the way.
+const dropSolid = (m, d, on) => { m.map.prop[Math.floor(d.y / m.map.tile) * m.map.n + Math.floor(d.x / m.map.tile)] = on ? 1 : 0; };
+
 function callShipment(m, f) {
-  const S = m.cfg.shipment;
+  const S = m.cfg.shipment, TS = m.map.tile;
   if (!S.on || m.phase !== 'live') return;
   if (f.coins < S.cost) { emit(m, 'shipNo', { id: f.id, why: 'coins' }); return; }
   if (ownDrop(m, f)) { emit(m, 'shipNo', { id: f.id, why: 'busy' }); return; }
   let spot = null;
   for (let k = 0; k < 12 && !spot; k++) {
     const a = rnd(m) * Math.PI * 2, d = S.crushRadius + 12 + rnd(m) * 16, x = f.x + Math.cos(a) * d, y = f.y + Math.sin(a) * d;   // a few steps away, not on your head
-    if (walkableTile(m.map, Math.floor(x / m.map.tile), Math.floor(y / m.map.tile)) && !solidAt(m.map, x - 8, y - 8) && !solidAt(m.map, x + 8, y + 8)) spot = { x, y };
+    if (dropRoom(m, Math.floor(x / TS), Math.floor(y / TS), 1)) spot = { x, y };
   }
-  spot = spot || nearestOpen(m.map, f.x, f.y);
+  spot = spot || dropNear(m, f.x, f.y);
+  spot.x = (Math.floor(spot.x / TS) + 0.5) * TS; spot.y = (Math.floor(spot.y / TS) + 0.5) * TS;   // (the middle of a tile: once down it's solid, like a chest)
   f.coins -= S.cost; f.ships++;
   const d = { id: m.nextId++, x: spot.x, y: spot.y, owner: f.id, team: f.team, state: 'flying', t: S.flightTime, total: S.flightTime, by: 0,
     from: Math.atan2(m.map.forts[f.team].y - spot.y, m.map.forts[f.team].x - spot.x) };   // it comes from the direction of home
@@ -418,7 +435,7 @@ function updateDrops(m, dt) {
     if (d.state === 'flying') {
       d.t -= dt;
       if (d.t <= 0) {
-        d.state = 'crate'; d.t = 0;
+        d.state = 'crate'; d.t = 0; dropSolid(m, d, true);
         for (const g of m.fighters) {                       // don't stand where it lands
           const dd = Math.hypot(g.x - d.x, g.y - d.y);
           if (g.alive && dd < S.crushRadius) hurt(m, g, S.crushDamage, null, 'crate', null, ((g.x - d.x) / (dd || 1)) * 200, ((g.y - d.y) / (dd || 1)) * 200);
@@ -434,7 +451,7 @@ function updateDrops(m, dt) {
   m.drops = m.drops.filter(d => d.state !== 'open' || d.t < 8);
 }
 function openDrop(m, f, d) {
-  d.state = 'open'; d.t = 0; d.by = 0;
+  d.state = 'open'; d.t = 0; d.by = 0; dropSolid(m, d, false);
   spawnLoot(m, d.x, d.y, shipItems(m), 0, 0, f);
   emit(m, 'crateOpen', { id: f.id, drop: d.id, stolen: d.team !== f.team, owner: d.owner, x: d.x, y: d.y });
 }

@@ -35,14 +35,23 @@ export function makeTerrain(map) {
     return shade[i] === 1;
   };
   const tileType = (tx, ty) => { const t = rawType(tx, ty); return t === T.FOREST && tx >= 0 && ty >= 0 && tx < n && ty < n && !underTrees(tx, ty) ? T.GRASS : t; };
+  // Each tile's ground, kept (one tile past the edge too): asked for several times a pixel. refresh() forgets it with the shade.
+  const N2 = n + 4, kept = new Uint8Array(N2 * N2).fill(255);
+  const groundOf = (tx, ty) => {
+    if (tx < -2 || ty < -2 || tx > n + 1 || ty > n + 1) return GROUND_OF[T.TREE];
+    const i = (ty + 2) * N2 + tx + 2; let g = kept[i];
+    if (g === 255) g = kept[i] = GROUND_OF[tileType(tx, ty)];
+    return g;
+  };
+  // Nothing but its own ground for a tile each way: the jitter (3 pixels) can't change a pixel of it.
+  const plain = (tx, ty) => { const g = groundOf(tx, ty); for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (groundOf(x, y) !== g) return false; return true; };
   // Which ground a pixel shows, with the borders jittered in 2-pixel steps.
   const groundAt = (px, py) => {
-    const own = tileType(Math.floor(px / TS), Math.floor(py / TS));
-    if (own === T.FLOOR) return PLANKS;
-    const cx = px >> 1, cy = py >> 1, h = hash(seed, cx, cy);
-    const jx = ((h & 7) - 3.5) * 0.9, jy = (((h >> 3) & 7) - 3.5) * 0.9;
-    const g = GROUND_OF[tileType(Math.floor((px + jx) / TS), Math.floor((py + jy) / TS))];
-    return g === PLANKS ? GROUND_OF[own] : g;
+    const own = groundOf(Math.floor(px / TS), Math.floor(py / TS));
+    if (own === PLANKS) return PLANKS;
+    const h = hash(seed, px >> 1, py >> 1), jx = ((h & 7) - 3.5) * 0.9, jy = (((h >> 3) & 7) - 3.5) * 0.9;
+    const g = groundOf(Math.floor((px + jx) / TS), Math.floor((py + jy) / TS));
+    return g === PLANKS ? own : g;
   };
 
   function paint(cx, cy) {
@@ -54,30 +63,48 @@ export function makeTerrain(map) {
   // on it. A whole square when it's first needed; after a change, just the patch round it, in place.
   function paintArea(c, ox, oy, ax, ay, bx2, by2) {
     const W = bx2 - ax, H = by2 - ay, x = c.getContext('2d'), img = x.createImageData(W, H), buf = new Uint32Array(img.data.buffer);
-    const ringR = map.agoraR - 10;
-    for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-      const px = ox + ax + i, py = oy + ay + j, g = groundAt(px, py), cols = GC[g], h = hash(seed + 5, px, py) & 255;
-      let col;
-      if (g === MARBLE) {
-        const tx = Math.floor(px / TS), ty = Math.floor(py / TS), light = (tx + ty) % 2 === 0;
-        col = px % TS === 0 || py % TS === 0 ? C_GROUT : h < 30 ? cols[light ? 2 : 3] : cols[light ? 0 : 1];
-        const d = Math.hypot(px - map.cx, py - map.cy);
-        if (Math.abs(d - ringR) < 1.7) col = C_RING;
-        else if (Math.abs(d - ringR) < 2.7) col = C_RING_D;
-        else if (Math.abs(d - (ringR - 20)) < 0.9 && (Math.floor(Math.atan2(py - map.cy, px - map.cx) * 24) & 1)) col = C_RING_IN;
-      } else if (g === PLANKS) {                              // boards laid across the fort, joints staggered
-        const row = Math.floor(py / 5), seamX = (px + row * 11) % 23 === 0;
-        col = py % 5 === 0 || seamX ? cols[3] : h < 24 ? cols[2] : h < 60 ? cols[1] : cols[0];
-      } else if (g === WATER) {
-        const land = groundAt(px, py - 1) !== WATER || groundAt(px + 1, py) !== WATER || groundAt(px - 1, py) !== WATER || groundAt(px, py + 1) !== WATER;
-        col = land ? C_FOAM : h < 20 ? cols[2] : h < 60 ? cols[1] : cols[0];
-      } else {
-        col = h < 22 ? cols[1] : h < 36 ? cols[2] : h < 40 ? cols[3] : cols[0];
-        if (g === SAND && (groundAt(px, py - 1) === WATER || groundAt(px, py + 1) === WATER)) col = C_WET;
-      }
-      buf[j * W + i] = col;
-    }
+    for (let y = oy + ay; y < oy + by2; y = (Math.floor(y / TS) + 1) * TS) tileRow(buf, W, ox + ax, oy + ay, oy + by2, y);
     x.putImageData(img, ax, ay);
+    finish(c, ox, oy, ax, ay, bx2, by2);
+  }
+  // The pixels of one row of tiles, from y down to the row's end (or Y1): buf is W wide and starts at (X0, Y0) in the world.
+  function tileRow(buf, W, X0, Y0, Y1, y) {
+    const ty = Math.floor(y / TS), ye = Math.min(Y1, (ty + 1) * TS), ringR = map.agoraR - 10, hA = Math.imul((seed + 5) ^ 0x9e3779b9, 0x85ebca6b);
+    for (let xs = X0; xs < X0 + W; xs = (Math.floor(xs / TS) + 1) * TS) {
+      const tx = Math.floor(xs / TS), xe = Math.min(X0 + W, (tx + 1) * TS), own = groundOf(tx, ty), same = plain(tx, ty), light = (tx + ty) % 2 === 0;
+      const easy = same && own !== MARBLE && own !== PLANKS && own !== WATER && own !== SAND, [c0, c1, c2, c3] = GC[own];
+      for (let py = y; py < ye; py++) {
+        const hB = hA ^ Math.imul(py + 0x165667b1, 0x27d4eb2f);
+        let at = (py - Y0) * W + xs - X0;
+        for (let px = xs; px < xe; px++) {
+          let h = hB ^ Math.imul(px + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h = (h ^ (h >>> 12)) & 255;   // (hash(seed + 5, px, py), taken apart)
+          if (easy) { buf[at++] = h < 22 ? c1 : h < 36 ? c2 : h < 40 ? c3 : c0; continue; }
+          const g = same ? own : groundAt(px, py), cols = GC[g];
+          let col;
+          if (g === MARBLE) {
+            col = px % TS === 0 || py % TS === 0 ? C_GROUT : h < 30 ? cols[light ? 2 : 3] : cols[light ? 0 : 1];
+            const d = Math.hypot(px - map.cx, py - map.cy);
+            if (Math.abs(d - ringR) < 1.7) col = C_RING;
+            else if (Math.abs(d - ringR) < 2.7) col = C_RING_D;
+            else if (Math.abs(d - (ringR - 20)) < 0.9 && (Math.floor(Math.atan2(py - map.cy, px - map.cx) * 24) & 1)) col = C_RING_IN;
+          } else if (g === PLANKS) {                          // boards laid across the fort, joints staggered
+            const row = Math.floor(py / 5), seamX = (px + row * 11) % 23 === 0;
+            col = py % 5 === 0 || seamX ? cols[3] : h < 24 ? cols[2] : h < 60 ? cols[1] : cols[0];
+          } else if (g === WATER) {
+            const land = groundAt(px, py - 1) !== WATER || groundAt(px + 1, py) !== WATER || groundAt(px - 1, py) !== WATER || groundAt(px, py + 1) !== WATER;
+            col = land ? C_FOAM : h < 20 ? cols[2] : h < 60 ? cols[1] : cols[0];
+          } else {
+            col = h < 22 ? cols[1] : h < 36 ? cols[2] : h < 40 ? cols[3] : cols[0];
+            if (g === SAND && (groundAt(px, py - 1) === WATER || groundAt(px, py + 1) === WATER)) col = C_WET;
+          }
+          buf[at++] = col;
+        }
+      }
+    }
+  }
+  // What goes over the ground's pixels: its details, then the shadows.
+  function finish(c, ox, oy, ax, ay, bx2, by2) {
+    const W = bx2 - ax, H = by2 - ay, x = c.getContext('2d');
     const part = W < CH || H < CH;
     if (part) { x.save(); x.beginPath(); x.rect(ax, ay, W, H); x.clip(); }
     // Details on top, tile by tile: tufts, flowers, pebbles, cracks, ripples. (A detail can reach a pixel or two past its
@@ -132,10 +159,10 @@ export function makeTerrain(map) {
     }
     if (any) { x.globalAlpha = 0.3; x.drawImage(L, ax, ay, bx2 - ax, by2 - ay, ax, ay, bx2 - ax, by2 - ay); x.globalAlpha = 1; }
   }
-  // Squares to paint ahead of time (warmStep: one a frame), and squares to paint again after a change, newest last.
+  // Squares to paint ahead of time (warmStep: a little each frame).
   const order = [];
   for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) order.push([cx, cy]);
-  let warmAt = 0;
+  let job = null;                                        // the square being painted a little at a time: { cx, cy, img, buf, y }
 
   return Object.assign(api, {
     // Draws the ground under a camera at (camX, camY) onto ctx, w x h pixels.
@@ -151,11 +178,28 @@ export function makeTerrain(map) {
     },
     // Paints every chunk now (a loading screen can call this so play never stutters).
     warm() { for (let cy = 0; cy * CH < map.h; cy++) for (let cx = 0; cx * CH < map.w; cx++) { const k = cx + ',' + cy; if (!chunks.has(k)) chunks.set(k, paint(cx, cy)); } },
-    // Paints one square not painted yet (called once a frame, so the whole map is ready before you get there; once it
-    // all is, this costs nothing).
-    warmStep() {
-      while (warmAt < order.length) { const [cx, cy] = order[warmAt++], k = cx + ',' + cy; if (!chunks.has(k)) { chunks.set(k, paint(cx, cy)); return true; } }
-      return false;
+    // Paints ahead, the squares nearest (x, y) first, for about ms milliseconds: a row of tiles at a time, so no frame is
+    // held up. (It was a whole square every frame: on a cheap Chromebook the first seconds of a match ran at 15 to 20 frames a second.)
+    warmStep(x, y, ms) {
+      if (!order.length) return false;
+      const till = performance.now() + ms;
+      do {
+        if (!job) {
+          let best = -1, bd = Infinity;
+          for (let i = order.length - 1; i >= 0; i--) {
+            const [cx, cy] = order[i]; if (chunks.has(cx + ',' + cy)) { order.splice(i, 1); if (best > i) best--; continue; }
+            const d = Math.hypot((cx + 0.5) * CH - x, (cy + 0.5) * CH - y); if (d < bd) { bd = d; best = i; }
+          }
+          if (best < 0) return false;
+          const img = new ImageData(CH, CH);
+          job = { cx: order[best][0], cy: order[best][1], img, buf: new Uint32Array(img.data.buffer), y: 0 };
+        }
+        const J = job, ox = J.cx * CH, oy = J.cy * CH;
+        if (chunks.has(J.cx + ',' + J.cy)) { job = null; continue; }   // (it came into view meanwhile, and was painted whole)
+        if (J.y < CH) { tileRow(J.buf, CH, ox, oy, oy + CH, oy + J.y); J.y += TS; }
+        else { const c = mkCanvas(CH, CH); c.getContext('2d').putImageData(J.img, 0, 0); finish(c, ox, oy, 0, 0, CH, CH); chunks.set(J.cx + ',' + J.cy, c); job = null; }
+      } while (performance.now() < till);
+      return true;
     },
     minimap() {
       const c = mkCanvas(n, n), x = c.getContext('2d');
@@ -168,6 +212,8 @@ export function makeTerrain(map) {
     refresh(tx, ty) {
       const R = SHADE_R + 1;
       for (let y = ty - SHADE_R; y <= ty + SHADE_R; y++) for (let x = tx - SHADE_R; x <= tx + SHADE_R; x++) if (x >= 0 && y >= 0 && x < n && y < n) shade[y * n + x] = -1;
+      for (let y = ty - SHADE_R; y <= ty + SHADE_R; y++) for (let x = tx - SHADE_R; x <= tx + SHADE_R; x++) if (x >= -2 && y >= -2 && x < n + 2 && y < n + 2) kept[(y + 2) * N2 + x + 2] = 255;
+      job = null;                                       // (a square half painted: from the start again)
       const X0 = Math.max(0, (tx - R) * TS), Y0 = Math.max(0, (ty - R) * TS), X1 = Math.min(map.w, (tx + R + 1) * TS), Y1 = Math.min(map.h, (ty + R + 1) * TS);
       for (let cy = Math.floor(Y0 / CH); cy * CH < Y1; cy++) for (let cx = Math.floor(X0 / CH); cx * CH < X1; cx++) {
         const c = chunks.get(cx + ',' + cy);

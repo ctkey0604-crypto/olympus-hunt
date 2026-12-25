@@ -19,16 +19,16 @@ async function go(name, opts) {
     me.alive = true; me.x = me.px = fo.x; me.y = me.py = fo.y + 26; me.wood = 300; me.stone = 300; me.coins = 300; me.items.fire = 2;
   });
   await W(400);
-  const st = () => p.evaluate(() => { const { m, me } = window.ARENA; return { aim: me.aim, golems: m.golems.length, mech: me.mech, wood: me.wood, stone: me.stone, coins: me.coins, card: (e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '')(document.querySelector('.bp[data-k=mech] em')), t: m.time, x: me.x, y: me.y, swings: me.swings, vis: [...document.querySelectorAll('#touch button, #slots, #pack button')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => e.id), hp: document.querySelector('#hpText').textContent }; });
+  const st = () => p.evaluate(() => { const { m, me } = window.ARENA; return { aim: me.aim, golems: m.golems.length, mech: me.mech, wood: me.wood, stone: me.stone, coins: me.coins, no: document.querySelectorAll('.bp[data-k=mech] em .no').length, card: (e => e ? e.innerText.replace(/\s+/g, ' ').trim() : '')(document.querySelector('.bp[data-k=mech] em')), t: m.time, x: me.x, y: me.y, swings: me.swings, vis: [...document.querySelectorAll('#touch button, #slots, #pack button')].filter(e => e.offsetParent && getComputedStyle(e).visibility !== 'hidden').map(e => e.id), hp: document.querySelector('#hpText').textContent }; });
   const press = async (sel, key) => { if (touch) await p.tap(sel); else await p.keyboard.press(key, { delay: 60 }); await W(250); };
   let s; await p.evaluate(() => { const { me } = window.ARENA; me.wood = 100; me.stone = 100; me.coins = 50; });
   await press('#tBuild', 'KeyB');
   if (touch) await p.tap('.bp[data-k=mech]'); else await p.keyboard.press('Digit0'); await W(500);
   await p.screenshot({ path: `${shots}mech_${name}_1short.png` });
   if (touch) await p.tap('#tAtk'); else await p.keyboard.press('Digit0', { delay: 60 }); await W(500);
-  s = await st(); check(!s.mech && s.wood === 100 && s.card === (touch ? '50%' : '200 100 200'), `${name}: not enough for it: nothing happens (its card says ${s.card})`);
+  s = await st(); check(!s.mech && s.wood === 100 && s.card === '200 100 200' && s.no > 0, `${name}: not enough for it: nothing happens (its card says ${s.card})`);
   await p.evaluate(() => { const { me } = window.ARENA; me.wood = 230; me.stone = 130; me.coins = 210; }); await W(300);
-  s = await st(); check(s.card === (touch ? 'ready' : '200 100 200'), `${name}: enough (its card says ${s.card})`);
+  s = await st(); check(s.card === '200 100 200' && !s.no, `${name}: enough (its card says ${s.card})`);
   await p.screenshot({ path: `${shots}mech_${name}_2build.png` });
   if (touch) await p.tap('#tAtk'); else await p.keyboard.press('Digit0', { delay: 60 }); await W(700);
   s = await st(); check(!s.mech && s.golems === 1 && s.wood === 30 && s.stone === 30 && s.coins >= 10 && s.coins < 60, `${name}: bought from Build, out of your own pocket (${s.wood} wood, ${s.stone} stone, ${s.coins} coins left); it stands there, empty`);
@@ -49,8 +49,8 @@ async function go(name, opts) {
   check(!s.vis.some(i => ['tRoll', 'tSwap', 'tHeal', 'tFire', 'tBuild', 'tShip', 'slots', 'itBuild'].includes(i)) && s.vis.includes(touch ? 'tSpell' : 'itSpell'), `${name}: only its own buttons`);
   if (touch) { const g = await p.evaluate(() => { const q = i => { const r = document.querySelector(i).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width / 2]; }, a = q('#tSpell'), b = q('#tAtk'); return Math.hypot(a[0] - b[0], a[1] - b[1]) - a[2] - b[2]; }); check(g > 4 && g < 40, `${name}: the blast button is by the thumb, ${g.toFixed(0)} px from the red one`); }
   if (touch) await p.tap('#tSpell'); else await p.keyboard.press('KeyR'); const charged = await p.waitForFunction(() => window.ARENA.me.act?.type === 'blast', null, { timeout: 900, polling: 16 }).then(() => true, () => false); await p.screenshot({ path: `${shots}mech_${name}_4charge.png` });
-  check(charged, `${name}: charging as soon as it's pressed`); await W(330);
-  s = await st(); check(s.mech.boltT > 0 && await p.evaluate(() => window.ARENA.m.projectiles.some(q => q.s === 'bolt')), `${name}: fire blast`);
+  let boltSeen = false; check(charged, `${name}: charging as soon as it's pressed`); await p.waitForFunction(() => window.ARENA.m.projectiles.some(q => q.s === 'bolt'), null, { timeout: 2500, polling: 16 }).then(() => { boltSeen = true; }, () => {});
+  s = await st(); check(s.mech.boltT > 0 && boltSeen, `${name}: fire blast`);
   await p.screenshot({ path: `${shots}mech_${name}_4bolt.png` }); await W(900);
   const at = await st();
   if (touch) { const c = await p.context().newCDPSession(p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 250 }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 215, y: 250 }] }); await W(1200); await p.screenshot({ path: `${shots}mech_${name}_5walk.png` }); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }

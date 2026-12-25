@@ -25,7 +25,7 @@ import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
 import { fireCols, spellCols, skinOf } from './skins.js';
-import { bodyFrames, newFaces, looksKept } from './body.js';
+import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
@@ -37,7 +37,7 @@ import { initChat, chatEvent, openChat, closeChat, resetChat, Chat } from './cha
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -176,6 +176,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
+  const t0 = performance.now();
   const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
   const m = G.m;
@@ -212,7 +213,6 @@ function frameBody(ts) {
     if (playing) watchWhileDown();
     updateFx(dt);
     if (!$('menu').hidden) drawLobby(dt);              // your fighter on show in the lobby
-    if (G.terrain) G.terrain.warmStep();
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
@@ -293,6 +293,9 @@ function frameBody(ts) {
       if (G.resultsAt && G.time >= G.resultsAt && $('pause').hidden) { G.resultsAt = 0; $('banner').hidden = true; setBuild(false); showResults(m, G.me, G.progress); resultCrates(); }
       took('hud', tHud);
     }
+    // What will be wanted soon, made ahead with the time this frame has left over: the ground round you, then everyone's pictures.
+    const spare = clamp(11 - (performance.now() - t0), 0.5, m.phase === 'countdown' && playing ? 7 : 2.5);
+    if (!(G.terrain && G.terrain.warmStep(G.cam.x + V.w / 2, G.cam.y + V.h / 2, spare)) && playing && m.phase === 'countdown') makeFaces(spare);
   }
 }
 
@@ -449,6 +452,10 @@ function updateFx(dt) {
   for (const [k, a] of fx.grows) if (a + dt >= GROW) { fx.grows.delete(k); if (G.terrain) G.terrain.refresh(k % G.m.map.n, Math.floor(k / G.m.map.n)); }   // grown: its shadow goes into the ground
   else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
+  for (const [id, at] of fx.lobbed) {                   // a turret all but ready again: you hear it draw in
+    const a = G.time - at, was = a - dt, R = BUILDINGS.turret.every; if (a > R + 0.5) { fx.lobbed.delete(id); continue; }
+    if (was < R - 0.6 && a >= R - 0.6 && G.m) { const b = Object.values(G.m.builds).find(q => q.id === id); if (b) sfx('turretCharge', (b.tx + 1) * 16, (b.ty + 1) * 16, 0.55); }
+  }
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
   fx.falls = fx.falls.filter(fl => {
     fl.a += dt;
@@ -695,7 +702,10 @@ function onEvent(e) {
       if (isMe(e.id)) { setBuild(false); Input.toss.q = null; if ((G.manned = (G.manned || 0) + 1) <= 2) toast(Input.mode === 'touch' ? 'Drag the big button to pick the spot, let go to fire. Walk to get off' : Input.mode === 'keys' ? 'J fires at the ring. Walk to get off' : 'Aim with the mouse, click to fire. Walk to get off', 'gold'); }
       break;
     }
-    case 'ember': { if (where(e.x, e.y)[0] > 0.05) embers(fx.parts, e.x, e.y - 14, 4, 5, TEAMS[e.team].flame, 10, 40); sfx('ember', e.x, e.y, 0.7); break; }
+    case 'ember': {                                      // a turret fires: a flash up top, a gout of sparks the way it goes, a puff of smoke, and its ember starts gathering again (drawPiece)
+      const y = e.y - 27, [v] = where(e.x, e.y), a = e.aim || 0; if (e.b) fx.lobbed.set(e.b, G.time);
+      if (v > 0.03) { fx.booms.push({ x: e.x, y, r: 12, life: 0.18, max: 0.18 }); sparks(fx.parts, e.x, y + 16, 16, 9, a, 1.2, 210); embers(fx.parts, e.x, y + 16, 16, 5, TEAMS[e.team].flame, 12, 40); smoke(fx.parts, e.x, y + 16, 20, 4, 6, undefined, 10); fx.rings.push({ x: e.x, y, r0: 4, r1: 17, life: 0.25, max: 0.25, col: '#ffd463' }); }
+      sfx('turretShot', e.x, e.y, 0.95); break; }
     case 'mortar': {                                       // and down: the shell bursts on its spot
       const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
@@ -722,7 +732,9 @@ function onEvent(e) {
         break;
       }
       if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s)
-        sparks(fx.parts, e.x, e.y, 5, 9, 0, 7, 140); embers(fx.parts, e.x, e.y, 5, 7, FIRE, 16, 40); fx.rings.push({ x: e.x, y: e.y - 3, r0: 3, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); sfx('blast', e.x, e.y, 0.5);
+        const [v] = where(e.x, e.y);
+        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r * 0.85, life: 0.32, max: 0.32 }); sparks(fx.parts, e.x, e.y, 6, 14, 0, 7, 220); embers(fx.parts, e.x, e.y, 5, 9, FIRE, 24, 46); smoke(fx.parts, e.x, e.y, 9, 5, 8, undefined, 20); chips(fx.parts, e.x, e.y, 3, 7, EARTH, 0, 7, 120); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); }
+        sfx('turretHit', e.x, e.y, 0.95); G.shake = Math.max(G.shake, v * 3);
         break;
       }
       const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke

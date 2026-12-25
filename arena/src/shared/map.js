@@ -211,7 +211,7 @@ export function generateMap(seed, cfg) {
     if ((solid(x + 1, y) && solid(x - 1, y)) || (solid(x, y + 1) && solid(x, y - 1))) continue;   // never in a one-tile gap (a chest is solid: it would close it)
     chests.push({ tx: x, ty: y, kind: 'chest' }); i++; perSide[sd]++;
   }
-  const prop = new Uint8Array(n * n);                  // tiles with a chest on them (a chest is a small solid box: physics.js)
+  const prop = new Uint8Array(n * n);                  // tiles with a chest on them, or a landed supply crate (a small solid box: physics.js)
   for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; prop[c.ty * n + c.tx] = 1; }
 
   return {

@@ -100,7 +100,21 @@ function fillPoly(ctx, pts, col) {
 // edge: which side of the handle the axe's blade is on (+1 or -1): the side it's moving toward in a swing.
 // It turns in steps of a pixel at the tip and sits on whole pixels: swaying as you walk, its edges don't crawl.
 const TURNS = 72 / (Math.PI * 2);
+// So each way it can be held (not thrust out or drawn back) is drawn once, then it's one picture instead of 15 to 60 little
+// boxes: with everyone in a fight, those were over half of all the drawing there was.
+const HELD = new Map(), KIND = { dagger: 0, sword: 1, spear: 2, axe: 3, bow: 4 };
 export function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
+  if (ext || drawFrac || ctx.globalAlpha !== 1) return drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge);
+  const n = ((Math.round(a * TURNS) % 72) + 72) % 72, key = (KIND[w] * 8 + r) * 144 + n * 2 + (edge > 0 ? 1 : 0); let c = HELD.get(key);
+  if (!c) {
+    if (HELD.size > 1200) HELD.clear();
+    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = 18, wide = w === 'axe' || w === 'bow' ? 10 : 5;   // (no bigger than it has to be)
+    const W = Math.ceil(co * long + si * wide), H = Math.ceil(si * long + co * wide);
+    c = mkCanvas(W * 2 + 1, H * 2 + 1); drawWeaponNow(c.getContext('2d'), w, r, W, H, n / TURNS, 0, 0, edge); HELD.set(key, c);
+  }
+  ctx.drawImage(c, Math.round(hx) - (c.width >> 1), Math.round(hy) - (c.height >> 1));
+}
+export function drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
   a = Math.round(a * TURNS) / TURNS; hx = Math.round(hx); hy = Math.round(hy);
   const rc = RARITY[r].color, bl = BLADE[r], c = Math.cos(a), s = Math.sin(a), px = -s * edge, py = c * edge;
   switch (w) {
@@ -581,6 +595,12 @@ function drawOver(ctx, m, fx, o, see) {
       if (!p.s || p.s === 'fireball') { drawComet(ctx, p, x, y, t, fireSkin(p.owner)); continue; }
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      if (p.s === 'ember') {                             // a turret's: a ball of flame with a long tail that waves, thrown high and coming down on its mark
+        const far = Math.hypot(p.vx, p.vy) || 1, up = 20 * clamp(p.life / 0.35, 0, 1), Y = yy - up, ca = p.vx / far, sa = p.vy / far;
+        for (let i = 9; i >= 1; i--) { const w = Math.sin(t * 22 + i * 1.1) * i * 0.35, s = i > 6 ? 1 : i > 3 ? 2 : 3; ctx.fillStyle = i > 6 ? '#8a3a2a' : i > 3 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - ca * i * 3 - sa * w) - (s >> 1), Math.round(Y - sa * i * 3 + ca * w) - (s >> 1), s, s); }
+        disc(ctx, x, Y, 5, 5, INK); disc(ctx, x, Y, 4, 4, '#d9493b'); disc(ctx, x, Y, 3, 3, '#ff8a2b'); disc(ctx, x, Y, 2, 2, '#ffd463'); ctx.fillStyle = '#fff6d0'; ctx.fillRect(Math.round(x) - 1, Math.round(Y) - 1, 2, 2);
+        continue;
+      }
       for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
       ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 3, Math.round(yy) - 2, 6, 5); ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 3, 4, 7);
       ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 2, 4, 4);
@@ -783,6 +803,15 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
     if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
+      const at = o.fx && o.fx.lobbed.get(b.id), X = x0 + TS, Y = bot - 44;
+      if (at !== undefined) {                            // it has just fired: burnt low, then it gathers again, sparks drawn in as it's about to
+        const a = t - at, k = clamp(a / BUILDINGS.turret.every, 0, 1), left = BUILDINGS.turret.every - a;
+        ctx.globalAlpha = 0.7 * (1 - k); disc(ctx, X, Y, 7, 7, '#4a2018'); ctx.globalAlpha = 1;
+        if (left < 0.7 && left > 0) {
+          const q = 1 - left / 0.7, r = 2 + Math.round(q * 3); ctx.globalAlpha = 0.25 * q; disc(ctx, X, Y, 12, 11, '#ffb347'); ctx.globalAlpha = 1; disc(ctx, X, Y, r, r, '#ffd463'); disc(ctx, X, Y, r - 1, r - 1, '#fff6d0');
+          for (let i = 0; i < 8; i++) { const p = (q * 1.6 + i / 8) % 1, w = i * 0.785 + q * 2, R = 15 * (1 - p); ctx.fillStyle = i & 1 ? '#ffd463' : tm.flame[1]; ctx.fillRect(Math.round(X + Math.cos(w) * R), Math.round(Y + Math.sin(w) * R), p < 0.6 ? 2 : 1, p < 0.6 ? 2 : 1); }
+        }
+      }
       flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
       const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
     }

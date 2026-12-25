@@ -17,7 +17,7 @@ async function open(name) {
   p.on('pageerror', e => console.log('ERROR', e.message)); p.on('console', c => { if (c.type() === 'error') console.log('ERROR (the numbers below are no good)', c.text().slice(0, 300)); });
   await p.addInitScript(pick => { window.pick = pick; let s = 5; window.same = true; Math.random = () => { if (window.same) return window.pick; s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }, seed);
   await p.goto(pathToFileURL(file).href ); await sleep(900);
-  for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen'); await sleep(700); }
+  for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen', { timeout: 800 }).catch(() => {}); await sleep(700); }
   await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');
   await p.evaluate(() => { window.same = false; });                // (until here Math.random gave one number: the same map in every build)
   await p.waitForFunction(() => window.ARENA.soundTest.TAKES.size > 40, null, { timeout: 30000 });   // (the sounds are recorded in the background first)

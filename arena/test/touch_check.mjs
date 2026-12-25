@@ -291,6 +291,23 @@ for (const dev of ['Pixel 7 landscape', 'iPhone 13 landscape']) {
   { const d = [...cells, { k: 'Done', ...others['#tBuild'] }], row = [...new Set(d.map(c => Math.round(c.y)))], col = [...new Set(d.map(c => Math.round(c.x)))];   // one even grid, Done included
     if (d.some(c => Math.abs(c.w - d[0].w) > 0.6 || Math.abs(c.h - d[0].h) > 0.6) || row.length * col.length !== d.length) { gridOk = false; bad(tag, `the cells should be one size in one even grid: ${row.length} rows, ${col.length} columns, ${d.length} cells`); } }
   if (gridOk) good(tag, `the ${cells.length} pieces: ${Math.round(cells[0].w)} px each, clear of the stick and every button`);
+  // the Golem's card says what it costs in materials (a share in percent said nothing: Connor, 25 Dec), inside the card
+  { const g = await ev(() => { const c = document.querySelector('.bp[data-k=mech]'), r = c.getBoundingClientRect(); return { text: c.querySelector('em').innerText.replace(/\s+/g, ' ').trim(), out: [...c.querySelectorAll('em i')].filter(i => { const q = i.getBoundingClientRect(); return !q.width || q.left < r.left || q.right > r.right || q.top < r.top || q.bottom > r.bottom; }).length }; });
+    if (g.text !== '200 100 200' || g.out) bad(tag, `the Golem's card should show its three prices, inside the card: ${JSON.stringify(g)}`); else good(tag, 'the Golem shows its wood, stone and coins'); }
+  // a card answers as the finger lands; with the other thumb on the stick; when the finger slides a little; and between two cards
+  { const at = k => cells.find(c => c.k === k), mid = c => [c.x + c.w / 2, c.y + c.h / 2], held = () => ev(() => window.ARENA.input.build.piece), got = [];
+    await down(3, ...mid(at('stone'))); await sleep(40); got.push(['finger down', await held(), 'stone']); await up(3); await sleep(60);
+    { const [x, y] = mid(at('door')); await down(3, x, y); await sleep(20); await move(3, x + 20, y + 5); await sleep(20); await up(3); await sleep(60); got.push(['a sliding tap', await held(), 'door']); }
+    await down(1, sx, sy); await move(1, sx + 30, sy); await sleep(60); await down(3, ...mid(at('mill'))); await sleep(50); await up(3); await sleep(60); got.push(['the other thumb walking', await held(), 'mill']); await up(1); await sleep(80);
+    const q = at('quarry'), n0 = await ev(() => Object.keys(window.ARENA.m.builds).length); await tapAt(q.x + q.w + 2, q.y + q.h / 2); await sleep(120); got.push(['between two cards', await held(), 'quarry']);
+    if ((await ev(() => Object.keys(window.ARENA.m.builds).length)) > n0) bad(tag, 'a tap between two cards built on the ground behind');
+    const wrong = got.filter(g => g[1] !== g[2]); if (wrong.length) bad(tag, 'cards that miss a tap: ' + JSON.stringify(wrong)); else good(tag, 'a card takes every tap: ' + got.map(g => g[0]).join(', '));
+    // the panel over one of yours, with the other thumb walking: Remove takes it down, once
+    await tapAt(...mid(at('wall'))); await ev(() => { const G = window.ARENA; const w = Object.values(G.m.builds).find(b => b.team === G.me.team && b.kind === 'wall'); G.me.x = G.me.px = (w.tx + 2.5) * G.m.map.tile; G.me.y = G.me.py = (w.ty + 0.5) * G.m.map.tile; window._wid = w.id; G.input.build.sel = { tx: w.tx, ty: w.ty }; }); await sleep(250);
+    const rm = await box('#pmActs .rm');
+    if (!rm) bad(tag, 'the panel should open'); else { await down(1, sx, sy); await sleep(60); await tapAt(rm.cx, rm.cy); await sleep(250); await up(1);
+      if (await ev(() => Object.values(window.ARENA.m.builds).some(b => b.id === window._wid))) bad(tag, 'Remove did nothing with the other thumb on the stick'); else good(tag, 'Remove works with the other thumb on the stick'); }
+    await tapAt(...mid(at('wall'))); await sleep(60); }
   // each piece: tap it, Place, and it's built where the preview showed
   const nudge = { mill: 'tree', quarry: 'rock' };
   for (const c of cells) {

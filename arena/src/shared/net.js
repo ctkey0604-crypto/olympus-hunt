@@ -10,7 +10,7 @@
 
 const SKIP_TOP = new Set(['cfg', 'map', 'events']);
 const SKIP_IN = new Set(['bot', 'prev', 'px', 'py']);
-const GRIDS = ['tiles', 'sKind', 'sTeam', 'worn'];
+const GRIDS = ['tiles', 'sKind', 'sTeam', 'worn', 'prop'];   // (prop: chests and landed supply crates)
 const round = v => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 100) / 100 : v);
 // cooldowns count down past zero forever; below zero they all mean "ready", so they're sent as 0 (and stop changing)
 // (rollCd: a roll needs it a little past zero, so it stops there: combat.js)

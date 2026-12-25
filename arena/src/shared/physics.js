@@ -40,7 +40,7 @@ export function blocksShot(map, tx, ty, team = -1) {
 export const solidAt = (map, x, y, team) => blocksMove(map, Math.floor(x / map.tile), Math.floor(y / map.tile), team);
 export const walkableTile = (map, tx, ty, team) => !blocksMove(map, tx, ty, team);
 
-// A chest is a small solid box on its tile (its footprint on the ground, the lower part of the picture): the box's
+// A chest (or a supply crate that has landed) is a small solid box on its tile (its footprint on the ground, the lower part of the picture): the box's
 // left, top, right and bottom, measured from the tile's top-left corner.
 export const PROP_BOX = [2, 6, 14, 11];
 export const propAt = (map, tx, ty) => !!(map.prop && tx >= 0 && ty >= 0 && tx < map.n && ty < map.n && map.prop[ty * map.n + tx]);

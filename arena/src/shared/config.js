@@ -44,8 +44,9 @@ export const BASE_CONFIG = {
     stamina: 100,
     staminaRegen: 34,              // per second, once you stop using it for a moment
     regenDelay: 0.55,
-    sprintCost: 20,                // per second of sprinting
-    calm: 5,                       // ...but nothing when nobody has hurt you, and you nobody, for this long: getting there shouldn't be stop and go (0.14)
+    sprintCost: 20,                // per second of sprinting in a fight
+    sprintEasy: 7,                 // ...and out of one (calm, below): it drains slowly, about 14 seconds of running (0.14.3; it was free in 0.14)
+    calm: 5,                       // out of a fight: nobody has hurt you, and you nobody, for this long. Getting there shouldn't be stop and go
     rollCost: 30,
     exhaustedUntil: 35,            // run dry and you can't roll or sprint until it refills this far
     exhaustedSpeed: 0.8,

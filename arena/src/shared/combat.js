@@ -39,7 +39,7 @@ export function gainCoins(m, f, n, why) {
   emit(m, 'coins', { id: f.id, amount: n, why });
 }
 
-// Out of any fight: nobody has hurt them, nor they anybody, for a while. Sprinting is free then.
+// Out of any fight: nobody has hurt them, nor they anybody, for a while. Sprinting costs much less then.
 export const calm = (m, f) => m.time - Math.max(f.hurtT, f.fightT ?? -99) > m.cfg.fighter.calm;
 
 // The buttons one fighter pressed this tick: aim, roll, sprint, swap, heal, firebombs, attack.
@@ -81,7 +81,7 @@ export function actFighter(m, f, I, dt) {
   if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
   // Sprint: held, while moving, with stamina left, not attacking.
   f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
-  if (f.sprinting && !calm(m, f)) useStamina(m, f, C.sprintCost * dt);
+  if (f.sprinting) useStamina(m, f, (calm(m, f) ? C.sprintEasy : C.sprintCost) * dt);
   // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
   if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
   if (f.exhausted && f.stamina >= C.exhaustedUntil) f.exhausted = false;
@@ -329,7 +329,7 @@ export function turretShot(m, b, x, y, g) {
   const T = BUILDINGS.turret, lead = Math.hypot(g.x - x, g.y - y) / T.speed;
   const tx = g.x + g.mx * (g.moving ? 25 : 0) * lead, ty = g.y + g.my * (g.moving ? 25 : 0) * lead, d = Math.max(1, Math.hypot(tx - x, ty - y));
   m.projectiles.push({ id: m.nextId++, kind: 'fireball', x, y, px: x, py: y, vx: ((tx - x) / d) * T.speed, vy: ((ty - y) / d) * T.speed, high: true, owner: b.by, team: b.team, life: d / T.speed, dodged: [], s: 'ember' });
-  emit(m, 'ember', { x, y, team: b.team });
+  emit(m, 'ember', { x, y, team: b.team, b: b.id, aim: Math.atan2(ty - y, tx - x) });
 }
 
 export function updateProjectiles(m, dt) {

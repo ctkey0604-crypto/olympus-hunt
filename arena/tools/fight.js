@@ -1,0 +1,5 @@
+// Everyone and two Golems raiding your fort, fighting for real, and kept at it: for tools/start_trace.mjs and tools/calls.mjs (--fight). Runs in the page.
+export const FIGHT = `{ const G = window.ARENA; const m = G.m, me = G.me; m.phase = 'live'; m.countdown = 0; m.liveT = m.time - 200; const h = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team), x0 = h.tx * 16 + 8, y0 = h.ty * 16 + 44; let k = 0;
+        const put = f => { const a = k++ * 2.4, d = 30 + (k % 9) * 9; f.x = f.px = x0 + Math.cos(a) * d; f.y = f.py = y0 + Math.sin(a) * d * 0.6; f.shieldT = 0; f.weapons[0] ||= { w: ['sword', 'spear', 'axe', 'dagger'][k % 4], r: 1 }; };
+        const foes = m.fighters.filter(f => f.team !== me.team); m.fighters.forEach(put); foes.slice(0, 2).forEach(f => { f.mech = { hp: 2600, max: 2600, boltT: 0, wakeT: 0 }; f.r = 11; });
+        setInterval(() => { m.fighters.forEach(f => { if (f !== me && f.alive && Math.hypot(f.x - x0, f.y - y0) > 150) put(f); if (f.mech) f.mech.hp = 2600; }); me.hp = 100; if (Math.hypot(me.x - x0, me.y - y0) > 70) { me.x = me.px = x0; me.y = me.py = y0; } }, 500); }`;

@@ -278,6 +278,9 @@ let spareOn = false, spareOff = false;
 // Another match: what the last one's people still had to come is forgotten (it's made if it's ever drawn). off: the match behind the lobby,
 // where 18 new faces turn up every 16 s and only a few pictures of each are ever seen.
 export function newFaces(off) { SPARE.length = 0; spareOff = off; }
+// Some of them now, for about ms milliseconds: before a match begins, while everyone stands still. A slow device has no spare
+// moments then, and was left making them in its first fight. True if there are more to come.
+export function makeFaces(ms) { const till = performance.now() + ms; while (SPARE.length && performance.now() < till) { const [o, k] = SPARE.pop(); void o[k]; } return SPARE.length > 0; }
 function spare() {
   if (spareOn || spareOff || typeof requestIdleCallback !== 'function') return;
   spareOn = true;
@@ -331,8 +334,9 @@ function framesOf(look) {
   }
   // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
   lazy(out, 'ball', () => makeSprite(ROLL, pal));
-  lazy(out, 'roll', () => Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(out.ball, (i / ROLL_STEPS) * Math.PI * 2)));
-  lazy(out, 'rollL', () => { const l0 = flipCanvas(out.ball); return Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2)); });
+  // (each turn of the roll by itself: all 24 at once, the first time somebody rolled, held up a frame in the middle of a fight)
+  const turns = (ball, way) => { const L = new Array(ROLL_STEPS); for (let i = 0; i < ROLL_STEPS; i++) lazy(L, i, () => rotPixels(ball(), way * (i / ROLL_STEPS) * Math.PI * 2)); return L; };
+  let left = null; out.roll = turns(() => out.ball, 1); out.rollL = turns(() => left || (left = flipCanvas(out.ball)), -1);
   lazy(out, 'dead', () => rotCanvas(out.side.idle.n));
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   CACHE.set(key, out); return out;

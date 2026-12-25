@@ -37,7 +37,6 @@ const I_OWN = (m, me, g) => { const p = pieceAt(m, g.tx, g.ty); return !!(p && p
 const SHORT = { wall: 'Wall', stone: 'Stone', door: 'Door', armory: 'Armory', mill: 'Mill', quarry: 'Quarry', tower: 'Tower', outpost: 'Outpost', turret: 'Turret', mech: 'Golem', mortar: 'Mortar' };   // names that fit a phone's build grid
 const keyOf = i => (i < 9 ? i + 1 : i === 9 ? 0 : '-');   // the key for a card: 1 to 9, 0, and - for the eleventh
 const costHTML = (cost, me) => Object.entries(cost).map(([r, n]) => `<i class="${(me[r] || 0) < n ? 'no' : ''}"><img src="${iconURL(r)}" alt="${r}">${n}</i>`).join('') || 'done';
-const saved = (cost, me) => { const all = Object.values(cost).reduce((a, n) => a + n, 0); return Math.floor((100 * Object.entries(cost).reduce((a, [r, n]) => a + Math.min(n, me[r] || 0), 0)) / all); };   // how much of a price you have, in percent (a phone's card has no room for three numbers)
 export function pieceURL(kind, team) {
   const key = kind + team;
   if (PIECE_URL[key]) return PIECE_URL[key];
@@ -56,11 +55,27 @@ export function pieceURL(kind, team) {
   return (PIECE_URL[key] = c.toDataURL());
 }
 
+// Buttons in a box that a thumb presses mid-match. A phone's 'click' comes only when the finger lifts, not at all if it slid
+// a little, and never for a second finger (your other thumb on the stick): so touches are read as they are. now: on the
+// way down (picking a piece); else when it lifts still on the button (what spends or takes something).
+function presses(box, sel, fn, now) {
+  let from = null, last = -1e9;
+  const at = e => { const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest(sel); return b && box.contains(b) ? b : null; };
+  box.onpointerdown = e => { if (e.pointerType === 'mouse') return; const b = e.target.closest(sel); from = b ? { id: e.pointerId, k: JSON.stringify(b.dataset) } : null; last = performance.now(); if (b && now) fn(b); };
+  box.onpointerup = e => {
+    if (e.pointerType === 'mouse') return; last = performance.now();
+    if (now || !from || from.id !== e.pointerId) return;
+    const b = at(e); if (b && JSON.stringify(b.dataset) === from.k) fn(b);   // (the same button, though it may have been drawn anew under the finger)
+    from = null;
+  };
+  box.onclick = e => { const b = e.target.closest(sel); if (b && performance.now() - last > 700) fn(b); };   // a mouse, or the keyboard
+}
+
 export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
-  $('armoryPick').onclick = e => { const b = e.target.closest('button'); if (b) onTake(b.dataset.w); };
-  $('pmActs').onclick = e => { const b = e.target.closest('button'); if (b && !b.classList.contains('no')) onAct(b.dataset.k, +b.dataset.tx, +b.dataset.ty); };
-  $('spawnPick').onclick = e => { const b = e.target.closest('button'); if (b) onSpawn(+b.dataset.id); };
-  $('weaponPick').onclick = e => { const b = e.target.closest('button'); if (b) onPick(b.dataset.w); };
+  presses($('armoryPick'), 'button', b => onTake(b.dataset.w));
+  presses($('pmActs'), 'button', b => { if (!b.classList.contains('no')) onAct(b.dataset.k, +b.dataset.tx, +b.dataset.ty); });
+  presses($('spawnPick'), 'button', b => onSpawn(+b.dataset.id));
+  presses($('weaponPick'), 'button', b => onPick(b.dataset.w));
   for (const img of document.querySelectorAll('img[data-icon]')) img.src = iconURL(img.dataset.icon);
   for (const k of Object.keys(cache)) delete cache[k];
   $('feed').textContent = ''; $('toasts').textContent = ''; $('banner').hidden = true;
@@ -70,7 +85,7 @@ export function initHud(m, me, onPiece, onSpawn, onPick, onAct, onTake) {
     const P = PIECES[k];
     return `<button type="button" class="bp" data-k="${k}" title="${esc(P.name)}"><kbd>${keyOf(i)}</kbd><span class="pic"><img src="${pieceURL(k, me.team)}" alt=""></span><span class="txt"><b>${esc(P.name)}</b><span class="nm">${esc(SHORT[k] || P.name)}</span><em>${costHTML(P.cost, me)}</em></span></button>`;
   }).join('');
-  $('buildPieces').onclick = e => { const b = e.target.closest('.bp'); if (b) onPiece(b.dataset.k); };
+  presses($('buildPieces'), '.bp', b => onPiece(b.dataset.k), true);
 }
 
 // Your mats sit beside the pause buttons when they fit, and drop to a row under them when they'd reach the scores
@@ -160,11 +175,11 @@ export function updateHud(m, me, o) {
       const k = el.dataset.k, P = PIECES[k], a = k === 'armory' ? armory(m, me.team) : null, up = a ? BUILDINGS.armory.levels[a.level || 1] : null;
       const cost = costs[k] = up ? up.cost : P ? P.cost : {}, short = Object.entries(cost).some(([r, n]) => (me[r] || 0) < n);
       const off = k === 'mortar' && !!m.noMortar, full = off || (a ? !up : !!(P && P.max) && countOf(m, me.team, k) >= P.max);
-      const lacks = Object.entries(cost).map(([r, n]) => ((me[r] || 0) < n ? 1 : 0)).join('') + (k === 'mech' ? saved(cost, me) : '');
+      const lacks = Object.entries(cost).map(([r, n]) => ((me[r] || 0) < n ? 1 : 0)).join('');
       const key = k + (o.piece === k) + lacks + full + (a ? a.level : 0);
       if (cache['bp' + k] !== key) {
         cache['bp' + k] = key; el.classList.toggle('on', o.piece === k); el.classList.toggle('full', full); el.classList.toggle('short', short && !full);
-        el.querySelector('em').innerHTML = full ? (off ? 'not now' : a ? 'max level' : 'all built') : k === 'mech' ? `<span>${costHTML(cost, me)}</span><span class="sum">${short ? saved(cost, me) + '%' : 'ready'}</span>` : costHTML(cost, me);
+        el.querySelector('em').innerHTML = full ? (off ? 'not now' : a ? 'max level' : 'all built') : costHTML(cost, me);
         if (k === 'armory') el.querySelector('b').textContent = el.querySelector('.nm').textContent = a ? (up ? `Armory ${(a.level || 1) + 1}` : 'Armory max') : 'Armory';
       }
     }

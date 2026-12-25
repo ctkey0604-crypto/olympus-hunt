@@ -2,6 +2,10 @@
 // uneven ones, the connection, the phone and its graphics chip, and one plain line on what's holding it back. Copy puts all
 // of it on the clipboard. While it's shut, nothing is measured.
 
+// ...?draw=cpu in the address: the game's pictures are drawn by the processor instead of the graphics chip. For finding out, on a
+// real device, which one is quicker there (tap the frames counter: it says which is on). Before the first canvas is made.
+export const CPU_DRAW = typeof location !== 'undefined' && /[?&]draw=cpu\b/.test(location.search);
+if (CPU_DRAW) { const P = HTMLCanvasElement.prototype, get = P.getContext; P.getContext = function (k, o) { return get.call(this, k, k === '2d' ? Object.assign({ willReadFrequently: true }, o) : o); }; }
 const $ = id => document.getElementById(id);
 export const Perf = { on: false, now: null, recs: [], net: 0, info: null };
 const SPAN = 5000;                                       // what the panel looks back over (ms)
@@ -78,7 +82,7 @@ export function showPerf(o) {
     ['All of it', `${f(s.all)} of ${f(want)} ms a frame`],
     ...(o.online ? [['Ping', `${o.ping || '…'} ms · others shown ${Math.round(o.behind)} ms late`]] : []),
     ['Device', I.phone || '…'], ['Graphics', I.chip || '…'],
-    ['Picture', `${V.w}×${V.h}, ${V.scale} times bigger · screen ${Math.round(innerWidth * V.dpr)}×${Math.round(innerHeight * V.dpr)}`],
+    ['Picture', `${CPU_DRAW ? 'drawn by the processor · ' : ''}${V.w}×${V.h}, ${V.scale} times bigger · screen ${Math.round(innerWidth * V.dpr)}×${Math.round(innerHeight * V.dpr)}`],
   ];
   const line = verdict(s, { soft: I.soft, half: P.half, top: hz(P.period), ping: o.online ? o.ping : 0, behind: o.online ? o.behind : 0 });
   text = [`Hearthenfell ${o.version}, the last ${SPAN / 1000} seconds`, ...rows.map(r => r.join(': ')), 'Browser: ' + (I.browser || '?'), line].join('\n');

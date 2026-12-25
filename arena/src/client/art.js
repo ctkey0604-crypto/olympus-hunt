@@ -1,7 +1,10 @@
 // PIXEL ART, drawn in code the Olympus Hunt way: sprites are text grids, one letter = one pixel, '.' = empty,
 // and a dark outline is added around every sprite automatically. Swap any grid for your own art.
 
+// (perf.js first of all: it may change how every canvas is made)
+import { CPU_DRAW } from './perf.js';
 import { Land, SNOW } from './land.js';
+void CPU_DRAW;
 export const OUTLINE = '#140d0b';
 export const INK = '#1a1210';
 export const PAL = {

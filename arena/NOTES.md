@@ -1,6 +1,6 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.14.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.14.3** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
@@ -10,6 +10,25 @@ handoffs below are history.**
 2. DONE: Every check on the final 0.14.0 build, `smooth_check` alone, the online ones; fill in the figures below; hand it over.
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
+
+## 0.14.3 (built 25 December 2026, NOT live; has 0.14.2 in it): building by thumb, a smoother start, solid crates, turrets with some fire in them
+
+- **Build buttons on a phone** (Connor: "the buttons for building aren't as responsive as I want them to be"). They waited for the browser's `click`, which only comes when the finger lifts, not after it slides, and never for a second finger: with a thumb on the stick, tapping a card did nothing at all. Now a card takes the finger going down, the other panels the finger coming up on the same button (`presses`, hud.js), and the gaps between cards belong to the cards. `touch_check` tries each case.
+- **The Golem's card shows its materials** (Connor: "the golem has percentage instead of materials on mobile"), stacked beside its picture so the card stays the size of the others.
+- **Sprinting costs stamina again** (Connor: "at least make it slowly drain"). Free out of a fight in 0.14.0, on purpose; now 7 a second there (`sprintEasy`: about 14 s of running), 20 in one, as before.
+- **Supply crates are solid once down** (Connor: "I don't want players cliping through supply crates"). Like a chest: `map.prop`, now sent online too. They land on the middle of a tile with open ground all round if there's any near, so they never plug a doorway.
+- **Balance after those two** (Connor: "retest the game"), 60 bot matches each way: 6.35 min, now 6.28; Hearths out 2.58, now 2.42; wins by team 21/19/20, now 23/16/21; takedowns 141, now 139. Someone stood inside a crate 275 times (looking twice a second), now 0. Bots hardly run low: people will feel the sprint, bots don't.
+- **Turrets** (Connor: "aren't very interesting they lacks sound effects and particles"). Its fire burns low after a shot and gathers again, drawing sparks in before the next; a flash, sparks, smoke and a ring as it fires; a ball of flame with a long tail thrown high; a proper burst. Three sounds: `turretCharge`, `turretShot`, `turretHit` (nobody has listened to them). What it does is the same. It only gathers for a shot after its first.
+
+**Chromebook** (Connor's: a Samsung, Intel Celeron, 4 GB. "in the beginning of a match you get down to 15 frames per second", "it did drop down to like 15 … two golems and a bunch of players trying to raid"):
+- **The start.** Two things were being made while you played. The ground: a whole square of it every frame; now half the work for the same pixels (every pixel compared, three lands, and after trees fall), nearest you first, a strip at a time in what the frame has left over. And about 2,000 small pictures of the fighters, mostly 5 to 12 s in, right when the first fight starts, 12 at a time whenever somebody first rolled; now nearly all made during the count-down (`makeFaces`). Slowed 6x, frames in each of the first three seconds, two runs: 11 19 21 and 15 26 40; now 27 46 51 and 24 47 50.
+- **Big fights: not shown to be faster.** Weapons in hand were over half of all the drawing in one (874 calls a frame, now 520): each way of holding one is now drawn once and kept. That should help a weak graphics chip, but on this machine, which has none, work a frame is the same (`bench_view --mechs`: within its noise, if anything 1 ms more). What holds his Chromebook back in a fight isn't known: **ask him for the breakdown (tap the frames counter, Copy) from a fight.**
+- `?draw=cpu` on the address draws with the processor instead of the graphics chip: to try on a real Chromebook, not a setting.
+- New tools: `tools/start_trace.mjs` (frames a second from the first moment, what the long ones were spent on; `--fight`: a raid with two Golems), `frame_trace.mjs` (the browser's own work too), `threads.mjs` (every thread, sound included), `calls.mjs --fight`. New check: `feel_check` (crates, sprinting).
+
+**Checks:** all 33 pass (the online ones against a local server). `panel_check` failed once on fade timings with two others running beside it, and passed three times alone. `mech_play_check` looked for the fire blast sooner than it can go off, on 0.14.2 too: it waits for it now. Drawn by the old code and the new (`compare_view`, brought up to date), 34 of 40 moments are the same and 6 differ by a pixel or two at the edge of a weapon.
+
+Not tried on a real phone or Chromebook.
 
 ## 0.14.2 (built 25 December 2026, NOT live): your party's names at the start of a match
 
@@ -1304,6 +1323,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/walk_check.mjs` (about 15 s) | speed comes and goes smoothly; the body comes round to the aim; the legs step the way you walk, also in a swing; a phone's run is face first |
 | `node test/mech_check.mjs [matches\|rules\|turrets\|crowd\|dodge\|home]` (32 matches: about 1.5 minutes) | the Golem's rules; a Golem with 3 or 4 enemies round it (`crowd`: can it turn, do slams land, is its back still open); `dodge`: how often a slam hits the bot it is meant for; bot matches with and without it; `home`: do bots' Golems find their way out of a full base; the same charge at the same fort with 0, 1 and 2 Turrets |
 | `node test/mech_play_check.mjs` | the Golem in the real page, two phones and a laptop: pay, it stands there, walk up, get in, walk, slam, bolt, wrecked |
+| `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |
