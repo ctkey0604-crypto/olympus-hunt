@@ -102,7 +102,7 @@ export function actFighter(m, f, I, dt) {
   if (I.atk && f.act && (f.act.type === 'use' || f.act.type === 'open')) cancelAct(m, f);
   const ready = !f.act && f.cd <= 0 && f.swapCd <= 0 && f.rollT <= 0 && f.rollCd <= 0;
   if (D.kind === 'melee') {
-    if (I.atk && ready) { f.act = { type: 'swing', w: W.w, r: W.r, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: (f.swings++ % 2) }; f.shieldT = 0; f.sprinting = false; }
+    if (I.atk && ready) { f.act = { type: 'swing', w: W.w, r: W.r, t: 0, aim: f.aim, struck: false, hit: [], tiles: [], side: (f.swings++ % 2), run: Math.hypot(f.wx || 0, f.wy || 0) > C.speed * 1.3 }; f.shieldT = 0; f.sprinting = false; }
   } else if (D.kind === 'bow') {
     if (I.atk && ready) { f.act = { type: 'draw', w: W.w, r: W.r, t: 0 }; f.shieldT = 0; f.sprinting = false; emit(m, 'draw', { id: f.id }); }
     if (f.act && f.act.type === 'draw') {

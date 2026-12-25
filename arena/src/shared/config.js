@@ -44,6 +44,7 @@ export const BASE_CONFIG = {
     stamina: 100,
     staminaRegen: 34,              // per second, once you stop using it for a moment
     regenDelay: 0.55,
+    carry: 1.4,                    // a swing out of a run keeps this much of your walking speed until it lands, forwards only (or anyone running is out of reach by then)
     sprintCost: 20,                // per second of sprinting in a fight
     sprintEasy: 7,                 // ...and out of one (calm, below): it drains slowly, about 14 seconds of running (0.14.3; it was free in 0.14)
     calm: 5,                       // out of a fight: nobody has hurt you, and you nobody, for this long. Getting there shouldn't be stop and go
@@ -78,10 +79,9 @@ export const BASE_CONFIG = {
   loot: { despawn: 60 },                     // items on the ground disappear after this long
 
   gather: {
-    wood: 8, stone: 6,             // per hit on a tree or rock
-    axe: 2, fists: 1,              // an axe gathers twice as fast (everyone starts with fists, so they gather like a weapon)
+    time: 3.7,                     // seconds of hitting to take a tree or a rock down, with fists or any weapon: a slow one takes more a hit (nature.js)
     max: 300,                      // most of each you can carry
-    tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles (about 4 axe hits, 8 sword hits)
+    tree: 64, rock: 48,            // how much a tree or rock gives before it falls or crumbles: exactly this, whatever you hit it with
     regrow: 150, reform: 180,      // seconds until a stump is a tree again, and pebbles a rock
   },
 

@@ -66,7 +66,7 @@ function brain(m, f) {
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
-  const pick = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1, mace: 1.5, scythe: 1.5 });
+  const pick = role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1, mace: 1.5, scythe: 1.5 });
   // Habits, so no two bots play quite alike (and none plays like a machine): some steer like keyboard players (eight
   // directions, a little zigzag on a long walk), some stop now and then to look around, some celebrate a takedown.
   const habits = { keys: rnd(m) < 0.6, look: rnd(m), pause: rnd(m), cheer: rnd(m) };
@@ -1142,7 +1142,7 @@ function act(m, f, b, I, dt) {
   if (b.strafeT <= 0) { b.strafe = rnd(m) < 0.5 ? -1 : 1; b.strafeT = 0.45 + rnd(m) * 1.0; }
   const tgt = byId(m, b.tgt);
   let aimAt = null;
-  if (!f.weapons[f.slot] && f.weapons[f.slot ^ 1] && !f.act && b.swapT <= 0 && b.mode !== 'gather') { I.swap = !f.prev.swap; b.swapT = 0.4; }
+  if (!f.weapons[f.slot] && f.weapons[f.slot ^ 1] && !f.act && b.swapT <= 0 && b.mode !== 'gather' && !b.cut) { I.swap = !f.prev.swap; b.swapT = 0.4; }
   dodgeArrows(m, f, b, I);
 
   if (b.mode === 'fight' && tgt && tgt.alive) aimAt = fight(m, f, b, I, tgt, dt);
@@ -1181,7 +1181,25 @@ function act(m, f, b, I, dt) {
     if (b.callNow && !f.prev.call) { I.call = true; b.callNow = false; }
     if (!aimAt && tgt && tgt.alive && b.mode !== 'retreat') aimAt = { x: tgt.x, y: tgt.y };
   }
+  aimAt = cutOut(m, f, b, I, tgt) || aimAt;
   finishAim(m, f, b, I, aimAt, dt);
+}
+// Shut in between the trees and a building of ours (put up in a gap it had just cut): with no way through and nowhere gone for 8 seconds, it
+// cuts its way out, towards wherever it's going, as a person would. (Bots stood in there for the rest of the match.)
+function cutOut(m, f, b, I, tgt) {
+  if (Math.hypot(f.x - (b.stX ?? -99), f.y - (b.stY ?? -99)) > 24 || !b.noPath || ['gather', 'build', 'heal'].includes(b.mode) || (f.act && f.act.type !== 'swing' && f.act.type !== 'draw')) { b.stX = f.x; b.stY = f.y; b.stT = m.time; b.cut = null; return null; }
+  if (m.time - b.stT < 8) return null;
+  const TS = TSZ(m), n = m.map.n, tx = Math.floor(f.x / TS), ty = Math.floor(f.y / TS), wood = (x, y) => Math.min(x, y, n - 1 - x, n - 1 - y) >= 2 && (tileAt(m.map, x, y) === T.TREE || tileAt(m.map, x, y) === T.ROCK);
+  if (!b.cut || !wood(b.cut.tx, b.cut.ty)) {
+    const to = b.goal || (tgt && tgt.alive ? tgt : { x: m.map.cx, y: m.map.cy }), a = angTo(f.x, f.y, to.x, to.y); let best = Infinity; b.cut = null;
+    for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const v = Math.abs(angDiff(a, Math.atan2(oy, ox))); if (wood(tx + ox, ty + oy) && v < best) { best = v; b.cut = { tx: tx + ox, ty: ty + oy }; } }
+    if (!b.cut) return null;
+  }
+  const cx = (b.cut.tx + 0.5) * TS, cy = (b.cut.ty + 0.5) * TS, at = angTo(f.x, f.y - 4, cx, cy);
+  I.mx = Math.cos(at) * 0.3; I.my = Math.sin(at) * 0.3; I.atk = false;
+  if (WEAPONS[weaponOf(f).w].kind === 'bow') { if (!f.act && b.swapT <= 0) { I.swap = !f.prev.swap; b.swapT = 0.5; } }
+  else if (Math.abs(angDiff(b.aimA, at)) < 0.5) I.atk = true;
+  return { x: cx, y: cy + 4 };
 }
 function finishAim(m, f, b, I, aimAt, dt) {
   const want = aimAt ? angTo(f.x, f.y, aimAt.x, aimAt.y) : Math.hypot(I.mx, I.my) > 0.1 ? Math.atan2(I.my, I.mx) : b.aimA;

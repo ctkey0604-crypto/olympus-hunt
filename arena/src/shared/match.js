@@ -202,7 +202,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? WEAPONS[a.w].moveMul : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? (carried(f, a) ? C.carry : WEAPONS[a.w].moveMul) : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -219,6 +219,8 @@ function moveFighter(m, f, dt) {
   if (Math.abs(f.vx) < 1) f.vx = 0;
   if (Math.abs(f.vy) < 1) f.vy = 0;
 }
+// Swinging out of a run: you keep going until the blow has landed (act.run: you were really running when it began, so never on swing after swing).
+const carried = (f, a) => a.run && a.t < WEAPONS[a.w].windup + WEAPONS[a.w].active && f.mx * Math.cos(f.aim) + f.my * Math.sin(f.aim) > 0.5;
 function moveFighters(m, dt, still) {
   const map = m.map;
   for (const f of m.fighters) {

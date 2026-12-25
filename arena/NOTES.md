@@ -18,7 +18,23 @@ Connor: "If the site does more damage whenever you're further away then what's t
 - Duels (200 rounds a pair, new / okay / good players): it wins 64 / 51 / 45 in a hundred against the other blades (was 54 / 48 / 52). It has changed who it beats: now the dagger (95+) and, but for good players, the spear; good sword players beat it nearly always (95). The axe beats it 6 or 7 times in ten; the mace is about even.
 - The other way, no pull and the damage kept at the tip, came out about as even (62 / 51 / 53) but loses to a good dagger every time (97) and it's one more wide swing: the hook gives it something of its own.
 - Bots, 48 matches: 3.8 takedowns a minute held (was 3.7; axe 4.0, dagger 4.3). Whole matches, 60: 6.28 min, Hearths out 2.38, takedowns 143, wins 21/24/15 (0.15.0: 6.39, 2.45, 147, 17/19/24).
-- `weapon`, `sim`, `net`, `mech` and `lag` checks pass; the rest wait for the 0.16.0 build. No line in the game describes the scythe, so there was none to change.
+- No line in the game describes the scythe, so there was none to change.
+
+**Every weapon gathers at the same speed** (same version). Connor: "Right now the daggers are the best at getting materials ... can you balance it out for all the weapons". A hit used to give the same whatever you swung (the axe double), so it went by swing speed: by the numbers, 27.6 wood a second with a dagger, 9.1 with a mace. Now a hit is worth its own swing (`swingTime`, nature.js, worked out from WEAPONS): about 17 wood or 13 stone a second with anything, fists too (`gather.time`: 3.7 s a tree). A tree still gives exactly 64 and a rock 48; what's left over from a hit goes on your next one, so the number that pops up can differ by one from hit to hit. The bow gathers nothing, as before.
+
+- The axe has lost its double gathering; it still breaks walls twice as fast. Builder bots no longer take one just to gather (axes held 19% of the time, now 7%).
+- 60 bot matches: 6.39 min (6.28 before), Hearths out 2.33 (2.38), takedowns 143 (143), built 175 a match (177), wins 16/25/19. From the first seat table, stone walls 29 a match (36), towers 4.5 (3.9).
+- New check: `gather_check` (each weapon timed on a tree and a rock, within 4% of each other).
+
+**Swinging out of a run** (same version). Connor: "the sprinting and then hitting doesn't work very well in game I know it could be player error". It wasn't: pressing attack cut you from 112 px a second to as little as 28 (axe) there and then, so against someone running the axe and mace never landed from any distance, and the scythe only from 19 px of its 36. Now a swing that starts out of a real run keeps going at 1.4 times walking speed (`fighter.carry`, `act.run`) until it has landed, then slows you as before. Only forwards (within 60 degrees of your aim), and never swing after swing: you have to run again.
+
+- Chasing someone who runs, it lands from: fists 21 px, dagger 24, sword 30, spear 40, axe 27, mace 24, scythe 33: about each one's own length. `weapon_check` holds it there.
+- Duels between made-up players moved by a few points either way. 60 bot matches with all of this in: 6.38 min, Hearths out 2.37, takedowns 142, wins 15/23/22.
+- A page from before this, online, doesn't expect the extra speed: you'd see small corrections as you swing out of a run until you reload.
+
+**Bots that shut themselves in.** `sim_check` found 3 bots stood still. They had put a building in the mouth of a gap cut into a forest, between the trees and it, for good. An old bug (1 in 64 matches before, 9 with the new gathering); now they cut their way out (`cutOut`, bots.js): 1 in 64, and that one was hacking at a door.
+
+`sim`, `net`, `mech`, `weapon`, `feel`, `siege`, `xp`, `gather`, `lag`, `walk` and `gun` pass. `lag_check` now allows for a wall built across the way as you walk off a mortar (it met one). The browser checks wait for the 0.16.0 build.
 
 ## 0.15.0 (LIVE since 25 December 2026, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717; the way back is 0.14.4, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c: `npx wrangler rollback <id>`): the mace and the scythe
 
@@ -1356,6 +1372,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/feel_check.mjs` (no browser) | landed supply crates are solid, open from beside, never plug a gap; sprinting drains slowly out of a fight, at the full rate in one |
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
 | `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |
+| `node test/gather_check.mjs` (no browser) | every weapon gathers at the same speed, and a tree or rock gives exactly what it holds |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |

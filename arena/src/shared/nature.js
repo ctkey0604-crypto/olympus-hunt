@@ -5,6 +5,7 @@
 import { T } from './map.js';
 import { emit } from './events.js';
 import { bodies } from './physics.js';
+import { WEAPONS } from './data.js';
 
 // The outer two rings of trees are the edge of the world: they give wood but never fall.
 const edge = (map, tx, ty) => Math.min(tx, ty, map.n - 1 - tx, map.n - 1 - ty) < 2;
@@ -16,6 +17,10 @@ export function natureLeft(m, tx, ty) {
   return { full, left: Math.max(0, full - map.worn[i]), frac: full ? map.worn[i] / full : 0 };
 }
 
+// How long a hit is worth: the whole swing, in ticks (it ends on the first one past its time). A hit gives that much of cfg.gather.time's worth of a tree or
+// rock, so everything gathers at the same speed (Connor: "balance it out for all the weapons"), and a weapon added or changed in data.js stays even by itself.
+const swingTime = w => { const D = WEAPONS[w] || WEAPONS.fists; return (Math.floor((D.windup + D.active + D.recover) * 60 + 1e-6) + 1) / 60; };
+
 // A melee hit on the tile at (tx, ty). Returns true if it was a tree or rock.
 export function hitNature(m, f, tx, ty, w, x, y) {
   const map = m.map;
@@ -23,13 +28,16 @@ export function hitNature(m, f, tx, ty, w, x, y) {
   const i = ty * map.n + tx, v = map.tiles[i];
   if (v !== T.TREE && v !== T.ROCK) return false;
   const G = m.cfg.gather, res = v === T.TREE ? 'wood' : 'stone';
-  const n = Math.round(G[res] * (w === 'axe' ? G.axe : w === 'fists' ? G.fists : 1));
+  // Whole numbers only: what's left over (a fraction, or more than this tree still had) goes on your next hit. (_gather: in seconds, never more than a swing.)
+  const full = v === T.TREE ? G.tree : G.rock, swing = swingTime(w), have = swing + (f._gather || 0), a = full / G.time;
+  const n = Math.max(1, Math.min(edge(map, tx, ty) ? full : full - map.worn[i], Math.floor(have * a + 1e-6)));
+  f._gather = Math.max(0, Math.min(swing, have - n / a));
   const before = f[res];
   f[res] = Math.min(G.max, f[res] + n);
   emit(m, 'gather', { id: f.id, res, amount: f[res] - before, x, y, full: f[res] >= G.max, tx, ty });
   if (edge(map, tx, ty)) return true;
   map.worn[i] = Math.min(65535, map.worn[i] + n);
-  if (map.worn[i] >= (v === T.TREE ? G.tree : G.rock)) fell(m, f, tx, ty);
+  if (map.worn[i] >= full) fell(m, f, tx, ty);
   return true;
 }
 // (also what a Golem does to whatever it walks into or hits)
