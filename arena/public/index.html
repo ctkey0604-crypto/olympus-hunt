@@ -384,6 +384,8 @@ body.building #armoryPick{display:none}
 #emblem{width:clamp(48px,calc(var(--u)*9),84px)}
 .lobby-stage{position:relative}
 #stage{position:absolute;left:50%;bottom:26px;width:calc(100% + 80px);max-width:92vw;height:auto;transform:translate(-50%,42%);image-rendering:pixelated;pointer-events:none;z-index:-1}
+.stageold{position:absolute;image-rendering:pixelated;pointer-events:none;z-index:-1;animation:stageMelt 2.7s ease-in-out both}
+@keyframes stageMelt{to{opacity:0}}
 .party{position:relative;z-index:1}
 .pslot.invite{background:none;border:0;width:auto;height:auto;margin-bottom:0;place-content:end;gap:2px}
 .pslot.invite canvas{width:clamp(96px,calc(var(--u)*18),170px);height:auto;aspect-ratio:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}
@@ -890,17 +892,7 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 .lobby-panel[data-open="locker"]{width:min(560px,94vw)}
 #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
 #locker{display:grid;gap:10px}
-.lkcoll{display:grid;gap:6px;padding:10px 12px;background:linear-gradient(#21170f,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px var(--line),inset 0 1px 0 #ffffff10}
-.lkcoll-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-.lkcoll-top b{font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--gold)}
-.lkcoll-top span{font-size:13px;color:var(--bone-dim)}
-.lkcoll-top em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone);margin-right:2px}
-.lkcoll .xpbar{height:6px}
-.lknext{display:flex;gap:10px;align-items:center;margin-top:2px;font-size:13px;line-height:1.3;color:var(--bone-dim)}
-.lknext img{width:auto;height:auto;image-rendering:pixelated;filter:brightness(.55) saturate(.5);background:#0008;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);padding:2px}
-.lknext p{margin:0}.lknext b{color:var(--bone);font-weight:500}.lknext .togo{color:var(--gold)}
-.lknext small{display:block;font-size:11px;color:var(--bone-mute)}
-.lktabs{display:flex;gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
+.lktabs{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
 .lktabs::-webkit-scrollbar{display:none}
 .lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
 .lktabs button small{font-size:10.5px;color:var(--bone-mute)}
@@ -943,10 +935,8 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 @media (max-height:500px){
   .lobby-panel[data-open="locker"]{width:min(520px,64vw)}
   #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(110px,13vw)))}
-  .lknext small{display:none}.lkcoll{gap:4px}
   .lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
   .lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
-  .lkcoll{padding:8px 10px}
   .lkhint{display:none}
 }
 /* Building on a phone: the build bar sits over the left thumb's move area, which caught taps meant for pieces on the
@@ -1093,17 +1083,13 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 
 /* crates (crates.js): the panel, and one being opened over everything */
 .lobby-panel[data-open="crates"]{width:min(560px,94vw)}
-#crates{display:grid;gap:10px}
-.crtop{display:flex;align-items:center;gap:12px;padding:10px 12px;background:linear-gradient(#2a1e12,#160f0b);border-radius:3px;box-shadow:inset 0 0 0 1px #ebc15244}
-.crtop canvas{width:80px;height:72px;image-rendering:pixelated;flex:none}
-.crtop div{flex:1;display:grid;gap:3px}.crtop b{font-family:var(--display);font-weight:400;font-size:21px;line-height:1.05;color:var(--bone)}.crtop small{font-size:12px;line-height:1.35;color:var(--bone-dim)}
-.crtop .word{font-size:16px;padding:10px 20px;min-height:44px}
-.crgot{margin:0;display:flex;gap:10px;align-items:center;font-size:13px;color:var(--bone-dim)}.crgot em{font-style:normal;font-family:var(--display);font-size:20px;color:var(--bone)}.crgot .xpbar{flex:1;height:6px;display:block}
+#crates{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0 10px}
+#crates canvas{width:120px;height:108px;image-rendering:pixelated}#crates b{font-family:var(--display);font-weight:400;font-size:26px;line-height:1;color:var(--bone)}
+#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{max-width:270px;font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
 .crshow{display:flex;align-items:center;gap:14px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
 .crshow canvas{width:300px;height:172px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}
 .crshow div{display:grid;gap:5px;justify-items:start;padding-right:10px}.crshow b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--bone)}.crshow span{font-size:13px}.crshow small{font-size:12px;color:var(--bone-mute)}.crshow .word{min-height:40px;padding:8px 16px}
 .crgrid .tile img{height:76px;width:auto;image-rendering:pixelated}
-.crgrid .tile.locked img{filter:brightness(.82) saturate(.9)}
 .lobby-nav button.hascrate{position:relative}
 .lobby-nav button.hascrate::after{content:attr(data-n);position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;font-size:10.5px;line-height:15px;text-align:center;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
 .cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
@@ -1116,7 +1102,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crSay{margin:0;font-family:var(--display);font-size:26px;line-height:1;color:var(--bone)}#crSay:empty{display:none}
 #crName{display:grid;gap:4px;animation:popIn .3s ease-out}#crName[hidden]{display:none}#crName b{font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;color:var(--bone)}#crName small{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--r)}
 #crBtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;animation:fadeIn .3s .15s both}#crBtns[hidden]{display:none}#crBtns button:not(.big){min-height:44px;padding:8px 16px;background:#2a1e14;color:var(--bone);border:0;border-radius:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line)}#crBtns .big{font-size:24px;padding:10px 28px}
-@media (max-height:500px){#crates{gap:7px}.crshow canvas{width:188px;height:108px}.crtop{padding:3px 10px}.crtop canvas{width:40px;height:36px}.crtop b{font-size:17px}.crtop small{font-size:11px}.crgot{display:none}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
+@media (max-height:500px){#crates{gap:9px;padding:4px 0}#crates canvas{width:80px;height:72px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
   #crFoot{height:104px;gap:7px}#crCanvas{width:min(760px,100vw,calc((100vh - 108px)*1.532))}#crName b{font-size:28px}#crName small{font-size:11px}#crBtns .big{font-size:19px;padding:8px 22px}}
 @media (max-width:460px){.crshow{flex-direction:column;align-items:stretch;padding-bottom:10px}.crshow canvas{align-self:center}.crshow div{padding:0 12px}}
 #crateBox.hit{animation:crHit .42s steps(12)}
@@ -1126,7 +1112,6 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crName em{font-style:normal;font-size:12px;color:var(--bone-mute)}
 #crName b{text-shadow:0 0 18px color-mix(in srgb,var(--r) 55%,transparent),0 3px 0 #000}#crName.t4 b{color:#ffe9a8}#crName.t5 b{color:#ffd7a8;animation:crMyth 1.6s ease-in-out infinite alternate}#crName.t4 small,#crName.t5 small{font-size:16px}
 @keyframes crMyth{from{color:#ffb0c0}to{color:#fff0b0}}
-.crodds{margin:0;display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px}
 .crgrid .tile.q4:not(.locked) img,.crgrid .tile.q5:not(.locked) img{filter:drop-shadow(0 0 5px var(--tier))}
 .crgrid .tile.q5 u{height:5px}
 @media (prefers-reduced-motion:reduce){#crName{animation:none}}
@@ -1134,6 +1119,12 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crateBox::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #crateBox.hit::after{animation:crFlash .22s ease-out}
 @keyframes crFlash{from{opacity:.8}to{opacity:0}}
+.hint a{color:var(--gold)}
+.crgrid .tile small{display:block;font-size:10.5px;line-height:1;color:var(--tier);margin-top:2px}
+/* on snow: something dark behind the numbers that stand straight on the picture */
+body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
+body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
+body.pale #perf{background:#140d0bb8}
 
 </style>
 </head>
@@ -1262,7 +1253,7 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.11.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.12.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1343,33 +1334,140 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.11.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.12.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.11.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.12.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
-<p><b>Playing on your own</b> (against bots) keeps everything on your device: the name and look you choose, your settings, your level, your daily challenges and your match records. To delete all of it, use <b>Delete saved data</b> in Settings, or clear the app's data (in a browser: clear this site's data).</p>
+<p><b>Not signed in</b>, everything stays on your device: the name and look you choose, your settings, your level, your crates and skins, your daily challenges and your match records. To delete all of it, use <b>Delete saved data</b> in Settings, or clear the app's data (in a browser: clear this site's data).</p>
 <p><b>Playing online</b> (matches with other people, friends, chat) needs Hearthenfell's server, run by Inspirapixel on Cloudflare. This is what it gets, and why:</p>
 <ul>
 <li><b>Your InspiraPixel account name</b>, when you're signed in. You sign in on Olympus Hunt (olympushunt.com), with the same account; Hearthenfell never sees your password. The server asks Olympus Hunt who you are and remembers the answer for a few minutes.</li>
-<li><b>Kept on the server:</b> your account name, your fighter's look, when you last played, your friends and your friend requests. That's how friends find you by name, see you online and invite you. Other signed-in players can find your account name when they look for friends.</li>
+<li><b>Kept on the server:</b> your account name, your fighter's look, when you last played, your friends and your friend requests; and, when you're signed in, your progress: level, XP, crates, skins, daily challenges and match records (how many matches, wins, takedowns and pieces built). The progress is kept so it's there on every device you sign in on. The rest is how friends find you by name, see you online and invite you. Other signed-in players can find your account name when they look for friends.</li>
 <li><b>Only while you're connected, never saved:</b> that you're online and which room you're in, your moves in a match, and your chat lines (they go to your team or to everyone in the match; a short list of slurs and swear words is starred out).</li>
 <li><b>In a match, signed in or not:</b> the name, look and level you play with, which the other players see. The page also sends a random number, new each time it's opened, so a dropped connection gets its own fighter back.</li>
 <li>Like any website, your connection passes through Cloudflare, which handles your IP address to deliver it. The server counts new rooms from one address for a minute, to stop spam, and doesn't save it.</li>
 </ul>
 <p>No ads, no tracking, no analytics. Nothing about you is sold or shared with anyone.</p>
-<p><b>Deleting it:</b> remove friends in the Friends panel. <b>Delete my online profile</b> (in the Friends panel, when you're signed in) removes everything the server keeps about you: your name, your look, your friends and your requests. Your InspiraPixel account itself belongs to Olympus Hunt.</p>
-<p class="hint">Last updated 21 December 2026.</p>
+<p><b>Deleting it:</b> remove friends in the Friends panel. <b>Delete my online profile</b> (in the Friends panel, when you're signed in) removes everything the server keeps about you: your name, your look, your progress, your friends and your requests. What's on your device stays there until you use <b>Delete saved data</b>; if you open the game signed in again, a new online profile starts from it. Your InspiraPixel account itself belongs to Olympus Hunt.</p>
+<p class="hint">Last updated 25 December 2026.</p>
 </template>
 
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.11.1";
+const ARENA_VERSION = "0.12.0";
+// ---- client/land.js ----
+const __client_land_js = (() => {
+
+// WHICH LAND THE MATCH IS ON: 'green' (Greenwood), 'snow' (Frostfell) or 'desert' (Sunscar). The map says (map.land, shared/map.js); this holds how each looks: the
+// ground's colours, the details on it, and what drifts through the air. The trees and rocks are in art.js, which asks here.
+// (No land on the map, from a server before 0.12: green.)
+
+const LAND_NAMES = { green: 'Greenwood', snow: 'Frostfell', desert: 'Sunscar' };
+const Land = { id: 'green', snow: false, desert: false, soft: false };   // soft: the ground takes footprints (and is pale: body.pale)
+function setLand(map) {
+  Land.id = LAND_NAMES[map.land] ? map.land : 'green'; Land.snow = Land.id === 'snow'; Land.desert = Land.id === 'desert'; Land.soft = Land.snow || Land.desert;
+  document.body.classList.toggle('pale', Land.soft);
+}
+
+// The ground: most of it, then the three speckles. (Snow isn't white: names, swings and snowflakes have to show on it.)
+const LAND_GROUNDS = {
+  green: {
+    grass:  ['#64883a', '#59793a', '#759a42', '#4e6b2d'],
+    meadow: ['#6f9440', '#65883a', '#7fa548', '#5c7d33'],
+    forest: ['#3f5f2a', '#375425', '#4a6d30', '#30491f'],
+    dirt:   ['#a8834f', '#9a774a', '#93703f', '#b8915a'],
+    sand:   ['#d8c08a', '#c9ae74', '#e6d2a0', '#cdb47c'],
+    water:  ['#2c6a8a', '#2a6383', '#3b82a3', '#2f7092'],
+    rubble: ['#8f8677', '#7d7466', '#a39a8a', '#6f675a'],
+    marble: ['#b4b0a6', '#a39f95', '#aca89e', '#97938a'],   // the stone plaza in the middle (grey flagstones)
+    planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
+  },
+  snow: {
+    grass:  ['#b9c7d6', '#b0bfcf', '#c6d2df', '#a6b6c8'],
+    meadow: ['#c4d0dd', '#bbc8d7', '#d2dce7', '#b1c0d0'],
+    forest: ['#8fa1b5', '#8697ac', '#9cadc0', '#7b8da3'],
+    dirt:   ['#8d8078', '#81756e', '#9b8f88', '#a9a2a0'],   // trodden through to the mud
+    sand:   ['#8fc0d6', '#86b7ce', '#9fcce0', '#a9d5e6'],   // (the ice round a pond's open water)
+    water:  ['#24506c', '#214a64', '#2f6484', '#285874'],
+    rubble: ['#8a8a8c', '#7a7b7f', '#a9b2bc', '#6c6d72'],
+    marble: ['#a9aeb6', '#999ea7', '#b9c3ce', '#8c919a'],
+    planks: ['#8f7560', '#80684f', '#a08873', '#5f4c3c'],
+  },
+  desert: {
+    grass:  ['#c7a266', '#be995e', '#d2ae72', '#b58f56'],
+    meadow: ['#cfab70', '#c6a267', '#dab97f', '#bd985d'],
+    forest: ['#a9854e', '#a07c47', '#b48f57', '#957240'],
+    dirt:   ['#8f6c49', '#866443', '#9a7753', '#a5825c'],   // the roads: trodden down to the red earth
+    sand:   ['#7d9348', '#738940', '#8aa152', '#678038'],   // (the green round an oasis)
+    water:  ['#23808a', '#207781', '#339aa2', '#298a93'],
+    rubble: ['#9c8a70', '#8d7c64', '#b09d81', '#7d6e58'],
+    marble: ['#bdaf97', '#ada088', '#c8bba4', '#9e917a'],
+    planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
+  },
+};
+const LAND_EDGES = {                                // grout, water's edge, wet sand, the plaza's rings
+  green: ['#87837b', '#5aa3c0', '#b09a68', '#d2cec3', '#7c7870', '#c0bcb2'],
+  desert: ['#8f8471', '#7fc9c4', '#5d7434', '#ddd1b9', '#83765f', '#cdbfa6'],
+  snow:  ['#7f858e', '#d5ebf4', '#d5ebf4', '#d9e2ea', '#6f757e', '#c4ccd6'],
+};
+// The small map: grass, meadow, dirt, marble, bush, water, tree, rock, wall, floor, forest, sand, stump, rubble, pebbles (the tiles' own numbers).
+const LAND_MINI = {
+  green: ['#5b7832', '#6a8c3c', '#a8834f', '#b4b0a6', '#3b5a26', '#2c6a8a', '#2a3f1c', '#77716a', '#8f8470', '#9a7448', '#3f5f2a', '#d8c08a', '#3f5f2a', '#8f8677', '#6b7550'],
+  desert: ['#bd985e', '#c8a468', '#86643f', '#cbbfa8', '#74804a', '#23808a', '#4e6a35', '#8a5a40', '#8f8470', '#9a7448', '#a07c47', '#7d9348', '#a07c47', '#94836a', '#a5835a'],
+  snow:  ['#a9b8c8', '#b5c3d1', '#857a74', '#d0d5da', '#5e7a6a', '#24506c', '#3b5a52', '#666a72', '#75706a', '#8f7560', '#8fa1b5', '#7fbbd6', '#8fa1b5', '#80848a', '#8b949e'],
+};
+const SNOW = ['#eef4fa', '#dfe9f2', '#c9d6e4'];      // lit, plain, in shade
+
+// What's in the air, snow falling or sand blowing across: two pictures (the near one bigger, faster, and sliding past a little quicker than the ground as you
+// walk), repeated over the screen. Nothing to keep, nothing to move, and half a dozen drawing calls: a square for every flake was 80, a quarter of all a frame draws.
+const STILL = matchMedia('(prefers-reduced-motion: reduce)');
+const SHEET_W = 320, SHEET_H = 256, SHEETS = { snow: [], desert: [] };
+const AIR = { snow: [[-8, 24], [-13, 40]], desert: [[46, 5], [84, 9]] };   // how fast each goes, far and near
+function sheet(near) {
+  const L = SHEETS[Land.id]; if (L[near]) return L[near];
+  const c = L[near] = document.createElement('canvas'); c.width = SHEET_W; c.height = SHEET_H; const x = c.getContext('2d'), sand = Land.desert; x.fillStyle = sand ? '#f3dfb0' : '#ffffff';
+  for (let i = 0, n = sand ? (near ? 7 : 16) : near ? 9 : 32; i < n; i++) {
+    const u = k => Math.abs((Math.sin(i * 127.1 + k * 311.7 + near * 57) * 43758.5453) % 1), h = near && !sand ? 2 : 1, w = sand ? (near ? 7 : 3) + Math.floor(u(4) * 5) : h, X = Math.floor(u(1) * (SHEET_W - w)), Y = Math.floor(u(2) * (SHEET_H - h));
+    x.globalAlpha = sand ? 0.45 + 0.25 * u(3) : 0.7 + 0.25 * u(3); x.fillRect(X, Y, w, h); if (sand) { x.globalAlpha *= 0.5; x.fillRect(X - 3, Y, 3, 1); }
+  }
+  return c;
+}
+function drawAir(ctx, camX, camY, W, H, t, k) {
+  if (STILL.matches || !AIR[Land.id]) return;
+  for (let near = k < 0.6 ? 1 : 0; near < 2; near++) {        // (a struggling device: the near ones only)
+    const c = sheet(near), [vx, vy] = AIR[Land.id][near], p = near ? 1.15 : 1, x0 = Math.round(vx * t + Math.sin(t * 0.7 + near) * 9 - camX * p), y0 = Math.round(vy * t - camY * p);
+    const ox = ((x0 % SHEET_W) + SHEET_W) % SHEET_W - SHEET_W, oy = ((y0 % SHEET_H) + SHEET_H) % SHEET_H - SHEET_H;
+    for (let y = oy; y < H; y += SHEET_H) for (let x = ox; x < W; x += SHEET_W) if (x + SHEET_W > 0 && y + SHEET_H > 0) ctx.drawImage(c, camX + x, camY + y);
+  }
+}
+// Footprints: where people you could see have walked, for a few seconds. A ring of them, so there are never more than so many.
+const Prints = { list: Array.from({ length: 120 }, () => ({ x: 0, y: 0, t: -99, big: false })), at: 0, feet: new Map() };
+function clearPrints() { for (const p of Prints.list) p.t = -99; Prints.feet.clear(); }
+function stepPrint(id, x, y, now, big) {
+  let s = Prints.feet.get(id); if (!s) Prints.feet.set(id, s = { x, y, side: 1 });
+  const dx = x - s.x, dy = y - s.y, d = Math.hypot(dx, dy), gap = big ? 15 : 8; if (d < gap) return;
+  s.x = x; s.y = y; if (d > gap * 3) return; s.side = -s.side;                                        // (thrown, or back at the Hearth: no trail)
+  const p = Prints.list[Prints.at = (Prints.at + 1) % Prints.list.length], o = (big ? 7 : 2) * s.side; p.x = Math.round(x - (dy / d) * o); p.y = Math.round(y + 4 + (dx / d) * o * 0.7); p.t = now; p.big = big;
+}
+const DENTS = { snow: [], desert: [] };
+function dent(big) {                                         // a dent, its far lip catching the light
+  const L = DENTS[Land.id]; if (L[big]) return L[big];
+  const w = big ? 8 : 3, h = big ? 4 : 2, c = L[big] = document.createElement('canvas'); c.width = w; c.height = h + 1; const x = c.getContext('2d'); x.fillStyle = Land.snow ? '#74879e' : '#94703f'; x.fillRect(0, 0, w, h); x.fillStyle = Land.snow ? '#e6eef6' : '#e6c88c'; x.fillRect(0, h, w, 1); return c;
+}
+function drawPrints(ctx, now, see) {
+  for (const p of Prints.list) { const a = now - p.t; if (a > 6 || a < 0 || !see(p.x, p.y, 8)) continue; const c = dent(p.big ? 1 : 0); ctx.globalAlpha = 0.85 * Math.min(1, (6 - a) / 3); ctx.drawImage(c, p.x - (c.width >> 1), p.y - (c.height >> 1)); }
+  ctx.globalAlpha = 1;
+}
+
+return { LAND_NAMES, Land, setLand, LAND_GROUNDS, LAND_EDGES, LAND_MINI, SNOW, drawAir, Prints, clearPrints, stepPrint, drawPrints };
+})();
+
 // ---- shared/util.js ----
 const __shared_util_js = (() => {
 
@@ -1437,6 +1535,7 @@ const BASE_CONFIG = {
 
   map: {
     tile: 16,
+    land: 'any',                   // 'green', 'snow', 'desert', or 'any': the match's seed picks (map.js)
     baseTiles: 76,                 // map width in tiles = baseTiles + tilesPerSqrtPlayer x the square root of the players
     tilesPerSqrtPlayer: 9,         // 18 players: 114 tiles across (1,800 pixels)
     fortDistance: 0.64,            // how far the forts sit from the middle (share of half the map)
@@ -1563,6 +1662,7 @@ const PLAYTEST = {
   damage:   { label: 'Damage',       choices: [0.8, 1, 1.25], names: ['Lower', 'Normal', 'Higher'], def: 1 },
   stamina:  { label: 'Stamina',      choices: [0.75, 1, 1.4], names: ['Tight', 'Normal', 'Generous'], def: 1 },
   rich:     { label: 'Full pockets', choices: [0, 1], names: ['Off', 'On'], def: 0 },   // everyone always has wood, stone and coins: for trying what you can build
+  land:     { label: 'Map', choices: ['any', 'green', 'snow', 'desert'], names: ['Any', 'Greenwood', 'Frostfell', 'Sunscar'], def: 'any' },
   scroll:   { label: 'Free scrolls', choices: ['', 'fireball', 'blink', 'frost', 'ward', 'mend'], names: ['Off', 'Fireball', 'Blink', 'Frost', 'Ward', 'Mending'], def: '' },   // everyone gets this one, and another within 5 s of using it: for trying a spell out
 };
 
@@ -1573,6 +1673,7 @@ const players = cfg => cfg.match.teams * cfg.match.teamSize;
 function makeConfig(pt = {}) {
   const v = k => (pt[k] !== undefined ? pt[k] : PLAYTEST[k].def);
   const cfg = deepMerge(BASE_CONFIG, {
+    map: { land: v('land') },
     match: { teams: v('teams'), teamSize: v('teamSize'), killsToWin: v('kills'), hearthPoints: v('hearth'), timeLimit: v('minutes') * 60 },
     bots: { skill: v('skill'), foes: v('foes') === 'level' ? null : v('foes') },
   });
@@ -1856,17 +1957,7 @@ const SKINS = {
     { name: 'Molten', tier: 4, cols: ['#1d1416', '#33201f', '#4a2c26', '#6a3a2a', '#ff8a2b'], gem: ['#fff6d0', '#ffd463', '#ff5a1e'], fleck: '#ff7a2b', every: 9 },
     { name: 'Solid gold', tier: 4, cols: ['#7a4a10', '#b0761a', '#e2ac34', '#ffd463', '#fff6c8'], gem: ['#ffffff', '#ffc8d0', '#e03a4a'], fleck: '#ffffff', pat: 'shine' },
     { name: 'Starforged', tier: 5, cols: ['#141432', '#22224e', '#343674', '#4e52a0', '#8c92e0'], gem: ['#ffffff', '#ffe8ff', '#ff8fe0'], fleck: '#ffffff', every: 21 }],
-  build: [{ name: 'Oak and stone' },
-    { name: 'Birch', tier: 1, cols: ['#6c6258', '#988c7c', '#c2b6a2', '#e2d8c4', '#faf4e6'], gem: ['#ffffff', '#cfe8ff', '#7fb8e0'], fleck: '#4a4238', every: 29 },
-    { name: 'Desert clay', tier: 1, cols: ['#6a3420', '#96502e', '#c27644', '#dfa06a', '#f6cf9c'], gem: ['#fff6d0', '#8fe0d0', '#2f9d9d'] },
-    { name: 'Winter', tier: 2, cols: ['#34506e', '#5880a4', '#8cb4d2', '#c4e0f0', '#ffffff'], gem: ['#ffffff', '#d8f0ff', '#7fb8ff'] },
-    { name: 'Blossom', tier: 2, cols: ['#5e2c44', '#8c4a68', '#bc7694', '#e4a8be', '#ffe2ea'], gem: ['#ffffff', '#ffe0a0', '#f0a040'], fleck: '#ffffff', every: 19 },
-    { name: 'Swamp', tier: 1, cols: ['#2a3420', '#435232', '#667a48', '#90a464', '#c4d092'], gem: ['#f0ffd0', '#c4f06a', '#6cb83a'], fleck: '#4a5a24', pat: 'drip' },
-    { name: 'Candy cane', tier: 3, cols: ['#8c8088', '#b8acb4', '#dcd2d8', '#f4eef0', '#ffffff'], gem: ['#ffffff', '#c8ffd0', '#4ac06a'], fleck: '#e03a4a', pat: 'stripes' },
-    { name: 'Checkerboard', tier: 3, cols: ['#4a4440', '#7a726a', '#aaa298', '#d4ccc0', '#f6f0e6'], gem: ['#ffffff', '#cfe8ff', '#7fb8e0'], fleck: '#2a2430', pat: 'check' },
-    { name: 'Gilded', tier: 4, cols: ['#2a2430', '#453c4e', '#6a5c70', '#d8a838', '#fff0a8'], gem: ['#ffffff', '#fff0a8', '#ebc152'], fleck: '#ffd463', every: 13 },
-    { name: 'Lava rock', tier: 4, cols: ['#1a1214', '#2e2022', '#443032', '#5e4442', '#8a6a60'], gem: ['#fff6d0', '#ffd463', '#ff5a1e'], fleck: '#ff7a2b', pat: 'drip' },
-    { name: 'Midnight', tier: 5, cols: ['#12142c', '#1f2448', '#313a6c', '#4c5a98', '#8ea0e4'], gem: ['#ffffff', '#d2b0f2', '#9b5fd0'], fleck: '#dfe6ff', every: 17 }],
+  build: [{ name: 'Plain' }],                              // (no building skins any more, 0.12.0. The place stays: a look's skins go by their order, on older pages too)
   fire: [{ name: 'Fire' },
     { name: 'Emerald', tier: 1, cols: ['#f2ffe0', '#c4f58a', '#7ddc4a', '#46b83a', '#23802e', '#123f1c'] },
     { name: 'Azure', tier: 1, cols: ['#f0fbff', '#b0e4ff', '#5cb8ff', '#2f86f0', '#2450b4', '#14265c'] },
@@ -1918,7 +2009,7 @@ const LOOKS = {
   you: ['#cf6a2f', '#86391a'],
 };
 
-return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, SPELLS, PAGE, SPELL_WEIGHTS, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, botName, freshBotName, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, SKIN_TIERS, SKINS, lookFrom, LOOKS };
+return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, SPELLS, PAGE, SPELL_WEIGHTS, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, botName, freshBotName, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, SKIN_TIERS, SKINS, SKIN_KINDS, lookFrom, LOOKS };
 })();
 
 // ---- shared/map.js ----
@@ -1961,6 +2052,7 @@ function fortAngles(teams) {
   return Array.from({ length: teams }, (_, i) => -Math.PI / 2 + (i / teams) * Math.PI * 2);
 }
 
+const LANDS = ['green', 'snow', 'desert'];
 function generateMap(seed, cfg) {
   const n = mapTiles(cfg), TS = cfg.map.tile, R = makeRng(hash(seed, 77)), teams = cfg.match.teams;
   const t = new Uint8Array(n * n).fill(T.GRASS);
@@ -1971,6 +2063,10 @@ function generateMap(seed, cfg) {
   const ct = Math.floor(n / 2), half = n / 2;
   const dc = (x, y) => Math.hypot(x - ct, y - ct);
   const AGORA = 7, CLEAR = cfg.map.fortClear;
+
+  // The land: green, snow or desert (the same rules and the same ways round; in the snow a pond is frozen, all but a hole in the middle, so you can walk and build on
+  // its ice, which is the SAND tile: a page from before there was snow gets the tiles from the server and draws sand there).
+  const land = LANDS.includes(cfg.map.land) ? cfg.map.land : LANDS[hash(seed, 4242) % LANDS.length], open = land === 'snow' ? 0.22 : 1, shore = land === 'snow' ? 1.35 : 1.6;
 
   // 1. The forts' places, first, so nothing else lands on them.
   const forts = fortAngles(teams).map((a, team) => {
@@ -2001,8 +2097,8 @@ function generateMap(seed, cfg) {
     ponds.push({ x: px, y: py, rx, ry }); i++;
     for (let y = Math.floor(py - ry - 2); y <= py + ry + 2; y++) for (let x = Math.floor(px - rx - 2); x <= px + rx + 2; x++) {
       const e = ((x - px) / rx) ** 2 + ((y - py) / ry) ** 2, wob = (vnoise(seed + 9, x * 0.7, y * 0.7) - 0.5) * 0.5;
-      if (e + wob < 1) set(x, y, T.WATER);
-      else if (e + wob < 1.6 && get(x, y) !== T.WATER) set(x, y, T.SAND);
+      if (e + wob < open) set(x, y, T.WATER);
+      else if (e + wob < shore && get(x, y) !== T.WATER) set(x, y, T.SAND);
     }
   }
 
@@ -2139,7 +2235,7 @@ function generateMap(seed, cfg) {
   for (const c of chests) { if (solid(c.tx, c.ty)) set(c.tx, c.ty, T.RUBBLE); c.x = (c.tx + 0.5) * TS; c.y = (c.ty + 0.5) * TS; prop[c.ty * n + c.tx] = 1; }
 
   return {
-    seed, n, tile: TS, w: n * TS, h: n * TS, tiles: t, cx: (ct + 0.5) * TS, cy: (ct + 0.5) * TS, agoraR: AGORA * TS,
+    seed, land, n, tile: TS, w: n * TS, h: n * TS, tiles: t, cx: (ct + 0.5) * TS, cy: (ct + 0.5) * TS, agoraR: AGORA * TS,
     forts, chests, ruins, ponds,
     // Pieces built on the map (walls, doors, Hearths): which kind and whose, tile by tile. The match keeps the pieces
     // themselves; these two arrays are a quick lookup for moving and shooting.
@@ -2150,7 +2246,7 @@ function generateMap(seed, cfg) {
 }
 
 
-return { T, F, TILE_FLAGS, fortAngles, generateMap, PIECES };
+return { T, F, TILE_FLAGS, fortAngles, LANDS, generateMap, PIECES };
 })();
 
 // ---- shared/physics.js ----
@@ -4498,7 +4594,9 @@ function decide(m, f, b) {
   if (mode === 'retreat') { b.goal = nearestOpen(m.map, fort.x, fort.y, f.team); b.gkind = 'home'; }
 }
 
+const onlyBow = f => twoBows(f) || (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1]);
 function breakMortar(m, f, b) {
+  if (onlyBow(f)) return false;                          // (it used to be sent, find a bow no use there, and be sent again, standing still)
   const p = mortarOnUs(m, f); if (!p) return false;
   if (m.fighters.filter(g => g !== f && g.alive && g.team === f.team && g.bot && g.bot.job && g.bot.job.gun === p.id).length >= 3) return false;
   const TS = TSZ(m), x = (p.tx + 1) * TS, y = (p.ty + 1) * TS, a = Math.atan2(f.y - y, f.x - x);
@@ -4658,7 +4756,7 @@ function raid(m, f, b) {
   const lead = f.items.fire ? leader(m, f) : m.teams[b.raidTeam ?? leader(m, f).id], TS = TSZ(m);
   let target = null, bd = Infinity;
   if (!f.items.fire) {                                 // no fire: the Hearth itself, or whatever wall stands in the way
-    if (twoBows(f) || (WEAPONS[weaponOf(f).w].kind === 'bow' && !f.weapons[f.slot ^ 1])) return null;   // a bow alone can't hack walls: fight instead
+    if (onlyBow(f)) return null;   // a bow alone can't hack walls: fight instead
     const fo = m.map.forts[lead.id], hearth = pieceAt(m, fo.tx, fo.ty);
     if (!hearth) return null;
     const p = m._plans && m._plans[f.team];
@@ -5419,9 +5517,10 @@ return { botInputs, adaptSkill, sealJobs, findSpot, golemSpot };
 
 // ---- client/art.js ----
 const __client_art_js = (() => {
-
+const { Land, SNOW } = __client_land_js;
 // PIXEL ART, drawn in code the Olympus Hunt way: sprites are text grids, one letter = one pixel, '.' = empty,
 // and a dark outline is added around every sprite automatically. Swap any grid for your own art.
+
 
 const OUTLINE = '#140d0b';
 const INK = '#1a1210';
@@ -5599,6 +5698,12 @@ function iconURL(k) {
 }
 
 /* ---------------------------------- THE WORLD'S TALL THINGS ---------------------------------- */
+// In the snow most trees are pines, the rest bare birches (kind 1); each keeps its number, so its shadow, its stump and its fallen log match.
+const treeKind = v => (Land.snow ? (v % 3 === 1 ? 1 : 2) : Land.desert ? (v % 3 === 2 ? 2 : 1) : v % 3);   // (the desert: palms, and a cactus for each two of them)
+const nature = k => (Land.id === 'green' ? '' : Land.id) + k;
+// The same picture again, by its number: no name put together for every tree, every frame.
+const QUICK = { green: {}, snow: {}, desert: {} };
+const quick = (kind, v, make) => { const L = QUICK[Land.id], A = L[kind] || (L[kind] = []); return A[v] || (A[v] = make(v)); };
 // Each is a small picture drawn once and reused, anchored at its base (ax, ay).
 const SPR_CACHE = new Map();
 function cached(key, w, h, ax, ay, draw) {
@@ -5606,10 +5711,47 @@ function cached(key, w, h, ax, ay, draw) {
   if (!s) { const c = mkCanvas(w, h); draw(cx2(c), ax, ay); s = { c, ax, ay }; SPR_CACHE.set(key, s); }
   return s;
 }
+// A bare birch: pale bark with dark nicks, branches up and out, snow along the top of each.
+function birch(x, sx, sy, R) {
+  const arms = [[0, -14, -11, -27], [0, -17, 10, -30], [-1, -24, -7, -38], [1, -26, 6, -40], [-6, -21, -13, -22], [6, -24, 13, -25], [0, -30, 1, -43]];
+  x.fillStyle = INK; x.fillRect(sx - 3, sy - 32, 6, 33);
+  for (const [a, b, c, d] of arms) for (const [ox, oy] of [[-1, 0], [2, 0], [0, 1], [0, -2], [1, 1]]) pline(x, sx + a + ox, sy + b + oy, sx + c + ox, sy + d + oy, INK);
+  for (const [a, b, c, d] of arms) { pline(x, sx + a, sy + b, sx + c, sy + d, '#a59d94'); pline(x, sx + a + 1, sy + b, sx + c + 1, sy + d, '#857c74'); pline(x, sx + a, sy + b - 1, sx + c, sy + d - 1, SNOW[0]); }
+  x.fillStyle = '#cfc9c1'; x.fillRect(sx - 2, sy - 31, 4, 31); x.fillStyle = '#a59d94'; x.fillRect(sx + 1, sy - 31, 1, 31);
+  for (let i = 0; i < 6; i++) { x.fillStyle = '#3d3632'; x.fillRect(sx - 2 + ((R() * 2) | 0), sy - 28 + i * 5, 2, 1); }
+  x.fillStyle = SNOW[1]; x.fillRect(sx - 3, sy - 1, 6, 1);
+}
+// A palm: a leaning ringed trunk and a spray of fronds, lit from the top left; dates under some.
+const FROND = ['#2f4a22', '#4a6a2c', '#6a8f3a', '#8fb04c'];
+function frond(x, X, Y, dx, dy, droop) {                        // from the crown out, over and down
+  for (const pass of [0, 1]) for (let i = 0; i <= 11; i++) {
+    const k = i / 11, px = Math.round(X + dx * k), py = Math.round(Y + dy * k + droop * k * k), h = i < 2 ? 1 : i > 9 ? 2 : 3;
+    if (!pass) { x.fillStyle = INK; x.fillRect(px - 1, py - 1, 3, h + 2); } else { x.fillStyle = dx < 0 || dy < -6 ? FROND[2] : FROND[1]; x.fillRect(px, py, 1, h); x.fillStyle = i % 3 ? FROND[3] : FROND[2]; x.fillRect(px, py, 1, 1); if (h > 2 && i % 2) { x.fillStyle = FROND[0]; x.fillRect(px, py + 2, 1, 1); } }
+  }
+}
+function palm(x, sx, sy, v) {
+  const lean = v % 2 ? 1 : -1, at = i => sx + Math.round(lean * 5 * (i / 28) ** 2), X = at(28), Y = sy - 29;
+  for (let i = 0; i <= 28; i++) { x.fillStyle = INK; x.fillRect(at(i) - (i < 4 ? 4 : 3), sy - i, i < 4 ? 8 : 6, 1); }
+  x.fillStyle = INK; x.fillRect(sx - 3, sy + 1, 6, 1);
+  for (let i = 0; i <= 28; i++) { const w = i < 4 ? 6 : 4, l = at(i) - w / 2, ring = i % 4 === 0; x.fillStyle = ring ? '#6b4a2c' : '#a07848'; x.fillRect(l, sy - i, w, 1); x.fillStyle = ring ? '#8a6238' : '#c09a63'; x.fillRect(l, sy - i, 1, 1); x.fillStyle = '#6b4a2c'; x.fillRect(l + w - 1, sy - i, 1, 1); }
+  for (const [a, b, c] of [[-5, -11, 6], [6, -11, 6], [-13, -7, 14], [13, -7, 14], [-14, 0, 13], [14, 0, 13], [-7, 3, 11], [8, 3, 11]]) frond(x, X, Y, a, b, c);
+  ellipse(x, X, Y, 2, 2, FROND[1]); if (v % 3 === 0) for (const [a, b] of [[-3, 4], [2, 5], [0, 3]]) { ellipse(x, X + a, Y + b, 2, 2, INK); x.fillStyle = '#b5622c'; x.fillRect(X + a - 1, Y + b - 1, 2, 2); x.fillStyle = '#e09a4a'; x.fillRect(X + a - 1, Y + b - 1, 1, 1); }
+}
+// A cactus: a ribbed column and two arms, a flower on top of some.
+function cactus(x, sx, sy, v) {
+  const hi = v % 2, parts = [[-4, -34, 8, 35], [-12, hi ? -26 : -22, 5, 12], [-12, hi ? -17 : -13, 10, 5], [7, hi ? -20 : -28, 5, 12], [3, hi ? -11 : -19, 9, 5]];
+  for (const [a, b, w, h] of parts) { x.fillStyle = INK; x.fillRect(sx + a - 1, sy + b, w + 2, h); x.fillRect(sx + a, sy + b - 1, w, h + 2); }
+  for (const [a, b, w, h] of parts) { x.fillStyle = '#4c7a3c'; x.fillRect(sx + a, sy + b, w, h); }
+  for (const [a, b, w, h] of parts) { if (h < 8) continue; x.fillStyle = '#6c9c4e'; x.fillRect(sx + a, sy + b + 1, 2, h - 2); x.fillStyle = '#8fbc66'; x.fillRect(sx + a, sy + b + 1, 1, h - 3); x.fillStyle = '#355a2c'; x.fillRect(sx + a + w - 2, sy + b + 1, 2, h - 1); if (w > 6) x.fillRect(sx, sy + b + 2, 1, h - 3); }
+  for (let i = 0; i < 8; i++) { x.fillStyle = '#e6e0b8'; x.fillRect(sx + (i % 2 ? 1 : -2), sy - 31 + i * 4, 1, 1); }
+  if (v % 4 < 2) { x.fillStyle = INK; x.fillRect(sx - 3, sy - 37, 6, 4); x.fillStyle = '#e0608a'; x.fillRect(sx - 2, sy - 36, 4, 2); x.fillStyle = '#ffd0dc'; x.fillRect(sx - 1, sy - 36, 1, 1); }
+}
 // shadow: false gives the tree with no shadow on the ground (for one that's falling over).
-function treeSprite(v, shadow = true) {
-  return cached('tree' + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
-    const kind = v % 3, R = seeded(v * 977 + 13);
+const treeSprite = (v, shadow = true) => (shadow ? quick('tree', v, makeTree) : makeTree(v, false));
+function makeTree(v, shadow = true) {
+  return cached(nature('tree') + v + (shadow ? '' : 'ns'), 40, 52, 20, 47, (x, sx, sy) => {
+    const kind = treeKind(v), R = seeded(v * 977 + 13);
+    if (Land.desert) { (kind === 2 ? cactus : palm)(x, sx, sy, v); return; }
     if (kind === 2) {                                 // pine
       /* (shadow: groundShadow) */
       x.fillStyle = INK; x.fillRect(sx - 2, sy - 6, 4, 7); x.fillStyle = '#5a3a22'; x.fillRect(sx - 1, sy - 6, 2, 6);
@@ -5618,8 +5760,13 @@ function treeSprite(v, shadow = true) {
         x.fillStyle = '#0e160a'; for (let k = 0; k < 9; k++) { const ww = Math.round((w * (k + 1)) / 9); x.fillRect(sx - ww - 1, y - 9 + k, ww * 2 + 2, 1); }
         for (let k = 0; k < 8; k++) { const ww = Math.round((w * (k + 1)) / 9); x.fillStyle = k < 2 ? '#3c6a30' : '#22391c'; x.fillRect(sx - ww, y - 8 + k, ww * 2, 1); x.fillStyle = '#2b4724'; x.fillRect(sx - ww, y - 8 + k, ww, 1); }
       }
+      if (Land.snow) for (let i = 0; i < 4; i++) {        // snow lying on each tier: thick on the left, ragged below, the green showing under it
+        const y = sy - 6 - i * 7, w = 11 - i * 2;
+        for (let k = 0; k < 6 - (i < 1 ? 1 : 0); k++) { const ww = Math.round((w * (k + 1)) / 9), cut = k > 3 ? (R() * 3) | 0 : 0; x.fillStyle = SNOW[k < 2 ? 0 : 1]; x.fillRect(sx - ww + cut, y - 8 + k, ww + Math.round(ww * 0.45) - cut, 1); x.fillStyle = SNOW[2]; x.fillRect(sx + Math.round(ww * 0.45), y - 8 + k, Math.max(0, Math.ceil(ww * 0.3)), 1); }
+      }
       return;
     }
+    if (Land.snow) { birch(x, sx, sy, R); return; }
     const olive = kind === 1;
     /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - 3, sy - 12, 6, 13);
@@ -5630,8 +5777,10 @@ function treeSprite(v, shadow = true) {
     if (olive) for (let i = 0; i < 5; i++) { x.fillStyle = '#3a2f4a'; x.fillRect(Math.round(sx - 7 + R() * 14), Math.round(cy - 4 + R() * 8), 1, 1); }
   });
 }
-function rockSprite(v) {
-  return cached('rock' + (v % 3), 32, 28, 16, 22, (x, sx, sy) => {
+const rockSprite = v => quick('rock', v, makeRockSprite);
+function makeRockSprite(v) {
+  return cached(nature('rock') + (v % 3), 32, 28, 16, 22, (x, sx, sy) => {
+    if (Land.desert) { const b = v % 3 === 0, w = b ? 8 : 10, h = b ? 6 : 8, y = sy - (b ? 4 : 6); ellipse(x, sx, y, w + 1, h + 1, INK); ellipse(x, sx, y, w, h, '#8a5038'); ellipse(x, sx - 1, y - 1, w - 2, h - 2, '#a96a48'); ellipse(x, sx - 2, y - 3, w - 5, h - 5, '#c98a5e'); for (let i = 0; i < (b ? 2 : 3); i++) { x.fillStyle = '#744130'; x.fillRect(sx - w + 3 + i, y - 1 + i * 3, w * 2 - 6 - i * 2, 1); } x.fillStyle = '#e0ab7c'; x.fillRect(sx - (b ? 4 : 6), y - h + 2, b ? 4 : 6, 1); return; }
     if (v % 3 === 0) {
       /* (shadow: groundShadow) */
       ellipse(x, sx, sy - 4, 9, 7, INK); ellipse(x, sx, sy - 4, 8, 6, '#6f6a64'); ellipse(x, sx - 1, sy - 5, 6, 4, '#8d8780'); ellipse(x, sx - 2, sy - 7, 2, 1, '#aaa39a');
@@ -5641,14 +5790,19 @@ function rockSprite(v) {
       ellipse(x, sx - 4, sy - 11, 3, 1, v % 3 === 1 ? '#a08c74' : '#cfc9bc');
       pline(x, sx + 3, sy - 11, sx + 6, sy - 4, '#4e4235'); pline(x, sx - 6, sy - 3, sx - 1, sy - 2, '#4e4235');
     }
+    if (Land.snow) { const b = v % 3 === 0, y = sy - (b ? 9 : 12), w = b ? 6 : 8; ellipse(x, sx, y + 1, w, 2, SNOW[2]); ellipse(x, sx - 1, y, w - 1, 2, SNOW[1]); ellipse(x, sx - 2, y - 1, w - 3, 1, SNOW[0]); x.fillStyle = SNOW[1]; x.fillRect(sx - w + 1, y + 2, 2, 2); x.fillRect(sx + 1, y + 2, 3, 1); }
   });
 }
 // A tree lying where it fell: a long log from the stump, its crown squashed flat on the ground at the far end.
 // dir 1 lies to the right of the stump, -1 to the left. The anchor (ax, ay) is the stump end of the log.
 function fallenSprite(v, dir) {
-  return cached('fallen' + v + '_' + dir, 64, 30, dir > 0 ? 4 : 59, 22, (x, sx, sy) => {
-    const kind = v % 3, olive = kind === 1, pine = kind === 2, R = seeded(v * 977 + 13);
+  return cached(nature('fallen') + v + '_' + dir, 64, 30, dir > 0 ? 4 : 59, 22, (x, sx, sy) => {
+    const kind = treeKind(v), olive = kind === 1, pine = kind === 2, R = seeded(v * 977 + 13);
     const X = (d) => sx + d * dir, len = pine ? 20 : 17, cx = X(len + 10), cy = sy - 4;
+    if (Land.desert && pine) {                       // a cactus on its side
+      ellipse(x, X(17), sy + 1, 19, 3, 'rgba(0,0,0,.28)'); const bar = (a, b, w, h) => { const l = Math.min(X(a), X(a + w)); x.fillStyle = INK; x.fillRect(l - 1, cy + b - 1, w + 2, h + 2); x.fillStyle = '#4c7a3c'; x.fillRect(l, cy + b, w, h); x.fillStyle = '#8fbc66'; x.fillRect(l, cy + b, w, 1); x.fillStyle = '#355a2c'; x.fillRect(l, cy + b + h - 1, w, 1); };
+      bar(12, -9, 4, 7); bar(12, -9, 11, 4); bar(0, -3, 34, 7); return;
+    }
     // shadow along the ground
     ellipse(x, X(len / 2 + 6), sy + 1, len / 2 + 14 | 0, 3, 'rgba(0,0,0,.28)');
     // the log
@@ -5664,7 +5818,10 @@ function fallenSprite(v, dir) {
     // the crown, flattened
     if (pine) {
       for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 6 - i, 5 - i, INK); }
-      for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 5 - i, 4 - i, i === 0 ? '#22391c' : '#2b4724'); x.fillStyle = '#3c6a30'; x.fillRect(px - 1, cy - 3 + i, 3, 1); }
+      for (let i = 0; i < 3; i++) { const px = X(len + 2 + i * 6); ellipse(x, px, cy, 5 - i, 4 - i, i === 0 ? '#22391c' : '#2b4724'); x.fillStyle = '#3c6a30'; x.fillRect(px - 1, cy - 3 + i, 3, 1); if (Land.snow) { x.fillStyle = SNOW[0]; x.fillRect(px - 2, cy - 4 + i, 4, 1); x.fillStyle = SNOW[1]; x.fillRect(px - 3, cy - 3 + i, 5, 1); } }
+    } else if (Land.desert) { for (const [a, b, c] of [[13, -9, 5], [16, -4, 5], [15, 1, 4], [5, -9, 3], [6, 3, 3]]) frond(x, X(len), cy, a * dir, b, c);
+    } else if (Land.snow) {                          // a birch: its branches on the ground
+      for (const [a, b] of [[14, -6], [16, 3], [9, -8], [18, -2]]) { pline(x, X(len - 2), cy + 1, X(len + a - 6), cy + b + 1, INK); pline(x, X(len - 2), cy, X(len + a - 6), cy + b, '#a59d94'); pline(x, X(len + 2), cy - 1, X(len + a - 6), cy + b - 1, SNOW[1]); }
     } else {
       const c = olive ? ['#4e5a3a', '#6b7a52', '#8a9a6c', '#a9b88a'] : ['#35521f', '#446a28', '#5a8634', '#6d9a3e'];
       ellipse(x, cx, cy, 13, 8, INK); ellipse(x, cx, cy, 12, 7, c[0]); ellipse(x, cx - dir, cy - 2, 9, 5, c[1]); ellipse(x, cx - 2 * dir, cy - 3, 5, 2, c[2]);
@@ -5673,22 +5830,24 @@ function fallenSprite(v, dir) {
   });
 }
 // What a felled tree leaves: a stump with its rings showing. Pines leave a thinner one.
-function stumpSprite(v) {
-  return cached('stump' + (v % 3), 20, 16, 10, 12, (x, sx, sy) => {
-    const kind = v % 3, olive = kind === 1, w = kind === 2 ? 2 : 3;
+const stumpSprite = v => quick('stump', v, makeStumpSprite);
+function makeStumpSprite(v) {
+  return cached(nature('stump') + v % 3, 20, 16, 10, 12, (x, sx, sy) => {
+    const kind = treeKind(v), olive = kind === 1, w = kind === 2 ? 2 : 3;
     /* (shadow: groundShadow) */
     x.fillStyle = INK; x.fillRect(sx - w - 1, sy - 5, w * 2 + 2, 6);
     x.fillStyle = olive ? '#7a6a55' : '#6b4528'; x.fillRect(sx - w, sy - 3, w * 2, 3);
     x.fillStyle = olive ? '#5a4d3c' : '#4e321d'; x.fillRect(sx + w - 1, sy - 3, 1, 3); x.fillRect(sx - w, sy - 1, w * 2, 1);
     ellipse(x, sx, sy - 5, w + 1, 1, INK); ellipse(x, sx, sy - 5, w, 1, '#d8b98a');
     x.fillStyle = '#b58a5a'; x.fillRect(sx - 1, sy - 5, 2, 1);
-    x.fillStyle = '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
+    x.fillStyle = Land.snow ? SNOW[0] : Land.desert ? '#8a8a45' : '#5a8634'; x.fillRect(sx - w - 2, sy, 1, 1); x.fillRect(sx + w + 1, sy - 1, 1, 2);   // a few shoots already
   });
 }
 // What a broken rock leaves: a little heap of stones you can walk over.
-function pebblesSprite(v) {
-  return cached('pebbles' + (v % 3), 24, 14, 12, 11, (x, sx, sy) => {
-    const brown = v % 3 === 1, cols = brown ? ['#6d5d4b', '#857360', '#a08c74'] : ['#6f6a64', '#8d8780', '#aaa39a'];
+const pebblesSprite = v => quick('pebbles', v, makePebblesSprite);
+function makePebblesSprite(v) {
+  return cached(nature('pebbles') + (v % 3), 24, 14, 12, 11, (x, sx, sy) => {
+    const brown = v % 3 === 1, cols = Land.desert ? ['#8a5038', '#a96a48', '#c98a5e'] : brown ? ['#6d5d4b', '#857360', '#a08c74'] : ['#6f6a64', '#8d8780', '#aaa39a'];
     const stones = [[-5, -1, 2], [1, -2, 3], [5, 0, 2], [-1, 1, 2], [-3, -3, 1]];
     for (const [ox, oy] of stones) ellipse(x, sx + ox, sy + oy + 1, 2, 1, 'rgba(0,0,0,.25)');
     for (const [ox, oy, r] of stones) ellipse(x, sx + ox, sy + oy - 1, r + 1, Math.max(1, r - 1) + 1, INK);
@@ -5696,9 +5855,10 @@ function pebblesSprite(v) {
     x.fillStyle = cols[1]; x.fillRect(sx, sy - 3, 2, 1);
   });
 }
-function bushSprite(v) {
-  return cached('bush' + (v % 4), 26, 22, 13, 17, (x, sx, sy) => {
-    const R = seeded(v * 131 + 7), cols = ['#2f4720', '#3b5a26', '#4a6e2e', '#5f8a38'];
+const bushSprite = v => quick('bush', v, makeBushSprite);
+function makeBushSprite(v) {
+  return cached(nature('bush') + (v % 4), 26, 22, 13, 17, (x, sx, sy) => {
+    const R = seeded(v * 131 + 7), cols = Land.snow ? ['#23413a', '#2f5548', '#3f6a58', '#54826c'] : Land.desert ? ['#59602f', '#6f773a', '#8a9149', '#aeb064'] : ['#2f4720', '#3b5a26', '#4a6e2e', '#5f8a38'];
     /* (shadow: groundShadow) */
     const blobs = [[-5, -4, 6, 5], [4, -4, 6, 5], [0, -8, 7, 5], [-1, -2, 8, 4]];
     for (const [ox, oy, rx, ry] of blobs) ellipse(x, sx + ox, sy + oy, rx + 1, ry + 1, INK);
@@ -5706,12 +5866,16 @@ function bushSprite(v) {
     for (const [ox, oy, rx, ry] of blobs) ellipse(x, sx + ox - 1, sy + oy - 1, rx - 2, ry - 2, cols[2]);
     for (let i = 0; i < 22; i++) { x.fillStyle = R() < 0.4 ? cols[3] : R() < 0.5 ? cols[0] : cols[2]; x.fillRect(Math.round(sx - 9 + R() * 18), Math.round(sy - 12 + R() * 11), 1, 1); }
     if (v % 4 === 3) for (let i = 0; i < 4; i++) { x.fillStyle = '#c0412e'; x.fillRect(Math.round(sx - 6 + R() * 12), Math.round(sy - 9 + R() * 6), 1, 1); }
+    if (Land.snow) {                                      // a snowed-on holly: green below, snow on top, red berries
+      for (const [ox, oy, rx] of [[-5, -8, 5], [4, -8, 5], [0, -12, 6]]) { ellipse(x, sx + ox, sy + oy + 1, rx - 1, 1, SNOW[2]); ellipse(x, sx + ox - 1, sy + oy, rx - 1, 1, SNOW[0]); }
+      for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#d9493b' : '#a8322a'; x.fillRect(Math.round(sx - 8 + R() * 15), Math.round(sy - 6 + R() * 6), 1, 1); }
+    }
   });
 }
 // A block of ruined wall. mask: which sides have more wall (1 north, 2 east, 4 south, 8 west).
 const WALL_H = 10;
 function wallSprite(mask, v, band = null, slit = false) {
-  return cached('wall' + mask + '_' + (v % 4) + band + slit, 18, 30, 1, 27, (x, sx, sy) => {
+  return cached((band ? '' : nature('')) + 'wall' + mask + '_' + (v % 4) + band + slit, 18, 30, 1, 27, (x, sx, sy) => {
     const top = sy - 16 - WALL_H, front = sy - WALL_H, R = seeded(v * 31 + mask);
     const L = '#bdb29b', M = '#a99d86', D = '#8f8470', E = '#77705f';
     const S = mask & 4;
@@ -5727,6 +5891,7 @@ function wallSprite(mask, v, band = null, slit = false) {
     }
     if (R() < 0.35) { x.fillStyle = '#6f8a3e'; for (let i = 0; i < 5; i++) x.fillRect(Math.round(sx + R() * 15), Math.round(top + R() * 15), 1, 1); }
     if (R() < 0.4) pline(x, sx + 3 + R() * 8, top + 2, sx + 5 + R() * 8, top + 9, '#8f8470');
+    if (Land.snow && !band) { x.fillStyle = SNOW[1]; x.fillRect(sx, top + 1, 16, S ? 15 : 13); x.fillStyle = SNOW[0]; x.fillRect(sx + 1, top + 1, 11, 7); x.fillStyle = SNOW[2]; for (let i = 0; i < 16; i += 2) x.fillRect(sx + i, top + (S ? 15 : 13 + ((R() * 3) | 0)), 2, 1); if (!S) for (let i = 0; i < 4; i++) { x.fillStyle = SNOW[1]; x.fillRect(sx + 1 + i * 4, front, 2, 1 + ((R() * 3) | 0)); } }
     // outline on the open sides
     x.fillStyle = INK;
     if (!(mask & 1)) x.fillRect(sx, top - 1, 16, 1);
@@ -5999,10 +6164,11 @@ function tentSprite(band, shade) {
 // trunk or a fighter behind it and two shadows never darken each other. The light comes from the top left (where the
 // crowns and rocks have their highlights), so each shadow falls down and to the right, in the shape of what casts it:
 // a round crown, a pine's point, a rock, a stump, a bush. Solid black here; the layer is drawn see-through once.
-function groundShadow(kind, v) {
-  return cached('sh' + kind + (kind === 'tree' ? v % 3 : 0), 48, 18, 14, 8, (x, sx, sy) => {
+const groundShadow = (kind, v) => { const L = QUICK[Land.id], K = L.shade || (L.shade = {}), A = K[kind] || (K[kind] = []); return A[v] || (A[v] = makeShadow(kind, v)); };
+function makeShadow(kind, v) {
+  return cached(nature('sh') + kind + (kind === 'tree' ? v % 3 : 0), 48, 18, 14, 8, (x, sx, sy) => {
     const ink = '#000';
-    if (kind === 'tree' && v % 3 === 2) {                 // pine: a long narrow point
+    if (kind === 'tree' && treeKind(v) === 2) {                 // pine: a long narrow point
       x.fillStyle = ink; x.fillRect(sx - 2, sy - 1, 6, 2);
       ellipse(x, sx + 7, sy + 1, 8, 3, ink); ellipse(x, sx + 15, sy + 2, 4, 2, ink); x.fillRect(sx + 19, sy + 2, 3, 1);
     } else if (kind === 'tree') {                         // a round crown, thrown down and right, joined to the trunk
@@ -6109,7 +6275,7 @@ function mechSprite(view, arms, leg, col, shade, light) {
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_AX, mechSprite };
 })();
 
 // ---- client/body.js ----
@@ -6460,6 +6626,7 @@ return { strideOf, ROLL_STEPS, DIRS, bodyFrames, place, FRAME_NAMES };
 
 // ---- client/parts.js ----
 const __client_parts_js = (() => {
+const { Land, SNOW } = __client_land_js;
 const { T } = __shared_map_js;
 const { PIECES, TEAMS } = __shared_data_js;
 const { sizeOf } = __shared_build_js;
@@ -6474,6 +6641,7 @@ const { sizeOf } = __shared_build_js;
 //   star    the flash where a blow lands
 //   (none)  a plain bit that flies and falls
 // How many there may be depends on the device, and on how smoothly the game is running (setBudget).
+
 
 
 
@@ -6512,6 +6680,7 @@ function sparks(P, x, y, z, n, dir = 0, wide = 7, speed = 130, cols = FIRE) {
   for (let i = room(P, n); i > 0; i--) { const a = dir + (R() - 0.5) * wide, s = speed * (0.4 + R() * 0.8), l = 0.12 + R() * 0.16; P.push({ k: 'spark', x, y, z, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.7, vz: 10 + R() * 50, g: 160, life: l, max: l, col: any(cols), s: 1 }); }
 }
 function dust(P, x, y, n, speed = 26, cols = EARTH, size = 3) {
+  if (Land.snow && cols === EARTH) cols = SNOW;
   for (let i = room(P, n); i > 0; i--) { const a = R() * Math.PI * 2, s = speed * (0.4 + R() * 0.7), l = 0.4 + R() * 0.35; P.push({ k: 'dust', x: x + Math.cos(a) * 2, y: y + Math.sin(a), z: 1, vx: Math.cos(a) * s, vy: Math.sin(a) * s * 0.55, vz: 3 + R() * 5, g: 0, life: l, max: l, col: any(cols), s: size * (0.7 + R() * 0.6) }); }
 }
 function smoke(P, x, y, z, n, size = 4, cols = SMOKE, spread = 3) {
@@ -6521,6 +6690,7 @@ function embers(P, x, y, z, n, cols = FIRE, spread = 8, up = 24) {
   for (let i = room(P, n); i > 0; i--) { const l = 0.7 + R() * 1.1; P.push({ k: 'ember', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 2, z, vx: (R() - 0.5) * 8, vy: 0, vz: up * (0.6 + R() * 0.7), g: 0, life: l, max: l, col: any(cols), s: R() < 0.45 ? 2 : 1, r: R() * 9 }); }
 }
 function leaves(P, x, y, z, n, spread = 14, cols = LEAF) {
+  if (Land.snow && cols === LEAF) { for (let i = room(P, n); i > 0; i--) P.push({ k: 'dust', x: x + (R() - 0.5) * spread, y, z: z * (0.6 + R() * 0.5), vx: (R() - 0.5) * 8, vy: 0, vz: -6, g: 60, life: 0.7, max: 0.7, col: SNOW[(R() * 2) | 0], s: 2 }); return; }   // (snow shaken off the branches)
   for (let i = room(P, n); i > 0; i--) { const l = 1.6 + R() * 1.4; P.push({ k: 'leaf', x: x + (R() - 0.5) * spread, y: y + (R() - 0.5) * 3, z: z * (0.7 + R() * 0.5), vx: 3 + R() * 5, vy: 0, vz: 4, g: 40, life: l, max: l, col: any(cols), s: 2, r: R() * 9 }); }
 }
 function motes(P, x, y, n, cols, r = 6, up = 34) {
@@ -6929,9 +7099,10 @@ const { firstBlock, bodies } = __shared_physics_js;
 const { hiddenFrom, weaponOf, spellOf, manning, blinkSpot } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY } = __client_art_js;
+const { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
 const { bodyFrames, place, strideOf } = __client_body_js;
-const { drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
+const { Land, drawPrints, drawAir } = __client_land_js;
+const { B: Budget, drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
 const { dressed, drawAura, fireCols, spellCols, skinOf } = __client_skins_js;
 const { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } = __client_spells_js;
@@ -6939,6 +7110,7 @@ const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -7189,7 +7361,7 @@ const backOut = p => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;      // oversh
 function wear(ctx, k, v, cx, by, frac, h) {
   if (!(frac > 0)) return;
   if (k === T.TREE) {
-    const pine = v % 3 === 2, half = pine ? 2 : 3, d = Math.min(half + 1, 1 + Math.floor(frac * (half + 1))), right = h & 1;
+    const pine = treeKind(v) === 2, half = pine ? 2 : 3, d = Math.min(half + 1, 1 + Math.floor(frac * (half + 1))), right = h & 1;
     const x0 = right ? cx + half - d + 1 : cx - half, y = by - (pine ? 4 : 5);
     ctx.fillStyle = INK; ctx.fillRect(x0, y - 1, d, 1); ctx.fillRect(right ? x0 : x0 + d - 1, y - 1, 1, 3);
     ctx.fillStyle = '#d8b98a'; ctx.fillRect(x0, y, d - 1 || 1, 1);
@@ -7277,7 +7449,7 @@ function drawWorld(V, m, cam, fx, o) {
     near = (x, y, pad = 30, up = pad) => x > mx - 30 - big - pad && x < mx + 30 + big + pad && y > my - 40 - big * 2 - up && y < my + 24 + up;   // could it touch the fighter (its weapon, its bar)?
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#1a2a12'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = Land.snow ? '#4a5a6c' : Land.desert ? '#5c4a2a' : '#1a2a12'; ctx.fillRect(0, 0, W, H);
   o.terrain.draw(ctx, camX, camY, W, H);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   const inView = (x, y, pad = 30, up = pad) => x > camX - pad && x < camX + W + pad && y > camY - up && y < camY + H + up + 20;
@@ -7317,11 +7489,12 @@ function drawWorld(V, m, cam, fx, o) {
       ctx.globalAlpha = 1;
     }
   }
+  if (Land.soft) drawPrints(ctx, t, inView);
   // the ashes of a Hearth that's out, with the time until it lights again
   for (const tm of m.teams) if (!tm.hearth) {
     const f = map.forts[tm.id];
     if (!inView(f.x, f.y)) continue;
-    ellipse(ctx, f.x, f.y - 2, 9, 5, '#2a1e19');
+    disc(ctx, f.x, f.y - 2, 9, 5, '#2a1e19');
     for (let i = 0; i < 6; i++) { const h = h2(i, Math.floor(t * 3)); if (h & 1) { ctx.fillStyle = h & 2 ? '#ff7a2b' : '#d9493b'; ctx.fillRect(Math.round(f.x - 6 + (h % 12)), Math.round(f.y - 5 + ((h >> 4) % 5)), 1, 1); } }
     drawText(ctx, String(Math.max(0, Math.ceil(tm.hearthBackT - m.time))), f.x, f.y - 16, TEAMS[tm.id].light);
   }
@@ -7346,7 +7519,7 @@ function drawWorld(V, m, cam, fx, o) {
     const x = lerp(l.ox, l.x, p), y = lerp(l.oy, l.y, p) - Math.sin(p * Math.PI) * 10;
     const spr = itemSprite(l.item), rc = l.item.k === 'weapon' ? RARITY[l.item.r].color : null;
     const fade = age > m.cfg.loot.despawn - 5 && l.t >= 0 ? (Math.floor(t * 6) % 2 ? 0.4 : 1) : 1;
-    ctx.globalAlpha = 0.4 * fade; ellipse(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
+    ctx.globalAlpha = 0.4 * fade; disc(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
     const bob = p >= 1 ? Math.round(Math.sin(t * 3 + l.id)) : 0;
     ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob));
     if (rc && l.item.r >= 2) {                          // Rare and Legendary twinkle now and then
@@ -7431,7 +7604,7 @@ function drawWorld(V, m, cam, fx, o) {
     tg.draw(ctx);
     if (own && near(tg.x, tg.y, 34, 10)) { mc.globalCompositeOperation = 'source-atop'; tg.draw(mc); }
   }
-  drawOver(ctx, m, fx, o, inView);
+  drawOver(ctx, m, fx, o, inView); drawAir(ctx, camX, camY, W, H, t, Budget.k);
   const me = o.me, aim = me && me.alive && o.aimLine && !o.ghost;
   if (aim) drawAim(ctx, m, me, o.aimLine, alpha, own ? [mx, my, false] : null);
   if (own) {
@@ -7508,7 +7681,7 @@ function drawOver(ctx, m, fx, o, see) {
     if (p.s === 'bolt') { drawBlast(ctx, p, x, y, t, fireSkin(p.owner)); continue; }
     if (p.s === 'cinder') {                                // a cinder, thrown up out of the burst and coming down
       const k = clamp(p.life / SPELLS.bolt.cinder.time, 0, 1), up = Math.sin(k * Math.PI) * 20 + 3, C = fireCols(fireSkin(p.owner), t), X = Math.round(x), Y = Math.round(y - up);
-      ellipse(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
+      disc(ctx, x, y, 2, 1, 'rgba(0,0,0,.3)');
       ctx.fillStyle = C[4]; ctx.fillRect(Math.round(x - p.vx * 0.05) - 1, Y + (k > 0.5 ? 4 : -4), 2, 2); ctx.fillStyle = C[3]; ctx.fillRect(Math.round(x - p.vx * 0.025) - 1, Y + (k > 0.5 ? 2 : -2), 3, 3);
       ctx.fillStyle = INK; ctx.fillRect(X - 3, Y - 2, 6, 4); ctx.fillRect(X - 2, Y - 3, 4, 6); ctx.fillStyle = C[2]; ctx.fillRect(X - 2, Y - 2, 4, 4); ctx.fillStyle = C[0]; ctx.fillRect(X - 1, Y - 1, 2, 2);
       continue;
@@ -7516,7 +7689,7 @@ function drawOver(ctx, m, fx, o, see) {
     if (p.kind === 'fireball') {                           // a ball of fire, low over the ground, with a flickering tail
       if (!p.s || p.s === 'fireball') { drawComet(ctx, p, x, y, t, fireSkin(p.owner)); continue; }
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
-      ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
       ctx.fillStyle = INK; ctx.fillRect(Math.round(x) - 3, Math.round(yy) - 2, 6, 5); ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 3, 4, 7);
       ctx.fillStyle = '#ff7a2b'; ctx.fillRect(Math.round(x) - 2, Math.round(yy) - 2, 4, 4);
@@ -7525,7 +7698,7 @@ function drawOver(ctx, m, fx, o, see) {
     }
     if (p.kind === 'jar') {
       const k = 1 - p.life / p.max, lift = Math.sin(k * Math.PI) * 14 + 6, s = ITEM_SPR.fire;
-      ellipse(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
+      disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - lift - s.height / 2));
       continue;
     }
@@ -7607,17 +7780,15 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 // rounds a shade differently.)
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
 // Whose skins are in this match: looked up once a frame, by the fighter's number.
-const WORN = { build: new Map(), fire: new Map() }, FLAMES = new Map();
-function lookUpSkins(m) { for (const k of ['build', 'fire']) { WORN[k].clear(); for (const f of m.fighters) { const i = skinOf(f.look, k); if (i) WORN[k].set(f.id, i); } } }
+const WORN = { fire: new Map() }, FLAMES = new Map();
+function lookUpSkins(m) { WORN.fire.clear(); for (const f of m.fighters) { const i = skinOf(f.look, 'fire'); if (i) WORN.fire.set(f.id, i); } }
 const fireSkin = id => WORN.fire.get(id) || 0;
 const flameCols = i => { if (!i) return FIRE_COLS; let c = FLAMES.get(i); if (!c) { const C = fireCols(i, 0.6); FLAMES.set(i, c = [C[4], C[2], C[1]]); } return c; };
-// (a building in its builder's skin; walls, fences and doors never)
-const wornBy = (s, b, tm) => (WORN.build.size && WORN.build.has(b.by) ? dressed(s, 'build', WORN.build.get(b.by), tm) : s);
 // An ellipse of a size that's drawn a lot (the ground under a fire): its picture, made once. (ellipse() draws it row by row)
 const DISCS = new Map();
 function disc(ctx, x, y, rx, ry, col) {
   const key = col + rx + ',' + ry; let c = DISCS.get(key);
-  if (!c) { if (DISCS.size > 40) DISCS.clear(); c = document.createElement('canvas'); c.width = Math.ceil(rx) * 2 + 3; c.height = Math.ceil(ry) * 2 + 3; ellipse(c.getContext('2d'), c.width >> 1, c.height >> 1, rx, ry, col); DISCS.set(key, c); }
+  if (!c) { if (DISCS.size > 120) DISCS.clear(); c = document.createElement('canvas'); c.width = Math.ceil(rx) * 2 + 3; c.height = Math.ceil(ry) * 2 + 3; ellipse(c.getContext('2d'), c.width >> 1, c.height >> 1, rx, ry, col); DISCS.set(key, c); }
   ctx.drawImage(c, Math.round(x) - (c.width >> 1), Math.round(y) - (c.height >> 1));
 }
 function fireArt(fi, n = 8) {
@@ -7687,6 +7858,14 @@ function drawPiece(ctx, m, b, t, o, tags) {
   ctx.restore();
 }
 // A built piece: palisade, stone wall, door, Hearth or a 2x2 building, in its team's colour, shaking when hit.
+// The shimmering ring round a safe Hearth: 22 dots going round, as a loop of pictures (22 small squares a frame, for two minutes of every match, was a tenth of all the drawing).
+const RING_N = 12, RINGS = new Map();
+function safeRing(col, k) {
+  let F = RINGS.get(col); if (!F) RINGS.set(col, F = []); if (F[k]) return F[k];
+  const c = F[k] = mkCanvas(35, 21), x = c.getContext('2d'), n = 22, r = 15, q = k / RING_N;
+  for (let i = 0; i < n; i++) { const a = ((i + q * 2) / n) * Math.PI * 2; x.globalAlpha = 0.45 + 0.35 * Math.sin((i - q * 9) * Math.PI * 2 / 11 * 3); x.fillStyle = i % 2 ? '#ffffff' : col; x.fillRect(Math.round(17 + Math.cos(a) * r), Math.round(10 + Math.sin(a) * r * 0.55), 1, 1); }
+  return c;
+}
 function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
@@ -7695,7 +7874,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
     const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0;   // (a mortar leans the way it's aimed)
-    const s = wornBy(buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), b, tm), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -7741,12 +7920,10 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   } else if (b.kind === 'hearth') {
     const s = hearthSprite(tm.color), fl = tm.flame; ctx.drawImage(s.c, Math.round(cx - s.ax) + shake, by - s.ay - 4);
     const k = 0.4 + 0.6 * (b.hp / b.maxHp), fy = by - 9;
-    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); ellipse(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
+    ctx.globalAlpha = 0.13 + 0.04 * Math.sin(t * 9 + b.id); disc(ctx, cx, by - 6, 22, 11, fl[1]); ctx.globalAlpha = 1;   // its glow on the ground
     flames(ctx, cx, fy, 11, 5 + 9 * k, t, fl, b.id);       // the fire, in the team's colour, lower as it's beaten down
     if (hearthSafe(m)) {                                   // safe start: a shimmering ring nobody can get through
-      const n = 22, r = 15;
-      for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + t * 1.5; ctx.globalAlpha = 0.45 + 0.35 * Math.sin(t * 5 + i); ctx.fillStyle = i % 2 ? '#ffffff' : tm.light; ctx.fillRect(Math.round(cx + Math.cos(a) * r), Math.round(by - 7 + Math.sin(a) * r * 0.55), 1, 1); }
-      ctx.globalAlpha = 1;
+      const c = safeRing(tm.light, Math.floor(t * 32) % RING_N); ctx.drawImage(c, Math.round(cx) - 17, Math.round(by - 7) - 10);
     }
     if (h2(b.id, Math.floor(t * 4)) % 3 === 0) { ctx.fillStyle = fl[2]; ctx.fillRect(cx - 3 + (h2(9, Math.floor(t * 4)) % 7), fy - 12 - Math.floor((t * 20) % 6), 1, 1); }
   }
@@ -7837,7 +8014,7 @@ function drawShell(ctx, p, alpha, t, see) {
     if (i % 3 === (Math.floor(t * 30) % 3)) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x + ((i * 5) % 7) - 3, y + ((i * 3) % 7) - 3, 1, 1); }
   }
   ctx.globalAlpha = 0.3; disc(ctx, X, Y, 9, 9, '#ff8a2b'); ctx.globalAlpha = 1;
-  ellipse(ctx, X, Y, 5, 5, INK); ellipse(ctx, X, Y, 4, 4, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(X - 2, Y - 2, 2, 1);   // the shell: an iron ball, its back end burning
+  disc(ctx, X, Y, 5, 5, INK); disc(ctx, X, Y, 4, 4, '#5a554f'); ctx.fillStyle = '#aaa39a'; ctx.fillRect(X - 2, Y - 2, 2, 1);   // the shell: an iron ball, its back end burning
   const [bx, by] = at(Math.max(0, k - 0.02)), ux = Math.sign(bx - X), uy = Math.sign(by - Y), f = Math.floor(t * 20) % 2; ctx.fillStyle = '#ff8a2b'; ctx.fillRect(X + ux * 3 - 2, Y + uy * 3 - 2, 4, 4); ctx.fillStyle = f ? '#fff6d0' : '#ffd463'; ctx.fillRect(X + ux * 4 - 1, Y + uy * 4 - 1, 2, 2);
 }
 const BOOM_N = 7, BOOMS = new Map();
@@ -7861,7 +8038,7 @@ function boomPic(r, i, arcane, C) {
 const BLAST_TAIL = [1, 2, 3, 3, 4, 4, 5];               // (which of the fire's colours, from the ball back)
 function drawBlast(ctx, p, x, y, t, skin) {
   const C = fireCols(skin, t), S = SPELLS.bolt, sp = Math.hypot(p.vx, p.vy) || 1, c = p.vx / sp, s = p.vy / sp, gone = S.range - p.life * sp, yy = y - 8 - 14 * clamp(1 - gone / 70, 0, 1), f = Math.floor(t * 24);
-  ctx.globalAlpha = 0.2; disc(ctx, x, y, 24, 14, '#ff8a3c'); ctx.globalAlpha = 0.35; ellipse(ctx, x, y, 8, 3, '#1c1512'); ctx.globalAlpha = 1;
+  ctx.globalAlpha = 0.2; disc(ctx, x, y, 24, 14, '#ff8a3c'); ctx.globalAlpha = 0.35; disc(ctx, x, y, 8, 3, '#1c1512'); ctx.globalAlpha = 1;
   for (let i = BLAST_TAIL.length; i >= 1; i--) {
     const back = i * 5.2, w = Math.max(2, 14 - i * 1.7), wag = Math.sin(t * 34 + i * 1.7) * (0.6 + i * 0.45); if (back > gone + 6) continue;
     const X = Math.round(x - c * back - s * wag - w / 2), Y = Math.round(yy - s * back + c * wag - w / 2 - i * 0.4), q = Math.max(1, Math.round(w * 0.25)), W = Math.round(w);
@@ -8212,6 +8389,7 @@ return { HOP, createView, drawWeapon, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, cr
 
 // ---- client/terrain.js ----
 const __client_terrain_js = (() => {
+const { LAND_GROUNDS, LAND_EDGES, LAND_MINI } = __client_land_js;
 const { T } = __shared_map_js;
 const { mkCanvas, ellipse, pline, INK, groundShadow, h2 } = __client_art_js;
 // THE GROUND. Painted pixel by pixel in Olympus Hunt's speckled style, one 256-pixel square ("chunk") at a time, the
@@ -8221,19 +8399,11 @@ const { mkCanvas, ellipse, pline, INK, groundShadow, h2 } = __client_art_js;
 
 
 
+
 const rgb = h => { const n = parseInt(h.slice(1), 16); return (255 << 24) | ((n & 255) << 16) | (((n >> 8) & 255) << 8) | (n >> 16); };   // ABGR for the pixel buffer
-const GROUNDS = {
-  grass:  ['#64883a', '#59793a', '#759a42', '#4e6b2d'],
-  meadow: ['#6f9440', '#65883a', '#7fa548', '#5c7d33'],
-  forest: ['#3f5f2a', '#375425', '#4a6d30', '#30491f'],
-  dirt:   ['#a8834f', '#9a774a', '#93703f', '#b8915a'],
-  sand:   ['#d8c08a', '#c9ae74', '#e6d2a0', '#cdb47c'],
-  water:  ['#2c6a8a', '#2a6383', '#3b82a3', '#2f7092'],
-  rubble: ['#8f8677', '#7d7466', '#a39a8a', '#6f675a'],
-  marble: ['#b4b0a6', '#a39f95', '#aca89e', '#97938a'],   // the stone plaza in the middle (grey flagstones)
-  planks: ['#9a7448', '#8a6a42', '#a8834f', '#6b4f30'],
-};
-const G_IDX = Object.keys(GROUNDS), GC = G_IDX.map(k => GROUNDS[k].map(rgb));
+const G_IDX = Object.keys(LAND_GROUNDS.green);
+const LAND_GC = Object.fromEntries(Object.entries(LAND_GROUNDS).map(([k, G]) => [k, G_IDX.map(g => G[g].map(rgb))]));
+const LAND_EC = Object.fromEntries(Object.entries(LAND_EDGES).map(([k, E]) => [k, E.map(rgb)]));
 const gi = k => G_IDX.indexOf(k);
 const GROUND_OF = [];
 GROUND_OF[T.GRASS] = gi('grass'); GROUND_OF[T.MEADOW] = gi('meadow'); GROUND_OF[T.DIRT] = gi('dirt'); GROUND_OF[T.MARBLE] = gi('marble');
@@ -8241,19 +8411,12 @@ GROUND_OF[T.BUSH] = gi('grass'); GROUND_OF[T.WATER] = gi('water'); GROUND_OF[T.T
 GROUND_OF[T.WALL] = gi('rubble'); GROUND_OF[T.FLOOR] = gi('planks'); GROUND_OF[T.FOREST] = gi('forest'); GROUND_OF[T.SAND] = gi('sand');
 GROUND_OF[T.RUBBLE] = gi('rubble'); GROUND_OF[T.STUMP] = gi('grass'); GROUND_OF[T.PEBBLES] = gi('grass');   // a felled tree leaves no dark forest floor behind
 const WATER = gi('water'), MARBLE = gi('marble'), SAND = gi('sand'), PLANKS = gi('planks');
-const C_GROUT = rgb('#87837b'), C_FOAM = rgb('#5aa3c0'), C_WET = rgb('#b09a68'), C_RING = rgb('#d2cec3'), C_RING_D = rgb('#7c7870'), C_RING_IN = rgb('#c0bcb2'), C_INK = rgb('#1a1210');
-
-const MINI_COLORS = [];
-Object.assign(MINI_COLORS, {
-  [T.GRASS]: '#5b7832', [T.MEADOW]: '#6a8c3c', [T.DIRT]: '#a8834f', [T.MARBLE]: '#b4b0a6', [T.BUSH]: '#3b5a26', [T.WATER]: '#2c6a8a',
-  [T.TREE]: '#2a3f1c', [T.ROCK]: '#77716a', [T.WALL]: '#8f8470', [T.FLOOR]: '#9a7448', [T.FOREST]: '#3f5f2a', [T.SAND]: '#d8c08a',
-  [T.RUBBLE]: '#8f8677', [T.STUMP]: '#3f5f2a', [T.PEBBLES]: '#6b7550',
-});
 
 // A fast mix of three whole numbers into one (the ground is painted pixel by pixel, so this runs a lot).
 function hash(a, b, c) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x632be5ab, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return h >>> 0; }
 
 function makeTerrain(map) {
+  const land = LAND_GROUNDS[map.land] ? map.land : 'green', bits = { snow: snowBits, desert: sandBits }[land], GC = LAND_GC[land], [C_GROUT, C_FOAM, C_WET, C_RING, C_RING_D, C_RING_IN] = LAND_EC[land], MINI_COLORS = LAND_MINI[land];
   const TS = map.tile, n = map.n, CH = 256, chunks = new Map(), seed = map.seed;
   const rawType = (tx, ty) => (tx < 0 || ty < 0 || tx >= n || ty >= n ? T.TREE : map.tiles[ty * n + tx]);
   // The dark forest floor only lies under living trees: within 2 tiles of one. Where the trees are cut down (or there
@@ -8319,6 +8482,7 @@ function makeTerrain(map) {
     for (let ty = dy0; ty <= dy1; ty++) for (let tx = dx0; tx <= dx1; tx++) {
       const t = tileType(tx, ty), R = rng(hash(seed + 9, tx, ty)), bx = tx * TS - ox, by = ty * TS - oy;
       const dot = (c2, px, py, w = 1, hh = 1) => { x.fillStyle = c2; x.fillRect(Math.round(bx + px), Math.round(by + py), w, hh); };
+      if (bits && bits(t, R, dot)) continue;
       if (t === T.GRASS || t === T.MEADOW || t === T.BUSH || t === T.ROCK || t === T.PEBBLES || t === T.STUMP) {
         if (R() < 0.22) { const px = R() * 13, py = 2 + R() * 12, cc = R() < 0.5 ? '#759a42' : '#4e6b2d'; dot(cc, px, py, 1, 2); dot(cc, px + 2, py, 1, 2); dot(cc, px + 1, py - 1, 1, 2); }
         const fl = t === T.MEADOW ? 2 : R() < 0.06 ? 1 : 0;
@@ -8410,10 +8574,43 @@ function makeTerrain(map) {
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
   });
 }
+// What lies on the snow: small drifts (lit above, shaded below), dead grass poking through, twigs in the woods, cracks and swept streaks on the ice.
+function snowBits(t, R, dot) {
+  if (t === T.WATER) { if (R() < 0.5) dot('#3f7a9c', 2 + R() * 9, 3 + R() * 10, 3 + ((R() * 3) | 0), 1); return true; }
+  if (t === T.SAND) {
+    if (R() < 0.35) { let px = 2 + R() * 10, py = 2 + R() * 10; const dx = R() < 0.5 ? 1 : -1; for (let k = 0; k < 7; k++) { dot('#d9eef6', px, py); px += dx; py += R() < 0.5 ? 1 : 0; } }
+    if (R() < 0.3) { const px = R() * 9, py = R() * 14; dot('#c3e2ee', px, py, 5, 1); dot('#c3e2ee', px + 2, py + 1, 4, 1); }
+    return true;
+  }
+  if (t === T.DIRT) { for (let k = 0; k < 2; k++) if (R() < 0.5) { const px = R() * 12, py = R() * 14; dot('#c6d2df', px, py, 3, 1); dot('#a9b4c0', px, py + 1, 3, 1); } return true; }
+  if (t === T.MARBLE || t === T.RUBBLE || t === T.WALL) { if (R() < 0.3) { const px = R() * 11, py = R() * 13; dot('#cfdae5', px, py, 4, 1); dot('#cfdae5', px - 1, py + 1, 6, 1); dot('#8e99a6', px, py + 2, 4, 1); } return true; }
+  const wood = t === T.FOREST || t === T.TREE;
+  if (R() < (t === T.MEADOW ? 0.34 : 0.2)) { const px = 1 + R() * 9, py = 1 + R() * 12, w = 4 + ((R() * 3) | 0); dot(wood ? '#aebccc' : '#dce5ee', px, py, w, 1); dot(wood ? '#74869b' : '#9dafc2', px + 1, py + 1, w, 1); }
+  if (R() < (wood ? 0.12 : 0.07)) { const px = R() * 13, py = 2 + R() * 12, c = R() < 0.5 ? '#8d7f5e' : '#776a4f'; dot(c, px, py, 1, 2); dot(c, px + 2, py, 1, 2); dot(c, px + 1, py - 1, 1, 3); }
+  if (wood && R() < 0.3) dot('#5f5148', R() * 14, R() * 15, 3, 1);
+  if (R() < 0.06) dot('#ffffff', R() * 15, R() * 15);
+  return true;
+}
+// What lies on the desert: ripples the wind leaves, dry tufts, small stones, now and then a bone; reeds and flowers round an oasis.
+function sandBits(t, R, dot) {
+  if (t === T.WATER) { if (R() < 0.5) dot('#5cb8bc', 2 + R() * 9, 3 + R() * 10, 3 + ((R() * 3) | 0), 1); return true; }
+  if (t === T.SAND) {
+    if (R() < 0.55) { const px = R() * 12, py = 3 + R() * 10, c = R() < 0.5 ? '#a3ba66' : '#4f682b'; dot(c, px, py, 1, 3); dot(c, px + 2, py - 1, 1, 4); dot(c, px + 4, py + 1, 1, 2); }
+    if (R() < 0.12) dot(R() < 0.5 ? '#f0e4cc' : '#e58aa0', R() * 15, R() * 15); return true;
+  }
+  if (t === T.DIRT) { if (R() < 0.45) { const px = R() * 13, py = R() * 14; dot('#b8925f', px, py, 2, 1); dot('#6b4e33', px, py + 1, 2, 1); } return true; }
+  if (t === T.MARBLE || t === T.RUBBLE || t === T.WALL) { if (R() < 0.3) { const px = R() * 11, py = R() * 13; dot('#d2ae72', px, py, 4, 1); dot('#d2ae72', px - 1, py + 1, 6, 1); dot('#8a795f', px, py + 2, 4, 1); } return true; }
+  const wood = t === T.FOREST || t === T.TREE;
+  if (R() < (t === T.MEADOW ? 0.3 : 0.2)) { const px = R() * 8, py = 1 + R() * 12; dot('#dfbf85', px, py, 5, 1); dot('#dfbf85', px + 4, py + 1, 4, 1); dot('#a8844d', px + 1, py + 1, 3, 1); dot('#a8844d', px + 5, py + 2, 3, 1); }
+  if (R() < (wood ? 0.16 : 0.05)) { const px = R() * 12, py = 3 + R() * 11, c = R() < 0.5 ? '#8a8a45' : '#7a6a38'; dot(c, px, py, 1, 2); dot(c, px + 1, py - 1, 1, 3); dot(c, px + 3, py, 1, 2); }
+  if (R() < 0.05) { const px = R() * 13, py = R() * 14; dot('#8a6a48', px, py, 2, 1); dot('#7a5c3c', px, py + 1, 2, 1); }
+  if (R() < 0.004) { const px = 2 + R() * 9, py = 4 + R() * 8; dot('#efe6d2', px, py, 5, 1); dot('#efe6d2', px, py - 1); dot('#efe6d2', px + 4, py - 1); dot('#b3a58a', px, py + 1, 5, 1); }
+  return true;
+}
 function rng(s) { let t = s | 0; return () => { t = (t + 0x6d2b79f5) | 0; let r = Math.imul(t ^ (t >>> 15), 1 | t); r = (r + Math.imul(r ^ (r >>> 7), 61 | r)) ^ r; return ((r ^ (r >>> 14)) >>> 0) / 4294967296; }; }
 
 
-return { MINI_COLORS, makeTerrain, pline };
+return { makeTerrain, pline };
 })();
 
 // ---- shared/autobuild.js ----
@@ -9654,7 +9851,12 @@ function challengesFor(day) {
 }
 const FIRST_WIN_XP = 150;
 
-return { LEVEL_XP, levelOf, placeOf, matchXP, XP_SAFE, lossXP, settleXP, quitXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP };
+// CRATES. Rare, and always a skin: one every CRATE_LEVELS levels, and one for every CRATE_DAYS days (any days) you finish all three challenges.
+const CRATE_LEVELS = 5;
+const CRATE_DAYS = 7;
+const cratesFor = (from, to) => Math.max(0, Math.floor(to / CRATE_LEVELS) - Math.floor(from / CRATE_LEVELS));
+
+return { LEVEL_XP, levelOf, placeOf, matchXP, XP_SAFE, lossXP, settleXP, quitXP, CHALLENGE_XP, CHALLENGES, challengesFor, FIRST_WIN_XP, CRATE_LEVELS, CRATE_DAYS, cratesFor };
 })();
 
 // ---- client/audio.js ----
@@ -9851,6 +10053,8 @@ const SFX = {
   cannon: (d, t) => { thud(d, t, 0.8, 95, 0.4); noise(d, t, 0.45, 0.4, 'lowpass', 700, 90); },              // someone falls
   // feet
   stepGrass: (d, t) => { noise(d, t, 0.07, 0.3, 'bandpass', 2300, 1300, 0.6, 0.015); tone(d, t, 0.05, 0.12, 'sine', 95, 60); },
+  stepSand:  (d, t) => { noise(d, t, 0.09, 0.26, 'bandpass', 2100, 1100, 0.7, 0.02); noise(d, t + 0.05, 0.08, 0.14, 'bandpass', 3000, 1800, 0.6, 0.02); },   // a soft slide
+  stepSnow:  (d, t) => { noise(d, t, 0.05, 0.3, 'bandpass', 3400, 2300, 1.1, 0.012); noise(d, t + 0.035, 0.07, 0.24, 'bandpass', 1500, 900, 0.9, 0.012); },   // a crunch, then it packs down
   stepDirt:  (d, t) => { noise(d, t, 0.05, 0.32, 'lowpass', 900, 350, 0.7, 0.006); tone(d, t, 0.05, 0.2, 'sine', 105, 60); },
   stepStone: (d, t) => { noise(d, t, 0.03, 0.3, 'bandpass', 2600, 1700, 1.2); tone(d, t, 0.03, 0.16, 'sine', 210, 120); },
   stepWater: (d, t) => { noise(d, t, 0.14, 0.32, 'bandpass', 900, 2000, 1.4, 0.02); tone(d, t + 0.03, 0.07, 0.07, 'sine', 500, 900); },
@@ -9964,7 +10168,7 @@ function horn(d, t, n, dur, vol) {
 }
 const SOUNDS = Object.keys(SFX);
 const TUNED = new Set(['pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
-const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
+const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 
@@ -10095,12 +10299,12 @@ return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, is
 const __client_menus_js = (() => {
 const { PLAYTEST } = __shared_config_js;
 const { SKINS, TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
-const { matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
+const { cratesFor, CRATE_DAYS, matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } = __shared_progress_js;
 const { esc, fmtTime } = __client_hud_js;
 const { bodyFrames } = __client_body_js;
 const { play } = __client_audio_js;
 // MENUS: the title screen (Playtest settings, how to play), the results after a match, and pause.
-// Choices and records are kept in this browser only (localStorage), and the game works without them.
+// Choices and records are kept in this browser (localStorage), and the game works without them. Signed in, cloud.js shares them with your account.
 
 
 
@@ -10128,9 +10332,14 @@ const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, skins: [], skinsSeen: [] });
-const saveRecords = () => save(REC, Records);
-const saveSettings = () => save(KEY, Settings);
+const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, days: 0, skins: [], skinsSeen: [] });
+// Building skins went in 0.12.0: each one somebody had is a crate to open instead.
+{ const gone = (Records.skins || []).filter(k => k.startsWith('build:')).length; if (gone) { Records.skins = Records.skins.filter(k => !k.startsWith('build:')); Records.crates += gone; save(REC, Records); } }
+const SaveHook = { saved: null };                    // (cloud.js: something was saved)
+const saveKeep = save;
+const saveLoad = load;
+const saveRecords = () => { save(REC, Records); if (SaveHook.saved) SaveHook.saved(); };
+const saveSettings = () => { save(KEY, Settings); if (SaveHook.saved) SaveHook.saved(); };
 
 // ---- progress: XP, levels, unlocks and today's challenges (the rules are in shared/progress.js) ----
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
@@ -10143,12 +10352,12 @@ function daily() {
   return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
 }
 const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
-// Crates (opened in crates.js): one for each level above the last one that gave one, never more than there are skins left. A save from before
+// Crates (opened in crates.js): one every five levels, never more than there are skins left. A save from before
 // there were crates starts with up to five.
 const SKIN_N = Object.values(SKINS).reduce((a, l) => a + l.length - 1, 0);
 function giveCrates(extra = 0) {
   const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5);
-  const n = Math.max(0, Math.min(Math.max(0, lv - Records.crated) + extra, SKIN_N - Records.skins.length - Records.crates));
+  const n = Math.max(0, Math.min(cratesFor(Records.crated, lv) + extra, SKIN_N - Records.skins.length - Records.crates));
   Records.crated = Math.max(Records.crated, lv); Records.crates += n; return n;
 }
 // Everything that unlocks above level a, up to and including level b.
@@ -10186,12 +10395,12 @@ function recordMatch(m, me, won, quit = false) {
     const total = Records.xp - xp0;
     if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
     Records.top = topLevel();
-    const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) Records.daily.crate = true;
-    const crates = giveCrates(daily3 ? 1 : 0);
+    const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) { Records.daily.crate = true; Records.days++; }
+    const crates = giveCrates(daily3 && Records.days % CRATE_DAYS === 0 ? 1 : 0);
     const after = levelOf(Records.xp);
     res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, crates, place: r.place, won };
   }
-  save(REC, Records);
+  saveRecords();
   return res;
 }
 
@@ -10278,28 +10487,28 @@ function showRecords() {
 
 function howtoHTML(touch) {
   const rows = touch ? [
-    ['Move', 'Left thumb, anywhere on the left half: the stick appears under it. Push past its ring to sprint'],
-    ['Attack', 'Tap or hold the red button: it goes for the enemy with red corners (the nearest in reach), or the tree or rock beside you. Drag from where your thumb lands to aim by hand. A bow draws while held, leads a runner, and shoots when you let go'],
-    ['Roll', 'Roll button: the way you\'re moving, or away from your target if you stand still. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', 'Build, then pick a piece from the grid above Place. Tap the ground to build there; drag your finger to draw a line of walls (it\'s built when you let go). Place builds on the gold corners, the next good spot along your walls (Next picks another), so one thumb can build while the other walks. Hold your finger on one of your pieces to upgrade or remove it. Done to stop'],
+    ['Move', 'Left thumb. Push past the ring to sprint'],
+    ['Attack', 'Tap or hold the red button. Drag it to aim by hand'],
+    ['Roll', 'Dodges anything for a moment. Costs stamina'],
+    ['Build', 'Pick a piece, then tap the ground, or drag a line of walls. Hold one of your pieces to upgrade or remove it'],
     ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
-    ['Heal · swap', 'Their buttons. Swap shows the weapon you\'d change to'],
-    ['Firebomb · spells', 'Tap to throw at the nearest target, or drag from the button to aim by hand (slide back onto it to call it off). A firebomb burns wooden walls. A spell scroll has one use: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and tap Mortar to get on, then drag its big button: the way you drag, and the further the further off. Let go and a burning shell comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
-    ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
+    ['Firebomb', 'Tap to throw, or drag to aim. Burns wooden walls'],
+    ['Spells', 'One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
+    ['The Mortar', 'Get on, drag its button to aim, let go to fire. It hits anything where its shell lands, over walls, but not right beside it'],
+    ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', 'Ship button, when you have the coins'],
     ['Scoreboard', 'Tap the scores at the top'],
   ] : [
     ['Move', '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows · <kbd>Shift</kbd> sprint'],
-    ['Attack', 'Click (aims at the pointer, with a little help onto an enemy), or <kbd>J</kbd> to auto-aim: easiest on a trackpad, no pointing needed. Hold to keep swinging, or to draw a bow'],
-    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. A roll dodges anything for a moment. Costs stamina'],
-    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Without the mouse, the preview locks onto the next spot along your walls: press the piece\'s number again to build it, and again for the next (walk along your walls pressing <kbd>1</kbd>). With the mouse: click to place, drag for a line. Right-click one of your pieces to upgrade or remove it. <kbd>B</kbd> (or right-click open ground) to stop'],
-    ['Open · take', '<kbd>E</kbd>. At your armory, pick a weapon; <kbd>U</kbd> upgrades it. Hold <kbd>E</kbd> on a supply crate'],
-    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, two fingers on a trackpad, or <kbd>1</kbd> <kbd>2</kbd>'],
-    ['Firebomb', '<kbd>G</kbd>. It burns wooden walls'],
-    ['Spell scroll', '<kbd>R</kbd>. One use, one at a time: Mending heals, Fireball smashes stone, Blink jumps you through walls with a blast where you land, Ward halves damage, Frost slows. Most at the golden chests in the middle'],
-    ['The Mortar', 'Build one anywhere, even in their territory. Walk up to it and press <kbd>E</kbd> to get on, aim with the mouse and click: a burning shell comes down there, over any wall. It hurts people, Golems, walls and buildings (never a Hearth), and can\'t reach right beside itself. Walk to get off. Theirs you can only break'],
-    ['The Golem', 'A stone giant you climb into and drive. Buy one from Build with your own wood, stone and coins, in your own territory (an Outpost counts), then walk up to it and get in. Nobody else can for 20 seconds; after that, any teammate. Slow, very tough, and hard on forts. Its fire burns out by itself. To stop one, build Turrets and hit the crystal on its back'],
+    ['Attack', 'Click, or <kbd>J</kbd> to auto-aim. Hold to keep swinging or draw a bow'],
+    ['Roll', '<kbd>Space</kbd>, right click or <kbd>K</kbd>. Dodges anything for a moment. Costs stamina'],
+    ['Build', '<kbd>B</kbd>, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it'],
+    ['Open · take', '<kbd>E</kbd>. Hold it on a supply crate. <kbd>U</kbd> upgrades a weapon at your armory'],
+    ['Heal · swap', '<kbd>H</kbd> · <kbd>Q</kbd>, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>'],
+    ['Firebomb', '<kbd>G</kbd>. Burns wooden walls'],
+    ['Spells', '<kbd>R</kbd>. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
+    ['The Mortar', '<kbd>E</kbd> to get on, aim and click. It hits anything where its shell lands, over walls, but not right beside it'],
+    ['The Golem', 'A stone giant you drive. Buy it from Build, then get in. Slow and very tough: to stop one, build Turrets and hit the crystal on its back'],
     ['Shipment', '<kbd>T</kbd> (costs coins)'],
     ['Scoreboard', 'Hold <kbd>Tab</kbd>'],
     ['Pause', '<kbd>Esc</kbd> · <kbd>M</kbd> mutes'],
@@ -10398,7 +10607,222 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Dev, setDev, matchRules, Records, saveRecords, saveSettings, today, myLevel, topLevel, daily, giveCrates, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+return { Settings, Dev, setDev, matchRules, Records, SaveHook, saveKeep, saveLoad, saveRecords, saveSettings, today, myLevel, topLevel, daily, giveCrates, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+})();
+
+// ---- client/crates.js ----
+const __client_crates_js = (() => {
+const { SKINS, SKIN_TIERS, TEAMS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
+const { CRATE_LEVELS, CRATE_DAYS } = __shared_progress_js;
+const { Records, saveRecords, Settings, saveSettings } = __client_menus_js;
+const { dressed, drawAura, fireCols, spellCols } = __client_skins_js;
+const { mechSprite, mkCanvas, ellipse, INK } = __client_art_js;
+const { bodyFrames, place } = __client_body_js;
+const { drawComet, drawWard, drawSpell, drawSpellGround } = __client_spells_js;
+const { play, unlockAudio } = __client_audio_js;
+// CRATES: one every few levels (your highest: losing XP and climbing back gives none) and one for a week's worth of finished challenges. Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
+// panel in the lobby is for opening them, and Customize has what came out; opening one fills the screen: three taps, each shaking it harder; then it
+// swells and hums, longer the better what's in it, and bursts.
+
+
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const KINDS = { golem: 'Golem', fire: 'Fireball', magic: 'Spells', aura: 'Aura' };
+const ONE = { golem: 'Golem skin', fire: 'Fireball skin', magic: 'Spell effects', aura: 'Aura' };
+const ODDS = SKIN_TIERS.map(t => t.odds), BEST = SKIN_TIERS.length - 1;
+const all = Object.keys(SKINS).flatMap(k => SKINS[k].map((s, i) => ({ k, i, s })).filter(e => e.i));
+const keyOf = (k, i) => k + ':' + i;
+const has = (k, i) => !i || (Records.skins || []).includes(keyOf(k, i));
+const left = () => all.filter(e => !has(e.k, e.i));
+const worn = k => { const i = (Settings.look || {})[k] || 0; return has(k, i) ? i : 0; };
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const C = { open: null, raf: 0 };
+
+// What's in the next crate: a tier by its chance (only tiers with something left), then any of that tier you don't have.
+function pickSkin(r = Math.random) {
+  const L = left(); if (!L.length) return null;
+  const tiers = [1, 2, 3, 4, 5].filter(t => L.some(e => e.s.tier === t)); let q = r() * tiers.reduce((a, t) => a + ODDS[t], 0), tier = tiers[tiers.length - 1];
+  for (const t of tiers) { q -= ODDS[t]; if (q < 0) { tier = t; break; } }
+  const of = L.filter(e => e.s.tier === tier); return of[Math.min(of.length - 1, Math.floor(r() * of.length))];
+}
+function takeCrate() {
+  const e = Records.crates > 0 ? pickSkin() : null; if (!e) return null;
+  Records.crates--; Records.skins = [...(Records.skins || []), keyOf(e.k, e.i)]; if (!left().length) Records.crates = 0;
+  saveRecords(); return e;                                        // (yours before the first shake: closing the page can't lose it)
+}
+function wear(k, i) { if (!has(k, i)) return; Settings.look = Object.assign({}, DEFAULT_LOOK, Settings.look || {}, { [k]: i }); saveSettings(); }
+
+// ---- what a skin looks like: a small moving scene, w by h picture pixels ----
+function drawSkin(x, k, i, t, w, h) {
+  const tm = TEAMS[1], cx = w >> 1, by = h - 12, S = (s, X, Y) => x.drawImage(s.c, Math.round(X - s.ax), Math.round(Y - s.ay));
+  x.globalAlpha = 1;
+  if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 'rest', 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
+  else if (k === 'aura') { const F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, X = cx >> 1, Y = (by - 2) >> 1, p = place(F, X, Y, false); x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); if (i) drawAura(x, i, X, Y, t, true); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); if (i) drawAura(x, i, X, Y, t, false); x.restore(); }
+  else if (k === 'fire') {                                      // it flies across and goes off, again and again
+    const T0 = 1.7, q = t % T0, from = cx - 48, to = cx + 14, go = 0.62;
+    if (q < go) drawComet(x, { vx: 300, vy: 0, life: (260 - (q / go) * 120) / 300 }, from + (to - from) * (q / go), by - 8, t, i);
+    else { const s = { k: 'fireball', x: to, y: by - 8, r: 22, turn: 1, skin: i, max: 0.95, life: 0.95 - (q - go) }; if (s.life > 0) { drawSpellGround(x, s, t); bloom(x, to, by - 12, 22, (q - go) / 0.45, fireCols(i, t)); drawSpell(x, s, t); } }
+  } else {                                                        // Ward, Frost, Mending, one after another
+    const T0 = 1.7, n = Math.floor(t / T0) % 3, q = t % T0, F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, p = place(F, cx, by - 8, false), s = { k: ['ward', 'frost', 'mend'][n], x: cx, y: by - 8, skin: i, max: [0.24, 1.6, 1][n], life: 0 }; s.life = s.max - q;
+    const small = n === 1; if (small) { x.save(); x.translate(cx, by - 8); x.scale(0.62, 0.62); x.translate(-cx, -(by - 8)); }
+    if (s.life > 0) drawSpellGround(x, s, t); if (small) x.restore();
+    x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy));
+    if (small) { x.save(); x.translate(cx, by - 8); x.scale(0.62, 0.62); x.translate(-cx, -(by - 8)); }
+    if (s.life > 0) drawSpell(x, s, t); if (small) x.restore();
+    if (!n) drawWard(x, cx, by - 8, t, 6 - q, false, i);
+  }
+  x.globalAlpha = 1;
+}
+function bloom(x, X, Y, r, k, F) {
+  if (k >= 1) return; const o = 1 - (1 - k) ** 3;
+  for (let j = 0; j < 7; j++) { const a = j * 0.9 + 1, d = r * 0.7 * o, z = r * (0.62 - 0.55 * k); [[1.15, INK], [1, F[4]], [0.82, F[3]], [0.6, F[1]], [0.35, F[0]]].forEach(([m, c]) => ellipse(x, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.7, z * m, z * m * 0.9, c)); }
+}
+const PICS = new Map(), PIC_T = { golem: 0, fire: 0.3, magic: 1.98, aura: 0.21 };
+function still(k, i) {                                            // one moment of it, for the tiles
+  const key = keyOf(k, i); if (PICS.has(key)) return PICS.get(key);
+  const c = mkCanvas(64, 76), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
+  if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } drawSkin(x, k, i, PIC_T[k], c.width, 76); }
+  const url = c.toDataURL(); PICS.set(key, url); return url;
+}
+
+// ---- the panel: the crate you have, and opening it. The skins themselves are in Customize (skinTab) ----
+function drawCrates() {
+  const el = $('crates'); if (!el) return;
+  const n = Records.crates || 0, more = left().length; badge();
+  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more ? 'No crates yet' : 'You have every skin'}</b>` +
+    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more ? `<small>One every ${CRATE_LEVELS} levels, and one for ${CRATE_DAYS} days of finishing all three challenges.</small>` : ''}`;
+  const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0);
+}
+// Customize's tabs for what comes out of crates: the one you wear, moving; under it the ones you have, the rarest first.
+const newSkin = k => SKINS[k].some((v, i) => i && has(k, i) && !(Records.skinsSeen || []).includes(keyOf(k, i)));
+const anyNewSkin = () => Object.keys(KINDS).some(newSkin);
+const skinTabs = () => Object.keys(KINDS).map(k => ({ id: k, name: KINDS[k], crate: true, fresh: newSkin(k) }));
+function skinTab(k) {
+  const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0], seen = Records.skinsSeen || [];
+  const yours = SKINS[k].map((v, i) => i).filter(i => has(k, i)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
+  return `<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
+    `<div class="lkgrid tiles crgrid">${yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${still(k, i)}" alt=""><span>${esc(v.name)}</span><small>${T.name}</small>${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('')}</div>` +
+    (yours.length < 2 ? '<p class="hint">Open crates to find more.</p>' : '');
+}
+function skinsShown(k) {                                    // that tab is on the screen: what's new in it has been seen
+  const now = SKINS[k].map((v, i) => i).filter(i => i && has(k, i)).map(i => keyOf(k, i)).filter(q => !(Records.skinsSeen || []).includes(q));
+  if (now.length) { Records.skinsSeen = [...(Records.skinsSeen || []), ...now]; saveRecords(); }
+  run();
+}
+const viewOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'locker' && $('crView'); };
+const badge = () => { const b = document.querySelector('.lobby-nav [data-panel="crates"]'); if (!b) return; const n = Records.crates || 0; b.classList.toggle('hascrate', n > 0); b.dataset.n = n > 9 ? '9+' : n; };
+
+// ---- the crate itself: oak, iron bands and a lock; lit from inside through the cracks as it gives (crack 0 to 3) ----
+function crateArt(x, cx, by, crack, lift, col = '#ffd463') {
+  const L = cx - 15, T = by - 22; const B = (l, t, w, h, c) => { x.fillStyle = c; x.fillRect(l, t, w, h); };
+  B(L - 1, T - 1, 32, 24, INK); B(L, T, 30, 22, '#8a5a34'); for (let i = 0; i < 4; i++) B(L, T + 5 + i * 5, 30, 1, '#5a3a22'); B(L, T, 30, 1, '#c09a63'); B(L + 1, T + 9, 7, 1, '#a8713f'); B(L + 19, T + 14, 6, 1, '#a8713f');
+  const y = Math.round(T - 7 - lift);
+  if (lift > 0) B(L + 1, y + 8, 28, Math.max(1, Math.round(lift)), col);
+  B(L - 2, y - 1, 34, 9, INK); B(L - 1, y, 32, 7, '#9c6a3e'); B(L - 1, y, 32, 2, '#d8b98a'); B(L - 1, y + 6, 32, 1, '#5a3a22');
+  for (const X of [L + 3, L + 23]) { B(X, y, 4, 7, '#6b6f75'); B(X, y, 1, 7, '#a7adb3'); B(X, T, 4, 22, '#6b6f75'); B(X, T, 1, 22, '#a7adb3'); B(X + 1, T + 3, 1, 1, INK); B(X + 1, T + 18, 1, 1, INK); }
+  B(cx - 4, y + 4, 8, 8, INK); B(cx - 3, y + 5, 6, 6, '#ebc152'); B(cx - 3, y + 5, 6, 1, '#fff0a8'); B(cx - 1, y + 7, 2, 3, INK);
+  const cracks = [[[9, 4], [10, 6], [9, 8], [11, 10]], [[20, 12], [19, 14], [21, 16], [20, 19]], [[13, 14], [15, 16], [14, 18], [16, 20], [17, 6], [16, 8]]];
+  for (let c = 0; c < crack; c++) for (const [a, b] of cracks[c]) B(L + a, T + b, 2, 2, col);
+}
+// Open one: it fills the screen till it's put away.
+function openCrate() {
+  unlockAudio(); const e = takeCrate(); if (!e) return;
+  C.open = { e, taps: 0, chargeT: 0, shakeT: -9, burstT: 0, t0: performance.now() / 1000 };
+  $('crateBox').hidden = false; $('crName').hidden = true; $('crSay').textContent = 'Tap the crate'; $('crBtns').hidden = true; $('crateBox').style.setProperty('--r', '#ffd463');
+  play('crate', 0.8); run(); $('crTap').focus({ preventScroll: true });
+}
+function tapCrate() {
+  const O = C.open; if (!O || O.burstT || O.chargeT) return;
+  const now = performance.now() / 1000; if (now - O.shakeT < 0.16) return;
+  O.taps++; O.shakeT = now; hum(O.taps < 3 ? 20 + O.taps * 12 : [...Array(O.e.s.tier * 2 + 1)].flatMap((_, i) => [14 + i * 4, 150 - i * 6]));
+  if (O.taps < 3) { play(O.taps === 1 ? 'crateKnock1' : 'crateKnock2'); $('crSay').textContent = O.taps === 1 ? 'Again!' : 'Once more!'; return; }
+  O.chargeT = now; O.charge = calm() ? 0.15 : CHARGE[O.e.s.tier]; $('crSay').textContent = ''; play('crateKnock3'); play(CHARGES[O.e.s.tier - 1]);
+  setTimeout(() => { if (C.open === O) burst(O); }, O.charge * 1000);
+}
+// It swells before it goes, and its light climbs from colour to colour, a note for each, and stops at the skin's own: the longer, the better.
+const CLIMB = 0.32, CHARGE = [0, 0.7, 1.02, 1.36, 1.74, 2.3];
+const CHARGES = ['crateCharge1', 'crateCharge2', 'crateCharge3', 'crateCharge4', 'crateCharge5'], REVEALS = ['reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5'];
+const hum = v => { if (navigator.vibrate && Settings.buzz !== false) navigator.vibrate(v); };
+function burst(O) {
+  const T = O.e.s.tier, R = SKIN_TIERS[T], box = $('crateBox'); O.burstT = performance.now() / 1000;
+  play('crateOpen'); setTimeout(() => play(REVEALS[T - 1]), 170); hum(T >= 4 ? [90, 40, 60, 40, 60 + T * 25] : [70, 40, 60 + T * 20]);
+  box.style.setProperty('--r', R.color); box.classList.remove('hit'); void box.offsetWidth; if (!calm()) box.classList.add('hit');   // the whole screen jumps
+  setTimeout(() => {
+    if (C.open !== O) return;
+    play('crateName', 0.8); $('crName').className = 't' + T; $('crName').innerHTML = `<small>${R.name} · ${ONE[O.e.k]}</small><b>${esc(O.e.s.name)}</b>`; $('crName').hidden = false;
+    $('crNext').hidden = !Records.crates; $('crNext').textContent = `Next crate (${Records.crates})`; $('crBtns').hidden = false; $('crUse').focus({ preventScroll: true });
+  }, calm() ? 100 : 620);
+}
+function closeCrate(use) {
+  const O = C.open; if (!O || !O.burstT) return;
+  if (use) wear(O.e.k, O.e.i);
+  C.open = null; $('crateBox').hidden = true; play('click'); drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
+}
+// The moving pictures: only while one is on the screen.
+function run() { if (!C.raf) C.raf = requestAnimationFrame(step); }
+function step() {
+  C.raf = 0; const t = performance.now() / 1000;
+  if (C.open) drawOpening(t); else { const c = viewOpen(); if (!c) return; const x = c.getContext('2d'), k = c.dataset.kind; x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false; drawSkin(x, k, worn(k), t, c.width, c.height); }
+  run();
+}
+function drawOpening(t) {
+  const c = $('crCanvas'), x = c.getContext('2d'), O = C.open, w = c.width, h = c.height, cx = w >> 1, by = h - 26, tier = O.e.s.tier, col = SKIN_TIERS[tier].color;
+  x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false;
+  const glow = O.burstT ? 1 : O.taps / 3; x.globalAlpha = 0.12 + 0.2 * glow; ellipse(x, cx, by + 1, 34 + 20 * glow, 8 + 4 * glow, O.burstT ? col : O.step ? SKIN_TIERS[O.step].color : '#ffd463'); x.globalAlpha = 0.4; ellipse(x, cx, by + 1, 19, 4, '#000'); x.globalAlpha = 1;
+  if (!O.burstT) {
+    const s = t - O.shakeT, ch = O.chargeT ? Math.min(1, (t - O.chargeT) / O.charge) : 0, still = calm();
+    const amp = still ? 0 : ch ? 1 + ch * 4.5 : s < 0.45 ? (1 - s / 0.45) * (1 + O.taps * 1.5) : 0, idle = !O.taps && !still ? Math.max(0, Math.sin(t * 2.4) - 0.86) * 10 : 0, drop = Math.max(0, 1 - (t - O.t0) / 0.28);
+    const step = O.chargeT ? Math.min(tier, 1 + Math.floor((t - O.chargeT) / CLIMB)) : 0, lit = step ? SKIN_TIERS[step].color : '#ffd463', since = step ? t - O.chargeT - (step - 1) * CLIMB : 9;
+    if (step !== O.step) { O.step = step; if (step) $('crateBox').style.setProperty('--r', lit); }
+    if (since < 0.3 && !still) { const v = since / 0.3; x.globalAlpha = 0.8 * (1 - v); x.strokeStyle = lit; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, by - 2, 20 + 44 * v, 8 + 15 * v, 0, 0, 6.2832); x.stroke(); x.globalAlpha = 1; }   // (a ring as it steps up)
+    const beam = x.createRadialGradient(cx, by - 12, 10, cx, by - 12, 22 + O.taps * 6 + ch * 46); beam.addColorStop(0, lit); beam.addColorStop(1, lit + '00');
+    if (O.taps && !still) {                                        // light leaking out of the cracks, more with each tap; drawn in as it charges
+      for (let i = 0; i < O.taps * 2 + (ch ? 4 : 0); i++) { const a = -0.25 - (i * 0.71) % 2.7, L = (12 + O.taps * 6 + ch * 46) * (0.7 + 0.3 * Math.sin(t * 9 + i * 2)); x.globalAlpha = 0.3 + ch * 0.35; x.fillStyle = beam; x.beginPath(); x.moveTo(cx, by - 12); x.lineTo(cx + Math.cos(a - 0.09) * L, by - 12 + Math.sin(a - 0.09) * L); x.lineTo(cx + Math.cos(a + 0.09) * L, by - 12 + Math.sin(a + 0.09) * L); x.fill(); }
+      if (ch) for (let i = 0; i < 20; i++) { const v = (t * 1.8 + i * 0.173) % 1, a = i * 2.4, d = 74 * (1 - v); x.globalAlpha = v; x.fillStyle = i % 3 ? lit : '#ffffff'; x.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(by - 12 + Math.sin(a) * d * 0.7), 2, 2); }
+      if (s < 0.4) for (let i = 0; i < 4 + O.taps * 2; i++) { const v = s / 0.4, a = -0.3 - (i * 0.9) % 2.6; x.globalAlpha = 1 - v; x.fillStyle = i % 2 ? '#c09a63' : '#ffd463'; x.fillRect(Math.round(cx + Math.cos(a) * (12 + 30 * v)), Math.round(by - 14 + Math.sin(a) * 26 * v + 26 * v * v), 2, 2); }   // splinters off each knock
+      x.globalAlpha = 1;
+    }
+    const hop = s < 0.24 && !ch && !still && O.taps ? Math.sin((s / 0.24) * Math.PI) * (3 + O.taps * 2) : 0, sq = s < 0.1 && O.taps && !still ? 0.1 : -ch * 0.16;   // hops at a knock, squashes, and swells while it charges
+    x.save(); x.translate(cx, by); x.scale(1 + sq - Math.min(0, sq) * 2, 1 - sq); x.translate(-cx, -by);
+    crateArt(x, cx + Math.round(Math.sin(t * 70) * (amp + idle)), by - Math.round(drop * drop * 60 + hop), O.taps, amp > 2 ? amp - 1 : 0, lit); x.restore(); return;
+  }
+  const q = t - O.burstT, out = 1 - (1 - Math.min(1, q / 0.5)) ** 3;
+  if (!calm()) {                                                   // a beam in its colour (rays turn behind the better ones, red and gold behind a Mythic), planks flying, bits of light
+    x.save(); const fade = x.createRadialGradient(cx, by - 34, 14, cx, by - 34, 84); fade.addColorStop(0, col); fade.addColorStop(1, col + '00');
+    const rays = [0, 0, 8, 10, 12, 18][tier], gold = x.createRadialGradient(cx, by - 34, 14, cx, by - 34, 84); gold.addColorStop(0, '#ffd463'); gold.addColorStop(1, '#ffd46300'); x.fillStyle = fade;
+    for (let i = 0; i < rays; i++) { const a = (i / rays) * 6.2832 + t * 0.35; x.fillStyle = tier === BEST && i % 2 ? gold : fade; x.globalAlpha = 0.34 * out; x.beginPath(); x.moveTo(cx, by - 34); x.lineTo(cx + Math.cos(a - 0.1) * 130, by - 34 + Math.sin(a - 0.1) * 130); x.lineTo(cx + Math.cos(a + 0.1) * 130, by - 34 + Math.sin(a + 0.1) * 130); x.fill(); }
+    x.restore();
+    const bw = q < 0.8 ? 46 * out * (1 - q / 0.8) + 3 : 3; for (const [m, C2, a] of [[1.7, col, 0.22], [1, col, 0.4], [0.4, '#ffffff', 0.8]]) { if (q > 0.8) break; x.globalAlpha = a; x.fillStyle = C2; x.fillRect(Math.round(cx - bw * m / 2), 0, Math.max(1, Math.round(bw * m)), by); }
+    x.globalAlpha = 1; for (let i = 0; i < 16; i++) { const T = 0.7 + (i % 4) * 0.12, v = q / T; if (v > 1) continue; const a = (i / 16) * 6.2832, X = cx + Math.cos(a) * (30 + (i % 5) * 14) * v, Y = by - 12 + Math.sin(a) * 18 * v - Math.sin(v * 2.6) * 34; x.fillStyle = INK; x.fillRect(Math.round(X) - 1, Math.round(Y) - 1, i % 3 ? 8 : 5, 5); x.fillStyle = i % 3 ? (i % 2 ? '#8a5a34' : '#c09a63') : '#a7adb3'; x.fillRect(Math.round(X), Math.round(Y), i % 3 ? 6 : 3, 3); }
+    if (q < 0.5) { const v = q / 0.5, o = 1 - (1 - v) ** 3; x.globalAlpha = 1 - v; x.strokeStyle = '#ffffff'; x.lineWidth = 3 * (1 - v) + 1; x.beginPath(); x.ellipse(cx, by - 8, 88 * o, 32 * o, 0, 0, 6.2832); x.stroke(); }
+    if (tier >= 4 && q > 0.3 && q < 1.5) for (let n = 0; n < (tier === BEST ? 5 : 3); n++) { const v = (q - 0.3 - n * 0.17) / 0.5; if (v < 0 || v > 1) continue; const X = cx + [-62, 58, -34, 40, 2][n], Y = [30, 24, 14, 44, 10][n]; x.globalAlpha = 1 - v; for (let i = 0; i < 12; i++) { const a = i * 0.5236, d = 22 * (1 - (1 - v) ** 2); x.fillStyle = i % 2 ? col : i % 4 ? '#ffffff' : '#ffd463'; x.fillRect(Math.round(X + Math.cos(a) * d), Math.round(Y + Math.sin(a) * d + 8 * v * v), 2, 2); } }   // fireworks
+    const paper = [col, '#ffffff', '#ffd463', '#57c2b0', '#ff82bc'];   // confetti: more of it the better the skin
+    for (let i = 0; i < 12 + tier * 13; i++) { const T = 1.5 + (i % 5) * 0.22, v = q / T; if (v > 1) break; const a = -1.571 + ((i * 0.618) % 1 - 0.5) * 2.5, sp = 60 + (i * 37) % 80, d = sp * (1 - (1 - v) ** 2.2); x.globalAlpha = v > 0.75 ? (1 - v) * 4 : 1; x.fillStyle = paper[i % (tier > 2 ? 5 : 3)]; const flip = Math.abs(Math.sin(t * 9 + i)); x.fillRect(Math.round(cx + Math.cos(a) * d + Math.sin(t * 4 + i) * 3), Math.round(by - 14 + Math.sin(a) * d + 78 * v * v), 2 + (i & 1), Math.max(1, Math.round(3 * flip))); }
+    for (let i = 0; i < 6 + tier * 6; i++) { const v = (t * (0.35 + (i % 5) * 0.07) + i * 0.137) % 1; x.globalAlpha = (1 - v) * out; x.fillStyle = i % 3 ? col : '#ffffff'; const z = i % 4 ? 1 : 2; x.fillRect(Math.round(cx + Math.sin(i * 2.4 + v * 2) * (18 + (i * 7) % 48)), Math.round(by + 4 - v * 90), z, z); }
+  }
+  if (q > 0.22 || calm()) { x.globalAlpha = 1; x.save(); const z = Math.min(1, (q - 0.22) / 0.25), k = calm() ? 1 : 0.4 + 0.6 * (1 + 2.7 * (z - 1) ** 3 + 1.7 * (z - 1) ** 2); x.translate(cx, by); x.scale(k, k); x.translate(-cx, -by); drawSkin(x, O.e.k, O.e.i, Math.max(0, q - 0.4), w, by + 12); x.restore(); }
+  x.globalAlpha = 1;
+}
+function initCrates() {
+  $('crates').addEventListener('click', e => { if (e.target.closest('#crOpen')) openCrate(); });
+  $('crTap').addEventListener('click', tapCrate);
+  $('crUse').addEventListener('click', () => closeCrate(true)); $('crKeep').addEventListener('click', () => closeCrate(false)); $('crNext').addEventListener('click', () => { closeCrate(false); openCrate(); });
+  document.addEventListener('cloud', () => { if (!C.open) drawCrates(); });
+  document.addEventListener('panelopen', e => { if (e.detail === 'crates') drawCrates(); });
+  $('rCrate').addEventListener('click', openCrate); document.addEventListener('cratesleft', resultCrates);
+  drawCrates();
+}
+// On the results screen: the crates you have, to open there and then.
+function resultCrates() { const n = Records.crates || 0, b = $('rCrate'); b.hidden = !n; b.textContent = n > 1 ? `Open a crate (${n})` : 'Open your crate'; }
+
+return { KINDS, pickSkin, wear, drawSkin, drawCrates, anyNewSkin, skinTabs, skinTab, skinsShown, openCrate, initCrates, resultCrates };
 })();
 
 // ---- client/guide.js ----
@@ -10690,6 +11114,64 @@ function setChatMode(v) { Settings.chat = v; saveSettings(); if (v === 'off') { 
 return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, setChatMode };
 })();
 
+// ---- shared/save.js ----
+const __shared_save_js = (() => {
+const { SKINS, SKIN_KINDS, CUSTOM } = __shared_data_js;
+const { levelOf, cratesFor, CRATE_DAYS } = __shared_progress_js;
+// YOUR SAVE: what an account keeps (level, crates, skins, records, challenges, the look you wear), and how two copies of it become one.
+// Every device plays from its own copy and remembers the last one it shared with the server (its "base"). What it did since then is added to
+// whatever the server has by now, so a phone and a laptop never overwrite each other or count anything twice. No screen, no storage: the page and
+// the server both use this.
+
+
+
+
+const SAVE_SUMS = ['matches', 'wins', 'kills', 'built', 'xp', 'days'], SAVE_TOPS = ['bestKills', 'top', 'crated'];
+const SAVE_SKINS = SKIN_KINDS.flatMap(k => SKINS[k].map((s, i) => k + ':' + i).slice(1));
+const whole = (v, max = 1e8) => (Number.isFinite(v) ? Math.max(0, Math.min(max, Math.round(v))) : 0);
+const isDay = d => (typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d) ? d : '');
+const sameSave = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// Only what a save should hold, in range and always in the same order (whatever a page sends).
+function cleanSave(o) {
+  o = o && typeof o === 'object' ? o : {};
+  const out = {}, list = v => { const s = new Set(Array.isArray(v) ? v : []); return SAVE_SKINS.filter(k => s.has(k)); };
+  for (const k of [...SAVE_SUMS, 'bestKills']) out[k] = whole(o[k]);
+  out.crated = whole(o.crated, 9999); out.top = Math.max(whole(o.top, 9999), levelOf(out.xp).level);
+  out.skins = list(o.skins); out.skinsSeen = list(o.skinsSeen);
+  out.crates = whole(o.crates, SAVE_SKINS.length - out.skins.length); out.guide = whole(o.guide, 99); out.winDay = isDay(o.winDay);
+  const d = o.daily, three = (v, f) => [0, 1, 2].map(i => f(Array.isArray(v) ? v[i] : 0));
+  out.daily = d && isDay(d.day) ? { day: d.day, prog: three(d.prog, v => whole(v, 1e6)), done: three(d.done, v => v === true), crate: d.crate === true } : null;
+  const L = o.look && typeof o.look === 'object' ? o.look : null, look = {};
+  if (L) { for (const k of Object.keys(CUSTOM)) if (Number.isInteger(L[k]) && L[k] >= 0 && L[k] < CUSTOM[k].options.length) look[k] = L[k]; for (const k of SKIN_KINDS) if (Number.isInteger(L[k]) && L[k] > 0 && L[k] < SKINS[k].length) look[k] = L[k]; }
+  out.look = Object.keys(look).length ? look : null;
+  return out;
+}
+
+// base: what this device and the server last agreed on (null: never, so this device's progress joins an account that may have its own).
+function mergeSave(base, mine, theirs) {
+  const M = cleanSave(mine), T = cleanSave(theirs), B = base ? cleanSave(base) : null, out = {};
+  for (const k of SAVE_SUMS) out[k] = B ? Math.max(0, T[k] + M[k] - B[k]) : Math.max(M[k], T[k]);
+  for (const k of SAVE_TOPS) out[k] = Math.max(M[k], T[k]);
+  out.skins = [...new Set([...T.skins, ...M.skins])]; out.skinsSeen = [...new Set([...T.skinsSeen, ...M.skinsSeen])];
+  if (B) {
+    const had = new Set(B.skins), theirsNew = new Set(T.skins.filter(k => !had.has(k))), twice = M.skins.filter(k => theirsNew.has(k)).length;   // (the same skin out of a crate on both: that crate back)
+    const both = B.crated ? cratesFor(B.crated, Math.min(M.crated, T.crated)) : 0;                 // (a level both gave a crate for: once)
+    const day = M.daily && T.daily && M.daily.day === T.daily.day && M.daily.crate && T.daily.crate && !(B.daily && B.daily.day === M.daily.day && B.daily.crate) ? 1 : 0;   // (and a day both finished: once, with its crate if it gave one)
+    out.days = Math.max(0, out.days - day);
+    out.crates = T.crates + M.crates - B.crates + twice - both - (day && M.days % CRATE_DAYS === 0 && T.days % CRATE_DAYS === 0 ? 1 : 0);
+  } else out.crates = T.crates + Math.min(M.crates, cratesFor(T.crated, M.crated));   // (never two lots for the same levels)
+  out.guide = B && M.guide !== B.guide ? M.guide : B ? T.guide : Math.max(M.guide, T.guide);
+  out.winDay = M.winDay > T.winDay ? M.winDay : T.winDay;
+  const a = M.daily, b = T.daily;
+  out.daily = !a ? b : !b ? a : a.day !== b.day ? (a.day > b.day ? a : b) : { day: a.day, prog: a.prog.map((v, i) => Math.max(v, b.prog[i])), done: a.done.map((v, i) => v || b.done[i]), crate: a.crate || b.crate };
+  out.look = B ? (sameSave(M.look, B.look) ? T.look : M.look) : T.look || M.look;
+  return cleanSave(out);
+}
+
+return { sameSave, cleanSave, mergeSave };
+})();
+
 // ---- client/perf.js ----
 const __client_perf_js = (() => {
 
@@ -10929,8 +11411,9 @@ const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you &
 // the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
 const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, friends: null, invite: null, note: null } };
 function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
-async function api(path, body) {
-  const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined });
+const accountApi = (path, body, last = false) => api(path, body, last);
+async function api(path, body, last = false) {
+  const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, keepalive: last });
   const d = await r.json().catch(() => ({ error: 'The server didn’t answer' }));
   if (r.status === 401) { Acct.name = null; Acct.data = null; }
   return d;
@@ -10978,11 +11461,100 @@ function inviteFriend(name, code) { const ws = Acct.hub; if (!ws || ws.readyStat
 // Back to the game after the screen slept or another tab: reconnect to the friends list straight away.
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Acct.name && !Acct.hub) connectHub(); });
 
-return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, findMatch, cancelFind, finding, leaveRoom, send, inRoom, iLead, Acct, signedIn, startAccount, hubRoom, refreshFriends, searchNames, addFriend, answerFriend, removeFriend, forgetProfile, inviteFriend };
+return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, findMatch, cancelFind, finding, leaveRoom, send, inRoom, iLead, Acct, signedIn, accountApi, startAccount, hubRoom, refreshFriends, searchNames, addFriend, answerFriend, removeFriend, forgetProfile, inviteFriend };
+})();
+
+// ---- client/cloud.js ----
+const __client_cloud_js = (() => {
+const { Records, Settings, saveRecords, saveSettings, giveCrates, SaveHook, saveKeep, saveLoad } = __client_menus_js;
+const { cleanSave, mergeSave, sameSave } = __shared_save_js;
+const { Acct, accountApi } = __client_online_js;
+const { esc } = __client_hud_js;
+// YOUR ACCOUNT'S SAVE: signed in, your level, crates, skins, records and look are kept on the server too, so they're there on every device and after
+// clearing the browser. The game always plays from this browser's copy, online or not; this joins it with the account's (shared/save.js) when the
+// game opens, a moment after anything changes, and when you come back to it. No answer: nothing is lost, it tries again.
+//
+// This browser remembers, next to the save: whose it is, the copy it last shared (base) and its number (rev), and any push it never heard back
+// about (pend), so one that did arrive isn't counted again.
+
+
+
+
+
+
+const SYNC = 'arena.sync.v1', STASH = 'arena.save.';
+const Cloud = { state: 'off', off: false, S: saveLoad(SYNC, { owner: null, rev: 0, base: null, pend: [] }), busy: false, again: false, timer: 0, wait: 0 };
+const mySave = () => cleanSave({ ...Records, look: Settings.look });
+const cloudReady = () => !!Acct.name && !Acct.forgot && !Cloud.off;
+const cloudState = s => { if (Cloud.state !== s) { Cloud.state = s; document.dispatchEvent(new CustomEvent('cloud')); } };
+function putSave(v) {                                       // a joined save becomes this browser's
+  const { look, ...rest } = v; Object.assign(Records, rest); Settings.look = look; giveCrates();
+  Cloud.quiet = true; saveRecords(); saveSettings(); Cloud.quiet = false; document.dispatchEvent(new CustomEvent('cloud', { detail: 'new' }));
+}
+// Somebody else signed in on this browser: the one before keeps theirs here, to one side, and this one gets their own.
+function cloudOwner() {
+  const S = Cloud.S, me = Acct.name.toLowerCase(); if (S.owner === me) return;
+  if (S.owner) {
+    saveKeep(STASH + S.owner, { save: mySave(), sync: S });
+    const old = saveLoad(STASH + me, {}); Cloud.S = old.sync && old.sync.owner === me ? old.sync : { owner: me, rev: 0, base: null, pend: [] }; putSave(cleanSave(old.save));
+  } else S.owner = me;                                      // (played without an account till now: it's theirs)
+  saveKeep(SYNC, Cloud.S);
+}
+SaveHook.saved = () => { if (Cloud.off) return; saveKeep(SYNC, Cloud.S); if (!Cloud.quiet) cloudSoon(2000); };
+function cloudSoon(ms) { if (!cloudReady()) return; clearTimeout(Cloud.timer); Cloud.timer = setTimeout(() => syncSave(), ms); }
+const pushBody = () => { const S = Cloud.S, id = Math.random().toString(36).slice(2, 12), snap = mySave(); S.pend = [...S.pend.slice(-4), { id, snap }]; saveKeep(SYNC, S); return { rev: S.rev, id, data: snap }; };
+
+async function syncSave(look = false) {
+  if (!cloudReady()) return;
+  if (Cloud.busy) { Cloud.again = Cloud.again || (look === true ? 'look' : 'push'); return; }
+  Cloud.busy = true; clearTimeout(Cloud.timer);
+  const who = Acct.name;
+  try {
+    cloudOwner();
+    if (look === true || Cloud.look) { look = true; Cloud.look = false; }
+    let got = look === true || !Cloud.S.base || Cloud.S.pend.length ? await accountApi('api/save') : null, ok = false;
+    for (let k = 0; k < 5 && !ok; k++) {
+      if (Acct.name !== who || !cloudReady()) return;
+      const S = Cloud.S;
+      if (got) {
+        if (got.error) throw new Error(got.error);
+        if (!got.rev && S.rev) { Object.assign(S, { rev: 0, base: null, pend: [] }); saveKeep(SYNC, S); Cloud.off = true; cloudState('off'); return; }   // (deleted from another device: not put back behind your back)
+        const heard = S.pend.filter(p => (got.ids || []).includes(p.id)).pop(); if (heard) S.base = heard.snap;
+        S.pend = [];
+        if (got.data) { const mine = mySave(), all = mergeSave(S.base, mine, got.data); S.base = cleanSave(got.data); S.rev = got.rev; if (sameSave(all, mine)) saveKeep(SYNC, S); else putSave(all); }
+      }
+      if (S.base && sameSave(mySave(), S.base)) { ok = true; break; }
+      const body = pushBody(), r = await accountApi('api/save', body);
+      if (r.ok) { S.base = body.data; S.rev = r.rev; S.pend = []; saveKeep(SYNC, S); ok = true; } else got = r.clash ? r : { error: r.error || 'No answer' };
+    }
+    if (!ok) throw new Error('Busy');
+    Cloud.wait = 0; cloudState('saved');
+  } catch (e) { cloudState('waiting'); Cloud.wait = Math.min(300e3, (Cloud.wait || 7500) * 2); }
+  finally { Cloud.busy = false; }
+  if (Cloud.again) { Cloud.look = Cloud.look || Cloud.again === 'look'; Cloud.again = false; cloudSoon(300); } else if (Cloud.wait) cloudSoon(Cloud.wait);
+}
+// One line for the panels: where your progress is kept.
+function cloudLine() {
+  if (Acct.forgot || (Cloud.off && Acct.name)) return 'Your progress is on this device only for now.';
+  if (!Acct.token) return 'Your progress is saved on this device only. <a href="/account.html">Sign in</a> to keep it on every device.';
+  if (Cloud.state === 'saved') return `Your progress is saved to your account (${esc(Acct.name || '')}).`;
+  return Cloud.state === 'waiting' ? 'Saved on this device. Your account will get it when the server answers.' : 'Saved on this device. Checking your account…';
+}
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!cloudReady()) return;
+    if (document.visibilityState === 'visible') { syncSave(true); return; }
+    if (!Cloud.busy && Cloud.S.base && Cloud.S.owner === Acct.name.toLowerCase() && !sameSave(mySave(), Cloud.S.base)) accountApi('api/save', pushBody(), true).catch(() => {});   // (going away: sent even if the page closes; the answer is asked for next time)
+  });
+  addEventListener('online', () => cloudSoon(1000));
+}
+
+return { Cloud, syncSave, cloudLine };
 })();
 
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
+const { skinTabs, skinTab, skinsShown, anyNewSkin, wear } = __client_crates_js;
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __shared_data_js;
 const { LEVEL_XP } = __shared_progress_js;
 const { myLevel, topLevel, Dev } = __client_menus_js;
@@ -10993,10 +11565,15 @@ const { ellipse, INK, makeSprite, PAL } = __client_art_js;
 const { setMuted, isMuted, volume, setVolume } = __client_audio_js;
 const { setMusic, isMusicOn } = __client_music_js;
 const { chatMode, setChatMode } = __client_chatbox_js;
+const { Land } = __client_land_js;
+const { Cloud, cloudLine, syncSave } = __client_cloud_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } = __client_online_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
+
+
 
 
 
@@ -11056,13 +11633,16 @@ function initLobby(settings, save) {
     else if (b.dataset.act === 'perf') { settings.perf = settings.perf === false; save(); document.body.classList.toggle('noperf', settings.perf === false); }
     else if (b.dataset.act === 'look') { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
-      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Tap again: delete your look, level and records'; return; }
+      if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records'; return; }
+      Cloud.off = true;
       try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.')) localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
       location.reload(); return;
     }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
     drawSettings();
   });
+  document.addEventListener('cratesleft', () => drawLocker());      // (one was opened: its skin is here now)
+  document.addEventListener('cloud', e => { if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (e.detail === 'new') { drawLocker(); showName(); } });   // (your account's save came in)
   settings.onPlaytest = () => { drawModes(); drawParty(); };
   // Team size, Fortnite style: Duos, Squads or Sixes (three teams by default; bots fill every empty seat).
   $('modePick').addEventListener('click', e => {
@@ -11077,6 +11657,7 @@ function initLobby(settings, save) {
     else if (b.dataset.k && b.classList.contains('locked')) {   // not yours yet: try it on for a few seconds
       L.tryOn = { k: b.dataset.k, i: +b.dataset.i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; drawLocker();
     }
+    else if (b.dataset.ck) { wear(b.dataset.ck, +b.dataset.ci); L.tryOn = null; drawLocker(); }
     else if (b.dataset.k) { settings.look = Object.assign(lookChoices(), { [b.dataset.k]: +b.dataset.i }); L.tryOn = null; save(); drawLocker(); }
     else if (b.dataset.view) { L.dir = b.dataset.view; L.turnT = 6; drawLocker(); }
     else if (b.id === 'lkRandom') {                  // a random look, from what you've unlocked
@@ -11150,13 +11731,16 @@ function drawFriend(cv, look) {
 // Your friends stand a little further back than you, in a half circle behind you.
 let stageKey = '';
 function drawStage(col, W, H) {
-  const c = $('stage'), key = W + 'x' + H; if (!c || stageKey === key) return;
+  const c = $('stage'), sn = Land.snow, de = Land.desert, key = W + 'x' + H + Land.id; if (!c || stageKey === key) return;
+  if (stageKey && !stageKey.endsWith(Land.id) && stageKey.startsWith(W + 'x' + H)) {   // another land behind the lobby: the ground under you melts over to it too
+    const o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').drawImage(c, 0, 0); o.className = 'stageold'; o.style.cssText = c.style.cssText; c.after(o); setTimeout(() => o.remove(), 2800);
+  }
   stageKey = key; c.width = W; c.height = H;
   const x = c.getContext('2d'), side = 2, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
   x.clearRect(0, 0, W, H);
   x.globalAlpha = 0.35; ellipse(x, cx, cy + side + 1, rx, ry, '#000'); x.globalAlpha = 1;
   ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#5a3d27');   // the earth under the turf
-  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, '#4f8f3f');
+  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, sn ? '#a6b6c8' : de ? '#b58f56' : '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, sn ? '#c0ccd9' : de ? '#cba86c' : '#4f8f3f');   // (snow, when what's behind the lobby is snow)
   ellipse(x, cx, cy + 1, Math.round(rx * 0.42), Math.round(ry * 0.5), '#6f5236'); ellipse(x, cx, cy, Math.round(rx * 0.42) - 2, Math.round(ry * 0.5) - 1, '#86653f');   // worn earth
   let sd = 11;
   const rand = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
@@ -11164,10 +11748,10 @@ function drawStage(col, W, H) {
   for (let i = 0; i < W * 0.9; i++) {                 // grass blades and lighter spots
     const a = rand() * Math.PI * 2, r = Math.sqrt(rand()), px = Math.round(cx + Math.cos(a) * (rx - 4) * r), py = Math.round(cy + Math.sin(a) * (ry - 2) * r);
     if (inside(px, py, 0.18)) continue;
-    x.fillStyle = i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
+    x.fillStyle = sn ? (i % 4 === 0 ? '#9dafc2' : i % 4 === 1 ? '#ffffff' : '#dce5ee') : de ? (i % 4 === 0 ? '#a07c47' : '#dfbf85') : i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
     x.fillRect(px, py, 1, i % 4 === 0 ? 2 : 1);
   }
-  const FL = ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
+  const FL = sn ? ['#8d7f5e', '#ffffff', '#776a4f', '#ffffff'] : de ? ['#7d9348', '#8f6c49', '#e6d2a0', '#678038'] : ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
   for (let i = 0; i < Math.round(W / 18); i++) {      // a few flowers
     const a = rand() * Math.PI * 2, r = 0.45 + rand() * 0.5, px = Math.round(cx + Math.cos(a) * (rx - 5) * r), py = Math.round(cy + Math.sin(a) * (ry - 3) * r);
     x.fillStyle = FL[i % FL.length]; x.fillRect(px, py, 1, 1);
@@ -11177,7 +11761,7 @@ const FEET = 82 / 96;                                // where the feet are, down
 function placeStage(col) {
   const P = $('party'), c = $('stage'), hero = $('meCanvas');
   if (!P || !c || !hero || $('menu').hidden) return;
-  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Math.floor(performance.now() / 1000);
+  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
   if (key === L.placeKey) return;
   L.placeKey = key;
   const pr = P.getBoundingClientRect(), hr = hero.getBoundingClientRect();
@@ -11274,7 +11858,7 @@ function drawSettings() {
     <div class="lk"><span>Your look</span><div class="lkopts"><button type="button" class="word" data-act="look">Start over</button></div></div>
     ${Dev.on ? `<div class="lk"><span>Playtest</span><div class="lkopts"><button type="button" class="word" data-act="playtest">Back to normal</button></div></div>` : ''}
     <div class="lk"><span>Saved data</span><div class="lkopts"><button type="button" class="word danger" data-act="wipe">Delete saved data</button></div></div>
-    <p class="hint">Everything here is saved on this device.</p>
+    <p class="hint">${cloudLine()}${Acct.name ? ' Delete saved data clears this device; your account’s copy goes with Delete my online profile, in Friends.' : ''}</p>
     <details class="about"><summary>Privacy and credits</summary>${$('aboutTpl').innerHTML}</details>`;
 }
 // Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
@@ -11297,39 +11881,26 @@ function portrait(c, k, i, s = 3) {                   // your fighter from the w
   const url = cv.toDataURL(); if (PORTRAITS.size > 400) PORTRAITS.clear(); PORTRAITS.set(key, url);
   return url;
 }
-// Customize, built round what you've unlocked and what you wear. At the top: your collection (how many of the
-// unlockables are yours, what's next and how much XP to it). Then tabs, Headwear first, each with how many of its
-// pieces are yours. Each piece is a picture of you wearing it: gold and a tick for what you wear, a lock and its level
-// for what you haven't reached (tap it to try it on for a few seconds), NEW for what you've just unlocked; a strip
-// underneath in its rarity (Fine, Rare or Legendary, like weapons).
-const TABS = [
+// Customize: everything you can wear. Clothes first (levels open them), then what comes out of crates (skinTab, in crates.js).
+// Each piece is a picture of you wearing it: gold and a tick for what you wear, a lock and its level for what you haven't
+// reached (tap it to try it on for a few seconds), NEW for what you've just unlocked; a strip underneath in its rarity.
+const CLOTHES = [
   { id: 'hat', name: 'Headwear', parts: [['hat', 'tiles']] },
   { id: 'style', name: 'Hair', parts: [['style', 'tiles'], ['hair', 'colours', 'Colour']] },
   { id: 'outfit', name: 'Outfit', parts: [['outfit', 'tiles']] },
-  { id: 'body', name: 'Body', parts: [['body', 'tiles'], ['skin', 'colours', 'Skin']] },
-  { id: 'eyes', name: 'Eyes', parts: [['eyes', 'colours']] },
+  { id: 'body', name: 'Body', parts: [['body', 'tiles'], ['skin', 'colours', 'Skin'], ['eyes', 'colours', 'Eyes']] },
 ];
+const allTabs = () => [...CLOTHES, ...skinTabs()];
+const tabNow = () => { const T = allTabs(); return T.find(t => t.id === L.lkTab) || T[0]; };
 const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);                 // Common (open from the start), Fine, Rare, Legendary
 const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
 const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
 const seenKey = (k, i) => k + ':' + i;
 const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= topLevel() && !(L.settings.seen || []).includes(seenKey(k, i)); };
 const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
-function collection() {
-  const me = myLevel(), lv = topLevel(), got = UNLOCKABLE.filter(u => u.lv <= lv).length;
-  const next = UNLOCKABLE.filter(u => u.lv > lv).sort((a, b) => a.lv - b.lv);
-  let html = `<div class="lkcoll"><div class="lkcoll-top"><b>Collection</b><span><em>${got}</em> of ${UNLOCKABLE.length} unlocked</span></div><div class="xpbar"><i style="width:${Math.round((got / UNLOCKABLE.length) * 100)}%"></i></div>`;
-  if (next.length) {
-    const n = next[0], same = next.filter(u => u.lv === n.lv);
-    let toGo = me.need - me.into; for (let l = me.level + 1; l < n.lv; l++) toGo += LEVEL_XP(l);
-    html += `<div class="lknext"><img src="${portrait(lookChoices(), n.k, n.i, 2)}" alt=""><div><p>Next: <b>${same.map(u => esc(pieceName(u.k, u.i)) + (u.k === 'outfit' ? ' outfit' : u.k === 'style' ? ' hair' : '')).join(' and ')}</b> at level ${n.lv} · <span class="togo">${toGo} XP to go</span></p><small>Play matches, win, and do today's challenges.</small></div></div>`;
-  } else html += `<div class="lknext"><div><p><b>Everything unlocked.</b> Well played.</p></div></div>`;
-  return html + '</div>';
-}
 function drawLocker() {
   const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
-  const tab = TABS.find(t => t.id === L.lkTab) || TABS[0];
-  const count = k => { const o = CUSTOM[k].options; return [o.filter((x, i) => unlockLevel(k, i) <= lvNow).length, o.length]; };
+  const tab = tabNow();
   const tile = (k, i, kind) => {
     const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i, trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
     const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
@@ -11339,35 +11910,32 @@ function drawLocker() {
       `${pic}<span>${esc(name)}</span>${on ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${lock ? `<em><i class="lockic" aria-hidden="true"></i>Lv ${lock}</em>` : ''}${nw ? '<strong>New</strong>' : ''}${tier ? '<u aria-hidden="true"></u>' : ''}</button>`;
   };
   const part = ([k, kind, label]) => {
-    const [got, all] = count(k), wearing = pieceName(k, c[k]);
-    return `<section class="lkpart"><h4>${esc(label || CUSTOM[k].name)}<small>${all > got ? `${got}/${all} unlocked · ` : ''}wearing <b>${esc(wearing)}</b></small></h4>` +
+    return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}` +
       `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}</div></section>`;
   };
   // what a tapped locked piece is, while you try it on
   let info = '';
   if (L.tryOn) {
     const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
-    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv} (you've reached level ${lvNow}). Trying it on…</p>`;
+    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv}</p>`;
   }
   $('locker').innerHTML =
-    `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>` +
-    collection() +
-    `<div class="lktabs" role="tablist">${TABS.map(t => {
-      const ks = t.parts.map(p => p[0]), [got, all] = count(ks[0]);   // (the count is of the pieces, not their colours)
-      const nw = ks.some(k => CUSTOM[k].options.some((o, i) => isNew(k, i)));
-      return `<button type="button" role="tab" aria-selected="${t === tab}" class="${t === tab ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${got < all ? `<small>${got}/${all}</small>` : ''}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
+    (tab.crate ? '' : `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>`) +
+    `<div class="lktabs" role="tablist">${allTabs().map(t => {
+      const nw = t.crate ? t.fresh : t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
+      return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
     }).join('')}</div>` +
-    tab.parts.map(part).join('') + info +
-    `<p class="hint lkhint">${tab.id === 'outfit' ? 'In a match your tunic shows your team’s colour, with your outfit colour on the trim. ' : ''}Tap a locked piece to try it on. Tap your fighter to turn them round.</p>`;
+    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s colour, with your outfit on the trim.</p>' : ''));
   drawUiIcons();
   if (lockerOpen()) markSeen();
   const navB = document.querySelector('.lobby-nav [data-panel="locker"]');
-  if (navB) navB.classList.toggle('hasnew', anyNew());
+  if (navB) navB.classList.toggle('hasnew', anyNew() || anyNewSkin());
 }
 const lockerOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'locker'; };
 // What's new in the tab you're looking at has now been seen (its badge stays until the panel is next drawn).
 function markSeen() {
-  const tab = TABS.find(t => t.id === L.lkTab) || TABS[0], seen = new Set(L.settings.seen || []);
+  const tab = tabNow(), seen = new Set(L.settings.seen || []);
+  if (tab.crate) { skinsShown(tab.id); return; }
   let changed = false;
   for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
   if (changed) { L.settings.seen = [...seen]; L.save(); }
@@ -11388,7 +11956,7 @@ function drawFriends() {
 function friendsHTML() {
   if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
   const D = Acct.data;
-  if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, friends or requests. Playing online again (next time you open the game, signed in) starts a new, empty profile.</p>`;
+  if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, progress, friends or requests. What’s on this device stays. The next time you open the game signed in, a new profile starts from it (to stop that, use Delete saved data in Settings too).</p>`;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
   const inv = 'Invite';
   return `<h3>Friends <small class="who">signed in as ${esc(Acct.name)}</small></h3>
@@ -11430,7 +11998,7 @@ async function netAction(act, name) {
 async function autoJoin() {
   if (!(await checkOnline())) { drawFriends(); return false; }
   drawFriends();
-  startAccount(lookChoices());                       // signed in? then friends, who's online, invites
+  startAccount(lookChoices()).then(ok => { if (ok) syncSave(true); });                       // signed in? then friends, who's online, invites
   return false;
 }
 
@@ -11480,221 +12048,6 @@ function drawLobby(dt) {
 }
 
 return { lookChoices, initLobby, showRoom, drawEmblem, playerName, anyNew, drawLocker, autoJoin, drawLobby };
-})();
-
-// ---- client/crates.js ----
-const __client_crates_js = (() => {
-const { SKINS, SKIN_TIERS, TEAMS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
-const { Records, saveRecords, Settings, saveSettings } = __client_menus_js;
-const { dressed, drawAura, fireCols, spellCols } = __client_skins_js;
-const { buildingSprite, mechSprite, mkCanvas, ellipse, INK } = __client_art_js;
-const { bodyFrames, place } = __client_body_js;
-const { drawComet, drawWard, drawSpell, drawSpellGround } = __client_spells_js;
-const { play, unlockAudio } = __client_audio_js;
-// CRATES: one for every new level you reach (your highest: losing XP and climbing back gives none) and one for doing all three of a day's
-// challenges. Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
-// panel in the lobby shows everything there is; opening one fills the screen: three taps, each shaking it harder; then it
-// swells and hums, longer the better what's in it, and bursts.
-
-
-
-
-
-
-
-
-const $ = id => document.getElementById(id);
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const KINDS = { golem: 'Golem', build: 'Buildings', fire: 'Fireball', magic: 'Spells', aura: 'Aura' };
-const ONE = { golem: 'Golem skin', build: 'Building skin', fire: 'Fireball skin', magic: 'Spell effects', aura: 'Aura' };
-const ODDS = SKIN_TIERS.map(t => t.odds), BEST = SKIN_TIERS.length - 1;
-const all = Object.keys(SKINS).flatMap(k => SKINS[k].map((s, i) => ({ k, i, s })).filter(e => e.i));
-const keyOf = (k, i) => k + ':' + i;
-const has = (k, i) => !i || (Records.skins || []).includes(keyOf(k, i));
-const left = () => all.filter(e => !has(e.k, e.i));
-const worn = k => { const i = (Settings.look || {})[k] || 0; return has(k, i) ? i : 0; };
-const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-const C = { tab: 'golem', look: null, open: null, raf: 0 };
-
-// What's in the next crate: a tier by its chance (only tiers with something left), then any of that tier you don't have.
-function pickSkin(r = Math.random) {
-  const L = left(); if (!L.length) return null;
-  const tiers = [1, 2, 3, 4, 5].filter(t => L.some(e => e.s.tier === t)); let q = r() * tiers.reduce((a, t) => a + ODDS[t], 0), tier = tiers[tiers.length - 1];
-  for (const t of tiers) { q -= ODDS[t]; if (q < 0) { tier = t; break; } }
-  const of = L.filter(e => e.s.tier === tier); return of[Math.min(of.length - 1, Math.floor(r() * of.length))];
-}
-function takeCrate() {
-  const e = Records.crates > 0 ? pickSkin() : null; if (!e) return null;
-  Records.crates--; Records.skins = [...(Records.skins || []), keyOf(e.k, e.i)]; if (!left().length) Records.crates = 0;
-  saveRecords(); return e;                                        // (yours before the first shake: closing the page can't lose it)
-}
-function wear(k, i) { if (!has(k, i)) return; Settings.look = Object.assign({}, DEFAULT_LOOK, Settings.look || {}, { [k]: i }); saveSettings(); }
-
-// ---- what a skin looks like: a small moving scene, w by h picture pixels ----
-function drawSkin(x, k, i, t, w, h) {
-  const tm = TEAMS[1], cx = w >> 1, by = h - 12, S = (s, X, Y) => x.drawImage(s.c, Math.round(X - s.ax), Math.round(Y - s.ay));
-  x.globalAlpha = 1;
-  if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 'rest', 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
-  else if (k === 'aura') { const F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, X = cx >> 1, Y = (by - 2) >> 1, p = place(F, X, Y, false); x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); if (i) drawAura(x, i, X, Y, t, true); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); if (i) drawAura(x, i, X, Y, t, false); x.restore(); }
-  else if (k === 'build') {
-    const wd = s => dressed(s, k, i, tm);
-    S(wd(buildingSprite('tower', tm.color, tm.shade, tm.light)), cx - 38, by); S(wd(buildingSprite('turret', tm.color, tm.shade, tm.light)), cx + 6, by); S(wd(buildingSprite('armory', tm.color, tm.shade, tm.light)), cx - 16, by + 7);
-  } else if (k === 'fire') {                                      // it flies across and goes off, again and again
-    const T0 = 1.7, q = t % T0, from = cx - 48, to = cx + 14, go = 0.62;
-    if (q < go) drawComet(x, { vx: 300, vy: 0, life: (260 - (q / go) * 120) / 300 }, from + (to - from) * (q / go), by - 8, t, i);
-    else { const s = { k: 'fireball', x: to, y: by - 8, r: 22, turn: 1, skin: i, max: 0.95, life: 0.95 - (q - go) }; if (s.life > 0) { drawSpellGround(x, s, t); bloom(x, to, by - 12, 22, (q - go) / 0.45, fireCols(i, t)); drawSpell(x, s, t); } }
-  } else {                                                        // Ward, Frost, Mending, one after another
-    const T0 = 1.7, n = Math.floor(t / T0) % 3, q = t % T0, F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, p = place(F, cx, by - 8, false), s = { k: ['ward', 'frost', 'mend'][n], x: cx, y: by - 8, skin: i, max: [0.24, 1.6, 1][n], life: 0 }; s.life = s.max - q;
-    const small = n === 1; if (small) { x.save(); x.translate(cx, by - 8); x.scale(0.62, 0.62); x.translate(-cx, -(by - 8)); }
-    if (s.life > 0) drawSpellGround(x, s, t); if (small) x.restore();
-    x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy));
-    if (small) { x.save(); x.translate(cx, by - 8); x.scale(0.62, 0.62); x.translate(-cx, -(by - 8)); }
-    if (s.life > 0) drawSpell(x, s, t); if (small) x.restore();
-    if (!n) drawWard(x, cx, by - 8, t, 6 - q, false, i);
-  }
-  x.globalAlpha = 1;
-}
-function bloom(x, X, Y, r, k, F) {
-  if (k >= 1) return; const o = 1 - (1 - k) ** 3;
-  for (let j = 0; j < 7; j++) { const a = j * 0.9 + 1, d = r * 0.7 * o, z = r * (0.62 - 0.55 * k); [[1.15, INK], [1, F[4]], [0.82, F[3]], [0.6, F[1]], [0.35, F[0]]].forEach(([m, c]) => ellipse(x, X + Math.cos(a) * d, Y + Math.sin(a) * d * 0.7, z * m, z * m * 0.9, c)); }
-}
-const PICS = new Map(), PIC_T = { golem: 0, build: 0, fire: 0.3, magic: 1.98, aura: 0.21 };
-function still(k, i) {                                            // one moment of it, for the tiles
-  const key = keyOf(k, i); if (PICS.has(key)) return PICS.get(key);
-  const c = mkCanvas(k === 'build' ? 84 : 64, 76), x = c.getContext('2d'); x.imageSmoothingEnabled = false;
-  if (k === 'fire') { x.save(); x.translate(-13, -12); x.scale(1.4, 1.4); drawComet(x, { vx: 300, vy: 0, life: 0.4 }, 38, 40, PIC_T.fire, i); x.restore(); } else { if (k === 'magic') { x.translate(32, 38); x.scale(1.25, 1.25); x.translate(-32, -44); } drawSkin(x, k, i, PIC_T[k], c.width, 76); }
-  const url = c.toDataURL(); PICS.set(key, url); return url;
-}
-
-// ---- the panel ----
-function drawCrates() {
-  const el = $('crates'); if (!el) return;
-  const n = Records.crates || 0, got = all.length - left().length, k = C.tab, W = worn(k), seen = new Set(Records.skinsSeen || []);
-  badge();
-  if (C.look && C.look.k !== k) C.look = null;
-  const at = C.look || { k, i: W }, s = SKINS[k][at.i], mine = has(k, at.i);
-  el.innerHTML = `<div class="crtop"><canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><div><b>${n ? `${n} crate${n > 1 ? 's' : ''} to open` : left().length ? 'No crates right now' : 'You have every skin'}</b><small>${left().length ? 'One for every new level, one for all three of today’s challenges.' : 'Well played.'}</small></div>${n ? '<button type="button" class="word on" id="crOpen">Open</button>' : ''}</div>` +
-    `<p class="crgot"><span><em>${got}</em> of ${all.length} skins</span><i class="xpbar"><i style="width:${Math.round((got / all.length) * 100)}%"></i></i></p>` +
-    `<div class="lktabs" role="tablist">${Object.keys(KINDS).map(q => `<button type="button" role="tab" aria-selected="${q === k}" class="${q === k ? 'on' : ''}" data-ck="${q}">${KINDS[q]}<small>${SKINS[q].filter((v, i) => i && has(q, i)).length}/${SKINS[q].length - 1}</small>${SKINS[q].some((v, i) => i && has(q, i) && !seen.has(keyOf(q, i))) ? '<i class="newdot"></i>' : ''}</button>`).join('')}</div>` +
-    `<div class="crshow"><canvas id="crView" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${SKIN_TIERS[s.tier || 0].color}">${SKIN_TIERS[s.tier || 0].name}</span>${at.i === W ? '<small>In use</small>' : mine ? '<button type="button" class="word on" id="crWear">Use it</button>' : '<small>Comes out of a crate</small>'}</div></div>` +
-    `<div class="lkgrid tiles crgrid">${SKINS[k].map((v, i) => { const own = has(k, i), nw = i && own && !seen.has(keyOf(k, i)); return `<button type="button" style="--tier:${SKIN_TIERS[v.tier || 0].color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}${own ? '' : ' locked'}${at.i === i && i !== W ? ' trying' : ''}" data-ci="${i}" aria-label="${esc(v.name)}${i === W ? ', in use' : own ? '' : ', not yours yet'}"><img src="${still(k, i)}" alt=""><span>${esc(v.name)}</span>${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${own ? '' : '<em><i class="lockic" aria-hidden="true"></i></em>'}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('')}</div>` +
-    `<p class="hint">In a match everybody sees your skins. ${k === 'build' ? 'Every big building you put up wears yours; walls, fences and doors are shared, so they stay plain. ' : ''} Your team’s colour stays, and skins never change what anything does. Always one you don’t have.</p><p class="crodds">${SKIN_TIERS.slice(1).map(q => `<span style="color:${q.color}">${q.name} ${q.odds}%</span>`).join('')}</p>`;
-  const x = $('crMini').getContext('2d'); if (n) crateArt(x, 20, 33, 0, 0); else { x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0); }
-  if (panelOpen()) { const now = SKINS[k].map((v, i) => keyOf(k, i)).filter((q, i) => i && has(k, i) && !seen.has(q)); if (now.length) { Records.skinsSeen = [...seen, ...now]; saveRecords(); badge(); } run(); }
-}
-const panelOpen = () => { const p = $('lobbyPanel'); return p && !p.hidden && p.dataset.open === 'crates'; };
-const badge = () => { const b = document.querySelector('.lobby-nav [data-panel="crates"]'); if (!b) return; const n = Records.crates || 0; b.classList.toggle('hascrate', n > 0); b.dataset.n = n > 9 ? '9+' : n; };
-
-// ---- the crate itself: oak, iron bands and a lock; lit from inside through the cracks as it gives (crack 0 to 3) ----
-function crateArt(x, cx, by, crack, lift, col = '#ffd463') {
-  const L = cx - 15, T = by - 22; const B = (l, t, w, h, c) => { x.fillStyle = c; x.fillRect(l, t, w, h); };
-  B(L - 1, T - 1, 32, 24, INK); B(L, T, 30, 22, '#8a5a34'); for (let i = 0; i < 4; i++) B(L, T + 5 + i * 5, 30, 1, '#5a3a22'); B(L, T, 30, 1, '#c09a63'); B(L + 1, T + 9, 7, 1, '#a8713f'); B(L + 19, T + 14, 6, 1, '#a8713f');
-  const y = Math.round(T - 7 - lift);
-  if (lift > 0) B(L + 1, y + 8, 28, Math.max(1, Math.round(lift)), col);
-  B(L - 2, y - 1, 34, 9, INK); B(L - 1, y, 32, 7, '#9c6a3e'); B(L - 1, y, 32, 2, '#d8b98a'); B(L - 1, y + 6, 32, 1, '#5a3a22');
-  for (const X of [L + 3, L + 23]) { B(X, y, 4, 7, '#6b6f75'); B(X, y, 1, 7, '#a7adb3'); B(X, T, 4, 22, '#6b6f75'); B(X, T, 1, 22, '#a7adb3'); B(X + 1, T + 3, 1, 1, INK); B(X + 1, T + 18, 1, 1, INK); }
-  B(cx - 4, y + 4, 8, 8, INK); B(cx - 3, y + 5, 6, 6, '#ebc152'); B(cx - 3, y + 5, 6, 1, '#fff0a8'); B(cx - 1, y + 7, 2, 3, INK);
-  const cracks = [[[9, 4], [10, 6], [9, 8], [11, 10]], [[20, 12], [19, 14], [21, 16], [20, 19]], [[13, 14], [15, 16], [14, 18], [16, 20], [17, 6], [16, 8]]];
-  for (let c = 0; c < crack; c++) for (const [a, b] of cracks[c]) B(L + a, T + b, 2, 2, col);
-}
-// Open one: it fills the screen till it's put away.
-function openCrate() {
-  unlockAudio(); const e = takeCrate(); if (!e) return;
-  C.open = { e, taps: 0, n: Records.skins.length, chargeT: 0, shakeT: -9, burstT: 0, t0: performance.now() / 1000 };
-  $('crateBox').hidden = false; $('crName').hidden = true; $('crSay').textContent = 'Tap the crate'; $('crBtns').hidden = true; $('crateBox').style.setProperty('--r', '#ffd463');
-  play('crate', 0.8); run(); $('crTap').focus({ preventScroll: true });
-}
-function tapCrate() {
-  const O = C.open; if (!O || O.burstT || O.chargeT) return;
-  const now = performance.now() / 1000; if (now - O.shakeT < 0.16) return;
-  O.taps++; O.shakeT = now; hum(O.taps < 3 ? 20 + O.taps * 12 : [...Array(O.e.s.tier * 2 + 1)].flatMap((_, i) => [14 + i * 4, 150 - i * 6]));
-  if (O.taps < 3) { play(O.taps === 1 ? 'crateKnock1' : 'crateKnock2'); $('crSay').textContent = O.taps === 1 ? 'Again!' : 'Once more!'; return; }
-  O.chargeT = now; O.charge = calm() ? 0.15 : CHARGE[O.e.s.tier]; $('crSay').textContent = ''; play('crateKnock3'); play(CHARGES[O.e.s.tier - 1]);
-  setTimeout(() => { if (C.open === O) burst(O); }, O.charge * 1000);
-}
-// It swells before it goes, and its light climbs from colour to colour, a note for each, and stops at the skin's own: the longer, the better.
-const CLIMB = 0.32, CHARGE = [0, 0.7, 1.02, 1.36, 1.74, 2.3];
-const CHARGES = ['crateCharge1', 'crateCharge2', 'crateCharge3', 'crateCharge4', 'crateCharge5'], REVEALS = ['reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5'];
-const hum = v => { if (navigator.vibrate && Settings.buzz !== false) navigator.vibrate(v); };
-function burst(O) {
-  const T = O.e.s.tier, R = SKIN_TIERS[T], box = $('crateBox'); O.burstT = performance.now() / 1000;
-  play('crateOpen'); setTimeout(() => play(REVEALS[T - 1]), 170); hum(T >= 4 ? [90, 40, 60, 40, 60 + T * 25] : [70, 40, 60 + T * 20]);
-  box.style.setProperty('--r', R.color); box.classList.remove('hit'); void box.offsetWidth; if (!calm()) box.classList.add('hit');   // the whole screen jumps
-  setTimeout(() => {
-    if (C.open !== O) return;
-    play('crateName', 0.8); $('crName').className = 't' + T; $('crName').innerHTML = `<small>${R.name} · ${ONE[O.e.k]}</small><b>${esc(O.e.s.name)}</b><em>${O.n} of ${all.length} skins</em>`; $('crName').hidden = false;
-    $('crNext').hidden = !Records.crates; $('crNext').textContent = `Next crate (${Records.crates})`; $('crBtns').hidden = false; $('crUse').focus({ preventScroll: true });
-  }, calm() ? 100 : 620);
-}
-function closeCrate(use) {
-  const O = C.open; if (!O || !O.burstT) return;
-  if (use) wear(O.e.k, O.e.i);
-  C.tab = O.e.k; C.look = null; C.open = null; $('crateBox').hidden = true; play('click'); drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
-}
-// The moving pictures: only while one is on the screen.
-function run() { if (!C.raf) C.raf = requestAnimationFrame(step); }
-function step() {
-  C.raf = 0; const t = performance.now() / 1000;
-  if (C.open) drawOpening(t); else if (panelOpen()) { const c = $('crView'), x = c && c.getContext('2d'); if (x) { x.clearRect(0, 0, c.width, c.height); x.imageSmoothingEnabled = false; const i = C.look ? C.look.i : worn(C.tab); drawSkin(x, C.tab, i, t, c.width, c.height); } } else return;
-  run();
-}
-function drawOpening(t) {
-  const c = $('crCanvas'), x = c.getContext('2d'), O = C.open, w = c.width, h = c.height, cx = w >> 1, by = h - 26, tier = O.e.s.tier, col = SKIN_TIERS[tier].color;
-  x.clearRect(0, 0, w, h); x.imageSmoothingEnabled = false;
-  const glow = O.burstT ? 1 : O.taps / 3; x.globalAlpha = 0.12 + 0.2 * glow; ellipse(x, cx, by + 1, 34 + 20 * glow, 8 + 4 * glow, O.burstT ? col : O.step ? SKIN_TIERS[O.step].color : '#ffd463'); x.globalAlpha = 0.4; ellipse(x, cx, by + 1, 19, 4, '#000'); x.globalAlpha = 1;
-  if (!O.burstT) {
-    const s = t - O.shakeT, ch = O.chargeT ? Math.min(1, (t - O.chargeT) / O.charge) : 0, still = calm();
-    const amp = still ? 0 : ch ? 1 + ch * 4.5 : s < 0.45 ? (1 - s / 0.45) * (1 + O.taps * 1.5) : 0, idle = !O.taps && !still ? Math.max(0, Math.sin(t * 2.4) - 0.86) * 10 : 0, drop = Math.max(0, 1 - (t - O.t0) / 0.28);
-    const step = O.chargeT ? Math.min(tier, 1 + Math.floor((t - O.chargeT) / CLIMB)) : 0, lit = step ? SKIN_TIERS[step].color : '#ffd463', since = step ? t - O.chargeT - (step - 1) * CLIMB : 9;
-    if (step !== O.step) { O.step = step; if (step) $('crateBox').style.setProperty('--r', lit); }
-    if (since < 0.3 && !still) { const v = since / 0.3; x.globalAlpha = 0.8 * (1 - v); x.strokeStyle = lit; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, by - 2, 20 + 44 * v, 8 + 15 * v, 0, 0, 6.2832); x.stroke(); x.globalAlpha = 1; }   // (a ring as it steps up)
-    const beam = x.createRadialGradient(cx, by - 12, 10, cx, by - 12, 22 + O.taps * 6 + ch * 46); beam.addColorStop(0, lit); beam.addColorStop(1, lit + '00');
-    if (O.taps && !still) {                                        // light leaking out of the cracks, more with each tap; drawn in as it charges
-      for (let i = 0; i < O.taps * 2 + (ch ? 4 : 0); i++) { const a = -0.25 - (i * 0.71) % 2.7, L = (12 + O.taps * 6 + ch * 46) * (0.7 + 0.3 * Math.sin(t * 9 + i * 2)); x.globalAlpha = 0.3 + ch * 0.35; x.fillStyle = beam; x.beginPath(); x.moveTo(cx, by - 12); x.lineTo(cx + Math.cos(a - 0.09) * L, by - 12 + Math.sin(a - 0.09) * L); x.lineTo(cx + Math.cos(a + 0.09) * L, by - 12 + Math.sin(a + 0.09) * L); x.fill(); }
-      if (ch) for (let i = 0; i < 20; i++) { const v = (t * 1.8 + i * 0.173) % 1, a = i * 2.4, d = 74 * (1 - v); x.globalAlpha = v; x.fillStyle = i % 3 ? lit : '#ffffff'; x.fillRect(Math.round(cx + Math.cos(a) * d), Math.round(by - 12 + Math.sin(a) * d * 0.7), 2, 2); }
-      if (s < 0.4) for (let i = 0; i < 4 + O.taps * 2; i++) { const v = s / 0.4, a = -0.3 - (i * 0.9) % 2.6; x.globalAlpha = 1 - v; x.fillStyle = i % 2 ? '#c09a63' : '#ffd463'; x.fillRect(Math.round(cx + Math.cos(a) * (12 + 30 * v)), Math.round(by - 14 + Math.sin(a) * 26 * v + 26 * v * v), 2, 2); }   // splinters off each knock
-      x.globalAlpha = 1;
-    }
-    const hop = s < 0.24 && !ch && !still && O.taps ? Math.sin((s / 0.24) * Math.PI) * (3 + O.taps * 2) : 0, sq = s < 0.1 && O.taps && !still ? 0.1 : -ch * 0.16;   // hops at a knock, squashes, and swells while it charges
-    x.save(); x.translate(cx, by); x.scale(1 + sq - Math.min(0, sq) * 2, 1 - sq); x.translate(-cx, -by);
-    crateArt(x, cx + Math.round(Math.sin(t * 70) * (amp + idle)), by - Math.round(drop * drop * 60 + hop), O.taps, amp > 2 ? amp - 1 : 0, lit); x.restore(); return;
-  }
-  const q = t - O.burstT, out = 1 - (1 - Math.min(1, q / 0.5)) ** 3;
-  if (!calm()) {                                                   // a beam in its colour (rays turn behind the better ones, red and gold behind a Mythic), planks flying, bits of light
-    x.save(); const fade = x.createRadialGradient(cx, by - 34, 14, cx, by - 34, 84); fade.addColorStop(0, col); fade.addColorStop(1, col + '00');
-    const rays = [0, 0, 8, 10, 12, 18][tier], gold = x.createRadialGradient(cx, by - 34, 14, cx, by - 34, 84); gold.addColorStop(0, '#ffd463'); gold.addColorStop(1, '#ffd46300'); x.fillStyle = fade;
-    for (let i = 0; i < rays; i++) { const a = (i / rays) * 6.2832 + t * 0.35; x.fillStyle = tier === BEST && i % 2 ? gold : fade; x.globalAlpha = 0.34 * out; x.beginPath(); x.moveTo(cx, by - 34); x.lineTo(cx + Math.cos(a - 0.1) * 130, by - 34 + Math.sin(a - 0.1) * 130); x.lineTo(cx + Math.cos(a + 0.1) * 130, by - 34 + Math.sin(a + 0.1) * 130); x.fill(); }
-    x.restore();
-    const bw = q < 0.8 ? 46 * out * (1 - q / 0.8) + 3 : 3; for (const [m, C2, a] of [[1.7, col, 0.22], [1, col, 0.4], [0.4, '#ffffff', 0.8]]) { if (q > 0.8) break; x.globalAlpha = a; x.fillStyle = C2; x.fillRect(Math.round(cx - bw * m / 2), 0, Math.max(1, Math.round(bw * m)), by); }
-    x.globalAlpha = 1; for (let i = 0; i < 16; i++) { const T = 0.7 + (i % 4) * 0.12, v = q / T; if (v > 1) continue; const a = (i / 16) * 6.2832, X = cx + Math.cos(a) * (30 + (i % 5) * 14) * v, Y = by - 12 + Math.sin(a) * 18 * v - Math.sin(v * 2.6) * 34; x.fillStyle = INK; x.fillRect(Math.round(X) - 1, Math.round(Y) - 1, i % 3 ? 8 : 5, 5); x.fillStyle = i % 3 ? (i % 2 ? '#8a5a34' : '#c09a63') : '#a7adb3'; x.fillRect(Math.round(X), Math.round(Y), i % 3 ? 6 : 3, 3); }
-    if (q < 0.5) { const v = q / 0.5, o = 1 - (1 - v) ** 3; x.globalAlpha = 1 - v; x.strokeStyle = '#ffffff'; x.lineWidth = 3 * (1 - v) + 1; x.beginPath(); x.ellipse(cx, by - 8, 88 * o, 32 * o, 0, 0, 6.2832); x.stroke(); }
-    if (tier >= 4 && q > 0.3 && q < 1.5) for (let n = 0; n < (tier === BEST ? 5 : 3); n++) { const v = (q - 0.3 - n * 0.17) / 0.5; if (v < 0 || v > 1) continue; const X = cx + [-62, 58, -34, 40, 2][n], Y = [30, 24, 14, 44, 10][n]; x.globalAlpha = 1 - v; for (let i = 0; i < 12; i++) { const a = i * 0.5236, d = 22 * (1 - (1 - v) ** 2); x.fillStyle = i % 2 ? col : i % 4 ? '#ffffff' : '#ffd463'; x.fillRect(Math.round(X + Math.cos(a) * d), Math.round(Y + Math.sin(a) * d + 8 * v * v), 2, 2); } }   // fireworks
-    const paper = [col, '#ffffff', '#ffd463', '#57c2b0', '#ff82bc'];   // confetti: more of it the better the skin
-    for (let i = 0; i < 12 + tier * 13; i++) { const T = 1.5 + (i % 5) * 0.22, v = q / T; if (v > 1) break; const a = -1.571 + ((i * 0.618) % 1 - 0.5) * 2.5, sp = 60 + (i * 37) % 80, d = sp * (1 - (1 - v) ** 2.2); x.globalAlpha = v > 0.75 ? (1 - v) * 4 : 1; x.fillStyle = paper[i % (tier > 2 ? 5 : 3)]; const flip = Math.abs(Math.sin(t * 9 + i)); x.fillRect(Math.round(cx + Math.cos(a) * d + Math.sin(t * 4 + i) * 3), Math.round(by - 14 + Math.sin(a) * d + 78 * v * v), 2 + (i & 1), Math.max(1, Math.round(3 * flip))); }
-    for (let i = 0; i < 6 + tier * 6; i++) { const v = (t * (0.35 + (i % 5) * 0.07) + i * 0.137) % 1; x.globalAlpha = (1 - v) * out; x.fillStyle = i % 3 ? col : '#ffffff'; const z = i % 4 ? 1 : 2; x.fillRect(Math.round(cx + Math.sin(i * 2.4 + v * 2) * (18 + (i * 7) % 48)), Math.round(by + 4 - v * 90), z, z); }
-  }
-  if (q > 0.22 || calm()) { x.globalAlpha = 1; x.save(); const z = Math.min(1, (q - 0.22) / 0.25), k = calm() ? 1 : 0.4 + 0.6 * (1 + 2.7 * (z - 1) ** 3 + 1.7 * (z - 1) ** 2); x.translate(cx, by); x.scale(k, k); x.translate(-cx, -by); drawSkin(x, O.e.k, O.e.i, Math.max(0, q - 0.4), w, by + 12); x.restore(); }
-  x.globalAlpha = 1;
-}
-function initCrates() {
-  $('crates').addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    if (b.id === 'crOpen') { openCrate(); return; }
-    if (b.dataset.ck) { C.tab = b.dataset.ck; C.look = null; }
-    else if (b.id === 'crWear' && C.look) { wear(C.look.k, C.look.i); C.look = null; }
-    else if (b.dataset.ci !== undefined) { const i = +b.dataset.ci; if (has(C.tab, i)) { wear(C.tab, i); C.look = null; } else C.look = { k: C.tab, i }; }   // (yours: worn at once; not yet: have a look)
-    play('click'); const p = $('lobbyPanel'), y = p.scrollTop; drawCrates(); p.scrollTop = y;
-  });
-  $('crTap').addEventListener('click', tapCrate);
-  $('crUse').addEventListener('click', () => closeCrate(true)); $('crKeep').addEventListener('click', () => closeCrate(false)); $('crNext').addEventListener('click', () => { closeCrate(false); openCrate(); });
-  document.addEventListener('panelopen', e => { if (e.detail === 'crates') { C.look = null; drawCrates(); } });
-  $('rCrate').addEventListener('click', openCrate); document.addEventListener('cratesleft', resultCrates);
-  drawCrates();
-}
-// On the results screen: the crates you have, to open there and then.
-function resultCrates() { const n = Records.crates || 0, b = $('rCrate'); b.hidden = !n; b.textContent = n > 1 ? `Open a crate (${n})` : 'Open your crate'; }
-
-return { KINDS, pickSkin, drawSkin, drawCrates, openCrate, initCrates, resultCrates };
 })();
 
 // ---- client/start.js ----
@@ -12282,6 +12635,7 @@ return { newPace, pace, frameTime };
 
 // ---- client/main.js ----
 const __client_main_js = (() => {
+const { Land, setLand, clearPrints, stepPrint, LAND_NAMES } = __client_land_js;
 const { makeConfig } = __shared_config_js;
 const { createMatch, stepMatch, shipCost } = __shared_match_js;
 const { botInputs } = __shared_bots_js;
@@ -12290,7 +12644,7 @@ const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom 
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { mechCheck } = __shared_mech_js;
 const { clamp, lerp } = __shared_util_js;
-const { T } = __shared_map_js;
+const { T, LANDS } = __shared_map_js;
 const { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
@@ -12349,6 +12703,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat } = __client_c
 
 
 
+
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
 const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), flash: 0, hurt: 0 });
@@ -12364,6 +12719,7 @@ const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing i
 function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
   G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
+  setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
@@ -12371,7 +12727,7 @@ function startTitle() {
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
   useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
   G.m.phase = 'live'; G.m.countdown = 0;
-  G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0;
+  G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; G.fadeT = undefined; G.nextM = null;
   snapCam();
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
   showRecords(); drawLocker(); drawCrates();   // (a level up may have unlocked something)
@@ -12549,7 +12905,7 @@ function frameBody(ts) {
     // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
     const behind = !playing || !$('results').hidden;
-    const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
+    const skip = behind && G.time - (G.bgT ?? -1) < (fading() < 1 && Budget.k > 0.6 ? 0.03 : 0.064), tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
     if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
@@ -12597,7 +12953,7 @@ function frameBody(ts) {
           const hp = m.cfg.match.hearthPoints;
           c.innerHTML = `<div class="intro" style="--c:${tm.color};--band:${tm.shade}cc;--light:${tm.light}"><small>You're on</small><b class="tname">${esc(tm.name)}</b>`
             + (names ? `<p class="mates">with ${names}</p>` : '')
-            + `<p class="goal">First to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
+            + `<p class="goal">${LAND_NAMES[Land.id]} · first to ${m.cfg.match.killsToWin} points · a takedown is 1 · an enemy Hearth ${hp === 'win' ? 'wins it' : 'is ' + hp}</p><span class="num"></span></div>`;
         }
         const num = c.querySelector('.num');
         if (num.textContent !== n) { num.textContent = n; num.classList.remove('pop'); void num.offsetWidth; num.classList.add('pop'); }
@@ -12641,7 +12997,8 @@ function soften(V) {
   if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; G.vig = null; }
   const x = bg.getContext('2d');
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  x.drawImage(h, 0, 0, W, H);
+  const f = fading(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, e = f * f * (3 - 2 * f), big = (p, k) => { const z = still ? 1 : k; x.drawImage(p, W / 2 * (1 - z), H / 2 * (1 - z), W * z, H * z); };
+  if (f < 1) { big(h, 1 + 0.14 * (1 - e)); x.globalAlpha = 1 - e; big(G.softOld, 1 + 0.18 * e); x.globalAlpha = 1; } else x.drawImage(h, 0, 0, W, H);   // (one land melting into the next)
   x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, W, H);
   if (!G.vig) {                                        // darker towards the edges, so you and the menus at the sides read well
     const g = x.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.2, W / 2, H * 0.55, Math.max(W, H) * 0.72);
@@ -12650,8 +13007,21 @@ function soften(V) {
   x.fillStyle = G.vig; x.fillRect(0, 0, W, H);
   bg.hidden = false;
 }
+// Every so often the lobby moves on to the next land: the old one swells a little and melts away over the new one, which settles into place.
+// Both are the small softened pictures (soften), so the fade costs two more stretched pictures and only while it lasts.
+const LAND_FOR = 16, MELT = 2.8;
+function nextLand() {
+  if (!G.nextM) {                                      // (its map is made half a second ahead: two short pauses, not a long one)
+    const land = LANDS[(LANDS.indexOf(Land.id) + 1) % LANDS.length]; G.nextM = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ land }) }); G.landAt = G.time + 0.5; return;
+  }
+  if (G.softH) { const o = G.softOld || (G.softOld = document.createElement('canvas')); o.width = G.softH.width; o.height = G.softH.height; o.getContext('2d').drawImage(G.softH, 0, 0); G.fadeT = G.time; }
+  useMatch(G.nextM); G.nextM = null; G.m.phase = 'live'; G.m.countdown = 0;
+  G.viewer = G.m.fighters[(Math.random() * G.m.fighters.length) | 0]; G.titleSwitch = G.time + 14; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; snapCam();
+}
+const fading = () => (G.state === 'title' && G.fadeT !== undefined && G.time - G.fadeT < MELT ? (G.time - G.fadeT) / MELT : 1);
 function titleDirector() {
   const m = G.m;
+  if (G.time > G.landAt && !$('menu').hidden && !document.hidden) { nextLand(); return; }
   if (m.phase === 'over') { if (!G.titleOverAt) G.titleOverAt = G.time + 4; else if (G.time > G.titleOverAt) { const keep = !$('menu').hidden; startTitle(); $('menu').hidden = !keep; } return; }
   if (!G.viewer || !G.viewer.alive || G.time > G.titleSwitch) {
     const alive = m.fighters.filter(f => f.alive && f.bot && f.bot.role === 'fighter');
@@ -12731,7 +13101,7 @@ function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
-  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
+  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
@@ -12767,6 +13137,7 @@ const STEP = { [T.DIRT]: 'stepDirt', [T.SAND]: 'stepDirt', [T.RUBBLE]: 'stepSton
 // A mortar shell on its way down whistles, louder the nearer the spot is to you.
 const whistled = { m: null, id: 0 };
 function whistles() { if (whistled.m !== G.m) { whistled.m = G.m; whistled.id = 0; } for (const p of G.m.projectiles) if (p.kind === 'mortar' && p.id > whistled.id && (p.left !== undefined ? p.left : p.life) < 0.46) { whistled.id = p.id; sfx('mortarFall', p.tx, p.ty, 0.8); } }
+function prints() { const m = G.m, TS = m.map.tile; for (const f of m.fighters) { if (!f.alive) continue; const x = G.online ? f.px : f.x, y = G.online ? f.py : f.y, t = m.map.tiles[Math.floor(y / TS) * m.map.n + Math.floor(x / TS)]; if (t !== T.SAND && t !== T.MARBLE && t !== T.RUBBLE && (f === G.me || !hiddenFrom(m, f, G.viewer))) stepPrint(f.id, x, y, G.time, !!f.mech); } }   // (in snow; never those of somebody hiding from you)
 function footsteps() {
   if (quiet() || G.paused) return;
   const m = G.m, feet = G.feet || (G.feet = new Map()), gap = Budget.k < 0.6 ? Infinity : 0.09;   // (others' steps: about 11 a second between them; none on a struggling device)
@@ -12786,7 +13157,7 @@ function footsteps() {
     s.d = 0;
     if (!mine) { if (G.time - (G.stepT ?? -9) < gap || where(x, y)[0] < 0.35 || hiddenFrom(m, f, G.viewer)) continue; G.stepT = G.time; }
     const t = m.map.tiles[Math.floor(y / m.map.tile) * m.map.n + Math.floor(x / m.map.tile)];
-    sfx(STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
+    sfx(Land.desert && t === T.SAND ? 'stepGrass' : Land.desert && (t === T.GRASS || t === T.MEADOW || t === T.FOREST) ? 'stepSand' : Land.snow && t !== T.MARBLE && t !== T.RUBBLE ? (t === T.SAND ? 'stepStone' : t === T.DIRT ? 'stepDirt' : 'stepSnow') : STEP[t] || 'stepGrass', x, y, (mine ? 0.3 : 0.22) * (f.sprinting ? 1.4 : 1));
   }
 }
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
@@ -12814,7 +13185,7 @@ function around() {
     if (top > m.cfg.match.killsToWin * 0.85 || left < 60) d = Math.max(d, 0.35) + 0.1;            // the last stretch
   }
   setDanger(m.phase === 'over' ? 0 : d);
-  ambience({ fire, firePan, water, waterPan, wind: 1, birds: d < 0.3 && m.phase !== 'over' });
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: !Land.soft && d < 0.3 && m.phase !== 'over' });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -13354,7 +13725,7 @@ function boot() {
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin(); initPerf();
-  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates();
+  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
