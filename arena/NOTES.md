@@ -11,7 +11,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.15.0 (built 25 December 2026, NOT live): the mace and the scythe
+## 0.15.0 (LIVE since 25 December 2026, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717; the way back is 0.14.4, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c: `npx wrangler rollback <id>`): the mace and the scythe
 
 Connor: "mace that dose more damage hiting cancing a sprint and it has splash dammage and give an idea for syths", then "yes" to building both as described. (Earlier the same day a mace was trashed: "you can just weapon swap". This one's bonus is only on someone sprinting, and what it stops is the sprint, not their walking or rolling: at most one dagger hit fits in before they can run again.)
 
@@ -28,7 +28,7 @@ The privacy page says where the lobby chat's lines go.
 
 New check: `weapon_check`. All 35 checks pass (the online ones against a local server, with the mortar one too); `land_check` missed a fade with two others beside it, and passed alone. Not tried on a real phone, nobody has listened to `reap` and `smash`.
 
-## 0.14.4 (LIVE since 25 December 2026, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c; the way back is 0.14.3, Worker 645d2700-f1f2-4206-a938-fe0297df2736: `npx wrangler rollback <id>`): your party can chat in the lobby
+## 0.14.4 (live 25 December 2026, until 0.15.0, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c; the way back is 0.14.3, Worker 645d2700-f1f2-4206-a938-fe0297df2736: `npx wrangler rollback <id>`): your party can chat in the lobby
 
 Connor: "The game needs a chat in the lobby", and on 25 December "send it". Only while someone else is in your party: the last few lines and a line to type in, bottom middle on a laptop, bottom left on a phone (at the top while you type, clear of the keyboard). Your party only, nobody else; it goes through the room the party already has, so nothing in the rules or the server changed. Settings > Chat off hides it. The lines go when you leave the party. A sound when someone joins your party (`partyJoin`, three notes up), leaves it (`partyLeave`, three down), and for a line sent and a line that comes in (the match chat's); none when everyone goes off to a match or comes back from one. (Connor: "and sound effects when a player joins and leaves and chats". Nobody has listened to them.) New check: `party_chat_check` (two pages, against a local server). All 34 checks pass (the online ones against a local server); `chromebook_check` missed one roll on an earlier run with others beside it, and passed on this build. Not tried on a real phone.
 
