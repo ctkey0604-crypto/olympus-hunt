@@ -23,7 +23,7 @@ const b = await chromium.launch(), errs = [];
 const page = async () => {
 const p = await (await b.newContext({ viewport: { width: 1000, height: 640 } })).newPage(); p.on('pageerror', e => errs.push(e.message));
 const url = 'file://' + new URL('../public/index.html', import.meta.url).pathname, sleep = ms => new Promise(r => setTimeout(r, ms)), REC = 'arena.records.v2';
-const tapIn = async () => { for (let i = 0; i < 6 && await p.isVisible('#startScreen'); i++) { await p.click('#startScreen', { timeout: 700 }).catch(() => {}); await sleep(400); } };
+const tapIn = async () => { for (let i = 0; i < 25 && await p.isVisible('#startScreen'); i++) { await p.click('#startScreen', { timeout: 700 }).catch(() => {}); await sleep(400); } };
 const start = async (rec, set) => { await p.goto(url); await p.evaluate(([k, r, s]) => { localStorage.setItem(k, JSON.stringify(r)); localStorage.setItem('arena.guide', 'done'); if (s) localStorage.setItem('arena.settings.v2', JSON.stringify(s)); }, [REC, rec, set]); await p.reload(); await sleep(500); await tapIn(); };
 const rec = () => p.evaluate(k => JSON.parse(localStorage.getItem(k)), REC), day = await p.evaluate(() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; });
 const play = async () => { await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play'); await p.evaluate(() => { const m = window.ARENA.m; m.phase = 'live'; m.countdown = 0; }); await sleep(300); };
