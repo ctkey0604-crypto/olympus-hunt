@@ -13,7 +13,7 @@
 
 import { PIECES } from './data.js';
 import { pieceAt, buildCheck, sizeOf, footprint } from './build.js';
-import { sealJobs } from './bots.js';
+import { sealJobs, doorFits } from './bots.js';
 import { angDiff } from './util.js';
 import { T } from './map.js';
 
@@ -90,7 +90,7 @@ export function autoSpots(m, f, kind, face, want = 6) {
       if (!mine(x, y, k => k === 'wall' || k === 'stone')) continue;
       // a wall with walls on both sides along one line (a door there leads somewhere)
       const run = (mine(x - 1, y, WALLISH) && mine(x + 1, y, WALLISH)) || (mine(x, y - 1, WALLISH) && mine(x, y + 1, WALLISH));
-      consider(x, y, (run ? 40 : 10) + lean(x, y));
+      consider(x, y, (run ? 40 : 10) + (run && doorFits(m, f.team, x, y) ? 15 : 0) + lean(x, y));   // (with room to walk through it, if there is one)
     }
     return ranked();
   }

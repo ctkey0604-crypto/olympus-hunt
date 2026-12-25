@@ -363,8 +363,6 @@ body.building #armoryPick{display:none}
 #emblem{width:clamp(48px,calc(var(--u)*9),84px)}
 .lobby-stage{position:relative}
 #stage{position:absolute;left:50%;bottom:26px;width:calc(100% + 80px);max-width:92vw;height:auto;transform:translate(-50%,42%);image-rendering:pixelated;pointer-events:none;z-index:-1}
-.stageold{position:absolute;image-rendering:pixelated;pointer-events:none;z-index:-1;animation:stageMelt 2.7s ease-in-out both}
-@keyframes stageMelt{to{opacity:0}}
 .party{position:relative;z-index:1}
 .pslot.invite{background:none;border:0;width:auto;height:auto;margin-bottom:0;place-content:end;gap:2px}
 .pslot.invite canvas{width:clamp(96px,calc(var(--u)*18),170px);height:auto;aspect-ratio:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}

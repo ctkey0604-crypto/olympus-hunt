@@ -25,7 +25,7 @@ import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
 import { fireCols, spellCols, skinOf } from './skins.js';
-import { bodyFrames } from './body.js';
+import { bodyFrames, newFaces, looksKept } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
@@ -47,16 +47,16 @@ const F = id => G.byId.get(id);
 const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing it again, even the same, makes the browser work the page's styles out again)
 
 // ---------------- starting, ending ----------------
-function useMatch(m) {
+function useMatch(m, behind = false) {            // (behind: the match behind the lobby)
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null;
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind);
   setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
   G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }));
+  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }), true);
   G.m.phase = 'live'; G.m.countdown = 0;
   G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; G.fadeT = undefined; G.nextM = null;
   snapCam();
@@ -346,7 +346,7 @@ function nextLand() {
     const land = LANDS[(LANDS.indexOf(Land.id) + 1) % LANDS.length]; G.nextM = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ land }) }); G.landAt = G.time + 0.5; return;
   }
   if (G.softH) { const o = G.softOld || (G.softOld = document.createElement('canvas')); o.width = G.softH.width; o.height = G.softH.height; o.getContext('2d').drawImage(G.softH, 0, 0); G.fadeT = G.time; }
-  useMatch(G.nextM); G.nextM = null; G.m.phase = 'live'; G.m.countdown = 0;
+  useMatch(G.nextM, true); G.nextM = null; G.m.phase = 'live'; G.m.countdown = 0;
   G.viewer = G.m.fighters[(Math.random() * G.m.fighters.length) | 0]; G.titleSwitch = G.time + 14; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; snapCam();
 }
 const fading = () => (G.state === 'title' && G.fadeT !== undefined && G.time - G.fadeT < MELT ? (G.time - G.fadeT) / MELT : 1);
@@ -1108,6 +1108,6 @@ function boot() {
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
-  window.ARENA = G; G.input = Input; G.net = Net;   // for tests and tinkering in the browser console
+  window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept;   // for tests and tinkering in the browser console
 }
 boot();

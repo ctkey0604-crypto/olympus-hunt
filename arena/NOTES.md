@@ -1,9 +1,38 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.12.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.13.0** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.13.0 (built and checked 25 December 2026, NOT live yet: it waits for Connor's go-ahead): teammates break in with you, better doors and Outposts, a leak
+
+Connor: "Make teammates actually break the fort when I push in, and work on making them more intelligent", "and more human like" (25 Dec).
+- **A push is a squad's job now** (`follow.js`: who comes; `squad`, `push`, `pushAt`, `pushCamp` in `bots.js`: what they do). Up to four come, the guard too, each 0.6 to 3.4 s after they notice; the builder stays home unless they're all you have (in Duos nobody ever came). They come to your side, not to the fort one by one; one keeps the defenders off, the rest break what you're hitting; with a way in and three of you there they rush the Hearth. One with 100 wood and 60 stone puts up an Outpost outside, so the fallen are back in seconds; back at an armory they take an axe. With you down they meet out of the towers' reach. The guard turns home if their own Hearth is under 75% and being hit.
+- **What was wrong:** they came one at a time, met three defenders alone and lived 6 s; and one with a firebomb ran off to the leading team's fort.
+- **Measured** (a stand-in player who hacks at the walls, falls and comes back, 90 s, mid-match): teammates' damage to the fort 1337 before, about 2,490 now; pieces broken 4.1, now 6.7; the Hearth out in 23% of pushes, now 29 to 46% (two runs of 24). Tried and worse: everybody on the defenders first, nobody on them, only through the wall.
+- **Between pushes** (`backUp`, `withPlayer`; only a real player's own team): up to two within 300 px turn on whoever is hitting you, 0.2 to 0.8 s after it starts; the two nearest go home when the Hearth is hit; one tags along for 12 to 26 s, never quite the same distance off, then does something of its own. Their aim and dodging are as they were.
+- **Whole matches** with the stand-in as a normal player: won 31% of 240 with the new behaviour and 34% of 180 without: no measurable difference in who wins (33% is even). (The first runs said it cost matches: the stand-in was picking up the teammates' habits itself. Only `ctrl: 'bot'` does now.)
+- `follow_check` is new: 30 matches on all cores (40 s). The old one looked at 4 and was a coin flip.
+
+**How hard it is** (Connor, 25 Dec: "this game is hard lol"; "dont rig it"; "make the bots match the difficulty of the XP that you're at. So newer players can actually get an easier game. Not significantly easier"; with other people in the match "average that out"; "if someone's getting their butt beat, then make the bots slightly looser. But only slightly"). He'd like to win 30 to 40%, but not by tuning to it.
+- It already went by the average level of the people in the match. **What was wrong:** from level 8 the other teams' bots were halfway to "hard" while your own stayed at normal. Now your own keep up (`byLevel`, `skillFor`).
+- The drift during a match was up to 0.9 of a step either way, now 0.3 (`DRIFT`).
+- Whole matches with the stand-in, 120 each: at level 10 it won 15% before and 29% now; at level 1, 33% now. 33% is even with three teams.
+
+**Bots with eyes and hands** (Connor: "there is no input delay with bots … a little bit more natural while not … super slow"). `seen`, `hands` in `bots.js`: they fight where you were about 0.16 s ago, guessing on from how you were moving, so a sudden turn makes them miss; they keep to a direction for 0.08 to 0.18 s in a fight; an arrow or a new job takes a moment (a new job only when they're standing: a short stop in mid-walk looks like lag, and `lag_check` caught it). All bots alike. The Golem's slams keep the delay they had.
+
+**The ground you stand on in the menu** (Connor: "the pedestals overlap and it looks dumb"): one land's ground faded out over the next one's. Now the new one spreads out from under your feet, each spot one or the other (`spreadOver` in `lobby.js`).
+
+**Checks:** all pass (28 of them, the online ones against the local server). Nobody has tried it on a real phone yet.
+
+**Doors** (Connor: "they kinda suck at placing doors", "making sure that you don't place doors that are obstructed"; and not by the shortest walk, "humans don't think about things like" that). `doorSpot`, `doorFits`: in a straight bit of wall with two clear tiles in front and behind, a front door facing the middle and a back door well away from it, and nothing is built in front of one later. In a closed ring: 1.98 doors (1.06 before), 93% lead from inside to outside (82%), 98% clear. Auto-lock prefers a clear spot for yours too. `node test/door_check.mjs`.
+
+**Outposts** (Connor: "the bots like to put the out post close to the base whith is dumb"): three fifths of the way to the enemy they're after (or the leader), 38 tiles from their own Hearth instead of 16 (`findSpot`).
+
+**The menu's ground jumped** when you swapped modes, 11 to 20 px, for up to a second: the Invite button was made anew each time and the ground measured before it was back in place. Now nobody on the stage is redrawn unless they change (`drawParty`, `placeStage`); `panel_check` watches every frame of a swap.
+
+**The page got slower the longer it was open** (Connor: "my game started to lag on my pc"; the live server was fine: 20 updates a second, evenly, 19 ms). `body.js` kept every look it ever drew, up to 300 pictures each, and since 0.12.0 the lobby brings 18 new faces every 16 s: 7,800 pictures became 15,600 in 45 s in the lobby, and it never stopped (now about 2,800, and flat). Now the 40 looks seen last are kept, and the match behind the lobby doesn't draw ahead (`newFaces`). Not proven to be what Connor saw. Any new cache that's keyed by a look, a name or a match needs a limit.
 
 ## 0.12.2 (LIVE since 25 December 2026, Worker d6bc6bb5; back to 0.12.1: `npx wrangler rollback 57384e09-faea-4583-9760-d11ff660d36f`): mills and quarries pay more
 
@@ -1007,9 +1036,8 @@ phone). `[x]` = done.
       at Chromebook size and with Place on a phone.
 - [x] **Teammates follow your push (replaces the attack ping, Connor, 16 Dec: "ping is dumb when I'm trying to get
       players to think they're playing with players"):** no command to give bots. When a real player stays in an enemy's
-      territory a few seconds or hits an enemy wall or building, two or three of the team's fighters nearby come to help,
-      each after their own short delay, and go for what that player is hitting (else the enemy Hearth). The builder and
-      guard stay home; nothing on screen announces it. `shared/follow.js`; checked by `node test/follow_check.mjs`.
+      territory a few seconds or hits an enemy wall or building, up to four of the team come to help, each after their own
+      short delay, and break in with them (0.13.0). The builder stays home; nothing on screen announces it. `shared/follow.js`; checked by `node test/follow_check.mjs`.
 
 ## Sieges and game flow
 
@@ -1205,6 +1233,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |
 | `node test/sound_check.mjs` (about 35 s) | every sound asked for exists; in a real match there's music, footsteps, more with danger, and quiet in a hidden tab |
+| `node test/door_check.mjs` (about 30 s) | bots' doors: two in most closed rings, clear on both sides, and nobody shut in |
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |

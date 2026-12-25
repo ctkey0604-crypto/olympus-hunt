@@ -127,12 +127,16 @@ export function showRoom() { drawModes(); drawParty(); drawFriends(); }
 // size picker already says how many play on a team). With online play, friends who join stand either side of you
 // as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
 function drawParty() {
-  const P = $('party'), me = P.querySelector('.me');
+  const P = $('party'), me = P.querySelector('.me'), others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1;
+  // Swapping between Duos, Squads and Sixes changes nobody on the stage, so nothing on it is made anew (it made the ground jump: Connor, 25 Dec).
+  const key = JSON.stringify(others.map(p => [p.pid, p.name, p.look, p.leader])), was = P.querySelector('.padd');
+  if (was) was.style.visibility = full ? 'hidden' : '';
+  if (key === L.partyKey) return;
+  L.partyKey = key;
   for (const el of [...P.querySelectorAll('.invite, .pside')]) el.remove();
   const sideL = document.createElement('div'), sideR = document.createElement('div');   // two equal sides keep you centred
   sideL.className = 'pside l'; sideR.className = 'pside r';
   P.insertBefore(sideL, me); P.appendChild(sideR);
-  const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you) : [];
   others.forEach((p, i) => {                         // friends in your room, in their own looks, either side of you
     const el = document.createElement('div'); el.className = 'pslot invite friend';
     el.innerHTML = `<canvas width="96" height="96"></canvas><span>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</span>`;
@@ -140,9 +144,11 @@ function drawParty() {
     (i % 2 ? sideL : sideR).appendChild(el);
   });
   // room for more: a small "+ Invite friend" beside your party (opens Friends)
-  if (others.length < teamSize() - 1) {
+  if (others.length < Math.max(...PLAYTEST.teamSize.choices) - 1) {   // (a full party keeps its place free, unseen: the row stays put whichever mode is picked)
     const add = document.createElement('button'); add.type = 'button'; add.className = 'padd'; add.dataset.panel = 'friends';
     add.innerHTML = '<i aria-hidden="true"></i><span>Invite friend</span>';
+    if (was) add.style.marginLeft = was.style.marginLeft;
+    add.style.visibility = full ? 'hidden' : '';
     sideR.appendChild(add);
   }
   P.classList.toggle('many', others.length > 3);
@@ -162,9 +168,9 @@ function drawFriend(cv, look) {
 let stageKey = '';
 function drawStage(col, W, H) {
   const c = $('stage'), sn = Land.snow, de = Land.desert, key = W + 'x' + H + Land.id; if (!c || stageKey === key) return;
-  if (stageKey && !stageKey.endsWith(Land.id) && stageKey.startsWith(W + 'x' + H)) {   // another land behind the lobby: the ground under you melts over to it too
-    const o = document.createElement('canvas'); o.width = W; o.height = H; o.getContext('2d').drawImage(c, 0, 0); o.className = 'stageold'; o.style.cssText = c.style.cssText; c.after(o); setTimeout(() => o.remove(), 2800);
-  }
+  // Another land behind the lobby: it spreads over the ground from under your feet, every spot the old one or the new one. (It faded one ground
+  // out over the other, so for three seconds you stood on two at once: Connor, 25 Dec.)
+  const was = stageKey && !stageKey.endsWith(Land.id) && c.width === W && c.height === H && !matchMedia('(prefers-reduced-motion: reduce)').matches ? c.getContext('2d').getImageData(0, 0, W, H) : null;
   stageKey = key; c.width = W; c.height = H;
   const x = c.getContext('2d'), side = 2, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
   x.clearRect(0, 0, W, H);
@@ -186,9 +192,27 @@ function drawStage(col, W, H) {
     const a = rand() * Math.PI * 2, r = 0.45 + rand() * 0.5, px = Math.round(cx + Math.cos(a) * (rx - 5) * r), py = Math.round(cy + Math.sin(a) * (ry - 3) * r);
     x.fillStyle = FL[i % FL.length]; x.fillRect(px, py, 1, 1);
   }
+  if (was) spreadOver(x, was, x.getImageData(0, 0, W, H), key);
+}
+const SPREAD_AT = 500, SPREAD_FOR = 1500;            // ms: after the land behind has begun to change, and done before it has
+function spreadOver(x, was, now, key) {
+  const W = now.width, H = now.height, A = new Uint32Array(was.data.buffer), B = new Uint32Array(now.data.buffer), mix = x.createImageData(W, H), M = new Uint32Array(mix.data.buffer), at = new Float32Array(W * H), t0 = performance.now();
+  for (let y = 0, i = 0; y < H; y++) for (let px = 0; px < W; px++, i++) {   // when each spot changes: from the middle out, with a ragged edge
+    let n = Math.imul((px >> 1) * 374761393 + (y >> 1) * 668265263, 1274126177); n = ((n ^ (n >>> 13)) >>> 0) % 1000 / 1000;
+    at[i] = Math.min(1, Math.hypot((px - W / 2) / (W / 2), (y - H / 2) / (H / 2))) * 0.86 + n * 0.14;
+  }
+  x.putImageData(was, 0, 0);
+  const step = () => {
+    if (stageKey !== key) return;                    // (resized, or on to the next land)
+    const k = (performance.now() - t0 - SPREAD_AT) / SPREAD_FOR;
+    if (k >= 1) { x.putImageData(now, 0, 0); return; }
+    if (k > 0) { for (let i = 0; i < M.length; i++) M[i] = at[i] < k ? B[i] : A[i]; x.putImageData(mix, 0, 0); }
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
 const FEET = 82 / 96;                                // where the feet are, down a fighter's canvas
-function placeStage(col) {
+function placeStage(col, again) {
   const P = $('party'), c = $('stage'), hero = $('meCanvas');
   if (!P || !c || !hero || $('menu').hidden) return;
   const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
@@ -214,7 +238,10 @@ function placeStage(col) {
   Object.assign(c.style, { left: Math.round(cx - half) + 'px', top: Math.round(centre - ry) + 'px', width: W * px + 'px', height: H * px + 'px' });
   // the Invite friend button: just past the ground's right edge (an empty spot, off the grass)
   const pa = P.querySelector('.padd');
-  if (pa) { const m0 = parseFloat(pa.style.marginLeft) || 0, base = pa.getBoundingClientRect().left - m0; pa.style.marginLeft = Math.max(0, Math.round(pr.left + cx + half + 8 - base)) + 'px'; }
+  if (pa) {
+    const m0 = parseFloat(pa.style.marginLeft) || 0, base = pa.getBoundingClientRect().left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
+    if (want !== m0) { pa.style.marginLeft = want + 'px'; if (!again) { L.placeKey = ''; placeStage(col, true); } }   // (moving it moves the row: measure the ground's place again, now, not at the next look)
+  }
 }
 // Little pixel pictures for the menu buttons.
 const UI_ICONS = {

@@ -1,9 +1,8 @@
 // TEAMMATES WHO FOLLOW YOUR PUSH. A team's bots should feel like people playing alongside you, so there's no command
 // to give them. Instead they notice what you're doing, as teammates would: when a real player has been in an enemy's
-// territory for a few seconds, or starts hitting an enemy wall or building, two or three of the team's fighters
-// nearby come to help, each after a short delay of their own (one sooner, one later), and go for what that player is
-// hitting (or the enemy Hearth, if they're only in that territory). The builder and the guard stay home. Nothing on
-// screen announces it. The bots' side is the team plan in bots.js (teamPlan/raid), shared with the bots' own raids.
+// territory for a few seconds, or starts hitting an enemy wall or building, up to four of the team come to help, each
+// after a short delay of their own (one sooner, one later), and break in with them. The builder stays home. Nothing on
+// screen announces it. What they do there: push() in bots.js; the plan they share is the team's own (teamPlan/raid).
 // Deterministic (rnd(m) only), so it runs the same on the server.
 
 import { pieceAt, claimOf, pieceCenter, isBuilding } from './build.js';
@@ -12,7 +11,7 @@ import { rnd } from './rng.js';
 const LOOK_EVERY = 2;          // seconds between looks at what the team's people are doing
 const STAY = 3;                // seconds in enemy territory before teammates take notice
 const HIT_MEMORY = 6;          // a hit on an enemy piece counts this long
-const HELPERS = 3;             // at most this many come
+const HELPERS = 4;             // at most this many come
 const LAST = 30;               // the help lasts this long after the last sign of a push
 
 // (A person's hits on enemy pieces are noted by damagePiece in build.js as f._hit, remembered for a few seconds.)
@@ -44,18 +43,25 @@ function help(m, h, target) {
   const piece = { tx: target.tx, ty: target.ty, id: target.id };
   if (same) {                                       // still at it: the help carries on, aimed at what they hit now
     p0.until = m.time + LAST;
+    for (const g of whoComes(m, h)) if (p0.helpers[g.id] === undefined && Object.keys(p0.helpers).length < HELPERS) p0.helpers[g.id] = m.time + 1 + rnd(m) * 3;   // (somebody who couldn't come before)
     p0.bld = out ? piece : null; p0.fixed = !out && target.kind !== 'hearth' ? piece : null;
     return;
   }
-  // who comes: the fighters nearest them, healthy enough, each after their own short delay
-  const mates = m.fighters.filter(g => g.team === h.team && g.ctrl === 'bot' && g.alive && g.bot && g.bot.role === 'fighter' && g.hp + g.armor > 60)
-    .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)).slice(0, HELPERS);
+  const mates = whoComes(m, h);
   if (!mates.length) return;
   const helpers = {};
-  for (const g of mates) helpers[g.id] = m.time + 1.5 + rnd(m) * 7;
+  for (const g of mates) helpers[g.id] = m.time + 0.6 + rnd(m) * 2.8;
   m._plans[h.team] = { raid: true, target: target.team, until: m.time + LAST, ping: 'follow', by: h.id, helpers,
     stage: { x: h.x, y: h.y }, go: true, stageT: m.time, breach: null, open: false, pathT: 0,
     bld: out ? piece : null, fixed: !out && target.kind !== 'hearth' ? piece : null };
+}
+
+// Who comes: the fighters and the guard, nearest first, each after their own short delay. The builder stays home, unless there's nobody else
+// (in Duos the only teammate you have is the builder, and nobody ever came).
+function whoComes(m, h) {
+  const all = m.fighters.filter(g => g.team === h.team && g.ctrl === 'bot' && g.bot), some = all.some(g => g.bot.role !== 'builder');
+  return all.filter(g => g.alive && !g.mech && (g.bot.role !== 'builder' || !some) && g.hp + g.armor > 40)
+    .sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y)).slice(0, HELPERS);
 }
 
 // CALLS IN CHAT. A person types "push with me" or "help at our Hearth" (chat.js reads it). Teammates who say they're

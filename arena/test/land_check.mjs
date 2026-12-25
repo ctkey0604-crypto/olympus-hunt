@@ -23,7 +23,7 @@ await Promise.all(['green', 'snow', 'desert'].map(async land => {
   let v = 0.3; while (generateMap((v * 2 ** 31) | 0, cfg('any')).land !== land) v += 0.01;
   await p.addInitScript(v => { window.same = v; const R = Math.random; Math.random = () => window.same || R(); localStorage.setItem('arena.guide', 'done'); }, v);
   await p.goto('file://' + new URL('../public/index.html', import.meta.url).pathname); await p.waitForTimeout(900); for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen').catch(() => {}); await p.waitForTimeout(400); }
-  if (land === 'green') { const was = await p.evaluate(() => { window.same = 0; window.ARENA.landAt = 0; return window.ARENA.m.map.land; }); await p.waitForTimeout(4500); ok(await p.evaluate(w => window.ARENA.m.map.land !== w && !document.querySelector('.stageold'), was), 'the lobby melts into the next land'); await p.evaluate(v => { window.same = v; }, v); }
+  if (land === 'green') { const was = await p.evaluate(() => { window.same = 0; window.ARENA.landAt = 0; return window.ARENA.m.map.land; }); await p.waitForTimeout(4500); ok(await p.evaluate(w => window.ARENA.m.map.land !== w && window.ARENA.time - window.ARENA.fadeT > 2.8, was), 'the lobby melts into the next land'); await p.evaluate(v => { window.same = v; }, v); }
   await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');
   await p.evaluate(() => { window.same = 0; const G = window.ARENA, m = G.m; m.phase = 'live'; m.countdown = 0; m.liveT = m.time; }); await p.waitForTimeout(400);
   // a tree falls, a rock breaks, a boom: everything the land has its own look for

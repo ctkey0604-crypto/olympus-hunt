@@ -274,9 +274,12 @@ const lazy = (o, k, make) => {
   Object.defineProperty(o, k, { configurable: true, enumerable: true, get() { const v = make(); Object.defineProperty(o, k, { value: v, enumerable: true }); return v; } });
   SPARE.push([o, k]); spare();
 };
-let spareOn = false;
+let spareOn = false, spareOff = false;
+// Another match: what the last one's people still had to come is forgotten (it's made if it's ever drawn). off: the match behind the lobby,
+// where 18 new faces turn up every 16 s and only a few pictures of each are ever seen.
+export function newFaces(off) { SPARE.length = 0; spareOff = off; }
 function spare() {
-  if (spareOn || typeof requestIdleCallback !== 'function') return;
+  if (spareOn || spareOff || typeof requestIdleCallback !== 'function') return;
   spareOn = true;
   requestIdleCallback(function step(dl) {
     while (SPARE.length && dl.timeRemaining() > 2) { const [o, k] = SPARE.pop(); void o[k]; }   // (reading it makes it, once)
@@ -299,7 +302,10 @@ function frame(def, pal) {
   };
   return fr;
 }
-const CACHE = {}, BY_LOOK = new WeakMap();
+// The looks seen last are kept (a match has 18 people), not every look there ever was: at up to 300 pictures each, with new faces behind the
+// lobby every 16 s, a tab left open filled up with hundreds of thousands of them and got slower and slower (found 25 Dec, in 0.12.0 to 0.12.2).
+const CACHE = new Map(), KEEP = 40, BY_LOOK = new WeakMap();
+export const looksKept = () => CACHE.size;               // (for panel_check)
 export const DIRS = ['side', 'front', 'back', 'fdiag', 'bdiag'];
 // Every frame for one look: { side: { idle, walk, wind, hit, hit2, over, runA, runB, pant }, front, back, fdiag, bdiag (stand, walk
 // and run only), roll: [4], dead, ghost }
@@ -311,7 +317,8 @@ export function bodyFrames(look) {
 }
 function framesOf(look) {
   const hat = look.hat || 'none', key = [look.skin[0], look.hair[0], look.tunic[0], look.eyes, look.trim, look.style, look.body, hat].join('|');
-  if (CACHE[key]) return CACHE[key];
+  const had = CACHE.get(key); if (had) { CACHE.delete(key); CACHE.set(key, had); return had; }   // (to the back of the line)
+  if (CACHE.size >= KEEP) CACHE.delete(CACHE.keys().next().value);
   const own = look.outfit || [look.trim || '#5a3a22', '#3a2416'], hp = HAT_PAL[hat] || {};
   const pal = Object.assign({}, PAL, {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
@@ -328,7 +335,7 @@ function framesOf(look) {
   lazy(out, 'rollL', () => { const l0 = flipCanvas(out.ball); return Array.from({ length: ROLL_STEPS }, (_, i) => rotPixels(l0, -(i / ROLL_STEPS) * Math.PI * 2)); });
   lazy(out, 'dead', () => rotCanvas(out.side.idle.n));
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
-  return (CACHE[key] = out);
+  CACHE.set(key, out); return out;
 }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 export function place(fr, x, y, flip) {
