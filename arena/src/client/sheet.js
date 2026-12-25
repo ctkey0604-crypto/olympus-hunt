@@ -1,6 +1,6 @@
 // A picture of every body frame, for checking the art (tools/sprite_sheet.mjs takes a screenshot of it).
 import { bodyFrames, FRAME_NAMES, place } from './body.js';
-import { LOOKS, CUSTOM } from '../shared/data.js';
+import { LOOKS, CUSTOM, SKINS } from '../shared/data.js';
 
 const S = 6, looks = [
   { skin: LOOKS.skin[0], hair: LOOKS.hair[0], tunic: LOOKS.you },
@@ -31,10 +31,10 @@ x.drawImage(bodyFrames(looks[0]).dead, 60 + 5 * 14 * S, 30 + (row + 1) * 26 * S 
 
 // ...and every hairstyle and hat from all five views, on both bodies: standing, and walking the other way (mirrored).
 {
-  const c2 = document.createElement('canvas'), Z = 5, rows = [...CUSTOM.style.options.map(s => ({ style: s })), ...CUSTOM.hat.options.slice(1).map(h => ({ hat: h }))]; c2.id = 'hats'; document.body.appendChild(c2);
-  c2.width = 90 + 20 * 17 * Z; c2.height = 24 + rows.length * 23 * Z; const y = c2.getContext('2d'); y.imageSmoothingEnabled = false; y.fillStyle = '#64883a'; y.fillRect(0, 0, c2.width, c2.height); y.font = '14px monospace';
+  const c2 = document.createElement('canvas'), Z = 5, rows = [...CUSTOM.style.options.map(s => ({ style: s })), ...CUSTOM.hat.options.slice(1).map(h => ({ hat: h })), ...SKINS.head.slice(1).map(s => ({ hat: s.hat }))]; c2.id = 'hats'; document.body.appendChild(c2);
+  c2.width = 90 + 21 * 17 * Z; c2.height = 24 + rows.length * 23 * Z; const y = c2.getContext('2d'); y.imageSmoothingEnabled = false; y.fillStyle = '#64883a'; y.fillRect(0, 0, c2.width, c2.height); y.font = '14px monospace';
   rows.forEach((o, j) => { y.fillStyle = '#fff'; y.fillText(o.style || o.hat, 4, 90 + j * 23 * Z); let i = 0;
-    for (const body of ['a', 'b']) for (const dir of ['front', 'fdiag', 'side', 'bdiag', 'back']) for (const [k, flip] of [['idle', false], ['walk', true]]) {
+    for (const body of ['a', 'b']) for (const dir of ['front', 'fdiag', 'side', 'bdiag', 'back']) for (const [k, flip] of [['idle', false], ['walk', true], ...(dir === 'side' && body === 'a' ? [['over', false]] : [])]) {
       const fr = bodyFrames({ ...looks[0], outfit: ['#4a7fd0', '#2c4f8c'], ...o, body })[dir][k], p = place(fr, 0, 0, flip), cx = 90 + (i++ + 0.5) * 17 * Z, cy = 20 + (j + 1) * 23 * Z - 6, s = flip ? fr.f : fr.n;
       y.drawImage(s, cx + p.dx * Z, cy + p.dy * Z, s.width * Z, s.height * Z); if (!j) { y.fillStyle = '#fff'; y.fillText(dir, cx - 20, 14); }
     } });

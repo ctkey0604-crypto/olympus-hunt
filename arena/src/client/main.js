@@ -4,6 +4,7 @@
 
 import { Land, setLand, clearPrints, stepPrint } from './land.js';
 import { makeConfig } from '../shared/config.js';
+import { CRATE_FIND } from '../shared/progress.js';
 import { createMatch, stepMatch, shipCost } from '../shared/match.js';
 import { botInputs } from '../shared/bots.js';
 import { hurt, hiddenFrom } from '../shared/combat.js';
@@ -16,7 +17,7 @@ import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, s
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
-import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, saveRecords, showRecords, teamTables } from './menus.js';
+import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
 import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
@@ -24,7 +25,7 @@ import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, st
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
-import { fireCols, spellCols, skinOf } from './skins.js';
+import { fireCols, spellCols, skinOf, slashTime } from './skins.js';
 import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
@@ -430,6 +431,12 @@ function toWorld(cx, cy) { return { x: G.cam.x + (cx * V.dpr) / V.scale, y: G.ca
 
 // ---------------- effects ----------------
 const burst = (x, y, n, cols, speed, z, size) => burstIn(G.fx.parts, x, y, n, cols, speed, z, size);   // (every other kind: parts.js)
+// Now and then there's a crate for you in there (to open in the lobby; the page keeps count of crates, not the match).
+function lookForCrate(chance, e) {
+  if (Math.random() >= chance || !foundCrate()) return;
+  toast('You found a crate! Open it after the match', 'gold'); play('reveal2', 0.8); G.fx.rings.push({ x: e.x, y: e.y, r0: 4, r1: 26, life: 0.5, max: 0.5, col: '#ebc152' });
+  G.fx.nums.push({ x: e.x, y: e.y - 14, dx: 0, text: 'A crate!', col: '#ebc152', t: 0, max: 1.6 });
+}
 function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
@@ -550,7 +557,7 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: 0.14, col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
+      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: slashTime(skinOf(f.look, 'trail')), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
       if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
@@ -860,7 +867,7 @@ function onEvent(e) {
     }
     case 'hearthUp': embers(fx.parts, e.x, e.y, 8, 26, TEAMS[e.team].flame, 18, 60); motes(fx.parts, e.x, e.y, 16, TEAMS[e.team].flame, 12, 50); if (!quiet()) { sfx('hearthUp', e.x, e.y, 1, 0.3); if (me && e.team === me.team) toast('Your Hearth is lit again', 'gold'); } break;
     case 'pickup': if (isMe(e.id)) { play('pickup', 0.7); toast('+ ' + itemName(e.item) , e.item.k === 'weapon' && e.item.r >= 2 ? 'gold' : ''); } break;
-    case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); break;
+    case 'chest': burst(e.x, e.y - 4, 10, ['#ebc152', '#fff0b0', '#f0e4cc'], 50, 8); sfx('chest', e.x, e.y, 0.8); if (e.kind === 'big' && isMe(e.id)) lookForCrate(CRATE_FIND.big, e); break;
     case 'coins': if (isMe(e.id)) { play('coins', 0.5); num(me.x, me.y - 8, '+' + e.amount, '#ebc152'); bump('hCoins'); } break;
     case 'shipCall': {
       if (quiet()) break;
@@ -881,6 +888,7 @@ function onEvent(e) {
     case 'crateStart': { const f = F(e.id); sfx('crackle', f.x, f.y); break; }
     case 'crateOpen': {
       burst(e.x, e.y - 4, 16, ['#a87a48', '#ebc152', '#fff0b0'], 70, 8); sfx('crate', e.x, e.y);
+      if (isMe(e.id)) lookForCrate(CRATE_FIND.ship, e);
       if (quiet()) break;
       const f = F(e.id), o = F(e.owner);
       if (e.stolen) feed(`${dot(f.team)}${esc(f.name)} stole ${esc(o.name)}’s shipment!`, isMe(e.id) || isMe(e.owner) ? 'me' : '');
@@ -1085,7 +1093,7 @@ function boot() {
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
   autoJoin(); initPerf();
-  initLobby(Settings, saveSettings); if (giveCrates()) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
+  initLobby(Settings, saveSettings); if (giveCrates().length) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));

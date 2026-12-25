@@ -13,7 +13,7 @@ import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
-import { dressed, drawAura, fireCols, spellCols, skinOf } from './skins.js';
+import { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak } from './skins.js';
 import { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } from './spells.js';
 import { mechWait } from '../shared/mech.js';
 
@@ -637,7 +637,7 @@ function drawOver(ctx, m, fx, o, see) {
       ctx.drawImage(s, Math.round(x - s.width / 2), Math.round(y - lift - s.height / 2));
       continue;
     }
-    const a = Math.atan2(p.vy, p.vx), yy = y - 7;
+    const a = Math.atan2(p.vy, p.vx), yy = y - 7, trail = WORN.trail.get(p.owner); if (trail) drawStreak(ctx, trail, x, yy, a, t);
     seg(ctx, x, yy, a, -7, 0, '#c09a63', 1);
     seg(ctx, x, yy, a, 0, 2, p.full ? '#ffe28a' : '#d5dbe5', 1, false);
     ctx.fillStyle = '#f3e9d4'; ctx.fillRect(Math.round(x - Math.cos(a) * 7), Math.round(yy - Math.sin(a) * 7), 1, 1);
@@ -715,8 +715,8 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 // rounds a shade differently.)
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
 // Whose skins are in this match: looked up once a frame, by the fighter's number.
-const WORN = { fire: new Map() }, FLAMES = new Map();
-function lookUpSkins(m) { WORN.fire.clear(); for (const f of m.fighters) { const i = skinOf(f.look, 'fire'); if (i) WORN.fire.set(f.id, i); } }
+const WORN = { fire: new Map(), trail: new Map() }, FLAMES = new Map();
+function lookUpSkins(m) { for (const k in WORN) { WORN[k].clear(); for (const f of m.fighters) { const i = skinOf(f.look, k); if (i) WORN[k].set(f.id, i); } } }
 const fireSkin = id => WORN.fire.get(id) || 0;
 const flameCols = i => { if (!i) return FIRE_COLS; let c = FLAMES.get(i); if (!c) { const C = fireCols(i, 0.6); FLAMES.set(i, c = [C[4], C[2], C[1]]); } return c; };
 // An ellipse of a size that's drawn a lot (the ground under a fire): its picture, made once. (ellipse() draws it row by row)
@@ -1146,27 +1146,6 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
       if (target) drawText(ctx, f.name, x, by2 - 8, tc.light);        // just the one you're after: a crowd of names is clutter
     }
   }, isMe);
-}
-function drawSlash(ctx, s) {
-  const k = s.age / s.max, D = WEAPONS[s.w];
-  ctx.globalAlpha = 1 - k;
-  if (s.w === 'spear' || s.w === 'dagger' || s.w === 'fists') {
-    const r0 = D.reach * 0.35, r1 = D.reach + 2;
-    for (let i = -1; i <= 1; i++) {
-      const px = -Math.sin(s.aim) * i * 2, py = Math.cos(s.aim) * i * 2;
-      pline(ctx, s.x + Math.cos(s.aim) * (r0 + k * 6) + px, s.y - 7 + Math.sin(s.aim) * (r0 + k * 6) + py, s.x + Math.cos(s.aim) * r1 + px, s.y - 7 + Math.sin(s.aim) * r1 + py, i === 0 ? '#ffffff' : s.col);
-    }
-  } else {
-    const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3);
-    for (let i = 0; i <= n * sweep; i++) {
-      const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n;
-      for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
-        ctx.fillStyle = r > D.reach - 3 ? '#ffffff' : s.col;
-        ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
-      }
-    }
-  }
-  ctx.globalAlpha = 1;
 }
 // A supply crate on its way: a dashed ring where it will land (stand clear!) and its shadow, which grows and darkens as
 // the crate comes in. Then the crate itself, flung by a catapult from home's side of the map, tumbling as it comes.

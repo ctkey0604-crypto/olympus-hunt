@@ -3,7 +3,7 @@
 
 import { PLAYTEST } from '../shared/config.js';
 import { SKINS, TEAMS, CUSTOM, UNLOCKS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
-import { cratesFor, CRATE_DAYS, matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
+import { cratesFor, CRATE_WINS, winsPaid, matchXP, levelOf, lossXP, settleXP, quitXP, challengesFor, CHALLENGE_XP, FIRST_WIN_XP } from '../shared/progress.js';
 import { esc, fmtTime } from './hud.js';
 import { bodyFrames } from './body.js';
 import { play } from './audio.js';
@@ -27,7 +27,7 @@ export const matchRules = () => {
   if (r.foes === 'level') delete r.foes;
   return r;
 };
-export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, days: 0, skins: [], skinsSeen: [] });
+export const Records = load(REC, { matches: 0, wins: 0, kills: 0, bestKills: 0, built: 0, xp: 0, daily: null, winDay: '', guide: 0, top: 0, crates: 0, crated: 0, cratedWins: 0, days: 0, skins: [], skinsSeen: [] });
 // Building skins went in 0.12.0: each one somebody had is a crate to open instead.
 { const gone = (Records.skins || []).filter(k => k.startsWith('build:')).length; if (gone) { Records.skins = Records.skins.filter(k => !k.startsWith('build:')); Records.crates += gone; save(REC, Records); } }
 export const SaveHook = { saved: null };                    // (cloud.js: something was saved)
@@ -47,14 +47,18 @@ export function daily() {
   return { day, list: challengesFor(day), prog: Records.daily.prog, done: Records.daily.done };
 }
 const unlockName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`) + (k === 'outfit' ? ' outfit' : k === 'style' ? ' hair' : '');
-// Crates (opened in crates.js): one every five levels, never more than there are skins left. A save from before
-// there were crates starts with up to five.
+// Crates (opened in crates.js): for levels and wins (shared/progress.js), and extra: why, for each other one. Never more than there are skins
+// left. A save from before there were crates counts its last five levels. Returns why, for each one it gave.
 const SKIN_N = Object.values(SKINS).reduce((a, l) => a + l.length - 1, 0);
-export function giveCrates(extra = 0) {
-  const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5);
-  const n = Math.max(0, Math.min(cratesFor(Records.crated, lv) + extra, SKIN_N - Records.skins.length - Records.crates));
-  Records.crated = Math.max(Records.crated, lv); Records.crates += n; return n;
+export const cratesLeft = () => Math.max(0, SKIN_N - Records.skins.length - Records.crates);   // (how many more there can be)
+export function giveCrates(extra = []) {
+  const lv = topLevel(); if (!Records.crated) Records.crated = Math.max(1, lv - 5); if (!Records.cratedWins) Records.cratedWins = winsPaid(Records.wins);
+  const why = [...Array(cratesFor(Records.crated, lv)).fill(`Level ${lv}`), ...Array(cratesFor(Records.cratedWins, Records.wins, CRATE_WINS)).fill(`${CRATE_WINS} wins`), ...extra].slice(0, cratesLeft());
+  Records.crated = Math.max(Records.crated, lv); Records.cratedWins = Math.max(Records.cratedWins, Records.wins); Records.crates += why.length; return why;
 }
+// One you came across in a match: yours at once, whatever becomes of the match.
+const FOUND = [];
+export function foundCrate() { if (!cratesLeft()) return false; Records.crates++; FOUND.push('Found one'); saveRecords(); return true; }
 // Everything that unlocks above level a, up to and including level b.
 export function unlocksBetween(a, b) {
   const out = [];
@@ -70,7 +74,7 @@ export function recordMatch(m, me, won, quit = false) {
   Records.matches++; Records.kills += me.kills; Records.built += me.built;
   if (won) Records.wins++;
   Records.bestKills = Math.max(Records.bestKills, me.kills);
-  let res = null;
+  const found = FOUND.splice(0); let res = null;
   const top0 = Records.top = topLevel();
   if (quit) Records.xp = Math.max(0, (Records.xp || 0) + (quit === 'broken' ? 0 : leaveCost(m, me)));
   else {
@@ -91,7 +95,7 @@ export function recordMatch(m, me, won, quit = false) {
     if (cost) lines.push({ label: `${r.place >= m.teams.length ? 'Last place' : 'Didn’t win'} (level ${before.level})`, xp: total - earned, bad: true });
     Records.top = topLevel();
     const daily3 = D.done.every(Boolean) && !Records.daily.crate; if (daily3) { Records.daily.crate = true; Records.days++; }
-    const crates = giveCrates(daily3 && Records.days % CRATE_DAYS === 0 ? 1 : 0);
+    const crates = [...giveCrates(daily3 ? ['Today’s challenges'] : []), ...found];
     const after = levelOf(Records.xp);
     res = { lines, total, xp0, before, after, unlocked: unlocksBetween(top0, Records.top), challenges, crates, place: r.place, won };
   }
@@ -177,7 +181,7 @@ export function showRecords() {
   $('lvText').textContent = `${L.into} / ${L.need} XP`;
   $('lvNext').innerHTML = nx ? `Next: <b>${esc(nx.name)}</b> at level ${nx.level}` : 'Everything unlocked';
   const D = daily();
-  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.round((D.prog[i] / c.n) * 100)}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('');
+  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.min(100, Math.round((D.prog[i] / c.n) * 100))}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('') + (cratesLeft() || Records.daily.crate ? `<li class="dcrate${Records.daily.crate ? ' done' : ''}"><b class="cratepic" aria-hidden="true"></b><span>All three</span><small>${Records.daily.crate ? 'Done' : 'A crate'}</small></li>` : '');
 }
 
 export function howtoHTML(touch) {
@@ -278,7 +282,7 @@ export function showResults(m, me, prog) {
   if (prog.after.level < prog.before.level) lines.push(`<li class="keep" style="--d:${(tEnd + 0.12).toFixed(2)}s"><span>You keep everything you've unlocked</span></li>`);
   $('rLines').innerHTML = lines.join('');
   const myLook = Object.assign({}, DEFAULT_LOOK, Settings.look || {}), fillAt = tEnd + 0.2, dur = 1.1 + Math.min(1.4, Math.abs(prog.after.level - prog.before.level) * 0.5);
-  $('rUnlocks').innerHTML = (prog.crates ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>NEW</b><span>${prog.crates > 1 ? prog.crates + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
+  $('rUnlocks').innerHTML = (prog.crates.length ? `<div class="unlock" style="--d:${(fillAt + dur).toFixed(2)}s"><i class="cratepic" aria-hidden="true"></i><div><b>${[...new Set(prog.crates)].join(' · ').toUpperCase()}</b><span>${prog.crates.length > 1 ? prog.crates.length + ' crates' : 'A crate'}</span></div></div>` : '') + prog.unlocked.map((u, i) => `<div class="unlock" style="--d:${(fillAt + dur + i * 0.15).toFixed(2)}s"><canvas width="24" height="24"></canvas><div><b>UNLOCKED</b><span>${esc(u.name)}</span></div></div>`).join('');
   [...$('rUnlocks').querySelectorAll('canvas')].forEach((cv, i) => { const u = prog.unlocked[i]; portrait(cv, lookFrom(Object.assign({}, myLook, { [u.k]: u.i }))); });
   const badge = $('rLv'), label = $('rLvLabel'), fill = $('rFill'), text = $('rXpText');
   const show = xp => { const L = levelOf(xp); badge.textContent = L.level; fill.style.width = ((L.into / L.need) * 100).toFixed(1) + '%'; text.textContent = `${L.into} / ${L.need} XP`; return L.level; };

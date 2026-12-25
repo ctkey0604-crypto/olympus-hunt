@@ -1,8 +1,8 @@
 // SKINS on screen: what crates give you (the list: SKINS in shared/data.js). Golems and buildings are the same pictures with their
 // stone, wood and crystal in other colours (made once each, then kept); a team's own colours are never touched, so you always see whose it is.
 // Fireballs and spells are drawn from a few colours, hottest first, so a skin is another set of those.
-import { SKINS } from '../shared/data.js';
-import { mkCanvas, pixelsOf, ellipse, INK, OUTLINE, h2 } from './art.js';
+import { SKINS, WEAPONS } from '../shared/data.js';
+import { mkCanvas, pixelsOf, ellipse, pline, INK, OUTLINE, h2 } from './art.js';
 
 const FIRE_PLAIN = ['#fff6d0', '#ffd463', '#ff9a3c', '#ff7a2b', '#d9493b', '#7a3326'];     // white-hot, then cooler and cooler
 const SPELL_PLAIN = {                                            // [brightest, light, middle, deep]
@@ -27,6 +27,8 @@ function inPattern(S, x, y) {
     case 'stripes': return (x + y + ((y >> 2) % 2)) % 7 < 2;
     case 'check': return ((x >> 2) + (y >> 2)) % 2 === 0;
     case 'drip': return h2(x >> 1, 7) % 3 === 0 && (y + h2(x >> 1, 3)) % 17 < 5 + h2(x >> 1, 9) % 6;
+    case 'spots': { const X = (x + ((y / 6) | 0) * 4) % 8, Y = y % 6; return X < 2 && Y < 2 && h2((x + ((y / 6) | 0) * 4) >> 3, (y / 6) | 0) % 4 > 0; }
+    case 'patches': return Math.sin(x * 0.42 + Math.sin(y * 0.31) * 2) + Math.sin(y * 0.37 + x * 0.13) > 0.75;
     case 'shine': return (x + y) % 19 === 0 || (x + y) % 19 === 1;
     default: return h2(x, y) % S.every === 0;
   }
@@ -35,23 +37,25 @@ function inPattern(S, x, y) {
 const BITS = {
   leaf: ['..11.', '.1221', '12231', '1231.', '31...'], petal: ['.11.', '1121', '1221', '.23.'], flake: ['1.1.1', '.111.', '11211', '.111.', '1.1.1'],
   star: ['..1..', '..1..', '11111', '.121.', '1...1'], heart: ['11.11', '12222', '12223', '.223.', '..3..'],
+  bubble: ['.12.', '1..2', '2..2', '.22.'], clover: ['.1.1.', '11211', '.232.', '11211', '.1.13'], note: ['..11', '..1.', '..1.', '221.', '22..'],
+  bat: ['2..1.1..2', '222222222', '.2.222.2.', '....2....'], ghost: ['.111.', '13131', '11111', '11121', '1.1.1'], butterfly: ['11.11', '12321', '.232.', '22.22'],
 }, BIT_PICS = new Map();
 export const bitOf = (kind, i) => (SKINS[kind][i] || {}).bit;
 export function drawBit(ctx, bit, x, y, C, turn = 0) {
-  const key = bit + C[1] + (turn & 1); let c = BIT_PICS.get(key);
+  const key = bit + C[1] + C[2] + C[3] + (turn & 1); let c = BIT_PICS.get(key);
   if (!c) { const G = BITS[bit]; c = mkCanvas(G[0].length, G.length); const g = c.getContext('2d'); G.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] !== '.') { g.fillStyle = C[+r[k]]; g.fillRect(turn & 1 ? r.length - 1 - k : k, j, 1, 1); } }); BIT_PICS.set(key, c); }
   ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
 }
 // An aura: under says which half, the glow on the ground and what passes behind you, or what passes in front.
 const AURA_N = 7;
 export function drawAura(ctx, i, x, y, t, under) {
-  const A = SKINS.aura[i], C = A.cols, a0 = ctx.globalAlpha;
+  const A = SKINS.aura[i], all = A.sets, a0 = ctx.globalAlpha; let C = all ? all[Math.floor(t * 0.8) % all.length] : A.cols;   // (several sets: one for each thing that goes round, the ground slowly through them all)
   if (under) {
     ctx.globalAlpha = a0 * (0.24 + 0.05 * Math.sin(t * 2.4)); ellipse(ctx, x, y, 14, 7, C[2]);
     ctx.globalAlpha = a0 * 0.75; ctx.fillStyle = C[1]; for (let k = 0; k < 10; k++) { const a = k * 0.6283 + t * 0.7; ctx.fillRect(Math.round(x + Math.cos(a) * 13), Math.round(y + Math.sin(a) * 6), k % 2 ? 1 : 2, 1); }
   }
   for (let k = 0; k < AURA_N; k++) {
-    let X, Y, z = 1, front;
+    let X, Y, z = 1, front; if (all) C = all[k % all.length];
     if (A.move === 'orbit') { const a = t * 1.7 + k * 0.8976; X = Math.cos(a) * 14; Y = -9 + Math.sin(a) * 5 + Math.sin(t * 2 + k * 2) * 4; front = Math.sin(a) > 0; }
     else if (A.move === 'bolt') { if (k > 2) break; const q = (t * 1.4 + k * 0.37) % 1; front = k !== 1; if (q > 0.3 || front === under) continue;   // (a short crackle now here, now there: a line, not a flash)
       const n = Math.floor(t * 1.4 + k * 0.37), px = ((h2(n, k) % 25) - 12); ctx.globalAlpha = a0 * (1 - q / 0.3); let bx = px; for (let j = 0; j < 8; j++) { const nx = bx + (h2(n * 9 + j, k) % 5) - 2; ctx.fillStyle = j % 3 ? C[1] : C[0]; ctx.fillRect(Math.round(x + Math.min(bx, nx)), Math.round(y - 23 + j * 3), Math.abs(nx - bx) + 1, 1); ctx.fillRect(Math.round(x + nx), Math.round(y - 23 + j * 3), 1, 3); bx = nx; } continue; }
@@ -64,7 +68,7 @@ export function drawAura(ctx, i, x, y, t, under) {
 }
 function repaint(src, S, tm) {
   const w = src.width, h = src.height, from = pixelsOf(src), c = mkCanvas(w, h), x = c.getContext('2d'), out = x.createImageData(w, h), D = out.data;
-  const keep = new Set([INK, OUTLINE, tm.color, tm.shade, tm.light, ...tm.flame].map(k => rgb(k).join())), ramp = S.cols.map(rgb), gem = S.gem.map(rgb), fleck = S.fleck && rgb(S.fleck);
+  const keep = new Set([INK, OUTLINE, tm.color, tm.shade, tm.light, ...tm.flame].map(k => rgb(k).join())), ramps = (S.bands || [S.cols]).map(c => c.map(rgb)), gem = S.gem.map(rgb), fleck = S.fleck && rgb(S.fleck);
   for (let p = 0; p < w * h; p++) {
     const o = p * 4, r = from[o], g = from[o + 1], b = from[o + 2], a = from[o + 3]; let to = [r, g, b];
     if (a > 200 && !keep.has(r + ',' + g + ',' + b)) {
@@ -72,6 +76,7 @@ function repaint(src, S, tm) {
       if (lum > 34) {
         if (b > r + 25 && g > r + 15) to = gem[lum > 235 ? 0 : lum > 190 ? 1 : 2];                       // crystal
         else if (sat < 0.32 || (r >= g && g >= b && (g - b) < (r - b) * 0.72 && sat < 0.66 && r < 225)) {   // stone and wood
+          const ramp = ramps[(((p % w) + ((p / w) | 0)) >> 3) % ramps.length];
           to = ramp[Math.min(ramp.length - 1, Math.floor(Math.max(0, lum - 34) / 200 * ramp.length))];
           if (fleck && inPattern(S, p % w, (p / w) | 0)) to = fleck;
         }
@@ -80,4 +85,46 @@ function repaint(src, S, tm) {
     D[o] = to[0]; D[o + 1] = to[1]; D[o + 2] = to[2]; D[o + 3] = a;
   }
   x.putImageData(out, 0, 0); return c;
+}
+
+// ---- weapon trails ----
+// The sweep behind a swing (s: where, which way, with what, how old). In the weapon's rarity's colour, or in your trail's: a light edge and two
+// deeper colours inward, and with some of them little shapes that ride the end of the blade and stay hanging a moment.
+export const trailCols = (i, k = 0) => { const T = SKINS.trail[i]; return T.sets ? T.sets[k % T.sets.length] : T.cols; };
+export function drawSlash(ctx, s) {
+  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, k = Math.min(1, s.age / 0.14), a0 = ctx.globalAlpha;
+  const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
+  if (k < 1) {
+    ctx.globalAlpha = a0 * (1 - k);
+    if (thrust) {
+      const r0 = D.reach * 0.35, r1 = D.reach + 2;
+      for (let i = -1; i <= 1; i++) {
+        const px = -Math.sin(s.aim) * i * 2, py = Math.cos(s.aim) * i * 2, C = skin ? trailCols(skin, i + 1 + (s.turn || 0)) : null;
+        pline(ctx, s.x + Math.cos(s.aim) * (r0 + k * 6) + px, s.y - 7 + Math.sin(s.aim) * (r0 + k * 6) + py, s.x + Math.cos(s.aim) * r1 + px, s.y - 7 + Math.sin(s.aim) * r1 + py, i === 0 ? (C ? C[1] : '#ffffff') : C ? C[2] : s.col);
+      }
+    } else {
+      const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3), many = skin && T.sets ? T.sets.length : 1;
+      for (let i = 0; i <= n * sweep; i++) {
+        const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n, C = skin ? trailCols(skin, Math.floor((i / (n + 1)) * many)) : null;
+        for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
+          ctx.fillStyle = C ? C[r > D.reach - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach - 3 ? '#ffffff' : s.col;
+          ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
+        }
+      }
+    }
+  }
+  if (skin && T.bit) for (let i = 0; i < 4; i++) {
+    const v = (s.age - i * 0.03) / (s.max - 0.1); if (v < 0 || v >= 1) continue;
+    const an = thrust ? s.aim : s.aim + s.side * D.arc * ((i + 0.5) / 4 - 0.5), r = thrust ? D.reach * (0.45 + i * 0.2) : D.reach - 1 + v * 4;
+    ctx.globalAlpha = a0 * Math.min(1, (1 - v) * 1.8); drawBit(ctx, T.bit, s.x + Math.cos(an) * r + (thrust ? -Math.sin(an) * (i % 2 ? 3 : -3) : 0), s.y - 6 + Math.sin(an) * r * 0.85 + v * 3, T.cols, i + Math.floor(s.age * 8));
+  }
+  ctx.globalAlpha = a0;
+}
+export const slashTime = skin => ((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14);
+// The streak behind an arrow in flight: x, y its middle, a the way it's going.
+export function drawStreak(ctx, i, x, y, a, t) {
+  const T = SKINS.trail[i], ca = Math.cos(a), sa = Math.sin(a), a0 = ctx.globalAlpha; if (!T || !T.tier) return;
+  for (let k = 11; k >= 0; k--) { const d = 8 + k * 2, C = trailCols(i, k >> 1); ctx.globalAlpha = a0 * (0.9 - k * 0.07); ctx.fillStyle = C[T.sets ? 2 : k < 3 ? 1 : k < 8 ? 2 : 3]; ctx.fillRect(Math.round(x - ca * d) - (k < 6 ? 1 : 0), Math.round(y - sa * d), k < 6 ? 2 : 1, k < 6 ? 2 : 1); }
+  if (T.bit) for (let k = 0; k < 3; k++) { const v = (t * 3 + k / 3) % 1, d = 10 + v * 24; ctx.globalAlpha = a0 * (1 - v); drawBit(ctx, T.bit, x - ca * d - sa * Math.sin(t * 9 + k * 2) * 3, y - sa * d + ca * Math.sin(t * 9 + k * 2) * 3, T.cols, k); }
+  ctx.globalAlpha = a0;
 }

@@ -47,7 +47,7 @@ if (!a.m || !b.m) fail('both should have the match');
 else {
   const fa = a.m.fighters.find(f => f.id === a.you), fb = a.m.fighters.find(f => f.id === b.you);
   if (!fa || !fb || fa.team !== fb.team) fail('the room should play on one team');
-  { const seen = b.m.fighters.find(f => f.id === a.you); if (JSON.stringify(seen && seen.look.skins) !== '[3,0,2,0,0]') fail('Bob should see Ann’s skins from crates (and not one that doesn’t exist): ' + JSON.stringify(seen && seen.look)); }
+  { const seen = b.m.fighters.find(f => f.id === a.you); if (JSON.stringify(seen && seen.look.skins) !== '[3,0,2,0,0,0,0]') fail('Bob should see Ann’s skins from crates (and not one that doesn’t exist): ' + JSON.stringify(seen && seen.look)); }
   console.log('teams of', a.m.cfg.match.teamSize, '· Ann is', fa && fa.name, 'on team', fa && fa.team, '· updates so far', a.updates);
   if (!b.notes.some(t => t.includes('refresh')) || a.notes.length || !b.m.noMortar) fail('someone on an old page is told to refresh, and nothing their page can’t draw turns up: ' + JSON.stringify([a.notes, b.notes, b.m.noMortar]));
   await sleep(4500);                                         // past the countdown
