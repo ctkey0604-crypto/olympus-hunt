@@ -1,9 +1,15 @@
 # Hearthenfell · notes
 
-Updated 25 Dec 2026, version **0.13.1** (the one version number lives in `package.json`; the build puts it in the lobby, the
+Updated 25 Dec 2026, version **0.13.2** (the one version number lives in `package.json`; the build puts it in the lobby, the
 start screen and the app). `PLAN.md` (same folder) has the game, the decisions behind it and the project layout. This
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
+
+## 0.13.2 (built 25 December 2026, NOT live yet: it waits for Connor's go-ahead): Sound and Music each do their own thing
+
+Connor: "the music and sound button dont work sepperatly". Sound off turned the whole output down, the music with it (`setMuted`, audio.js). Now it's the effects and the world around you only (`fxLoud`: A.fx, A.amb), in the pause menu and in Settings; the music has its own button, as before. **M** still silences everything, and again brings back what was on (`hush`, main.js). `sound_check` listens to each of them; it fails on 0.13.1.
+
+`tools/try.mjs` (new): what a number does, over whole matches, next to today's: `node tools/try.mjs "BUILDINGS.mortar.dmg=120"`.
 
 ## 0.13.1 (LIVE since 25 December 2026, Worker 30ada1f9; back to 0.13.0: `npx wrangler rollback 8d3c5142-2018-4ab0-88c3-e3da649bcc07`): the Mortar hits harder, mills and quarries help whoever is short
 
@@ -1255,6 +1261,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `chest_check` · `spell_check` · `adapt_check` · `chat_check` · `follow_check` · `net_check` | one part of the rules each (the comment at the top of each says what) |
 | `node tools/audit.mjs [laptop\|chromebook\|pixel7\|iphone13]` | a picture of every screen, and any errors |
 | `node tools/compare_view.mjs <old arena folder> [moments]` | the same moments drawn by two versions, pixel by pixel: for drawing changes that shouldn't show |
+| `node tools/try.mjs "PIECES.hearth.hp=300; CFG.fighter.hp=140"` (about 3 minutes; `--n`, `--team`, `--seed`) | what a number does: whole matches, bots only, today's and yours on the same maps, side by side, with how much is chance |
 | `node tools/bench_view.mjs <old.html> <new.html[+mechs\|+mortars\|+man]> [--calm] [--mechs] [--rate 6]` (run it alone) | how long a frame takes in two builds, on a slowed phone |
 
 **Don't run `node build.mjs` just before or during the online checks:** the local server restarts and drops everybody.

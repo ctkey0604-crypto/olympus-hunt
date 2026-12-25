@@ -6,7 +6,8 @@
 
 export const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
 const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
-let muted = false;
+let muted = false;                                      // Sound off: the effects and the sounds around you. The music has its own button (music.js)
+const fxLoud = () => (muted ? 0 : VOL.fx);
 try { muted = localStorage.getItem('arena.muted') === '1'; Object.assign(VOL, JSON.parse(localStorage.getItem('arena.vol') || '{}')); } catch (e) { /* storage may be off */ }
 export const volume = k => VOL[k];
 export function setVolume(k, v) {
@@ -14,8 +15,8 @@ export function setVolume(k, v) {
   try { localStorage.setItem('arena.vol', JSON.stringify(VOL)); } catch (e) { /* fine */ }
   if (!A.ac) return;
   const g = k === 'music' ? A.music : A.fx;
-  g.gain.setTargetAtTime(VOL[k], A.ac.currentTime, 0.05);
-  if (k === 'fx') A.amb.gain.setTargetAtTime(VOL.fx, A.ac.currentTime, 0.05);
+  g.gain.setTargetAtTime(k === 'music' ? VOL.music : fxLoud(), A.ac.currentTime, 0.05);
+  if (k === 'fx') A.amb.gain.setTargetAtTime(fxLoud(), A.ac.currentTime, 0.05);
 }
 const LOUD = 0.8;
 
@@ -24,9 +25,9 @@ export function wire(ac) {
   A.ac = ac;
   const lim = ac.createDynamicsCompressor();
   lim.threshold.value = -10; lim.knee.value = 8; lim.ratio.value = 8; lim.attack.value = 0.003; lim.release.value = 0.16;
-  A.master = ac.createGain(); A.master.gain.value = muted ? 0 : LOUD;
+  A.master = ac.createGain(); A.master.gain.value = LOUD;
   A.master.connect(lim); lim.connect(ac.destination);
-  for (const k of ['fx', 'music', 'amb']) { A[k] = ac.createGain(); A[k].gain.value = k === 'music' ? VOL.music : VOL.fx; A[k].connect(A.master); }
+  for (const k of ['fx', 'music', 'amb']) { A[k] = ac.createGain(); A[k].gain.value = k === 'music' ? VOL.music : fxLoud(); A[k].connect(A.master); }
   const sr = ac.sampleRate;
   A.noiseBuf = ac.createBuffer(1, sr, sr);
   const d = A.noiseBuf.getChannelData(0);
@@ -57,7 +58,7 @@ if (typeof document !== 'undefined') {
   addEventListener('pointerdown', () => { if (A.ac && !A.recording && A.ac.state !== 'running') A.ac.resume().catch(() => {}); });   // (some phones want a tap first)
 }
 export const soundOn = () => !!A.ac && (A.ac.state === 'running' || !!A.recording);
-export function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (A.master) A.master.gain.setTargetAtTime(v ? 0 : LOUD, A.ac.currentTime, 0.02); }
+export function setMuted(v) { muted = v; try { localStorage.setItem('arena.muted', v ? '1' : '0'); } catch (e) { /* fine */ } if (A.ac) for (const g of [A.fx, A.amb]) g.gain.setTargetAtTime(fxLoud(), A.ac.currentTime, 0.02); }
 export const isMuted = () => muted;
 
 // ---- the materials ----

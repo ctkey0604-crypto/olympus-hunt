@@ -1,6 +1,6 @@
 // Sound, as far as a machine can tell: every sound the game asks for exists, and in a real match you hear music and the
 // world, more of it when enemies are close, footsteps only when somebody walks, and nothing at all in a hidden tab.
-// (Whether it's any good needs ears: `node tools/record_music.mjs`.)   node test/sound_check.mjs   (about 35 s)
+// (Whether it's any good needs ears: `node tools/record_music.mjs`.)   node test/sound_check.mjs   (about 55 s)
 import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -53,6 +53,13 @@ await p.waitForTimeout(6000);
 const calm = await loud(6); check(calm > 0.002, `music and the world in a calm match (${calm.toFixed(4)})`);
 const steps = async walk => { const a = await p.evaluate(() => window.STARTED); if (walk) await p.keyboard.down('KeyS'); await p.waitForTimeout(1600); if (walk) await p.keyboard.up('KeyS'); return (await p.evaluate(() => window.STARTED)) - a; };
 const still = await steps(false), walking = await steps(true); check(walking >= still + 4, `footsteps when you walk (${still} sounds started standing still, ${walking} walking)`);
+// The Sound and Music buttons each do their own thing; M does both, and brings back what was on.
+const press = async id => { await p.evaluate(id => document.getElementById(id).click(), id); await p.waitForTimeout(2600); }, says = () => p.evaluate(() => document.getElementById('pSound').textContent + ', ' + document.getElementById('pMusic').textContent);
+await press('pMusic'); { const v = await loud(1.4), b = await steps(true); check(v > 0.0001 && b >= 4, `Music off: you still hear the world (${v.toFixed(5)}) and your footsteps (${b} sounds)`); }
+await press('pSound'); { const b = await steps(true), v = await loud(1.4); check(v < 0.00005 && !b, `Sound off too: nothing (${v.toFixed(5)}, ${b} sounds)`); }
+await press('pMusic'); { const v = await loud(2.8); check(v > 0.002, `Music on, Sound off: the music plays (${v.toFixed(4)})`); }
+await p.keyboard.press('KeyM'); await p.waitForTimeout(2600); { const v = await loud(1.4); check(v < 0.00005, `M: nothing (${v.toFixed(5)})`); }
+await p.keyboard.press('KeyM'); await p.waitForTimeout(300); check(await says() === 'Sound: off, Music: on', `M again: as it was (${await says()})`); await press('pSound');
 await p.evaluate(() => {                                  // four enemies in your face, who never land a blow
   clearInterval(window.HOLD); const G = window.ARENA, m = G.m, foes = m.fighters.filter(f => f.team !== G.me.team).slice(0, 4);
   setInterval(() => { G.me.hp = G.me.maxHp || 125; for (const f of m.fighters) if (f !== G.me && !foes.includes(f)) { f.alive = false; f.respawnT = 999; } foes.forEach((f, i) => { f.alive = true; f.hp = 100; f.act = null; f.swingCd = 9; f.x = G.me.x + (i < 2 ? -50 : 50); f.y = G.me.y + (i % 2 ? -34 : 34); }); }, 30);

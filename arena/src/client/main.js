@@ -907,6 +907,14 @@ function fsLabels() {
 }
 // A short buzz on phones that can (Settings: Vibration): hit, a takedown, a fall.
 function buzz(ms) { if (Settings.buzz !== false && Input.mode === 'touch' && G.state === 'play') try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not on this phone */ } }
+// M: everything off, or back the way it was. (The buttons are for one of the two.)
+let hushed = null;
+function hush() {
+  const on = !isMuted() || isMusicOn(), was = on ? null : hushed || [true, true];
+  if (on) hushed = [!isMuted(), isMusicOn()];
+  setMuted(on || !was[0]); setMusic(!on && was[1]); pauseLabels();
+  if (G.state === 'play') toast(on ? 'Sound and music off' : was[0] && was[1] ? 'Sound and music on' : was[0] ? 'Sound on' : 'Music on');
+}
 function pauseLabels() {
   $('pSound').textContent = isMuted() ? 'Sound: off' : 'Sound: on';
   $('pMusic').textContent = isMusicOn() ? 'Music: on' : 'Music: off';
@@ -934,7 +942,7 @@ function boot() {
       if (Input.build.on && e.code === 'Escape') { setBuild(false); return true; }
       setPause(!G.paused); return true;
     }
-    if (e.code === 'KeyM') { setMuted(!isMuted()); if (G.state === 'play') toast(isMuted() ? 'Sound off' : 'Sound on'); return true; }
+    if (e.code === 'KeyM') { hush(); return true; }
     if (e.code === 'Enter' || e.code === 'NumpadEnter') {
       if (G.state === 'title' && !$('menu').hidden && document.activeElement === document.body) { startMatch(); return true; }
       if (G.state === 'play' && !$('results').hidden) { startMatch(); return true; }
