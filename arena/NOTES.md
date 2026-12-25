@@ -5,7 +5,7 @@ start screen and the app). `PLAN.md` (same folder) has the game, the decisions b
 file is how to work on it and where things stand. **New here? Read the next section and "Changing it"; the older
 handoffs below are history.**
 
-## 0.12.2 (not live yet): mills and quarries pay more
+## 0.12.2 (LIVE since 25 December 2026, Worker d6bc6bb5; back to 0.12.1: `npx wrangler rollback 57384e09-faea-4583-9760-d11ff660d36f`): mills and quarries pay more
 
 Connor: "the resource gathering part of it, the machines … don't really help a whole lot. Just make sure it's balanced, but push an update by yourself that involves buffing those maybe a little bit." (25 Dec)
 - **A Lumber mill pays 10 wood (was 6), a Quarry 8 stone (was 4)**, to each living teammate every 10 s (`BUILDINGS.income` in `data.js`). Costs, health, points and the limit of 2 each are the same. Their tips in the build menu now say the amount, and `sim_check` fails if the words and the payout differ.
@@ -14,7 +14,7 @@ Connor: "the resource gathering part of it, the machines … don't really help a
 - **Not higher**, because packs hold 300: at 12 wood 15% of it is lost to full packs, at 18 wood 30% (10% now).
 - All checks pass but `follow_check`, whose "a push should break more of that fort" is a coin flip on its 4 matches, and not from this change: over 40 matches each, a push broke 2.20 pieces against 2.52 at home in 0.12.1, and 2.17 against 1.88 now (both within chance). Any 4 matches fail it 63% of the time in 0.12.1, 45% now. Teammates do come (2.7 against 1.3), they just don't break more. The check is as it was: either the bots or the check should change.
 
-## 0.12.1 (LIVE since 25 December 2026, Worker 57384e09): a menu fades out whole
+## 0.12.1 (went live 25 December 2026, Worker 57384e09): a menu fades out whole
 
 Connor: "it very quickly turns into a half menu … I just want it to fade back to normal". Closing took the panel's name off at once, and its width goes by its name, so Customize and Crates shrank from 560 to 380 px on their way out. Now it keeps its name, size and cards until it has faded (`open` in `menus.js`). `node test/panel_check.mjs`.
 
