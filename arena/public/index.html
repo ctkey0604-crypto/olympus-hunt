@@ -161,7 +161,7 @@ body.building.touch #banner.start{display:none}   /* phones: the start banner gi
 #hud.down #banner{visibility:hidden}
 #respawn{position:absolute;left:50%;top:24%;transform:translateX(-50%);display:grid;gap:8px;justify-items:center;pointer-events:auto;text-shadow:none;
   background:rgba(16,11,8,.6);border-radius:10px;padding:10px 18px 12px;width:max-content;max-width:94vw}
-@media (max-height:500px){#respawn{top:calc(var(--top) + 56px);gap:6px;padding:6px 14px 8px}#respawnText{gap:2px}#respawn #weaponPick button{width:44px;height:38px;place-content:center}#respawn #weaponPick span{display:none}}
+@media (max-height:500px){#respawn{top:calc(var(--top) + 56px);gap:6px;padding:6px 14px 8px}#respawnText{gap:2px}#respawn #weaponPick button{width:38px;height:38px;place-content:center}#respawn #weaponPick{gap:3px;flex-wrap:nowrap}#respawn #weaponPick span{display:none}}
 #respawnText{display:grid;gap:5px;justify-items:center;text-align:center;font-size:14px;line-height:1.3}
 #respawnText em{font-style:normal}
 #respawnText .how{font-size:16px;color:var(--bone)}
@@ -304,7 +304,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #spawnPick:empty{display:none}
 #spawnPick button{padding:6px 10px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);color:var(--bone);font-size:12px}
 #spawnPick button.on{box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold);background:#2a1e19e8}
-#weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:340px}
+#weaponPick{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;align-items:center;max-width:430px}
 #weaponPick:empty{display:none}
 #weaponPick button{display:grid;justify-items:center;gap:2px;width:56px;padding:4px 2px;background:#000c;border:0;border-radius:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
 #weaponPick button img{width:22px;height:22px;image-rendering:pixelated}
@@ -319,7 +319,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #pmActs button.rm small{color:#ff9a84}
 #pmActs button.no{opacity:.5}
 #pmActs button.no small{color:#ff8a6c}
-#tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:13px}   /* at your armory it takes Ship's place */
+#tUp{right:calc(var(--gr) + 126px);bottom:calc(var(--gb) + 4px);width:58px;height:40px;border-radius:20px!important;background:#ebc152aa!important;font-size:11px;letter-spacing:0;padding:0}   /* at your armory it takes Ship's place */
 #touch:has(#tUp:not([hidden])) #tShip{display:none}
 /* (the glow is a picture that fades in and out: a changing shadow would be painted again every frame, blur and all) */
 @keyframes buildHint{0%,100%{opacity:0}50%{opacity:1}}
@@ -1040,8 +1040,8 @@ body.touch.building #toasts div{max-width:min(420px,calc(75vw - var(--gr) - var(
 #tHeal.off{opacity:.45}
 /* phones: the armory's weapons in the gap above your health (chat lines step aside meanwhile); chat lines one each,
    the newest two; messages two lines at most */
-body.touch #armoryPick{left:calc(62.5vw - 126px);bottom:calc(var(--bot) + 54px);gap:3px}
-body.touch #armoryPick button{width:44px;padding:4px 1px 3px;font-size:9px}
+body.touch #armoryPick{left:calc(62.5vw - 147px);bottom:calc(var(--bot) + 54px);gap:3px}
+body.touch #armoryPick button{width:38px;padding:4px 0 3px;font-size:9px}   /* (seven of them, clear of Heal on the narrowest phone) */
 body.touch #armoryPick button img{width:20px;height:20px}
 body.touch:has(#armoryPick:not([hidden])) #chatLog{visibility:hidden}
 body.touch #chatLog p{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -1148,6 +1148,11 @@ body.partychat #tip{display:none}
 @media (max-height:500px){#partyChat{left:max(12px,env(safe-area-inset-left));transform:none;bottom:max(8px,env(safe-area-inset-bottom));width:min(300px,30vw);font-size:12px;gap:4px}#pcLines{max-height:40px;padding:3px 7px}#pcIn{padding:4px 8px}#pcForm button{padding:0 10px}}
 /* a phone's keyboard covers the bottom half: while you type, the chat is at the top */
 @media (pointer:coarse){#partyChat:focus-within{padding:6px;background:#130d0b;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));bottom:auto;width:min(460px,70vw);z-index:30}#partyChat:focus-within #pcLines{max-height:84px}#partyChat:focus-within #pcLines,#partyChat:focus-within #pcIn{background:#130d0b}}
+/* While you're down, nothing lies on the card or shows through it: on a phone the messages wait, on a computer they sit lower; the shortest phones have no room for chat lines either */
+body.touch #hud.down #toasts{visibility:hidden}
+body:not(.touch) #hud.down #toasts{bottom:calc(var(--bot) + 84px)}
+@media (max-height:350px){body.touch #hud.down #chatLog{visibility:hidden}}
+body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)))}   /* (beside the card, not under its edge) */
 
 </style>
 </head>
@@ -1276,7 +1281,7 @@ body.partychat #tip{display:none}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.14.4</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.15.0</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1361,12 +1366,12 @@ body.partychat #tip{display:none}
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.14.4 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.15.0 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.14.4.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.15.0.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1387,7 +1392,7 @@ body.partychat #tip{display:none}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.14.4";
+const ARENA_VERSION = "0.15.0";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -1778,15 +1783,20 @@ const WEAPONS = {
   sword:  { name: 'Sword',  kind: 'melee', dmg: 18, reach: 24, arc: 2.3, windup: 0.1,  active: 0.09, recover: 0.27, moveMul: 0.6,  knock: 110, lunge: 60, sfx: 'swing' },
   spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.4, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
   axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.54,  moveMul: 0.4,  knock: 150, lunge: 50, sfx: 'heavy' },
+  // Mace: slow and short. Someone it hits while they sprint takes smash times as much and can't sprint again for trip seconds
+  // (they can still walk and roll); everyone else within splash.r of whoever it hits takes splash.dmg of the blow.
+  mace:   { name: 'Mace',   kind: 'melee', dmg: 32, reach: 21, arc: 1.3, windup: 0.3, active: 0.08, recover: 0.5, moveMul: 0.45, knock: 120, lunge: 50, sfx: 'heavy', smash: 1.5, trip: 0.8, splash: { r: 26, dmg: 0.4 } },
+  // Scythe: a wide, slow sweep. Full damage at the end of the blade (beyond tip of its reach), near times that closer in; it pulls instead of pushing.
+  scythe: { name: 'Scythe', kind: 'melee', dmg: 32, reach: 31, arc: 2.8, windup: 0.22, active: 0.1, recover: 0.42, moveMul: 0.5, knock: -40, lunge: 20, sfx: 'reap', tip: 0.5, near: 0.7 },
   // Bow: hold to draw, let go to shoot. A tap is a quick weak shot; a full draw flies faster, further and hits much harder.
   bow:    { name: 'Bow',    kind: 'bow', minDmg: 5, maxDmg: 34, drawTime: 0.75, minSpeed: 380, maxSpeed: 700, minRange: 220, maxRange: 400,
             recover: 0.3, drawMove: 0.5, knock: 60, sfx: 'bow' },
   // The Golem's fists (nobody carries it): a long windup you can see coming. What it does to walls is in config.js.
   slam:   { name: 'Golem', kind: 'melee', dmg: 42, reach: 38, arc: 2.2, windup: 0.55, active: 0.1, recover: 0.75, moveMul: 0.45, knock: 260, lunge: 20, sfx: 'slam' },
 };
-const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger'];
+const WEAPON_IDS = ['sword', 'spear', 'axe', 'bow', 'dagger', 'mace', 'scythe'];
 // How much a bot values each weapon (before rarity). Fists are almost nothing.
-const WEAPON_VALUE = { fists: 0.35, dagger: 0.85, sword: 1, spear: 1, axe: 1.05, bow: 1 };
+const WEAPON_VALUE = { fists: 0.35, dagger: 0.85, sword: 1, spear: 1, axe: 1.05, bow: 1, mace: 1, scythe: 1 };
 
 const RARITY = [
   { name: 'Common',    mult: 1,    color: '#d8ccb4' },
@@ -1811,7 +1821,10 @@ const SPELLS = {
 };
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
-const PAGE = 2;                                      // 1: the Mortar scroll; 2: the Mortar is a building
+const PAGE = 3;                                      // 1: the Mortar scroll; 2: the Mortar is a building; 3: the mace and the scythe
+const OLD_FOR = { mace: 'axe', scythe: 'spear' };     // what an older page gets instead (it can't draw these)
+// The weapon as everyone's page in this match can draw it (m.noNew: someone has a page from before the mace and the scythe).
+const fits = (m, w) => (m.noNew && OLD_FOR[w]) || w;
 const SPELL_WEIGHTS = { mend: 3, fireball: 10, blink: 2, ward: 2, frost: 1.5 };
 const ITEMS = {
   herb:   { name: 'Herbs',  heal: 30, useTime: 1.3, max: 6 },
@@ -1876,7 +1889,7 @@ const BUILDINGS = {
   // The armory: when it goes up (or up a level) everyone alive gets their weapon at once (armTeam, build.js); your team comes back holding the weapon each picked (on the death card), and can walk up and take
   // one. Its level sets how good they are; build an armory onto your armory to raise it (stone and coins).
   armory: {
-    weapons: ['sword', 'spear', 'axe', 'bow', 'dagger'],
+    weapons: ['sword', 'spear', 'axe', 'bow', 'dagger', 'mace', 'scythe'],
     levels: [{ r: 0 }, { r: 1, cost: { stone: 80, coins: 60 }, hp: 300 }, { r: 2, cost: { stone: 140, coins: 120 }, hp: 300 }],
     takeEvery: 1,                                            // seconds between taking weapons there
   },
@@ -1895,7 +1908,7 @@ const TEAMS = [
 ];
 
 // Loot tables. rarity: chances of Common, Fine, Rare, Legendary. Each roll is one item.
-const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5 };
+const WEAPON_WEIGHTS = { dagger: 3, sword: 3, spear: 2.5, axe: 2, bow: 2.5, mace: 2, scythe: 2 };
 // Weapons come mostly from your armory; a chest holds one only now and then (Common or Fine, rarely Rare). The only
 // Legendary weapons: the golden chests in the middle (sometimes) and supply crates. And every weapon breaks when its holder falls, so they never pile up on the ground.
 const LOOT = {
@@ -2046,7 +2059,7 @@ const LOOKS = {
   you: ['#cf6a2f', '#86391a'],
 };
 
-return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, SPELLS, PAGE, SPELL_WEIGHTS, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, botName, freshBotName, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, SKIN_TIERS, SKINS, SKIN_KINDS, lookFrom, LOOKS };
+return { WEAPONS, WEAPON_IDS, WEAPON_VALUE, RARITY, SPELLS, PAGE, OLD_FOR, fits, SPELL_WEIGHTS, ITEMS, PIECES, BUILD_MENU, BUILDINGS, PIECE_BY_KIND, TEAMS, WEAPON_WEIGHTS, LOOT, SHIPMENT, NAMES, botName, freshBotName, CUSTOM, DEFAULT_LOOK, UNLOCKS, unlockLevel, SKIN_TIERS, SKINS, SKIN_KINDS, lookFrom, LOOKS };
 })();
 
 // ---- shared/map.js ----
@@ -2620,7 +2633,7 @@ return { mechCheck, raiseMech, mechWait, boardMech, callMech, hurtMech, updateMe
 
 // ---- shared/build.js ----
 const __shared_build_js = (() => {
-const { PIECES, BUILD_MENU, BUILDINGS } = __shared_data_js;
+const { PIECES, BUILD_MENU, BUILDINGS, fits } = __shared_data_js;
 const { T, TILE_FLAGS, F } = __shared_map_js;
 const { emit } = __shared_events_js;
 const { mechCheck, raiseMech } = __shared_mech_js;
@@ -2857,7 +2870,7 @@ function armTeam(m, a) {
   const A = BUILDINGS.armory, r = A.levels[(a.level || 1) - 1].r;
   for (const f of m.fighters) {
     if (f.team !== a.team || !f.alive || f.mech) continue;
-    if (!f.weapons[0] && !f.weapons[1]) { f.weapons[f.slot] = { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r }; emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...f.weapons[f.slot] }, armory: true }); }
+    if (!f.weapons[0] && !f.weapons[1]) { f.weapons[f.slot] = { w: fits(m, A.weapons.includes(f.pick) ? f.pick : 'sword'), r }; emit(m, 'pickup', { id: f.id, item: { k: 'weapon', ...f.weapons[f.slot] }, armory: true }); }
     else f.weapons = f.weapons.map(w => (w && w.r < r ? { ...w, r } : w));
   }
 }
@@ -2902,7 +2915,7 @@ return { tileOf, pieceAt, sizeOf, isBuilding, footprint, pieceCenter, teamPieces
 // ---- shared/loot.js ----
 const __shared_loot_js = (() => {
 const { rnd, pickWeighted } = __shared_rng_js;
-const { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS, PIECES } = __shared_data_js;
+const { LOOT, WEAPON_WEIGHTS, SHIPMENT, SPELL_WEIGHTS, PIECES, OLD_FOR, fits } = __shared_data_js;
 const { removePiece } = __shared_build_js;
 const { walkableTile, solidAt, propAt } = __shared_physics_js;
 // LOOT: rolling what a chest or shipment holds, and scattering items on the ground.
@@ -2919,7 +2932,7 @@ function rollRarity(m, weights) {
   return +pickWeighted(m, w);
 }
 function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
-  if (kind === 'weapon') return { k: 'weapon', w: pickWeighted(m, weaponWeights), r: rollRarity(m, rarityWeights) };
+  if (kind === 'weapon') return { k: 'weapon', w: fits(m, pickWeighted(m, weaponWeights)), r: rollRarity(m, rarityWeights) };
   if (kind === 'herb') return { k: 'herb', n: 2 };
   if (kind === 'elixir' || kind === 'fire') return { k: kind, n: 1 };
   if (kind === 'spell') return { k: 'spell', s: pickWeighted(m, SPELL_WEIGHTS) };
@@ -2927,8 +2940,13 @@ function makeItem(m, kind, rarityWeights, weaponWeights = WEAPON_WEIGHTS) {
 }
 // Someone's here with a page from before the Mortar was a building, which can't draw one: nobody can build it in this match, and any
 // that stand go, their price back to whoever paid it. (m.noMortar: sent to everyone with the rest of the match, so their menus know.)
-function oldPage(m) {
-  if (m.noMortar) return;
+function oldPage(m, pg = 1) {
+  if (!m.noNew) {
+    m.noNew = true;
+    for (const f of m.fighters) { for (const w of f.weapons) if (w) w.w = fits(m, w.w); if (f.act && OLD_FOR[f.act.w]) f.act = null; }
+    for (const l of m.loot) if (l.item.k === 'weapon') l.item.w = fits(m, l.item.w);
+  }
+  if (pg >= 2 || m.noMortar) return;
   m.noMortar = true; m.projectiles = m.projectiles.filter(p => p.kind !== 'mortar');
   for (const f of m.fighters) if (f.act && f.act.type === 'man') f.act = null;
   for (const b of Object.values(m.builds)) if (b.kind === 'mortar') {
@@ -3079,7 +3097,7 @@ function actFighter(m, f, I, dt) {
   }
   if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
   // Sprint: held, while moving, with stamina left, not attacking.
-  f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
+  f.sprinting = !!I.sprint && ml > 0.3 && m.time >= (f.tripT || 0) && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
   if (f.sprinting) useStamina(m, f, (calm(m, f) ? C.sprintEasy : C.sprintCost) * dt);
   // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
   if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
@@ -3143,6 +3161,7 @@ function updateSwing(m, f, dt) {
 
 function meleeHits(m, f, a, D) {
   if (m.guess) return;                                    // (your own screen, ahead of the server: match.js guessTick)
+  const struck = [];
   for (const g of bodies(m)) {
     if (!g.alive || g === f || g.team === f.team || a.hit.includes(g.id)) continue;
     const d = Math.hypot(g.x - f.x, g.y - f.y);
@@ -3153,8 +3172,18 @@ function meleeHits(m, f, a, D) {
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
-    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1);
-    if (hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) f.hits++;
+    const run = D.smash && g.sprinting, tip = D.tip && d < D.reach * D.tip + g.r ? D.near : 1;   // (the mace on someone sprinting; the scythe closer in than its blade)
+    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * tip;
+    if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * D.knock, Math.sin(ang) * D.knock)) continue;
+    f.hits++; struck.push(g);
+    if (run) { g.tripT = m.time + D.trip; g.sprinting = false; }
+    if (D.splash) emit(m, 'smash', { id: g.id, by: f.id, run: !!run, x: g.x, y: g.y });
+  }
+  // The mace's splash: everyone else close to whoever it hit (once a swing each, not through walls).
+  if (D.splash) for (const c of struck) for (const g of bodies(m)) {
+    if (!g.alive || g.team === f.team || a.hit.includes(g.id) || Math.hypot(g.x - c.x, g.y - c.y) > D.splash.r + g.r || !lineClear(m.map, c.x, c.y, g.x, g.y, f.team)) continue;
+    a.hit.push(g.id); const an = angTo(c.x, c.y, g.x, g.y);
+    hurt(m, g, D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * D.splash.dmg, f, 'melee', a.w, Math.cos(an) * D.knock * 0.5, Math.sin(an) * D.knock * 0.5);
   }
   // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
   // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to
@@ -3691,7 +3720,7 @@ const { rnd, pick, hash } = __shared_rng_js;
 const { generateMap } = __shared_map_js;
 const { moveCircle, nearestOpen, walkableTile, flagsAt, legs, bodies, propAt } = __shared_physics_js;
 const { F } = __shared_map_js;
-const { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName } = __shared_data_js;
+const { PIECES, WEAPONS, ITEMS, LOOKS, TEAMS, BUILDINGS, CUSTOM, SPELLS, SKINS, lookFrom, freshBotName, fits } = __shared_data_js;
 const { rollItems, shipItems, spawnLoot } = __shared_loot_js;
 const { emit } = __shared_events_js;
 const { clamp } = __shared_util_js;
@@ -3762,7 +3791,7 @@ function makeFighter(m, o) {
     id: m.nextId++, name: o.name, team: o.team, ctrl: 'bot', look: o.look,
     x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, wx: 0, wy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
-    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
+    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, tripT: 0, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, assists: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, fightT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
@@ -3784,7 +3813,7 @@ function armoryWeapon(m, f) {
   const a = Object.values(m.builds).find(b => b.team === f.team && b.kind === 'armory');
   if (!a) return null;
   const A = BUILDINGS.armory;
-  return { w: A.weapons.includes(f.pick) ? f.pick : 'sword', r: A.levels[(a.level || 1) - 1].r };
+  return { w: fits(m, A.weapons.includes(f.pick) ? f.pick : 'sword'), r: A.levels[(a.level || 1) - 1].r };
 }
 // What you come back with: your armory's weapon if your team has one standing, else nothing but fists.
 function arm(m, f) {
@@ -3876,7 +3905,7 @@ function respawn(m, f) {
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
-  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, tripT: 0, exhausted: false,
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
@@ -4431,7 +4460,7 @@ function brain(m, f) {
   // Jobs: one builder and one guard per team (when there are enough bots), the rest fight.
   const mates = m.fighters.filter(g => g.team === f.team && g !== f && g.bot);
   const role = !mates.some(g => g.bot.role === 'builder') ? 'builder' : !mates.some(g => g.bot.role === 'guard') && mates.length >= 2 ? 'guard' : 'fighter';
-  const pick = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1 });
+  const pick = role === 'builder' ? 'axe' : role === 'guard' ? (rnd(m) < 0.5 ? 'bow' : 'spear') : pickWeighted(m, { sword: 3, spear: 2, bow: 2, axe: 1.5, dagger: 1, mace: 1.5, scythe: 1.5 });
   // Habits, so no two bots play quite alike (and none plays like a machine): some steer like keyboard players (eight
   // directions, a little zigzag on a long walk), some stop now and then to look around, some celebrate a takedown.
   const habits = { keys: rnd(m) < 0.6, look: rnd(m), pause: rnd(m), cheer: rnd(m) };
@@ -6075,6 +6104,8 @@ const ICONS = {
   spear:  ['.......hw', '......hWh', '.......n.', '......n..', '.....n...', '....n....', '...n.....', '..n......', '.n.......'],
   axe:    ['...hhh...', '..hhhhh..', '..hWWn...', '...hn....', '...n.....', '..n......', '.n.......', 'n........'],
   bow:    ['..nnw...', '.n..w...', 'n...w...', 'n...w...', 'n...w...', 'n...w...', '.n..w...', '..nnw...'],
+  mace:   ['....h.h..', '...hhhhh.', '....hWWhh', '...hhWhh.', '....hhhhh', '...n.h.h.', '..n......', '.n.......', 'n........'],
+  scythe: ['..WWWWn..', '.hWhhhn..', 'hW...nn..', 'h....n...', '.....n...', '....n....', '....n....', '...n.....', '...n.....'],
   fists:  ['.s.s.s..', 'sssssss.', 'sSsSsSs.', 'sssssssS', 'SSSSsssS', '.ssSSssS', '..sssSS.', '..NnnN..', '..NnnN..'],   // a clenched fist and a leather cuff
   herb:   ['..g.g..', '.gGgGg.', 'gGgggGg', '.ggGgg.', '..yny..', '...n...', '..n.n..'],
   elixir: ['..NN..', '..ww..', '..ww..', '.rrrr.', 'rrwrrr', 'rrrrRr', '.rrRR.'],
@@ -7655,13 +7686,13 @@ function fillPoly(ctx, pts, col) {
 const TURNS = 72 / (Math.PI * 2);
 // So each way it can be held (not thrust out or drawn back) is drawn once, then it's one picture instead of 15 to 60 little
 // boxes: with everyone in a fight, those were over half of all the drawing there was.
-const HELD = new Map(), KIND = { dagger: 0, sword: 1, spear: 2, axe: 3, bow: 4 };
+const HELD = new Map(), KIND = { dagger: 0, sword: 1, spear: 2, axe: 3, bow: 4, mace: 5, scythe: 6 };
 function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
   if (ext || drawFrac || ctx.globalAlpha !== 1) return drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge);
   const n = ((Math.round(a * TURNS) % 72) + 72) % 72, key = (KIND[w] * 8 + r) * 144 + n * 2 + (edge > 0 ? 1 : 0); let c = HELD.get(key);
   if (!c) {
     if (HELD.size > 1200) HELD.clear();
-    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = 18, wide = w === 'axe' || w === 'bow' ? 10 : 5;   // (no bigger than it has to be)
+    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = w === 'scythe' ? 21 : 18, wide = w === 'scythe' ? 14 : w === 'axe' || w === 'bow' ? 10 : w === 'mace' ? 7 : 5;   // (no bigger than it has to be)
     const W = Math.ceil(co * long + si * wide), H = Math.ceil(si * long + co * wide);
     c = mkCanvas(W * 2 + 1, H * 2 + 1); drawWeaponNow(c.getContext('2d'), w, r, W, H, n / TURNS, 0, 0, edge); HELD.set(key, c);
   }
@@ -7699,6 +7730,27 @@ function drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
       ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 8), Math.round(hy + s * 8), 1, 1);
       break;
     }
+    case 'mace': {
+      // a short thick handle and a flanged iron head, the same from every side
+      seg(ctx, hx, hy, a, -2, 9, '#6b4528', 1);
+      const at = (u, v) => [hx + c * u + px * v, hy + s * u + py * v], eight = R => [0, 1, 2, 3, 4, 5, 6, 7].map(i => at(11.5 + R * Math.cos((i + 0.5) * Math.PI / 4), R * Math.sin((i + 0.5) * Math.PI / 4)));
+      fillPoly(ctx, eight(4.9), INK); fillPoly(ctx, eight(3.7), '#8b929a');
+      for (const [u, v] of [[15.6, 0], [11.5, 4.1], [11.5, -4.1]]) { const [X, Y] = at(u, v); ctx.fillStyle = INK; ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 3, 3); }
+      for (const [u, v] of [[15.2, 0], [11.5, 3.7], [11.5, -3.7]]) { const [X, Y] = at(u, v); ctx.fillStyle = bl; ctx.fillRect(Math.round(X), Math.round(Y), 1, 1); }
+      ctx.fillStyle = bl; { const [X, Y] = at(11.5, 0); ctx.fillRect(Math.round(X) - 1, Math.round(Y) - 1, 2, 2); }
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 6), Math.round(hy + s * 6), 1, 1);
+      break;
+    }
+    case 'scythe': {
+      // a long handle, and at its end a blade that curves away to the side it's moving toward, down to a point
+      seg(ctx, hx, hy, a, -5, 15, '#7a5232', 1);
+      const at = (u, v) => [hx + c * u + px * v, hy + s * u + py * v];
+      fillPoly(ctx, [at(17.3, -1.6), at(18, 3.5), at(16.4, 8.6), at(12, 12.6), at(11.4, 11.4), at(13, 7), at(13, 2.5), at(12.4, -1.6)], INK);
+      fillPoly(ctx, [at(16.3, -0.6), at(16.9, 3.5), at(15.4, 8), at(12.5, 11.2), at(14.2, 7), at(14.2, 2.5), at(13.6, -0.6)], '#a7adb3');
+      pline(ctx, ...at(14, 1.5), ...at(14.2, 6.5), bl); pline(ctx, ...at(14.2, 6.5), ...at(12.6, 11), bl);   // the cutting edge: the inside of the curve
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 11), Math.round(hy + s * 11), 1, 1);
+      break;
+    }
     case 'bow': {
       // A short hunting bow: about as tall as the fighter's chest, not the whole fighter.
       const H = 5, pull = drawFrac * 3.5, arc = (k) => 2.5 * (1 - (k / H) ** 2);
@@ -7727,12 +7779,14 @@ function carryAngle(w, aim, dir, flip) {
     case 'dagger': return mixAngle(aim, side ? R(1.2, Math.PI - 1.2) : dir === 'front' ? DOWN : -DOWN, 0.45);
     case 'spear':  return mixAngle(aim, side ? R(-0.9, -Math.PI + 0.9) : dir === 'front' ? DOWN - 0.45 : -DOWN - 0.35, 0.45);
     case 'axe':    return mixAngle(aim, side ? R(-2.3, -Math.PI + 2.3) : dir === 'front' ? DOWN - 0.8 : -DOWN + 0.6, 0.6);
+    case 'mace':   return mixAngle(aim, side ? R(-2.1, -Math.PI + 2.1) : dir === 'front' ? DOWN - 0.7 : -DOWN + 0.6, 0.5);   // on the shoulder, like the axe
+    case 'scythe': return mixAngle(aim, side ? R(-1.2, -Math.PI + 1.2) : dir === 'front' ? DOWN - 0.6 : -DOWN - 0.4, 0.55);
     case 'bow':    return mixAngle(aim, side ? R(0.6, Math.PI - 0.6) : dir === 'front' ? DOWN : -DOWN, 0.35);
   }
   return aim;
 }
 // How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
-const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, bow: 230, fists: 300 };
+const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, mace: 110, scythe: 110, bow: 230, fists: 300 };
 // Eight ways to face, by where you aim: east, south-east, south... (screen y points down). Each is a view and whether
 // it's flipped (the views are drawn turned to the right).
 const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true], ['side', true], ['bdiag', true], ['back', false], ['bdiag', false]];
@@ -7784,17 +7838,18 @@ function poseOf(m, f, t, st) {
     let side = a.side ? -1 : 1;
     // The axe always chops from up high: it starts at whichever end of its sweep is nearer overhead and comes down
     // and across (swinging up from the hip looked like a scoop). Its blade leads, from the wind-up on.
-    if (a.w === 'axe') { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
+    const over = a.w === 'axe' || a.w === 'mace', back = a.w === 'mace' ? 1.1 : 0;   // (back: the mace goes up further than its short blow is wide)
+    if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
     out.edge = side;
     if (a.t < S.windup) {
       const p = a.t / S.windup;
-      out.frame = a.w === 'axe' ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
-      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = a.w === 'axe' ? f.aim - side * (S.arc / 2 + 0.45 * p) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
+      out.frame = over ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
+      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = over ? f.aim - side * (S.arc / 2 + (0.45 + back) * p) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
       out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
-      else out.ang = a.aim - side * (S.arc / 2) + side * S.arc * e - side * S.arc * 0.3 * rec;
+      else out.ang = a.aim - side * (S.arc / 2 + back * (1 - e)) + side * S.arc * e - side * S.arc * 0.3 * rec;
     }
     return stride(f, st, out);
   }
@@ -8689,7 +8744,7 @@ function drawSlash(ctx, s) {
     const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3);
     for (let i = 0; i <= n * sweep; i++) {
       const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n;
-      for (let r = D.reach * 0.55; r <= D.reach; r += 2) {
+      for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
         ctx.fillStyle = r > D.reach - 3 ? '#ffffff' : s.col;
         ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
       }
@@ -9936,7 +9991,7 @@ return { Input, setBuild, bindInput, atMortar, mortarSpot, autoSpot, autoAim, AI
 
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
-const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
+const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } = __shared_data_js;
 const { weaponOf, spellOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck, countOf, sizeOf, pieceAt } = __shared_build_js;
@@ -9969,6 +10024,7 @@ const set = (id, prop, v) => { const k = id + prop; if (cache[k] !== v) { cache[
 const cls = (id, c, on) => { const k = id + '.' + c; if (cache[k] !== on) { cache[k] = on; $(id).classList.toggle(c, on); } };
 const fmtTime = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const weaponsIn = m => BUILDINGS.armory.weapons.filter(w => !(m.noNew && OLD_FOR[w]));   // (someone here has an older page: no mace, no scythe)
 const weaponName = w => (w.r ? RARITY[w.r].name + ' ' : '') + WEAPONS[w.w].name;
 const itemName = it => it.k === 'spell' ? (SPELLS[it.s] || { name: 'Spell scroll' }).name : it.k === 'weapon' ? weaponName(it) : it.k === 'coins' ? `${it.n} coins` : (it.k === 'herb' || it.k === 'elixir' || it.k === 'fire') ? `${ITEMS[it.k].name}${it.n > 1 ? ' x' + it.n : ''}` : ITEMS[it.k].name;
 
@@ -10163,7 +10219,7 @@ function updateHud(m, me, o) {
     if (cache.weaponPick !== wkey) {
       cache.weaponPick = wkey;
       const r = a ? BUILDINGS.armory.levels[(a.level || 1) - 1].r : 0;
-      $('weaponPick').innerHTML = a ? BUILDINGS.armory.weapons.map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
+      $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
     const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
@@ -10210,7 +10266,7 @@ function updateHud(m, me, o) {
     const r = atArmory.item.r, held = me.weapons.map(w => (w ? w.w + w.r : '')).join(','), key = r + ':' + o.pick + ':' + held;
     if (cache.armoryPick !== key) {
       cache.armoryPick = key;
-      $('armoryPick').innerHTML = BUILDINGS.armory.weapons.map(w => {
+      $('armoryPick').innerHTML = weaponsIn(m).map(w => {
         const has = me.weapons.some(x => x && x.w === w && x.r >= r);
         return `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}${has ? ' has' : ''}" style="--r:${RARITY[r].color}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`;
       }).join('');
@@ -10578,6 +10634,8 @@ const SFX = {
   swing:  (d, t) => { air(d, t, 0.8, 650, 2000, 0.16); },
   thrust: (d, t) => { air(d, t, 0.9, 1400, 3000, 0.12, 1.4); },
   heavy:  (d, t) => { air(d, t, 0.7, 300, 1000, 0.26, 0.8); tone(d, t, 0.24, 0.16, 'sine', 90, 55, 0.06); },
+  reap:   (d, t) => { air(d, t, 0.85, 500, 2400, 0.24, 1.1); },                                                              // the scythe: one long sweep
+  smash:  (d, t) => { thud(d, t, 0.9, 85, 0.2); plate(d, t, 0.35, 0.7); noise(d, t, 0.12, 0.4, 'lowpass', 900, 200); },       // the mace landing
   punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
   hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
   hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
@@ -12909,7 +12967,7 @@ const LATE_MAX = 9, CARRY = 6;         // the most extra delay, and how long peo
 const SNAP = 72;                       // further off than this (px): no easing, straight there
 const GUESS_MAX = 90;                  // no word from the server for this long: your fighter stops too
 // What your own screen decides about your fighter; everything else (health, coins, what you carry) is the server's.
-const MINE = ['vx', 'vy', 'wx', 'wy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'exhausted', 'sprinting', 'slot', 'moving'];
+const MINE = ['vx', 'vy', 'wx', 'wy', 'aim', 'mx', 'my', 'act', 'rollT', 'rdx', 'rdy', 'rollCd', 'cd', 'swapCd', 'stamina', 'staminaT', 'tripT', 'exhausted', 'sprinting', 'slot', 'moving'];
 // What you do is heard and seen at once; the server's word of the same thing, a moment later, is then skipped.
 const OWN = new Set(['roll', 'swing', 'swap', 'draw', 'shoot', 'throw', 'cast', 'charge', 'raise', 'exhausted', 'healStart', 'noHeal', 'healFull', 'noFire']);
 
@@ -13766,7 +13824,7 @@ function onEvent(e) {
       if (e.cause !== 'fire') sfx(isMe(e.id) ? 'hitMe' : e.broke ? 'shatter' : armorHit ? 'armor' : 'hit', g.x, g.y);
       if (isMe(e.id) && e.cause !== 'fire') buzz(25);
       if (isMe(e.id)) { fx.hurt = e.cause === 'fire' ? Math.max(fx.hurt, 0.15) : 0.4; if (e.cause !== 'fire') { G.shake = Math.max(G.shake, 3); G.hitstop = Math.max(G.hitstop, 0.045); } if (e.broke) toast('Your armor broke!', 'bad'); }
-      if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' ? 0.075 : 0.035); }
+      if (src && isMe(src.id) && e.cause === 'melee') { G.shake = Math.max(G.shake, e.w === 'axe' || e.w === 'mace' ? 3.5 : 1.6); G.hitstop = Math.max(G.hitstop, e.w === 'axe' || e.w === 'mace' ? 0.075 : 0.035); }
       break;
     }
     case 'death': {
@@ -13811,6 +13869,11 @@ function onEvent(e) {
       dust(fx.parts, f.x - (f.rdx || 0) * 3, f.y, 5, 22, EARTH, 3);        // a puff of dust as you push off
       break;
     }
+    case 'smash':                                         // the mace lands: a ring on the ground as wide as its splash, wider and brighter on someone it stopped mid-run
+      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.run ? 32 : 26, life: 0.28, max: 0.28, col: e.run ? '#ffd463' : '#d8ccb4' });
+      sfx('smash', e.x, e.y, e.run ? 1 : 0.7);
+      if (e.run && isMe(e.id)) toast('Knocked out of your sprint', 'bad');
+      break;
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
