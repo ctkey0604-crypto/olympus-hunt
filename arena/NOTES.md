@@ -34,7 +34,7 @@ Connor: his brother's bots "sometimes ... don't do anything", "like they're thin
 
 **Speed** with the forts built up (`bench_view --late 300` and twelve pairs of moments in ordinary play, 200 to 320 s in, six maps): the same as 0.16.1 (-0.06 +- 0.19 ms a frame).
 
-- Passed: 28 of the 37 checks, the browser ones on a page built to try it. Not run yet: `chat`, `chromebook`, `friends`, `mm`, `mortar`, `online`, `party_chat`, `rejoin`, `save`.
+- All 38 checks passed on the final build (30 offline and `busy_check`, 7 online, `mortar_check` both ways). A real 0.16.1 page in a match with the new server, everyone with a mace: same charges on both, its own plain sweep, no errors. Speed again on the final build: -0.12 +- 0.23 ms a frame against 0.16.1.
 
 ## 0.16.1 (LIVE since 26 December 2026, Worker a717cc01-8eee-43f0-909c-004b485d75dc; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
 
