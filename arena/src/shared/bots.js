@@ -341,7 +341,7 @@ function decide(m, f, b) {
     else if (b.role === 'builder') mode = buildJob(m, f, b) || saveJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
     else if (b.role !== 'builder' && !twoBows(f) && f.hp + f.armor > 50 && breakMortar(m, f, b)) mode = 'raid';
-    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || saveJob(m, f, b) || patrol(m, f, b);
+    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b) || saveJob(m, f, b) || patrol(m, f, b);
     else if (b.near > 200 && f.coins >= PIECES.mech.cost.coins * 0.6 && (early = saveJob(m, f, b))) mode = early;   // most of the coins saved: the rest is wood and stone
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
@@ -384,7 +384,8 @@ function withPlayer(m, f, b, eff) {
   if (home || dh > 600 || mates.some(q => q.bot && q.bot.palT > m.time)) { b.palT = 0; return null; }
   if (!(b.palT > m.time)) { if (m.time < (b.palOff || 0)) return null; b.palT = m.time + 12 + rnd(m) * 14; b.palOff = b.palT + 25 + rnd(m) * 25; b.palA = rnd(m) * Math.PI * 2; b.palR = 38 + rnd(m) * 34; }
   if (dh < 130 && errand(m, f, b, 110)) return 'errand';
-  if (dh < b.palR + 34 && b.gkind === 'pal') { b.goal = { x: f.x, y: f.y }; return 'go'; }   // near enough: stands about till they move on
+  if (dh < b.palR + 60 && b.gkind !== 'pal' && nearbyJob(m, f, b, h.x, h.y, 100)) return 'gather';   // near enough: makes itself useful till they move on
+  if (dh < b.palR + 34 && b.gkind === 'pal') { if (nearbyJob(m, f, b, h.x, h.y, 100)) return 'gather'; if (rnd(m) < 0.7) { b.goal = { x: f.x, y: f.y }; return 'go'; } }
   if (rnd(m) < 0.25) { b.palA += (rnd(m) - 0.5) * 2; b.palR = 38 + rnd(m) * 34; }
   const to = nearestOpen(m.map, h.x + Math.cos(b.palA) * b.palR, h.y + Math.sin(b.palA) * b.palR, f.team);
   return run(to.x, to.y, 'pal');
@@ -662,9 +663,10 @@ function raid(m, f, b) {
         const canHit = !hearthSafe(m) || (p.fixed && p.ping);   // (in the safe start only walls and buildings can be hit)
         // wait for whoever is coming (up to three), not a fixed number: in small teams that's one or two
         const coming = m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && (p.ping ? g.bot.role !== 'builder' : g.bot.role === 'fighter') && g.hp + g.armor > 35).length;
-        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) { p.go = true; p.goT = m.time; }
+        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 16))) { p.go = true; p.goT = m.time; }
         else {
           if (p.gun && !p.ping && Math.hypot(p.stage.x - f.x, p.stage.y - f.y) < 90 && raidMortar(m, f, b, fo)) { p.gun = false; return 'build'; }
+          if (!p.ping && Math.hypot(p.stage.x - f.x, p.stage.y - f.y) < 50 && nearbyJob(m, f, b, p.stage.x, p.stage.y, 55)) return 'gather';   // (waiting for the others: a tree or a rock right there)
           b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid';
         }
       }
@@ -740,7 +742,7 @@ function teamBuildPlan(m, team) {
   p.sealed = seals.sealed; p.pref = seals.pref;
   for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
   if (seals.door) p.jobs.push({ kind: 'door', tx: seals.door.tx, ty: seals.door.ty, order: 0 });
-  if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
+  if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 75) {      // buildings once the walls are under way
     const have = k => countOf(m, team, k), wish = [];
     if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Golem is out: up goes its answer
     if (!have('armory')) wish.push('armory');
@@ -749,10 +751,12 @@ function teamBuildPlan(m, team) {
     if (!have('quarry')) wish.push('quarry');
     if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
+    if (have('armory') && have('tower') && have('mill') && have('quarry')) { if (have('quarry') < PIECES.quarry.max) wish.push('quarry'); if (have('mill') < PIECES.mill.max) wish.push('mill'); }   // a second of each
     if (!have('mortar') && have('armory') && have('tower') && !m.noMortar) wish.push('mortar');   // (at home; the second goes up outside a fort being raided: raidMortar)
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
     for (const d of [...Object.values(m.builds).filter(q => q.team === team), ...p.jobs]) if (d.kind === 'door') for (const [x, y] of inFront(m.map.forts[team], d)) taken.add(x + ',' + y);   // (nothing goes up in front of a door)
+    for (const g of m.fighters) if (g.alive && g.ctrl === 'human' && g.team === team) { const x = Math.floor(g.x / TSZ(m)), y = Math.floor(g.y / TSZ(m)); for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) taken.add((x + ox) + ',' + (y + oy)); }   // (nor where a player is standing)
     let k = 0;
     for (const kind of wish) {                       // the first two on the list that have somewhere to go
       if (k >= 2) break;
@@ -1012,6 +1016,17 @@ function gatherJob(m, f, b, res) {
   b.job = { kind: 'gather', res, tx: spot.tx, ty: spot.ty }; b.goal = { x: spot.x, y: spot.y }; b.gkind = 'gather';
   return 'gather';
 }
+// Something to chop within r of a spot, for a bot with nothing else to do just there.
+function nearbyJob(m, f, b, x, y, r) {
+  const TS = TSZ(m), full = m.cfg.gather.max * 0.7;
+  for (const res of f.wood <= f.stone ? ['wood', 'stone'] : ['stone', 'wood']) {
+    if (f[res] > full || twoBows(f)) continue;
+    const s = nearestResource(m, f, b, res === 'wood' ? T.TREE : T.ROCK);
+    if (!s || Math.hypot((s.tx + 0.5) * TS - x, (s.ty + 0.5) * TS - y) > r) continue;
+    b.job = { kind: 'gather', res, tx: s.tx, ty: s.ty }; b.goal = { x: s.x, y: s.y }; b.gkind = 'gather'; return true;
+  }
+  return false;
+}
 // The closest tree (or rock) to me with open ground beside it, that fewer than two teammates are already working on
 // (a whole team on one tree just crowds round it). Kept for a while unless it falls.
 function nearestResource(m, f, b, kind) {
@@ -1221,6 +1236,7 @@ function doJob(m, f, b, I, arrived) {
     I.mx = I.my = 0;
     const ok = buildCheck(m, f, j.piece, j.tx, j.ty);
     if (ok.ok) { I.build = { kind: j.piece, tx: j.tx, ty: j.ty }; b.goal = null; b.job = null; b.thinkT = 0.2; }
+    else if (/standing|in the way/.test(ok.why) && (b.blockT = (b.blockT || 0) + 1 / m.cfg.tickRate) > 1) { b.blockT = 0; b.ignore['t' + j.tx + ',' + j.ty] = m.time + 6; b.goal = null; b.job = null; b.thinkT = 0; }   // (somebody else is standing there, a player most likely: on to something else. The builder waited there for good, and nothing got built)
     else if (/standing|in the way/.test(ok.why)) { const a = angTo(cx, cy, f.x, f.y); I.mx = Math.cos(a); I.my = Math.sin(a); }
     else { b.ignore['t' + j.tx + ',' + j.ty] = m.time + 20; b.goal = null; b.thinkT = 0; }
     return { x: cx, y: cy };

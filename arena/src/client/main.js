@@ -557,8 +557,8 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: slashTime(skinOf(f.look, 'trail')), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
-      sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
+      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, pow: e.pow || 0, max: slashTime(skinOf(f.look, 'trail'), e.pow), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
+      sfx(e.pow > 0.3 ? 'whoosh' : WEAPONS[e.w].sfx, f.x, f.y, e.pow > 0.3 ? 0.7 + e.pow * 0.3 : 0.9);   // (a mace let go: a whoosh, bigger the longer it was held)
       if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
     }

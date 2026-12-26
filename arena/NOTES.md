@@ -11,6 +11,21 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## Next version (pushed as source only, 26 December 2026): teammates that get on with it, the mace without its arc
+
+Connor: his brother's bots "sometimes ... don't do anything", "like they're thinking before they do anything", "like set an armory down or work on getting more quarries or lumber yards out". It was real, and mostly on a real player's team:
+
+- **The builder waited for good.** With somebody standing where a building was to go, a bot steps aside and waits. When that somebody was the player, it waited until they left, and nothing else went up. Now it moves on after a second, and buildings aren't planned where a player is standing.
+- **More hands on buildings.** The guard puts up buildings too (it only did walls, then walked about: patrol was 12 to 16% of all bots' time). Buildings start 45 s into a match (was 60). Once a team has an armory, mill, quarry and tower it goes for a second quarry and a second mill.
+- **Less standing about.** A raid waits 16 s at most for the others (was 30), and whoever waits there, or keeps a player company, chops what's next to them (`nearbyJob`).
+- Every team's bots got this, not only the player's. A player who stands at home, 20 matches: their team's first quarry at 93 s (was 243, and 6 in 20 never had one), tower 89 (was 204), armory 68 (was 79). The other teams: 80, 82, 62 (were 124, 109, 76).
+- 60 bot matches: 6.15 min, Hearths out 2.27, takedowns 138, pieces built 234 a match (was 174), wins 17/18/25.
+- New check: `busy_check`. It fails on 0.16.1.
+
+**The mace**: Connor: "get rid of the little yellow unnecessary strips when the mace charges up ... a little bit more like slash particles ... a sound effect, like a whoosh ... make sure the cosmetic slashing also is compatible". The arc in front of you is gone (an enemy's red warning stays). A charged swing (`pow` on the swing event) has a fuller, longer sweep with short streaks off its end, and a whoosh, both bigger the longer it was held. Drawn by `drawSlash` like every other, so all 14 trails colour it and their leaves, hearts and the rest ride along.
+
+- Passed: all the checks that need no server (27 with `busy`), the browser ones on a page built to try it. The online ones wait for the build.
+
 ## 0.16.1 (LIVE since 26 December 2026, Worker a717cc01-8eee-43f0-909c-004b485d75dc; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
 
 Connor: "just make the mace charge up and swing", "the spinting mechanic is too obscure", "and swing wider". So the mace is one idea now: **hold to charge, let go to swing**. Gone: the extra damage on someone sprinting, and stopping them from sprinting (`smash`, `trip`, `tripT`).
@@ -1400,6 +1415,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
 | `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |
 | `node test/gather_check.mjs` (no browser) | every weapon gathers at the same speed, and a tree or rock gives exactly what it holds |
+| `node test/busy_check.mjs` (no browser) | a player's teammates get their buildings up about as soon as other teams, and don't stand about |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |
 | `node test/mortar_check.mjs` (about 45 s; also `online <address> [an old page's file]`) | the Mortar in the real page: it lands where the ring was, on three phones, with a mouse and with keys; online, two pages in one room |

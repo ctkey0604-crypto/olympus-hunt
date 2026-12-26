@@ -1099,10 +1099,10 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   ctx.globalAlpha = 1;
   // a warning arc while a heavy swing winds up, so it can be rolled away from
   const a = f.act;
-  if (a && a.type === 'swing' && !a.struck && (isMe ? a.ch : WEAPONS[a.w].windup >= 0.14 && !ally)) {
-    const S = WEAPONS[a.w], up = chargeOf(a), k = Math.max(up, a.t / S.windup), n = 12;   // (your own mace too: the arc fills as it charges, gold when it's full)
-    ctx.globalAlpha = 0.2 + 0.4 * k + (up >= 1 ? 0.3 : 0); ctx.fillStyle = isMe ? (up >= 1 ? '#ffd463' : '#f0e4cc') : '#ff7a5c';
-    for (let i = 0; i <= n; i++) { if (isMe && Math.abs(i - n / 2) > (n / 2) * up) continue; const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), up >= 1 ? 2 : 1, up >= 1 ? 2 : 1); }
+  if (a && a.type === 'swing' && !a.struck && WEAPONS[a.w].windup >= 0.14 && !isMe && !ally) {
+    const S = WEAPONS[a.w], up = chargeOf(a), k = Math.max(up, a.t / S.windup), n = 12;
+    ctx.globalAlpha = 0.2 + 0.4 * k; ctx.fillStyle = '#ff7a5c';
+    for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
   if (aura) { ctx.globalAlpha = f.inBush ? 0.6 : 1; drawAura(ctx, aura, x, y, t, false); ctx.globalAlpha = 1; }

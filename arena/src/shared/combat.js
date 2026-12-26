@@ -143,7 +143,7 @@ function updateSwing(m, f, dt, held) {
     a.struck = true; if (!a.ch) a.aim = f.aim;
     f.vx += Math.cos(a.aim) * D.lunge; f.vy += Math.sin(a.aim) * D.lunge;
     f.revealT = m.time + m.cfg.fighter.revealTime;
-    emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim, side: a.side });
+    emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim, side: a.side, pow: +chargeOf(a).toFixed(2) });
   }
   if (a.struck && a.t <= D.windup + D.active + dt * 0.5) meleeHits(m, f, a, D);
   if (a.t >= D.windup + D.active + D.recover) f.act = null;

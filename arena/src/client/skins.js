@@ -92,7 +92,7 @@ function repaint(src, S, tm) {
 // deeper colours inward, and with some of them little shapes that ride the end of the blade and stay hanging a moment.
 export const trailCols = (i, k = 0) => { const T = SKINS.trail[i]; return T.sets ? T.sets[k % T.sets.length] : T.cols; };
 export function drawSlash(ctx, s) {
-  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, k = Math.min(1, s.age / 0.14), a0 = ctx.globalAlpha;
+  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, pow = s.pow || 0, k = Math.min(1, s.age / (0.14 + pow * 0.1)), a0 = ctx.globalAlpha;
   const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
   if (k < 1) {
     ctx.globalAlpha = a0 * (1 - k);
@@ -106,12 +106,19 @@ export function drawSlash(ctx, s) {
       const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3), many = skin && T.sets ? T.sets.length : 1;
       for (let i = 0; i <= n * sweep; i++) {
         const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n, C = skin ? trailCols(skin, Math.floor((i / (n + 1)) * many)) : null;
-        for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
-          ctx.fillStyle = C ? C[r > D.reach - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach - 3 ? '#ffffff' : s.col;
+        for (let r = D.reach * ((D.tip || 0.55) - pow * 0.15); r <= D.reach + pow * 2; r += 2) {   // (a charged mace: a fuller sweep)
+          ctx.fillStyle = C ? C[r > D.reach + pow * 2 - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach + pow * 2 - 3 ? '#ffffff' : s.col;
           ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
         }
       }
     }
+  }
+  // A charged mace throws short streaks off the end of its sweep, in the trail's own colours (pow: how far it was charged).
+  if (pow > 0.3 && !thrust) for (let i = 0, n = Math.round(4 + pow * 5); i < n; i++) {
+    const q = (i + 0.5) / n, v = (s.age - q * 0.05) / (s.max - 0.05); if (v < 0 || v >= 1) continue;
+    const an = s.aim + s.side * D.arc * (q - 0.5), r = D.reach + 1 + v * (7 + (i * 5) % 4 * 2) * pow, C = skin ? trailCols(skin, i) : null, l = 4 * (1 - v);
+    ctx.globalAlpha = a0 * (1 - v) * 0.9; ctx.fillStyle = C ? C[i % 3] : i % 2 ? '#ffffff' : s.col;
+    for (let j = 0; j < l; j++) ctx.fillRect(Math.round(s.x + Math.cos(an - s.side * j * 0.035) * (r - j * 0.6)), Math.round(s.y - 6 + Math.sin(an - s.side * j * 0.035) * (r - j * 0.6) * 0.85), 1, 1);
   }
   if (skin && T.bit) for (let i = 0; i < 4; i++) {
     const v = (s.age - i * 0.03) / (s.max - 0.1); if (v < 0 || v >= 1) continue;
@@ -120,7 +127,7 @@ export function drawSlash(ctx, s) {
   }
   ctx.globalAlpha = a0;
 }
-export const slashTime = skin => ((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14);
+export const slashTime = (skin, pow = 0) => Math.max((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14, pow ? 0.14 + pow * 0.14 : 0);
 // The streak behind an arrow in flight: x, y its middle, a the way it's going.
 export function drawStreak(ctx, i, x, y, a, t) {
   const T = SKINS.trail[i], ca = Math.cos(a), sa = Math.sin(a), a0 = ctx.globalAlpha; if (!T || !T.tier) return;
