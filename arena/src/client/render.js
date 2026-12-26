@@ -5,7 +5,7 @@
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } from '../shared/data.js';
 import { firstBlock, bodies } from '../shared/physics.js';
-import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot } from '../shared/combat.js';
+import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
 import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
@@ -254,13 +254,13 @@ function poseOf(m, f, t, st) {
     let side = a.side ? -1 : 1;
     // The axe always chops from up high: it starts at whichever end of its sweep is nearer overhead and comes down
     // and across (swinging up from the hip looked like a scoop). Its blade leads, from the wind-up on.
-    const over = a.w === 'axe' || a.w === 'mace', back = a.w === 'mace' ? 1.1 : 0;   // (back: the mace goes up further than its short blow is wide)
+    const over = a.w === 'axe' || a.w === 'mace', back = a.w === 'mace' ? 0.55 : 0;   // (back: the mace goes up further than its blow is wide)
     if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
     out.edge = side;
     if (a.t < S.windup) {
-      const p = a.t / S.windup;
+      const p = S.charge ? Math.min(1, a.t / (S.windup - S.charge.lash)) : a.t / S.windup, up = chargeOf(a);   // (a mace is all the way up while it charges, drawn further back, and trembles once it's full)
       out.frame = over ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
-      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = over ? f.aim - side * (S.arc / 2 + (0.45 + back) * p) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
+      if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = over ? f.aim - side * (S.arc / 2 + (0.45 + back) * p + up * 0.3 + (up >= 1 && !a.off ? Math.sin(t * 42) * 0.05 : 0)) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
     } else {
       const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
       out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
@@ -1099,10 +1099,10 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   ctx.globalAlpha = 1;
   // a warning arc while a heavy swing winds up, so it can be rolled away from
   const a = f.act;
-  if (a && a.type === 'swing' && !a.struck && WEAPONS[a.w].windup >= 0.14 && !isMe && !ally) {
-    const S = WEAPONS[a.w], k = a.t / S.windup, n = 12;
-    ctx.globalAlpha = 0.2 + 0.4 * k; ctx.fillStyle = '#ff7a5c';
-    for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
+  if (a && a.type === 'swing' && !a.struck && (isMe ? a.ch : WEAPONS[a.w].windup >= 0.14 && !ally)) {
+    const S = WEAPONS[a.w], up = chargeOf(a), k = Math.max(up, a.t / S.windup), n = 12;   // (your own mace too: the arc fills as it charges, gold when it's full)
+    ctx.globalAlpha = 0.2 + 0.4 * k + (up >= 1 ? 0.3 : 0); ctx.fillStyle = isMe ? (up >= 1 ? '#ffd463' : '#f0e4cc') : '#ff7a5c';
+    for (let i = 0; i <= n; i++) { if (isMe && Math.abs(i - n / 2) > (n / 2) * up) continue; const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), up >= 1 ? 2 : 1, up >= 1 ? 2 : 1); }
     ctx.globalAlpha = 1;
   }
   if (aura) { ctx.globalAlpha = f.inBush ? 0.6 : 1; drawAura(ctx, aura, x, y, t, false); ctx.globalAlpha = 1; }

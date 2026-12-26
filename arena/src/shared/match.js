@@ -58,7 +58,7 @@ function makeFighter(m, o) {
     id: m.nextId++, name: o.name, team: o.team, ctrl: 'bot', look: o.look,
     x: o.x, y: o.y, px: o.x, py: o.y, vx: 0, vy: 0, wx: 0, wy: 0, mx: 0, my: 0, aim: 0, r: C.radius, moving: false,
     hp: C.hp, maxHp: C.hp, armor: 0, alive: true, deathT: 0, killedBy: 0, killedWith: null, respawnT: 0, shieldT: 0,
-    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, tripT: 0, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
+    stamina: C.stamina, maxStamina: C.stamina, staminaT: -9, exhausted: false, sprinting: false, rollT: 0, rollCd: 0, rdx: 0, rdy: 0,
     weapons: [null, null], slot: 0, items: { herb: 0, elixir: 0, fire: 0 }, spell: '', wardT: -9, slowT: -9, coins: 0, wood: 0, stone: 0,
     kills: 0, assists: 0, deaths: 0, dmgDealt: 0, dmgTaken: 0, shots: 0, hits: 0, chests: 0, ships: 0, built: 0, coinsEarned: 0, swings: 0, wrecked: 0, hearthsOut: 0,
     act: null, cd: 0, swapCd: 0, revealT: -9, hurtT: -9, fightT: -9, hurtBy: 0, lastHitBy: 0, lastHitT: -9, inBush: false, prev: {}, bot: null, mech: null,
@@ -172,7 +172,7 @@ function respawn(m, f) {
   else { x = fort.camp.x + (rnd(m) - 0.5) * 24; y = fort.camp.y + (rnd(m) - 0.5) * 24; }
   const p = nearestOpen(m.map, x, y, f.team);
   const C = m.cfg.fighter;
-  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, tripT: 0, exhausted: false,
+  Object.assign(f, { x: p.x, y: p.y, px: p.x, py: p.y, vx: 0, vy: 0, wx: 0, wy: 0, alive: true, hp: f.maxHp, armor: 0, mech: null, r: C.radius, stamina: C.stamina, exhausted: false,
     sprinting: false, rollT: 0, rollCd: 0, act: null, cd: 0, swapCd: 0, shieldT: m.time + m.cfg.match.spawnShield, lastHitBy: 0, prev: {} });
   f.aim = Math.atan2(m.map.cy - f.y, m.map.cx - f.x);
   arm(m, f);
@@ -202,7 +202,7 @@ function moveFighter(m, f, dt) {
   } else {
     let sp = f.mech ? (m.time < f.mech.wakeT ? 0 : m.cfg.mech.speed) : C.speed;
     const a = f.act;
-    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? (carried(f, a) ? C.carry : WEAPONS[a.w].moveMul) : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
+    if (a) sp *= a.type === 'man' ? 0 : a.type === 'swing' ? (carried(f, a) ? C.carry : a.ch && !a.struck ? WEAPONS[a.w].charge.move : WEAPONS[a.w].moveMul) : a.type === 'draw' ? WEAPONS.bow.drawMove : a.type === 'use' ? C.healMoveMul : a.type === 'blast' ? SPELLS.bolt.moveMul : a.type === 'spell' ? SPELLS.fireball.moveMul : C.openMoveMul;
     if (m.time < f.slowT) sp *= SPELLS.frost.slow;            // frost
     if (f.sprinting) sp *= C.sprintMul;
     else if (f.exhausted) sp *= C.exhaustedSpeed;
@@ -220,7 +220,7 @@ function moveFighter(m, f, dt) {
   if (Math.abs(f.vy) < 1) f.vy = 0;
 }
 // Swinging out of a run: you keep going until the blow has landed (act.run: you were really running when it began, so never on swing after swing).
-const carried = (f, a) => a.run && a.t < WEAPONS[a.w].windup + WEAPONS[a.w].active && f.mx * Math.cos(f.aim) + f.my * Math.sin(f.aim) > 0.5;
+const carried = (f, a) => a.run && a.t + (a.ch || 0) < WEAPONS[a.w].windup + WEAPONS[a.w].active && f.mx * Math.cos(f.aim) + f.my * Math.sin(f.aim) > 0.5;
 function moveFighters(m, dt, still) {
   const map = m.map;
   for (const f of m.fighters) {

@@ -176,6 +176,7 @@ const SFX = {
   heavy:  (d, t) => { air(d, t, 0.7, 300, 1000, 0.26, 0.8); tone(d, t, 0.24, 0.16, 'sine', 90, 55, 0.06); },
   reap:   (d, t) => { air(d, t, 0.85, 500, 2400, 0.24, 1.1); },                                                              // the scythe: one long sweep
   smash:  (d, t) => { thud(d, t, 0.9, 85, 0.2); plate(d, t, 0.35, 0.7); noise(d, t, 0.12, 0.4, 'lowpass', 900, 200); },       // the mace landing
+  charged: (d, t) => { plate(d, t, 0.22, 1.3); tone(d, t, 0.14, 0.1, 'triangle', 330, 440); },                                 // a mace all the way up
   punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
   hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
   hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },

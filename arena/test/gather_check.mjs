@@ -27,6 +27,7 @@ const all = (tile, name) => {
   ok(hi / lo < 1.04, `${name}, a second: ${R.map(([w, r]) => `${w} ${r.rate.toFixed(1)}`).join(', ')} (${((hi / lo - 1) * 100).toFixed(0)}% between the best and the worst)`);
   ok(R.every(([, r]) => r.felled > 4 && !r.wrong), `and each one gives exactly what it holds, whatever you use`); return R;
 };
+// (a mace held down charges, swings by itself, and gathers no slower or faster)
 const W = all(T.TREE, 'wood'); all(T.ROCK, 'stone');
 ok(W.find(([w]) => w === 'fists')[1].rate <= 1.01 * Math.max(...W.filter(([w]) => w !== 'fists').map(([, r]) => r.rate)), 'fists are no better than the best weapon');
 { let wrong = 0, most = 0; const { m, me } = setup(), tx = m.map.n >> 1, i = tx * m.map.n + tx;

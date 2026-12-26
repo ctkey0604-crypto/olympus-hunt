@@ -22,14 +22,14 @@ export function natureLeft(m, tx, ty) {
 const swingTime = w => { const D = WEAPONS[w] || WEAPONS.fists; return (Math.floor((D.windup + D.active + D.recover) * 60 + 1e-6) + 1) / 60; };
 
 // A melee hit on the tile at (tx, ty). Returns true if it was a tree or rock.
-export function hitNature(m, f, tx, ty, w, x, y) {
+export function hitNature(m, f, tx, ty, w, x, y, held = 0) {   // held: how long a mace was charged for (that counts as part of the swing)
   const map = m.map;
   if (tx < 0 || ty < 0 || tx >= map.n || ty >= map.n) return false;
   const i = ty * map.n + tx, v = map.tiles[i];
   if (v !== T.TREE && v !== T.ROCK) return false;
   const G = m.cfg.gather, res = v === T.TREE ? 'wood' : 'stone';
   // Whole numbers only: what's left over (a fraction, or more than this tree still had) goes on your next hit. (_gather: in seconds, never more than a swing.)
-  const full = v === T.TREE ? G.tree : G.rock, swing = swingTime(w), have = swing + (f._gather || 0), a = full / G.time;
+  const full = v === T.TREE ? G.tree : G.rock, swing = swingTime(w) + (held || 0), have = swing + (f._gather || 0), a = full / G.time;
   const n = Math.max(1, Math.min(edge(map, tx, ty) ? full : full - map.worn[i], Math.floor(have * a + 1e-6)));
   f._gather = Math.max(0, Math.min(swing, have - n / a));
   const before = f[res];

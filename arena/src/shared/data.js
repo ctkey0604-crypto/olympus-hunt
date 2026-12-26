@@ -10,9 +10,10 @@ export const WEAPONS = {
   sword:  { name: 'Sword',  kind: 'melee', dmg: 18, reach: 24, arc: 2.3, windup: 0.1,  active: 0.09, recover: 0.27, moveMul: 0.6,  knock: 110, lunge: 60, sfx: 'swing' },
   spear:  { name: 'Spear',  kind: 'melee', dmg: 23, reach: 36, arc: 0.6, windup: 0.14, active: 0.1,  recover: 0.4, moveMul: 0.55, knock: 150, lunge: 40, sfx: 'thrust' },
   axe:    { name: 'Axe',    kind: 'melee', dmg: 38, reach: 25, arc: 2.6, windup: 0.32, active: 0.1,  recover: 0.54,  moveMul: 0.4,  knock: 150, lunge: 50, sfx: 'heavy' },
-  // Mace: slow and short. Someone it hits while they sprint takes smash times as much and can't sprint again for trip seconds
-  // (they can still walk and roll); everyone else within splash.r of whoever it hits takes splash.dmg of the blow.
-  mace:   { name: 'Mace',   kind: 'melee', dmg: 32, reach: 21, arc: 1.3, windup: 0.3, active: 0.08, recover: 0.5, moveMul: 0.45, knock: 120, lunge: 50, sfx: 'heavy', smash: 1.5, trip: 0.8, splash: { r: 26, dmg: 0.4 } },
+  // Mace: hold to charge it up, let go to swing (a tap: a quick, light blow). It goes up as usual, waits at the top while you hold (charge.time
+  // seconds to full: charge.mul times dmg; charge.hold more and it swings by itself), and comes down charge.lash after you let go. Everyone
+  // else within splash.r of whoever it hits takes splash.dmg of the blow.
+  mace:   { name: 'Mace',   kind: 'melee', dmg: 24, reach: 21, arc: 2.4, windup: 0.3, active: 0.08, recover: 0.6, moveMul: 0.45, knock: 120, lunge: 50, sfx: 'heavy', charge: { time: 0.6, mul: 2.25, hold: 0.9, lash: 0.1, move: 0.75 }, splash: { r: 26, dmg: 0.4 } },
   // Scythe: a wide, slow sweep in two halves. The outer half (beyond tip of its reach) hooks: far times the damage, and it drags them in
   // (hook: how hard) to where the next one lands in full. Connor: more damage further away made no sense with a pull.
   scythe: { name: 'Scythe', kind: 'melee', dmg: 33, reach: 31, arc: 2.8, windup: 0.26, active: 0.1, recover: 0.34, moveMul: 0.5, knock: 30, lunge: 20, sfx: 'reap', tip: 0.5, far: 0.6, hook: 150 },
@@ -49,9 +50,9 @@ export const SPELLS = {
 };
 // Which things a page can draw. Raise it when a match gets something an older page would trip over (one left open from
 // before can still join): the server then keeps that thing out of the matches such a page is in (loot.js oldPage).
-export const PAGE = 3;                                      // 1: the Mortar scroll; 2: the Mortar is a building; 3: the mace and the scythe
+export const PAGE = 4;                                      // 1: the Mortar scroll; 2: the Mortar is a building; 3: the mace and the scythe; 4: the mace charges up
 export const OLD_FOR = { mace: 'axe', scythe: 'spear' };     // what an older page gets instead (it can't draw these)
-// The weapon as everyone's page in this match can draw it (m.noNew: someone has a page from before the mace and the scythe).
+// The weapon as everyone's page in this match can draw it (m.noNew: someone has a page from before the mace and the scythe as they are now).
 export const fits = (m, w) => (m.noNew && OLD_FOR[w]) || w;
 export const SPELL_WEIGHTS = { mend: 3, fireball: 10, blink: 2, ward: 2, frost: 1.5 };
 export const ITEMS = {

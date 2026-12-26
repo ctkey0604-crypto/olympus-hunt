@@ -80,7 +80,7 @@ export function actFighter(m, f, I, dt) {
   }
   if (f.rollT > 0) { f.rollT -= dt; if (f.rollT <= 0) f.rollCd = C.rollRecover; }
   // Sprint: held, while moving, with stamina left, not attacking.
-  f.sprinting = !!I.sprint && ml > 0.3 && m.time >= (f.tripT || 0) && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
+  f.sprinting = !!I.sprint && ml > 0.3 && !f.exhausted && f.stamina > 0 && !f.act && f.rollT <= 0;
   if (f.sprinting) useStamina(m, f, (calm(m, f) ? C.sprintEasy : C.sprintCost) * dt);
   // Stamina comes back a moment after you stop using it. Run it dry and you're exhausted until it refills a way.
   if (!f.sprinting && f.rollT <= 0 && m.time - f.staminaT > C.regenDelay) f.stamina = Math.min(f.maxStamina, f.stamina + C.staminaRegen * dt);
@@ -110,7 +110,7 @@ export function actFighter(m, f, I, dt) {
       if (!I.atk) fireArrow(m, f, f.act, clamp(f.act.t / D.drawTime, 0, 1));
     }
   }
-  if (f.act && f.act.type === 'swing') updateSwing(m, f, dt);
+  if (f.act && f.act.type === 'swing') updateSwing(m, f, dt, !!I.atk);
   if (f.act && f.act.type === 'spell') {
     const S = SPELLS.fireball; f.act.t += dt;
     if (f.act.t >= S.windup) { f.act = null; f.cd = Math.max(f.cd, 0.2); if (f.spell === 'fireball') { castSpell(m, f); f.vx -= Math.cos(f.aim) * S.kick; f.vy -= Math.sin(f.aim) * S.kick; } }
@@ -129,11 +129,18 @@ export function cancelAct(m, f) {
   f.act = null;
 }
 
-function updateSwing(m, f, dt) {
-  const a = f.act, D = WEAPONS[a.w];
+// How much of its blow a swing carries: 1, or up to charge.mul for a mace held all the way.
+export const chargeOf = a => { const C = WEAPONS[a.w].charge; return C && a.ch ? Math.min(1, a.ch / C.time) : 0; };
+const power = a => 1 + (WEAPONS[a.w].charge ? (WEAPONS[a.w].charge.mul - 1) * chargeOf(a) : 0);
+function updateSwing(m, f, dt, held) {
+  const a = f.act, D = WEAPONS[a.w], C = D.charge;
   a.t += dt;
+  if (C && !a.off && a.t >= D.windup - C.lash) {            // a mace at the top: it waits there while you hold, and goes where you aim as you let go
+    if (held && (a.ch || 0) < C.time + C.hold) { const was = a.ch || 0; a.ch = was + dt; a.t = D.windup - C.lash; if (was < C.time && a.ch >= C.time) emit(m, 'charged', { id: f.id }); }
+    else { a.off = true; a.aim = f.aim; }
+  }
   if (!a.struck && a.t >= D.windup) {                       // the swing lands: aim locks now, with a small step forward
-    a.struck = true; a.aim = f.aim;
+    a.struck = true; if (!a.ch) a.aim = f.aim;
     f.vx += Math.cos(a.aim) * D.lunge; f.vy += Math.sin(a.aim) * D.lunge;
     f.revealT = m.time + m.cfg.fighter.revealTime;
     emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim, side: a.side });
@@ -155,18 +162,17 @@ function meleeHits(m, f, a, D) {
     if (Math.abs(angDiff(a.aim, ang)) > D.arc / 2 && d > f.r + g.r + 3) continue;
     if (!f.mech && !g.mech && !lineClear(m.map, f.x, f.y, g.x, g.y, f.team)) continue;     // no hitting through walls (your arrow slits are fine)
     a.hit.push(g.id);
-    const run = D.smash && g.sprinting, far = D.tip && d >= D.reach * D.tip + g.r, push = far ? -D.hook : D.knock;   // (the mace on someone sprinting; the scythe's outer half hooks)
-    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * (run ? D.smash : 1) * (far ? D.far : 1);
+    const far = D.tip && d >= D.reach * D.tip + g.r, push = far ? -D.hook : D.knock;   // (the scythe's outer half hooks)
+    const dmg = D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * power(a) * (far ? D.far : 1);
     if (!hurt(m, g, dmg, f, 'melee', a.w, Math.cos(ang) * push, Math.sin(ang) * push)) continue;
     if (far) a.hooked = true; f.hits++; struck.push(g);
-    if (run) { g.tripT = m.time + D.trip; g.sprinting = false; }
-    if (D.splash) emit(m, 'smash', { id: g.id, by: f.id, run: !!run, x: g.x, y: g.y });
+    if (D.splash) emit(m, 'smash', { id: g.id, by: f.id, full: chargeOf(a) >= 1, x: g.x, y: g.y });
   }
   // The mace's splash: everyone else close to whoever it hit (once a swing each, not through walls).
   if (D.splash) for (const c of struck) for (const g of bodies(m)) {
     if (!g.alive || g.team === f.team || a.hit.includes(g.id) || Math.hypot(g.x - c.x, g.y - c.y) > D.splash.r + g.r || !lineClear(m.map, c.x, c.y, g.x, g.y, f.team)) continue;
     a.hit.push(g.id); const an = angTo(c.x, c.y, g.x, g.y);
-    hurt(m, g, D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * D.splash.dmg, f, 'melee', a.w, Math.cos(an) * D.knock * 0.5, Math.sin(an) * D.knock * 0.5);
+    hurt(m, g, D.dmg * RARITY[a.r].mult * (m.cfg.damageMul || 1) * power(a) * D.splash.dmg, f, 'melee', a.w, Math.cos(an) * D.knock * 0.5, Math.sin(an) * D.knock * 0.5);
   }
   // Walls, doors and Hearths in reach take a share of the hit; a tree or rock gives wood or stone. Each line of the
   // swing (straight ahead first) is followed outward and stops at the first solid thing, so something right next to
@@ -181,9 +187,9 @@ function meleeHits(m, f, a, D) {
       if (!b && tile !== T.TREE && tile !== T.ROCK) continue;        // open ground: look further along
       if (!a.tiles.includes(key)) {
         a.tiles.push(key);
-        if (b) { if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult), f, 'melee'); }
+        if (b) { if (b.team !== f.team) damagePiece(m, b, pieceDamage(m, b, 'melee', a.w, D.dmg * RARITY[a.r].mult * power(a)), f, 'melee'); }
         else if (a.w === 'slam') fell(m, f, tx, ty);
-        else if (!a.gathered) { a.gathered = true; hitNature(m, f, tx, ty, a.w, px, py); }
+        else if (!a.gathered) { a.gathered = true; hitNature(m, f, tx, ty, a.w, px, py, a.ch); }
       }
       break;
     }

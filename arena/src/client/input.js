@@ -590,7 +590,7 @@ export function sample(m, me, toWorld) {
   if (I.mode === 'mouse' && I.mouse.t > 0) {
     const w = toWorld(I.mouse.x, I.mouse.y);
     b.aim = Math.atan2(w.y - (me.y - 6), w.x - me.x); info.manual = true; info.lock = 0;
-    if (!I.build.on && !gun && (b.atk || (me.act && me.act.type === 'draw'))) {   // (a bow is let go on the tick after the button: still drawn)
+    if (!I.build.on && !gun && (b.atk || (me.act && (me.act.type === 'draw' || (me.act.ch && !me.act.struck))))) {   // (a bow, or a mace, is let go on the tick after the button)
       const a0 = toWorld(0, 0), a1 = toWorld(I.vw, I.vh), h = aimHelp(m, me, b.aim, performance.now() / 1000 - I.mouse.moveT > 0.5, { x0: a0.x, y0: a0.y, x1: a1.x, y1: a1.y });
       b.aim = h.aim; info.target = h.id;
     }

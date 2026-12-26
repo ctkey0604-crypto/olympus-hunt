@@ -631,13 +631,13 @@ function onEvent(e) {
       dust(fx.parts, f.x - (f.rdx || 0) * 3, f.y, 5, 22, EARTH, 3);        // a puff of dust as you push off
       break;
     }
-    case 'smash':                                         // the mace lands: a ring on the ground as wide as its splash, wider and brighter on someone it stopped mid-run
-      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.run ? 32 : 26, life: 0.28, max: 0.28, col: e.run ? '#ffd463' : '#d8ccb4' });
-      sfx('smash', e.x, e.y, e.run ? 1 : 0.7);
-      if (e.run && isMe(e.id)) toast('Knocked out of your sprint', 'bad');
+    case 'smash':                                         // the mace lands: a ring on the ground as wide as its splash, wider and brighter from a full charge
+      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.full ? 32 : 26, life: 0.28, max: 0.28, col: e.full ? '#ffd463' : '#d8ccb4' });
+      sfx('smash', e.x, e.y, e.full ? 1 : 0.6);
       break;
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
+    case 'charged': { const f = F(e.id); sfx('charged', f.x, f.y, isMe(e.id) ? 0.8 : 0.5); if (isMe(e.id)) buzz(12); break; }   // a mace all the way up
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
     case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }

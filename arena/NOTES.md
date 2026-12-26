@@ -11,6 +11,17 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## Next version (pushed as source only, 26 December 2026): the mace charges up
+
+Connor: "just make the mace charge up and swing", "the spinting mechanic is too obscure", "and swing wider". So the mace is one idea now: **hold to charge, let go to swing**. Gone: the extra damage on someone sprinting, and stopping them from sprinting (`smash`, `trip`, `tripT`).
+
+- A tap: 24 damage, 0.3 s. Held 0.6 s at the top: 54, all the way up (in between, in between). It lands 0.1 s after you let go, where you aim as you let go. Held 0.9 s longer it swings by itself, so holding the button on a tree or a wall works, at the same gathering speed (`charge`, data.js; `updateSwing`, combat.js). You walk at three quarters speed meanwhile; a roll or a swap calls it off.
+- It swings about 140 degrees wide (was 75), and takes 0.6 s to recover (was 0.5), so a full swing that misses costs you. Its splash is as before, a share of the blow: 22 beside a full one.
+- What you see: the mace drawn right up, trembling when it's full; an arc in front of you that fills, gold and bolder when it's full; a small sound, and a buzz on a phone. Enemies charging show the red warning arc for as long as they hold it.
+- Bots start charging on the way in and let go in reach. Duels (100 rounds a pair, new / okay / good players): 57 / 52 / 47 in a hundred against the other blades (was 62 / 58 / 48). 60 bot matches: 6.30 min, Hearths out 2.28, takedowns 140, wins 21/21/18; 3.2 takedowns a minute held (2.9 in 0.15.0).
+- `PAGE` is 4: a page from before this lets go of a held mace too early on its own screen, so a match with one in it has axes and spears instead of maces and scythes, as in 0.15.0.
+- Passed: `sim`, `net`, `mech`, `weapon`, `feel`, `siege`, `xp`, `gather`, `lag`, `walk`, `gun`, `spell`; and on a page built to try it: `hud`, `touch`, `play`, `aim`, `sound`, `smooth`. The rest, and the online ones, wait for the build.
+
 ## 0.16.0 (LIVE since 26 December 2026, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a; the way back is 0.15.0, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717: `npx wrangler rollback <id>`): more in crates, and more crates; the scythe flipped, even gathering, a swing out of a run
 
 Connor: "work on more stuff to get from crates and more opportunities to get them because they are way too sparse". The scythe, the materials, the swing out of a run and the bots that shut themselves in (next heading) are in it too. The server and the page go out together.

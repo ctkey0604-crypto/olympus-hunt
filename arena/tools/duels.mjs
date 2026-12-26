@@ -60,7 +60,8 @@ if (isMainThread) {
     q.wait -= dt; q.away = Math.max(0, q.away - dt); I.aim = to + q.err;
     const longer = !foeBow && D.reach - reachOf(g) > 5, hold = longer ? mine - 5 : mine - 9;
     if (q.away) go(to + Math.PI + q.side * 0.6); else if (d > hold) { go(to + q.side * (foeBow && d > mine + 25 ? P.weave : 0.25)); if (d > mine + (shorter || foeBow ? 8 : 35) && f.stamina > (shorter || foeBow ? 20 : 45)) I.sprint = true; } else if (longer && d < mine - 13) go(to + Math.PI + q.side * 0.7); else go(to + 1.57 * q.side, 0.6);
-    if (!busy && q.wait <= 0 && d < mine + q.far) I.atk = true;
+    if (!busy && q.wait <= 0 && d < mine + q.far + (D.charge ? 25 : 0)) { I.atk = true; q.goal = rnd() < 0.2 ? 0 : 0.7 + rnd() * 0.35; }
+    if (busy && D.charge && !f.act.struck) I.atk = !((f.act.ch || 0) >= D.charge.time * q.goal && d < mine + q.far);   // (a mace: up on the way in, down when they seem in reach)
     return I;
   }
   let i = 0;

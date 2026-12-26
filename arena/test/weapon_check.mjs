@@ -1,5 +1,5 @@
 // The mace and the scythe (0.15.0), without a browser:  node test/weapon_check.mjs
-//   the mace stops a sprint and hits harder for it, splashes whoever is beside the one it hits, and swapping after it wins nothing extra;
+//   the mace charges while you hold and swings as you let go, wide, and splashes whoever is beside the one it hits;
 //   the scythe's outer half hooks: it hits softer and drags them in, where the next one lands in full; a match someone joins on an older page has neither.
 import { makeConfig } from '../src/shared/config.js';
 import { createMatch, stepMatch, armoryWeapon } from '../src/shared/match.js';
@@ -18,18 +18,18 @@ function scene(w, others) {
   return { m, me, on, step: (I = {}) => stepMatch(m, I), log: [] };
 }
 const swing = (s, foe = {}, n = 24) => { const ev = []; for (let k = 0; k < n; k++) { s.step({ [s.me.id]: { ...N, atk: k < 2 }, ...Object.fromEntries(s.on.map((f, i) => [f.id, { ...N, ...(i ? {} : foe) }])) }); ev.push(...s.m.events); } return ev; };
-{ const s = scene('mace', [[20, 0]]), still = (swing(s), 125 - s.on[0].hp); ok(still === M.dmg, `the mace on someone standing: ${still}`); }
-{ const s = scene('mace', [[24, -30]]), ev = [];
-  // running past, in front of you
-  for (let k = 0; k < 60; k++) { s.step({ [s.me.id]: { ...N, atk: k < 2 }, [s.on[0].id]: { ...N, my: k < 22 ? 1 : 0, sprint: true, mx: 0 } }); ev.push(...s.m.events); if (s.on[0].tripT > s.m.time) break; }
-  const f = s.on[0], took = 125 - f.hp; ok(took === Math.round(M.dmg * M.smash) && ev.some(e => e.type === 'smash' && e.run), `on someone sprinting: ${took}`);
-  let ran = 0, t = 0; const at = s.m.time; while (s.m.time < at + 2 && !ran) { s.step({ [f.id]: { ...N, mx: 1, sprint: true } }); if (f.sprinting) ran = s.m.time - at; t++; }
-  ok(Math.abs(ran - M.trip) < 0.05, `they can't sprint for ${ran.toFixed(2)} s, then they can`);
-  const g = scene('mace', [[24, 0]]), h = g.on[0]; h.tripT = g.m.time + 5; h.rollCd = -1; g.step({ [h.id]: { ...N, mx: 1, roll: true } }); ok(h.rollT > 0 && !h.exhausted, 'but they can still roll away'); }
-{ // hit the runner, swap to the dagger at once: how much more than the mace's own next swing by the time they can run again?
-  const c = M.recover + 0.2, D = WEAPONS.dagger, n = Math.max(0, Math.floor((M.trip - c - D.windup) / (D.windup + D.active + D.recover)) + 1); ok(n <= 1, `swapping weapons after it fits ${n} dagger hit in before they can run`); }
-{ const s = scene('mace', [[20, 0], [36, 14], [36, -40], [28, -14, true]]); swing(s); const [a, b, c, mate] = s.on.map(f => 125 - f.hp);
-  ok(a === M.dmg && b === Math.round(M.dmg * M.splash.dmg) && c === 0 && mate === 0, `its splash: the one hit ${a}, beside them ${b}, further off ${c}, your own side ${mate}`); }
+// hold for `held` seconds, let go, and watch it land
+const hold = (s, held, foe = {}) => { const ev = []; let up = 0; for (let k = 0; k < 220 && !s.me.act?.struck; k++) { s.step({ [s.me.id]: { ...N, atk: k * (1 / 60) < held }, ...Object.fromEntries(s.on.map(f => [f.id, { ...N, ...foe }])) }); ev.push(...s.m.events); up = k / 60; } for (let k = 0; k < 6; k++) { s.step({ [s.me.id]: { ...N } }); ev.push(...s.m.events); } return { ev, up }; };
+const FULL = Math.round(M.dmg * M.charge.mul);
+{ const T = [0.03, 0.5, 0.9, 1.3, 9].map(h => { const s = scene('mace', [[20, 0]]), r = hold(s, h); return { dmg: 125 - s.on[0].hp, up: r.up, bell: r.ev.filter(e => e.type === 'charged').length }; });
+  ok(T[0].dmg === M.dmg && T[1].dmg > M.dmg && T[1].dmg < FULL && T[2].dmg === FULL && T[3].dmg === FULL, `the mace: tapped ${T[0].dmg}, held half way ${T[1].dmg}, all the way ${T[2].dmg}, and longer no more (${T[3].dmg})`);
+  ok(!T[0].bell && T[2].bell === 1 && T[3].bell === 1, 'it says once when it is all the way up'); ok(T[0].up < 0.35 && Math.abs(T[3].up - 1.4) < 0.05, `it lands ${T[0].up.toFixed(2)} s after a tap, and ${(T[3].up - 1.3).toFixed(2)} s after letting go`);
+  ok(T[4].dmg === FULL && T[4].up < 2, `held for ever, it swings by itself after ${T[4].up.toFixed(2)} s`); }
+{ const s = scene('mace', [[20, 0]]); for (let k = 0; k < 45; k++) s.step({ [s.me.id]: { ...N, atk: true } }); s.step({ [s.me.id]: { ...N, mx: -1, atk: true, roll: true } }); for (let k = 0; k < 40; k++) s.step({}); ok(s.on[0].hp === 125 && !s.me.act, 'a roll calls a charge off'); }
+{ const run = scene('mace', [[20, 0]]), f = run.on[0]; hold(run, 0.03, { sprint: true, my: 0.31 }); let ran = 0; for (let k = 0; k < 6; k++) { run.step({ [f.id]: { ...N, mx: 1, sprint: true } }); ran = ran || f.sprinting; } ok(125 - f.hp === M.dmg && ran, 'someone sprinting takes the same as anyone, and can sprint on'); }
+{ const s = scene('mace', [[10, 17]]), t = scene('mace', [[-10, 17]]); hold(s, 0.03); hold(t, 0.03); ok(s.on[0].hp < 125 && t.on[0].hp === 125, 'it swings wide: 60 degrees to the side is hit, behind you is not'); }
+{ const s = scene('mace', [[20, 0], [40, 14], [36, -44], [28, -14, true]]); hold(s, 0.9); const [a, b, c, mate] = s.on.map(f => 125 - f.hp);
+  ok(a === FULL && b === Math.round(FULL * M.splash.dmg) && c === 0 && mate === 0, `its splash from a full charge: the one hit ${a}, beside them ${b}, further off ${c}, your own side ${mate}`); }
 { const far = scene('scythe', [[32, 0]]), near = scene('scythe', [[14, 0]]); swing(far); swing(near); const a = 125 - far.on[0].hp, b = 125 - near.on[0].hp;
   ok(a === Math.round(S.dmg * S.far) && b === S.dmg && a < b, `the scythe: ${a} at the end of its blade, ${b} close in`);
   const d = far.on[0].x - far.me.x; ok(d < S.reach * S.tip + far.on[0].r, `the end of its blade drags them from 32 px to ${d.toFixed(0)}, into the close half`); ok(d > 12, 'and not onto you');
