@@ -24,6 +24,10 @@ Connor: his brother's bots "sometimes ... don't do anything", "like they're thin
 
 **The mace**: Connor: "get rid of the little yellow unnecessary strips when the mace charges up ... a little bit more like slash particles ... a sound effect, like a whoosh ... make sure the cosmetic slashing also is compatible". The arc in front of you is gone (an enemy's red warning stays). A charged swing (`pow` on the swing event) has a fuller, longer sweep with short streaks off its end, and a whoosh, both bigger the longer it was held. Drawn by `drawSlash` like every other, so all 14 trails colour it and their leaves, hearts and the rest ride along.
 
+**A lost frame, eight times a minute, since 0.14.0.** Every time a mill or quarry mended something, the page's own code stumbled over a name that didn't exist there (`m` in `onEvent`), and that frame was never drawn; whatever else had happened in the same tick (a hit's number, a sound) was lost with it. 48 frames a match in 0.16.1, and it would have been 71 with the busier bots. Fixed. No check played on for long enough to meet it, so there's a new one: `long_check`, six minutes of a match in the real page in 15 seconds, on a laptop and a phone. (A look through all the code for other names that don't exist found none.)
+
+**Speed** with the forts built up (`bench_view --late 300` and twelve pairs of moments in ordinary play, 200 to 320 s in, six maps): the same as 0.16.1 (-0.06 +- 0.19 ms a frame).
+
 - Passed: 28 of the 37 checks, the browser ones on a page built to try it. Not run yet: `chat`, `chromebook`, `friends`, `mm`, `mortar`, `online`, `party_chat`, `rejoin`, `save`.
 
 ## 0.16.1 (LIVE since 26 December 2026, Worker a717cc01-8eee-43f0-909c-004b485d75dc; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
@@ -1415,6 +1419,7 @@ scoreboard fit every screen; the team reveal and callouts feel like a real game.
 | `node test/party_chat_check.mjs <server>` | two friends in a party write to each other in the lobby |
 | `node test/weapon_check.mjs` (no browser) | the mace's sprint stop and splash, the scythe's reach and pull, neither in a match with an older page |
 | `node test/gather_check.mjs` (no browser) | every weapon gathers at the same speed, and a tree or rock gives exactly what it holds |
+| `node test/long_check.mjs [a page]` | six minutes of a match in the real page, in 15 seconds, on a laptop and a phone: no frame may fail |
 | `node test/busy_check.mjs` (no browser) | a player's teammates get their buildings up about as soon as other teams, and don't stand about |
 | `node test/smooth_check.mjs` (about 12 s; run it alone) | even scrolling, your fighter still on the screen, the frame pacing with made-up screens, the fps breakdown |
 | `node test/gun_check.mjs` | the Mortar's rules: where it may stand, getting on and off, loading, where it lands and whom it hurts, old pages, nonsense from a page |

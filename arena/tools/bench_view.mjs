@@ -2,12 +2,14 @@
 // held still, with your fighter pushed to and fro so the camera moves. The two are measured in turns, on an otherwise idle
 // computer. (An emulated phone: no real graphics chip, 60 Hz.)
 // The middle turn counts, not the average: something else on the computer slows one now and then.
-//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--seed 0.32: a snowy map] [--calm: a quiet walk, nobody near] [--mechs: three Golems in the fight, in builds that have them; or only for one file: path/index.html+mechs]
+//   node tools/bench_view.mjs old/public/index.html public/index.html [more.html ...] [--rate 6] [--turns 5] [--secs 2] [--seed 0.32: a snowy map] [--late 300: played on to that second first] [--calm: a quiet walk, nobody near] [--mechs: three Golems in the fight, in builds that have them; or only for one file: path/index.html+mechs]
 // The pages waiting their turn are frozen: they used to go on drawing, and in a slow turn their work was counted as this one's.
 import { createRequire } from 'node:module';
 import { pathToFileURL } from 'node:url';
+import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs'; import { tmpdir } from 'node:os'; import { join } from 'node:path';
 const { chromium, devices } = createRequire(import.meta.url)('playwright');
 const opt = (n, d) => { const i = process.argv.indexOf('--' + n); return i < 0 ? d : +process.argv.splice(i, 2)[1]; };
+const late = opt('late', 0);                            // (--late 300: the match is played on to that second first, by bots, so the forts are built up)
 const seed = opt('seed', 0.3);                          // (which map: 0.3 is green, 0.32 snow)
 const calm = process.argv.includes('--calm') && !!process.argv.splice(process.argv.indexOf('--calm'), 1), allMechs = process.argv.includes('--mechs') && !!process.argv.splice(process.argv.indexOf('--mechs'), 1), rate = opt('rate', 6), turns = opt('turns', 5), secs = opt('secs', 2), files = process.argv.slice(2), mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], sleep = ms => new Promise(r => setTimeout(r, ms));
 const b = await chromium.launch();
@@ -16,15 +18,17 @@ async function open(name) {
   const ctx = await b.newContext({ ...devices['Pixel 7 landscape'] }), p = await ctx.newPage();
   p.on('pageerror', e => console.log('ERROR', e.message)); p.on('console', c => { if (c.type() === 'error') console.log('ERROR (the numbers below are no good)', c.text().slice(0, 300)); });
   await p.addInitScript(pick => { window.pick = pick; let s = 5; window.same = true; Math.random = () => { if (window.same) return window.pick; s = (Math.imul(s, 1664525) + 1013904223) >>> 0; return s / 4294967296; }; }, seed);
-  await p.goto(pathToFileURL(file).href ); await sleep(900);
+  let url = file; if (late) { const h = readFileSync(file, 'utf8'), cut = h.lastIndexOf('})();'); url = join(mkdtempSync(join(tmpdir(), 'bench')), 'page.html'); writeFileSync(url, h.slice(0, cut) + 'window.MOD={match:__shared_match_js,bots:__shared_bots_js};\n' + h.slice(cut)); }
+  await p.goto(pathToFileURL(url).href ); await sleep(900);
   for (let i = 0; i < 3 && await p.isVisible('#startScreen'); i++) { await p.tap('#startScreen', { timeout: 800 }).catch(() => {}); await sleep(700); }
   await p.evaluate(() => document.querySelector('#playBtn').click()); await p.waitForFunction(() => window.ARENA.state === 'play');
   await p.evaluate(() => { window.same = false; });                // (until here Math.random gave one number: the same map in every build)
   await p.waitForFunction(() => window.ARENA.soundTest.TAKES.size > 40, null, { timeout: 30000 });   // (the sounds are recorded in the background first)
   await p.touchscreen.tap(300, 200);
+  if (late) console.log(name.slice(-30), await p.evaluate(s => { const m = window.ARENA.m, me = window.ARENA.me, t0 = performance.now(); let n = 0; while (m.time < s && m.phase !== 'over') { MOD.match.stepMatch(m, MOD.bots.botInputs(m, {})); me.hp = me.maxHp; n++; } const L = Object.values(m.builds); return `at ${m.time.toFixed(0)} s: ${L.length} buildings, ${L.filter(b => b.team === me.team).length} of yours · the match and its bots ${((performance.now() - t0) / n).toFixed(3)} ms a tick`; }, late));
   await p.evaluate(({ calm, mechs, mortars, man, spells, skins }) => {
     const G = window.ARENA, m = G.m, me = G.me; m.phase = 'live'; m.countdown = 0; m.liveT = m.time;
-    const h = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team), x0 = h.tx * 16 + 8, y0 = h.ty * 16 + 40;
+    const h = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team) || m.map.forts[me.team], x0 = h.tx * 16 + 8, y0 = h.ty * 16 + 40;
     m.fighters.forEach((f, i) => { const a = i * 2.4, d = 14 + 5 * i; f.x = f.px = x0 + Math.cos(a) * d; f.y = f.py = y0 + Math.sin(a) * d * 0.6; f.moving = true; f.shieldT = 0; if (calm && f !== me) { f.x = f.px = x0 + 900; } });
     if (!calm) [[-60, 0], [50, 30], [10, -40]].forEach(([x, y], i) => m.fires.push({ id: 900 + i, x: x0 + x, y: y0 + y, r: 22, t: 1, max: 1, team: 1, owner: 0, acc: 0 }));
     if (mechs && m.cfg.mech) m.fighters.filter(f => f !== me).filter((f, i) => i % 6 === 0).slice(0, 3).forEach((f, i) => { f.mech = { hp: 1500 - i * 400, max: 2600, boltT: 1e9, wakeT: 0 }; f.r = 11; f.x = f.px = x0 + [-50, 45, 5][i]; f.y = f.py = y0 + [10, 20, -45][i]; f.aim = [0, 3, 1.6][i]; });
@@ -52,6 +56,7 @@ async function open(name) {
   return { ctx, p, cdp: await ctx.newCDPSession(p), turns: [], by: {} };
 }
 const S = []; for (const f of files) S.push(await open(f));
+if (late) await sleep(9000);   // (every page's sounds recorded first: the first one opened had a head start, and looked a quarter quicker for it)
 for (let k = 0; k < turns; k++) for (const s of S) {
   for (const o of S) if (o !== s) await o.cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
   await s.cdp.send('Page.setWebLifecycleState', { state: 'active' }); await s.p.bringToFront(); await s.cdp.send('Emulation.setCPUThrottlingRate', { rate }); await sleep(400);
