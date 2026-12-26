@@ -11,7 +11,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.16.2 (built 26 December 2026, NOT live yet; the way back is 0.16.1, Worker a717cc01-8eee-43f0-909c-004b485d75dc: `npx wrangler rollback <id>`): teammates that get on with it, the mace without its arc
+## 0.16.2 (LIVE since 26 December 2026, 20:30 UTC, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb, built at ef203ab; the way back is 0.16.1, Worker a717cc01-8eee-43f0-909c-004b485d75dc: `npx wrangler rollback <id>`): teammates that get on with it, the mace without its arc
 
 Connor: his brother's bots "sometimes ... don't do anything", "like they're thinking before they do anything", "like set an armory down or work on getting more quarries or lumber yards out". It was real, and mostly on a real player's team:
 
@@ -36,7 +36,7 @@ Connor: his brother's bots "sometimes ... don't do anything", "like they're thin
 
 - All 38 checks passed on the final build (30 offline and `busy_check`, 7 online, `mortar_check` both ways). A real 0.16.1 page in a match with the new server, everyone with a mace: same charges on both, its own plain sweep, no errors. Speed again on the final build: -0.12 +- 0.23 ms a frame against 0.16.1.
 
-## 0.16.1 (LIVE since 26 December 2026, Worker a717cc01-8eee-43f0-909c-004b485d75dc; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
+## 0.16.1 (live 26 December 2026, until 0.16.2, Worker a717cc01-8eee-43f0-909c-004b485d75dc; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
 
 Connor: "just make the mace charge up and swing", "the spinting mechanic is too obscure", "and swing wider". So the mace is one idea now: **hold to charge, let go to swing**. Gone: the extra damage on someone sprinting, and stopping them from sprinting (`smash`, `trip`, `tripT`).
 
