@@ -11,7 +11,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.16.0 (built 25 December 2026, NOT live yet; the way back is 0.15.0, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717: `npx wrangler rollback <id>`): more in crates, and more crates; the scythe flipped, even gathering, a swing out of a run
+## 0.16.0 (LIVE since 26 December 2026, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a; the way back is 0.15.0, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717: `npx wrangler rollback <id>`): more in crates, and more crates; the scythe flipped, even gathering, a swing out of a run
 
 Connor: "work on more stuff to get from crates and more opportunities to get them because they are way too sparse". The scythe, the materials, the swing out of a run and the bots that shut themselves in (next heading) are in it too. The server and the page go out together.
 
@@ -51,7 +51,7 @@ Connor: "If the site does more damage whenever you're further away then what's t
 
 `sim`, `net`, `mech`, `weapon`, `feel`, `siege`, `xp`, `gather`, `lag`, `walk` and `gun` pass. `lag_check` now allows for a wall built across the way as you walk off a mortar (it met one). On the final 0.16.0 build all 36 checks pass, the online ones against the local server too, with a page from 0.15.0 and one from before the Mortar.
 
-## 0.15.0 (LIVE since 25 December 2026, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717; the way back is 0.14.4, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c: `npx wrangler rollback <id>`): the mace and the scythe
+## 0.15.0 (live 25 December 2026, until 0.16.0, Worker 7808f00a-14c5-42eb-9da1-bc2eb261c717; the way back is 0.14.4, Worker 5ca504b4-46d8-4222-bdea-713c7db0473c: `npx wrangler rollback <id>`): the mace and the scythe
 
 Connor: "mace that dose more damage hiting cancing a sprint and it has splash dammage and give an idea for syths", then "yes" to building both as described. (Earlier the same day a mace was trashed: "you can just weapon swap". This one's bonus is only on someone sprinting, and what it stops is the sprint, not their walking or rolling: at most one dagger hit fits in before they can run again.)
 
