@@ -24,7 +24,7 @@ Connor: his brother's bots "sometimes ... don't do anything", "like they're thin
 
 **The mace**: Connor: "get rid of the little yellow unnecessary strips when the mace charges up ... a little bit more like slash particles ... a sound effect, like a whoosh ... make sure the cosmetic slashing also is compatible". The arc in front of you is gone (an enemy's red warning stays). A charged swing (`pow` on the swing event) has a fuller, longer sweep with short streaks off its end, and a whoosh, both bigger the longer it was held. Drawn by `drawSlash` like every other, so all 14 trails colour it and their leaves, hearts and the rest ride along.
 
-- Passed: all the checks that need no server (27 with `busy`), the browser ones on a page built to try it. The online ones wait for the build.
+- Passed: 28 of the 37 checks, the browser ones on a page built to try it. Not run yet: `chat`, `chromebook`, `friends`, `mm`, `mortar`, `online`, `party_chat`, `rejoin`, `save`.
 
 ## 0.16.1 (LIVE since 26 December 2026, Worker a717cc01-8eee-43f0-909c-004b485d75dc; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
 
