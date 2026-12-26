@@ -11,7 +11,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## Next version (pushed as source only, 26 December 2026): the mace charges up
+## 0.16.1 (built 26 December 2026, NOT live yet; the way back is 0.16.0, Worker a98f595e-681a-4b95-8a53-7d90b35ac89a: `npx wrangler rollback <id>`): the mace charges up
 
 Connor: "just make the mace charge up and swing", "the spinting mechanic is too obscure", "and swing wider". So the mace is one idea now: **hold to charge, let go to swing**. Gone: the extra damage on someone sprinting, and stopping them from sprinting (`smash`, `trip`, `tripT`).
 
