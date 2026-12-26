@@ -751,17 +751,19 @@ function teamBuildPlan(m, team) {
     if (!have('quarry')) wish.push('quarry');
     if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
-    if (have('armory') && have('tower') && have('mill') && have('quarry')) { if (have('quarry') < PIECES.quarry.max) wish.push('quarry'); if (have('mill') < PIECES.mill.max) wish.push('mill'); }   // a second of each
+    const more = () => { if (have('armory') && have('mill') && have('quarry')) { if (have('quarry') < PIECES.quarry.max) wish.push('quarry'); if (have('mill') < PIECES.mill.max) wish.push('mill'); } };   // a second of each
+    if (have('tower')) more();
     if (!have('mortar') && have('armory') && have('tower') && !m.noMortar) wish.push('mortar');   // (at home; the second goes up outside a fort being raided: raidMortar)
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
     for (const d of [...Object.values(m.builds).filter(q => q.team === team), ...p.jobs]) if (d.kind === 'door') for (const [x, y] of inFront(m.map.forts[team], d)) taken.add(x + ',' + y);   // (nothing goes up in front of a door)
-    for (const g of m.fighters) if (g.alive && g.ctrl === 'human' && g.team === team) { const x = Math.floor(g.x / TSZ(m)), y = Math.floor(g.y / TSZ(m)); for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) taken.add((x + ox) + ',' + (y + oy)); }   // (nor where a player is standing)
+    const folk = new Set();                          // (nor where a player is standing. Only the building itself keeps off them, not the free tile round it: inside a fort that left no room at all)
+    for (const g of m.fighters) if (g.alive && g.ctrl === 'human' && g.team === team) { const x = Math.floor(g.x / TSZ(m)), y = Math.floor(g.y / TSZ(m)); for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) folk.add((x + ox) + ',' + (y + oy)); }
     let k = 0;
     for (const kind of wish) {                       // the first two on the list that have somewhere to go
       if (k >= 2) break;
-      const at = findSpot(m, team, kind, p.pref, taken);
-      if (!at) continue;
+      const at = findSpot(m, team, kind, p.pref, taken, folk) || (folk.size ? findSpot(m, team, kind, p.pref, taken) : null);   // (no other room: there all the same, for when they step aside)
+      if (!at) { if (kind === 'tower' && !have('tower')) more(); continue; }   // (a fort too small for a tower: on to the second quarry and mill)
       p.jobs.push({ kind, tx: at.tx, ty: at.ty, order: 1 + k++ });
       for (const [x, y] of footprint(kind, at.tx, at.ty)) taken.add(x + ',' + y);
     }
@@ -787,10 +789,11 @@ export function sealJobs(m, team, max) {   // (also used by auto-lock building: 
     if (b.team !== team || isBuilding(b.kind) || b.kind === 'hearth') continue;
     const d = cheb(b.tx, b.ty);
     if (d > SEAL_R) continue;
-    ds.push(d); if (b.kind === 'door') door = true;
+    if (b.kind === 'door') door = true;
+    if (Math.abs(b.tx - fo.tx) !== Math.abs(b.ty - fo.ty)) ds.push(d);   // (not the corner posts: every fort starts with four of them, a tile further in than its walls, and with two walls up they made it a ring of 4, too small for a tower)
   }
   ds.sort((a, b) => a - b);
-  const pref = ds.length >= 6 ? Math.max(3, Math.min(SEAL_R - 1, ds[ds.length >> 1])) : 5;   // 5 leaves room inside for buildings
+  const pref = ds.length >= 4 ? Math.max(3, Math.min(SEAL_R - 1, ds[ds.length >> 1])) : 5;   // 5 leaves room inside for buildings
   const planned = new Set(), jobs = [], byDoor = new Set(Object.values(m.builds).filter(b => b.team === team && b.kind === 'door').flatMap(b => inFront(fo, b).map(([x, y]) => y * n + x)));
   const core = [[fo.tx, fo.ty]];
   for (const b of Object.values(m.builds)) if (b.team === team && b.kind === 'armory' && cheb(b.tx, b.ty) <= SEAL_R - 2) core.push([b.tx, b.ty]);
@@ -901,7 +904,7 @@ function teamCanLeave(m, team, core) {
   return false;
 }
 // Somewhere a 2x2 building of this kind fits and does its job.
-export function findSpot(m, team, kind, pref, taken) {
+export function findSpot(m, team, kind, pref, taken, folk = null) {
   const map = m.map, n = map.n, fo = map.forts[team], P = PIECES[kind];
   const cheb = (x, y) => Math.max(Math.abs(x - fo.tx), Math.abs(y - fo.ty));
   let near = null;
@@ -916,7 +919,8 @@ export function findSpot(m, team, kind, pref, taken) {
   // for a moment. The spots, their order and their scores are exactly as before.)
   const x0 = Math.round(cx - R), y0 = Math.round(cy - R), sz = sizeOf(kind);
   const tk = new Uint8Array(n * n);
-  for (const k of taken) { const c = k.indexOf(','), x = +k.slice(0, c), y = +k.slice(c + 1); if (x >= 0 && y >= 0 && x < n && y < n) tk[y * n + x] = 1; }
+  const mark = (L, v) => { for (const k of L) { const c = k.indexOf(','), x = +k.slice(0, c), y = +k.slice(c + 1); if (x >= 0 && y >= 0 && x < n && y < n && !tk[y * n + x]) tk[y * n + x] = v; } };
+  mark(taken, 1); if (folk) mark(folk, 2);
   const byChest = new Uint8Array(n * n);                 // top-left spots that would put a 2x2 beside a chest (a tile all round)
   for (const c of m.chests) { const x = Math.floor(c.x / map.tile), y = Math.floor(c.y / map.tile); for (let yy = y - 2; yy <= y + 1; yy++) for (let xx = x - 2; xx <= x + 1; xx++) if (xx >= 0 && yy >= 0 && xx < n && yy < n) byChest[yy * n + xx] = 1; }
   let wantSum = null;                                   // mills and quarries: how many trees (or rocks) in any 6x6 square, at once
@@ -946,7 +950,7 @@ export function findSpot(m, team, kind, pref, taken) {
     let sc;
     if (kind === 'armory' || kind === 'tower' || kind === 'turret' || kind === 'mortar') {        // inside the walls, with a tile of room all round (never blocking a door)
       let tight = false;
-      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x])) tight = true;
+      for (let y = ty - 1; y <= ty + 2 && !tight; y++) for (let x = tx - 1; x <= tx + 2 && !tight; x++) if (pieceAt(m, x, y) || (x >= 0 && y >= 0 && x < n && y < n && tk[y * n + x] === 1)) tight = true;
       if (tight) continue;
     }
     if (kind === 'armory') { if (dmax > pref - 1) continue; sc = Math.hypot(mid.x - fo.tx, mid.y - fo.ty); }
