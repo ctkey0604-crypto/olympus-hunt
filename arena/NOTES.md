@@ -11,7 +11,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## Next version (pushed as source only, 26 December 2026): teammates that get on with it, the mace without its arc
+## 0.16.2 (built 26 December 2026, NOT live yet; the way back is 0.16.1, Worker a717cc01-8eee-43f0-909c-004b485d75dc: `npx wrangler rollback <id>`): teammates that get on with it, the mace without its arc
 
 Connor: his brother's bots "sometimes ... don't do anything", "like they're thinking before they do anything", "like set an armory down or work on getting more quarries or lumber yards out". It was real, and mostly on a real player's team:
 
