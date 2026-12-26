@@ -1286,7 +1286,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.16.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.16.2</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1371,12 +1371,12 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.16.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.16.2 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.16.1.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.16.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1397,7 +1397,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.16.1";
+const ARENA_VERSION = "0.16.2";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -3316,7 +3316,7 @@ function updateSwing(m, f, dt, held) {
     a.struck = true; if (!a.ch) a.aim = f.aim;
     f.vx += Math.cos(a.aim) * D.lunge; f.vy += Math.sin(a.aim) * D.lunge;
     f.revealT = m.time + m.cfg.fighter.revealTime;
-    emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim, side: a.side });
+    emit(m, 'swing', { id: f.id, w: a.w, aim: a.aim, side: a.side, pow: +chargeOf(a).toFixed(2) });
   }
   if (a.struck && a.t <= D.windup + D.active + dt * 0.5) meleeHits(m, f, a, D);
   if (a.t >= D.windup + D.active + D.recover) f.act = null;
@@ -4899,7 +4899,7 @@ function decide(m, f, b) {
     else if (b.role === 'builder') mode = buildJob(m, f, b) || saveJob(m, f, b) || errand(m, f, b, 240) || patrol(m, f, b);
     else if (armoryUp(m, f, b)) mode = 'build';
     else if (b.role !== 'builder' && !twoBows(f) && f.hp + f.armor > 50 && breakMortar(m, f, b)) mode = 'raid';
-    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b, true) || saveJob(m, f, b) || patrol(m, f, b);
+    else if (b.role === 'guard') mode = (Math.hypot(f.x - fort.x, f.y - fort.y) > homeR ? goHome(m, f, b) : null) || buildJob(m, f, b) || saveJob(m, f, b) || patrol(m, f, b);
     else if (b.near > 200 && f.coins >= PIECES.mech.cost.coins * 0.6 && (early = saveJob(m, f, b))) mode = early;   // most of the coins saved: the rest is wood and stone
     else if (!safe && (f.items.fire || nearEnemyFort(m, f, b)) || joinRaid(m, f, b)) mode = raid(m, f, b) || errand(m, f, b, 460) || hunt(m, f, b);
     else if (gearValue(f) < 1.1 || !heals || (f.armor < 25 && rnd(m) < 0.5)) mode = errand(m, f, b, 460) || hunt(m, f, b);
@@ -4942,7 +4942,8 @@ function withPlayer(m, f, b, eff) {
   if (home || dh > 600 || mates.some(q => q.bot && q.bot.palT > m.time)) { b.palT = 0; return null; }
   if (!(b.palT > m.time)) { if (m.time < (b.palOff || 0)) return null; b.palT = m.time + 12 + rnd(m) * 14; b.palOff = b.palT + 25 + rnd(m) * 25; b.palA = rnd(m) * Math.PI * 2; b.palR = 38 + rnd(m) * 34; }
   if (dh < 130 && errand(m, f, b, 110)) return 'errand';
-  if (dh < b.palR + 34 && b.gkind === 'pal') { b.goal = { x: f.x, y: f.y }; return 'go'; }   // near enough: stands about till they move on
+  if (dh < b.palR + 60 && b.gkind !== 'pal' && nearbyJob(m, f, b, h.x, h.y, 100)) return 'gather';   // near enough: makes itself useful till they move on
+  if (dh < b.palR + 34 && b.gkind === 'pal') { if (nearbyJob(m, f, b, h.x, h.y, 100)) return 'gather'; if (rnd(m) < 0.7) { b.goal = { x: f.x, y: f.y }; return 'go'; } }
   if (rnd(m) < 0.25) { b.palA += (rnd(m) - 0.5) * 2; b.palR = 38 + rnd(m) * 34; }
   const to = nearestOpen(m.map, h.x + Math.cos(b.palA) * b.palR, h.y + Math.sin(b.palA) * b.palR, f.team);
   return run(to.x, to.y, 'pal');
@@ -5220,9 +5221,10 @@ function raid(m, f, b) {
         const canHit = !hearthSafe(m) || (p.fixed && p.ping);   // (in the safe start only walls and buildings can be hit)
         // wait for whoever is coming (up to three), not a fixed number: in small teams that's one or two
         const coming = m.fighters.filter(g => g.alive && g.team === f.team && g.ctrl === 'bot' && g.bot && (p.ping ? g.bot.role !== 'builder' : g.bot.role === 'fighter') && g.hp + g.armor > 35).length;
-        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 30))) { p.go = true; p.goT = m.time; }
+        if (canHit && (here >= Math.min(3, Math.max(1, coming)) || leading || m.time - p.stageT > (p.ping ? 20 : 16))) { p.go = true; p.goT = m.time; }
         else {
           if (p.gun && !p.ping && Math.hypot(p.stage.x - f.x, p.stage.y - f.y) < 90 && raidMortar(m, f, b, fo)) { p.gun = false; return 'build'; }
+          if (!p.ping && Math.hypot(p.stage.x - f.x, p.stage.y - f.y) < 50 && nearbyJob(m, f, b, p.stage.x, p.stage.y, 55)) return 'gather';   // (waiting for the others: a tree or a rock right there)
           b.job = null; b.goal = { x: p.stage.x, y: p.stage.y }; b.gkind = 'raid'; return 'raid';
         }
       }
@@ -5298,7 +5300,7 @@ function teamBuildPlan(m, team) {
   p.sealed = seals.sealed; p.pref = seals.pref;
   for (const j of seals.jobs) p.jobs.push({ ...j, order: 0 });
   if (seals.door) p.jobs.push({ kind: 'door', tx: seals.door.tx, ty: seals.door.ty, order: 0 });
-  if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 60) {      // buildings once the walls are under way
+  if (!hearthSafe(m) || m.time - m.liveT > m.cfg.match.safeTime - 75) {      // buildings once the walls are under way
     const have = k => countOf(m, team, k), wish = [];
     if (have('turret') < PIECES.turret.max && m.fighters.some(g => g.mech && g.alive && g.team !== team)) wish.push('turret');   // a Golem is out: up goes its answer
     if (!have('armory')) wish.push('armory');
@@ -5307,10 +5309,12 @@ function teamBuildPlan(m, team) {
     if (!have('quarry')) wish.push('quarry');
     if (!have('turret') && have('armory') && !wish.includes('turret')) wish.push('turret');
     if (have('tower') < 2 && have('armory')) wish.push('tower');
+    if (have('armory') && have('tower') && have('mill') && have('quarry')) { if (have('quarry') < PIECES.quarry.max) wish.push('quarry'); if (have('mill') < PIECES.mill.max) wish.push('mill'); }   // a second of each
     if (!have('mortar') && have('armory') && have('tower') && !m.noMortar) wish.push('mortar');   // (at home; the second goes up outside a fort being raided: raidMortar)
     if (!have('outpost') && m.phase === 'live' && m.time - m.liveT > 240) wish.push('outpost');
     const taken = new Set(p.jobs.map(j => j.tx + ',' + j.ty));
     for (const d of [...Object.values(m.builds).filter(q => q.team === team), ...p.jobs]) if (d.kind === 'door') for (const [x, y] of inFront(m.map.forts[team], d)) taken.add(x + ',' + y);   // (nothing goes up in front of a door)
+    for (const g of m.fighters) if (g.alive && g.ctrl === 'human' && g.team === team) { const x = Math.floor(g.x / TSZ(m)), y = Math.floor(g.y / TSZ(m)); for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) taken.add((x + ox) + ',' + (y + oy)); }   // (nor where a player is standing)
     let k = 0;
     for (const kind of wish) {                       // the first two on the list that have somewhere to go
       if (k >= 2) break;
@@ -5570,6 +5574,17 @@ function gatherJob(m, f, b, res) {
   b.job = { kind: 'gather', res, tx: spot.tx, ty: spot.ty }; b.goal = { x: spot.x, y: spot.y }; b.gkind = 'gather';
   return 'gather';
 }
+// Something to chop within r of a spot, for a bot with nothing else to do just there.
+function nearbyJob(m, f, b, x, y, r) {
+  const TS = TSZ(m), full = m.cfg.gather.max * 0.7;
+  for (const res of f.wood <= f.stone ? ['wood', 'stone'] : ['stone', 'wood']) {
+    if (f[res] > full || twoBows(f)) continue;
+    const s = nearestResource(m, f, b, res === 'wood' ? T.TREE : T.ROCK);
+    if (!s || Math.hypot((s.tx + 0.5) * TS - x, (s.ty + 0.5) * TS - y) > r) continue;
+    b.job = { kind: 'gather', res, tx: s.tx, ty: s.ty }; b.goal = { x: s.x, y: s.y }; b.gkind = 'gather'; return true;
+  }
+  return false;
+}
 // The closest tree (or rock) to me with open ground beside it, that fewer than two teammates are already working on
 // (a whole team on one tree just crowds round it). Kept for a while unless it falls.
 function nearestResource(m, f, b, kind) {
@@ -5779,6 +5794,7 @@ function doJob(m, f, b, I, arrived) {
     I.mx = I.my = 0;
     const ok = buildCheck(m, f, j.piece, j.tx, j.ty);
     if (ok.ok) { I.build = { kind: j.piece, tx: j.tx, ty: j.ty }; b.goal = null; b.job = null; b.thinkT = 0.2; }
+    else if (/standing|in the way/.test(ok.why) && (b.blockT = (b.blockT || 0) + 1 / m.cfg.tickRate) > 1) { b.blockT = 0; b.ignore['t' + j.tx + ',' + j.ty] = m.time + 6; b.goal = null; b.job = null; b.thinkT = 0; }   // (somebody else is standing there, a player most likely: on to something else. The builder waited there for good, and nothing got built)
     else if (/standing|in the way/.test(ok.why)) { const a = angTo(cx, cy, f.x, f.y); I.mx = Math.cos(a); I.my = Math.sin(a); }
     else { b.ignore['t' + j.tx + ',' + j.ty] = m.time + 20; b.goal = null; b.thinkT = 0; }
     return { x: cx, y: cy };
@@ -7680,7 +7696,7 @@ function repaint(src, S, tm) {
 // deeper colours inward, and with some of them little shapes that ride the end of the blade and stay hanging a moment.
 const trailCols = (i, k = 0) => { const T = SKINS.trail[i]; return T.sets ? T.sets[k % T.sets.length] : T.cols; };
 function drawSlash(ctx, s) {
-  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, k = Math.min(1, s.age / 0.14), a0 = ctx.globalAlpha;
+  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, pow = s.pow || 0, k = Math.min(1, s.age / (0.14 + pow * 0.1)), a0 = ctx.globalAlpha;
   const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
   if (k < 1) {
     ctx.globalAlpha = a0 * (1 - k);
@@ -7694,12 +7710,19 @@ function drawSlash(ctx, s) {
       const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3), many = skin && T.sets ? T.sets.length : 1;
       for (let i = 0; i <= n * sweep; i++) {
         const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n, C = skin ? trailCols(skin, Math.floor((i / (n + 1)) * many)) : null;
-        for (let r = D.reach * (D.tip || 0.55); r <= D.reach; r += 2) {
-          ctx.fillStyle = C ? C[r > D.reach - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach - 3 ? '#ffffff' : s.col;
+        for (let r = D.reach * ((D.tip || 0.55) - pow * 0.15); r <= D.reach + pow * 2; r += 2) {   // (a charged mace: a fuller sweep)
+          ctx.fillStyle = C ? C[r > D.reach + pow * 2 - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach + pow * 2 - 3 ? '#ffffff' : s.col;
           ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
         }
       }
     }
+  }
+  // A charged mace throws short streaks off the end of its sweep, in the trail's own colours (pow: how far it was charged).
+  if (pow > 0.3 && !thrust) for (let i = 0, n = Math.round(4 + pow * 5); i < n; i++) {
+    const q = (i + 0.5) / n, v = (s.age - q * 0.05) / (s.max - 0.05); if (v < 0 || v >= 1) continue;
+    const an = s.aim + s.side * D.arc * (q - 0.5), r = D.reach + 1 + v * (7 + (i * 5) % 4 * 2) * pow, C = skin ? trailCols(skin, i) : null, l = 4 * (1 - v);
+    ctx.globalAlpha = a0 * (1 - v) * 0.9; ctx.fillStyle = C ? C[i % 3] : i % 2 ? '#ffffff' : s.col;
+    for (let j = 0; j < l; j++) ctx.fillRect(Math.round(s.x + Math.cos(an - s.side * j * 0.035) * (r - j * 0.6)), Math.round(s.y - 6 + Math.sin(an - s.side * j * 0.035) * (r - j * 0.6) * 0.85), 1, 1);
   }
   if (skin && T.bit) for (let i = 0; i < 4; i++) {
     const v = (s.age - i * 0.03) / (s.max - 0.1); if (v < 0 || v >= 1) continue;
@@ -7708,7 +7731,7 @@ function drawSlash(ctx, s) {
   }
   ctx.globalAlpha = a0;
 }
-const slashTime = skin => ((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14);
+const slashTime = (skin, pow = 0) => Math.max((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14, pow ? 0.14 + pow * 0.14 : 0);
 // The streak behind an arrow in flight: x, y its middle, a the way it's going.
 function drawStreak(ctx, i, x, y, a, t) {
   const T = SKINS.trail[i], ca = Math.cos(a), sa = Math.sin(a), a0 = ctx.globalAlpha; if (!T || !T.tier) return;
@@ -8976,10 +8999,10 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
   ctx.globalAlpha = 1;
   // a warning arc while a heavy swing winds up, so it can be rolled away from
   const a = f.act;
-  if (a && a.type === 'swing' && !a.struck && (isMe ? a.ch : WEAPONS[a.w].windup >= 0.14 && !ally)) {
-    const S = WEAPONS[a.w], up = chargeOf(a), k = Math.max(up, a.t / S.windup), n = 12;   // (your own mace too: the arc fills as it charges, gold when it's full)
-    ctx.globalAlpha = 0.2 + 0.4 * k + (up >= 1 ? 0.3 : 0); ctx.fillStyle = isMe ? (up >= 1 ? '#ffd463' : '#f0e4cc') : '#ff7a5c';
-    for (let i = 0; i <= n; i++) { if (isMe && Math.abs(i - n / 2) > (n / 2) * up) continue; const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), up >= 1 ? 2 : 1, up >= 1 ? 2 : 1); }
+  if (a && a.type === 'swing' && !a.struck && WEAPONS[a.w].windup >= 0.14 && !isMe && !ally) {
+    const S = WEAPONS[a.w], up = chargeOf(a), k = Math.max(up, a.t / S.windup), n = 12;
+    ctx.globalAlpha = 0.2 + 0.4 * k; ctx.fillStyle = '#ff7a5c';
+    for (let i = 0; i <= n; i++) { const an = f.aim - S.arc / 2 + (S.arc * i) / n; ctx.fillRect(Math.round(x + Math.cos(an) * (S.reach + 3)), Math.round(y - 4 + Math.sin(an) * (S.reach + 3) * 0.8), 1, 1); }
     ctx.globalAlpha = 1;
   }
   if (aura) { ctx.globalAlpha = f.inBush ? 0.6 : 1; drawAura(ctx, aura, x, y, t, false); ctx.globalAlpha = 1; }
@@ -10821,6 +10844,7 @@ const SFX = {
   heavy:  (d, t) => { air(d, t, 0.7, 300, 1000, 0.26, 0.8); tone(d, t, 0.24, 0.16, 'sine', 90, 55, 0.06); },
   reap:   (d, t) => { air(d, t, 0.85, 500, 2400, 0.24, 1.1); },                                                              // the scythe: one long sweep
   smash:  (d, t) => { thud(d, t, 0.9, 85, 0.2); plate(d, t, 0.35, 0.7); noise(d, t, 0.12, 0.4, 'lowpass', 900, 200); },       // the mace landing
+  whoosh: (d, t) => { air(d, t, 1, 220, 1500, 0.34, 0.7); air(d, t + 0.05, 0.5, 700, 2600, 0.2, 1); tone(d, t, 0.3, 0.2, 'sine', 80, 45, 0.08); },   // a charged mace coming round
   charged: (d, t) => { plate(d, t, 0.22, 1.3); tone(d, t, 0.14, 0.1, 'triangle', 330, 440); },                                 // a mace all the way up
   punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
   hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
@@ -14025,8 +14049,8 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, max: slashTime(skinOf(f.look, 'trail')), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
-      sfx(WEAPONS[e.w].sfx, f.x, f.y, 0.9);
+      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, pow: e.pow || 0, max: slashTime(skinOf(f.look, 'trail'), e.pow), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
+      sfx(e.pow > 0.3 ? 'whoosh' : WEAPONS[e.w].sfx, f.x, f.y, e.pow > 0.3 ? 0.7 + e.pow * 0.3 : 0.9);   // (a mace let go: a whoosh, bigger the longer it was held)
       if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
     }
