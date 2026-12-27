@@ -12,6 +12,7 @@ window.SOON = (() => {
   const land = (l, seed) => { const m = world(l, seed); dress(m); return m; };
   const golem = (m, f, x, y, skin) => { M.mech.callMech(m, f, x, y); f.mech.wakeT = f.mech.boltT = 0; f.cd = 0; f.mech.skin = skin; f.aim = 0; return f; };
   const open = (m, x, y, r, k = T.MARBLE) => { const n = m.map.n; for (let ty = Math.floor((y - r) / TS); ty <= (y + r) / TS; ty++) for (let tx = Math.floor((x - r) / TS); tx <= (x + r) / TS; tx++) if (m.map.tiles[ty * n + tx] === T.WALL) m.map.tiles[ty * n + tx] = k; };   // (the ring without its stones: nobody hidden behind one)
+  const late = (m, f) => { m.events.length = 0; f(); (window.LATE = window.LATE || []).push(...m.events.splice(0).map(e => (e.id === -1 ? { ...e, id: side(m, 0)[0].id } : e))); };   // a shot's own doing (a tree felled, a wall put up): kept for the page, which would miss it
   const still = aim => ({ mx: 0, my: 0, aim });
   const slow = (from, till, k) => t => (t < from ? 1 : t < till ? k : lerp(k, 1, ease((t - till) / 0.5)));   // full speed, then slowly from a blow till a moment later
   const punch = (t, at, k = 0.07) => (t < at ? 0 : k * Math.exp(-(t - at) * 5));                             // the camera kicks in on a blow
@@ -37,13 +38,13 @@ window.SOON = (() => {
     set() { const m = land('green', 11), o = m.map.forts[0], n = m.map.n, tile = (x, y, k) => { m.map.tiles[(o.ty + y) * n + o.tx + x] = k; }; clear(m, o.x, o.y, 260, 190);
       for (const [x, y] of [[-5, -5], [-3, -4], [-1, -5], [1, -4], [3, -5], [5, -4], [-6, -3], [-4, -7], [-2, -7], [0, -8], [2, -7], [4, -7], [6, -6], [-7, -6], [7, -8], [-6, -9], [-9, -5], [-8, -8], [9, -5], [8, -3], [10, -7], [-3, -9], [3, -9], [5, -10], [-1, -10], [1, -11]]) tile(x, y, T.TREE); for (const [x, y] of [[-4, -1], [4, -1]]) tile(x, y, T.ROCK); again(m);
       const at = [[-3, -4, 1, 0.5], [1, -4, -1, 0.6], [5, -4, -1, 0.5], [-4, -1, 1, 0.4], [4, -1, -1, 0.3]]; h = { m, o, A: at.map(([x, y, dx, dy], i) => { const X = (o.tx + x + 0.5) * TS, Y = (o.ty + y + 0.5) * TS; return [put(side(m, 0)[i], X + dx * 17, Y + dy * 19, 'axe', 0, Math.atan2(-dy, -dx)), X, Y]; }) }; return m; },
-    go(m, t) { const I = {}; h.A.forEach(([f, X, Y], i) => { I[f.id] = { mx: 0, my: 0, aim: Math.atan2(Y - f.y + 4, X - f.x), atk: t > -0.8 + i * 0.12 }; }); [[0.6, 0, -3, -4], [1.2, 1, 1, -4], [1.8, 2, 5, -4]].forEach(([w, i, x, y]) => { if (t >= w - 0.01 && !h['cut' + i]) { h['cut' + i] = 1; M.nature.fell(m, h.A[i][0], h.o.tx + x, h.o.ty + y); } }); return I; }, cam: t => ({ x: h.o.x + 8, y: h.o.y - 50 + t * 4 }) });
+    go(m, t) { const I = {}; h.A.forEach(([f, X, Y], i) => { I[f.id] = { mx: 0, my: 0, aim: Math.atan2(Y - f.y + 4, X - f.x), atk: t > -0.8 + i * 0.12 }; }); [[0.6, 0, -3, -4], [1.2, 1, 1, -4], [1.8, 2, 5, -4]].forEach(([w, i, x, y]) => { if (t >= w - 0.01 && !h['cut' + i]) { h['cut' + i] = 1; late(m, () => M.nature.fell(m, h.A[i][0], h.o.tx + x, h.o.ty + y)); } }); return I; }, cam: t => ({ x: h.o.x + 8, y: h.o.y - 50 + t * 4 }) });
 
   // 4. The fort goes up round the fire, in time with the drums: a few stones every quarter beat, a building on every beat.
   const BUILD = [...stone.slice(0, 48), ...stone.slice(48)], ringN = stone.filter(p => p[0] === 'stone' || p[0] === 'door').length;
   def('raise', { night: 0.5, wide: t => [lerp(196, 246, ease(t / 3)), lerp(340, 478, ease(t / 3))],
     set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 200); again(m); side(m, 0).slice(0, 5).forEach((f, i) => { const a = i * 1.25 + 0.3; put(f, o.x + Math.cos(a) * 34, o.y + Math.sin(a) * 32, 'axe', 0, a); }); h = { m, o, w: 0, b: 0 }; return m; },
-    go(m, t) { const q = Math.floor(t / 0.15 + 0.12), wantW = Math.min(ringN, Math.floor((q + 1) * ringN / 18)), wantB = Math.min(5, Math.floor(t / 0.6 + 0.03)); if (h.w < wantW) window.HEARD.push([t, 'placeStone', 0.8, 0]); while (h.w < wantW) raise(m, 0, BUILD[h.w++], h.w % 3 === 0); while (h.b < wantB) raise(m, 0, BUILD[ringN + h.b++], true);
+    go(m, t) { const q = Math.floor(t / 0.15 + 0.12), wantW = Math.min(ringN, Math.floor((q + 1) * ringN / 18)), wantB = Math.min(5, Math.floor(t / 0.6 + 0.03)); late(m, () => { while (h.w < wantW) raise(m, 0, BUILD[h.w++], true); while (h.b < wantB) raise(m, 0, BUILD[ringN + h.b++], true); });
       const I = {}; side(m, 0).slice(0, 5).forEach((f, i) => { const a = i * 1.25 + 0.3 + t * 0.5; I[f.id] = to(f, h.o.x + Math.cos(a) * 36, h.o.y + Math.sin(a) * 34); }); return I; }, cam: () => ({ x: h.o.x, y: h.o.y + (tall ? 22 : 10) }) });
 
   // 5. At the gate, armed, waiting
@@ -98,11 +99,11 @@ window.SOON = (() => {
   // 11. Their fire. The last blow lands on 1.2 and it goes out: the light goes with it.
   def('last', { night: 0.8, pre: 1.0, wide: t => [lerp(118, 92, ease(t / 2.6)), lerp(215, 170, ease(t / 2.6))], rate: slow(1.22, 9, 0.35), kick: t => punch(t, 1.2, 0.08), black: t => 0.92 * ease((t - 1.9) / 1.0),
     set() { const m = land('green', 11), o = m.map.forts[1]; clear(m, o.x, o.y, 230, 200); fort(m, 1, stone); again(m); h = { m, o, L: side(m, 0).slice(0, 4), b: Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 1), out: false }; h.b.maxHp = h.b.hp = 1600; h.L.forEach((f, i) => { const a = [2.7, 3.7, 0.45, -0.5][i]; put(f, o.x + Math.cos(a) * 40, o.y + Math.sin(a) * 30, ['axe', 'sword', 'mace', 'sword'][i], 2, a + Math.PI); }); return m; },
-    go(m, t) { const { o, L, b } = h, I = {}; if (!m.teams[1].hearth) h.out = true; if (!h.out) { b.hp = t > 1.17 ? 0.5 : Math.max(b.hp, 300); if (t > 1.17) M.build.damagePiece(m, b, 99, L[0], 'melee'); if (!m.teams[1].hearth) h.out = true; }
+    go(m, t) { const { o, L, b } = h, I = {}; if (!m.teams[1].hearth) h.out = true; if (!h.out) { b.hp = t > 1.17 ? 0.5 : Math.max(b.hp, 300); if (t > 1.17) late(m, () => M.build.damagePiece(m, b, 99, L[0], 'melee')); if (!m.teams[1].hearth) h.out = true; }
       L.forEach((f, i) => { const a = [2.7, 3.7, 0.45, -0.5][i]; I[f.id] = h.out ? still(Math.atan2(o.y - f.y, o.x - f.x)) : to(f, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 20, { aim: Math.atan2(o.y - f.y, o.x - f.x), atk: t < 1.15 }); }); return I; }, cam: () => ({ x: h.o.x, y: h.o.y - 6 }) });
 
   // 12. The title. Behind it, your own fort at night, nearly lost in the dark.
-  def('title', { night: 0.93, title: true, wide: t => [lerp(236, 250, t / 5), lerp(400, 424, t / 5)], set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 200); fort(m, 0, stone); again(m); h = { m, o }; return m; }, cam: () => ({ x: h.o.x, y: h.o.y + 20 }) });
+  def('title', { night: 0.93, title: true, wide: t => [lerp(236, 250, t / 5), lerp(400, 424, t / 5)], set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 200); fort(m, 0, stone); M.build.removePiece(m, Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === 0)); again(m); h = { m, o }; return m; }, cam: () => ({ x: h.o.x, y: h.o.y + 20 }), lights: () => [[h.o.x, h.o.y - 6, 118, '#ffa04a', 1], [h.o.x, h.o.y - 8, 44, '#ffe0a8', 0.9]] });   // (its own Hearth away: the title's flame burns in its place)
 
   // ---- THE EDIT ---- keep: which of the game's own sounds are kept in a shot, and how loud.
   const SFX = { slam: 0.8, crumble: 0.7, shatter: 0.6, stoneHit: 0.5 };

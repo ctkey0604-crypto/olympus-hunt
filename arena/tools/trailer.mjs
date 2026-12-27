@@ -27,6 +27,7 @@ cut('widen(); moveCam(dt);', 'if (window.CAMERA) { const c = window.CAMERA(); G.
 cut('window.ARENA = G;', 'window.ARENA = G; window.GO = m => beginMatch(m, null);');
 cut('function play(name, vol = 1, pan = 0) {', 'function play(name, vol = 1, pan = 0) {\n  if (window.HEARD) window.HEARD.push([window.VT, name, vol, pan]);');
 if (TALL) cut('V.scale = s; V.dpr = dpr;', 's = Math.max(1, Math.round(pw / 360)); V.scale = s; V.dpr = dpr;');
+if (SOON) cut('for (const e of m.events) onEvent(e);\n        G.acc -= step;', 'for (const e of [...(window.LATE || []).splice(0), ...m.events]) onEvent(e);\n        G.acc -= step;');   // (what a shot makes happen itself is shown and heard like anything else)
 if (SOON) cut('if (!o.lobby) for (const tg of tags) {', 'if (!o.lobby && !window.CLEAN) for (const tg of tags) {');
 if (SOON) cut('drawText(ctx, String(Math.max(0, Math.ceil(tm.hearthBackT', 'if (!window.CLEAN) drawText(ctx, String(Math.max(0, Math.ceil(tm.hearthBackT');   // (no names or bars over heads)
 const mods = [...page.matchAll(/^const (__shared_(\w+)_js) = /gm)].map(x => `${x[2]}: ${x[1]}`).join(', '), end = page.lastIndexOf('})();');

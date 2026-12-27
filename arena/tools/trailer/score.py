@@ -162,6 +162,7 @@ boom(24.0, 0.8); put('low', 24.0, braam(26, 1.2), 0.55, 0, 0.25); boom(25.2, 0.9
 
 # ---- the burst: a hit on every cut, closer and closer, over a riser, to their fire ----
 for t, v in ((26.4, 0.75), (27.0, 0.75), (27.6, 0.7), (27.9, 0.75), (28.2, 0.8), (28.8, 0.8)): boom(t, v, False, 0.2); drum(t, K, 0.9); drum(t, TK[0], 0.7, 0, 0.2)
+boom(26.57, 0.5, False, 0.2)                              # the fireball bursts
 put('hits', 26.4, riser(3.0), 0.6, 0, 0.12)
 for i in range(12): t = 26.4 + i * 0.15; drum(t, SN, 0.2 + 0.03 * i, 0.2 * (-1) ** i, 0.12); drum(t, TK[1 + i % 3], 0.4, -0.35 * (-1) ** i, 0.12); bass(t, 34 if t < 27.59 else 36, 0.14, 0.9); put('notes', t, stab((46 if t < 27.59 else 48) + (12 if i % 3 == 0 else 0), 0.15, 0.1), 0.2, 0.4 * (-1) ** i, 0.12)
 for i in range(16): t = 28.2 + i * 0.075; drum(t, SN, 0.24 + 0.022 * i, 0.2 * (-1) ** i, 0.08); drum(t, TK[3 - i % 2], 0.3 + 0.02 * i, 0, 0.08)
