@@ -11,7 +11,13 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.17.1 (LIVE since 27 December 2026, Worker 51ee2e1d-02c1-49cb-a387-6b46d3e92480; the way back is 0.17.0, Worker f434d740-3531-496b-abac-daab1bf85579: `npx wrangler rollback <id>`): the styled pointer stays (itch.io and Windows)
+## 0.17.2 (LIVE since 27 December 2026, Worker e2c1104f-7ad7-4beb-8ad5-d33c5f617469; the way back is 0.17.1, Worker 51ee2e1d-02c1-49cb-a387-6b46d3e92480: `npx wrangler rollback <id>`): the studio is InspiraPixel
+
+Connor asked for it: the name has a capital P everywhere, in the logo too (`GLYPH.P` in menus.js, as wide as the small p, so nothing moves), and one account works in "every InspiraPixel game". Olympus Hunt has the same (its splash, its sign-up box, the account page and the emails). Don't name Brick & Coin in account text. The font's name, "Inspirapixel Digits", is only in the code and stays.
+
+itch.io and Windows show the live page, so nothing was uploaded; the copies packed inside those two files (seen only when the site can't be reached) keep the old spelling until the next upload.
+
+## 0.17.1 (LIVE 27 December 2026, Worker 51ee2e1d-02c1-49cb-a387-6b46d3e92480; the way back is 0.17.0, Worker f434d740-3531-496b-abac-daab1bf85579: `npx wrangler rollback <id>`): the styled pointer stays (itch.io and Windows)
 
 Connor: "the mouse dosnt stay styled". Two causes, both measured (what Windows itself showed, sampled in the app):
 - The computer's own pointer came back over the character in the lobby, the version, name fields, Settings' drop-down, the chat's buttons, and over the whole match once a touchscreen had been touched. Now one sheet (`pointers` in itch.js) covers everything on the page; give a new thing that can be pressed a place in `HAND` if it isn't a button. Text fields have their own bar.

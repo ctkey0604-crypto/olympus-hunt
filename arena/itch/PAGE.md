@@ -57,7 +57,7 @@ On a phone, turn it sideways and use the buttons on the screen.
 
 **How it's made**
 
-Hearthenfell is an Inspirapixel game. AI tools write the code, pixel art, sounds and text; a person directs and tests it, with help from family and friends who play it. It's still being worked on, so tell me in the comments what's fun and what isn't.
+Hearthenfell is an InspiraPixel game. AI tools write the code, pixel art, sounds and text; a person directs and tests it, with help from family and friends who play it. It's still being worked on, so tell me in the comments what's fun and what isn't.
 
 ## When the game changes
 

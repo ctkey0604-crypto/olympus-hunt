@@ -103,17 +103,18 @@ export function recordMatch(m, me, won, quit = false) {
   return res;
 }
 
-// The Inspirapixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
+// The InspiraPixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
 const GLYPH = {
   I: [0, ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###']], n: [2, ['#.##.', '##..#', '#...#', '#...#', '#...#']],
   s: [2, ['.####', '#....', '.###.', '....#', '####.']], p: [2, ['#.##.', '##..#', '#...#', '##..#', '#.##.', '#....', '#....']],
+  P: [0, ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....']],
   i: [2, ['#', '#', '#', '#', '#']], r: [2, ['#.##', '##..', '#...', '#...', '#...']], a: [2, ['.###.', '....#', '.####', '#...#', '.####']],
   x: [2, ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']], e: [2, ['.###.', '#...#', '#####', '#....', '.###.']], l: [0, ['#', '#', '#', '#', '#', '#', '#']],
 };
-// The Inspirapixel name in its own pixel letters, s screen pixels to a letter pixel. upto: how many letters to show
+// The InspiraPixel name in its own pixel letters, s screen pixels to a letter pixel. upto: how many letters to show
 // (the start screen spells it out); dots: the gold dots on the i's.
 export function drawWordmark(c, s = 2, upto = 99, dots = true, col = '#b9a78b') {
-  const word = 'Inspirapixel';
+  const word = 'InspiraPixel';
   let w = 0; for (const ch of word) w += GLYPH[ch][1][0].length + 1;
   c.width = (w - 1) * s; c.height = 9 * s + 4;
   const x = c.getContext('2d');

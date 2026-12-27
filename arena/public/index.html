@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Hearthenfell · Inspirapixel</title>
+<title>Hearthenfell · InspiraPixel</title>
 <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAADkklEQVR4AeyVMYtTQRDHx2CRcB4Er/ATiBZ+EBsLsRPE+sRGm/sKgtXBYXsRwUoRvUaxsrhOUcFS8BoxFkrAIol3end/uHkskzc3u/t2k5eXBP7Mm9ndmdnfvCSttdWVw0VWixb8swSw4C8ALd+A5Ruw4ASWX4HcL8CF1Q5VUe7+WrkL1D1/MgDalKsCyJWX+0oGgBPOm40GICcz7Yunqh8NYNoXzlUvGACTtxrqtluUUlY9375knmAAMsG8+bJfbwAWYTltWaiq75vf6lP24Q1AHmyKbwKwiPJkLCBrnTNUpt0vrwiSa1Y+q67VN+c3AfDGploVgEXQmkDoRCVg3/NWH9Y9VACyoab6EwAsYhZxnlxqYFZeqy/tXhMAUjde93zeACzC1oTOt4nKRF83CJJrGjirjtWnzOsNQB5sil8ZgDURnqwE1tu+TJCMs8/nHu72CeI4W6su77NsZQBWgbqvFwC0X0ntO2VNgCfY2948nvRmNg5aH1rf8p4FgGwd1jxxcgA8+dT3zpU3OYDUF6+azzpfGwD4R4BkwxvPiCAZT+XXBkCqC4XmyQ/gwRYRFNjZYL1PUOCx4O35AQS3NN0D2QD0Ll0kaLrXCa+WDUB4K7M5kRzA7xERpF0Hv/SQtq7FkRPS1mPjyQHENjKrcwWAn3+GBMlGBqP/BMn4r+EhQTKu+W+/jQnS1jmOPRD7bFv3+gSxzxY9QOyzRc8Q+2xxR4j9AgAHFs1WBgD60IcfY3IlQX6/eoUgGZd+91yHIBln362BZ47H2soAYgvX5Zw3AHyfIG58b/CXXN26fZNcvXm/R2V69/oznaZHd4cEfdp5SWVya+DZ7QHP6BHiPi3rDcBKNK/rEwDwCwlpFwJlCPRd8f6d5y8IYj+1RW6I87o94HkwOjj+1zrg5cLiTlAROHmYAHASn1sT2rgKALSg0ITXblwn6P7oH5XpzlaHfLTycZ3KhNyQb1+4A6TtVwFoB5oWNwGAHhR6cUwJCj2n7UcuSFuXcfQMybj0TQDyQNN8bwCgCXXbZwl68vgpudLAYGoppOV3e8DzeH+fIG2/jHsDkAeb4gcDwFsA4S1wBfqucgFya+CZe8DUodC6wQBCC9R9fzQAvAWueBJsMZ0c4vyYNsQ9xIKOBhBbsG7nkgHgSbDFdCCeWKxFDlecPxXIZABSNTTtPNkB8MRibW4g2QHkvkDV/EsAVQnO+nzV+kcAAAD//3UA8ecAAAAGSURBVAMAs1R1Hw1QjDAAAAAASUVORK5CYII=">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -764,7 +764,7 @@ body.touch:has(#perfBox:not([hidden])) #feed{visibility:hidden}
 #settingsPanel .lk{grid-template-columns:100px minmax(0,1fr)}
 
 /* ---- the lobby, finished (16 Dec): a meadow with your Hearth in front of you, your name or an invitation to pick one,
-   your level as a button (on a phone it's where your progress is), the tip as a plain line, "made by Inspirapixel" ---- */
+   your level as a button (on a phone it's where your progress is), the tip as a plain line, "made by InspiraPixel" ---- */
 #meName.pick{color:var(--gold);cursor:pointer;pointer-events:auto;text-decoration:underline dashed #ebc15288;text-decoration-thickness:2px;text-underline-offset:4px}
 #meName.pick:hover{text-decoration-color:var(--gold)}
 #meLv{font:inherit;font-size:12px;border:0;background:none;cursor:pointer;pointer-events:auto;padding:2px 8px;border-radius:2px;color:var(--gold)}
@@ -821,7 +821,7 @@ body.building #tSpell{display:none}
 body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 @media (max-height:500px){#count{top:calc(var(--top) + 44px)}}
 
-/* ---- the start: Inspirapixel's name, then the title waiting for a tap (client/start.js) ---- */
+/* ---- the start: InspiraPixel's name, then the title waiting for a tap (client/start.js) ---- */
 #startScreen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0706;cursor:pointer;transition:background .7s ease,opacity .55s ease;touch-action:manipulation}
 #startScreen[hidden]{display:none}
 #startScreen.title{background:radial-gradient(ellipse at 50% 46%,#130d0b55 0,#0b0706c8 58%,#0b0706f4 100%)}
@@ -1353,7 +1353,7 @@ html:not(.app) #quitBtn{display:none}
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.17.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.17.2</p><span>made by</span><canvas id="brand" aria-label="InspiraPixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1431,29 +1431,29 @@ html:not(.app) #quitBtn{display:none}
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
 <div id="account" role="dialog" aria-modal="true" aria-label="InspiraPixel account" tabindex="-1" hidden><div class="ac-in">
-  <canvas id="acBrand" aria-label="Inspirapixel"></canvas><p class="ac-sub">One account for every InspiraPixel game</p>
+  <canvas id="acBrand" aria-label="InspiraPixel"></canvas><p class="ac-sub">One account for every InspiraPixel game</p>
   <div class="ac-card" id="acBox"></div>
   <button type="button" class="ac-link" id="acSkip">Close</button>
 </div></div>
 <div id="veil" hidden></div>
 <div id="startScreen" hidden>
-  <div class="ss-studio"><canvas id="ssBrand" aria-label="Inspirapixel"></canvas><p>presents</p></div>
+  <div class="ss-studio"><canvas id="ssBrand" aria-label="InspiraPixel"></canvas><p>presents</p></div>
   <div class="ss-title" hidden>
     <canvas id="ssEmblem" width="24" height="34" aria-hidden="true"></canvas>
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.17.1 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.17.2 · made by InspiraPixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.17.1.</p>
+<p><b>Hearthenfell</b> is made by <b>InspiraPixel</b>. Version 0.17.2.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
 <p><b>Not signed in</b>, everything stays on your device: the name and look you choose, your settings, your level, your crates and skins, your daily challenges and your match records. To delete all of it, use <b>Delete saved data</b> in Settings, or clear the app's data (in a browser: clear this site's data).</p>
-<p><b>Playing online</b> (matches with other people, friends, chat) needs Hearthenfell's server, run by Inspirapixel on Cloudflare. This is what it gets, and why:</p>
+<p><b>Playing online</b> (matches with other people, friends, chat) needs Hearthenfell's server, run by InspiraPixel on Cloudflare. This is what it gets, and why:</p>
 <ul>
 <li><b>Your InspiraPixel account name</b>, when you're signed in. It's the same account as Olympus Hunt's. When you log in or make an account in the game, your password goes to Olympus Hunt's server, and Hearthenfell doesn't keep it. Hearthenfell's server asks Olympus Hunt who you are and remembers the answer for a few minutes.</li>
 <li><b>Kept on the server:</b> your account name, your fighter's look, when you last played, your friends and your friend requests; and, when you're signed in, your progress: level, XP, crates, skins, daily challenges and match records (how many matches, wins, takedowns and pieces built). The progress is kept so it's there on every device you sign in on. The rest is how friends find you by name, see you online and invite you. Other signed-in players can find your account name when they look for friends.</li>
@@ -1470,7 +1470,7 @@ html:not(.app) #quitBtn{display:none}
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.17.1";
+const ARENA_VERSION = "0.17.2";
 const ARENA_ITCH = false;
 // ---- client/land.js ----
 const __client_land_js = (() => {
@@ -10457,14 +10457,15 @@ if (ITCH) document.documentElement.classList.add('itch');
 if (APP) document.documentElement.classList.add('app');
 
 // The file on itch.io: on to olympushunt.com, in the same frame, if it answers within 2.5 seconds. It takes along what was played in the
-// file's own copy. Returns null when there's nowhere to go, else a promise: true when the page is on its way.
+// file's own copy. Returns null when there's nowhere to go, else a promise: true when the page is on its way. No answer: the file's own
+// title comes up, and it keeps asking until somebody presses it (one slow moment, 1 in 35 here, shouldn't cost anyone the log in).
 function goHome(bundle) {
   if (!COPY || !framed || (LOCAL.test(location.hostname) && !Q.get('server'))) return null;
-  document.documentElement.classList.add('going');
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 2500);
-  return fetch(new URL('api/ping', HOME), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).then(() => {
-    location.replace(HOME + '?from=itch#itch=' + encodeURIComponent(JSON.stringify(bundle()))); return true;
-  }).catch(() => { document.documentElement.classList.remove('going'); return false; }).finally(() => clearTimeout(t));
+  const root = document.documentElement, ask = ms => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(new URL('api/ping', HOME), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).finally(() => clearTimeout(t)); };
+  const go = () => { location.replace(HOME + '?from=itch#itch=' + encodeURIComponent(JSON.stringify(bundle()))); return true; };
+  let begun = false; const begin = () => { begun = true; }, again = () => { if (!begun) ask(8000).then(() => { if (!begun) go(); }, () => setTimeout(again, 1000)); };
+  root.classList.add('going');
+  return ask(2500).then(go).catch(() => { root.classList.remove('going'); for (const t of ['pointerdown', 'keydown']) addEventListener(t, begin, { capture: true, once: true }); again(); return false; });
 }
 // On olympushunt.com, come from there: what it brought along (only taken from itch.io's own pages).
 function carried() {
@@ -11526,17 +11527,18 @@ function recordMatch(m, me, won, quit = false) {
   return res;
 }
 
-// The Inspirapixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
+// The InspiraPixel wordmark, from the same pixel letters as the Olympus Hunt splash (the i's dots are gold pixels).
 const GLYPH = {
   I: [0, ['###', '.#.', '.#.', '.#.', '.#.', '.#.', '###']], n: [2, ['#.##.', '##..#', '#...#', '#...#', '#...#']],
   s: [2, ['.####', '#....', '.###.', '....#', '####.']], p: [2, ['#.##.', '##..#', '#...#', '##..#', '#.##.', '#....', '#....']],
+  P: [0, ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....']],
   i: [2, ['#', '#', '#', '#', '#']], r: [2, ['#.##', '##..', '#...', '#...', '#...']], a: [2, ['.###.', '....#', '.####', '#...#', '.####']],
   x: [2, ['#...#', '.#.#.', '..#..', '.#.#.', '#...#']], e: [2, ['.###.', '#...#', '#####', '#....', '.###.']], l: [0, ['#', '#', '#', '#', '#', '#', '#']],
 };
-// The Inspirapixel name in its own pixel letters, s screen pixels to a letter pixel. upto: how many letters to show
+// The InspiraPixel name in its own pixel letters, s screen pixels to a letter pixel. upto: how many letters to show
 // (the start screen spells it out); dots: the gold dots on the i's.
 function drawWordmark(c, s = 2, upto = 99, dots = true, col = '#b9a78b') {
-  const word = 'Inspirapixel';
+  const word = 'InspiraPixel';
   let w = 0; for (const ch of word) w += GLYPH[ch][1][0].length + 1;
   c.width = (w - 1) * s; c.height = 9 * s + 4;
   const x = c.getContext('2d');
@@ -13254,7 +13256,7 @@ const { drawWordmark } = __client_menus_js;
 const { drawEmblem } = __client_lobby_js;
 const { unlockAudio, play } = __client_audio_js;
 const { ITCH, needFull, goFull } = __client_itch_js;
-// THE START: Inspirapixel's name spells itself out, then the game's title over the lobby, waiting for a tap or a key.
+// THE START: InspiraPixel's name spells itself out, then the game's title over the lobby, waiting for a tap or a key.
 // That first touch is also what lets phone browsers play sound. A tap while the name shows skips to the title.
 // Shown once, when the page opens (not when you come back from a match).
 
@@ -15235,7 +15237,7 @@ function boot() {
   startTitle();
   pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
   const full = keepFull({ playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
-  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // Inspirapixel, the title, "tap to start" (once, on opening)
+  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // InspiraPixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen

@@ -1167,7 +1167,7 @@ function boot() {
   startTitle();
   pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
   const full = keepFull({ playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
-  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // Inspirapixel, the title, "tap to start" (once, on opening)
+  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // InspiraPixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen

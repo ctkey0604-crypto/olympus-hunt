@@ -71,7 +71,7 @@ const body = read('page/body.html').replace('{{ABOUT}}', about).replaceAll('{{VE
 const js = bundle(ENTRY);
 const favicon = read('page/favicon.txt').trim();   // made by tools/make_icons.mjs
 
-const TITLE = 'Hearthenfell · Inspirapixel';
+const TITLE = 'Hearthenfell · InspiraPixel';
 const SEARCH = 'Hearthenfell: colors v colors. A pixel-art team battle for phones and the web. Chop trees, build a fort round your Hearth, forge weapons at your Armory, then raid the other colors and put out their fire. First team to 100 points wins. Plays with touch, mouse or keyboard.';
 const page = `<!doctype html>
 <html lang="en">

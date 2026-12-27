@@ -1,4 +1,4 @@
-// THE START: Inspirapixel's name spells itself out, then the game's title over the lobby, waiting for a tap or a key.
+// THE START: InspiraPixel's name spells itself out, then the game's title over the lobby, waiting for a tap or a key.
 // That first touch is also what lets phone browsers play sound. A tap while the name shows skips to the title.
 // Shown once, when the page opens (not when you come back from a match).
 

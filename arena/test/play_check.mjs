@@ -25,7 +25,7 @@ async function session(name, contextOpts, play) {
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(PAGE);
   await sleep(1200);
-  // the start screen: Inspirapixel's name (a tap skips it), then the title waits for a tap
+  // the start screen: InspiraPixel's name (a tap skips it), then the title waits for a tap
   if (!(await page.isVisible('#startScreen'))) { problems++; console.log(`${name}: the start screen didn't show`); }
   await page.screenshot({ path: join(SHOTS, `${name}-0-start.png`) });
   for (let i = 0; i < 2 && (await page.isVisible('#startScreen')); i++) { if (contextOpts.hasTouch) await page.tap('#startScreen'); else await page.click('#startScreen'); await sleep(i ? 900 : 400); }

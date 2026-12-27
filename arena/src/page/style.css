@@ -743,7 +743,7 @@ body.touch:has(#perfBox:not([hidden])) #feed{visibility:hidden}
 #settingsPanel .lk{grid-template-columns:100px minmax(0,1fr)}
 
 /* ---- the lobby, finished (16 Dec): a meadow with your Hearth in front of you, your name or an invitation to pick one,
-   your level as a button (on a phone it's where your progress is), the tip as a plain line, "made by Inspirapixel" ---- */
+   your level as a button (on a phone it's where your progress is), the tip as a plain line, "made by InspiraPixel" ---- */
 #meName.pick{color:var(--gold);cursor:pointer;pointer-events:auto;text-decoration:underline dashed #ebc15288;text-decoration-thickness:2px;text-underline-offset:4px}
 #meName.pick:hover{text-decoration-color:var(--gold)}
 #meLv{font:inherit;font-size:12px;border:0;background:none;cursor:pointer;pointer-events:auto;padding:2px 8px;border-radius:2px;color:var(--gold)}
@@ -800,7 +800,7 @@ body.building #tSpell{display:none}
 body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 @media (max-height:500px){#count{top:calc(var(--top) + 44px)}}
 
-/* ---- the start: Inspirapixel's name, then the title waiting for a tap (client/start.js) ---- */
+/* ---- the start: InspiraPixel's name, then the title waiting for a tap (client/start.js) ---- */
 #startScreen{position:fixed;inset:0;z-index:20;display:grid;place-items:center;background:#0b0706;cursor:pointer;transition:background .7s ease,opacity .55s ease;touch-action:manipulation}
 #startScreen[hidden]{display:none}
 #startScreen.title{background:radial-gradient(ellipse at 50% 46%,#130d0b55 0,#0b0706c8 58%,#0b0706f4 100%)}
