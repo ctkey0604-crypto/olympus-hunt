@@ -624,7 +624,8 @@ export function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
       box(x, L + 8, B - 22, R - 8, B - 18, col); x.fillStyle = shade; x.fillRect(L + 8, B - 19, 16, 1);
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
-      ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
+      if (hot) { x.fillStyle = INK; x.fillRect(mid - 7, B - 37, 14, 2); x.fillStyle = '#3a2420'; for (const [dx, w] of [[-6, 3], [-2, 4], [3, 3]]) x.fillRect(mid + dx, B - 38, w, 2); }   // hot: only the coals in its bowl, the fire over them is drawn live (turretFire)
+      else { ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2); }
     } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it
       barrel(x, mid, B, lean, col, shade, light, hot);
       planks(x, L + 2, B - 7, R - 2, B, '#8a5a34', '#6b4528'); x.fillStyle = '#5a554f'; x.fillRect(L + 5, B - 7, 2, 7); x.fillRect(R - 7, B - 7, 2, 7);

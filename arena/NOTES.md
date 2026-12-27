@@ -11,6 +11,10 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## The Turret's fire (27 December 2026; source only, needs a number and a build)
+
+Connor: "whenever it's loading up, there's like still a bright little fire on top of it while it dims. That looks unfinished". The full ember was painted into the turret's picture, with a dark smudge over it and a full flame on top. Now the picture in the world has only coals in its bowl, and `turretFire` (render.js) draws the rest by how far along it is: coals, a dull ember that grows and rises, orange, gold, and a flame only once it's all but ready. Only the look changed. `node tools/turret_sheet.mjs`: a whole reload, large.
+
 ## 0.16.3 (built 27 December 2026, NOT live yet; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
 
 Connor: "when their arms extend outward to slam, they look like they extend, which is so weird ... it just pops up with their arms having like an extra length on them". True: the slam picture had an extra block of stone in each arm, and there were only three pictures (rest, up, down), so they jumped.
