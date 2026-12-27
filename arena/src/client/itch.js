@@ -21,14 +21,15 @@ if (ITCH) document.documentElement.classList.add('itch');
 if (APP) document.documentElement.classList.add('app');
 
 // The file on itch.io: on to olympushunt.com, in the same frame, if it answers within 2.5 seconds. It takes along what was played in the
-// file's own copy. Returns null when there's nowhere to go, else a promise: true when the page is on its way.
+// file's own copy. Returns null when there's nowhere to go, else a promise: true when the page is on its way. No answer: the file's own
+// title comes up, and it keeps asking until somebody presses it (one slow moment, 1 in 35 here, shouldn't cost anyone the log in).
 export function goHome(bundle) {
   if (!COPY || !framed || (LOCAL.test(location.hostname) && !Q.get('server'))) return null;
-  document.documentElement.classList.add('going');
-  const c = new AbortController(), t = setTimeout(() => c.abort(), 2500);
-  return fetch(new URL('api/ping', HOME), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).then(() => {
-    location.replace(HOME + '?from=itch#itch=' + encodeURIComponent(JSON.stringify(bundle()))); return true;
-  }).catch(() => { document.documentElement.classList.remove('going'); return false; }).finally(() => clearTimeout(t));
+  const root = document.documentElement, ask = ms => { const c = new AbortController(), t = setTimeout(() => c.abort(), ms); return fetch(new URL('api/ping', HOME), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).finally(() => clearTimeout(t)); };
+  const go = () => { location.replace(HOME + '?from=itch#itch=' + encodeURIComponent(JSON.stringify(bundle()))); return true; };
+  let begun = false; const begin = () => { begun = true; }, again = () => { if (!begun) ask(8000).then(() => { if (!begun) go(); }, () => setTimeout(again, 1000)); };
+  root.classList.add('going');
+  return ask(2500).then(go).catch(() => { root.classList.remove('going'); for (const t of ['pointerdown', 'keydown']) addEventListener(t, begin, { capture: true, once: true }); again(); return false; });
 }
 // On olympushunt.com, come from there: what it brought along (only taken from itch.io's own pages).
 export function carried() {
