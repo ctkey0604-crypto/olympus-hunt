@@ -218,7 +218,7 @@ def limit(x, ceil):                                       # looks 4 ms ahead; pe
     for i in range(1, len(r)): r[i] = min(q[i], 1 - (1 - r[i - 1]) * k)
     s = np.minimum(np.interp(np.arange(N), np.arange(len(r)) * 48 + 47, r), g); ker = np.hanning(97); ker /= ker.sum(); return x * np.minimum(np.convolve(np.pad(s, 48, 'edge'), ker, 'valid'), g)[:, None]
 g = 1.0
-for _ in range(4): y = limit(mix * g, 10 ** (-1.6 / 20)); g *= 10 ** ((-14 - lufs(y)) / 20)
+for _ in range(4): y = limit(mix * g, 10 ** (-2.2 / 20)); g *= 10 ** ((-14 - lufs(y)) / 20)
 y[-int(0.08 * SR):] *= np.linspace(1, 0, int(0.08 * SR))[:, None]
 o = (np.clip(y, -1, 1) * 32767).astype('<i2')
 with wave.open(OUT, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(o.tobytes())
