@@ -9,7 +9,7 @@ itch.io: Dashboard, then **Create new project**. Fill it in from top to bottom.
 | Short description | Build a fort, guard your fire, and go put out theirs. |
 | Classification | Games |
 | Kind of project | **HTML** |
-| Release status | In development |
+| Release status | In development (itch.io's early access) |
 | Pricing | No payments |
 | Uploads | `hearthenfell-itch.zip`, then tick **This file will be played in the browser** |
 | Embed options | Embed in page, 960 wide, 600 high |
@@ -29,6 +29,8 @@ The words on itch.io's form may differ a little from these.
 **Three teams. Three forts. One fire each.**
 
 Chop wood, break rocks and wall in your Hearth. Then grab a weapon, break into somebody else's fort and put their fire out. First team to 100 points wins.
+
+**Free early access.** You can play all of it now, and it gets updated often.
 
 **What you can do**
 
