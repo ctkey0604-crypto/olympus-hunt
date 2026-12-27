@@ -297,7 +297,7 @@ async function authed(req, env) {
    - Resetting changes the password and signs the account out everywhere.
    - "news" is a separate opt-in for occasional update emails (nothing sends them yet).
    Emails go out through Resend (free tier) from mail.olympushunt.com; its key is the Worker secret RESEND_KEY. */
-const MAIL_FROM = 'Inspirapixel <accounts@mail.olympushunt.com>', SITE = 'https://olympushunt.com';
+const MAIL_FROM = 'InspiraPixel <accounts@mail.olympushunt.com>', SITE = 'https://olympushunt.com';
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,185}\.[^\s@]{2,}$/, MAIL_GAP = 60e3, VERIFY_HOURS = 24, RESET_MINUTES = 60;
 async function sendMail(env, to, subject, lines, link, button) {
   if (env.MAIL_TEST === '1') {   // local tests only: keep the mail in a table instead of sending it
@@ -306,9 +306,9 @@ async function sendMail(env, to, subject, lines, link, button) {
   }
   if (!env.RESEND_KEY) throw new Error('Email isn’t set up on the server yet.');
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1d1411"><h2 style="color:#86391a">Inspirapixel</h2>`
+  const html = `<div style="font-family:Arial,sans-serif;max-width:520px;margin:auto;color:#1d1411"><h2 style="color:#86391a">InspiraPixel</h2>`
     + lines.map(l => `<p>${esc(l)}</p>`).join('') + `<p><a href="${esc(link)}" style="display:inline-block;background:#ebc152;color:#1d1411;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:bold">${esc(button)}</a></p>`
-    + `<p style="font-size:12px;color:#85735d">Or open this link: ${esc(link)}<br>One Inspirapixel account works in Olympus Hunt and Brick &amp; Coin. If you didn't ask for this, you can ignore this email.</p></div>`;
+    + `<p style="font-size:12px;color:#85735d">Or open this link: ${esc(link)}<br>One InspiraPixel account works in every InspiraPixel game. If you didn't ask for this, you can ignore this email.</p></div>`;
   const text = lines.join('\n\n') + '\n\n' + button + ': ' + link + '\n\nIf you didn\'t ask for this, you can ignore this email.';
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: 'Bearer ' + env.RESEND_KEY, 'Content-Type': 'application/json' },
     body: JSON.stringify({ from: MAIL_FROM, to: [to], subject, html, text }) });
@@ -328,7 +328,7 @@ async function setEmail(req, env, user) {
   await env.DB.prepare(`INSERT INTO emails (name, email, verified, news, token, token_exp, sent_at, updated) VALUES (?, ?, 0, ?, ?, ?, ?, ?)
     ON CONFLICT(name) DO UPDATE SET email = excluded.email, verified = 0, news = excluded.news, token = excluded.token, token_exp = excluded.token_exp, sent_at = excluded.sent_at, updated = excluded.updated`)
     .bind(user.name, email, news, await sha256(token), now + VERIFY_HOURS * 3600e3, now, now).run();
-  await sendMail(env, email, 'Confirm your email for your Inspirapixel account', [`Hi ${user.display},`, 'Confirm this email so you can reset your password if you ever forget it.'],
+  await sendMail(env, email, 'Confirm your email for your InspiraPixel account', [`Hi ${user.display},`, 'Confirm this email so you can reset your password if you ever forget it.'],
     `${SITE}/account.html?verify=${token}`, 'Confirm my email');
   return json({ ok: true, email, verified: false, news: !!news, sent: true });
 }
@@ -353,7 +353,7 @@ async function forgot(req, env) {
     env.DB.prepare('INSERT INTO resets (token, name, expires) VALUES (?, ?, ?)').bind(await sha256(token), e.name, now + RESET_MINUTES * 60e3),
     env.DB.prepare('UPDATE emails SET sent_at = ? WHERE name = ?').bind(now, e.name),
   ]);
-  try { await sendMail(env, e.email, 'Reset your Inspirapixel password', [`Hi ${e.display},`, 'Someone (hopefully you) asked to reset the password for this Inspirapixel account. The link works for one hour, once.'],
+  try { await sendMail(env, e.email, 'Reset your InspiraPixel password', [`Hi ${e.display},`, 'Someone (hopefully you) asked to reset the password for this InspiraPixel account. The link works for one hour, once.'],
     `${SITE}/account.html?reset=${token}`, 'Choose a new password'); } catch (err) {}
   return done;
 }
