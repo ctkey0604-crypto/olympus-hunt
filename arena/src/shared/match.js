@@ -485,7 +485,7 @@ function updateBuildings(m, dt) {
       if (b.cd > 0) continue;
       const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top, the brazier burns up there
       let tgt = null, bd = Infinity;
-      for (const g of b.kind === 'turret' ? bodies(m) : m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.empty ? -1000 : g.mech && b.kind === 'turret' ? 1000 : 0); if (v < bd) { bd = v; tgt = g; } }
+      for (const g of b.kind === 'turret' ? bodies(m) : m.fighters) { if (!g.alive || g.team === tm.id || (b.kind === 'turret' && !g.mech)) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.empty ? -1000 : 0); if (v < bd) { bd = v; tgt = g; } }
       if (!tgt) { b.cd = 0.3; continue; }
       (b.kind === 'tower' ? towerShot : turretShot)(m, b, x, y, tgt);
       b.cd = D.every;

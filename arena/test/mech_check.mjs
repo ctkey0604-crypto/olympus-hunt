@@ -158,14 +158,14 @@ function rules(check) {
   { f.x = m.map.cx; f.y = m.map.cy + 40; step(m, f, { aim: 0 }, 60); const x0 = f.x, y0 = f.y, e2 = step(m, f, { cast: true, aim: 2.2 }), q = step(m, f, { aim: 0 }, 18), off = step(m, f, { aim: 0 }, 12); const p = m.projectiles.find(o => o.s === 'bolt');
     check(e2.some(e => e.type === 'charge') && !q.some(e => e.type === 'cast') && off.some(e => e.type === 'cast' && e.s === 'bolt') && p && Math.abs(Math.atan2(p.vy, p.vx) - 2.2) < 0.2, 'a fire blast: it charges first, coming round to where it was aimed, then lets go');
     const e4 = step(m, f, { aim: 0 }, 100), b = e4.filter(e => e.type === 'fireball'); check(b.filter(e => e.s === 'bolt').length === 1 && b.filter(e => e.s === 'cinder').length === 5 && Math.hypot(f.x - x0, f.y - y0) > 4, 'it kicks back, it bursts, and five cinders land round it'); check(!step(m, f, { cast: true, aim: 0 }, 30).some(e => e.type === 'cast'), 'then a wait for the next'); step(m, f, {}); }
-  { // a turret: an ember over the walls, at the Golem first; it hurts people and Golems, and nothing built
+  { // a turret: an ember over the walls, at Golems only: not people, not even beside one, and nothing built
     const m2 = fresh(), g = m2.fighters[0], TS = 16, tx = Math.floor(m2.map.cx / TS), ty = Math.floor(m2.map.cy / TS) + 12, [e1, e2] = m2.fighters.filter(q => q.team === 1);
     const t = addPiece(m2, tx, ty, 'turret', 0), near = addPiece(m2, tx + 5, ty, 'stone', 1); m2.liveT = 499;
-    Object.assign(e1, { alive: true, x: (tx + 4) * TS, y: (ty + 1) * TS, shieldT: 0 }); Object.assign(e2, { alive: true, x: (tx + 6) * TS + 8, y: (ty + 1) * TS, shieldT: 0, r: M.r, mech: { hp: M.hp, max: M.hp, boltT: 1e9, wakeT: 0 } });
-    const w0 = near.hp, h0 = e1.hp; let mechFirst = null; for (let i = 0; i < 420; i++) { stepMatch(m2, { [g.id]: {} }); for (const e of m2.events) if (e.type === 'hit' && mechFirst === null) mechFirst = e.id === e2.id || e.id === e1.id; }
+    Object.assign(e1, { alive: true, x: (tx + 5) * TS, y: (ty + 2) * TS + 8, shieldT: 0 }); Object.assign(e2, { alive: true, x: (tx + 6) * TS + 8, y: (ty + 1) * TS, shieldT: 0, r: M.r, mech: { hp: M.hp, max: M.hp, boltT: 1e9, wakeT: 0 } });
+    const w0 = near.hp, h0 = e1.hp; let mechFirst = null; for (let i = 0; i < 420; i++) { stepMatch(m2, { [g.id]: {} }); for (const e of m2.events) if (e.type === 'hit' && mechFirst === null) mechFirst = e.id === e2.id; }
     const lost = M.hp - e2.mech.hp - (M.hp / M.life) * 7;
-    check(t && mechFirst && lost > 100 && near.hp === w0, `a turret's embers: ${Math.round(lost)} off a Golem in 7 s, a wall beside it unhurt`);
-    e2.alive = false; e2.mech = null; e1.x = (tx + 4) * TS; e1.y = (ty + 1) * TS; e1.hp = h0; e1.shieldT = 0; for (let i = 0; i < 240; i++) stepMatch(m2, {}); check(e1.hp < h0 && e1.hp > h0 - 60, `and ${Math.round(h0 - e1.hp)} off someone standing by it in 4 s`);
+    check(t && mechFirst && lost > 100 && near.hp === w0, `a turret's embers: ${Math.round(lost)} off a Golem in 7 s, a wall beside it unhurt`); check(e1.hp === h0, 'and nothing off someone standing beside that Golem');
+    e2.alive = false; e2.mech = null; e1.x = (tx + 4) * TS; e1.y = (ty + 1) * TS; e1.hp = h0; e1.shieldT = 0; let shots = 0; for (let i = 0; i < 420; i++) { stepMatch(m2, {}); shots += m2.events.filter(e => e.type === 'ember').length; } check(e1.hp === h0 && !shots, 'with no Golem about it never fires at someone standing by it');
   }
   // the end
   { const c0 = foe.coins, s0 = m.teams[1].score; f.hp = 77; f.mech.hp = 5; hit(100, 0); check(!f.mech && f.alive && f.hp === 77 && f.r === m.cfg.fighter.radius && m.teams[1].score === s0 + M.points && foe.coins === c0 + M.coins, 'brought down: the driver climbs out alive, the other team gets the points'); }

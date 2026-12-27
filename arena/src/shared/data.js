@@ -81,10 +81,10 @@ export const PIECES = {
              blurb: '8 stone for each of your team every 10 s, double under 100. Mends stone. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
-  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
+  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 80, stone: 40 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
-  turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
-             blurb: 'Its embers stop a Golem, and burst among anyone who comes near' },
+  turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 30, stone: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
+             blurb: 'Shoots Golems, and only Golems. For people, build a Watchtower' },
   // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
   // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
   mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
@@ -102,10 +102,11 @@ export const BUILDINGS = {
   // nobody has hit it for quiet seconds. Never a Hearth. (0.14: nothing in the game mended anything.)
   mend: { share: 0.1, quiet: 8 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
-  // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
-  // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
-  // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
-  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
+  // turrets: a slow ember over the walls, at Golems and nothing else (someone driving first, then an empty one). People are the watchtowers'
+  // job: an ember that lands beside them does nothing (Connor, 27 Dec: "it also hits players ... kind of annoying", "Make it Golem-only").
+  // It hurts nothing built either. mech: what a burst does to a Golem, whichever side it lands on: Turrets are the answer to one
+  // (Connor, 23 Dec), two of them stop most: mech_check turrets.
+  turret: { range: 125, every: 3.2, dmg: 0, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The Mortar: someone of the team stands at it, picks a spot between near and range px of it, and the shell comes down on that very spot
   // air s later, over whatever is in between. Everyone sees the ring where it will land. every: s between shots. ready: s from getting on to
   // the first. dmg to people in the middle, edge at the rim; mech: a Golem.

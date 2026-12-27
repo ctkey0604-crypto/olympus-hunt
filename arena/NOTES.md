@@ -11,6 +11,15 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## Turrets shoot only Golems, and every price looked at (27 December 2026; source only, needs a number and a build)
+
+Connor: "the turret kind of makes the outpost kind of dumb ... it also hits players ... kind of annoying", "Make it Golem-only", "make sure the turrets have good particles and sound effects, because they're not going to go off very often", "look over all that [prices, materials] and see what needs to be changed".
+
+- **Golem-only**: it aims at Golems (someone driving first, then an empty one), and an ember that lands beside people does nothing to them. Bots build them as before. 60 matches each way, the same seeds: 6.1 v 6.2 min, won by 25 v 24, Hearths out 2.0 v 2.2, Golems 3.9 v 3.6, brought down 2.2 v 2.1, deaths 139 v 143: within luck, so nothing else was rebalanced. `mech_check turrets 48`: one Turret 48%, two 33% of Hearths out.
+- **What you see and hear**: it wakes when an enemy Golem is within `WAKE` (main.js: a bit past its range): the flame stands up tall, `turretWake`. A bigger flash, a bigger ball with a glow and a trail of sparks and smoke, two bursts, stone knocked off the Golem, a scorched ring. `turretShot` and `turretHit` are fuller and longer (the hit as loud as a slam). Nobody has listened to them, only measured.
+- **Prices**: `node tools/economy.mjs` (new) says what comes in, what it goes on, and how each building does, for each team size, and tries other prices. Mills and Quarries bring 70% of the wood and nearly 90% of the stone, and about half of it is never spent; coins are what people are short of, and both Armory levels are bought in nearly every match. Changed: **Turret 40+80 to 30+60** (it has one job now; a Watchtower is 100), **Outpost 100+60 to 80+40** (dearest after the Golem, and up for only 1 to 3 minutes).
+- Tried and left: a Golem at 250+150 (17% fewer Golems, so Turrets would hardly fire), Mills at 80, Quarries at 90, Mortars at 80+90 (no difference: packs were just as full).
+
 ## The Turret's fire (27 December 2026; source only, needs a number and a build)
 
 Connor: "whenever it's loading up, there's like still a bright little fire on top of it while it dims. That looks unfinished". The full ember was painted into the turret's picture, with a dark smudge over it and a full flame on top. Now the picture in the world has only coals in its bowl, and `turretFire` (render.js) draws the rest by how far along it is: coals, a dull ember that grows and rises, orange, gold, and a flame only once it's all but ready. Only the look changed. `node tools/turret_sheet.mjs`: a whole reload, large.

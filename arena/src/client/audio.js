@@ -214,10 +214,11 @@ const SFX = {
   splinter: (d, t) => { knock(d, t, 0.8, 170, 0.16); noise(d, t, 0.3, 0.55, 'bandpass', 1500, 450, 0.6); bits(d, t + 0.05, 0.35, 6, 480, 0.045); },
   ignite: (d, t) => { flame(d, t, 0.8, 0.7); bits(d, t + 0.05, 0.12, 4, 1500, 0.09); steel(d, t, 0.12, 2600, 0.12); },
   crackle:(d, t) => { bits(d, t, 0.14, 3, 1500, 0.04); },
-  // a turret: its fire drawn in, humming in the crystals; let go, a cough of flame and the rush of it leaving; and the burst, with stones thrown about
+  // a turret: a Golem comes near and it wakes, stone turning on stone under a rising fire and its crystals lighting; its fire drawn in, humming in the crystals; let go, a cough of flame and the rush of it leaving; and the burst, with stones thrown about
+  turretWake: (d, t) => { grind(d, t, 0.32, 0.5, 240, 460); flame(d, t + 0.1, 0.5, 0.8); tone(d, t + 0.05, 0.7, 0.2, 'triangle', 147, 440, 0.45); [69, 76, 81].forEach((n, i) => glass(d, t + 0.28 + i * 0.1, 0.13, n, 0.8)); },
   turretCharge: (d, t) => { noise(d, t, 0.55, 0.4, 'bandpass', 300, 1900, 0.9, 0.45); tone(d, t, 0.55, 0.2, 'triangle', 110, 290, 0.4); glass(d, t + 0.2, 0.1, 84, 0.4); },
-  turretShot: (d, t) => { boom(d, t, 0.8, 78, 0.3); flame(d, t, 0.8, 0.45); air(d, t + 0.02, 0.55, 500, 2800, 0.36); glass(d, t, 0.12, 79, 0.35); },
-  turretHit: (d, t) => { boom(d, t, 0.9, 70, 0.45); flame(d, t + 0.02, 0.8, 0.6); noise(d, t, 0.45, 0.45, 'lowpass', 2400, 140); bits(d, t + 0.1, 0.28, 7, 440, 0.05); },
+  turretShot: (d, t) => { boom(d, t, 0.95, 74, 0.38); noise(d, t, 0.05, 0.5, 'highpass', 2600); flame(d, t, 0.85, 0.6); air(d, t + 0.03, 0.6, 420, 3000, 0.5); stone(d, t + 0.02, 0.35, 420); glass(d, t, 0.14, 79, 0.5); },
+  turretHit: (d, t) => { boom(d, t, 1, 62, 0.6); noise(d, t, 0.04, 0.5, 'highpass', 2400); noise(d, t, 0.55, 0.5, 'lowpass', 2800, 130); flame(d, t + 0.03, 0.8, 0.8); stone(d, t + 0.01, 0.7, 520); stone(d, t + 0.07, 0.45, 700); bits(d, t + 0.14, 0.32, 9, 420, 0.06); glass(d, t + 0.02, 0.12, 74, 0.7); },
   blast:  (d, t) => { thud(d, t, 1, 80, 0.45); flame(d, t, 0.9, 0.6); noise(d, t, 0.4, 0.5, 'lowpass', 1600, 150); },
   hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
   hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
