@@ -8,7 +8,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, mechShift, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, mechShift, MECH_SLAM, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
@@ -1001,6 +1001,20 @@ function drawBlast(ctx, p, x, y, t, skin) {
 // the ground just as it hits, a moment there, and up again.
 const slamPose = (t, S) => { const q = t / S.windup, r = (t - S.windup) / S.recover; return q < 0.06 ? 0 : q < 0.42 ? 1 + Math.min(3, Math.floor((q - 0.06) / 0.09)) : q < 0.84 ? 5 : q < 0.92 ? 6 : q < 1 ? 7 : r < 0.5 ? 8 : r < 0.64 ? 9 : r < 0.78 ? 10 : r < 0.92 ? 11 : 0; };
 const MECH_WHITE = new Map(), MECH_VIEW = ['side', 'fdiag', 'front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag'];
+// A Golem on the field: every picture of its slam made ahead, while it's still rising, a little each frame (ms: what this one has left over).
+// Its first blow needs eleven new ones in a row, right in a fight.
+const MECH_SOON = [], MECH_KEPT = new Set(); let soonT = 0;
+function mechSoon(g) {
+  const skin = g.mech.skin || 0, key = g.team * 100 + skin; if (MECH_KEPT.has(key)) return; MECH_KEPT.add(key);
+  for (const leg of [1, 2, 0]) for (const view of ['back', 'bdiag', 'side', 'fdiag', 'front']) for (let pose = leg ? 7 : MECH_SLAM - 1; pose >= 0; pose--) MECH_SOON.push([g.team, skin, view, pose, leg]);   // (the last in is made first: standing, then with a foot forward, which it only is on the way down)
+}
+export function makeMechs(m, ms) {
+  for (const g of m.golems) mechSoon(g);
+  for (const f of m.fighters) if (f.mech) mechSoon(f);
+  if (!MECH_SOON.length || (ms < 2 && ++soonT % 3)) return;   // (no time to spare: one every third frame)
+  const till = performance.now() + ms - 1;
+  do { const [team, skin, view, pose, leg] = MECH_SOON.pop(), tm = TEAMS[team]; dressed(mechSprite(view, pose, leg, tm.color, tm.shade, tm.light), 'golem', skin, tm); } while (MECH_SOON.length && performance.now() < till);
+}
 function drawMech(ctx, m, f, x, y, fx, o, tags) {
   const t = o.time, M = m.cfg.mech, tm = TEAMS[f.team], isMe = o.me && f.id === o.me.id, a = f.act, k = clamp(f.mech.hp / f.mech.max, 0, 1);
   const way = Math.round(f.aim / (Math.PI / 4)) & 7, view = MECH_VIEW[way], flip = way > 2 && way < 6;   // (one of eight: right, lower right, down, …)

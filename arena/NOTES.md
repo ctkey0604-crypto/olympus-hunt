@@ -11,12 +11,13 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## The Golem's arms (27 December 2026; on `claude/hearthenfell-ad`, built, NOT live yet)
+## 0.16.3 (built 27 December 2026, NOT live yet; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
 
 Connor: "when their arms extend outward to slam, they look like they extend, which is so weird ... it just pops up with their arms having like an extra length on them". True: the slam picture had an extra block of stone in each arm, and there were only three pictures (rest, up, down), so they jumped.
 
 - `mechSprite(view, pose, ...)` (art.js): twelve pictures of a slam from each of the five views. An arm is an upper arm, a forearm and a fist on a shoulder and an elbow (`mechArm`), always 21 px long; what gets the fists to the ground is the body crouching, leaning in and hunching (`POSE`, `mechShift`). The eyes, the fire and the crystal's glow move with it.
 - `slamPose` (render.js) says which picture when. Only the picture changed: when it hits, how far and how hard are as they were.
+- **Made ahead** (`makeMechs` in render.js): a first slam needs eleven new pictures in a row (it was two), 3.5 ms each on a slow phone and 7 with a skin. They're now drawn in runs instead of pixel by pixel (half the time, the same dots: 720 pictures compared), and made while the Golem is still rising, in the time each frame has left over. First slams at a sixth of the speed, frames over 12 ms in six of them: 0.16.2 10, without this 50, with it 4.
 - `node tools/golem_sheet.mjs [skin]`: all sixty large, and it fails if an arm is ever drawn longer than it is.
 
 ## The "Coming soon" ad (27 December 2026; tools only, nothing in the game changed)

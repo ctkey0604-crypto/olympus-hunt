@@ -733,10 +733,15 @@ export function mechSprite(view, pose, leg, col, shade, light) {
     // An arm: a slab of stone from shoulder to elbow, another from elbow to wrist, turned whichever way they point, and the fist.
     const bone = ([x0, y0], [x1, y1], ink) => {
       const n = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / n, uy = (y1 - y0) / n, R = ink ? 5 : 4;
-      for (let Y = Math.floor(Math.min(y0, y1) - 6); Y <= Math.max(y0, y1) + 6; Y++) for (let X = Math.floor(Math.min(x0, x1) - 6); X <= Math.max(x0, x1) + 6; X++) {
-        const dx = X + 0.5 - x0, dy = Y + 0.5 - y0, along = dx * ux + dy * uy, off = dy * ux - dx * uy; if (Math.abs(off) > R || along < (ink ? -4 : -3) || along > n + (ink ? 4 : 3)) continue;
-        const lit = off * (ux - uy) * -0.71;               // how far this pixel is out towards the light, up on the left
-        x.fillStyle = ink ? INK : lit > 2.4 ? HI : lit < -2 ? DEEP : DARK; x.fillRect(X, Y, 1, 1);
+      const X0 = Math.floor(Math.min(x0, x1) - 6), X1 = Math.max(x0, x1) + 6;
+      for (let Y = Math.floor(Math.min(y0, y1) - 6); Y <= Math.max(y0, y1) + 6; Y++) {
+        let was = null, from = 0;                            // (a row at a time, in runs of one colour: a slam is eleven of these pictures in a row)
+        for (let X = X0; ; X++) {
+          const dx = X + 0.5 - x0, dy = Y + 0.5 - y0, along = dx * ux + dy * uy, off = dy * ux - dx * uy, lit = off * (ux - uy) * -0.71;   // lit: how far this pixel is out towards the light, up on the left
+          const c = X > X1 || Math.abs(off) > R || along < (ink ? -4 : -3) || along > n + (ink ? 4 : 3) ? null : ink ? INK : lit > 2.4 ? HI : lit < -2 ? DEEP : DARK;
+          if (c !== was) { if (was) { x.fillStyle = was; x.fillRect(from, Y, X - from, 1); } was = c; from = X; }
+          if (X > X1) break;
+        }
       }
     };
     const fist = (X, Y) => { const l = Math.round(X - 5.5), t = Math.round(Y - 5); slab(l, t, l + 11, t + 10); x.fillStyle = INK; for (let k = 3; k < 10; k += 3) x.fillRect(l + k, t + 6, 1, 3); };

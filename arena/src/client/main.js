@@ -13,7 +13,7 @@ import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { mechCheck } from '../shared/mech.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T, LANDS } from '../shared/map.js';
-import { createView, drawWorld, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
+import { createView, drawWorld, makeMechs, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
@@ -297,6 +297,7 @@ function frameBody(ts) {
     // What will be wanted soon, made ahead with the time this frame has left over: the ground round you, then everyone's pictures.
     const spare = clamp(11 - (performance.now() - t0), 0.5, m.phase === 'countdown' && playing ? 7 : 2.5);
     if (!(G.terrain && G.terrain.warmStep(G.cam.x + V.w / 2, G.cam.y + V.h / 2, spare)) && playing && m.phase === 'countdown') makeFaces(spare);
+    if (playing && m.phase === 'live') makeMechs(m, spare);
   }
 }
 
