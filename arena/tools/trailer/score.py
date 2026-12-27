@@ -2,10 +2,12 @@
 """The score of the "Coming soon" film (soon.js), every sound made here out of sines and noise, mixed with the game's own effects.
    python3 score.py fx.f32 mix.wav seconds     fx.f32: the game's effects, 48 kHz stereo floats, from trailer.mjs
 100 beats a minute: a beat is 0.6 s, a bar 2.4 s, D minor. The times are the film's: a hit here is a cut or a blow there.
-  0.6 the wall · 2.4 the lone fire · 7.2 to 13.8 it builds · 13.8 silence · 14.4 FIRST DROP · 26.4 the burst · 29.4 their fire goes out, silence · 31.2 THE TITLE"""
+From 7.2 on they're written CUT seconds late (the lone fire lost two beats after the score was written): when() puts them right.
+  0.3 the wall · 2.4 the lone fire · 7.2 to 13.8 it builds · 13.8 silence · 14.4 FIRST DROP · 26.4 the burst · 29.4 their fire goes out, silence · 31.2 THE TITLE"""
 import sys, wave
 import numpy as np
-SR, B = 48000, 0.6
+SR, B, CUT = 48000, 0.6, 1.2
+when = lambda t: t - CUT if t > 7.19 else t
 FX, OUT, SECS = sys.argv[1], sys.argv[2], float(sys.argv[3])
 N = int(round(SECS * SR)); R = np.random.default_rng(7)
 hz = lambda n: 440 * 2 ** ((n - 69) / 12)
@@ -64,22 +66,22 @@ def swell(x, s): n = int(s * SR); y = np.zeros(n); r = x[:n][::-1]; y[-len(r):] 
 
 BUS = {k: np.zeros((N, 2)) for k in ('drums', 'hits', 'low', 'notes', 'lead', 'air')}; SEND = np.zeros((N, 2)); DUCK = np.ones(N)
 def put(bus, t, x, v=1.0, pan=0.0, wet=0.0):
-    i = int(round(t * SR)); j = 0
+    i = int(round(when(t) * SR)); j = 0
     if i < 0: j, i = -i, 0
     n = min(len(x) - j, N - i)
     if n <= 0: return
     y = x[j:j + n, None] * v * np.array([np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)]) * 1.414; BUS[bus][i:i + n] += y
     if wet: SEND[i:i + n] += y * wet
 def duck(t, depth, tau):                                  # the music steps back for a blow
-    i = max(0, int(t * SR)); n = min(N - i, int(tau * 6 * SR)); DUCK[i:i + n] = np.minimum(DUCK[i:i + n], 1 - depth * np.exp(-np.arange(n) / SR / tau))
+    i = max(0, int(when(t) * SR)); n = min(N - i, int(tau * 6 * SR)); DUCK[i:i + n] = np.minimum(DUCK[i:i + n], 1 - depth * np.exp(-np.arange(n) / SR / tau))
 
 K, SN, HT, OH, CR = kick(), snare(), hat(), hat(0.09), crash(); TK = [taiko(f) for f in (62, 78, 98, 131)]; IMP, IMP2 = impact(), impact(4.2, 27)
 def boom(t, v=1.0, big=False, wet=0.35): put('hits', t, IMP2 if big else IMP, v, 0, wet); duck(t, 0.75 if big else 0.6, 0.22 if big else 0.14)
 def drum(t, x, v, pan=0.0, wet=0.1): put('drums', t, x, v, pan, wet)
 
 # ---- the hook ----
-put('hits', 0.0, whoosh(0.62, 0.93), 0.4, -0.3, 0.2); put('low', 0.0, saw(hz(26), 0.62, 0.12) * adsr(0.62, 0.05, 0.05), 0.16)
-boom(0.6, 1.35, True, 0.3); drum(0.6, SN, 0.8, 0, 0.3); drum(0.6, TK[1], 1.0, 0, 0.3); drum(0.6, CR, 0.4, 0, 0.2); put('low', 0.6, braam(26, 1.7), 0.62, 0, 0.25)
+put('hits', 0.0, whoosh(0.32, 0.93), 0.4, -0.3, 0.2)
+boom(0.3, 1.35, True, 0.3); drum(0.3, SN, 0.8, 0, 0.3); drum(0.3, TK[1], 1.0, 0, 0.3); drum(0.3, CR, 0.4, 0, 0.2); put('low', 0.3, braam(26, 1.9), 0.62, 0, 0.25)
 
 # ---- the lone fire: a drone that rises, a heartbeat, the tune for the first time, very small ----
 def crackle(s, v):
@@ -88,14 +90,14 @@ def crackle(s, v):
         i += int(SR * (R.uniform(0.004, 0.03) if R.random() < 0.35 else R.uniform(0.04, 0.2))); L = int(R.uniform(10, 90)); m = min(n - i, L * 6)
         if m > 0: x[i:i + m] += R.standard_normal(m) * np.exp(-np.arange(m) / L) * R.uniform(0.1, 0.9) ** 2
     e = np.minimum(1, np.minimum(tt(s) / 0.7, (s - tt(s)) / 0.7)); return band(x, 80, 8000) * e * v
-put('air', 2.4, crackle(5.4, 0.5), 0.55, -0.15, 0.1)
+put('air', 2.4, crackle(4.2, 0.5), 0.55, -0.15, 0.1)
 heart = lambda t, v: (drum(t, TK[0], v, 0, 0.35), drum(t + 0.24, TK[0], v * 0.6, 0, 0.35), drum(t, K, v * 0.35, 0, 0.1))
-for i, t in enumerate((2.7, 3.9, 5.1, 6.3)): heart(t, 0.30 + 0.05 * i)
-t = tt(11.6); rise = (t / 11.6)
-for n, d, p in ((38, 0.002, -0.5), (38, -0.003, 0.5), (45, 0.001, 0.2), (50, -0.002, -0.2)): put('low', 2.4, saw(hz(n), 11.6, 0.55 - 0.42 * rise, 0, d) * np.minimum(1, t / 2.2) * (0.35 + 0.65 * rise ** 1.5) * np.clip((11.4 - t) / 0.03, 0, 1), 0.05, p, 0.35)
+for i, t in enumerate((2.7, 3.9, 5.1)): heart(t, 0.30 + 0.05 * i)
+t = tt(10.4); rise = (t / 10.4)
+for n, d, p in ((38, 0.002, -0.5), (38, -0.003, 0.5), (45, 0.001, 0.2), (50, -0.002, -0.2)): put('low', 2.4, saw(hz(n), 10.4, 0.55 - 0.42 * rise, 0, d) * np.minimum(1, t / 2.2) * (0.35 + 0.65 * rise ** 1.5) * np.clip((10.2 - t) / 0.03, 0, 1), 0.05, p, 0.35)
 def bell(n, s=1.6): t = tt(s); return (np.sin(2 * np.pi * hz(n) * t) + 0.35 * np.sin(2 * np.pi * hz(n + 12) * t) * np.exp(-t / 0.15) + 0.22 * pulse(hz(n), s) * np.exp(-t / 0.1)) * dec(s, 0.55, 0.004)
-for b, n in ((4.5, 74), (5.7, 81), (6.9, 79), (7.2 + 0, None)):
-    if n: put('lead', b, bell(n), 0.13, 0.15, 0.8)
+for b, n in ((3.3, 74), (3.9, 77), (4.5, 81)):               # the title's own first three notes, under its name
+    put('lead', b, bell(n), 0.2, 0.15, 0.8)
 
 # ---- it builds: 7.2 to 13.8 ----
 def stab(n, s=0.16, br=0.16): return norm(saw(hz(n), s, br) + saw(hz(n), s, br, 0, 0.006)) * adsr(s, 0.004, 0.05, 0.4, 0.05)
@@ -194,14 +196,16 @@ def gate(windows):                                        # the silences: what s
     for a, b, k in windows: g = np.where(T >= a, np.where(T < b, np.maximum(k, np.exp(-(T - a) / 0.055)), g), g)
     return g
 music = (BUS['low'] * 0.9 + BUS['notes'] * 0.8 + BUS['lead'] * 1.25) * DUCK[:, None]; hits = BUS['hits'] * 0.62 + BUS['drums'] * 0.72
-quiet = gate([(2.02, 2.4, 0.12), (13.9, 14.4, 0.012), (29.5, 31.2, 0.02)])[:, None]
+quiet = gate([(2.02, 2.4, 0.12), (13.9 - CUT, 14.4 - CUT, 0.012), (29.5 - CUT, 31.2 - CUT, 0.02)])[:, None]
 if len(sys.argv) > 4 and sys.argv[4] == 'nofx': fx *= 0
 mix = (music + hits + room * 0.42) * quiet + BUS['air'] * 0.55 + fx * 0.55 * np.maximum(quiet, 0.35)
 def tilt(x):                                              # less rumble, more knock and air: most people will hear it on a phone
     f = np.fft.rfftfreq(N, 1 / SR) + 1e-9; d = -6.5 / (1 + (f / 135) ** 3) + 4.5 / (1 + (1500 / f) ** 1.5) - 30 / (1 + (f / 24) ** 4)
     return np.stack([np.fft.irfft(np.fft.rfft(x[:, c]) * 10 ** (d / 20), N) for c in (0, 1)], 1)
 mix = tilt(mix)
-mix *= np.interp(T, [14.39, 14.4, 26.4, 29.4, 31.1, 31.19], [1, 0.84, 0.84, 0.95, 0.95, 1.12])[:, None]   # the title is the biggest thing in it, so the first drop leaves it room
+# The bass goes out of it as each drop comes, so that it comes back WITH the drop (how build-ups are made: Solberg and Dibben, 2019)
+thin = np.interp(T + CUT, [12.6, 13.7, 14.39, 14.4, 28.2, 29.2, 29.39, 29.4], [0, 1, 1, 0, 0, 1, 1, 0])[:, None]; mix = mix * (1 - thin) + thin * np.stack([band(mix[:, c], 240) for c in (0, 1)], 1)
+mix *= np.interp(T + CUT, [14.39, 14.4, 26.4, 29.4, 31.1, 31.19], [1, 0.84, 0.84, 0.95, 0.95, 1.12])[:, None]   # the title is the biggest thing in it, so the first drop leaves it room
 mix = np.tanh(mix * 0.42) / 0.42                           # a little warmth, and the first of the peaks
 
 def lufs(x):                                              # ITU-R BS.1770, gated

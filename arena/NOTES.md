@@ -13,10 +13,10 @@ handoffs below are history.**
 
 ## The "Coming soon" ad (27 December 2026; tools only, nothing in the game changed)
 
-`node tools/trailer.mjs tall.mp4 --edit soon --tall` (1080x1920, the main one) and the same without `--tall` (1920x1080). 36 s. The films aren't in the repo. The old edits (`hype`, `story`) still work.
+`node tools/trailer.mjs tall.mp4 --edit soon --tall` (1080x1920, the main one) and the same without `--tall` (1920x1080). 34.8 s. The films aren't in the repo. The old edits (`hype`, `story`) still work.
 
 - Connor asked for: "coming soon", more hype, less fast-paced, new sound with drums and beat drops, an ad for the game and not "Connor's game". So the end card is HEARTHENFELL, COMING SOON and nothing else: no address, no maker.
-- `tools/trailer/soon.js`: shots, captions (three lines), title, and a film grade: dusk, lit by what burns in the game. No names, bars or numbers on screen. The game itself is brighter than this.
+- `tools/trailer/soon.js`: shots, captions (six short lines, most of them things you do: many people watch with the sound off), title, and a film grade: dusk, lit by what burns in the game. No names, bars or numbers on screen. The game itself is brighter than this.
 - `tools/trailer/score.py` (Python, numpy): the whole score, made from sines and noise, 100 beats a minute, every cut on a beat. Of the game's own sounds only those listed per shot in `EDITS.soon` are kept. Mixed to -14 LUFS. If a shot changes length, its times have to change there too.
 - `--dir some/folder` keeps the filmed shots; then `--only a,b` films just those again, and `--only none` makes only the sound and joins it up (half a minute).
 
