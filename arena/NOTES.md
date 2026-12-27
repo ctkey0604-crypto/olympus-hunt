@@ -15,6 +15,10 @@ handoffs below are history.**
 
 Connor: "whenever it's loading up, there's like still a bright little fire on top of it while it dims. That looks unfinished". The full ember was painted into the turret's picture, with a dark smudge over it and a full flame on top. Now the picture in the world has only coals in its bowl, and `turretFire` (render.js) draws the rest by how far along it is: coals, a dull ember that grows and rises, orange, gold, and a flame only once it's all but ready. Only the look changed. `node tools/turret_sheet.mjs`: a whole reload, large.
 
+## The itch.io page (27 December 2026; made, not up yet)
+
+Connor asked for it. `itch/PAGE.md` has what to put in each box and the words; the cover and five screenshots are beside it, all pictures of the game itself. `node tools/itch.mjs` makes the zip from the built page and plays it in a frame from another address, as itch.io shows it. That copy is bots only: nothing offers a sign-in, and Friends points to the website. The live page is untouched. Connor has to make the account and upload it.
+
 ## 0.16.3 (LIVE since 27 December 2026, 19:56 UTC, Worker 80420442-c81a-48e3-841f-b76feafb040c, built at 826fa6f; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
 
 Connor: "when their arms extend outward to slam, they look like they extend, which is so weird ... it just pops up with their arms having like an extra length on them". True: the slam picture had an extra block of stone in each arm, and there were only three pictures (rest, up, down), so they jumped.
