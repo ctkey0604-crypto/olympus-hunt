@@ -22,7 +22,8 @@ await key('KeyD', 60); ok(await mode() === 'keys', 'a key after a tap on the scr
 for (const [k, ax, s] of [['KeyW', 'y', -1], ['KeyS', 'y', 1], ['KeyA', 'x', -1], ['KeyD', 'x', 1], ['ArrowUp', 'y', -1], ['ArrowDown', 'y', 1], ['ArrowLeft', 'x', -1], ['ArrowRight', 'x', 1]]) { await G(() => { window.reset(); window.at = null; }); const a = await G(() => [window.ARENA.me.x, window.ARENA.me.y]); await key(k, 220); const z = await G(() => [window.ARENA.me.x, window.ARENA.me.y]), d = (ax === 'x' ? z[0] - a[0] : z[1] - a[1]) * s; if (d < 6) ok(false, k + ' should move you: ' + d); }
 ok(true, 'W A S D and the arrows');
 await G(() => { window.reset(); window.at = null; }); await p.keyboard.down('ShiftLeft'); await p.keyboard.down('KeyA'); await sleep(250); ok(await G(() => window.ARENA.me.sprinting), 'Shift sprints'); await p.keyboard.up('KeyA'); await p.keyboard.up('ShiftLeft');
-for (const k of ['Space', 'KeyK']) { await G(() => window.reset()); await p.keyboard.down(k); await sleep(60); ok(await G(() => window.ARENA.me.rollT > 0 || window.ARENA.me.rollCd > 0), k + ' rolls'); await p.keyboard.up(k); await sleep(500); }
+const rolled = () => p.waitForFunction(() => window.ARENA.me.rollT > 0 || window.ARENA.me.rollCd > 0, null, { timeout: 400, polling: 'raf' }).then(() => true, () => false);   // (never lost, but on a busy machine a frame alone can take 60 ms)
+for (const k of ['Space', 'KeyK']) { await G(() => window.reset()); await p.keyboard.down(k); ok(await rolled(), k + ' rolls'); await p.keyboard.up(k); await sleep(500); }
 const swing = async (what, f, dx, dy, want) => { await G(() => { window.ARENA.me.slot = 0; window.foe.dmgTaken = 0; }); await p.evaluate(a => window.reset(...a), [dx, dy]); await sleep(60); await f(); await sleep(450); const d = await G(() => window.foe.dmgTaken); ok(want ? d > 0 : !d, `${what} (${d} damage)`); };
 await swing('J hits somebody on your left by itself', () => key('KeyJ'), -24, 0, true); await swing('and behind you', () => key('KeyJ'), 0, -22, true);
 await p.mouse.move(700, 300); await sleep(300); await key('KeyJ'); for (let i = 0; i < 5; i++) { await p.mouse.move(700 + i * 3, 300 + i); await sleep(20); } ok(await mode() === 'keys', 'a palm brushing the pad doesn’t take auto-aim away');
@@ -41,7 +42,7 @@ await key('KeyP'); ok(await p.isVisible('#pause'), 'P pauses (Esc leaves full sc
 await at(150, 0); ok(await mode() === 'mouse', 'moving on the pad takes over from the keys'); await sleep(700);
 const click = async () => { await p.mouse.down(); await sleep(90); await p.mouse.up(); };
 await swing('a click near somebody (30° off), the pointer left alone: helped onto them', click, 21, 12, true); await swing('a click the other way: not', click, -24, 0, false);
-await G(() => window.reset()); await p.mouse.down({ button: 'right' }); await sleep(60); ok(await G(() => window.ARENA.me.rollT > 0 || window.ARENA.me.rollCd > 0), 'two fingers tapped (right click) rolls'); await p.mouse.up({ button: 'right' }); await sleep(400);
+await G(() => window.reset()); await p.mouse.down({ button: 'right' }); ok(await rolled(), 'two fingers tapped (right click) rolls'); await p.mouse.up({ button: 'right' }); await sleep(400);
 // a finger on the screen, then the pad again, then keys
 await p.touchscreen.tap(300, 350); await sleep(200); ok(await mode() === 'touch' && await p.isVisible('#touch'), 'a finger brings the thumb buttons'); await at(-140, 70); await sleep(200); ok(await mode() === 'mouse' && !(await p.isVisible('#touch')), 'the pad takes them away again');
 await p.touchscreen.tap(300, 350); await sleep(150); await key('KeyJ'); ok(await mode() === 'keys', 'and so does J');
