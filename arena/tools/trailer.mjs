@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bundle } from '../build.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf('--' + k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const FPS = +opt('fps', 60), only = opt('only', ''), EDIT = opt('edit', 'hype'), TALL = flag('tall'), W = +opt('w', TALL ? 1080 : 1920), H = +opt('h', TALL ? 1920 : 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), DIR = opt('dir', ''), CRF = opt('crf', '19'), SOON = EDIT === 'soon', OUT = resolve(args[0] || 'trailer.mp4');
+const FPS = +opt('fps', 60), only = opt('only', ''), EDIT = opt('edit', 'hype'), TALL = flag('tall'), W = +opt('w', TALL ? 1080 : 1920), H = +opt('h', TALL ? 1920 : 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), DIR = opt('dir', ''), MBIT = +opt('mbit', 3), SOON = EDIT === 'soon', OUT = resolve(args[0] || 'trailer.mp4');
 const { chromium } = createRequire(import.meta.url)('playwright'), tmp = mkdtempSync(join(tmpdir(), 'trailer-')), keep = DIR ? resolve(DIR) : tmp; mkdirSync(keep, { recursive: true });
 
 // The page, with four small doors cut in it: who does what, where the camera is, what sounds play, and the modules.
@@ -104,7 +104,9 @@ else if (SOON) {
   const stem = join(keep, 'fx.f32'), wav = join(keep, 'mix.wav'), names = join(keep, 'list.txt'); writeFileSync(stem, Buffer.from(b64, 'base64')); writeFileSync(names, list.map(s => `file '${s.file}'`).join('\n'));
   writeFileSync(join(keep, 'cues.json'), JSON.stringify({ secs: total, shots: list.map(s => ({ name: s.name, at: s.at, secs: s.secs })), heard: all }));
   execFileSync('python3', [join(HERE, 'trailer', 'score.py'), stem, wav, String(total)], { stdio: 'inherit' });
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-i', wav, '-c:v', 'libx264', '-preset', FPS >= 50 ? 'slow' : 'fast', '-crf', CRF, '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT]);
+  const enc = ['-c:v', 'libx264', '-preset', 'slow', '-tune', 'animation', '-b:v', MBIT + 'M', '-maxrate', MBIT * 3 + 'M', '-bufsize', MBIT * 4 + 'M', '-pix_fmt', 'yuv420p', '-passlogfile', join(tmp, 'pass')], src = ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names];   // (two passes to a size: --mbit 3 is about 14 MB, small enough to text)
+  execFileSync('ffmpeg', [...src, ...enc, '-pass', '1', '-an', '-f', 'null', '-']);
+  execFileSync('ffmpeg', [...src, '-i', wav, ...enc, '-pass', '2', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT]);
 }
 else {
   // the sound: every one the game played, at its moment, over the battle music as it builds

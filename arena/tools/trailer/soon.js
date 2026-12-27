@@ -57,7 +57,7 @@ window.SOON = (() => {
     set() { const m = land('green', 23), x = m.map.cx, y = m.map.cy + 20; clear(m, x, y, 230, 190); open(m, x, y, 170); again(m); const W = [['mace', 'sword', 'scythe', 'spear', 'axe'], ['scythe', 'axe', 'sword', 'sword', 'mace'], ['sword', 'scythe', 'spear', 'axe', 'sword']]; h = { m, x, y, L: [] };
       // one of each team in the middle; and where each two teams meet, a pair close in and a pair further out, so everyone can be seen
       for (const t of [0, 1, 2]) side(m, t).slice(0, 5).forEach((f, i) => { const a = Math.PI / 2 + t * 2.0944, c = Math.cos(a), s = Math.sin(a), sd = i % 2 ? -1 : 1, off = i ? sd * (i > 2 ? 44 : 20) : 0, back = i > 2 ? 118 : 98; put(f, x + c * back - s * off, y + s * back + c * off, W[t][i], 3, a + Math.PI); f.maxHp = f.hp = 900;
-        const b = a + sd * Math.PI / 3, R = i > 2 ? 78 : 42, bx = i ? Math.cos(b) * R : 0, by = i ? Math.sin(b) * R * (tall ? 1 : 0.7) : 0, k = i ? 11 : 13; h.L.push([f, x + bx + c * k, y + by + s * k, x + bx, y + by, t * 3 + i]); }); return m; },
+        const b = a + sd * Math.PI / 3, R = i > 2 ? 68 : 40, bx = i ? Math.cos(b) * R : 0, by = i ? Math.sin(b) * R * (tall ? 1 : 0.7) : 0, k = i ? 11 : 13; h.L.push([f, x + bx + c * k, y + by + s * k, x + bx, y + by, t * 3 + i]); }); return m; },
     go(m, t) { const I = {}; for (const [f, X, Y, U, V, n] of h.L) { const a = Math.atan2(V - f.y, U - f.x), far = Math.hypot(X - f.x, Y - f.y); I[f.id] = to(f, X, Y, { run: t < 0.6, aim: far > 24 ? undefined : a, atk: t > 0.42 + (n % 3) * 0.06 && (t < 0.9 || Math.sin(t * 5.2 + n * 2.1) > -0.2) }); } return I; }, cam: () => ({ x: h.x, y: h.y - 2 }), lights: () => [[h.x, h.y, 90, '#ffb878', 0.5]] });
 
   // 7. The mace, wound right up, let go on 1.2: everyone round it goes flying.
@@ -102,7 +102,7 @@ window.SOON = (() => {
       L.forEach((f, i) => { const a = [2.7, 3.7, 0.45, -0.5][i]; I[f.id] = h.out ? still(Math.atan2(o.y - f.y, o.x - f.x)) : to(f, o.x + Math.cos(a) * 26, o.y + Math.sin(a) * 20, { aim: Math.atan2(o.y - f.y, o.x - f.x), atk: t < 1.15 }); }); return I; }, cam: () => ({ x: h.o.x, y: h.o.y - 6 }) });
 
   // 12. The title. Behind it, your own fort at night, nearly lost in the dark.
-  def('title', { night: 0.93, title: true, wide: t => [lerp(236, 250, t / 5), lerp(400, 424, t / 5)], set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 200); fort(m, 0, stone); again(m); h = { m, o }; return m; }, cam: () => ({ x: h.o.x, y: h.o.y + (tall ? 0 : 0) }) });
+  def('title', { night: 0.93, title: true, wide: t => [lerp(236, 250, t / 5), lerp(400, 424, t / 5)], set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 200); fort(m, 0, stone); again(m); h = { m, o }; return m; }, cam: () => ({ x: h.o.x, y: h.o.y + 20 }) });
 
   // ---- THE EDIT ---- keep: which of the game's own sounds are kept in a shot, and how loud.
   const SFX = { slam: 0.8, crumble: 0.7, shatter: 0.6, stoneHit: 0.5 };
