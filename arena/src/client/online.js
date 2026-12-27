@@ -6,13 +6,15 @@
 
 import { clock, tookMessage } from './perf.js';
 import { PAGE } from '../shared/data.js';
+import { HOME, partyCode } from './itch.js';
 
 export const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
   ws: null, code: '', room: null, you: 0, ping: 0, party: '',
   on: { room: null, key: null, delta: null, note: null, closed: null, move: null, back: null },
 };
-const here = p => new URL(p, location.href);
+const here = p => new URL(p, HOME || location.href);            // (HOME: itch.io's own copy, whose server is on another site)
+const wsURL = p => { const u = here(p); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; return u; };
 // This page, to the server: a long random number, so a new connection from the same page takes over from its old one.
 const SID = (() => { try { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } })();
 // For testing a bad connection: ?lag=100,60,300,3000 makes every message take 50 ms each way, plus up to about 60 more at
@@ -35,16 +37,17 @@ const later = line(), laterOut = line();
 // Is there a server behind this page? (Asked once, quietly.)
 export async function checkOnline() {
   if (Net.ok !== null) return Net.ok;
-  if (!/^https?:$/.test(location.protocol)) return (Net.ok = false);
+  if (!HOME && !/^https?:$/.test(location.protocol)) return (Net.ok = false);
   try {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 3000);
-    const r = await fetch(here('api/ping'), { signal: ctl.signal, cache: 'no-store' });
+    const r = await fetch(here('api/ping'), { signal: ctl.signal, cache: 'no-store', mode: HOME ? 'no-cors' : 'cors' });
     clearTimeout(t);
-    Net.ok = r.ok && !!(await r.json()).online;
+    Net.ok = HOME ? r.type === 'opaque' || r.ok : r.ok && !!(await r.json()).online;   // (from another site: that it answered is all a page may know)
   } catch (e) { Net.ok = false; }
   return Net.ok;
 }
 export async function newRoomCode() {
+  if (HOME) return partyCode();
   const r = await fetch(here('api/room'), { method: 'POST' });
   if (!r.ok) throw new Error('The server said no');
   return (await r.json()).code;
@@ -55,7 +58,7 @@ export const inviteLink = code => { const u = here('./'); u.search = '?join=' + 
 export function joinRoom(code, hello) {
   leaveRoom();
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
-  const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
+  const u = wsURL('ws'); u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
   ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, pg: PAGE, ...hello });
@@ -90,7 +93,7 @@ export function joinRoom(code, hello) {
 const MMS = { ws: null };
 export function findMatch(size, on) {
   cancelFind();
-  const u = here('mm'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?size=' + size;
+  const u = wsURL('mm'); u.search = '?size=' + size;
   let ws, done = false, heard = false;
   const fail = () => { if (done) return; done = true; cancelFind(); on.fail(); };
   try { ws = new WebSocket(u.href); } catch (e) { fail(); return; }
@@ -118,26 +121,47 @@ export const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Ne
 
 // ---- your InspiraPixel account: friends, who's online, invites ----
 // Signed in on Olympus Hunt means signed in here: both games are on the same site and share the sign-in it saved in
-// the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
+// the browser ("olympus-hunt/session"), whichever of them you logged in on (here: account.js). The server checks it with
+// Olympus Hunt and never gets a password.
+const KEPT = 'olympus-hunt/session', KEPT_NAME = 'olympus-hunt/user';
+let held = null, stale = null;                             // held: where the browser won't save anything, for this visit; stale: a sign-in the server no longer takes
 export const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, friends: null, invite: null, note: null } };
-export function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
+export function signedIn() {
+  if (HOME) return false;
+  let t = null; try { t = localStorage.getItem(KEPT); } catch (e) { /* not here */ }
+  t = t || held; Acct.token = t && t !== stale ? t : null; return !!Acct.token;
+}
+const changed = () => { if (Acct.on.change) Acct.on.change(); document.dispatchEvent(new CustomEvent('account')); };
+export function keepSession(token, name) {
+  held = stale = null; Acct.forgot = false;
+  try { localStorage.setItem(KEPT, token); localStorage.setItem(KEPT_NAME, name); } catch (e) { held = token; }
+}
+// Log out, here and in Olympus Hunt (tell: the server too, so the sign-in is worth nothing afterwards). What's saved on this device stays.
+export async function endSession(tell) {
+  const token = Acct.token, ws = Acct.hub;
+  Acct.name = null; Acct.data = null; Acct.hub = null; Acct.token = null; held = null;
+  try { localStorage.removeItem(KEPT); localStorage.removeItem(KEPT_NAME); } catch (e) { /* fine */ }
+  if (ws) try { ws.close(); } catch (e) { /* fine */ }
+  if (tell && token) await fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+  changed();
+}
 export const accountApi = (path, body, last = false) => api(path, body, last);
 async function api(path, body, last = false) {
   const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, keepalive: last });
   const d = await r.json().catch(() => ({ error: 'The server didn’t answer' }));
-  if (r.status === 401) { Acct.name = null; Acct.data = null; }
+  if (r.status === 401) { stale = Acct.token; Acct.name = null; Acct.data = null; document.dispatchEvent(new CustomEvent('account')); }
   return d;
 }
 export async function startAccount(look) {
   if (!signedIn() || !(await checkOnline())) return false;
   const r = await api('api/hello', { look });
-  if (r.error) { Acct.token = null; if (Acct.on.change) Acct.on.change(); return false; }
-  Acct.name = r.name; connectHub(); await refreshFriends();
+  if (r.error) { Acct.token = null; changed(); return false; }
+  Acct.name = r.name; changed(); connectHub(); await refreshFriends();
   return true;
 }
 function connectHub() {
   if (Acct.hub || !Acct.token) return;
-  const u = here('hub'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?token=' + encodeURIComponent(Acct.token);
+  const u = wsURL('hub'); u.search = '?token=' + encodeURIComponent(Acct.token);
   const ws = new WebSocket(u.href); Acct.hub = ws;
   ws.onopen = () => hubRoom(Net.code);
   const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);

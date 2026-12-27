@@ -5,26 +5,30 @@
 import { drawWordmark } from './menus.js';
 import { drawEmblem } from './lobby.js';
 import { unlockAudio, play } from './audio.js';
+import { ITCH, needFull, goFull } from './itch.js';
 
 const $ = id => document.getElementById(id);
 const IGNORE = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock', 'Escape', 'F5', 'F11', 'F12']);
 const STUDIO_TIME = 1.9;                              // seconds the name shows before the title
 
-export function showStart(onStart) {
+export function showStart(onStart, afterTitle) {
   const el = $('startScreen');
   if (!el) { if (onStart) onStart(); return; }
   const studio = el.querySelector('.ss-studio'), title = el.querySelector('.ss-title'), brand = $('ssBrand'), emb = $('ssEmblem');
   const touch = matchMedia('(pointer: coarse)').matches;
-  $('ssTap').textContent = touch ? 'Tap to start' : 'Click or press a key to start';
+  const say = () => { $('ssTap').textContent = needFull() ? (touch ? 'Tap to play full screen' : 'Click to play full screen') : touch ? 'Tap to start' : 'Click or press a key to start'; };
+  say();
   document.body.classList.add('starting');
   el.hidden = false;
+  const tap = ITCH ? 'click' : 'pointerdown';         // (a browser only allows full screen from a finished tap)
   let phase = 'studio', t0 = performance.now(), raf = 0, done = false;
   // whole-pixel sizes, so the pixel art stays crisp: the name about half the screen wide, the emblem a big square
   const fit = () => {
-    const s = Math.max(2, Math.min(8, Math.floor(Math.min(innerWidth * 0.5, 520) / 68)));
+    const s = Math.max(2, Math.min(ITCH ? 18 : 8, Math.floor(Math.min(innerWidth * 0.5, ITCH ? 1200 : 520) / 68)));
     brand.dataset.s = s;
-    const k = Math.max(3, Math.min(8, Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.2) / 24)));
+    const k = Math.max(3, Math.min(ITCH ? 20 : 8, Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.2) / 24)));
     emb.style.width = 24 * k + 'px'; emb.style.height = emb.height * k + 'px';
+    say();
   };
   fit(); addEventListener('resize', fit);
   const tick = () => {
@@ -41,12 +45,19 @@ export function showStart(onStart) {
     phase = 'title'; t0 = performance.now();
     studio.hidden = true; title.hidden = false; el.classList.add('title');
   };
-  const go = () => {
-    if (phase === 'studio') { toTitle(); return; }
-    if (phase !== 'title') return;
+  let asked = false, no = 0;
+  const go = async () => {
+    if (phase === 'studio') { toTitle(); say(); return; }
+    if (phase !== 'title' || asked) return;
+    if (needFull()) {                                 // the itch.io version: into full screen first, then the title glides (at the screen's own size)
+      asked = true; unlockAudio();
+      const full = await goFull();
+      fit();
+      if (!full && ++no < 2) { asked = false; $('ssTap').textContent = touch ? 'Tap again to go full screen' : 'Click again to go full screen'; return; }   // (refused twice: on to the lobby, behind the screen that asks for it: itch.js)
+    }
     phase = 'gone';
     unlockAudio(() => play('begin'));
-    removeEventListener('keydown', onKey); el.removeEventListener('pointerdown', go); removeEventListener('resize', fit);
+    removeEventListener('keydown', onKey); el.removeEventListener(tap, go); removeEventListener('resize', fit);
     // The title glides up into its place in the lobby (the emblem with it) while the lobby fades in round it.
     const flew = fly(title.querySelector('h1'), document.querySelector('.lobby-brand .logo h1'), true) | fly(emb, $('emblem'), false);
     el.classList.add(flew ? 'leaving' : 'out');
@@ -54,9 +65,10 @@ export function showStart(onStart) {
     if (flew) document.body.classList.add('flying');
     setTimeout(() => { done = true; cancelAnimationFrame(raf); el.hidden = true; document.body.classList.remove('flying'); }, flew ? 620 : 600);
     if (onStart) onStart();
+    if (afterTitle) afterTitle();
   };
   const onKey = e => { if (!IGNORE.has(e.key) && !e.repeat) { e.preventDefault(); go(); } };
-  el.addEventListener('pointerdown', go);
+  el.addEventListener(tap, go);
   addEventListener('keydown', onKey);
   raf = requestAnimationFrame(tick);
 }

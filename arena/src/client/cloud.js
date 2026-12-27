@@ -9,6 +9,7 @@ import { Records, Settings, saveRecords, saveSettings, giveCrates, SaveHook, sav
 import { cleanSave, mergeSave, sameSave } from '../shared/save.js';
 import { Acct, accountApi } from './online.js';
 import { esc } from './hud.js';
+import { HOME, carried } from './itch.js';
 
 const SYNC = 'arena.sync.v1', STASH = 'arena.save.';
 export const Cloud = { state: 'off', off: false, S: saveLoad(SYNC, { owner: null, rev: 0, base: null, pend: [] }), busy: false, again: false, timer: 0, wait: 0 };
@@ -61,10 +62,23 @@ export async function syncSave(look = false) {
   finally { Cloud.busy = false; }
   if (Cloud.again) { Cloud.look = Cloud.look || Cloud.again === 'look'; Cloud.again = false; cloudSoon(300); } else if (Cloud.wait) cloudSoon(Cloud.wait);
 }
+// The itch.io version: what was played in the file on itch.io (with no server) comes along to olympushunt.com, once: the last copy that came is
+// remembered, so only what's new since is added.
+const CARRY = 'arena.itch.v1';
+export const carryOut = () => ({ save: mySave(), name: Settings.name || '' });
+export function carryIn() {
+  const got = carried(); if (!got) return;
+  const last = saveLoad(CARRY, {}).save || null, now = cleanSave(got.save);
+  if (sameSave(last, now)) return;
+  if (!sameSave(now, cleanSave({}))) putSave(mergeSave(last, now, mySave()));
+  if (!Settings.name && typeof got.name === 'string') { Settings.name = got.name.slice(0, 12); saveSettings(); }
+  saveKeep(CARRY, { save: now });
+}
 // One line for the panels: where your progress is kept.
 export function cloudLine() {
   if (Acct.forgot || (Cloud.off && Acct.name)) return 'Your progress is on this device only for now.';
-  if (!Acct.token) return 'Your progress is saved on this device only. <a href="/account.html">Sign in</a> to keep it on every device.';
+  if (HOME) return 'Your progress is saved in this browser.';
+  if (!Acct.token) return 'Your progress is saved on this device only. <button type="button" class="inline" data-account="login">Log in</button> to keep it on every device.';
   if (Cloud.state === 'saved') return `Your progress is saved to your account (${esc(Acct.name || '')}).`;
   return Cloud.state === 'waiting' ? 'Saved on this device. Your account will get it when the server answers.' : 'Saved on this device. Checking your account…';
 }

@@ -95,6 +95,8 @@
         <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
+        <button type="button" id="acctBtn" data-account="login"><img data-ui="person" alt=""><span>Log in</span></button>
+        <button type="button" id="quitBtn">Quit</button>
         <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
       </nav>
     </header>
@@ -199,6 +201,11 @@
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
+<div id="account" role="dialog" aria-modal="true" aria-label="InspiraPixel account" tabindex="-1" hidden><div class="ac-in">
+  <canvas id="acBrand" aria-label="Inspirapixel"></canvas><p class="ac-sub">One account for every InspiraPixel game</p>
+  <div class="ac-card" id="acBox"></div>
+  <button type="button" class="ac-link" id="acSkip">Close</button>
+</div></div>
 <div id="veil" hidden></div>
 <div id="startScreen" hidden>
   <div class="ss-studio"><canvas id="ssBrand" aria-label="Inspirapixel"></canvas><p>presents</p></div>

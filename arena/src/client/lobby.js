@@ -14,6 +14,7 @@ import { setMuted, isMuted, volume, setVolume } from './audio.js';
 import { setMusic, isMusicOn } from './music.js';
 import { chatMode, setChatMode, showPartyChat, partySounds } from './chatbox.js';
 import { Land } from './land.js';
+import { ITCH, HOME, APP, GUEST, copyText } from './itch.js';
 import { Cloud, cloudLine, syncSave } from './cloud.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
 
@@ -33,7 +34,7 @@ export function initLobby(settings, save) {
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
-  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Escape') hideSug(); });
+  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); else if (e.key === 'Escape') hideSug(); });
   // As you type a name: the closest names of people who've played, to tap (it fills the box; then Add)
   let sugT = 0, sugQ = '';
   $('friends').addEventListener('input', e => {
@@ -48,7 +49,7 @@ export function initLobby(settings, save) {
       box.hidden = !names.length;
     }, 180);
   });
-  Acct.on.change = () => { showName(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
+  Acct.on.change = () => { showName(); if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'vol') {                   // a volume step (0 is off)
@@ -65,7 +66,7 @@ export function initLobby(settings, save) {
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
       if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records'; return; }
       Cloud.off = true;
-      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.')) localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
       location.reload(); return;
     }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
@@ -222,12 +223,14 @@ function placeStage(col, again) {
   const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
   if (key === L.placeKey) return;
   L.placeKey = key;
-  const pr = P.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+  const z = P.getBoundingClientRect().width / P.offsetWidth || 1;   // (the itch.io version draws the lobby bigger on big screens: measured in the lobby's own pixels)
+  const box = el => { const r = el.getBoundingClientRect(); return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z }; };
+  const pr = box(P), hr = box(hero);
   if (!hr.width) return;
   const cx = hr.left + hr.width / 2 - pr.left, feet = hr.top + hr.height * FEET - pr.top;
   let half = hr.width * 0.36;
   const slots = [...P.querySelectorAll('.invite')].map(el => {
-    const r = el.querySelector('canvas').getBoundingClientRect(), dy = +(el.dataset.dy || 0);
+    const r = box(el.querySelector('canvas')), dy = +(el.dataset.dy || 0);
     const mid = r.left + r.width / 2 - pr.left;
     half = Math.max(half, Math.abs(mid - cx) + r.width * 0.24);
     return { el, feet: r.top - dy + r.height * FEET - pr.top };
@@ -243,7 +246,7 @@ function placeStage(col, again) {
   // the Invite friend button: just past the ground's right edge (an empty spot, off the grass)
   const pa = P.querySelector('.padd');
   if (pa) {
-    const m0 = parseFloat(pa.style.marginLeft) || 0, base = pa.getBoundingClientRect().left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
+    const m0 = parseFloat(pa.style.marginLeft) || 0, base = box(pa).left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
     if (want !== m0) { pa.style.marginLeft = want + 'px'; if (!again) { L.placeKey = ''; placeStage(col, true); } }   // (moving it moves the row: measure the ground's place again, now, not at the next look)
   }
 }
@@ -251,6 +254,7 @@ function placeStage(col, again) {
 const UI_ICONS = {
   crate:   ['wwwwwwwww', 'w.......w', 'wwwwwwwww', 'w..www..w', 'w..w.w..w', 'w..www..w', 'wwwwwwwww'],
   shirt:   ['.ww...ww.', 'wwww.wwww', 'wwwwwwwww', '.wwwwwww.', '..wwwww..', '..wwwww..', '..wwwww..'],
+  person:  ['..www..', '..www..', '..www..', '...w...', '.wwwww.', 'wwwwwww', 'wwwwwww'],
   friends: ['..ww...ww.', '.wwww.wwww', '.wwww.wwww', '..ww...ww.', '.wwww.wwww', 'wwwwwwwwww', 'wwwwwwwwww'],
   flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],
   book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
@@ -309,6 +313,7 @@ function nextTip() {
 }
 function drawSettings() {
   $('settingsPanel').innerHTML = `
+    ${HOME || Net.ok === false ? '' : `<div class="lk"><span>Account</span><div class="lkopts"><button type="button" class="word${Acct.name ? '' : ' on'}" data-account="login">${Acct.name ? esc(Acct.name) + ': email, log out' : 'Log in'}</button></div></div>`}
     ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
       return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
     <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
@@ -328,7 +333,7 @@ const showName = () => {
   el.textContent = n || 'Pick a name'; el.classList.toggle('pick', !n);
   if (n) delete el.dataset.panel; else el.dataset.panel = 'locker';
 };
-export const playerName = () => (L.settings.name || '').trim() || Acct.name || 'You';   // signed in: your account name, unless you picked one
+export const playerName = () => (L.settings.name || '').trim() || Acct.name || GUEST;   // signed in: your account name, unless you picked one
 
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
@@ -406,17 +411,36 @@ document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.try
 // The Friends panel: your party, your friends list, and what to do when there's no server behind the page.
 function drawFriends() {
   const el = $('friends'), R = Net.room;
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${/^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. Load the page again in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, go to <b>olympushunt.com/hearthenfell</b>.</p>'}`; return; }
+  if (ITCH && Net.ok !== false) { el.innerHTML = itchFriends(R) + (HOME ? '' : friendsHTML()); return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${ITCH || /^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. ' + (APP ? 'Open the game again' : 'Load the page again') + ' in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, get Hearthenfell on <b>itch.io</b>.</p>'}`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
     <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>` : '';
   el.innerHTML = party + friendsHTML() + `<p class="hint" id="netMsg"></p>`;
 }
+// The itch.io version: a party has a 5-letter code that friends type in, so nobody needs an account to play together.
+let typed = '';
+function itchFriends(R) {
+  const msg = '<p class="hint" id="netMsg" role="status"></p>';
+  if (R && !R.auto) {
+    const alone = R.people.length < 2;
+    return `<h3>Your party</h3><p>Give your friends this code. They open Hearthenfell on itch.io or on Windows, press <b>Friends</b> and type it in.</p>
+      <div class="codebox"><b id="partyCode">${esc(R.code)}</b><button type="button" class="word on" data-net="copy">Copy</button></div>
+      <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
+      <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : alone ? (typed === R.code ? 'Nobody else is in this party. Check the code, or wait for them here.' : 'Waiting for friends. You can press Play without them.') : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
+      <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>${msg}`;
+  }
+  return `<h3>Play with friends</h3><p>Start a party and send your friends its code. You all play on one team.</p>
+    <div class="frbtns"><button type="button" class="word on" data-net="party">Start a party</button></div>
+    <h3>Join a party</h3><p>Got a code from a friend? Type it here.</p>
+    <div class="joinrow"><input id="joinCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Party code"><button type="button" class="word on" data-net="join">Join</button></div>${msg}
+    <p class="hint">Press Play on your own and you meet whoever else is playing, with bots in the empty seats.</p>`;
+}
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
 function friendsHTML() {
-  if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
+  if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Log in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><button type="button" class="word on" data-account="login">Log in</button><button type="button" class="word" data-account="create">Create account</button></div>`;
   const D = Acct.data;
   if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, progress, friends or requests. What’s on this device stays. The next time you open the game signed in, a new profile starts from it (to stop that, use Delete saved data in Settings too).</p>`;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
@@ -434,7 +458,15 @@ async function netAction(act, name) {
   const hello = () => ({ name: playerName(), look: lookChoices() });
   try {
     if (act === 'none') return;
-    else if (act === 'leave') { leaveRoom(); showRoom(); }
+    else if (act === 'leave') { typed = ''; leaveRoom(); showRoom(); }
+    else if (act === 'copy') { msg(copyText(Net.code) ? 'Copied.' : 'Couldn’t copy it here: the code is ' + Net.code + '.'); }
+    else if (act === 'party' || act === 'join') {      // (the itch.io version)
+      const code = act === 'party' ? await newRoomCode() : ($('joinCode').value || '').toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 5) { msg('A party code has 5 letters.'); $('joinCode').focus(); return; }
+      typed = act === 'join' ? code : ''; msg(act === 'join' ? 'Joining…' : 'Starting a party…');
+      const ws = joinRoom(code, hello()); for (let i = 0; i < 60 && !Net.room && Net.ws === ws; i++) await new Promise(r => setTimeout(r, 100));
+      if (!Net.room) { if (Net.ws === ws) leaveRoom(); msg('Couldn’t reach the server. Try again in a moment.'); }
+    }
     else if (act === 'pick') { const i = $('frName'); i.value = name; hideSug(); i.focus(); return; }
     else if (act === 'add') {
       const n = ($('frName').value || '').trim(); if (!n) return;
@@ -475,15 +507,15 @@ function fitTitle() {
   titleFor = key;
   h1.style.fontSize = ''; top.classList.remove('stacked');
   // the menu's own full width (it gets squeezed while the title is too big), so the room is what's really left
-  const T = top.getBoundingClientRect(), navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
-  const room = T.right - navW - 12 - h1.getBoundingClientRect().left - 12, w = h1.scrollWidth;
+  const T = top.getBoundingClientRect(), z = T.width / top.offsetWidth || 1, navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
+  const room = (T.right - h1.getBoundingClientRect().left) / z - navW - 24, w = h1.scrollWidth;   // (z: the itch.io version draws the lobby bigger on big screens)
   if (w > room) {
     const size = Math.floor((parseFloat(getComputedStyle(h1).fontSize) * room) / w);
     if (size >= 20) h1.style.fontSize = size + 'px';
     else top.classList.add('stacked');
   }
   const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
-  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
+  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round((nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top) / z + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
   titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
 }
 

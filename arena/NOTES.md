@@ -11,7 +11,26 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.16.4 (built 27 December 2026, NOT live yet; the way back is 0.16.3, Worker 80420442-c81a-48e3-841f-b76feafb040c: `npx wrangler rollback <id>`): Turrets shoot only Golems, and every price looked at
+## 0.17.1 (LIVE since 27 December 2026, Worker 51ee2e1d-02c1-49cb-a387-6b46d3e92480; the way back is 0.17.0, Worker f434d740-3531-496b-abac-daab1bf85579: `npx wrangler rollback <id>`): the styled pointer stays (itch.io and Windows)
+
+Connor: "the mouse dosnt stay styled". Two causes, both measured (what Windows itself showed, sampled in the app):
+- The computer's own pointer came back over the character in the lobby, the version, name fields, Settings' drop-down, the chat's buttons, and over the whole match once a touchscreen had been touched. Now one sheet (`pointers` in itch.js) covers everything on the page; give a new thing that can be pressed a place in `HAND` if it isn't a button. Text fields have their own bar.
+- **A browser drops a pointer's picture where it would hang over the edge of the window** (the last 26 px or so). In full screen the page now draws it there itself (`#pointer`, 40 px from the edges), and where a picture is dropped there's none, never the computer's own. Trimming the picture near the edge instead flickered.
+- The plain website keeps the ordinary pointer.
+
+## 0.17.0 (LIVE 27 December 2026, Worker f434d740-3531-496b-abac-daab1bf85579; the way back is 0.16.3, Worker 80420442-c81a-48e3-841f-b76feafb040c: `npx wrangler rollback <id>`): log in inside the game, the itch.io version, Hearthenfell for Windows
+
+Connor: "forcing it to be full screened. I want it to look like an actual game", "make it to where you can log in from that game", "be sure to incorporate the email for recovery", "make it to where it automatically updates itself whenever you open it". Main focus from now on: itch.io and computers.
+
+- **Accounts** (`src/client/account.js`): log in, create an account, email for getting back in, forgotten password, log out, over the lobby (the last button in the menu; also in Friends and Settings). It uses Olympus Hunt's own `/api/login`, `register`, `forgot`, `account` on the same site: **no server change**. The password never goes to Hearthenfell's Worker. A reset link opens `/account.html`, as before.
+- **itch.io** (`src/client/itch.js`): `dist/itch/index.html` is what's uploaded there. If the site answers, it goes on to `/hearthenfell/?from=itch` in the same frame: always the newest version, and logins are safe (all itch.io games share one storage area). No answer: its own copy plays against bots. Progress made there comes along once (`carryIn` in cloud.js).
+- **Windows** (`windows/`): `node build.mjs`, then `powershell -ExecutionPolicy Bypass -File windows\build.ps1`: one small .exe, using WebView2 (part of Windows). It loads the site's version each time it opens and keeps a copy for when there's no internet. Not signed, so Windows warns the first time. The game knows it by `HearthenfellApp` in the browser name (`APP`).
+- **A change to the game needs only a deploy**: both get it. Upload to itch.io again only when `windows/` or the itch.io file's own part (`goHome`) changes. **Order matters the first time**: deploy first, then upload the new itch.io file (an older site doesn't know `?from=itch` and would play in the small frame).
+- Don't show players the address olympushunt.com/hearthenfell on itch.io or in either version (Connor, 27 December).
+- `itch/PAGE.md` and `tools/itch.mjs` (from another session the same day) are the earlier plan, bots only: not what's on itch.io. The page is up since 27 December: https://inspirapixel.itch.io/hearthenfell
+- Fixed on the way: a sign-in the server no longer takes left Friends on "Signing in…" for good; now it says to log in.
+
+## 0.16.4 (27 December 2026; went live inside 0.17.0): Turrets shoot only Golems, and every price looked at
 
 Connor: "the turret kind of makes the outpost kind of dumb ... it also hits players ... kind of annoying", "Make it Golem-only", "make sure the turrets have good particles and sound effects, because they're not going to go off very often", "look over all that [prices, materials] and see what needs to be changed".
 
@@ -28,7 +47,7 @@ Connor: "whenever it's loading up, there's like still a bright little fire on to
 
 Connor asked for it. `itch/PAGE.md` has what to put in each box and the words; the cover and five screenshots are beside it, all pictures of the game itself. `node tools/itch.mjs` makes the zip from the built page and plays it in a frame from another address, as itch.io shows it. That copy is bots only: nothing offers a sign-in, and Friends points to the website. The live page is untouched. Connor has to make the account and upload it.
 
-## 0.16.3 (LIVE since 27 December 2026, 19:56 UTC, Worker 80420442-c81a-48e3-841f-b76feafb040c, built at 826fa6f; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
+## 0.16.3 (live 27 December 2026 from 19:56 UTC until 0.17.0 the same day, Worker 80420442-c81a-48e3-841f-b76feafb040c, built at 826fa6f; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
 
 Connor: "when their arms extend outward to slam, they look like they extend, which is so weird ... it just pops up with their arms having like an extra length on them". True: the slam picture had an extra block of stone in each arm, and there were only three pictures (rest, up, down), so they jumped.
 

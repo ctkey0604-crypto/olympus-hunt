@@ -31,6 +31,9 @@ import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
 import { showStart } from './start.js';
 import { dip, reveal } from './fade.js';
 import { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } from './online.js';
+import { ITCH, keepFull, pointers, goHome, toApp } from './itch.js';
+import { initAccount, firstAccount, closeAccount } from './account.js';
+import { carryIn, carryOut } from './cloud.js';
 import { fromKeyframe } from '../shared/net.js';
 import { newPlay, hear, press, rest, show, viewLag } from './netplay.js';
 import { newPace, pace, frameTime } from './pace.js';
@@ -1115,14 +1118,14 @@ function boot() {
     if (G.online && G.state === 'play' && !(G.m && G.m.phase === 'over')) startTitle();
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
-  autoJoin(); initPerf();
+  carryIn(); initAccount({ look: lookChoices, tell }); autoJoin(); initPerf();
   initLobby(Settings, saveSettings); if (giveCrates().length) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
   $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
   $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
-  document.body.classList.toggle('fs-ok', fsOk);
+  document.body.classList.toggle('fs-ok', fsOk && !ITCH);   // (the itch.io version is always full screen: no buttons for it)
   for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
@@ -1149,6 +1152,7 @@ function boot() {
   // The Android app: its Back button asks here first (true: handled: the chat closes, a match pauses or resumes, a
   // panel closes, the results go back to the lobby; false: the app steps aside), and it pauses when you leave the app.
   window.hfBack = () => {
+    if (closeAccount()) return true;
     if (!$('chatBox').hidden) { closeChat(); return true; }
     if (!$('results').hidden) { $('rMenu').click(); return true; }
     if (G.state === 'play') { setPause(!G.paused); return true; }
@@ -1161,7 +1165,9 @@ function boot() {
   upright.addEventListener('change', () => { if (upright.matches && window.hfPause) window.hfPause(); });
   window.hfPause = () => { if (G.state === 'play' && !G.paused && $('results').hidden) setPause(true); };
   startTitle();
-  showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
+  pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
+  const full = keepFull({ playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
+  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // Inspirapixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
@@ -1171,4 +1177,5 @@ function boot() {
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
   window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }
-boot();
+const away = goHome(carryOut);                          // (the file on itch.io: on to olympushunt.com, if it answers)
+if (away) away.then(gone => { if (!gone) boot(); }); else boot();

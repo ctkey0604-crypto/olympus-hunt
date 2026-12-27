@@ -6,6 +6,7 @@
 //   public/index.html   the whole game in one file: open it in a browser, put it on a website, or wrap it in Capacitor.
 //                       Fonts are inside it, so it works with no internet.
 //   dist/artifact.html  the same page, kept for publishing as a Claude artifact.
+//   dist/itch/index.html  the itch.io version: full screen only, online over the live server (src/client/itch.js).
 //
 // The source is written as normal JavaScript modules (import / export), so the rules in src/shared/ can also run on a
 // Cloudflare server later without changes. This script puts each module inside its own function and passes along
@@ -57,7 +58,7 @@ function load(path, stack = []) {
   return mod;
 }
 load(entry);
-return `(() => {\n'use strict';\nconst ARENA_VERSION = ${JSON.stringify(VERSION)};\n${order.map(m => `// ---- ${relative(SRC, m.path).replace(/\\/g, '/')} ----\n${m.code}`).join('\n')}})();\n`;
+return `(() => {\n'use strict';\nconst ARENA_VERSION = ${JSON.stringify(VERSION)};\nconst ARENA_ITCH = false;\n${order.map(m => `// ---- ${relative(SRC, m.path).replace(/\\/g, '/')} ----\n${m.code}`).join('\n')}})();\n`;
 }
 
 export function buildGame() {
@@ -103,6 +104,9 @@ mkdirSync(join(HERE, 'dist'), { recursive: true });
 // artifact has only the built-in tab icon (it can't reach other files).
 writeFileSync(join(HERE, 'public', 'index.html'), page.replace('LINKS', '<link rel="manifest" href="manifest.webmanifest">\n<link rel="apple-touch-icon" href="icons/icon-180.png">'));
 writeFileSync(join(HERE, 'dist', 'artifact.html'), page.replace('LINKS\n', ''));
+// The itch.io version: full screen only, online over the live server (src/client/itch.js). Zip dist/itch and upload it.
+mkdirSync(join(HERE, 'dist', 'itch'), { recursive: true });
+writeFileSync(join(HERE, 'dist', 'itch', 'index.html'), page.replace('LINKS\n', '').replace('<html lang="en">', '<html lang="en" class="itch">').replace('const ARENA_ITCH = false;', 'const ARENA_ITCH = true;'));
 // The privacy policy as its own page (the Play Store asks for a link to one), in the game's colours and fonts.
 writeFileSync(join(HERE, 'public', 'privacy.html'), `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

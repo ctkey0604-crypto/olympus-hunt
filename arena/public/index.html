@@ -1158,6 +1158,71 @@ body.touch #hud.down #toasts{visibility:hidden}
 body:not(.touch) #hud.down #toasts{bottom:calc(var(--bot) + 84px)}
 @media (max-height:350px){body.touch #hud.down #chatLog{visibility:hidden}}
 body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)))}   /* (beside the card, not under its edge) */
+/* ---------------- the itch.io version (html.itch, src/client/itch.js): full screen only ---------------- */
+/* The lobby fills the screen, drawn --z times bigger (hud.js sizeHud); --u shrinks to match, so what's sized by the screen isn't scaled twice. */
+.itch #menu{padding:clamp(14px,3.2vh,56px) clamp(18px,3vw,84px)}
+.itch #menu{scrollbar-width:none}.itch #menu::-webkit-scrollbar{display:none}
+.itch .lobby{width:100%;max-width:calc(205vh / var(--z,1));height:100%;--u:calc(min(1vh,1.9vw) / var(--z,1))}
+.itch .lobby-side{width:260px;top:calc(var(--u)*21)}
+.itch #perf{display:none}
+.itch .ss-title h1{font-size:clamp(44px,min(13vw,calc(var(--u)*17)),360px);text-shadow:0 .05em 0 #000,0 0 .3em #0009}
+.itch .ss-title .sub{font-size:clamp(12px,calc(var(--u)*2.2),46px)}
+.itch .ss-tap{font-size:clamp(16px,calc(var(--u)*3),64px)}
+.itch .ss-foot{font-size:clamp(12px,calc(var(--u)*1.5),32px);bottom:max(12px,calc(var(--u)*2.4))}
+.itch .ss-studio p{font-size:clamp(13px,calc(var(--u)*1.7),36px)}
+#fsGate{position:fixed;inset:0;z-index:40;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 46%,#130d0be6 0,#0b0706fa 70%);--k:clamp(1px,calc(var(--u)*.135),3px)}
+#fsGate[hidden]{display:none}
+#fsGate>div{display:grid;justify-items:center;gap:calc(14*var(--k));text-align:center;padding:16px;animation:ssRise .35s cubic-bezier(.2,.8,.3,1) both}
+#fsGate h2{margin:0;font-family:var(--ui);font-weight:700;font-size:calc(58*var(--k));line-height:.9;color:var(--bone);text-shadow:0 calc(4*var(--k)) 0 #000}
+#fsGate p{margin:0;font-size:calc(15*var(--k));color:var(--bone-dim)}
+#fsGate .hint{font-size:calc(13*var(--k));color:var(--bone-mute)}
+#fsGate .big{font-size:calc(32*var(--k));padding:calc(12*var(--k)) calc(36*var(--k))}
+#fsGate .word{font-size:calc(14*var(--k));padding:calc(7*var(--k)) calc(14*var(--k))}
+#fsGate [hidden]{display:none}
+#pointer{position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;background-repeat:no-repeat;will-change:transform}
+#pointer[hidden]{display:none}
+body.gated #pause{visibility:hidden}   /* (the pause card waits behind it) */
+.itch #menu.panel-open~#partyChat{left:44%}   /* clear of the open panel */
+.itch #joinCode{width:112px}
+.codebox{display:flex;align-items:center;gap:12px;margin:8px 0 10px;padding:8px 12px;background:#0d0907;box-shadow:inset 0 0 0 1px var(--gold)}
+.codebox b{flex:1;font-family:var(--display);font-weight:400;font-size:34px;line-height:1;letter-spacing:.18em;color:var(--gold);user-select:text;-webkit-user-select:text}
+@media (prefers-reduced-motion:reduce){#fsGate>div{animation:none}}
+
+/* ---- your InspiraPixel account (account.js) ---- */
+.going body{visibility:hidden}
+#acctBtn span{display:inline-block;max-width:104px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+#acctBtn:not(.in) span{color:var(--gold)}
+button.inline{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;font:inherit}
+#account{position:fixed;inset:0;z-index:30;overflow:auto;display:grid;place-items:center;padding:12px;background:radial-gradient(ellipse at 50% 40%,#1d1411f2 0,#0b0706fa 70%);outline:0;touch-action:pan-y}
+#account[hidden]{display:none}
+.ac-in{width:min(400px,100%);display:grid;justify-items:center;gap:8px;animation:ssRise .3s cubic-bezier(.2,.8,.3,1) both}
+#acBrand{width:auto;height:30px;image-rendering:pixelated}
+.ac-sub{margin:0 0 6px;font-size:13px;color:var(--bone-dim)}
+.ac-card{width:100%;background:#130d0bf2;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 20px 60px #000c;border-radius:3px;padding:16px 18px;display:grid;gap:10px}
+.ac-card h2{margin:0;font-size:20px;line-height:1.2;overflow-wrap:anywhere}
+.ac-card p{margin:0;font-size:14px;color:var(--bone-dim)}
+.ac-card form{display:grid;gap:8px}
+.ac-card label{display:grid;gap:4px;font-size:14px;color:var(--bone)}
+.ac-card label i{font-style:normal;font-size:12px;padding:1px 7px;margin-left:6px;border-radius:2px;color:#130d0b;background:var(--gold)}
+.ac-card label i.ok{background:var(--olive)}.ac-card label i.none{background:none;color:var(--bone-dim);box-shadow:inset 0 0 0 1px var(--line)}
+.ac-card small{font-size:12.5px;line-height:1.35;color:var(--bone-dim);margin-top:-3px}
+.ac-card input{width:100%;font:inherit;font-size:16px;padding:9px 11px;background:#0d0907;color:var(--bone);border:0;border-radius:2px;box-shadow:inset 0 0 0 1px var(--bone-mute);user-select:text;-webkit-user-select:text}
+.ac-card input::placeholder{color:var(--bone-mute)}
+.ac-card input:focus{outline:2px solid var(--gold);outline-offset:0}
+.ac-pw{position:relative;display:block}.ac-pw input{padding-right:64px}
+.ac-pw button{position:absolute;right:2px;top:2px;bottom:2px;padding:0 12px;background:none;border:0;font-size:13px;color:var(--bone-dim)}
+.ac-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-bottom:2px}
+.ac-tabs button{background:none;border:0;padding:9px;font-size:16px;color:var(--bone-dim);box-shadow:inset 0 -1px 0 var(--line)}
+.ac-tabs button.on{color:var(--bone);box-shadow:inset 0 -3px 0 var(--clay)}
+.ac-card .big{font-size:24px;padding:10px 26px;margin-top:4px}
+.ac-msg{min-height:20px;color:var(--olive)!important}.ac-msg.bad{color:#ff8a7a!important}
+.ac-link{background:none;border:0;padding:8px;font-size:14px;color:var(--gold);text-decoration:underline;justify-self:center}
+.ac-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.ac-row .word{min-height:36px;padding:6px 12px}
+.ac-end{justify-content:space-between;border-top:1px solid var(--line);padding-top:12px;margin-top:4px}.ac-end .big{margin:0 0 4px}
+#account.busy .ac-card{opacity:.7;pointer-events:none}
+@media (max-height:500px){#account{place-items:start center}.ac-sub{display:none}#acBrand{height:20px}.ac-card{padding:10px 14px;gap:7px}.ac-card form{gap:6px}.ac-card .big{font-size:20px;padding:8px 20px}}
+@media (prefers-reduced-motion:reduce){.ac-in{animation:none}}
+html:not(.app) #quitBtn{display:none}
 
 </style>
 </head>
@@ -1259,6 +1324,8 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
         <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
         <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
         <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
+        <button type="button" id="acctBtn" data-account="login"><img data-ui="person" alt=""><span>Log in</span></button>
+        <button type="button" id="quitBtn">Quit</button>
         <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
       </nav>
     </header>
@@ -1286,7 +1353,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.16.4</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.17.1</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1363,6 +1430,11 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 <div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
+<div id="account" role="dialog" aria-modal="true" aria-label="InspiraPixel account" tabindex="-1" hidden><div class="ac-in">
+  <canvas id="acBrand" aria-label="Inspirapixel"></canvas><p class="ac-sub">One account for every InspiraPixel game</p>
+  <div class="ac-card" id="acBox"></div>
+  <button type="button" class="ac-link" id="acSkip">Close</button>
+</div></div>
 <div id="veil" hidden></div>
 <div id="startScreen" hidden>
   <div class="ss-studio"><canvas id="ssBrand" aria-label="Inspirapixel"></canvas><p>presents</p></div>
@@ -1371,19 +1443,19 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.16.4 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.17.1 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.16.4.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.17.1.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
 <p><b>Not signed in</b>, everything stays on your device: the name and look you choose, your settings, your level, your crates and skins, your daily challenges and your match records. To delete all of it, use <b>Delete saved data</b> in Settings, or clear the app's data (in a browser: clear this site's data).</p>
 <p><b>Playing online</b> (matches with other people, friends, chat) needs Hearthenfell's server, run by Inspirapixel on Cloudflare. This is what it gets, and why:</p>
 <ul>
-<li><b>Your InspiraPixel account name</b>, when you're signed in. You sign in on Olympus Hunt (olympushunt.com), with the same account; Hearthenfell never sees your password. The server asks Olympus Hunt who you are and remembers the answer for a few minutes.</li>
+<li><b>Your InspiraPixel account name</b>, when you're signed in. It's the same account as Olympus Hunt's. When you log in or make an account in the game, your password goes to Olympus Hunt's server, and Hearthenfell doesn't keep it. Hearthenfell's server asks Olympus Hunt who you are and remembers the answer for a few minutes.</li>
 <li><b>Kept on the server:</b> your account name, your fighter's look, when you last played, your friends and your friend requests; and, when you're signed in, your progress: level, XP, crates, skins, daily challenges and match records (how many matches, wins, takedowns and pieces built). The progress is kept so it's there on every device you sign in on. The rest is how friends find you by name, see you online and invite you. Other signed-in players can find your account name when they look for friends.</li>
 <li><b>Only while you're connected, never saved:</b> that you're online and which room you're in, your moves in a match, and your chat lines (in a match they go to your team or to everyone in it, in the lobby to your party; a short list of slurs and swear words is starred out).</li>
 <li><b>In a match, signed in or not:</b> the name, look and level you play with, which the other players see. The page also sends a random number, new each time it's opened, so a dropped connection gets its own fighter back.</li>
@@ -1391,13 +1463,15 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 </ul>
 <p>No ads, no tracking, no analytics. Nothing about you is sold or shared with anyone.</p>
 <p><b>Deleting it:</b> remove friends in the Friends panel. <b>Delete my online profile</b> (in the Friends panel, when you're signed in) removes everything the server keeps about you: your name, your look, your progress, your friends and your requests. What's on your device stays there until you use <b>Delete saved data</b>; if you open the game signed in again, a new online profile starts from it. Your InspiraPixel account itself belongs to Olympus Hunt.</p>
-<p class="hint">Last updated 25 December 2026.</p>
+<p><b>Your email</b> is optional. It's kept by Olympus Hunt's server with your account, and is used to confirm it's yours and to send you a link when you forget your password. Remove it any time: press your name in the lobby, then <b>Remove email</b>.</p>
+<p class="hint">Last updated 27 December 2026.</p>
 </template>
 
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.16.4";
+const ARENA_VERSION = "0.17.1";
+const ARENA_ITCH = false;
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -10357,16 +10431,166 @@ function sample(m, me, toWorld) {
 return { Input, setBuild, bindInput, atMortar, mortarSpot, autoSpot, autoAim, AIM_HELP, aimHelp, tossAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
 })();
 
+// ---- client/itch.js ----
+const __client_itch_js = (() => {
+
+// THE ITCH.IO VERSION, and THE WINDOWS ONE: the same game, played only in full screen. In every other place ITCH is false and nothing here runs.
+//   - Windows (windows/Hearthenfell.cs): a window over the whole screen, showing olympushunt.com/hearthenfell/. It says so in its name (APP).
+//   - node build.mjs also writes dist/itch/index.html, the file on itch.io. When olympushunt.com answers, that page goes there
+//     at once (goHome), in the same frame: olympushunt.com/hearthenfell/?from=itch. So people always get the newest version, and
+//     can log in safely: every game on itch.io shares one storage area, where a login could be read by any other game.
+//     No answer: the file's own copy plays, against bots, with nobody logged in.
+//   - The first click on the title goes to full screen. Leaving it (Esc, or the browser's own way out) pauses the match
+//     and puts a screen over the game until you're back. A browser always lets people leave: a page can't stop that.
+//   - Where a browser has no full screen for games (iPhones), or refuses it twice, the game plays in its window.
+//   - Friends join with the party's 5-letter code, or by an invite when logged in. The file's own copy isn't on
+//     olympushunt.com, so it can't read the server's plain answers, only hold live connections: there a code is made in the page.
+
+const COPY = typeof ARENA_ITCH !== 'undefined' && ARENA_ITCH;   // the file on itch.io itself
+const Q = new URLSearchParams(typeof location === 'undefined' ? '' : location.search), LOCAL = /^(127\.0\.0\.1|localhost)$/, framed = (() => { try { return self !== top; } catch (e) { return true; } })();
+const APP = typeof navigator !== 'undefined' && / HearthenfellApp\//.test(navigator.userAgent);
+const toApp = m => { try { window.chrome.webview.postMessage(m); } catch (e) { /* not in the app */ } };   // 'quit', 'full'
+const ITCH = COPY || APP || (framed && Q.get('from') === 'itch');
+// The server's address, when this page isn't on it (for testing on this computer: ?server=http://127.0.0.1:8787/hearthenfell/)
+const HOME = COPY ? (LOCAL.test(location.hostname) && Q.get('server')) || 'https://olympushunt.com/hearthenfell/' : '';
+if (ITCH) document.documentElement.classList.add('itch');
+if (APP) document.documentElement.classList.add('app');
+
+// The file on itch.io: on to olympushunt.com, in the same frame, if it answers within 2.5 seconds. It takes along what was played in the
+// file's own copy. Returns null when there's nowhere to go, else a promise: true when the page is on its way.
+function goHome(bundle) {
+  if (!COPY || !framed || (LOCAL.test(location.hostname) && !Q.get('server'))) return null;
+  document.documentElement.classList.add('going');
+  const c = new AbortController(), t = setTimeout(() => c.abort(), 2500);
+  return fetch(new URL('api/ping', HOME), { mode: 'no-cors', cache: 'no-store', signal: c.signal }).then(() => {
+    location.replace(HOME + '?from=itch#itch=' + encodeURIComponent(JSON.stringify(bundle()))); return true;
+  }).catch(() => { document.documentElement.classList.remove('going'); return false; }).finally(() => clearTimeout(t));
+}
+// On olympushunt.com, come from there: what it brought along (only taken from itch.io's own pages).
+function carried() {
+  if (COPY || !ITCH || !location.hash.startsWith('#itch=')) return null;
+  const raw = location.hash.slice(6);
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* fine */ }
+  try { const from = new URL(document.referrer).hostname; if (!/(^|\.)itch\.(io|zone)$/.test(from) && !(LOCAL.test(from) && LOCAL.test(location.hostname))) return null; return JSON.parse(decodeURIComponent(raw)); } catch (e) { return null; }
+}
+
+const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ';               // as the server's: no I or O (they look like 1 and 0)
+const partyCode = () => { let c = ''; while (c.length < 5) for (const b of crypto.getRandomValues(new Uint8Array(8))) if (b < 240 && c.length < 5) c += CODE_ABC[b % 24]; return c; };
+// Copy without the clipboard permission (a game inside another page doesn't get it).
+function copyText(text) {
+  const t = document.createElement('textarea'); t.value = text; t.style.cssText = 'position:fixed;left:0;top:0;opacity:0'; document.body.appendChild(t); t.select();
+  let ok = false; try { ok = document.execCommand('copy'); } catch (e) { /* not here */ }
+  t.remove(); return ok;
+}
+
+// Nobody signs in there, so without a picked name everyone would be "You" to everyone else: a guest name for this visit.
+const GUEST = ITCH ? 'Player' + (100 + Math.floor(Math.random() * 900)) : 'You';
+
+// ---- full screen ----
+const can = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+// (display-mode: also true when the whole browser is in full screen, by F11 or by the page this game sits in)
+const isFull = () => APP || !!(document.fullscreenElement || document.webkitFullscreenElement) || matchMedia('(display-mode: fullscreen)').matches;
+const needFull = () => ITCH && can() && !isFull();
+async function goFull() {
+  if (isFull()) return true;
+  try {
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    const p = req.call(el, { navigationUI: 'hide' });
+    await Promise.race([p, new Promise(r => setTimeout(r, 4000))]);
+  } catch (e) { return false; }
+  try { if (matchMedia('(pointer: coarse)').matches && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(() => {}); } catch (e) { /* fine */ }
+  try { if (navigator.keyboard && navigator.keyboard.lock) navigator.keyboard.lock(['Escape']).catch(() => {}); } catch (e) { /* fine */ }   // (where it's allowed, Esc opens the pause menu, and holding it leaves)
+  await new Promise(r => setTimeout(r, 60));               // (the page takes its new size)
+  return isFull();
+}
+// game: { playing(): in a match, pause(), resume(), starting(): the title still shows }
+function keepFull(game) {
+  if (!ITCH) return;
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('dragstart', e => e.preventDefault());
+  if (APP || !can()) return;
+  let no = 0, given = false;
+  const el = document.createElement('div');
+  el.id = 'fsGate'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'fgTitle');
+  el.innerHTML = '<div><h2 id="fgTitle"></h2><p id="fgText"></p><button type="button" class="big" id="fgGo"></button><button type="button" class="word" id="fgMenu">Pause menu</button><button type="button" class="word" id="fgWin" hidden>Play in the window</button><p class="hint" id="fgTip">In a match, P opens the pause menu without leaving full screen.</p></div>';
+  document.body.appendChild(el);
+  const $ = id => document.getElementById(id);
+  const look = () => {
+    if (given || game.starting()) return;
+    const out = !isFull();
+    if (out === !el.hidden) return;
+    document.body.classList.toggle('gated', out);
+    if (!out) { el.hidden = true; return; }
+    const inMatch = game.playing(); if (inMatch) game.pause();
+    $('fgTitle').textContent = inMatch ? 'Paused' : 'Hearthenfell';
+    $('fgText').textContent = 'Hearthenfell plays in full screen.';
+    $('fgGo').textContent = inMatch ? 'Resume' : 'Back to the game';
+    $('fgMenu').hidden = $('fgTip').hidden = !inMatch;
+    el.hidden = false; $('fgGo').focus();
+  };
+  const hide = () => { el.hidden = true; document.body.classList.remove('gated'); };
+  const back = async menu => {
+    if (await goFull()) { no = 0; hide(); if (!menu && game.playing()) game.resume(); return; }
+    if (++no >= 2) { $('fgText').textContent = 'Your browser isn’t letting the game go full screen.'; $('fgWin').hidden = false; }
+    else $('fgText').textContent = 'That didn’t work. Try once more.';
+  };
+  $('fgGo').addEventListener('click', () => back(false));
+  $('fgMenu').addEventListener('click', () => back(true));
+  $('fgWin').addEventListener('click', () => { given = true; hide(); if (game.playing()) game.resume(); });
+  // the game's keys do nothing behind this screen (Tab, Enter and Space still work its buttons)
+  addEventListener('keydown', e => { if (!el.hidden) { e.stopImmediatePropagation(); if (!['Tab', 'Enter', ' ', 'F11'].includes(e.key)) e.preventDefault(); } }, true);
+  document.addEventListener('fullscreenchange', look); document.addEventListener('webkitfullscreenchange', look);
+  const mq = matchMedia('(display-mode: fullscreen)'); if (mq.addEventListener) mq.addEventListener('change', look);
+  addEventListener('resize', look);
+  return { look };                                         // (look: once the title is gone, is it full screen? If it was refused, this screen asks again)
+}
+
+// The game's own pointers: a pixel arrow in the menus, a hand on what can be pressed, a bar in text fields, a ring with a dot for
+// aiming. One sheet for everything on the page, over whatever a part asks for itself (!important): the computer's own pointer never
+// shows, and something new can't forget it. (test: every screen, a grid of points; 0.17.0 lost it over the character in the lobby.)
+const HAND = ['button', 'a', 'summary', 'label', 'select', 'input', '#meCanvas', '#score', '#chatTo', '.tile', '#meName.pick', '#meLv', '#crTap', '#startScreen.title'];
+function pointers() {
+  if (!ITCH || !matchMedia('(any-pointer: fine)').matches) return;
+  const arrow = ['kk.........', 'kwk........', 'kwwk.......', 'kwwwk......', 'kwwwwk.....', 'kwwwwwk....', 'kwwwwwwk...', 'kwwwwwwwk..', 'kwwwwkkkkk.', 'kwwkwwk....', 'kwk.kwwk...', 'kk..kwwk...', '.....kk....'];
+  const hand = ['...kk......', '..kggk.....', '..kggk.....', '..kggk.....', '..kggkkk...', '..kggkggkk.', '.kkggkggkgk', 'kgkggggggggk', 'kggggggggggk', '.kgggggggggk', '..kgggggggk.', '...kggggggk.', '...kkkkkkkk.'].map(r => r.padEnd(12, '.'));
+  const aim = ['....kkk....', '...kwwwk...', '....kkk....', '.k.......k.', 'kwk..k..kwk', 'kwk.kgk.kwk', 'kwk..k..kwk', '.k.......k.', '....kkk....', '...kwwwk...', '....kkk....'];
+  const text = ['kkk.kkk', 'kwwkwwk', 'kkkwkkk', '..kwk..', '..kwk..', '..kwk..', '..kwk..', '..kwk..', '..kwk..', 'kkkwkkk', 'kwwkwwk', 'kkk.kkk'];
+  const K = 2, col = { k: '#0b0706', w: '#f0e4cc', g: '#ebc152', s: '#b9a88c' }, P = { default: [arrow, 0, 0], pointer: [hand, 3, 0], text: [text, 3, 5], crosshair: [aim, 5, 5] };
+  for (const n in P) {
+    const [rows, hx, hy] = P[n], c = document.createElement('canvas'); c.width = rows[0].length * K; c.height = rows.length * K; const x = c.getContext('2d');
+    rows.forEach((r, j) => [...r].forEach((p, i) => { if (col[p]) { x.fillStyle = col[p]; x.fillRect(i * K, j * K, K, K); } })); P[n] = { url: `url(${c.toDataURL()})`, hx: hx * K, hy: hy * K, w: c.width, h: c.height };
+  }
+  // A browser drops a pointer's picture where it would hang over the edge of the window. So in full screen the page draws it there itself
+  // (EDGE px from the edges; elsewhere the real one, which has no lag), and where the picture is dropped there's none, never the computer's own.
+  const EDGE = 40, root = document.documentElement, st = document.createElement('style'), dot = document.createElement('div'), full = () => APP || !!(document.fullscreenElement || document.webkitFullscreenElement);
+  const to = (on, n) => `${on.map(s => `html.itch ${s}`).join(',')}{--pt:${n};cursor:${P[n].url} ${P[n].hx} ${P[n].hy},${full() ? 'none' : n}!important}`;
+  const sheet = () => { st.textContent = to(['*'], 'default').replace('html.itch *', 'html.itch,html.itch *') + to([`:where(${HAND})`, `:where(${HAND}) *`], 'pointer') + to(['input[type=text]', 'input[type=password]', 'input[type=email]', 'textarea'], 'text') +
+    to([':is(.locked,:disabled)', ':is(.locked,:disabled) *'], 'default') + to(['#game'], 'crosshair') + 'html.itch.edge,html.itch.edge *{cursor:none!important}html.itch.edge #game#game{cursor:none!important}'; };
+  st.id = 'pointers'; dot.id = 'pointer'; dot.hidden = true; sheet(); document.head.appendChild(st); document.body.appendChild(dot);
+  let edge = false, shown = ''; const drawn = on => { if (on !== edge) { edge = on; root.classList.toggle('edge', on); dot.hidden = !on; } };
+  addEventListener('pointermove', e => {
+    const x = e.clientX, y = e.clientY, el = e.target; if (e.pointerType === 'touch' || !full() || !(el instanceof Element) || Math.min(x, y, innerWidth - x, innerHeight - y) > EDGE) return drawn(false);
+    const n = getComputedStyle(el).getPropertyValue('--pt').trim(), p = P[n] || P.default; if (n !== shown) { shown = n; dot.style.cssText = `width:${p.w}px;height:${p.h}px;background-image:${p.url}`; }
+    dot.style.transform = `translate(${Math.round(x - p.hx)}px,${Math.round(y - p.hy)}px)`; drawn(true);
+  }, { capture: true, passive: true });
+  root.addEventListener('pointerleave', () => drawn(false)); for (const t of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(t, () => { drawn(false); sheet(); });
+}
+
+return { APP, toApp, ITCH, HOME, goHome, carried, partyCode, copyText, GUEST, isFull, needFull, goFull, keepFull, pointers };
+})();
+
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } = __shared_data_js;
 const { weaponOf, spellOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
 const { buildCheck, countOf, sizeOf, pieceAt } = __shared_build_js;
+const { ITCH } = __client_itch_js;
 const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } = __client_art_js;
 // THE HUD: the scoreboard and clock, health, armor and stamina, weapons, heals, coins, wood and stone, the build bar,
 // the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
+
 
 
 
@@ -10381,8 +10605,13 @@ const $ = id => document.getElementById(id);
 let screenW = 0;                                         // (kept: asking the browser for it lays the page out again, and it's wanted every frame)
 function sizeHud() {
   screenW = innerWidth;
-  const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(1.6, innerHeight / 600, innerWidth / 1066));
+  const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3.6 : 1.6, innerHeight / 600, innerWidth / 1066));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
+  if (ITCH) {                                          // full screen: the lobby fills it, drawn bigger the bigger the screen
+    const lz = innerHeight <= 500 ? 1 : Math.max(1, Math.min(3.4, innerHeight / 640, innerWidth / 1160));
+    for (const el of [document.querySelector('.lobby'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); }
+  }
+  { const el = $('account'), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
 // (what the HUD is really drawn at: on touch screens it stays 1, so it lines up with the thumb buttons, which aren't zoomed)
@@ -12152,6 +12381,7 @@ return { sameSave, cleanSave, keepSkins, mergeSave };
 const __client_online_js = (() => {
 const { clock, tookMessage } = __client_perf_js;
 const { PAGE } = __shared_data_js;
+const { HOME, partyCode } = __client_itch_js;
 // ONLINE ROOMS, the player's side: talking to Hearthenfell's server (server/worker.js) over a websocket.
 // A room is found by a 5-letter code (or an invite link: ...?join=CODE). Everyone in it shows on the lobby stage; the
 // first one in leads and presses Play; the server runs the match and sends what changed (shared/net.js).
@@ -12161,12 +12391,14 @@ const { PAGE } = __shared_data_js;
 
 
 
+
 const Net = {
   ok: null,              // null: not checked yet; true: the server answered; false: no server here
   ws: null, code: '', room: null, you: 0, ping: 0, party: '',
   on: { room: null, key: null, delta: null, note: null, closed: null, move: null, back: null },
 };
-const here = p => new URL(p, location.href);
+const here = p => new URL(p, HOME || location.href);            // (HOME: itch.io's own copy, whose server is on another site)
+const wsURL = p => { const u = here(p); u.protocol = u.protocol === 'https:' ? 'wss:' : 'ws:'; return u; };
 // This page, to the server: a long random number, so a new connection from the same page takes over from its old one.
 const SID = (() => { try { return [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch (e) { return ''; } })();
 // For testing a bad connection: ?lag=100,60,300,3000 makes every message take 50 ms each way, plus up to about 60 more at
@@ -12189,16 +12421,17 @@ const later = line(), laterOut = line();
 // Is there a server behind this page? (Asked once, quietly.)
 async function checkOnline() {
   if (Net.ok !== null) return Net.ok;
-  if (!/^https?:$/.test(location.protocol)) return (Net.ok = false);
+  if (!HOME && !/^https?:$/.test(location.protocol)) return (Net.ok = false);
   try {
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 3000);
-    const r = await fetch(here('api/ping'), { signal: ctl.signal, cache: 'no-store' });
+    const r = await fetch(here('api/ping'), { signal: ctl.signal, cache: 'no-store', mode: HOME ? 'no-cors' : 'cors' });
     clearTimeout(t);
-    Net.ok = r.ok && !!(await r.json()).online;
+    Net.ok = HOME ? r.type === 'opaque' || r.ok : r.ok && !!(await r.json()).online;   // (from another site: that it answered is all a page may know)
   } catch (e) { Net.ok = false; }
   return Net.ok;
 }
 async function newRoomCode() {
+  if (HOME) return partyCode();
   const r = await fetch(here('api/room'), { method: 'POST' });
   if (!r.ok) throw new Error('The server said no');
   return (await r.json()).code;
@@ -12209,7 +12442,7 @@ const inviteLink = code => { const u = here('./'); u.search = '?join=' + code; r
 function joinRoom(code, hello) {
   leaveRoom();
   code = String(code || '').toUpperCase().replace(/[^A-Z]/g, '');
-  const u = here('ws'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?room=' + code;
+  const u = wsURL('ws'); u.search = '?room=' + code;
   const ws = new WebSocket(u.href);
   Net.ws = ws; Net.code = code; Net.lastCode = code; Net.room = null; Net.you = 0; Net.ping = 0;
   ws.onopen = () => send({ t: 'hello', lv: Net.lv || 1, sid: SID, pg: PAGE, ...hello });
@@ -12244,7 +12477,7 @@ function joinRoom(code, hello) {
 const MMS = { ws: null };
 function findMatch(size, on) {
   cancelFind();
-  const u = here('mm'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?size=' + size;
+  const u = wsURL('mm'); u.search = '?size=' + size;
   let ws, done = false, heard = false;
   const fail = () => { if (done) return; done = true; cancelFind(); on.fail(); };
   try { ws = new WebSocket(u.href); } catch (e) { fail(); return; }
@@ -12272,26 +12505,47 @@ const iLead = () => !!(Net.room && Net.room.people.some(p => p.pid === Net.you &
 
 // ---- your InspiraPixel account: friends, who's online, invites ----
 // Signed in on Olympus Hunt means signed in here: both games are on the same site and share the sign-in it saved in
-// the browser ("olympus-hunt/session"). The server checks it with Olympus Hunt; this page never sees a password.
+// the browser ("olympus-hunt/session"), whichever of them you logged in on (here: account.js). The server checks it with
+// Olympus Hunt and never gets a password.
+const KEPT = 'olympus-hunt/session', KEPT_NAME = 'olympus-hunt/user';
+let held = null, stale = null;                             // held: where the browser won't save anything, for this visit; stale: a sign-in the server no longer takes
 const Acct = { token: null, name: null, data: null, hub: null, on: { change: null, friends: null, invite: null, note: null } };
-function signedIn() { try { Acct.token = localStorage.getItem('olympus-hunt/session') || null; } catch (e) { Acct.token = null; } return !!Acct.token; }
+function signedIn() {
+  if (HOME) return false;
+  let t = null; try { t = localStorage.getItem(KEPT); } catch (e) { /* not here */ }
+  t = t || held; Acct.token = t && t !== stale ? t : null; return !!Acct.token;
+}
+const changed = () => { if (Acct.on.change) Acct.on.change(); document.dispatchEvent(new CustomEvent('account')); };
+function keepSession(token, name) {
+  held = stale = null; Acct.forgot = false;
+  try { localStorage.setItem(KEPT, token); localStorage.setItem(KEPT_NAME, name); } catch (e) { held = token; }
+}
+// Log out, here and in Olympus Hunt (tell: the server too, so the sign-in is worth nothing afterwards). What's saved on this device stays.
+async function endSession(tell) {
+  const token = Acct.token, ws = Acct.hub;
+  Acct.name = null; Acct.data = null; Acct.hub = null; Acct.token = null; held = null;
+  try { localStorage.removeItem(KEPT); localStorage.removeItem(KEPT_NAME); } catch (e) { /* fine */ }
+  if (ws) try { ws.close(); } catch (e) { /* fine */ }
+  if (tell && token) await fetch('/api/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
+  changed();
+}
 const accountApi = (path, body, last = false) => api(path, body, last);
 async function api(path, body, last = false) {
   const r = await fetch(here(path), { method: body ? 'POST' : 'GET', headers: { Authorization: 'Bearer ' + Acct.token, 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, keepalive: last });
   const d = await r.json().catch(() => ({ error: 'The server didn’t answer' }));
-  if (r.status === 401) { Acct.name = null; Acct.data = null; }
+  if (r.status === 401) { stale = Acct.token; Acct.name = null; Acct.data = null; document.dispatchEvent(new CustomEvent('account')); }
   return d;
 }
 async function startAccount(look) {
   if (!signedIn() || !(await checkOnline())) return false;
   const r = await api('api/hello', { look });
-  if (r.error) { Acct.token = null; if (Acct.on.change) Acct.on.change(); return false; }
-  Acct.name = r.name; connectHub(); await refreshFriends();
+  if (r.error) { Acct.token = null; changed(); return false; }
+  Acct.name = r.name; changed(); connectHub(); await refreshFriends();
   return true;
 }
 function connectHub() {
   if (Acct.hub || !Acct.token) return;
-  const u = here('hub'); u.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; u.search = '?token=' + encodeURIComponent(Acct.token);
+  const u = wsURL('hub'); u.search = '?token=' + encodeURIComponent(Acct.token);
   const ws = new WebSocket(u.href); Acct.hub = ws;
   ws.onopen = () => hubRoom(Net.code);
   const beat = setInterval(() => { if (ws.readyState === 1) ws.send('{"t":"beat"}'); else if (ws.readyState > 1) clearInterval(beat); }, 25000);
@@ -12325,7 +12579,7 @@ function inviteFriend(name, code) { const ws = Acct.hub; if (!ws || ws.readyStat
 // Back to the game after the screen slept or another tab: reconnect to the friends list straight away.
 if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Acct.name && !Acct.hub) connectHub(); });
 
-return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, findMatch, cancelFind, finding, leaveRoom, send, inRoom, iLead, Acct, signedIn, accountApi, startAccount, hubRoom, refreshFriends, searchNames, addFriend, answerFriend, removeFriend, forgetProfile, inviteFriend };
+return { Net, checkOnline, newRoomCode, inviteLink, joinRoom, findMatch, cancelFind, finding, leaveRoom, send, inRoom, iLead, Acct, signedIn, keepSession, endSession, accountApi, startAccount, hubRoom, refreshFriends, searchNames, addFriend, answerFriend, removeFriend, forgetProfile, inviteFriend };
 })();
 
 // ---- client/cloud.js ----
@@ -12334,12 +12588,14 @@ const { Records, Settings, saveRecords, saveSettings, giveCrates, SaveHook, save
 const { cleanSave, mergeSave, sameSave } = __shared_save_js;
 const { Acct, accountApi } = __client_online_js;
 const { esc } = __client_hud_js;
+const { HOME, carried } = __client_itch_js;
 // YOUR ACCOUNT'S SAVE: signed in, your level, crates, skins, records and look are kept on the server too, so they're there on every device and after
 // clearing the browser. The game always plays from this browser's copy, online or not; this joins it with the account's (shared/save.js) when the
 // game opens, a moment after anything changes, and when you come back to it. No answer: nothing is lost, it tries again.
 //
 // This browser remembers, next to the save: whose it is, the copy it last shared (base) and its number (rev), and any push it never heard back
 // about (pend), so one that did arrive isn't counted again.
+
 
 
 
@@ -12397,10 +12653,23 @@ async function syncSave(look = false) {
   finally { Cloud.busy = false; }
   if (Cloud.again) { Cloud.look = Cloud.look || Cloud.again === 'look'; Cloud.again = false; cloudSoon(300); } else if (Cloud.wait) cloudSoon(Cloud.wait);
 }
+// The itch.io version: what was played in the file on itch.io (with no server) comes along to olympushunt.com, once: the last copy that came is
+// remembered, so only what's new since is added.
+const CARRY = 'arena.itch.v1';
+const carryOut = () => ({ save: mySave(), name: Settings.name || '' });
+function carryIn() {
+  const got = carried(); if (!got) return;
+  const last = saveLoad(CARRY, {}).save || null, now = cleanSave(got.save);
+  if (sameSave(last, now)) return;
+  if (!sameSave(now, cleanSave({}))) putSave(mergeSave(last, now, mySave()));
+  if (!Settings.name && typeof got.name === 'string') { Settings.name = got.name.slice(0, 12); saveSettings(); }
+  saveKeep(CARRY, { save: now });
+}
 // One line for the panels: where your progress is kept.
 function cloudLine() {
   if (Acct.forgot || (Cloud.off && Acct.name)) return 'Your progress is on this device only for now.';
-  if (!Acct.token) return 'Your progress is saved on this device only. <a href="/account.html">Sign in</a> to keep it on every device.';
+  if (HOME) return 'Your progress is saved in this browser.';
+  if (!Acct.token) return 'Your progress is saved on this device only. <button type="button" class="inline" data-account="login">Log in</button> to keep it on every device.';
   if (Cloud.state === 'saved') return `Your progress is saved to your account (${esc(Acct.name || '')}).`;
   return Cloud.state === 'waiting' ? 'Saved on this device. Your account will get it when the server answers.' : 'Saved on this device. Checking your account…';
 }
@@ -12413,7 +12682,7 @@ if (typeof document !== 'undefined') {
   addEventListener('online', () => cloudSoon(1000));
 }
 
-return { Cloud, syncSave, cloudLine };
+return { Cloud, syncSave, carryOut, carryIn, cloudLine };
 })();
 
 // ---- client/lobby.js ----
@@ -12430,11 +12699,13 @@ const { setMuted, isMuted, volume, setVolume } = __client_audio_js;
 const { setMusic, isMusicOn } = __client_music_js;
 const { chatMode, setChatMode, showPartyChat, partySounds } = __client_chatbox_js;
 const { Land } = __client_land_js;
+const { ITCH, HOME, APP, GUEST, copyText } = __client_itch_js;
 const { Cloud, cloudLine, syncSave } = __client_cloud_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } = __client_online_js;
 // THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
 // Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
 // now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+
 
 
 
@@ -12467,7 +12738,7 @@ function initLobby(settings, save) {
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
   drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
-  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Escape') hideSug(); });
+  $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); else if (e.key === 'Escape') hideSug(); });
   // As you type a name: the closest names of people who've played, to tap (it fills the box; then Add)
   let sugT = 0, sugQ = '';
   $('friends').addEventListener('input', e => {
@@ -12482,7 +12753,7 @@ function initLobby(settings, save) {
       box.hidden = !names.length;
     }, 180);
   });
-  Acct.on.change = () => { showName(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
+  Acct.on.change = () => { showName(); if (!document.querySelector('#settingsPanel :is(.sure, details[open])')) drawSettings(); if (!document.activeElement || document.activeElement.id !== 'frName') drawFriends(); };
   $('settingsPanel').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'vol') {                   // a volume step (0 is off)
@@ -12499,7 +12770,7 @@ function initLobby(settings, save) {
     else if (b.dataset.act === 'wipe') {        // two taps: the first asks, the second deletes everything this game saved here
       if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = Acct.name ? 'Tap again: delete what’s on this device' : 'Tap again: delete your look, level and records'; return; }
       Cloud.off = true;
-      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.')) localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
+      try { for (const k of Object.keys(localStorage)) if (k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (e) { /* storage off: nothing saved */ }
       location.reload(); return;
     }
     else if (b.dataset.act === 'playtest') { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); }
@@ -12656,12 +12927,14 @@ function placeStage(col, again) {
   const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
   if (key === L.placeKey) return;
   L.placeKey = key;
-  const pr = P.getBoundingClientRect(), hr = hero.getBoundingClientRect();
+  const z = P.getBoundingClientRect().width / P.offsetWidth || 1;   // (the itch.io version draws the lobby bigger on big screens: measured in the lobby's own pixels)
+  const box = el => { const r = el.getBoundingClientRect(); return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z }; };
+  const pr = box(P), hr = box(hero);
   if (!hr.width) return;
   const cx = hr.left + hr.width / 2 - pr.left, feet = hr.top + hr.height * FEET - pr.top;
   let half = hr.width * 0.36;
   const slots = [...P.querySelectorAll('.invite')].map(el => {
-    const r = el.querySelector('canvas').getBoundingClientRect(), dy = +(el.dataset.dy || 0);
+    const r = box(el.querySelector('canvas')), dy = +(el.dataset.dy || 0);
     const mid = r.left + r.width / 2 - pr.left;
     half = Math.max(half, Math.abs(mid - cx) + r.width * 0.24);
     return { el, feet: r.top - dy + r.height * FEET - pr.top };
@@ -12677,7 +12950,7 @@ function placeStage(col, again) {
   // the Invite friend button: just past the ground's right edge (an empty spot, off the grass)
   const pa = P.querySelector('.padd');
   if (pa) {
-    const m0 = parseFloat(pa.style.marginLeft) || 0, base = pa.getBoundingClientRect().left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
+    const m0 = parseFloat(pa.style.marginLeft) || 0, base = box(pa).left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
     if (want !== m0) { pa.style.marginLeft = want + 'px'; if (!again) { L.placeKey = ''; placeStage(col, true); } }   // (moving it moves the row: measure the ground's place again, now, not at the next look)
   }
 }
@@ -12685,6 +12958,7 @@ function placeStage(col, again) {
 const UI_ICONS = {
   crate:   ['wwwwwwwww', 'w.......w', 'wwwwwwwww', 'w..www..w', 'w..w.w..w', 'w..www..w', 'wwwwwwwww'],
   shirt:   ['.ww...ww.', 'wwww.wwww', 'wwwwwwwww', '.wwwwwww.', '..wwwww..', '..wwwww..', '..wwwww..'],
+  person:  ['..www..', '..www..', '..www..', '...w...', '.wwwww.', 'wwwwwww', 'wwwwwww'],
   friends: ['..ww...ww.', '.wwww.wwww', '.wwww.wwww', '..ww...ww.', '.wwww.wwww', 'wwwwwwwwww', 'wwwwwwwwww'],
   flask:   ['...ww...', '...ww...', '...ww...', '..wwww..', '.wwwwww.', 'wwyyyyww', 'wyyyyyyw', '.wwwwww.'],
   book:    ['wwww.www', 'wWWw.wWw', 'wwww.www', 'wWWw.wWw', 'wwww.www', 'wwwwwwww'],
@@ -12743,6 +13017,7 @@ function nextTip() {
 }
 function drawSettings() {
   $('settingsPanel').innerHTML = `
+    ${HOME || Net.ok === false ? '' : `<div class="lk"><span>Account</span><div class="lkopts"><button type="button" class="word${Acct.name ? '' : ' on'}" data-account="login">${Acct.name ? esc(Acct.name) + ': email, log out' : 'Log in'}</button></div></div>`}
     ${[['fx', 'Effects'], ['music', 'Music']].map(([k, label]) => { const on = k === 'fx' ? !isMuted() : isMusicOn(), cur = on ? volume(k) : 0;
       return `<div class="lk"><span>${label}</span><div class="lkopts vol">${[[0, 'Off'], [0.25, '25%'], [0.5, '50%'], [0.75, '75%'], [1, '100%']].map(([v, n]) => `<button type="button" class="word${Math.abs(cur - v) < 0.01 ? ' on' : ''}" data-act="vol" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div></div>`; }).join('')}
     <div class="lk"><span>Screen shake</span><div class="lkopts"><button type="button" class="word${L.settings.shake !== false ? ' on' : ''}" data-act="shake">${L.settings.shake !== false ? 'On' : 'Off'}</button></div></div>
@@ -12762,7 +13037,7 @@ const showName = () => {
   el.textContent = n || 'Pick a name'; el.classList.toggle('pick', !n);
   if (n) delete el.dataset.panel; else el.dataset.panel = 'locker';
 };
-const playerName = () => (L.settings.name || '').trim() || Acct.name || 'You';   // signed in: your account name, unless you picked one
+const playerName = () => (L.settings.name || '').trim() || Acct.name || GUEST;   // signed in: your account name, unless you picked one
 
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
@@ -12840,17 +13115,36 @@ document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.try
 // The Friends panel: your party, your friends list, and what to do when there's no server behind the page.
 function drawFriends() {
   const el = $('friends'), R = Net.room;
-  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${/^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. Load the page again in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, go to <b>olympushunt.com/hearthenfell</b>.</p>'}`; return; }
+  if (ITCH && Net.ok !== false) { el.innerHTML = itchFriends(R) + (HOME ? '' : friendsHTML()); return; }
+  if (Net.ok === false) { el.innerHTML = `<h3>Play with friends</h3>${ITCH || /^https?:$/.test(location.protocol) ? '<p>The game\'s server isn\'t answering right now, so every match is you and bots. ' + (APP ? 'Open the game again' : 'Load the page again') + ' in a little while.</p>' : '<p>This copy of the game plays on its own: you and bots. To play with friends, get Hearthenfell on <b>itch.io</b>.</p>'}`; return; }
   const party = R && R.people.length > 1 ? `<h3>Your party</h3>
     <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
     <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
     <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>` : '';
   el.innerHTML = party + friendsHTML() + `<p class="hint" id="netMsg"></p>`;
 }
+// The itch.io version: a party has a 5-letter code that friends type in, so nobody needs an account to play together.
+let typed = '';
+function itchFriends(R) {
+  const msg = '<p class="hint" id="netMsg" role="status"></p>';
+  if (R && !R.auto) {
+    const alone = R.people.length < 2;
+    return `<h3>Your party</h3><p>Give your friends this code. They open Hearthenfell on itch.io or on Windows, press <b>Friends</b> and type it in.</p>
+      <div class="codebox"><b id="partyCode">${esc(R.code)}</b><button type="button" class="word on" data-net="copy">Copy</button></div>
+      <ul class="roomlist">${R.people.map(p => `<li>${p.leader ? '<i>♦</i>' : '<i></i>'}${esc(p.name)}${p.pid === Net.you ? ' <small>(you)</small>' : ''}</li>`).join('')}</ul>
+      <p class="hint">${R.phase === 'match' ? 'A match is on: press Join the match.' : alone ? (typed === R.code ? 'Nobody else is in this party. Check the code, or wait for them here.' : 'Waiting for friends. You can press Play without them.') : iLead() ? 'You lead: pick the team size and press Play. You all play on one team.' : `Waiting for ${esc((R.people.find(p => p.leader) || {}).name || 'the leader')} to press Play.`}</p>
+      <div class="frbtns"><button type="button" class="word" data-net="leave">Leave the party</button></div>${msg}`;
+  }
+  return `<h3>Play with friends</h3><p>Start a party and send your friends its code. You all play on one team.</p>
+    <div class="frbtns"><button type="button" class="word on" data-net="party">Start a party</button></div>
+    <h3>Join a party</h3><p>Got a code from a friend? Type it here.</p>
+    <div class="joinrow"><input id="joinCode" type="text" maxlength="5" placeholder="CODE" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Party code"><button type="button" class="word on" data-net="join">Join</button></div>${msg}
+    <p class="hint">Press Play on your own and you meet whoever else is playing, with bots in the empty seats.</p>`;
+}
 // Your friends: who's online and in which room, requests to answer, and adding someone by name. Signed in with the
 // InspiraPixel account (the same as Olympus Hunt's).
 function friendsHTML() {
-  if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Sign in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><a class="word on" href="/account.html">Sign in</a></div>`;
+  if (!Acct.token && !signedIn()) return `<h3>Friends</h3><p>Log in with your <b>InspiraPixel account</b> (the same as Olympus Hunt) to add friends and invite them.</p><div class="frbtns"><button type="button" class="word on" data-account="login">Log in</button><button type="button" class="word" data-account="create">Create account</button></div>`;
   const D = Acct.data;
   if (Acct.forgot) return `<h3>Friends</h3><p>Your online profile is deleted: the server no longer keeps your name, look, progress, friends or requests. What’s on this device stays. The next time you open the game signed in, a new profile starts from it (to stop that, use Delete saved data in Settings too).</p>`;
   if (!Acct.name || !D) return `<h3>Friends</h3><p class="hint">Signing in…</p>`;
@@ -12868,7 +13162,15 @@ async function netAction(act, name) {
   const hello = () => ({ name: playerName(), look: lookChoices() });
   try {
     if (act === 'none') return;
-    else if (act === 'leave') { leaveRoom(); showRoom(); }
+    else if (act === 'leave') { typed = ''; leaveRoom(); showRoom(); }
+    else if (act === 'copy') { msg(copyText(Net.code) ? 'Copied.' : 'Couldn’t copy it here: the code is ' + Net.code + '.'); }
+    else if (act === 'party' || act === 'join') {      // (the itch.io version)
+      const code = act === 'party' ? await newRoomCode() : ($('joinCode').value || '').toUpperCase().replace(/[^A-Z]/g, '');
+      if (code.length !== 5) { msg('A party code has 5 letters.'); $('joinCode').focus(); return; }
+      typed = act === 'join' ? code : ''; msg(act === 'join' ? 'Joining…' : 'Starting a party…');
+      const ws = joinRoom(code, hello()); for (let i = 0; i < 60 && !Net.room && Net.ws === ws; i++) await new Promise(r => setTimeout(r, 100));
+      if (!Net.room) { if (Net.ws === ws) leaveRoom(); msg('Couldn’t reach the server. Try again in a moment.'); }
+    }
     else if (act === 'pick') { const i = $('frName'); i.value = name; hideSug(); i.focus(); return; }
     else if (act === 'add') {
       const n = ($('frName').value || '').trim(); if (!n) return;
@@ -12909,15 +13211,15 @@ function fitTitle() {
   titleFor = key;
   h1.style.fontSize = ''; top.classList.remove('stacked');
   // the menu's own full width (it gets squeezed while the title is too big), so the room is what's really left
-  const T = top.getBoundingClientRect(), navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
-  const room = T.right - navW - 12 - h1.getBoundingClientRect().left - 12, w = h1.scrollWidth;
+  const T = top.getBoundingClientRect(), z = T.width / top.offsetWidth || 1, navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
+  const room = (T.right - h1.getBoundingClientRect().left) / z - navW - 24, w = h1.scrollWidth;   // (z: the itch.io version draws the lobby bigger on big screens)
   if (w > room) {
     const size = Math.floor((parseFloat(getComputedStyle(h1).fontSize) * room) / w);
     if (size >= 20) h1.style.fontSize = size + 'px';
     else top.classList.add('stacked');
   }
   const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
-  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round(nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
+  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round((nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top) / z + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
   titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
 }
 
@@ -12951,9 +13253,11 @@ const __client_start_js = (() => {
 const { drawWordmark } = __client_menus_js;
 const { drawEmblem } = __client_lobby_js;
 const { unlockAudio, play } = __client_audio_js;
+const { ITCH, needFull, goFull } = __client_itch_js;
 // THE START: Inspirapixel's name spells itself out, then the game's title over the lobby, waiting for a tap or a key.
 // That first touch is also what lets phone browsers play sound. A tap while the name shows skips to the title.
 // Shown once, when the page opens (not when you come back from a match).
+
 
 
 
@@ -12963,21 +13267,24 @@ const $ = id => document.getElementById(id);
 const IGNORE = new Set(['Shift', 'Control', 'Alt', 'Meta', 'Tab', 'CapsLock', 'Escape', 'F5', 'F11', 'F12']);
 const STUDIO_TIME = 1.9;                              // seconds the name shows before the title
 
-function showStart(onStart) {
+function showStart(onStart, afterTitle) {
   const el = $('startScreen');
   if (!el) { if (onStart) onStart(); return; }
   const studio = el.querySelector('.ss-studio'), title = el.querySelector('.ss-title'), brand = $('ssBrand'), emb = $('ssEmblem');
   const touch = matchMedia('(pointer: coarse)').matches;
-  $('ssTap').textContent = touch ? 'Tap to start' : 'Click or press a key to start';
+  const say = () => { $('ssTap').textContent = needFull() ? (touch ? 'Tap to play full screen' : 'Click to play full screen') : touch ? 'Tap to start' : 'Click or press a key to start'; };
+  say();
   document.body.classList.add('starting');
   el.hidden = false;
+  const tap = ITCH ? 'click' : 'pointerdown';         // (a browser only allows full screen from a finished tap)
   let phase = 'studio', t0 = performance.now(), raf = 0, done = false;
   // whole-pixel sizes, so the pixel art stays crisp: the name about half the screen wide, the emblem a big square
   const fit = () => {
-    const s = Math.max(2, Math.min(8, Math.floor(Math.min(innerWidth * 0.5, 520) / 68)));
+    const s = Math.max(2, Math.min(ITCH ? 18 : 8, Math.floor(Math.min(innerWidth * 0.5, ITCH ? 1200 : 520) / 68)));
     brand.dataset.s = s;
-    const k = Math.max(3, Math.min(8, Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.2) / 24)));
+    const k = Math.max(3, Math.min(ITCH ? 20 : 8, Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.2) / 24)));
     emb.style.width = 24 * k + 'px'; emb.style.height = emb.height * k + 'px';
+    say();
   };
   fit(); addEventListener('resize', fit);
   const tick = () => {
@@ -12994,12 +13301,19 @@ function showStart(onStart) {
     phase = 'title'; t0 = performance.now();
     studio.hidden = true; title.hidden = false; el.classList.add('title');
   };
-  const go = () => {
-    if (phase === 'studio') { toTitle(); return; }
-    if (phase !== 'title') return;
+  let asked = false, no = 0;
+  const go = async () => {
+    if (phase === 'studio') { toTitle(); say(); return; }
+    if (phase !== 'title' || asked) return;
+    if (needFull()) {                                 // the itch.io version: into full screen first, then the title glides (at the screen's own size)
+      asked = true; unlockAudio();
+      const full = await goFull();
+      fit();
+      if (!full && ++no < 2) { asked = false; $('ssTap').textContent = touch ? 'Tap again to go full screen' : 'Click again to go full screen'; return; }   // (refused twice: on to the lobby, behind the screen that asks for it: itch.js)
+    }
     phase = 'gone';
     unlockAudio(() => play('begin'));
-    removeEventListener('keydown', onKey); el.removeEventListener('pointerdown', go); removeEventListener('resize', fit);
+    removeEventListener('keydown', onKey); el.removeEventListener(tap, go); removeEventListener('resize', fit);
     // The title glides up into its place in the lobby (the emblem with it) while the lobby fades in round it.
     const flew = fly(title.querySelector('h1'), document.querySelector('.lobby-brand .logo h1'), true) | fly(emb, $('emblem'), false);
     el.classList.add(flew ? 'leaving' : 'out');
@@ -13007,9 +13321,10 @@ function showStart(onStart) {
     if (flew) document.body.classList.add('flying');
     setTimeout(() => { done = true; cancelAnimationFrame(raf); el.hidden = true; document.body.classList.remove('flying'); }, flew ? 620 : 600);
     if (onStart) onStart();
+    if (afterTitle) afterTitle();
   };
   const onKey = e => { if (!IGNORE.has(e.key) && !e.repeat) { e.preventDefault(); go(); } };
-  el.addEventListener('pointerdown', go);
+  el.addEventListener(tap, go);
   addEventListener('keydown', onKey);
   raf = requestAnimationFrame(tick);
 }
@@ -13065,6 +13380,189 @@ function reveal() {
 const dipping = () => busy;
 
 return { dip, reveal, dipping };
+})();
+
+// ---- client/account.js ----
+const __client_account_js = (() => {
+const { drawWordmark } = __client_menus_js;
+const { Acct, Net, signedIn, keepSession, startAccount, endSession } = __client_online_js;
+const { cloudLine, syncSave } = __client_cloud_js;
+const { ITCH, HOME } = __client_itch_js;
+const { esc } = __client_hud_js;
+// YOUR INSPIRAPIXEL ACCOUNT, inside the game: log in, make an account, add an email for getting back in, ask for a new password.
+// It's the account Olympus Hunt has: its server (the same site) does all of it already (/api/login, register, forgot, account), so the password goes
+// straight there, never to Hearthenfell's own server, and isn't kept. The sign-in is saved where Olympus Hunt saves it: one log-in for both games.
+// A reset link in an email opens olympushunt.com/account.html, where the new password is chosen; then you log in here with it.
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const NAME_OK = /^[A-Za-z0-9_]{3,20}$/, MAIL_OK = /^[^\s@]{1,64}@[^\s@]{1,185}\.[^\s@]{2,}$/;
+const ASKED = 'arena.asked.v1', NUDGED = 'arena.nudged.v1';
+const flag = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return false; } };
+const setFlag = k => { try { localStorage.setItem(k, '1'); } catch (e) { /* fine */ } };
+const A = { view: '', first: false, info: null, note: '', bad: false, typed: { name: '', email: '' }, look: () => null, tell: () => {}, poll: 0, back: null };
+
+async function ask(path, body) {
+  const headers = { 'content-type': 'application/json' }; if (Acct.token) headers.Authorization = 'Bearer ' + Acct.token;
+  let r, d = null;
+  try { r = await fetch('/api/' + path, { method: body ? 'POST' : 'GET', headers, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }); }
+  catch (e) { throw new Error('Can’t reach the server. Check your connection and try again.'); }
+  try { d = await r.json(); } catch (e) { /* not an answer */ }
+  if (!r.ok || !d) { const e = new Error(((d && d.error) || 'Something went wrong. Try again in a minute.').replace(/^Server error: /, '')); e.status = r.status; throw e; }
+  return d;
+}
+
+// ---- the screens ----
+const pw = (label, kind) => `<label>${label}<span class="ac-pw"><input type="password" name="password" autocomplete="${kind}" minlength="6" maxlength="100" required><button type="button" data-ac="show" aria-pressed="false">Show</button></span></label>`;
+const nameBox = v => `<label>Account name<input type="text" name="name" value="${esc(v)}" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20" required></label>`;
+const msg = () => `<p class="ac-msg${A.bad ? ' bad' : ''}" id="acMsg" role="status">${esc(A.note)}</p>`;
+const tabs = on => `<div class="ac-tabs">${[['login', 'Log in'], ['create', 'Create account']].map(([v, t]) => `<button type="button" data-ac="${v}" class="${v === on ? 'on' : ''}" aria-pressed="${v === on}">${t}</button>`).join('')}</div>`;
+const VIEWS = {
+  login: () => `${tabs('login')}<form id="acForm" novalidate>${nameBox(A.typed.name)}${pw('Password', 'current-password')}${msg()}
+    <button type="submit" class="big">Log in</button><button type="button" class="ac-link" data-ac="forgot">Forgot your password?</button></form>`,
+  create: () => `${tabs('create')}<form id="acForm" novalidate>${nameBox(A.typed.name)}<small>3 to 20 letters, numbers or underscores. Other players see it.</small>${pw('Password', 'new-password')}<small>At least 6 characters.</small>
+    <label>Email, for getting back in<input type="email" name="email" value="${esc(A.typed.email)}" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+    <small>If you forget your password, the link to a new one goes here. You can skip it, but then a forgotten password can’t be reset.</small>${msg()}
+    <button type="submit" class="big">Create account</button></form>`,
+  forgot: () => `<h2>Forgot your password?</h2><p>Type your account name, or the email you confirmed. We’ll send a link to choose a new password.</p>
+    <form id="acForm" novalidate><label>Account name or email<input type="text" name="who" value="${esc(A.typed.name)}" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="254" required></label>${msg()}
+    <button type="submit" class="big">Send the link</button><button type="button" class="ac-link" data-ac="login">Back to log in</button></form>`,
+  sent: () => `<h2>Check your email</h2><p>If that account has a confirmed email, a link is on its way. It works for an hour. Look in the spam folder too.</p><p>Choose a new password on the page it opens, then log in here with it.</p>
+    <button type="button" class="big" data-ac="login">Back to log in</button>`,
+  me: () => {
+    const i = A.info;
+    if (!i) return `<h2>${esc(Acct.name || '')}</h2>${msg()}<p class="hint">${A.bad ? '' : 'One moment…'}</p>`;
+    const state = !i.email ? '<i class="none">None yet</i>' : i.verified ? '<i class="ok">Confirmed</i>' : '<i class="wait">Not confirmed yet</i>';
+    return `<h2>${esc(i.name)}</h2><p class="hint">${cloudLine()}</p><form id="acForm" novalidate>
+      <label><span>Email for getting back in ${state}</span><input type="email" name="email" value="${esc(i.email)}" autocomplete="email" maxlength="254" placeholder="you@example.com"></label>
+      <small>${!i.email ? 'Without one, a forgotten password can’t be reset.' : i.verified ? 'If you forget your password, the link to a new one goes here.' : 'Open the link we sent to this address. Until then it can’t be used to get back in.'}</small>${msg()}
+      <div class="ac-row"><button type="submit" class="word on">${i.email ? 'Save' : 'Add email'}</button>${i.email && !i.verified ? '<button type="button" class="word" data-ac="again">Send the link again</button>' : ''}${i.email ? '<button type="button" class="word" data-ac="remove">Remove email</button>' : ''}</div></form>
+      <div class="ac-row ac-end"><button type="button" class="big" data-ac="close">Done</button><button type="button" class="word" data-ac="out">Log out</button></div>`;
+  },
+};
+function show(view, note = '', bad = false) {
+  A.view = view; A.note = note; A.bad = bad;
+  $('acBox').innerHTML = VIEWS[view](); $('acBox').dataset.view = view;
+  $('acSkip').textContent = A.first && view !== 'me' ? 'Play as guest' : 'Close'; $('acSkip').hidden = view === 'me';
+  clearInterval(A.poll); A.poll = 0;
+  if (view === 'me' && A.info && A.info.email && !A.info.verified) A.poll = setInterval(recheck, 6000);   // (the link may be opened on a phone: this screen sees it)
+  const i = !matchMedia('(pointer: coarse)').matches && $('acBox').querySelector('input'); if (i && view !== 'me') i.focus(); else $('account').focus();
+}
+const say = (text, bad = true) => { A.note = text; A.bad = bad; const m = $('acMsg'); if (m) { m.textContent = text; m.classList.toggle('bad', bad); } };
+
+function openAccount(view = '', first = false) {
+  const el = $('account'); if (!el.hidden) return;
+  A.first = first; A.back = document.activeElement; el.hidden = false; $('menu').inert = true;
+  drawWordmark($('acBrand'), 4);
+  if (HOME || Net.ok === false) { $('acBox').innerHTML = '<h2>No connection</h2><p>The game’s server isn’t answering right now, so nobody can log in. You can play against bots, and your progress is saved on this device.</p>'; $('acSkip').hidden = false; $('acSkip').textContent = 'Close'; el.focus(); return; }
+  if (Acct.name) { A.info = null; show('me'); load(); } else show(view === 'create' ? 'create' : 'login');
+}
+function closeAccount() {
+  const el = $('account'); if (!el || el.hidden) return false;
+  if (A.first) setFlag(ASKED);
+  clearInterval(A.poll); A.poll = 0; A.info = null; A.first = false; el.hidden = true; $('acBox').innerHTML = ''; $('menu').inert = false;
+  if (A.back && A.back.isConnected && A.back.focus && A.back !== document.body) A.back.focus({ preventScroll: true }); A.back = null;
+  return true;
+}
+// The itch.io version opens on this once: log in, make an account, or play as a guest.
+function firstAccount() { if (ITCH && !HOME && Net.ok !== false && !signedIn() && !flag(ASKED)) openAccount('create', true); }
+
+async function load(note = '', bad = false) {
+  try { A.info = await ask('account'); if (A.view === 'me' && !$('account').hidden) show('me', note, bad); }
+  catch (e) { if (A.view !== 'me') return; if (e.status === 401) { await endSession(false); show('login', 'Please log in again.', true); } else show('me', e.message, true); }
+}
+async function recheck() {                                  // was the email confirmed meanwhile? (whatever is being typed stays)
+  if (A.view !== 'me' || !A.info || $('account').hidden) return;
+  const d = await ask('account').catch(() => null); if (!d || A.view !== 'me' || !A.info || d.verified === A.info.verified) return;
+  A.info = d; show('me', d.verified ? 'Email confirmed. You can always get back in with it now.' : '');
+}
+
+// ---- what the buttons do ----
+async function into(d) {                                    // logged in (or just made): this browser remembers it, then friends and progress
+  keepSession(d.token, d.name);
+  const ok = await startAccount(A.look()); if (ok) syncSave(true);
+  return ok;
+}
+const DO = {
+  async login(f) {
+    const name = f.name.value.trim(), password = f.password.value; A.typed.name = name;
+    if (!name || !password) return say('Type your account name and password.');
+    const d = await ask('login', { name, password });
+    if (!(await into(d))) { await endSession(false); return say('You’re logged in, but the game’s server didn’t answer. Try again in a moment.'); }
+    setFlag(ASKED); A.info = await ask('account').catch(() => null);
+    if (A.info && !A.info.email && A.info.mail && !flag(NUDGED)) { setFlag(NUDGED); return show('me', 'You’re logged in. Add an email so you can get back in if you forget your password.'); }
+    closeAccount(); A.tell(`Logged in as ${Acct.name}`);
+  },
+  async create(f) {
+    const name = f.name.value.trim(), password = f.password.value, email = f.email.value.trim(); Object.assign(A.typed, { name, email });
+    if (!NAME_OK.test(name)) return say('Names are 3 to 20 letters, numbers or underscores.');
+    if (password.length < 6) return say('Passwords need at least 6 characters.');
+    if (email && !MAIL_OK.test(email)) return say('That doesn’t look like an email address.');   // (checked first, so an account isn't made with it left out)
+    const d = await ask('register', { name, password });
+    setFlag(ASKED); setFlag(NUDGED); await into(d);
+    let note = `Welcome, ${d.name}. Your account is ready.`, bad = false;
+    if (email) try { await ask('account/email', { email }); note = `Welcome, ${d.name}. We sent a link to ${email}: open it to confirm your email.`; } catch (e) { note = `Your account is ready, but the email didn’t go out: ${e.message}`; bad = true; }
+    A.info = null; A.view = 'me'; await load(note, bad);
+  },
+  async forgot(f) {
+    const who = f.who.value.trim(); if (!who) return say('Type your account name or email.');
+    await ask('forgot', { who }); show('sent');
+  },
+  async me(f) {
+    const email = f.email.value.trim();
+    if (!email) return say('Type an email address.');
+    if (!MAIL_OK.test(email)) return say('That doesn’t look like an email address.');
+    if (email.toLowerCase() === A.info.email) return say(A.info.verified ? 'That’s the email you have now.' : 'We already sent a link there. Use Send the link again if it’s lost.', false);
+    await ask('account/email', { email, news: A.info.news }); await load(`We sent a link to ${email.toLowerCase()}: open it to confirm.`);
+  },
+};
+const PRESS = {
+  login: () => show('login'), create: () => show('create'), forgot: () => show('forgot'), close: () => closeAccount(),
+  show(b) { const i = b.parentElement.querySelector('input'), on = i.type === 'password'; i.type = on ? 'text' : 'password'; b.textContent = on ? 'Hide' : 'Show'; b.setAttribute('aria-pressed', on); i.focus(); },
+  async again() { await ask('account/email', { email: A.info.email, news: A.info.news, resend: true }); say(`Sent again to ${A.info.email}.`, false); },
+  async remove(b) {                                         // two taps: the first asks
+    if (!b.classList.contains('sure')) { b.classList.add('sure', 'danger'); b.textContent = 'Tap again: remove it'; return; }
+    await ask('account/email', { email: '' }); await load('Email removed.');
+  },
+  async out() { const who = Acct.name; await Promise.race([syncSave(), new Promise(r => setTimeout(r, 2500))]).catch(() => {}); await endSession(true); closeAccount(); A.tell(`${who} is logged out`); },
+};
+async function busy(fn) {                                   // one thing at a time; whatever goes wrong is said on the screen
+  const el = $('account'); if (el.classList.contains('busy')) return;
+  try { const p = fn(); if (p && p.then) { el.classList.add('busy'); await p; } } catch (e) { say(e.message || 'Something went wrong. Try again in a minute.'); } finally { el.classList.remove('busy'); }
+}
+const accountButton = () => {
+  const b = $('acctBtn'); if (!b) return;
+  b.querySelector('span').textContent = Acct.name || 'Log in'; b.classList.toggle('in', !!Acct.name);
+  b.title = Acct.name ? 'Your InspiraPixel account' : 'Log in with your InspiraPixel account';
+};
+
+// look(): your fighter's look, for the friends who see it. tell(text): a line in the lobby.
+function initAccount({ look, tell }) {
+  Object.assign(A, { look, tell });
+  const el = $('account');
+  document.addEventListener('click', e => { const b = e.target.closest('[data-account]'); if (b) openAccount(b.dataset.account); });
+  $('acSkip').addEventListener('click', closeAccount);
+  el.addEventListener('click', e => { const b = e.target.closest('[data-ac]'); if (b) { const f = b.closest('form') || {}; if (f.name && f.name.value !== undefined) A.typed.name = f.name.value.trim(); busy(() => PRESS[b.dataset.ac](b)); } });
+  el.addEventListener('submit', e => { e.preventDefault(); busy(() => { say('', false); return DO[A.view](e.target.elements); }); });
+  // the game's keys do nothing under this screen; Esc closes it, and Tab stays inside
+  addEventListener('keydown', e => {
+    if (el.hidden || document.body.classList.contains('gated')) return;
+    e.stopImmediatePropagation();
+    if (e.key === 'Escape') { e.preventDefault(); closeAccount(); return; }
+    if (e.key !== 'Tab') return;
+    const all = [...el.querySelectorAll('input,button')].filter(x => x.offsetWidth), i = all.indexOf(document.activeElement);
+    if (e.shiftKey ? i <= 0 : i === all.length - 1) { e.preventDefault(); all[e.shiftKey ? all.length - 1 : 0].focus(); }
+  }, true);
+  addEventListener('focus', () => { if (A.poll) recheck(); });
+  document.addEventListener('account', accountButton); accountButton();
+}
+
+return { openAccount, closeAccount, firstAccount, accountButton, initAccount };
 })();
 
 // ---- shared/net.js ----
@@ -13560,6 +14058,9 @@ const { bodyFrames, newFaces, makeFaces, looksKept } = __client_body_js;
 const { showStart } = __client_start_js;
 const { dip, reveal } = __client_fade_js;
 const { Net, Acct, send, inRoom, iLead, hubRoom, joinRoom, leaveRoom, answerFriend, findMatch, cancelFind, finding } = __client_online_js;
+const { ITCH, keepFull, pointers, goHome, toApp } = __client_itch_js;
+const { initAccount, firstAccount, closeAccount } = __client_account_js;
+const { carryIn, carryOut } = __client_cloud_js;
 const { fromKeyframe } = __shared_net_js;
 const { newPlay, hear, press, rest, show, viewLag } = __client_netplay_js;
 const { newPace, pace, frameTime } = __client_pace_js;
@@ -13568,6 +14069,9 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+
+
+
 
 
 
@@ -14682,14 +15186,14 @@ function boot() {
     if (G.online && G.state === 'play' && !(G.m && G.m.phase === 'over')) startTitle();
     showRoom(); hubRoom(''); if (had || R) tell('Lost the connection to the room', 'bad');   // (in the lobby: the match's own messages are hidden there)
   };
-  autoJoin(); initPerf();
+  carryIn(); initAccount({ look: lookChoices, tell }); autoJoin(); initPerf();
   initLobby(Settings, saveSettings); if (giveCrates().length) saveRecords(); initCrates(); document.addEventListener('cloud', e => { if (e.detail === 'new') showRecords(); });
   $('howto').innerHTML = howtoHTML(matchMedia('(pointer: coarse)').matches);
   $('pauseBtn').addEventListener('click', () => setPause(true));
   $('pResume').addEventListener('click', () => setPause(false));
   $('pSound').addEventListener('click', () => { setMuted(!isMuted()); pauseLabels(); });
   $('pMusic').addEventListener('click', () => { setMusic(!isMusicOn()); pauseLabels(); });
-  document.body.classList.toggle('fs-ok', fsOk);
+  document.body.classList.toggle('fs-ok', fsOk && !ITCH);   // (the itch.io version is always full screen: no buttons for it)
   for (const id of ['fsBtn', 'lobbyFs', 'pFull']) $(id).addEventListener('click', toggleFs);
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
@@ -14716,6 +15220,7 @@ function boot() {
   // The Android app: its Back button asks here first (true: handled: the chat closes, a match pauses or resumes, a
   // panel closes, the results go back to the lobby; false: the app steps aside), and it pauses when you leave the app.
   window.hfBack = () => {
+    if (closeAccount()) return true;
     if (!$('chatBox').hidden) { closeChat(); return true; }
     if (!$('results').hidden) { $('rMenu').click(); return true; }
     if (G.state === 'play') { setPause(!G.paused); return true; }
@@ -14728,7 +15233,9 @@ function boot() {
   upright.addEventListener('change', () => { if (upright.matches && window.hfPause) window.hfPause(); });
   window.hfPause = () => { if (G.state === 'play' && !G.paused && $('results').hidden) setPause(true); };
   startTitle();
-  showStart();                                        // Inspirapixel, the title, "tap to start" (once, on opening)
+  pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
+  const full = keepFull({ playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
+  showStart(null, () => { if (full) full.look(); firstAccount(); });                  // Inspirapixel, the title, "tap to start" (once, on opening)
   requestAnimationFrame(frame);
   G.art = { bodyFrames, lookFrom };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
@@ -14738,7 +15245,8 @@ function boot() {
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
   window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }
-boot();
+const away = goHome(carryOut);                          // (the file on itch.io: on to olympushunt.com, if it answers)
+if (away) away.then(gone => { if (!gone) boot(); }); else boot();
 
 return {  };
 })();
