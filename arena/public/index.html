@@ -6366,6 +6366,8 @@ function cached(key, w, h, ax, ay, draw) {
   if (!s) { const c = mkCanvas(w, h); draw(cx2(c), ax, ay); s = { c, ax, ay }; SPR_CACHE.set(key, s); }
   return s;
 }
+const spritesKept = head => [...SPR_CACHE.keys()].filter(k => k.startsWith(head)).length;
+function dropSprites(head) { for (const k of SPR_CACHE.keys()) if (k.startsWith(head)) SPR_CACHE.delete(k); }
 // A bare birch: pale bark with dark nicks, branches up and out, snow along the top of each.
 function birch(x, sx, sy, R) {
   const arms = [[0, -14, -11, -27], [0, -17, 10, -30], [-1, -24, -7, -38], [1, -26, 6, -40], [-6, -21, -13, -22], [6, -24, 13, -25], [0, -30, 1, -43]];
@@ -6985,7 +6987,7 @@ function mechSprite(view, pose, leg, col, shade, light) {
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, mortarFire, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_SLAM, MECH_ARM, mechShift, mechArm, MECH_AX, mechSprite };
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, spritesKept, dropSprites, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, doorBlock, palisadeSprite, doorSprite, hearthSprite, mortarMouth, mortarFire, buildingSprite, removeIcon, tentSprite, groundShadow, MECH_SLAM, MECH_ARM, mechShift, mechArm, MECH_AX, mechSprite };
 })();
 
 // ---- client/body.js ----
@@ -7929,7 +7931,7 @@ const { firstBlock, bodies } = __shared_physics_js;
 const { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
-const { mechSprite, mechShift, MECH_SLAM, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
+const { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
 const { bodyFrames, place, strideOf } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, EARTH } = __client_parts_js;
@@ -8947,6 +8949,9 @@ function mechSoon(g) {
   const skin = g.mech.skin || 0, key = g.team * 100 + skin; if (MECH_KEPT.has(key)) return; MECH_KEPT.add(key);
   for (const leg of [1, 2, 0]) for (const view of ['back', 'bdiag', 'side', 'fdiag', 'front']) for (let pose = leg ? 7 : MECH_SLAM - 1; pose >= 0; pose--) MECH_SOON.push([g.team, skin, view, pose, leg]);   // (the last in is made first: standing, then with a foot forward, which it only is on the way down)
 }
+// Another match: the last one's Golems are let go (some 140 pictures each, 25 KB apiece: over an evening, with other skins every time, a phone would run out).
+function newMechs() { MECH_SOON.length = 0; MECH_KEPT.clear(); MECH_WHITE.clear(); dropSprites('mech'); }
+const mechsKept = () => spritesKept('mech');          // (for mech_play_check)
 function makeMechs(m, ms) {
   for (const g of m.golems) mechSoon(g);
   for (const f of m.fighters) if (f.mech) mechSoon(f);
@@ -9269,7 +9274,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
 }
 
 
-return { HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, makeMechs, FLY, PIECES };
+return { HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, newMechs, mechsKept, makeMechs, FLY, PIECES };
 })();
 
 // ---- client/terrain.js ----
@@ -13525,7 +13530,7 @@ const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { mechCheck } = __shared_mech_js;
 const { clamp, lerp } = __shared_util_js;
 const { T, LANDS } = __shared_map_js;
-const { createView, drawWorld, makeMechs, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } = __client_render_js;
+const { createView, drawWorld, makeMechs, newMechs, mechsKept, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
@@ -13599,7 +13604,7 @@ const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing i
 // ---------------- starting, ending ----------------
 function useMatch(m, behind = false) {            // (behind: the match behind the lobby)
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind);
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind); newMechs();
   setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
@@ -14696,7 +14701,7 @@ function boot() {
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
-  window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept;   // for tests and tinkering in the browser console
+  window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }
 boot();
 
