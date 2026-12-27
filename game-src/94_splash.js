@@ -1,4 +1,4 @@
-// Inspirapixel splash: Connor's dev logo plays before the title screen. The wordmark is drawn from its own pixel
+// InspiraPixel splash: Connor's dev logo plays before the title screen. The wordmark is drawn from its own pixel
 // glyphs; the two lowercase i's have no dots, and three loose gold pixels rain down into each
 // dot's place, with a chime. Then "Click anywhere to start" (computers) or "Press anywhere to start" (phones) fades in
 // under the logo, and the menu only shows once the player does. That first press is also what lets the browser play
@@ -15,6 +15,7 @@ const SPLASH = (() => {
     n: [2, ['#.##.', '##..#', '#...#', '#...#', '#...#']],
     s: [2, ['.####', '#....', '.###.', '....#', '####.']],
     p: [2, ['#.##.', '##..#', '#...#', '##..#', '#.##.', '#....', '#....']],
+    P: [0, ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....']],
     i: [2, ['#', '#', '#', '#', '#']],
     r: [2, ['#.##', '##..', '#...', '#...', '#...']],
     a: [2, ['.###.', '....#', '.####', '#...#', '.####']],
@@ -25,7 +26,7 @@ const SPLASH = (() => {
   const PAD = 4, ROWS = PAD + 9;                     // empty rows above the word for the dot pixels to fall through
   const glyphs = [], dots = [];
   let x = 0;
-  for (const ch of 'Inspirapixel') {
+  for (const ch of 'InspiraPixel') {
     const [top, rows] = GLYPH[ch];
     glyphs.push({ x, top, rows });
     if (ch === 'i') dots.push(x);

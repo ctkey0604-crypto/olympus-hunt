@@ -40,7 +40,7 @@ function tradesRender() {
   const box = $('tradeBody'), d = TR.data;
   const head = (p = '') => `<div class="ach-head"><div><h2>Trades</h2><p>${p || 'Swap spare cards with other players, card for card.'}</p></div>`
     + (d && d.ready && !TR.compose ? '<button class="btn main" type="button" data-tr="new">New trade</button>' : '') + '</div>';
-  if (G.guest) { box.innerHTML = head() + `<div class="guest"><h3>Log in to trade</h3><p>Trade your spare cards with other Inspirapixel players, from either game. Log in to ${esc(CFG.gameName || 'the game')} with your account.</p></div>`; return; }
+  if (G.guest) { box.innerHTML = head() + `<div class="guest"><h3>Log in to trade</h3><p>Trade your spare cards with other InspiraPixel players, from either game. Log in to ${esc(CFG.gameName || 'the game')} with your account.</p></div>`; return; }
   if (!d) { box.innerHTML = head(TR.loading ? 'Loading…' : 'Couldn’t load your trades.'); return; }
   if (!d.ready) {
     const R = d.rules || TRADE, bar = (k, have, need) => `<div><span>${k}</span><s><i style="width:${Math.min(100, have / need * 100)}%"></i></s><em>${Math.min(have, need)} / ${need}</em></div>`;

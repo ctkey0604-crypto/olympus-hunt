@@ -70,7 +70,7 @@ function shopRender() {
   const seg = [['power', 'Power-ups'], ['sell', `Sell cards${nSpare ? ` <i>${nSpare}</i>` : ''}`], ['forge', 'Forge']]
     .map(([k, t]) => `<button type="button" data-shop="${k}" aria-pressed="${SHOP.tab === k}">${t}</button>`).join('');
   const head = `<div class="ach-head"><div><h2>Shop</h2><p>You have ${gemTag(gems)} · gems come from selling cards</p></div></div><div class="seg" role="group" aria-label="Shop">${seg}</div>`;
-  if (G.guest) { box.innerHTML = head + `<div class="guest"><h3>Log in to use the shop</h3><p>Sell cards for gems, then spend them on power-ups in both games, or forge cards you’re missing. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account.</p></div>`; return; }
+  if (G.guest) { box.innerHTML = head + `<div class="guest"><h3>Log in to use the shop</h3><p>Sell cards for gems, then spend them on power-ups in both games, or forge cards you’re missing. Log in to ${esc(CFG.gameName || 'the game')} with your InspiraPixel account.</p></div>`; return; }
   box.innerHTML = head + (SHOP.tab === 'sell' ? sellHtml(tiles, nSpare, lasts) : SHOP.tab === 'forge' ? forgeHtml() : powerHtml());
   if (SHOP.tab === 'power') for (const el of box.querySelectorAll('[data-icon]')) el.replaceWith(Object.assign(puIcon(el.dataset.icon), { className: '' }));
   for (const el of box.querySelectorAll('[data-card]')) {

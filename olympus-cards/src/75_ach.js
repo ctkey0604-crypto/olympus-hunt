@@ -21,7 +21,7 @@ function achRender() {
   const sw = CFG.api ? `<div class="ach-switch" role="group" aria-label="Which game">${['oh', 'bc'].map(g => `<button type="button" data-game="${g}" aria-pressed="${g === game}">${GAME_INFO[g].name}</button>`).join('')}</div>` : '';
   if (G.guest) {
     box.innerHTML = `<div class="ach-head"><div><h2>Achievements</h2></div></div><div class="guest"><h3>Log in to earn coins</h3>`
-      + `<p>Coins come from playing: beating gods and Titans in Olympus Hunt, building your company in Brick &amp; Coin, daily and weekly bounties, and a welcome gift. Log in to ${esc(CFG.gameName || 'the game')} with your Inspirapixel account, then come back here.</p></div>`;
+      + `<p>Coins come from playing: beating gods and Titans in Olympus Hunt, building your company in Brick &amp; Coin, daily and weekly bounties, and a welcome gift. Log in to ${esc(CFG.gameName || 'the game')} with your InspiraPixel account, then come back here.</p></div>`;
     return;
   }
   if (G.state && G.state.local) {

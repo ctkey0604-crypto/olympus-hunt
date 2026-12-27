@@ -103,11 +103,11 @@ let acctMode = null, acctMsg = '', acctBusy = false;
 function accountHTML() {
   if (!Store.api) return ITCH ? itchCard('Log in to hunt with friends online and keep your saves on any device. Your saves here come along.') : '';
   const msg = acctMsg ? `<p class="acct-msg">${esc(acctMsg)}</p>` : '';
-  // One Inspirapixel account for every Inspirapixel game: Brick & Coin logs in with these same accounts.
-  if (Store.user) return `<div class="acct-row"><span>Logged into your Inspirapixel account as <b>${esc(Store.user)}</b> · <a href="/account.html" target="_blank" rel="noopener">Account &amp; email</a></span><button class="btn ghost small" type="button" data-acct="out">Log out</button></div>${msg}`;
-  if (!acctMode) return `<div class="acct-row"><span>Your Inspirapixel account keeps your saves on any device, in every Inspirapixel game.</span><button class="btn small" type="button" data-acct="in">Log in</button><button class="btn ghost small" type="button" data-acct="new">Create account</button></div>${msg}`;
+  // One InspiraPixel account for every InspiraPixel game: Brick & Coin logs in with these same accounts.
+  if (Store.user) return `<div class="acct-row"><span>Logged into your InspiraPixel account as <b>${esc(Store.user)}</b> · <a href="/account.html" target="_blank" rel="noopener">Account &amp; email</a></span><button class="btn ghost small" type="button" data-acct="out">Log out</button></div>${msg}`;
+  if (!acctMode) return `<div class="acct-row"><span>Your InspiraPixel account keeps your saves on any device, in every InspiraPixel game.</span><button class="btn small" type="button" data-acct="in">Log in</button><button class="btn ghost small" type="button" data-acct="new">Create account</button></div>${msg}`;
   const create = acctMode === 'new';
-  return `<p class="acct-note"><b>${create ? 'Create your Inspirapixel account' : 'Log into your Inspirapixel account'}</b></p>
+  return `<p class="acct-note"><b>${create ? 'Create your InspiraPixel account' : 'Log into your InspiraPixel account'}</b></p>
     <form class="acct-form" data-acctform="${acctMode}" novalidate>
       <label>Name<input name="name" autocomplete="username" autocapitalize="off" spellcheck="false" maxlength="20"></label>
       <label>Password<input name="password" type="password" autocomplete="${create ? 'new-password' : 'current-password'}" maxlength="100"></label>
@@ -115,7 +115,7 @@ function accountHTML() {
       <button class="btn ghost small" type="button" data-acct="cancel">Cancel</button>
       ${create ? '' : '<a class="acct-forgot" href="/account.html?forgot" target="_blank" rel="noopener">Forgot password?</a>'}
     </form>
-    ${create ? '<p class="acct-note">One account for every Inspirapixel game, Brick &amp; Coin too. Names are 3 to 20 letters, numbers or underscores. Afterwards, add an email on your account page so you can reset a forgotten password.</p>' : ''}${msg}`;
+    ${create ? '<p class="acct-note">One account for every InspiraPixel game. Names are 3 to 20 letters, numbers or underscores. Afterwards, add an email on your account page so you can reset a forgotten password.</p>' : ''}${msg}`;
 }
 function renderAccount() {
   const box = $('acctBox'); box.hidden = !Store.api && !ITCH; box.innerHTML = accountHTML();
@@ -147,7 +147,7 @@ document.addEventListener('submit', async ev => {
     if (G.save) persist(true);
     const r = await Store.signIn(name, password, create);
     acctMode = null;
-    acctMsg = (create ? 'Inspirapixel account made. ' : 'Logged in. ') + (r.moved.length ? `Save ${r.moved.join(' and ')} from this browser moved into your account. ` : '') +
+    acctMsg = (create ? 'InspiraPixel account made. ' : 'Logged in. ') + (r.moved.length ? `Save ${r.moved.join(' and ')} from this browser moved into your account. ` : '') +
       (r.kept.length ? `Your account already had something in save ${r.kept.join(' and ')}, so this browser\u2019s copy stays here for when you\u2019re signed out.` : '');
     acctBusy = false; afterAccountChange();
   } catch (e) {
@@ -1211,7 +1211,7 @@ resize();
 requestAnimationFrame(frame);
 updateTitleSub();
 SPLASH.done.then(itchArrive);
-SPLASH.done.then(() => Music.play('menu'));         // the menu theme starts once the Inspirapixel splash is gone
+SPLASH.done.then(() => Music.play('menu'));         // the menu theme starts once the InspiraPixel splash is gone
 // Browsers only allow sound before the first click, tap or key press on sites people use a lot (Chrome remembers), so
 // try right away; otherwise the very first input anywhere switches it on (for most players, the splash's
 // "click anywhere to start").
