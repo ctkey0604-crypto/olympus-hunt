@@ -620,9 +620,10 @@ function drawOver(ctx, m, fx, o, see) {
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       if (p.s === 'ember') {                             // a turret's: a ball of flame with a long tail that waves, thrown high and coming down on its mark
-        const far = Math.hypot(p.vx, p.vy) || 1, up = 20 * clamp(p.life / 0.35, 0, 1), Y = yy - up, ca = p.vx / far, sa = p.vy / far;
-        for (let i = 9; i >= 1; i--) { const w = Math.sin(t * 22 + i * 1.1) * i * 0.35, s = i > 6 ? 1 : i > 3 ? 2 : 3; ctx.fillStyle = i > 6 ? '#8a3a2a' : i > 3 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - ca * i * 3 - sa * w) - (s >> 1), Math.round(Y - sa * i * 3 + ca * w) - (s >> 1), s, s); }
-        disc(ctx, x, Y, 5, 5, INK); disc(ctx, x, Y, 4, 4, '#d9493b'); disc(ctx, x, Y, 3, 3, '#ff8a2b'); disc(ctx, x, Y, 2, 2, '#ffd463'); ctx.fillStyle = '#fff6d0'; ctx.fillRect(Math.round(x) - 1, Math.round(Y) - 1, 2, 2);
+        const far = Math.hypot(p.vx, p.vy) || 1, up = 24 * clamp(p.life / 0.35, 0, 1), Y = yy - up, ca = p.vx / far, sa = p.vy / far;
+        ctx.globalAlpha = 0.3; disc(ctx, x, Y, 12, 11, '#ff8a2b'); ctx.globalAlpha = 1;
+        for (let i = 11; i >= 1; i--) { const w = Math.sin(t * 22 + i * 1.1) * i * 0.4, s = i > 8 ? 2 : i > 4 ? 3 : 5; ctx.fillStyle = i > 6 ? '#8a3a2a' : i > 3 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - ca * i * 3 - sa * w) - (s >> 1), Math.round(Y - sa * i * 3 + ca * w) - (s >> 1), s, s); }
+        disc(ctx, x, Y, 8, 8, INK); disc(ctx, x, Y, 7, 7, '#d9493b'); disc(ctx, x, Y, 5, 5, '#ff8a2b'); disc(ctx, x, Y, 3, 3, '#ffd463'); ctx.fillStyle = '#fff6d0'; ctx.fillRect(Math.round(x) - 1, Math.round(Y) - 1, 2, 2);
         continue;
       }
       for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
@@ -781,7 +782,9 @@ function joinMask(map, tx, ty) {
 }
 // A turret's fire, k of the way from a shot (0) to the next (1). The shot takes all of it: coals are left glowing in the bowl, an ember grows out
 // of them and rises, and only as it's ready does the flame stand up on it, sparks drawn in. (Connor: "still a bright little fire on top of it while it dims")
-export function turretFire(ctx, X, bot, k, t, flame, seed = 0) {
+// wake: an enemy Golem is near (0 to 1): the flame stands up tall and the bowl glows, before the first shot and between them.
+export function turretFire(ctx, X, bot, k, t, flame, seed = 0, wake = 0) {
+  if (wake) { ctx.globalAlpha = wake * (0.16 + 0.07 * Math.sin(t * 9 + seed)); disc(ctx, X, bot - 42, 17, 15, '#ff8a2b'); ctx.globalAlpha = 1; }
   const grow = clamp((k - 0.12) / 0.8, 0, 1), last = clamp((k - 0.78) / 0.22, 0, 1), r = Math.round(7 * Math.sqrt(grow)), Y = Math.round(bot - 38 - 6 * grow);
   const heat = 0.5 + 0.5 * Math.sin(t * 5 + seed); ctx.globalAlpha = 0.35 + 0.35 * heat; ctx.fillStyle = k < 0.5 ? '#b8392b' : '#ff8a2b'; ctx.fillRect(X - 5, bot - 38, 2, 1); ctx.fillRect(X + 4, bot - 38, 2, 1); ctx.fillRect(X - 1, bot - 37, 2, 1); ctx.globalAlpha = 1;
   if (k < 0.3) for (let i = 0; i < 2; i++) { const p = (t * 0.9 + i / 2) % 1; ctx.globalAlpha = 0.45 * (1 - p) * (1 - k / 0.3); ctx.fillStyle = '#8d867d'; ctx.fillRect(Math.round(X - 1 + Math.sin(p * 5 + i * 3) * 3), Math.round(bot - 41 - p * 14), 2, 2); ctx.globalAlpha = 1; }   // a wisp off the coals
@@ -789,7 +792,7 @@ export function turretFire(ctx, X, bot, k, t, flame, seed = 0) {
   if (last && k < 1) { ctx.globalAlpha = 0.25 * last; disc(ctx, X, Y, 12, 11, '#ffb347'); ctx.globalAlpha = 1; }
   const [rim, mid, core] = k < 0.45 ? ['#7a2a20', '#b8392b', null] : k < 0.78 ? ['#b8392b', '#e0662a', '#ff8a2b'] : ['#d9493b', '#ff8a2b', '#ffd463'];   // dull red, orange, gold
   disc(ctx, X, Y, r + 1, r + 1, INK); disc(ctx, X, Y, r, r, rim); if (r > 2) disc(ctx, X, Y, r - 2, r - 2, mid); if (core && r > 4) disc(ctx, X, Y - 1, r - 4, r - 4, core);
-  if (last) { ctx.fillStyle = '#fff6d0'; ctx.fillRect(X - 1, Y - 3, 2, 2); } if (last > 0.35) { flames(ctx, X, Y - 3, 6, 2 + 5 * last, t, flame, seed); }
+  if (last) { ctx.fillStyle = '#fff6d0'; ctx.fillRect(X - 1, Y - 3, 2, 2); } if (last > 0.35) { flames(ctx, X, Y - 3, wake > 0.5 ? 9 : 6, (2 + 5 * last) * (1 + 1.1 * wake), t, flame, seed); }
   if (last && k < 1) for (let i = 0; i < 8; i++) { const p = (last * 1.6 + i / 8) % 1, w = i * 0.785 + last * 2, R = 15 * (1 - p), n = p < 0.6 ? 2 : 1; ctx.fillStyle = i & 1 ? '#ffd463' : flame[1]; ctx.fillRect(Math.round(X + Math.cos(w) * R), Math.round(Y + Math.sin(w) * R), n, n); }
   if (k === 1) { const ph = (t * 0.8 + (seed % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(X + Math.sin(ph * 7 + seed) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1; }
 }
@@ -842,7 +845,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
     if (b.kind === 'turret') {
       const at = o.fx && o.fx.lobbed.get(b.id);
-      turretFire(ctx, x0 + TS, bot, at === undefined ? 1 : clamp((t - at) / BUILDINGS.turret.every, 0, 1), t, tm.flame, b.id);
+      turretFire(ctx, x0 + TS, bot, at === undefined ? 1 : clamp((t - at) / BUILDINGS.turret.every, 0, 1), t, tm.flame, b.id, o.fx && o.fx.wakes && o.fx.wakes.has(b.id) ? clamp((t - o.fx.wakes.get(b.id).at) / 0.5, 0, 1) : 0);
     }
     if (b.kind === 'mortar' && left < 0.45) {          // a mortar: all but loaded, a shell hops from the pile into its mouth; then it catches, and burns down there until it's fired
       const [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my, lit = clamp(-left / 0.25, 0, 1);

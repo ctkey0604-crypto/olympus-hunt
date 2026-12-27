@@ -22,6 +22,7 @@ import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, au
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
+import { bodies } from '../shared/physics.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
@@ -38,7 +39,20 @@ import { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyCha
 
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), flash: 0, hurt: 0 });
+// Turrets wake when an enemy Golem comes near (a little before it is in range): their fire stands up and you hear them turn to it. Looked at four times a second.
+const WAKE = BUILDINGS.turret.range + 50; let wakeT = 0;
+function wakeTurrets(m, fx, dt) {
+  if ((wakeT -= dt) > 0) return; wakeT = 0.25;
+  const L = bodies(m).filter(g => g.mech && g.alive); if (!L.length && !fx.wakes.size) return;
+  const near = new Set();
+  if (L.length) for (const b of Object.values(m.builds)) if (b.kind === 'turret') {
+    const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile; if (!L.some(g => g.team !== b.team && Math.hypot(g.x - x, g.y - y) < WAKE)) continue;
+    near.add(b.id); const w = fx.wakes.get(b.id); if (w) { w.last = G.time; continue; }
+    fx.wakes.set(b.id, { at: G.time, last: G.time }); sfx('turretWake', x, y, 0.9); embers(fx.parts, x, y + 16, 44, 8, TEAMS[b.team].flame, 12, 50); fx.rings.push({ x, y: y - 27, r0: 5, r1: 22, life: 0.4, max: 0.4, col: '#ffb347' });
+  }
+  for (const [id, w] of fx.wakes) if (!near.has(id) && G.time - w.last > 2) fx.wakes.delete(id);   // (not on and off at the edge of it)
+}
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -460,9 +474,10 @@ function updateFx(dt) {
   for (const [k, a] of fx.grows) if (a + dt >= GROW) { fx.grows.delete(k); if (G.terrain) G.terrain.refresh(k % G.m.map.n, Math.floor(k / G.m.map.n)); }   // grown: its shadow goes into the ground
   else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
+  if (G.m) wakeTurrets(G.m, fx, dt);
   for (const [id, at] of fx.lobbed) {                   // a turret all but ready again: you hear it draw in
     const a = G.time - at, was = a - dt, R = BUILDINGS.turret.every; if (a > R + 0.5) { fx.lobbed.delete(id); continue; }
-    if (was < R - 0.6 && a >= R - 0.6 && G.m) { const b = Object.values(G.m.builds).find(q => q.id === id); if (b) sfx('turretCharge', (b.tx + 1) * 16, (b.ty + 1) * 16, 0.55); }
+    if (was < R - 0.6 && a >= R - 0.6 && G.m) { const b = Object.values(G.m.builds).find(q => q.id === id); if (b) sfx('turretCharge', (b.tx + 1) * 16, (b.ty + 1) * 16, 0.8); }
   }
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
   fx.falls = fx.falls.filter(fl => {
@@ -717,8 +732,11 @@ function onEvent(e) {
     }
     case 'ember': {                                      // a turret fires: a flash up top, a gout of sparks the way it goes, a puff of smoke, and its ember starts gathering again (drawPiece)
       const y = e.y - 27, [v] = where(e.x, e.y), a = e.aim || 0; if (e.b) fx.lobbed.set(e.b, G.time);
-      if (v > 0.03) { fx.booms.push({ x: e.x, y, r: 12, life: 0.18, max: 0.18 }); sparks(fx.parts, e.x, y + 16, 16, 9, a, 1.2, 210); embers(fx.parts, e.x, y + 16, 16, 5, TEAMS[e.team].flame, 12, 40); smoke(fx.parts, e.x, y + 16, 20, 4, 6, undefined, 10); fx.rings.push({ x: e.x, y, r0: 4, r1: 17, life: 0.25, max: 0.25, col: '#ffd463' }); }
-      sfx('turretShot', e.x, e.y, 0.95); break; }
+      if (v > 0.03) {                                      // (it only ever fires at a Golem, so it can afford to be a big one)
+        fx.booms.push({ x: e.x, y, r: 17, life: 0.24, max: 0.24 }); sparks(fx.parts, e.x, y + 16, 16, 16, a, 1.1, 260); embers(fx.parts, e.x, y + 16, 18, 10, TEAMS[e.team].flame, 14, 52); smoke(fx.parts, e.x, y + 16, 20, 7, 8, undefined, 14); chips(fx.parts, e.x, y + 16, 14, 4, STONE, a + Math.PI, 2, 70);
+        for (const [r1, l, c] of [[20, 0.22, '#ffffff'], [30, 0.4, '#ffd463']]) fx.rings.push({ x: e.x, y, r0: 4, r1, life: l, max: l, col: c });
+      }
+      sfx('turretShot', e.x, e.y, 1.05); G.shake = Math.max(G.shake, v * 2.5); break; }
     case 'mortar': {                                       // and down: the shell bursts on its spot
       const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
@@ -744,10 +762,14 @@ function onEvent(e) {
         if (where(e.x, e.y)[0] > 0.03) { fx.booms.push({ x: e.x, y: e.y - 3, r: 10, life: 0.2, max: 0.2, cols }); sparks(fx.parts, e.x, e.y, 4, 3, 0, 7, 130, FC); embers(fx.parts, e.x, e.y, 4, 2, FC, 10, 36); } sfx('fireHit', e.x, e.y, 0.45);
         break;
       }
-      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s)
-        const [v] = where(e.x, e.y);
-        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r * 0.85, life: 0.32, max: 0.32 }); sparks(fx.parts, e.x, e.y, 6, 14, 0, 7, 220); embers(fx.parts, e.x, e.y, 5, 9, FIRE, 24, 46); smoke(fx.parts, e.x, e.y, 9, 5, 8, undefined, 20); chips(fx.parts, e.x, e.y, 3, 7, EARTH, 0, 7, 120); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); }
-        sfx('turretHit', e.x, e.y, 0.95); G.shake = Math.max(G.shake, v * 3);
+      if (e.s === 'ember') {                               // a turret's comes down on a Golem: two bursts, a pillar of sparks, stone knocked off it, black smoke, a scorched ring
+        const [v] = where(e.x, e.y), on = bodies(G.m).some(g => g.mech && g.alive && Math.hypot(g.x - e.x, g.y - e.y) < e.r + g.r);
+        if (v > 0.03) {
+          fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 2, life: 0.42, max: 0.42 }, { x: e.x + 3, y: e.y - 24, r: 15, life: 0.46, max: 0.36 }); fx.spells.push({ k: 'scorch', x: e.x, y: e.y, g: 0.65, life: 3, max: 3 });
+          sparks(fx.parts, e.x, e.y, 10, 22, 0, 7, 270); embers(fx.parts, e.x, e.y, 10, 14, FIRE, 32, 60); smoke(fx.parts, e.x, e.y, 12, 8, 11, ['#77716a', '#5a554f', '#3f3b37'], 26); chips(fx.parts, e.x, e.y, on ? 22 : 3, on ? 16 : 7, on ? STONE : EARTH, 0, 7, 170);
+          for (const [q, l, c] of [[1.1, 0.24, '#ffffff'], [1.6, 0.46, '#ffb347']]) fx.rings.push({ x: e.x, y: e.y - 3, r0: 5, r1: e.r * q, life: l, max: l, col: c });
+        }
+        sfx('turretHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 6); if (v > 0.6) buzz(30);
         break;
       }
       const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke
