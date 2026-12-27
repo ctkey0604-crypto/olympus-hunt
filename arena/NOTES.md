@@ -11,7 +11,11 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.16.4 (built 27 December 2026, NOT live yet; the way back is 0.16.3, Worker 80420442-c81a-48e3-841f-b76feafb040c: `npx wrangler rollback <id>`): Turrets shoot only Golems, and every price looked at
+## STOP: what's live is 0.17.0, and its source isn't in this branch yet (27 December 2026)
+
+Another session, on Connor's PC, put 0.17.0 live at 21:28 UTC (Worker f434d740-3531-496b-abac-daab1bf85579): logging in inside the game, the itch.io version, the Windows version. It was built on 0.16.4, so everything below is in it (compared line by line). **Don't deploy from this branch until the 0.17.0 source has been pushed and merged: it would take all of that away.** Before any deploy, compare the live page with the last one you know (md5), as below; that's how this was noticed. Its way back is 0.16.3, Worker 80420442-c81a-48e3-841f-b76feafb040c (`npx wrangler rollback <id>`), which also loses 0.16.4.
+
+## 0.16.4 (built 27 December 2026 at ffe2f8b, never put live by itself: it went live inside 0.17.0): Turrets shoot only Golems, and every price looked at
 
 Connor: "the turret kind of makes the outpost kind of dumb ... it also hits players ... kind of annoying", "Make it Golem-only", "make sure the turrets have good particles and sound effects, because they're not going to go off very often", "look over all that [prices, materials] and see what needs to be changed".
 
