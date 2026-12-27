@@ -11,6 +11,15 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
+## The "Coming soon" ad (27 December 2026; tools only, nothing in the game changed)
+
+`node tools/trailer.mjs tall.mp4 --edit soon --tall` (1080x1920, the main one) and the same without `--tall` (1920x1080). 36 s. The films aren't in the repo. The old edits (`hype`, `story`) still work.
+
+- Connor asked for: "coming soon", more hype, less fast-paced, new sound with drums and beat drops, an ad for the game and not "Connor's game". So the end card is HEARTHENFELL, COMING SOON and nothing else: no address, no maker.
+- `tools/trailer/soon.js`: shots, captions (three lines), title, and a film grade: dusk, lit by what burns in the game. No names, bars or numbers on screen. The game itself is brighter than this.
+- `tools/trailer/score.py` (Python, numpy): the whole score, made from sines and noise, 100 beats a minute, every cut on a beat. Of the game's own sounds only those listed per shot in `EDITS.soon` are kept. Mixed to -14 LUFS. If a shot changes length, its times have to change there too.
+- `--dir some/folder` keeps the filmed shots; then `--only a,b` films just those again, and `--only none` makes only the sound and joins it up (half a minute).
+
 ## 0.16.2 (LIVE since 26 December 2026, 20:30 UTC, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb, built at ef203ab; the way back is 0.16.1, Worker a717cc01-8eee-43f0-909c-004b485d75dc: `npx wrangler rollback <id>`): teammates that get on with it, the mace without its arc
 
 Connor: his brother's bots "sometimes ... don't do anything", "like they're thinking before they do anything", "like set an armory down or work on getting more quarries or lumber yards out". It was real, and mostly on a real player's team:

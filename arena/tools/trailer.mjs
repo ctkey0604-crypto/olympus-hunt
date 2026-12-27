@@ -5,17 +5,19 @@
 //   node tools/trailer.mjs out.mp4 --fps 30 --only march,golem
 //   node tools/trailer.mjs tall.mp4 --tall               upright, 1080x1920, for phones: every shot framed anew, no black bars
 //   ... --edit story                                    the first, slower cut (hype: fast, with online play)
+//   ... --edit soon                                     the "Coming soon" film: its shots, grade and captions are in trailer/soon.js, its score in trailer/score.py
+//   ... --edit soon --dir tmp/tall                      keep the filmed shots there; then --only a,b films just those again and --only none none (the sound alone)
 //   node tools/trailer.mjs sheet.png --sheet             three stills of every shot, to look over (under a minute)
 import { createRequire } from 'node:module';
-import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, existsSync, rmSync } from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { bundle } from '../build.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url)), args = process.argv.slice(2), opt = (k, d) => { const i = args.indexOf('--' + k); return i < 0 ? d : args.splice(i, 2)[1]; }, flag = k => { const i = args.indexOf('--' + k); if (i >= 0) args.splice(i, 1); return i >= 0; };
-const FPS = +opt('fps', 60), only = opt('only', ''), EDIT = opt('edit', 'hype'), TALL = flag('tall'), W = +opt('w', TALL ? 1080 : 1920), H = +opt('h', TALL ? 1920 : 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), OUT = resolve(args[0] || 'trailer.mp4');
-const { chromium } = createRequire(import.meta.url)('playwright'), tmp = mkdtempSync(join(tmpdir(), 'trailer-'));
+const FPS = +opt('fps', 60), only = opt('only', ''), EDIT = opt('edit', 'hype'), TALL = flag('tall'), W = +opt('w', TALL ? 1080 : 1920), H = +opt('h', TALL ? 1920 : 1080), JOBS = +opt('jobs', 3), SHEET = flag('sheet'), DIR = opt('dir', ''), CRF = opt('crf', '19'), SOON = EDIT === 'soon', OUT = resolve(args[0] || 'trailer.mp4');
+const { chromium } = createRequire(import.meta.url)('playwright'), tmp = mkdtempSync(join(tmpdir(), 'trailer-')), keep = DIR ? resolve(DIR) : tmp; mkdirSync(keep, { recursive: true });
 
 // The page, with four small doors cut in it: who does what, where the camera is, what sounds play, and the modules.
 let page = readFileSync(join(HERE, '..', 'public', 'index.html'), 'utf8');
@@ -25,6 +27,8 @@ cut('widen(); moveCam(dt);', 'if (window.CAMERA) { const c = window.CAMERA(); G.
 cut('window.ARENA = G;', 'window.ARENA = G; window.GO = m => beginMatch(m, null);');
 cut('function play(name, vol = 1, pan = 0) {', 'function play(name, vol = 1, pan = 0) {\n  if (window.HEARD) window.HEARD.push([window.VT, name, vol, pan]);');
 if (TALL) cut('V.scale = s; V.dpr = dpr;', 's = Math.max(1, Math.round(pw / 360)); V.scale = s; V.dpr = dpr;');
+if (SOON) cut('if (!o.lobby) for (const tg of tags) {', 'if (!o.lobby && !window.CLEAN) for (const tg of tags) {');
+if (SOON) cut('drawText(ctx, String(Math.max(0, Math.ceil(tm.hearthBackT', 'if (!window.CLEAN) drawText(ctx, String(Math.max(0, Math.ceil(tm.hearthBackT');   // (no names or bars over heads)
 const mods = [...page.matchAll(/^const (__shared_(\w+)_js) = /gm)].map(x => `${x[2]}: ${x[1]}`).join(', '), end = page.lastIndexOf('})();');
 page = page.slice(0, end) + `window.MOD = { ${mods}, lobby: __client_lobby_js, online: __client_online_js };\n` + page.slice(end);
 const file = join(tmp, 'page.html'); writeFileSync(file, page);
@@ -47,16 +51,18 @@ async function open(name) {
 #card{position:absolute;inset:0;background:rgba(6,5,10,.72);display:grid;place-content:center;justify-items:center;gap:14px} #card canvas{image-rendering:pixelated;width:264px;height:374px;margin-bottom:-6px} #card h1{font:400 230px/0.8 "Jersey 10";margin:0;color:#ffe2a4;text-shadow:0 9px 0 #000,0 0 80px #ff8a3a88} #card p{margin:0;font-size:64px;text-shadow:0 4px 0 #000} #card .small{font-size:50px;color:#d8c8a8} #card .url{margin-top:10px;font-size:76px;color:#ffc65c}${TALL ? '.edge{display:none} #cap{bottom:27%;font-size:104px} #dark{background:radial-gradient(ellipse 90% 46% at 50% 48%,rgba(20,8,4,0) 0,rgba(12,8,14,.72) 60%,rgba(6,5,10,1) 100%)} #card h1{font-size:222px} #card p{font-size:58px} #card .url{font-size:70px}' : ''}` });
   await p.addScriptTag({ content: `(() => { const f = document.createElement('div'); f.id = 'film'; for (const id of ['game','gameMe','gameMarks']) f.append(document.getElementById(id)); document.body.append(f); const o = document.createElement('div'); o.id = 'over'; o.innerHTML = '<div id="dark"></div><div id="flash"></div><div id="cap"></div><div id="card" hidden></div><div class="edge" style="top:0"></div><div class="edge" style="bottom:0"></div><div id="black"></div>'; document.body.append(o); })();` });
   await p.addScriptTag({ path: join(HERE, 'trailer', 'shots.js') });
+  await p.addScriptTag({ path: join(HERE, 'trailer', 'soon.js') });
   await p.evaluate(async () => { await document.fonts.load('40px "Jersey 10"'); await document.fonts.ready; });
   return p;
 }
-const probe = await open('list'), list = await probe.evaluate(e => SHOTS.EDITS[e].map(([n, bars, o], i) => ({ id: `${String(i).padStart(2, '0')}-${n}`, name: n, secs: bars * SHOTS.BAR, ...o })), EDIT); await probe.close();
+const probe = await open('list'), list = await probe.evaluate(e => SHOTS.EDITS[e].map(([n, bars, o], i) => ({ id: `${String(i).padStart(2, '0')}-${n}`, name: n, secs: (o && o.secs) || bars * SHOTS.BAR, ...o })), EDIT); await probe.close();
 { let at = 0; for (const s of list) { s.at = at; at += s.secs; } }
 const total = list.at(-1).at + list.at(-1).secs, shots = only ? list.filter(s => only.split(',').includes(s.name)) : list;
 
 async function film(s) {
   const p = await open(s.name), f0 = Math.ceil(s.at * FPS - 1e-6), f1 = Math.ceil((s.at + s.secs) * FPS - 1e-6), n = f1 - f0;
-  await p.evaluate(({ name, last, first, tall, from = 0, speed = 1, line, soft, dt0 }) => {
+  if (SOON) await p.evaluate(o => SOON.start(o), { name: s.name, at: s.at, tall: TALL });
+  else await p.evaluate(({ name, last, first, tall, from = 0, speed = 1, line, soft, dt0 }) => {
     const S0 = SHOTS, S = SHOTS[name], m = S.set(), $ = id => document.getElementById(id), ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); }; let T = 0; window.HEARD = [];
     window.GOING = m => S.go(m, T) || {}; window.CAMERA = () => S.cam(T);
     if (S.card) { $('card').hidden = false; $('card').innerHTML = '<canvas id="flame" width="24" height="34"></canvas><h1>Hearthenfell</h1><p>Play online with friends</p><p class="small">On your phone or computer. No download.</p><p class="url">olympushunt.com/hearthenfell</p>'; }
@@ -75,14 +81,31 @@ async function film(s) {
   }, { ...s, name: s.name, last: s === list.at(-1) ? s.secs : 0, first: s === list[0], tall: TALL });
   const shoot = i => p.evaluate(async ([t, dt]) => { window.SHOOT(t, dt); await window.PAINT(); }, [(f0 + i) / FPS - s.at, 1 / FPS]);
   if (SHEET) { const pics = []; let k = 0; const want = [0.12, 0.5, 0.92].map(q => Math.floor(q * n)); for (let i = 0; i <= want[2]; i++) { if (i === want[k]) { await shoot(i); pics.push(await p.screenshot({ type: 'jpeg', quality: 80 })); k++; } else await p.evaluate(([t, dt]) => window.SHOOT(t, dt), [(f0 + i) / FPS - s.at, 1 / FPS]); } await p.close(); pics.forEach((b, j) => writeFileSync(join(tmp, `${String(list.indexOf(s)).padStart(2, '0')}${j}.jpg`), b)); return; }
-  s.file = join(tmp, s.id + '.mp4');
+  s.file = join(keep, s.id + '.mp4');
   const ff = spawn('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', '-', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '14', '-pix_fmt', 'yuv420p', s.file], { stdio: ['pipe', 'inherit', 'inherit'] }), done = new Promise(r => ff.on('close', r));
   for (let i = 0; i < n; i++) { await shoot(i); const b = await p.screenshot({ type: 'jpeg', quality: 95 }); if (!ff.stdin.write(b)) await new Promise(r => ff.stdin.once('drain', r)); }
-  ff.stdin.end(); await done; s.heard = await p.evaluate(() => window.HEARD); await p.close(); console.log(`${s.id}: ${n} pictures, ${s.heard.length} sounds`);
+  ff.stdin.end(); await done; s.heard = await p.evaluate(() => window.HEARD); writeFileSync(join(keep, s.id + '.json'), JSON.stringify(s.heard)); await p.close(); console.log(`${s.id}: ${n} pictures, ${s.heard.length} sounds`);
 }
 const queue = [...shots]; await Promise.all(Array.from({ length: JOBS }, async () => { for (let s; (s = queue.shift());) await film(s); }));
 
 if (SHEET) execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-pattern_type', 'glob', '-i', join(tmp, '*.jpg'), '-vf', TALL ? 'scale=270:-1,tile=${shots.length}x3'.replace('${shots.length}', Math.ceil(shots.length * 3 / 3)) + '' : `scale=480:-1,tile=6x${Math.ceil(shots.length / 2)}`, '-frames:v', '1', OUT]);
+else if (SOON) {
+  // The whole film, from what's kept: the shots, the game's own sounds that the edit asks for (one stem, dry of music), and the score written for it.
+  for (const s of list) { s.file = join(keep, s.id + '.mp4'); if (!existsSync(s.file)) throw new Error('Not filmed yet: ' + s.id); s.heard = JSON.parse(readFileSync(join(keep, s.id + '.json'), 'utf8')); }
+  const all = list.flatMap(s => s.heard.filter(h => h[0] > -0.02 && h[0] < s.secs && (s.keep || {})[h[1]]).map(([t, n, v, pan]) => [s.at + Math.max(0, t), n, Math.min(1.2, v * s.keep[n]), pan]));
+  const p = await browser.newPage(); await p.goto('about:blank'); await p.evaluate(() => { window.setTimeout = () => 0; }); await p.addScriptTag({ content: bundle(join(HERE, 'listen.js')) });
+  const b64 = await p.evaluate(async ({ all, secs }) => {
+    const L = window.LISTEN, sr = 48000, ac = new OfflineAudioContext(2, Math.ceil(sr * secs), sr), at = new Map(); L.A.recording = true; L.wire(ac);
+    for (const [t, n, v, pan] of all) { const k = Math.max(1, Math.round(t * sr / 128)); if (!at.has(k)) at.set(k, []); at.get(k).push(() => L.play(n, v, pan)); }
+    for (const [k, l] of at) ac.suspend(k * 128 / sr).then(() => { for (const f of l) f(); ac.resume(); });
+    const buf = await ac.startRendering(), a = buf.getChannelData(0), b = buf.getChannelData(1), o = new Float32Array(a.length * 2); for (let i = 0; i < a.length; i++) { o[i * 2] = a[i]; o[i * 2 + 1] = b[i]; }
+    let s = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode.apply(null, u.subarray(i, i + 0x8000)); return btoa(s);
+  }, { all, secs: total });
+  const stem = join(keep, 'fx.f32'), wav = join(keep, 'mix.wav'), names = join(keep, 'list.txt'); writeFileSync(stem, Buffer.from(b64, 'base64')); writeFileSync(names, list.map(s => `file '${s.file}'`).join('\n'));
+  writeFileSync(join(keep, 'cues.json'), JSON.stringify({ secs: total, shots: list.map(s => ({ name: s.name, at: s.at, secs: s.secs })), heard: all }));
+  execFileSync('python3', [join(HERE, 'trailer', 'score.py'), stem, wav, String(total)], { stdio: 'inherit' });
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-i', wav, '-c:v', 'libx264', '-preset', FPS >= 50 ? 'slow' : 'fast', '-crf', CRF, '-maxrate', '6M', '-bufsize', '12M', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT]);
+}
 else {
   // the sound: every one the game played, at its moment, over the battle music as it builds
   const secs = shots.reduce((a, s) => a + s.secs, 0), all = [], feels = []; let at = 0; const cuts = {}; for (const s of shots) { cuts[s.name] = cuts[s.name] ?? at; feels.push([at, s.feel ?? 1, !s.soft, s.name]); for (const [t, n, v, pan] of s.heard) all.push([at + t, n, v, pan]); at += s.secs; }
@@ -109,4 +132,4 @@ else {
   execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-f', 'concat', '-safe', '0', '-i', names, '-ss', '0.1', '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', pcm, '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11', '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-shortest', '-movflags', '+faststart', OUT]);
 }
 await browser.close(); rmSync(tmp, { recursive: true, force: true });
-console.log(OUT, SHEET ? '' : `${shots.reduce((a, s) => a + s.secs, 0).toFixed(1)} s`);
+console.log(OUT, SHEET ? '' : `${(SOON ? list : shots).reduce((a, s) => a + s.secs, 0).toFixed(1)} s`);
