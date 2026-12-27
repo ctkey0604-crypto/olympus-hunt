@@ -34,7 +34,7 @@ window.SOON = (() => {
     cam: () => ({ x: h.o.x, y: h.o.y - 2 }) });
 
   // 3. Gathering: trees coming down
-  def('chop', { night: 0.42, pre: 0.8, wide: t => [lerp(136, 128, t / 2.4), lerp(244, 230, t / 2.4)],
+  def('chop', { night: 0.42, pre: 0.8, wide: t => [lerp(166, 158, t / 2.4), lerp(244, 230, t / 2.4)],
     set() { const m = land('green', 11), o = m.map.forts[0], n = m.map.n, tile = (x, y, k) => { m.map.tiles[(o.ty + y) * n + o.tx + x] = k; }; clear(m, o.x, o.y, 260, 190);
       for (const [x, y] of [[-5, -5], [-3, -4], [-1, -5], [1, -4], [3, -5], [5, -4], [-6, -3], [-4, -7], [-2, -7], [0, -8], [2, -7], [4, -7], [6, -6], [-7, -6], [7, -8], [-6, -9], [-9, -5], [-8, -8], [9, -5], [8, -3], [10, -7], [-3, -9], [3, -9], [5, -10], [-1, -10], [1, -11]]) tile(x, y, T.TREE); for (const [x, y] of [[-4, -1], [4, -1]]) tile(x, y, T.ROCK); again(m);
       const at = [[-3, -4, 1, 0.5], [1, -4, -1, 0.6], [5, -4, -1, 0.5], [-4, -1, 1, 0.4], [4, -1, -1, 0.3]]; h = { m, o, A: at.map(([x, y, dx, dy], i) => { const X = (o.tx + x + 0.5) * TS, Y = (o.ty + y + 0.5) * TS; return [put(side(m, 0)[i], X + dx * 17, Y + dy * 19, 'axe', 0, Math.atan2(-dy, -dx)), X, Y]; }) }; return m; },
@@ -78,19 +78,19 @@ window.SOON = (() => {
 
   // 10. THE CLIMAX. Your own fire, at night, your gate broken, and they come in from the dark. One of you is left in front of it with a mace, wound right up,
   // let go on 3.6: that's the second drop.
-  def('siege', { night: 0.8, soft: true, pre: 0.3, wide: t => [t < 3.6 ? lerp(168, 112, ease(t / 3.5)) : lerp(112, 134, ease((t - 3.7) / 1.0)), t < 3.6 ? lerp(300, 205, ease(t / 3.5)) : lerp(205, 240, ease((t - 3.7) / 1.0))], rate: slow(3.64, 4.25, 0.28), kick: t => punch(t, 3.6, 0.14),
+  def('siege', { night: 0.8, soft: true, pre: 0.3, wide: t => [t < 3.6 ? lerp(168, 112, ease(t / 3.5)) : lerp(112, 134, ease((t - 3.7) / 1.0)), t < 3.6 ? lerp(330, 246, ease(t / 3.5)) : lerp(246, 268, ease((t - 3.7) / 1.0))], rate: slow(3.64, 4.25, 0.28), kick: t => punch(t, 3.6, 0.14),
     set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 220); fort(m, 0, stone); for (const b of Object.values(m.builds)) if (b.team === 0) { const c = pieceCenter(m, b); if (b.kind === 'turret' || b.kind === 'mortar' || (Math.abs(c.x - o.x) < 62 && c.y > o.y + 60)) M.build.removePiece(m, b); } again(m);
       const x = o.x, y = o.y + 30, f = put(side(m, 0)[0], x, y, 'mace', 3, Math.PI / 2), A = [-0.95, -0.5, 0, 0.5, 0.95], L = [...side(m, 1).slice(0, 3), ...side(m, 2).slice(0, 2)]; L.forEach((g, i) => { const a = Math.PI / 2 + A[i]; put(g, x + Math.cos(a) * 74, y + 84 + Math.sin(a) * 26, ['sword', 'axe', 'scythe', 'sword', 'axe'][i], 2, a + Math.PI); g.maxHp = 125; g.hp = 12; });
       h = { m, o, x, y, f, L, A }; return m; },
     go(m, t) { const { x, y, f, L, A } = h, I = { [f.id]: { mx: 0, my: 0, aim: Math.PI / 2, atk: t > 2.2 && t < 3.52 } }, q = clamp(t / 3.3, 0, 1); f.hp = 125; f.x = x; f.y = y;
       L.forEach((g, i) => { const a = Math.PI / 2 + A[i], X = lerp(x + Math.cos(a) * 74, x + Math.cos(a) * 22, q), Y = lerp(y + 84 + Math.sin(a) * 26, y + Math.sin(a) * 20, q); I[g.id] = t < 3.6 ? to(g, X, Y, { aim: a + Math.PI }) : still(a + Math.PI); }); return I; },
-    cam: t => ({ x: h.x, y: h.y + lerp(24, 10, ease(t / 3.4)) }),
+    cam: t => ({ x: h.x, y: h.y + (tall ? lerp(24, 10, ease(t / 3.4)) : lerp(18, -3, ease(t / 3.4))) }),
     lights: () => { const L = h.L.filter(g => g.alive !== false && g.hp > 0); return L.length ? [[L.reduce((q, g) => q + g.x, 0) / L.length, L.reduce((q, g) => q + g.y, 0) / L.length - 6, 78, '#a9c4ff', 0.85], [h.x, h.y, 60, '#ffc890', 0.6]] : [[h.x, h.y + 10, 90, '#ffb878', 0.9]]; } });
 
   // Back at them: a fireball through their wall, on 0.6
   def('blaze', { night: 0.5, pre: 0.3, wide: () => [150, 275], rate: slow(0.62, 1.1, 0.45), kick: t => punch(t, 0.6, 0.1),
     set() { const m = land('snow', 31), o = m.map.forts[1]; fort(m, 1, stone); clear(m, o.x - 150, o.y, 110, 110); again(m); for (const b of Object.values(m.builds)) if (b.kind === 'stone' && b.team === 1) b.hp = 260; const f = put(side(m, 0)[0], o.x - 158, o.y + 4, 'sword', 3); f.spell = 'fireball'; side(m, 1).slice(0, 3).forEach((g, i) => put(g, o.x - 72 + i * 6, o.y - 18 + i * 20, 'sword', 1, Math.PI)); h = { m, o, f }; return m; },
-    go(m, t) { const I = { [h.f.id]: { mx: 0, my: 0, aim: 0, cast: t > 0.08 && t < 0.42 } }; side(m, 1).slice(0, 3).forEach(g => { I[g.id] = still(Math.PI); }); return I; }, cam: () => ({ x: h.o.x - 104, y: h.o.y - 2 }) });
+    go(m, t) { const I = { [h.f.id]: { mx: 0, my: 0, aim: 0, cast: t > 0.2 && t < 0.54 } }; side(m, 1).slice(0, 3).forEach(g => { I[g.id] = still(Math.PI); }); return I; }, cam: () => ({ x: h.o.x - 104, y: h.o.y - 2 }) });
 
   // 11. Their fire. The last blow lands on 1.2 and it goes out: the light goes with it.
   def('last', { night: 0.68, dim: true, pre: 1.0, wide: t => [lerp(118, 92, ease(t / 2.6)), lerp(215, 170, ease(t / 2.6))], rate: slow(1.22, 9, 0.35), kick: t => punch(t, 1.2, 0.08), black: t => 0.92 * ease((t - 1.9) / 1.0),

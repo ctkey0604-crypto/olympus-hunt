@@ -115,8 +115,11 @@ for i in range(22):                                       # low drums: two a bar
 for k in range(5): drum(9.6 + k * 0.6, K, 0.62, 0, 0.05); put('hits', 9.6 + k * 0.6, TK[3], 0.32, 0.25 * (-1) ** k, 0.3)      # a building goes up on every beat
 for i in range(28): drum(9.6 + i * 0.15, HT, 0.05 + 0.08 * i / 28, 0.3)
 for k in (10.2, 11.4, 12.6): drum(k, SN, 0.38, 0, 0.3)
+for i in range(16):                                       # the gathering: a plucked figure up where a phone can play it, with a wooden tap under it
+    t = 7.2 + i * 0.15; put('lead', t, pulse(hz((62, 69, 74, 69, 65, 69, 74, 77)[i % 8]), 0.16, 0.25) * dec(0.16, 0.07), 0.085 + 0.004 * i, 0.35 * (-1) ** i, 0.35)
+    if i % 2 == 0: drum(t, band(TK[3], 180), 0.28 if i % 4 else 0.42, 0.3 * (-1) ** (i // 2), 0.25)
 arp = {34: (70, 74, 77, 81), 36: (72, 76, 79, 84)}
-for i in range(28): t = 9.6 + i * 0.15; r = [x for a, x in bars if a <= t + 1e-6][-1]; put('lead', t, pulse(hz(arp[r][(0, 1, 2, 3, 2, 1)[i % 6]]), 0.14, 0.125) * adsr(0.14, 0.003, 0.04, 0.3, 0.05), 0.05 + 0.07 * i / 28, 0.4 * (-1) ** i, 0.3)
+for i in range(28): t = 9.6 + i * 0.15; r = [x for a, x in bars if a <= t + 1e-6][-1]; put('lead', t, pulse(hz(arp[r][(0, 1, 2, 3, 2, 1)[i % 6]]), 0.14, 0.125) * adsr(0.14, 0.003, 0.04, 0.3, 0.05), 0.17 + 0.12 * i / 28, 0.4 * (-1) ** i, 0.3)
 put('hits', 11.4, riser(2.4), 0.5, 0, 0.15)
 roll = [12.6 + i * 0.15 for i in range(4)] + [13.2 + i * 0.075 for i in range(8)]
 for i, t in enumerate(roll): drum(t, SN, 0.16 + 0.3 * i / len(roll), 0.15 * (-1) ** i, 0.12); drum(t, TK[1 + i % 3], 0.2 + 0.32 * i / len(roll), -0.3 * (-1) ** i, 0.12)
@@ -241,7 +244,7 @@ def limit(x, ceil):                                       # looks 4 ms ahead; pe
     for i in range(1, len(r)): r[i] = min(q[i], 1 - (1 - r[i - 1]) * k)
     s = np.minimum(np.interp(np.arange(N), np.arange(len(r)) * 48 + 47, r), g); ker = np.hanning(97); ker /= ker.sum(); return x * np.minimum(np.convolve(np.pad(s, 48, 'edge'), ker, 'valid'), g)[:, None]
 g = 1.0
-for _ in range(4): y = limit(mix * g, 10 ** (-2.2 / 20)); g *= 10 ** ((-14 - lufs(y)) / 20)
+for _ in range(4): y = limit(mix * g, 10 ** (-3.4 / 20)); g *= 10 ** ((-14 - lufs(y)) / 20)
 y[-int(0.08 * SR):] *= np.linspace(1, 0, int(0.08 * SR))[:, None]
 o = (np.clip(y, -1, 1) * 32767).astype('<i2')
 with wave.open(OUT, 'wb') as w: w.setnchannels(2); w.setsampwidth(2); w.setframerate(SR); w.writeframes(o.tobytes())
