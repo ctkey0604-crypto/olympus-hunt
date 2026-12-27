@@ -11,7 +11,7 @@ itch.io: Dashboard, then **Create new project**. Fill it in from top to bottom.
 | Kind of project | **HTML** |
 | Release status | In development (itch.io's early access) |
 | Pricing | No payments |
-| Uploads | `hearthenfell-itch.zip`, then tick **This file will be played in the browser** |
+| Uploads | `hearthenfell-itch.zip` (beside this file), then tick **This file will be played in the browser** |
 | Embed options | Embed in page, 960 wide, 600 high |
 | Frame options | Tick **Mobile friendly**, orientation Landscape. Leave the fullscreen button off (the game has its own) |
 | Genre | Action |
@@ -61,4 +61,4 @@ Hearthenfell is an Inspirapixel game. AI tools write the code, pixel art, sounds
 
 ## When the game changes
 
-`node tools/itch.mjs` makes a new `dist/hearthenfell-itch.zip` from the built page. On itch.io: Edit game, delete the old zip, upload the new one, tick **This file will be played in the browser** again, Save.
+`node tools/itch.mjs` makes a new `dist/hearthenfell-itch.zip` from the built page; copy it here. On itch.io: Edit game, delete the old zip, upload the new one, tick **This file will be played in the browser** again, Save.
