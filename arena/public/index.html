@@ -1286,7 +1286,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <footer class="lobby-foot">
       <div class="lobby-info">
         <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.16.3</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
+        <div class="madeby"><p class="ver" id="ver">Early access · v0.16.4</p><span>made by</span><canvas id="brand" aria-label="Inspirapixel"></canvas></div>
       </div>
       <div class="lobby-play card">
         <div id="modePick" role="radiogroup" aria-label="Team size"></div>
@@ -1371,12 +1371,12 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
     <h1>Hearthenfell</h1><p class="sub">colors v colors</p>
     <p class="ss-tap" id="ssTap">Tap to start</p>
   </div>
-  <p class="ss-foot">Early access · v0.16.3 · made by Inspirapixel</p>
+  <p class="ss-foot">Early access · v0.16.4 · made by Inspirapixel</p>
 </div>
 <div id="rotate" hidden><div class="card"><div class="phone"></div><p>Turn your phone sideways to play.</p><button type="button" id="rotateAnyway">Play anyway</button></div></div>
 
 <template id="aboutTpl"><h3>Credits</h3>
-<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.16.3.</p>
+<p><b>Hearthenfell</b> is made by <b>Inspirapixel</b>. Version 0.16.4.</p>
 <p>Fonts: <b>Jersey 10</b> by Sarah Cadigan-Fried and <b>Pixelify Sans</b> by Stefie Justprince, both under the SIL Open Font License 1.1.</p>
 <p>Pixel art, sounds and music are made in code for this game.</p>
 <h3>Privacy</h3>
@@ -1397,7 +1397,7 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 <script>
 (() => {
 'use strict';
-const ARENA_VERSION = "0.16.3";
+const ARENA_VERSION = "0.16.4";
 // ---- client/land.js ----
 const __client_land_js = (() => {
 
@@ -1950,10 +1950,10 @@ const PIECES = {
              blurb: '8 stone for each of your team every 10 s, double under 100. Mends stone. Build it by rocks, anywhere' },
   tower:   { kind: 9, name: 'Watchtower',  size: 2, cost: { wood: 70, stone: 30 }, hp: 800, mat: 'wood', max: 4, points: 3, claim: 4,
              blurb: 'Shoots enemies that come close' },
-  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 100, stone: 60 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
+  outpost: { kind: 10, name: 'Outpost',    size: 2, cost: { wood: 80, stone: 40 }, hp: 700, mat: 'wood', max: 2, points: 5, claim: 6, anywhere: true, raid: true,
              blurb: 'Your team can come back here. Build it anywhere, even in their territory, for a raid' },
-  turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 40, stone: 80 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
-             blurb: 'Its embers stop a Golem, and burst among anyone who comes near' },
+  turret:  { kind: 12, name: 'Turret',     size: 2, cost: { wood: 30, stone: 60 }, hp: 700, mat: 'stone', max: 2, points: 3, claim: 4,
+             blurb: 'Shoots Golems, and only Golems. For people, build a Watchtower' },
   // The Mortar (Connor, 24 Dec: "just turn it into a literal mortar that shoots magic crap", "you can put it anywhere", "you have to use it").
   // free: it goes anywhere, their ground too, and gives no territory (claim 0), so it's no way to start a second base there.
   mortar:  { kind: 13, name: 'Mortar',     size: 2, cost: { wood: 60, stone: 70 }, hp: 500, mat: 'stone', max: 2, points: 3, claim: 0, free: true,
@@ -1971,10 +1971,11 @@ const BUILDINGS = {
   // nobody has hit it for quiet seconds. Never a Hearth. (0.14: nothing in the game mended anything.)
   mend: { share: 0.1, quiet: 8 },
   tower: { range: 140, every: 1.8, dmg: 12, speed: 260 },     // watchtowers: an arrow at the nearest enemy in range
-  // turrets: a slow ember over the walls, at a Golem first, else the nearest enemy. It bursts where they were: keep moving.
-  // It hurts nothing built, so it isn't a way to take a fort from an outpost beside it. mech: what a burst does to a Golem,
-  // whichever side it lands on: Turrets are the answer to one (Connor, 23 Dec), two of them stop most: mech_check turrets.
-  turret: { range: 125, every: 3.2, dmg: 15, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
+  // turrets: a slow ember over the walls, at Golems and nothing else (someone driving first, then an empty one). People are the watchtowers'
+  // job: an ember that lands beside them does nothing (Connor, 27 Dec: "it also hits players ... kind of annoying", "Make it Golem-only").
+  // It hurts nothing built either. mech: what a burst does to a Golem, whichever side it lands on: Turrets are the answer to one
+  // (Connor, 23 Dec), two of them stop most: mech_check turrets.
+  turret: { range: 125, every: 3.2, dmg: 0, r: 24, speed: 165, mech: 300, wood: 0, stone: 0, building: 0, hearth: 0 },
   // The Mortar: someone of the team stands at it, picks a spot between near and range px of it, and the shell comes down on that very spot
   // air s later, over whatever is in between. Everyone sees the ring where it will land. every: s between shots. ready: s from getting on to
   // the first. dmg to people in the middle, edge at the rim; mech: a Golem.
@@ -3474,7 +3475,7 @@ function mortarBurst(m, p) {
 function fireballBurst(m, p, x, y, blk) {
   const S = p.s === 'ember' ? BUILDINGS.turret : p.s === 'cinder' ? SPELLS.bolt.cinder : SPELLS[p.s || 'fireball'], by = p.s === 'cinder' ? 'bolt' : p.s || 'fireball', TS = m.map.tile, owner = m.fighters.find(o => o.id === p.owner) || null;
   emit(m, 'fireball', { x, y, team: p.team, r: S.r, s: p.s || 'fireball', by: p.owner });
-  for (const g of bodies(m)) if (g.alive && g.team !== p.team && Math.hypot(g.x - x, g.y - y) < S.r + g.r) { const a = angTo(x, y, g.x, g.y), k = S.knock || 0; hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', by, Math.cos(a) * k, Math.sin(a) * k); }
+  for (const g of bodies(m)) if (g.alive && g.team !== p.team && (p.s !== 'ember' || g.mech) && Math.hypot(g.x - x, g.y - y) < S.r + g.r) { const a = angTo(x, y, g.x, g.y), k = S.knock || 0; hurt(m, g, g.mech && S.mech ? S.mech : S.dmg, owner, 'fire', by, Math.cos(a) * k, Math.sin(a) * k); }
   const seen = new Set(), r = Math.ceil((S.r + 8) / TS), cx = Math.floor(x / TS), cy = Math.floor(y / TS);
   for (let ty = cy - r; ty <= cy + r; ty++) for (let tx = cx - r; tx <= cx + r; tx++) {
     const b = pieceAt(m, tx, ty);
@@ -4380,7 +4381,7 @@ function updateBuildings(m, dt) {
       if (b.cd > 0) continue;
       const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile - 20;     // the archer stands up top, the brazier burns up there
       let tgt = null, bd = Infinity;
-      for (const g of b.kind === 'turret' ? bodies(m) : m.fighters) { if (!g.alive || g.team === tm.id) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.empty ? -1000 : g.mech && b.kind === 'turret' ? 1000 : 0); if (v < bd) { bd = v; tgt = g; } }
+      for (const g of b.kind === 'turret' ? bodies(m) : m.fighters) { if (!g.alive || g.team === tm.id || (b.kind === 'turret' && !g.mech)) continue; const d = Math.hypot(g.x - x, g.y - y); if (d >= D.range) continue; const v = d - (g.empty ? -1000 : 0); if (v < bd) { bd = v; tgt = g; } }
       if (!tgt) { b.cd = 0.3; continue; }
       (b.kind === 'tower' ? towerShot : turretShot)(m, b, x, y, tgt);
       b.cd = D.every;
@@ -6794,7 +6795,8 @@ function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
       box(x, L + 8, B - 22, R - 8, B - 18, col); x.fillStyle = shade; x.fillRect(L + 8, B - 19, 16, 1);
       for (const lx of [L + 5, R - 8]) { box(x, lx, B - 15, lx + 3, B - 10, '#4cc9e8'); x.fillStyle = '#bdf6ff'; x.fillRect(lx, B - 15, 1, 4); }   // crystals at its foot
       box(x, L + 4, B - 35, R - 4, B - 29, '#5a554f'); x.fillStyle = '#77716a'; x.fillRect(L + 4, B - 35, 24, 1); box(x, L + 2, B - 38, L + 6, B - 30, col); box(x, R - 6, B - 38, R - 2, B - 30, col);
-      ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2);
+      if (hot) { x.fillStyle = INK; x.fillRect(mid - 7, B - 37, 14, 2); x.fillStyle = '#3a2420'; for (const [dx, w] of [[-6, 3], [-2, 4], [3, 3]]) x.fillRect(mid + dx, B - 38, w, 2); }   // hot: only the coals in its bowl, the fire over them is drawn live (turretFire)
+      else { ellipse(x, mid, B - 44, 8, 8, INK); ellipse(x, mid, B - 44, 7, 7, '#d9493b'); ellipse(x, mid, B - 44, 5, 5, '#ff8a2b'); ellipse(x, mid, B - 45, 3, 3, '#ffd463'); x.fillStyle = '#fff6d0'; x.fillRect(mid - 1, B - 47, 2, 2); }
     } else if (kind === 'mortar') {                    // a regular mortar: a short fat iron barrel tilted up on a timber bed, two shells beside it
       barrel(x, mid, B, lean, col, shade, light, hot);
       planks(x, L + 2, B - 7, R - 2, B, '#8a5a34', '#6b4528'); x.fillStyle = '#5a554f'; x.fillRect(L + 5, B - 7, 2, 7); x.fillRect(R - 7, B - 7, 2, 7);
@@ -7574,6 +7576,7 @@ function worldParts(P, m, view, dt) {
     else if (b.hp < b.maxHp * 0.4 && often(sizeOf(b.kind) > 1 ? 3 : 0.7)) smoke(P, x, y - 2, h + 2, 1, sizeOf(b.kind) > 1 ? 5 : 3, SMOKE, h);
   }
   for (const f of m.fires) if (seen(f.x, f.y)) { const k = f.hot ? 0.16 : 1; if (often(14 * k)) embers(P, f.x, f.y, 5, 1, FIRE, f.r * 1.5, 34); if (often(7 * k)) smoke(P, f.x, f.y, 14, 1, 6, SMOKE, f.r); }
+  for (const p of m.projectiles) if (p.s === 'ember' && seen(p.x, p.y)) { const z = 6 + 24 * Math.min(1, p.life / 0.35); if (often(34)) embers(P, p.x, p.y, z, 1, FIRE, 9, 12); if (often(14)) smoke(P, p.x, p.y, z, 1, 5, SMOKE, 6); }   // (a turret's, up where it flies)
   for (const p of m.projectiles) if (p.s === 'bolt' && seen(p.x, p.y)) { if (often(30)) embers(P, p.x, p.y, 10, 1, FIRE, 10, 16); if (often(16)) smoke(P, p.x, p.y, 11, 1, 5, SMOKE, 6); }   // (a Golem's ball of fire)
   if (often(1.6)) {                                       // a leaf comes loose somewhere in view
     const tx = Math.floor((view.x + R() * view.w) / TS), ty = Math.floor((view.y + R() * view.h * 1.1) / TS);
@@ -7860,9 +7863,9 @@ const flake = C => picture('flake' + C[1], 15, 15, g => { g.fillStyle = C[1]; fo
 
 // What lies on the ground under everybody: frozen ground, scorched ground, light.
 function drawSpellGround(ctx, s, t = 0) {
-  if (s.k === 'scorch') {                                  // where a mortar shell came down: burnt earth, glowing for a moment, gone in 5 s
-    const q = 1 - s.life / s.max, X = Math.round(s.x), Y = Math.round(s.y); ctx.globalAlpha = 0.5 * Math.min(1, (1 - q) * 2.5); ellipse(ctx, X, Y, 27, 17, '#2a1e19'); ellipse(ctx, X, Y + 1, 16, 10, '#120c0a');
-    for (let i = 0; i < 12; i++) { const b = i * 2.4, d = 7 + ((i * 7) % 5) * 4; ctx.globalAlpha = Math.max(0, 1 - q * 2.2) * (0.6 + 0.4 * Math.sin(t * 6 + i)); ctx.fillStyle = i % 3 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(Math.round(X + Math.cos(b) * d), Math.round(Y + Math.sin(b) * d * 0.62), 2, 1); }
+  if (s.k === 'scorch') {                                  // where a mortar shell came down (or, smaller, g, a turret's ember): burnt earth, glowing for a moment, then gone
+    const q = 1 - s.life / s.max, X = Math.round(s.x), Y = Math.round(s.y); ctx.globalAlpha = 0.5 * Math.min(1, (1 - q) * 2.5); const g = s.g || 1; ellipse(ctx, X, Y, 27 * g, 17 * g, '#2a1e19'); ellipse(ctx, X, Y + 1, 16 * g, 10 * g, '#120c0a');
+    for (let i = 0; i < 12; i++) { const b = i * 2.4, d = (7 + ((i * 7) % 5) * 4) * g; ctx.globalAlpha = Math.max(0, 1 - q * 2.2) * (0.6 + 0.4 * Math.sin(t * 6 + i)); ctx.fillStyle = i % 3 ? '#ff8a2b' : '#ffd463'; ctx.fillRect(Math.round(X + Math.cos(b) * d), Math.round(Y + Math.sin(b) * d * 0.62), 2, 1); }
     ctx.globalAlpha = 1; return;
   }
   const C = fireCols(s.skin || 0, t), M = spellCols(s.skin || 0, s.k, t), k = 1 - s.life / s.max, { x, y } = s;
@@ -8561,9 +8564,10 @@ function drawOver(ctx, m, fx, o, see) {
       const a = Math.atan2(p.vy, p.vx), yy = y - 6;
       disc(ctx, x, y, 3, 1, 'rgba(0,0,0,.3)');
       if (p.s === 'ember') {                             // a turret's: a ball of flame with a long tail that waves, thrown high and coming down on its mark
-        const far = Math.hypot(p.vx, p.vy) || 1, up = 20 * clamp(p.life / 0.35, 0, 1), Y = yy - up, ca = p.vx / far, sa = p.vy / far;
-        for (let i = 9; i >= 1; i--) { const w = Math.sin(t * 22 + i * 1.1) * i * 0.35, s = i > 6 ? 1 : i > 3 ? 2 : 3; ctx.fillStyle = i > 6 ? '#8a3a2a' : i > 3 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - ca * i * 3 - sa * w) - (s >> 1), Math.round(Y - sa * i * 3 + ca * w) - (s >> 1), s, s); }
-        disc(ctx, x, Y, 5, 5, INK); disc(ctx, x, Y, 4, 4, '#d9493b'); disc(ctx, x, Y, 3, 3, '#ff8a2b'); disc(ctx, x, Y, 2, 2, '#ffd463'); ctx.fillStyle = '#fff6d0'; ctx.fillRect(Math.round(x) - 1, Math.round(Y) - 1, 2, 2);
+        const far = Math.hypot(p.vx, p.vy) || 1, up = 24 * clamp(p.life / 0.35, 0, 1), Y = yy - up, ca = p.vx / far, sa = p.vy / far;
+        ctx.globalAlpha = 0.3; disc(ctx, x, Y, 12, 11, '#ff8a2b'); ctx.globalAlpha = 1;
+        for (let i = 11; i >= 1; i--) { const w = Math.sin(t * 22 + i * 1.1) * i * 0.4, s = i > 8 ? 2 : i > 4 ? 3 : 5; ctx.fillStyle = i > 6 ? '#8a3a2a' : i > 3 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - ca * i * 3 - sa * w) - (s >> 1), Math.round(Y - sa * i * 3 + ca * w) - (s >> 1), s, s); }
+        disc(ctx, x, Y, 8, 8, INK); disc(ctx, x, Y, 7, 7, '#d9493b'); disc(ctx, x, Y, 5, 5, '#ff8a2b'); disc(ctx, x, Y, 3, 3, '#ffd463'); ctx.fillStyle = '#fff6d0'; ctx.fillRect(Math.round(x) - 1, Math.round(Y) - 1, 2, 2);
         continue;
       }
       for (let i = 4; i >= 1; i--) { ctx.fillStyle = i > 2 ? '#d9493b' : '#ff7a2b'; ctx.fillRect(Math.round(x - Math.cos(a) * i * 2.5) - 1, Math.round(yy - Math.sin(a) * i * 2.5) - 1, 2, 2); }
@@ -8720,6 +8724,22 @@ function joinMask(map, tx, ty) {
   const wood = (x, y) => { const v = k(x, y); return v === 1 || (v === 3 && !blockDoor(x, y)); };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
+// A turret's fire, k of the way from a shot (0) to the next (1). The shot takes all of it: coals are left glowing in the bowl, an ember grows out
+// of them and rises, and only as it's ready does the flame stand up on it, sparks drawn in. (Connor: "still a bright little fire on top of it while it dims")
+// wake: an enemy Golem is near (0 to 1): the flame stands up tall and the bowl glows, before the first shot and between them.
+function turretFire(ctx, X, bot, k, t, flame, seed = 0, wake = 0) {
+  if (wake) { ctx.globalAlpha = wake * (0.16 + 0.07 * Math.sin(t * 9 + seed)); disc(ctx, X, bot - 42, 17, 15, '#ff8a2b'); ctx.globalAlpha = 1; }
+  const grow = clamp((k - 0.12) / 0.8, 0, 1), last = clamp((k - 0.78) / 0.22, 0, 1), r = Math.round(7 * Math.sqrt(grow)), Y = Math.round(bot - 38 - 6 * grow);
+  const heat = 0.5 + 0.5 * Math.sin(t * 5 + seed); ctx.globalAlpha = 0.35 + 0.35 * heat; ctx.fillStyle = k < 0.5 ? '#b8392b' : '#ff8a2b'; ctx.fillRect(X - 5, bot - 38, 2, 1); ctx.fillRect(X + 4, bot - 38, 2, 1); ctx.fillRect(X - 1, bot - 37, 2, 1); ctx.globalAlpha = 1;
+  if (k < 0.3) for (let i = 0; i < 2; i++) { const p = (t * 0.9 + i / 2) % 1; ctx.globalAlpha = 0.45 * (1 - p) * (1 - k / 0.3); ctx.fillStyle = '#8d867d'; ctx.fillRect(Math.round(X - 1 + Math.sin(p * 5 + i * 3) * 3), Math.round(bot - 41 - p * 14), 2, 2); ctx.globalAlpha = 1; }   // a wisp off the coals
+  if (r < 2) return;
+  if (last && k < 1) { ctx.globalAlpha = 0.25 * last; disc(ctx, X, Y, 12, 11, '#ffb347'); ctx.globalAlpha = 1; }
+  const [rim, mid, core] = k < 0.45 ? ['#7a2a20', '#b8392b', null] : k < 0.78 ? ['#b8392b', '#e0662a', '#ff8a2b'] : ['#d9493b', '#ff8a2b', '#ffd463'];   // dull red, orange, gold
+  disc(ctx, X, Y, r + 1, r + 1, INK); disc(ctx, X, Y, r, r, rim); if (r > 2) disc(ctx, X, Y, r - 2, r - 2, mid); if (core && r > 4) disc(ctx, X, Y - 1, r - 4, r - 4, core);
+  if (last) { ctx.fillStyle = '#fff6d0'; ctx.fillRect(X - 1, Y - 3, 2, 2); } if (last > 0.35) { flames(ctx, X, Y - 3, wake > 0.5 ? 9 : 6, (2 + 5 * last) * (1 + 1.1 * wake), t, flame, seed); }
+  if (last && k < 1) for (let i = 0; i < 8; i++) { const p = (last * 1.6 + i / 8) % 1, w = i * 0.785 + last * 2, R = 15 * (1 - p), n = p < 0.6 ? 2 : 1; ctx.fillStyle = i & 1 ? '#ffd463' : flame[1]; ctx.fillRect(Math.round(X + Math.cos(w) * R), Math.round(Y + Math.sin(w) * R), n, n); }
+  if (k === 1) { const ph = (t * 0.8 + (seed % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(X + Math.sin(ph * 7 + seed) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1; }
+}
 // A piece just built rises out of the ground: short and wide, then up past its height and settling (a quarter second).
 const RISE = 0.28;
 function drawPiece(ctx, m, b, t, o, tags) {
@@ -8750,7 +8770,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
     const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0, left = b.kind === 'mortar' ? (b.ready || 0) - m.time : 0;   // (a mortar leans the way it's aimed; left: until it's loaded)
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind === 'turret' ? 1 : b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -8767,18 +8787,9 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
-    if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
-      const at = o.fx && o.fx.lobbed.get(b.id), X = x0 + TS, Y = bot - 44;
-      if (at !== undefined) {                            // it has just fired: burnt low, then it gathers again, sparks drawn in as it's about to
-        const a = t - at, k = clamp(a / BUILDINGS.turret.every, 0, 1), left = BUILDINGS.turret.every - a;
-        ctx.globalAlpha = 0.7 * (1 - k); disc(ctx, X, Y, 7, 7, '#4a2018'); ctx.globalAlpha = 1;
-        if (left < 0.7 && left > 0) {
-          const q = 1 - left / 0.7, r = 2 + Math.round(q * 3); ctx.globalAlpha = 0.25 * q; disc(ctx, X, Y, 12, 11, '#ffb347'); ctx.globalAlpha = 1; disc(ctx, X, Y, r, r, '#ffd463'); disc(ctx, X, Y, r - 1, r - 1, '#fff6d0');
-          for (let i = 0; i < 8; i++) { const p = (q * 1.6 + i / 8) % 1, w = i * 0.785 + q * 2, R = 15 * (1 - p); ctx.fillStyle = i & 1 ? '#ffd463' : tm.flame[1]; ctx.fillRect(Math.round(X + Math.cos(w) * R), Math.round(Y + Math.sin(w) * R), p < 0.6 ? 2 : 1, p < 0.6 ? 2 : 1); }
-        }
-      }
-      flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
-      const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
+    if (b.kind === 'turret') {
+      const at = o.fx && o.fx.lobbed.get(b.id);
+      turretFire(ctx, x0 + TS, bot, at === undefined ? 1 : clamp((t - at) / BUILDINGS.turret.every, 0, 1), t, tm.flame, b.id, o.fx && o.fx.wakes && o.fx.wakes.has(b.id) ? clamp((t - o.fx.wakes.get(b.id).at) / 0.5, 0, 1) : 0);
     }
     if (b.kind === 'mortar' && left < 0.45) {          // a mortar: all but loaded, a shell hops from the pile into its mouth; then it catches, and burns down there until it's fired
       const [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my, lit = clamp(-left / 0.25, 0, 1);
@@ -9274,7 +9285,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
 }
 
 
-return { HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, newMechs, mechsKept, makeMechs, FLY, PIECES };
+return { HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, turretFire, newMechs, mechsKept, makeMechs, FLY, PIECES };
 })();
 
 // ---- client/terrain.js ----
@@ -10568,7 +10579,7 @@ function updateHud(m, me, o) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'ember' ? '’s turret' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
     // what the armory gives you when you're back (and when you take one there)
@@ -10944,10 +10955,11 @@ const SFX = {
   splinter: (d, t) => { knock(d, t, 0.8, 170, 0.16); noise(d, t, 0.3, 0.55, 'bandpass', 1500, 450, 0.6); bits(d, t + 0.05, 0.35, 6, 480, 0.045); },
   ignite: (d, t) => { flame(d, t, 0.8, 0.7); bits(d, t + 0.05, 0.12, 4, 1500, 0.09); steel(d, t, 0.12, 2600, 0.12); },
   crackle:(d, t) => { bits(d, t, 0.14, 3, 1500, 0.04); },
-  // a turret: its fire drawn in, humming in the crystals; let go, a cough of flame and the rush of it leaving; and the burst, with stones thrown about
+  // a turret: a Golem comes near and it wakes, stone turning on stone under a rising fire and its crystals lighting; its fire drawn in, humming in the crystals; let go, a cough of flame and the rush of it leaving; and the burst, with stones thrown about
+  turretWake: (d, t) => { grind(d, t, 0.32, 0.5, 240, 460); flame(d, t + 0.1, 0.5, 0.8); tone(d, t + 0.05, 0.7, 0.2, 'triangle', 147, 440, 0.45); [69, 76, 81].forEach((n, i) => glass(d, t + 0.28 + i * 0.1, 0.13, n, 0.8)); },
   turretCharge: (d, t) => { noise(d, t, 0.55, 0.4, 'bandpass', 300, 1900, 0.9, 0.45); tone(d, t, 0.55, 0.2, 'triangle', 110, 290, 0.4); glass(d, t + 0.2, 0.1, 84, 0.4); },
-  turretShot: (d, t) => { boom(d, t, 0.8, 78, 0.3); flame(d, t, 0.8, 0.45); air(d, t + 0.02, 0.55, 500, 2800, 0.36); glass(d, t, 0.12, 79, 0.35); },
-  turretHit: (d, t) => { boom(d, t, 0.9, 70, 0.45); flame(d, t + 0.02, 0.8, 0.6); noise(d, t, 0.45, 0.45, 'lowpass', 2400, 140); bits(d, t + 0.1, 0.28, 7, 440, 0.05); },
+  turretShot: (d, t) => { boom(d, t, 0.95, 74, 0.38); noise(d, t, 0.05, 0.5, 'highpass', 2600); flame(d, t, 0.85, 0.6); air(d, t + 0.03, 0.6, 420, 3000, 0.5); stone(d, t + 0.02, 0.35, 420); glass(d, t, 0.14, 79, 0.5); },
+  turretHit: (d, t) => { boom(d, t, 1, 62, 0.6); noise(d, t, 0.04, 0.5, 'highpass', 2400); noise(d, t, 0.55, 0.5, 'lowpass', 2800, 130); flame(d, t + 0.03, 0.8, 0.8); stone(d, t + 0.01, 0.7, 520); stone(d, t + 0.07, 0.45, 700); bits(d, t + 0.14, 0.32, 9, 420, 0.06); glass(d, t + 0.02, 0.12, 74, 0.7); },
   blast:  (d, t) => { thud(d, t, 1, 80, 0.45); flame(d, t, 0.9, 0.6); noise(d, t, 0.4, 0.5, 'lowpass', 1600, 150); },
   hearthDown: (d, t) => { flame(d, t, 0.6, 0.5); noise(d, t + 0.2, 1.5, 0.35, 'highpass', 5200, 1800, 0.5, 0.05); thud(d, t, 0.9, 75, 0.6); [57, 53, 52, 45].forEach((n, i) => pluck(d, t + 0.25 + i * 0.24, n, 0.5, 'bass')); },
   hearthUp: (d, t) => { flame(d, t, 0.6, 0.8); chime(d, t + 0.1, [57, 64, 69, 73, 76], 0.09, 0.32); },
@@ -13539,6 +13551,7 @@ const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, aut
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
 const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
+const { bodies } = __shared_physics_js;
 const { setSong, setMusic, isMusicOn, setDanger } = __client_music_js;
 const { iconURL, SPELL_COL, STARRY, mortarMouth } = __client_art_js;
 const { initCrates, drawCrates, resultCrates } = __client_crates_js;
@@ -13590,9 +13603,23 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 
 
 
+
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), flash: 0, hurt: 0 });
+// Turrets wake when an enemy Golem comes near (a little before it is in range): their fire stands up and you hear them turn to it. Looked at four times a second.
+const WAKE = BUILDINGS.turret.range + 50; let wakeT = 0;
+function wakeTurrets(m, fx, dt) {
+  if ((wakeT -= dt) > 0) return; wakeT = 0.25;
+  const L = bodies(m).filter(g => g.mech && g.alive); if (!L.length && !fx.wakes.size) return;
+  const near = new Set();
+  if (L.length) for (const b of Object.values(m.builds)) if (b.kind === 'turret') {
+    const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile; if (!L.some(g => g.team !== b.team && Math.hypot(g.x - x, g.y - y) < WAKE)) continue;
+    near.add(b.id); const w = fx.wakes.get(b.id); if (w) { w.last = G.time; continue; }
+    fx.wakes.set(b.id, { at: G.time, last: G.time }); sfx('turretWake', x, y, 0.9); embers(fx.parts, x, y + 16, 44, 8, TEAMS[b.team].flame, 12, 50); fx.rings.push({ x, y: y - 27, r0: 5, r1: 22, life: 0.4, max: 0.4, col: '#ffb347' });
+  }
+  for (const [id, w] of fx.wakes) if (!near.has(id) && G.time - w.last > 2) fx.wakes.delete(id);   // (not on and off at the edge of it)
+}
+const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -14014,9 +14041,10 @@ function updateFx(dt) {
   for (const [k, a] of fx.grows) if (a + dt >= GROW) { fx.grows.delete(k); if (G.terrain) G.terrain.refresh(k % G.m.map.n, Math.floor(k / G.m.map.n)); }   // grown: its shadow goes into the ground
   else fx.grows.set(k, a + dt);
   fx.crumbles = fx.crumbles.filter(c => stepCrumble(c, dt));
+  if (G.m) wakeTurrets(G.m, fx, dt);
   for (const [id, at] of fx.lobbed) {                   // a turret all but ready again: you hear it draw in
     const a = G.time - at, was = a - dt, R = BUILDINGS.turret.every; if (a > R + 0.5) { fx.lobbed.delete(id); continue; }
-    if (was < R - 0.6 && a >= R - 0.6 && G.m) { const b = Object.values(G.m.builds).find(q => q.id === id); if (b) sfx('turretCharge', (b.tx + 1) * 16, (b.ty + 1) * 16, 0.55); }
+    if (was < R - 0.6 && a >= R - 0.6 && G.m) { const b = Object.values(G.m.builds).find(q => q.id === id); if (b) sfx('turretCharge', (b.tx + 1) * 16, (b.ty + 1) * 16, 0.8); }
   }
   if (G.m) for (const d of G.m.drops) if (d.state === 'flying' && d.t < FLY && !fx.whistled.has(d.id)) { fx.whistled.add(d.id); sfx('whistle', d.x, d.y, 0.8, 0.15); }
   fx.falls = fx.falls.filter(fl => {
@@ -14271,8 +14299,11 @@ function onEvent(e) {
     }
     case 'ember': {                                      // a turret fires: a flash up top, a gout of sparks the way it goes, a puff of smoke, and its ember starts gathering again (drawPiece)
       const y = e.y - 27, [v] = where(e.x, e.y), a = e.aim || 0; if (e.b) fx.lobbed.set(e.b, G.time);
-      if (v > 0.03) { fx.booms.push({ x: e.x, y, r: 12, life: 0.18, max: 0.18 }); sparks(fx.parts, e.x, y + 16, 16, 9, a, 1.2, 210); embers(fx.parts, e.x, y + 16, 16, 5, TEAMS[e.team].flame, 12, 40); smoke(fx.parts, e.x, y + 16, 20, 4, 6, undefined, 10); fx.rings.push({ x: e.x, y, r0: 4, r1: 17, life: 0.25, max: 0.25, col: '#ffd463' }); }
-      sfx('turretShot', e.x, e.y, 0.95); break; }
+      if (v > 0.03) {                                      // (it only ever fires at a Golem, so it can afford to be a big one)
+        fx.booms.push({ x: e.x, y, r: 17, life: 0.24, max: 0.24 }); sparks(fx.parts, e.x, y + 16, 16, 16, a, 1.1, 260); embers(fx.parts, e.x, y + 16, 18, 10, TEAMS[e.team].flame, 14, 52); smoke(fx.parts, e.x, y + 16, 20, 7, 8, undefined, 14); chips(fx.parts, e.x, y + 16, 14, 4, STONE, a + Math.PI, 2, 70);
+        for (const [r1, l, c] of [[20, 0.22, '#ffffff'], [30, 0.4, '#ffd463']]) fx.rings.push({ x: e.x, y, r0: 4, r1, life: l, max: l, col: c });
+      }
+      sfx('turretShot', e.x, e.y, 1.05); G.shake = Math.max(G.shake, v * 2.5); break; }
     case 'mortar': {                                       // and down: the shell bursts on its spot
       const [v] = where(e.x, e.y), R = BUILDINGS.mortar.r;
       if (v > 0.03) {
@@ -14298,10 +14329,14 @@ function onEvent(e) {
         if (where(e.x, e.y)[0] > 0.03) { fx.booms.push({ x: e.x, y: e.y - 3, r: 10, life: 0.2, max: 0.2, cols }); sparks(fx.parts, e.x, e.y, 4, 3, 0, 7, 130, FC); embers(fx.parts, e.x, e.y, 4, 2, FC, 10, 36); } sfx('fireHit', e.x, e.y, 0.45);
         break;
       }
-      if (e.r < SPELLS.fireball.r) {                       // a small one (a turret’s)
-        const [v] = where(e.x, e.y);
-        if (v > 0.03) { fx.booms.push({ x: e.x, y: e.y - 5, r: e.r * 0.85, life: 0.32, max: 0.32 }); sparks(fx.parts, e.x, e.y, 6, 14, 0, 7, 220); embers(fx.parts, e.x, e.y, 5, 9, FIRE, 24, 46); smoke(fx.parts, e.x, e.y, 9, 5, 8, undefined, 20); chips(fx.parts, e.x, e.y, 3, 7, EARTH, 0, 7, 120); fx.rings.push({ x: e.x, y: e.y - 3, r0: 4, r1: e.r, life: 0.3, max: 0.3, col: '#ffb347' }); }
-        sfx('turretHit', e.x, e.y, 0.95); G.shake = Math.max(G.shake, v * 3);
+      if (e.s === 'ember') {                               // a turret's comes down on a Golem: two bursts, a pillar of sparks, stone knocked off it, black smoke, a scorched ring
+        const [v] = where(e.x, e.y), on = bodies(G.m).some(g => g.mech && g.alive && Math.hypot(g.x - e.x, g.y - e.y) < e.r + g.r);
+        if (v > 0.03) {
+          fx.booms.push({ x: e.x, y: e.y - 6, r: e.r + 2, life: 0.42, max: 0.42 }, { x: e.x + 3, y: e.y - 24, r: 15, life: 0.46, max: 0.36 }); fx.spells.push({ k: 'scorch', x: e.x, y: e.y, g: 0.65, life: 3, max: 3 });
+          sparks(fx.parts, e.x, e.y, 10, 22, 0, 7, 270); embers(fx.parts, e.x, e.y, 10, 14, FIRE, 32, 60); smoke(fx.parts, e.x, e.y, 12, 8, 11, ['#77716a', '#5a554f', '#3f3b37'], 26); chips(fx.parts, e.x, e.y, on ? 22 : 3, on ? 16 : 7, on ? STONE : EARTH, 0, 7, 170);
+          for (const [q, l, c] of [[1.1, 0.24, '#ffffff'], [1.6, 0.46, '#ffb347']]) fx.rings.push({ x: e.x, y: e.y - 3, r0: 5, r1: e.r * q, life: l, max: l, col: c });
+        }
+        sfx('turretHit', e.x, e.y, 1.1); G.shake = Math.max(G.shake, v * 6); if (v > 0.6) buzz(30);
         break;
       }
       const [v] = where(e.x, e.y);                       // a Fireball: a flash, a pillar, a bloom of fire with more going off round it, burning bits flung out over the walls, black smoke
