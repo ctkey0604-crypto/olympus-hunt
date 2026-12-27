@@ -11,7 +11,7 @@ handoffs below are history.**
 3. DONE (first cut sent to Connor, 25 December; `node tools/trailer.mjs trailer.mp4`, six minutes, shots in `tools/trailer/shots.js`; the film itself isn't in the repo): The cinematic trailer: real gameplay, the whole flow of a match, as an advertisement.
 4. A second look: long walks with nobody near, Outposts and Mortars wrecked within a minute, Duos' late Armory.
 
-## 0.16.3 (built 27 December 2026, NOT live yet; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
+## 0.16.3 (LIVE since 27 December 2026, 19:56 UTC, Worker 80420442-c81a-48e3-841f-b76feafb040c, built at 826fa6f; the way back is 0.16.2, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb: `npx wrangler rollback <id>`): the Golem's arms
 
 Connor: "when their arms extend outward to slam, they look like they extend, which is so weird ... it just pops up with their arms having like an extra length on them". True: the slam picture had an extra block of stone in each arm, and there were only three pictures (rest, up, down), so they jumped.
 
@@ -30,7 +30,7 @@ Connor: "when their arms extend outward to slam, they look like they extend, whi
 - Its shape comes from reading up: two peaks with a build before each (Thomsen and Heiselberg, film trailers), few scenes and the biggest near the end (Liu, Shi, Teixeira and Wedel 2018), the strongest moment and the last one are what's remembered (Baumgartner, Sujan and Padgett 1997). So: first drop where three teams meet, second where one of you is left in front of your own fire. It's a video friends watch through, so nothing is hurried for people who'd skip.
 - `--dir some/folder` keeps the filmed shots; then `--only a,b` films just those again, and `--only none` makes only the sound and joins it up (half a minute).
 
-## 0.16.2 (LIVE since 26 December 2026, 20:30 UTC, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb, built at ef203ab; the way back is 0.16.1, Worker a717cc01-8eee-43f0-909c-004b485d75dc: `npx wrangler rollback <id>`): teammates that get on with it, the mace without its arc
+## 0.16.2 (live 26 December 2026, 20:30 UTC, until 0.16.3 on 27 December, Worker 195245d3-76c7-416a-8931-a0c2e0a876fb, built at ef203ab; the way back is 0.16.1, Worker a717cc01-8eee-43f0-909c-004b485d75dc: `npx wrangler rollback <id>`): teammates that get on with it, the mace without its arc
 
 Connor: his brother's bots "sometimes ... don't do anything", "like they're thinking before they do anything", "like set an armory down or work on getting more quarries or lumber yards out". It was real, and mostly on a real player's team:
 
