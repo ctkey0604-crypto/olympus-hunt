@@ -8,7 +8,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, mechShift, MECH_SLAM, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
@@ -1008,6 +1008,9 @@ function mechSoon(g) {
   const skin = g.mech.skin || 0, key = g.team * 100 + skin; if (MECH_KEPT.has(key)) return; MECH_KEPT.add(key);
   for (const leg of [1, 2, 0]) for (const view of ['back', 'bdiag', 'side', 'fdiag', 'front']) for (let pose = leg ? 7 : MECH_SLAM - 1; pose >= 0; pose--) MECH_SOON.push([g.team, skin, view, pose, leg]);   // (the last in is made first: standing, then with a foot forward, which it only is on the way down)
 }
+// Another match: the last one's Golems are let go (some 140 pictures each, 25 KB apiece: over an evening, with other skins every time, a phone would run out).
+export function newMechs() { MECH_SOON.length = 0; MECH_KEPT.clear(); MECH_WHITE.clear(); dropSprites('mech'); }
+export const mechsKept = () => spritesKept('mech');          // (for mech_play_check)
 export function makeMechs(m, ms) {
   for (const g of m.golems) mechSoon(g);
   for (const f of m.fighters) if (f.mech) mechSoon(f);

@@ -13,7 +13,7 @@ import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { mechCheck } from '../shared/mech.js';
 import { clamp, lerp } from '../shared/util.js';
 import { T, LANDS } from '../shared/map.js';
-import { createView, drawWorld, makeMechs, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
+import { createView, drawWorld, makeMechs, newMechs, mechsKept, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
@@ -50,7 +50,7 @@ const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing i
 // ---------------- starting, ending ----------------
 function useMatch(m, behind = false) {            // (behind: the match behind the lobby)
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind);
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind); newMechs();
   setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
@@ -1147,6 +1147,6 @@ function boot() {
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
-  window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept;   // for tests and tinkering in the browser console
+  window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }
 boot();

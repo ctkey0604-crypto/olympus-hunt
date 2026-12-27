@@ -60,12 +60,15 @@ async function go(name, opts) {
   if (touch) { const c = await p.context().newCDPSession(p); await c.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 150, y: 220 }] }); await c.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 196, y: 266 }] }); await W(1000); await p.screenshot({ path: `${shots}mech_${name}_5diagonal.png` }); s = await st(); await c.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
   else { await p.keyboard.down('KeyD'); await p.keyboard.down('KeyS'); await W(1000); await p.screenshot({ path: `${shots}mech_${name}_5diagonal.png` }); s = await st(); await p.keyboard.up('KeyD'); await p.keyboard.up('KeyS'); }
   { const dx = s.x - d0.x, dy = s.y - d0.y, q = Math.hypot(dx, dy) / (s.t - d0.t); check(dx > 12 && dy > 12 && Math.abs(dx - dy) < 8 && q > 25 && q < 52 && Math.abs(s.aim - Math.PI / 4) < 0.2, `${name}: diagonally too: ${q.toFixed(0)} px a second, facing ${(s.aim * 57.3).toFixed(0)}°`); }
+  const made = await p.evaluate(() => window.ARENA.mechsKept()); check(made >= 120, `${name}: ${made} pictures of it made ahead, before its first slam`);
   const n0 = (await st()).swings; if (touch) await p.tap('#tAtk'); else await p.keyboard.press('KeyJ', { delay: 60 }); await W(330);
   await p.screenshot({ path: `${shots}mech_${name}_6raise.png` }); await W(330); await p.screenshot({ path: `${shots}mech_${name}_7slam.png` }); s = await st(); check(s.swings === n0 + 1, `${name}: slams`);
   await p.evaluate(() => { const { me, m } = window.ARENA; const f = m.fighters.find(g => g.team !== me.team); f.alive = true; f.x = me.x - 40; f.y = me.y; me.mech.hp = 700; });
   await W(1200); await p.screenshot({ path: `${shots}mech_${name}_8hurt.png` });
   await p.evaluate(() => { window.ARENA.me.mech.hp = 0.1; }); await W(400); await p.screenshot({ path: `${shots}mech_${name}_9down.png` });
   s = await st(); check(!s.mech && (await p.evaluate(() => window.ARENA.me.alive)) && s.vis.includes(touch ? 'tRoll' : 'itBuild'), `${name}: wrecked, on foot again with the usual buttons`);
+  await p.keyboard.press('Escape'); await p.waitForSelector('#pMenu:visible'); await p.evaluate(() => document.querySelector('#pMenu').click()); const gone = await p.waitForFunction(() => window.ARENA.state !== 'play' && window.ARENA.mechsKept() < 10, null, { timeout: 6000 }).then(() => true, () => false);
+  check(gone, `${name}: and let go of after the match: ${await p.evaluate(() => window.ARENA.mechsKept())} kept`);
 }
 await Promise.all([go('pixel', devices['Pixel 7 landscape']), go('se', { ...devices['iPhone SE landscape'], defaultBrowserType: undefined }), go('desk', { viewport: { width: 1366, height: 768 } })]);
 await b.close();

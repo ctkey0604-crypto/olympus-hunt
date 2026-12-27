@@ -196,6 +196,8 @@ function cached(key, w, h, ax, ay, draw) {
   if (!s) { const c = mkCanvas(w, h); draw(cx2(c), ax, ay); s = { c, ax, ay }; SPR_CACHE.set(key, s); }
   return s;
 }
+export const spritesKept = head => [...SPR_CACHE.keys()].filter(k => k.startsWith(head)).length;
+export function dropSprites(head) { for (const k of SPR_CACHE.keys()) if (k.startsWith(head)) SPR_CACHE.delete(k); }
 // A bare birch: pale bark with dark nicks, branches up and out, snow along the top of each.
 function birch(x, sx, sy, R) {
   const arms = [[0, -14, -11, -27], [0, -17, 10, -30], [-1, -24, -7, -38], [1, -26, 6, -40], [-6, -21, -13, -22], [6, -24, 13, -25], [0, -30, 1, -43]];
