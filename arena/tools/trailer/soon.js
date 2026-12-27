@@ -20,11 +20,11 @@ window.SOON = (() => {
   // wide: how many of the map's pixels across the picture is, [upright, wide]. night: how dark the dusk is, 0 to 1. pre: played this long before the cut, unseen.
   const def = (name, o) => { S[name] = { night: 0.55, pre: 0, cam: () => ({ x: 0, y: 0 }), go: () => ({}), ...o }; };
 
-  // 1. A Golem comes through a stone wall. The blow is on 0.3: something has to happen before anyone can scroll on.
-  def('hook', { pre: 1.5, night: 0.5, wide: t => [lerp(128, 112, ease(t / 2.2)), lerp(250, 222, ease(t / 2.2))], rate: slow(0.34, 1.6, 0.27), kick: t => punch(t, 0.3, 0.12), black: t => (t > 2.02 ? 1 : 0),
+  // 1. A Golem comes through a stone wall. The blow is on 0.6, a beat in: long enough to see it coming.
+  def('hook', { pre: 1.2, night: 0.5, wide: t => [lerp(128, 112, ease(t / 2.2)), lerp(250, 222, ease(t / 2.2))], rate: slow(0.64, 1.7, 0.3), kick: t => punch(t, 0.6, 0.12), black: t => (t > 2.02 ? 1 : 0),
     set() { const m = land('green', 23), o = m.map.forts[1]; fort(m, 1, stone); clear(m, o.x - 170, o.y, 130, 100); again(m); for (const b of Object.values(m.builds)) if (b.team === 1 && b.kind === 'stone') b.hp = 200;
       const f = golem(m, side(m, 0)[0], o.x - 160, o.y + 4, 8), L = side(m, 1).slice(0, 4); L.forEach((g, i) => put(g, o.x - 82 + (i % 2) * 13, o.y - 20 + i * 15, ['sword', 'axe', 'spear', 'sword'][i], 1, Math.PI)); h = { m, o, f, L }; return m; },
-    go(m, t) { const I = { [h.f.id]: { mx: t < 0 ? 1 : 0, my: 0, aim: 0, atk: t > -0.27 && t < 0 } }; h.L.forEach(g => { I[g.id] = still(Math.PI); }); return I; },
+    go(m, t) { const I = { [h.f.id]: { mx: t < 0.3 ? 1 : 0, my: 0, aim: 0, atk: t > 0.02 && t < 0.3 } }; h.L.forEach(g => { I[g.id] = still(Math.PI); }); return I; },
     cam: () => ({ x: h.o.x - 98, y: h.o.y - 6 }) });
 
   // 2. One small fire in the dark, and the ones it belongs to come in to it.
@@ -61,13 +61,6 @@ window.SOON = (() => {
         const b = a + sd * Math.PI / 3, R = i > 2 ? 68 : 40, bx = i ? Math.cos(b) * R : 0, by = i ? Math.sin(b) * R * (tall ? 1 : 0.7) : 0, k = i ? 11 : 13; h.L.push([f, x + bx + c * k, y + by + s * k, x + bx, y + by, t * 3 + i]); }); return m; },
     go(m, t) { const I = {}; for (const [f, X, Y, U, V, n] of h.L) { const a = Math.atan2(V - f.y, U - f.x), far = Math.hypot(X - f.x, Y - f.y); I[f.id] = to(f, X, Y, { run: t < 0.6, aim: far > 24 ? undefined : a, atk: t > 0.42 + (n % 3) * 0.06 && (t < 0.9 || Math.sin(t * 5.2 + n * 2.1) > -0.2) }); } return I; }, cam: () => ({ x: h.x, y: h.y - 2 }), lights: () => [[h.x, h.y, 90, '#ffb878', 0.5]] });
 
-  // 7. The mace, wound right up, let go on 1.2: everyone round it goes flying.
-  def('mace', { night: 0.5, pre: 0.2, wide: t => [lerp(142, 112, ease(t / 1.25)), lerp(262, 205, ease(t / 1.25))], rate: slow(1.24, 1.95, 0.28), kick: t => punch(t, 1.2, 0.12),
-    set() { const m = land('desert', 37), o = m.map.forts[1], x = o.x - 4, y = o.y + 46; clear(m, o.x, o.y, 230, 200); fort(m, 1, stone.filter(p => p[0] === 'stone' || p[0] === 'door' || p[0] === 'armory' || p[0] === 'tower')); again(m); const f = put(side(m, 0)[0], x, y, 'mace', 3, 0.25), L = side(m, 1).slice(0, 4); f.look = D.lookFrom({ ...D.DEFAULT_LOOK, skin: 1, style: 1, hair: 4, trail: 1, head: 10 }, D.TEAMS[0]);
-      const A = [-0.75, -0.1, 0.55, 1.2]; L.forEach((g, i) => { put(g, x + Math.cos(A[i]) * 62, y + Math.sin(A[i]) * 44, ['sword', 'axe', 'spear', 'scythe', 'sword', 'axe'][i], 1, A[i] + Math.PI); g.maxHp = 125; g.hp = 12; }); h = { m, x, y, f, L, A }; return m; },
-    go(m, t) { const I = { [h.f.id]: { mx: 0, my: 0, aim: 0.2, atk: t > 0.18 && t < 1.12 } }; h.L.forEach((g, i) => { const a = h.A[i]; I[g.id] = t < 1.2 ? to(g, h.x + Math.cos(a) * 22, h.y + Math.sin(a) * 20, { aim: a + Math.PI }) : still(a + Math.PI); }); h.f.hp = 125; return I; },
-    cam: () => ({ x: h.x + 10, y: h.y - 10 }) });
-
   // 8. The Mortar: fired on 0.6, down on their wall on 1.8 (the shell's own flight is 0.8 s, a little stretched), then everyone through the gap.
   def('shell', { night: 0.55, pre: 0.2, wide: t => [lerp(lerp(106, 146, ease(t / 1.2)), 136, ease((t - 1.8) / 1.6)), lerp(205, 262, ease(t / 1.4))], rate: t => (t < 0.6 ? 1 : t < 1.8 ? 0.8 / 1.2 : t < 2.4 ? 0.4 : lerp(0.4, 1, ease((t - 2.4) / 0.3))), kick: t => punch(t, 1.8, 0.14),
     set() { const m = land('green', 11), o = m.map.forts[1]; clear(m, o.x - 150, o.y, 220, 170); fort(m, 1); const b = addPiece(m, o.tx - 17, o.ty - 1, 'mortar', 0); again(m); const c = pieceCenter(m, b), L = side(m, 0), E = side(m, 1), f = put(L[0], c.x - 2, c.y + 8, 'sword', 2); M.combat.manMortar(m, f, b); f.act.ready = m.time;
@@ -83,18 +76,21 @@ window.SOON = (() => {
     go(m, t) { const { a, b, L, E, x, y } = h, I = {}; I[a.id] = { mx: t < 0.62 ? 1 : 0, my: 0, aim: 0, atk: t > 0.62 && t < 0.9 }; I[b.id] = { mx: t < 0.62 ? -1 : 0, my: 0, aim: Math.PI, atk: t > 0.8 && t < 1.1 };
       const run = (g, i, s) => { I[g.id] = to(g, x - s * (22 - (t > 0.9 ? 16 : 0)), y - 44 + i * 44, { run: t > 0.3, atk: t > 1.2 }); }; L.forEach((g, i) => run(g, i, 1)); E.forEach((g, i) => run(g, i, -1)); return I; }, cam: () => ({ x: h.x, y: h.y - 14 }) });
 
-  // The burst: four quick ones
-  def('blaze', { night: 0.5, pre: 0.3, wide: () => [150, 275], kick: t => punch(t, 0.28, 0.1),
+  // 10. THE CLIMAX. Your own fire, at night, your gate broken, and they come in from the dark. One of you is left in front of it with a mace, wound right up,
+  // let go on 3.6: that's the second drop.
+  def('siege', { night: 0.8, soft: true, pre: 0.3, wide: t => [t < 3.6 ? lerp(168, 112, ease(t / 3.5)) : lerp(112, 134, ease((t - 3.7) / 1.0)), t < 3.6 ? lerp(300, 205, ease(t / 3.5)) : lerp(205, 240, ease((t - 3.7) / 1.0))], rate: slow(3.64, 4.25, 0.28), kick: t => punch(t, 3.6, 0.14),
+    set() { const m = land('green', 11), o = m.map.forts[0]; clear(m, o.x, o.y, 230, 220); fort(m, 0, stone); for (const b of Object.values(m.builds)) if (b.team === 0) { const c = pieceCenter(m, b); if (b.kind === 'turret' || b.kind === 'mortar' || (Math.abs(c.x - o.x) < 62 && c.y > o.y + 60)) M.build.removePiece(m, b); } again(m);
+      const x = o.x, y = o.y + 30, f = put(side(m, 0)[0], x, y, 'mace', 3, Math.PI / 2), A = [-0.95, -0.5, 0, 0.5, 0.95], L = [...side(m, 1).slice(0, 3), ...side(m, 2).slice(0, 2)]; L.forEach((g, i) => { const a = Math.PI / 2 + A[i]; put(g, x + Math.cos(a) * 74, y + 84 + Math.sin(a) * 26, ['sword', 'axe', 'scythe', 'sword', 'axe'][i], 2, a + Math.PI); g.maxHp = 125; g.hp = 12; });
+      h = { m, o, x, y, f, L, A }; return m; },
+    go(m, t) { const { x, y, f, L, A } = h, I = { [f.id]: { mx: 0, my: 0, aim: Math.PI / 2, atk: t > 2.2 && t < 3.52 } }, q = clamp(t / 3.3, 0, 1); f.hp = 125; f.x = x; f.y = y;
+      L.forEach((g, i) => { const a = Math.PI / 2 + A[i], X = lerp(x + Math.cos(a) * 74, x + Math.cos(a) * 22, q), Y = lerp(y + 84 + Math.sin(a) * 26, y + Math.sin(a) * 20, q); I[g.id] = t < 3.6 ? to(g, X, Y, { aim: a + Math.PI }) : still(a + Math.PI); }); return I; },
+    cam: t => ({ x: h.x, y: h.y + lerp(24, 10, ease(t / 3.4)) }),
+    lights: () => { const L = h.L.filter(g => g.alive !== false && g.hp > 0); return L.length ? [[L.reduce((q, g) => q + g.x, 0) / L.length, L.reduce((q, g) => q + g.y, 0) / L.length - 6, 78, '#a9c4ff', 0.85], [h.x, h.y, 60, '#ffc890', 0.6]] : [[h.x, h.y + 10, 90, '#ffb878', 0.9]]; } });
+
+  // Back at them: a fireball through their wall, on 0.6
+  def('blaze', { night: 0.5, pre: 0.3, wide: () => [150, 275], rate: slow(0.62, 1.1, 0.45), kick: t => punch(t, 0.6, 0.1),
     set() { const m = land('snow', 31), o = m.map.forts[1]; fort(m, 1, stone); clear(m, o.x - 150, o.y, 110, 110); again(m); for (const b of Object.values(m.builds)) if (b.kind === 'stone' && b.team === 1) b.hp = 260; const f = put(side(m, 0)[0], o.x - 158, o.y + 4, 'sword', 3); f.spell = 'fireball'; side(m, 1).slice(0, 3).forEach((g, i) => put(g, o.x - 72 + i * 6, o.y - 18 + i * 20, 'sword', 1, Math.PI)); h = { m, o, f }; return m; },
-    go(m, t) { const I = { [h.f.id]: { mx: 0, my: 0, aim: 0, cast: t > -0.24 && t < 0.1 } }; side(m, 1).slice(0, 3).forEach(g => { I[g.id] = still(Math.PI); }); return I; }, cam: () => ({ x: h.o.x - 104, y: h.o.y - 2 }) });
-  const duel = (l, seed, wA, wB, W) => ({ night: 0.45, pre: 0.55, wide: () => W, kick: t => punch(t, 0, 0.06),
-    set() { const m = land(l, seed), x = m.map.cx, y = m.map.cy + 220; clear(m, x, y, 120, 70); open(m, x, y, 130, T.GRASS); again(m); const a = side(m, 0).slice(0, wA.length), b = side(m, 1).slice(0, wB.length); a.forEach((f, i) => put(f, x - 62 - (i % 2) * 8, y - (wA.length - 1) * 12 + i * 24, wA[i], 3, 0)); b.forEach((f, i) => put(f, x + 62 + (i % 2) * 8, y - (wB.length - 1) * 12 + i * 24, wB[i], 1, Math.PI)); h = { m, x, y, a, b }; return m; },
-    go(m, t) { const I = {}; for (const f of h.a) I[f.id] = to(f, h.x - 13, f.y, { run: t < -0.2, atk: t > -0.32, aim: 0 }); for (const f of h.b) I[f.id] = to(f, h.x + 13, f.y, { run: t < -0.2, atk: t > -0.1, aim: Math.PI }); return I; }, cam: () => ({ x: h.x, y: h.y - 6 }) });
-  def('dunes', duel('desert', 37, ['sword', 'scythe', 'axe', 'spear'], ['axe', 'sword', 'mace', 'sword'], [140, 250]));
-  def('reap', duel('green', 23, ['scythe'], ['sword', 'axe', 'sword'], [104, 190]));
-  def('fist', { night: 0.5, pre: 0.62, wide: () => [118, 215], kick: t => punch(t, 0, 0.1),
-    set() { const m = land('snow', 31), o = m.map.forts[1]; clear(m, o.x, o.y, 230, 200); fort(m, 1, stone); again(m); for (const b of Object.values(m.builds)) if (b.kind === 'armory' && b.team === 1) b.hp = 100; const f = golem(m, side(m, 0)[0], o.x - 14, o.y - 44, 1); f.aim = Math.PI; side(m, 1).slice(0, 2).forEach((g, i) => put(g, o.x - 44, o.y - 24 + i * 16, 'sword', 1, 0)); h = { m, o, f }; return m; },
-    go(m, t) { const I = { [h.f.id]: { mx: 0, my: 0, aim: Math.PI, atk: t > -0.6 && t < -0.2 } }; side(m, 1).slice(0, 2).forEach(g => { I[g.id] = still(0); }); return I; }, cam: () => ({ x: h.o.x - 34, y: h.o.y - 48 }) });
+    go(m, t) { const I = { [h.f.id]: { mx: 0, my: 0, aim: 0, cast: t > 0.08 && t < 0.42 } }; side(m, 1).slice(0, 3).forEach(g => { I[g.id] = still(Math.PI); }); return I; }, cam: () => ({ x: h.o.x - 104, y: h.o.y - 2 }) });
 
   // 11. Their fire. The last blow lands on 1.2 and it goes out: the light goes with it.
   def('last', { night: 0.68, dim: true, pre: 1.0, wide: t => [lerp(118, 92, ease(t / 2.6)), lerp(215, 170, ease(t / 2.6))], rate: slow(1.22, 9, 0.35), kick: t => punch(t, 1.2, 0.08), black: t => 0.92 * ease((t - 1.9) / 1.0),
@@ -107,12 +103,12 @@ window.SOON = (() => {
 
   // ---- THE EDIT ---- keep: which of the game's own sounds are kept in a shot, and how loud.
   const SFX = { slam: 0.8, crumble: 0.7, shatter: 0.6, stoneHit: 0.5 };
-  S.EDITS.soon = [['hook', 2.4, SFX], ['lone', 3.6, {}], ['chop', 2.4, { chop: 0.55, timber: 0.6, creak: 0.4, pick: 0.35 }], ['raise', 3.0, { place: 0.3, placeStone: 0.45 }], ['gate', 1.8, {}],
-    ['three', 3.6, { hit: 0.35, heavy: 0.3, reap: 0.35, smash: 0.4 }], ['mace', 2.4, { charged: 0.6, whoosh: 0.8, smash: 0.8, hit: 0.4 }], ['shell', 3.6, { mortar: 0.8, whistle: 0.35, mortarFall: 0.5, mortarHit: 0.9, crumble: 0.5, splinter: 0.5 }], ['titans', 2.4, { mechStep: 0.6, slam: 0.8, golemHit: 0.6 }],
-    ['blaze', 0.6, { fireBurst: 0.8 }], ['dunes', 0.6, { hit: 0.4, swing: 0.3 }], ['reap', 0.3, { reap: 0.6, hit: 0.4 }], ['fist', 0.3, { slam: 0.8 }], ['last', 3.0, { fireHit: 0.5, hearthDown: 0.7 }], ['title', 4.8, {}]].map(([n, secs, keep]) => [n, 0, { secs, keep }]);
+  S.EDITS.soon = [['hook', 2.4, SFX], ['lone', 3.6, {}], ['chop', 2.4, { chop: 1.5, timber: 1.2, creak: 0.8, pick: 1 }], ['raise', 3.0, { place: 0.6, placeStone: 0.9 }], ['gate', 1.8, {}],
+    ['three', 3.6, { hit: 0.35, heavy: 0.3, reap: 0.35, smash: 0.4 }], ['shell', 3.6, { mortar: 0.8, whistle: 0.35, mortarFall: 0.5, mortarHit: 0.9, crumble: 0.5, splinter: 0.5 }], ['titans', 2.4, { mechStep: 0.6, slam: 0.8, golemHit: 0.6 }],
+    ['siege', 4.8, { charged: 0.6, whoosh: 0.9, smash: 0.9, hit: 0.4 }], ['blaze', 1.2, { fireBurst: 0.9, crumble: 0.5 }], ['last', 3.0, { fireHit: 0.5, hearthDown: 0.7 }], ['title', 4.8, {}]].map(([n, secs, keep]) => [n, 0, { secs, keep }]);
   // What it says, in the film's own time: [text, from, till, how: soft or hit, small]
   const at = {}; { let q = 0; for (const [n, , o] of S.EDITS.soon) { at[n] = q; q += o.secs; } }
-  const LINES = [['HEARTHENFELL', at.lone + 0.15, at.lone + 1.35, 'name'], ['Every team has a fire', at.lone + 1.4, at.lone + 3.58, 'soft'], ['Protect yours', at.raise + 0.0, at.raise + 2.9, 'hit'], ['Bring your friends', at.gate + 0.0, at.gate + 1.78, 'hit'], ['Put out theirs', at.three + 1.2, at.three + 3.55, 'hit'], ['Break their walls', at.shell + 1.8, at.shell + 3.58, 'hit'], ['Drive a Golem', at.titans + 0.0, at.titans + 2.35, 'hit']];
+  const LINES = [['HEARTHENFELL', at.lone + 0.15, at.lone + 1.35, 'name'], ['Every team has a fire', at.lone + 1.4, at.lone + 3.58, 'soft'], ['Protect yours', at.raise + 0.0, at.raise + 2.9, 'hit'], ['Bring your friends', at.gate + 0.0, at.gate + 1.78, 'hit'], ['Break their walls', at.shell + 1.8, at.shell + 3.58, 'hit'], ['Drive a Golem', at.titans + 0.0, at.titans + 2.35, 'hit'], ['Put out theirs', at.last + 0.0, at.last + 2.2, 'hit']];
 
   // ---- light ----
   const hex = (c, a) => { const n = parseInt(c.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };

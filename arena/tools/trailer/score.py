@@ -3,11 +3,12 @@
    python3 score.py fx.f32 mix.wav seconds     fx.f32: the game's effects, 48 kHz stereo floats, from trailer.mjs
 100 beats a minute: a beat is 0.6 s, a bar 2.4 s, D minor. The times are the film's: a hit here is a cut or a blow there.
 From 7.2 on they're written CUT seconds late (the lone fire lost two beats after the score was written): when() puts them right.
-  0.3 the wall · 2.4 the lone fire · 7.2 to 13.8 it builds · 13.8 silence · 14.4 FIRST DROP · 26.4 the burst · 29.4 their fire goes out, silence · 31.2 THE TITLE"""
+  0.6 the wall · 2.4 the lone fire · 7.2 to 13.8 it builds · 13.8 silence · 14.4 FIRST DROP · 24 the music falls away, they come for your fire · 27.6 the mace: SECOND DROP
+and from there with OFF more seconds on top: 28.2 (30) at their fire · 29.4 (31.2) it goes out, silence · 31.2 (33) THE TITLE"""
 import sys, wave
 import numpy as np
-SR, B, CUT = 48000, 0.6, 1.2
-when = lambda t: t - CUT if t > 7.19 else t
+SR, B, CUT, OFF = 48000, 0.6, 1.2, 0
+when = lambda t: t - CUT + OFF if t > 7.19 else t
 FX, OUT, SECS = sys.argv[1], sys.argv[2], float(sys.argv[3])
 N = int(round(SECS * SR)); R = np.random.default_rng(7)
 hz = lambda n: 440 * 2 ** ((n - 69) / 12)
@@ -80,8 +81,8 @@ def boom(t, v=1.0, big=False, wet=0.35): put('hits', t, IMP2 if big else IMP, v,
 def drum(t, x, v, pan=0.0, wet=0.1): put('drums', t, x, v, pan, wet)
 
 # ---- the hook ----
-put('hits', 0.0, whoosh(0.32, 0.93), 0.4, -0.3, 0.2)
-boom(0.3, 1.35, True, 0.3); drum(0.3, SN, 0.8, 0, 0.3); drum(0.3, TK[1], 1.0, 0, 0.3); drum(0.3, CR, 0.4, 0, 0.2); put('low', 0.3, braam(26, 1.9), 0.62, 0, 0.25)
+put('hits', 0.0, whoosh(0.62, 0.93), 0.4, -0.3, 0.2); put('low', 0.0, saw(hz(26), 0.62, 0.12) * adsr(0.62, 0.05, 0.05), 0.16)
+boom(0.6, 1.35, True, 0.3); drum(0.6, SN, 0.8, 0, 0.3); drum(0.6, TK[1], 1.0, 0, 0.3); drum(0.6, CR, 0.4, 0, 0.2); put('low', 0.6, braam(26, 1.7), 0.62, 0, 0.25)
 
 # ---- the lone fire: a drone that rises, a heartbeat, the tune for the first time, very small ----
 def crackle(s, v):
@@ -131,14 +132,13 @@ def pad(t, notes, s, v):
     for i, n in enumerate(notes): put('notes', t, (saw(hz(n), s, 0.2, 0.1, 0.004) + saw(hz(n), s, 0.2, 0.1, -0.005)) * adsr(s, 0.02, 0.12, 0.75, 0.3), v, (-0.6, 0.5, -0.3, 0.6)[i % 4], 0.25)
 def bass(t, n, s=0.27, v=1.0): x = np.tanh(1.6 * (saw(hz(n), s, 0.16) + 0.7 * np.sin(2 * np.pi * hz(n) * tt(s)))); put('low', t, x * adsr(s, 0.004, 0.05, 0.7, 0.1), 0.27 * v)
 
-# ---- THE FIRST DROP: 14.4 to 26.4, five bars ----
+# ---- THE FIRST DROP: 14.4 to 24, four bars ----
 boom(14.4, 1.0, True); put('low', 14.4, braam(26, 2.0), 0.5, 0, 0.3); put('drums', 14.4, CR, 0.32, 0.2, 0.2)
 KS, TS_ = (0, 3, 6, 10, 11), {0: .7, 2: .3, 3: .5, 6: .55, 7: .3, 8: .4, 10: .5, 11: .32, 13: .3, 14: .5, 15: .42}
-for b in range(5):
-    t0 = 14.4 + b * 2.4; root, ch = CH[b]; heavy = b == 4
+for b in range(4):
+    t0 = 14.4 + b * 2.4; root, ch = CH[b]; heavy = b == 3
     for s in range(16):
         t = t0 + s * 0.15
-        if 18.6 - 1e-6 <= t < 19.2 - 1e-6: continue        # the mace is wound up: everything holds its breath
         if heavy:                                         # Golem on Golem: half as many, twice as heavy
             if s in (0, 8): drum(t, K, 1.0, 0, 0.1); drum(t, TK[0], 0.95, 0, 0.3)
             if s in (4, 12): drum(t, SN, 0.7, 0, 0.3)
@@ -150,23 +150,40 @@ for b in range(5):
             drum(t, OH if s % 4 == 2 else HT, 0.17 if s % 4 == 2 else 0.1, 0.35, 0.05)
         if s % 2 == 0: bass(t, root + (12 if s in (6, 14) else 0), 0.27 if s % 4 else 0.29)
         put('notes', t, stab(root + (24 if s % 4 in (0, 3) else 12), 0.15, 0.12), 0.15, 0.5 * (-1) ** s, 0.12)
-    if b != 1: pad(t0, ch, 2.4, 0.07)
-    else: pad(t0, ch, 1.8, 0.07)
+    pad(t0, ch, 2.4, 0.07)
     q = t0
     for d, n in TUNE[b]:
         s = d * B
-        if q < 18.6 - 1e-6 or q >= 19.2 - 1e-6: lead(q, n, min(s, 18.6 - q) if q < 18.6 else s, 0.95)
-        q += s
-boom(15.0, 0.55); put('hits', 18.0, whoosh(0.5, 0.2), 0.25, -0.2, 0.2); drum(18.0, CR, 0.2, -0.2, 0.2)
-put('hits', 18.45, riser(0.75), 0.5, 0, 0.1); boom(19.2, 0.95, True); drum(19.2, CR, 0.34, 0.1, 0.25)                             # the mace
-drum(20.4, CR, 0.18, 0.3, 0.2); drum(21.0, TK[0], 0.8, 0, 0.3); put('hits', 21.2, swell(CR, 1.0), 0.28, 0, 0.1); boom(22.2, 0.95, True); drum(22.2, CR, 0.3, -0.1, 0.25)   # the shell: away, down
-boom(24.0, 0.8); put('low', 24.0, braam(26, 1.2), 0.55, 0, 0.25); boom(25.2, 0.95, True); put('low', 25.2, braam(26, 1.2), 0.55, 0, 0.25); drum(25.2, CR, 0.3, 0.1, 0.25)
+        lead(q, n, s, 0.95); q += s
+boom(15.0, 0.55)
+drum(18.0, CR, 0.2, 0.3, 0.2); drum(18.6, TK[0], 0.8, 0, 0.3); put('hits', 18.8, swell(CR, 1.0), 0.28, 0, 0.1); boom(19.8, 0.95, True); drum(19.8, CR, 0.3, -0.1, 0.25)   # the shell: away, down
+boom(21.6, 0.8); put('low', 21.6, braam(26, 1.2), 0.55, 0, 0.25); boom(22.8, 0.95, True); put('low', 22.8, braam(26, 1.2), 0.55, 0, 0.25); drum(22.8, CR, 0.3, 0.1, 0.25)
 
-# ---- the burst: a hit on every cut, closer and closer, over a riser, to their fire ----
-for t, v in ((26.4, 0.75), (27.0, 0.75), (27.6, 0.7), (27.9, 0.75), (28.2, 0.8), (28.8, 0.8)): boom(t, v, False, 0.2); drum(t, K, 0.9); drum(t, TK[0], 0.7, 0, 0.2)
-boom(26.57, 0.5, False, 0.2)                              # the fireball bursts
-put('hits', 26.4, riser(3.0), 0.6, 0, 0.12)
-for i in range(12): t = 26.4 + i * 0.15; drum(t, SN, 0.2 + 0.03 * i, 0.2 * (-1) ** i, 0.12); drum(t, TK[1 + i % 3], 0.4, -0.35 * (-1) ** i, 0.12); bass(t, 34 if t < 27.59 else 36, 0.14, 0.9); put('notes', t, stab((46 if t < 27.59 else 48) + (12 if i % 3 == 0 else 0), 0.15, 0.1), 0.2, 0.4 * (-1) ** i, 0.12)
+# ---- they come for your fire: 24 to 27.6. Everything falls away but a heart that quickens, the fire, and the tune alone; then it winds up, and stops for a breath ----
+drum(24.0, TK[0], 0.7, 0, 0.6); put('air', 24.0, crackle(3.3, 0.5), 0.5, -0.1, 0.1)
+for t, v in ((24.6, .4), (25.5, .46), (26.25, .52), (26.85, .6)): heart(t, v)
+for b, n in ((24.6, 74), (25.2, 77), (25.8, 82), (26.4, 81)): put('lead', b, bell(n), 0.24, 0.1, 0.8)
+t = tt(3.3); q = t / 3.3
+for n, d, p in ((50, 0.003, -0.5), (57, -0.003, 0.5), (62, 0.002, 0.0)): put('notes', 24.0, saw(hz(n), 3.3, 0.5 - 0.4 * q, 0, d) * np.minimum(1, t / 0.6) * (0.25 + 0.75 * q ** 2) * np.clip((3.28 - t) / 0.02, 0, 1), 0.1, p, 0.3)
+put('hits', 25.2, riser(2.1), 0.55, 0, 0.12)
+for i in range(12): t = 26.4 + i * 0.075; drum(t, SN, 0.12 + 0.028 * i, 0.2 * (-1) ** i, 0.12); drum(t, TK[1 + i % 3], 0.16 + 0.03 * i, -0.3 * (-1) ** i, 0.12)
+
+# ---- THE SECOND DROP: 27.6, the mace; the tune at its highest over the heaviest drums of all ----
+boom(27.6, 1.25, True, 0.4); put('low', 27.6, braam(26, 2.2), 0.6, 0, 0.3); drum(27.6, CR, 0.42, 0.1, 0.3)
+for s in range(16):
+    t = 27.6 + s * 0.15
+    if s in (0, 3, 6, 8, 10, 11, 14): drum(t, K, 1.0 if s in (0, 6, 8) else 0.8, 0, 0.05)
+    if s in (4, 12): drum(t, SN, 0.9, 0, 0.3)
+    if s in TS_: drum(t, TK[(s * 5) % 4], TS_[s] * 1.15, 0.35 * (-1) ** s, 0.2)
+    drum(t, OH if s % 4 == 2 else HT, 0.18 if s % 4 == 2 else 0.11, 0.35, 0.05); put('notes', t, stab(38 + (24 if s % 4 in (0, 3) else 12), 0.15, 0.12), 0.17, 0.5 * (-1) ** s, 0.12)
+    if s % 2 == 0: bass(t, 38 + (12 if s in (6, 14) else 0), 0.28, 1.05)
+pad(27.6, CH[4][1], 2.4, 0.085); q = 27.6
+for d, n in TUNE[4]: lead(q, n, d * B, 1.1); q += d * B
+boom(29.4, 0.85, True); drum(29.4, CR, 0.3, -0.2, 0.25)    # the fireball, through their wall
+
+# ---- at their fire: closer and closer, till it goes out ----
+OFF = 1.8
+boom(28.2, 0.8); boom(28.8, 0.8); put('hits', 28.2, riser(1.2), 0.5, 0, 0.12)
 for i in range(16): t = 28.2 + i * 0.075; drum(t, SN, 0.24 + 0.022 * i, 0.2 * (-1) ** i, 0.08); drum(t, TK[3 - i % 2], 0.3 + 0.02 * i, 0, 0.08)
 for i in range(8): bass(28.2 + i * 0.15, 37, 0.14, 0.95); put('lead', 28.2 + i * 0.15, pulse(hz(81 + i % 2), 0.14, 0.25) * adsr(0.14, 0.003, 0.04), 0.12 + 0.012 * i, 0, 0.2)
 drum(29.4, TK[0], 0.75, 0, 0.12); drum(29.4, K, 0.8)       # the last blow, and it all stops
@@ -196,16 +213,18 @@ def gate(windows):                                        # the silences: what s
     for a, b, k in windows: g = np.where(T >= a, np.where(T < b, np.maximum(k, np.exp(-(T - a) / 0.055)), g), g)
     return g
 music = (BUS['low'] * 0.9 + BUS['notes'] * 0.8 + BUS['lead'] * 1.25) * DUCK[:, None]; hits = BUS['hits'] * 0.62 + BUS['drums'] * 0.72
-quiet = gate([(2.02, 2.4, 0.12), (13.9 - CUT, 14.4 - CUT, 0.012), (29.5 - CUT, 31.2 - CUT, 0.02)])[:, None]
+quiet = gate([(2.02, 2.4, 0.12), (13.9 - CUT, 14.4 - CUT, 0.012), (27.33 - CUT, 27.6 - CUT, 0.03), (31.3 - CUT, 33.0 - CUT, 0.02)])[:, None]
 if len(sys.argv) > 4 and sys.argv[4] == 'nofx': fx *= 0
 mix = (music + hits + room * 0.42) * quiet + BUS['air'] * 0.55 + fx * 0.55 * np.maximum(quiet, 0.35)
 def tilt(x):                                              # less rumble, more knock and air: most people will hear it on a phone
     f = np.fft.rfftfreq(N, 1 / SR) + 1e-9; d = -6.5 / (1 + (f / 135) ** 3) + 4.5 / (1 + (1500 / f) ** 1.5) - 30 / (1 + (f / 24) ** 4)
     return np.stack([np.fft.irfft(np.fft.rfft(x[:, c]) * 10 ** (d / 20), N) for c in (0, 1)], 1)
 mix = tilt(mix)
+# A phone plays nothing much under 300 Hz, and there the build was all but silent. So the low drums get the overtones an ear hears the low note out of.
+low = np.stack([band(mix[:, c], 45, 190) for c in (0, 1)], 1); over = np.abs(low); mix = mix + 1.1 * np.stack([band(over[:, c], 200, 1100) for c in (0, 1)], 1)
 # The bass goes out of it as each drop comes, so that it comes back WITH the drop (how build-ups are made: Solberg and Dibben, 2019)
-thin = np.interp(T + CUT, [12.6, 13.7, 14.39, 14.4, 28.2, 29.2, 29.39, 29.4], [0, 1, 1, 0, 0, 1, 1, 0])[:, None]; mix = mix * (1 - thin) + thin * np.stack([band(mix[:, c], 240) for c in (0, 1)], 1)
-mix *= np.interp(T + CUT, [14.39, 14.4, 26.4, 29.4, 31.1, 31.19], [1, 0.84, 0.84, 0.95, 0.95, 1.12])[:, None]   # the title is the biggest thing in it, so the first drop leaves it room
+thin = np.interp(T + CUT, [12.6, 13.7, 14.39, 14.4, 25.8, 27.0, 27.59, 27.6, 30.0, 31.0, 31.19, 31.2], [0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1, 0])[:, None]; mix = mix * (1 - thin) + thin * np.stack([band(mix[:, c], 240) for c in (0, 1)], 1)
+mix *= np.interp(T + CUT, [7.2, 14.39, 14.4, 27.59, 27.6, 32.9, 32.99], [1.25, 1.1, 0.8, 0.8, 0.98, 0.98, 1.14])[:, None]   # each drop is bigger than the last, and the title is the biggest of all
 mix = np.tanh(mix * 0.42) / 0.42                           # a little warmth, and the first of the peaks
 
 def lufs(x):                                              # ITU-R BS.1770, gated
