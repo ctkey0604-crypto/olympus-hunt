@@ -779,6 +779,20 @@ function joinMask(map, tx, ty) {
   const wood = (x, y) => { const v = k(x, y); return v === 1 || (v === 3 && !blockDoor(x, y)); };
   return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
 }
+// A turret's fire, k of the way from a shot (0) to the next (1). The shot takes all of it: coals are left glowing in the bowl, an ember grows out
+// of them and rises, and only as it's ready does the flame stand up on it, sparks drawn in. (Connor: "still a bright little fire on top of it while it dims")
+export function turretFire(ctx, X, bot, k, t, flame, seed = 0) {
+  const grow = clamp((k - 0.12) / 0.8, 0, 1), last = clamp((k - 0.78) / 0.22, 0, 1), r = Math.round(7 * Math.sqrt(grow)), Y = Math.round(bot - 38 - 6 * grow);
+  const heat = 0.5 + 0.5 * Math.sin(t * 5 + seed); ctx.globalAlpha = 0.35 + 0.35 * heat; ctx.fillStyle = k < 0.5 ? '#b8392b' : '#ff8a2b'; ctx.fillRect(X - 5, bot - 38, 2, 1); ctx.fillRect(X + 4, bot - 38, 2, 1); ctx.fillRect(X - 1, bot - 37, 2, 1); ctx.globalAlpha = 1;
+  if (k < 0.3) for (let i = 0; i < 2; i++) { const p = (t * 0.9 + i / 2) % 1; ctx.globalAlpha = 0.45 * (1 - p) * (1 - k / 0.3); ctx.fillStyle = '#8d867d'; ctx.fillRect(Math.round(X - 1 + Math.sin(p * 5 + i * 3) * 3), Math.round(bot - 41 - p * 14), 2, 2); ctx.globalAlpha = 1; }   // a wisp off the coals
+  if (r < 2) return;
+  if (last && k < 1) { ctx.globalAlpha = 0.25 * last; disc(ctx, X, Y, 12, 11, '#ffb347'); ctx.globalAlpha = 1; }
+  const [rim, mid, core] = k < 0.45 ? ['#7a2a20', '#b8392b', null] : k < 0.78 ? ['#b8392b', '#e0662a', '#ff8a2b'] : ['#d9493b', '#ff8a2b', '#ffd463'];   // dull red, orange, gold
+  disc(ctx, X, Y, r + 1, r + 1, INK); disc(ctx, X, Y, r, r, rim); if (r > 2) disc(ctx, X, Y, r - 2, r - 2, mid); if (core && r > 4) disc(ctx, X, Y - 1, r - 4, r - 4, core);
+  if (last) { ctx.fillStyle = '#fff6d0'; ctx.fillRect(X - 1, Y - 3, 2, 2); } if (last > 0.35) { flames(ctx, X, Y - 3, 6, 2 + 5 * last, t, flame, seed); }
+  if (last && k < 1) for (let i = 0; i < 8; i++) { const p = (last * 1.6 + i / 8) % 1, w = i * 0.785 + last * 2, R = 15 * (1 - p), n = p < 0.6 ? 2 : 1; ctx.fillStyle = i & 1 ? '#ffd463' : flame[1]; ctx.fillRect(Math.round(X + Math.cos(w) * R), Math.round(Y + Math.sin(w) * R), n, n); }
+  if (k === 1) { const ph = (t * 0.8 + (seed % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(X + Math.sin(ph * 7 + seed) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1; }
+}
 // A piece just built rises out of the ground: short and wide, then up past its height and settling (a quarter second).
 const RISE = 0.28;
 function drawPiece(ctx, m, b, t, o, tags) {
@@ -809,7 +823,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
     const gun = b.kind === 'mortar' ? manning(m, b) : null, lean = gun ? Math.round(Math.cos(gun.aim) * 2) : 0, left = b.kind === 'mortar' ? (b.ready || 0) - m.time : 0;   // (a mortar leans the way it's aimed; left: until it's loaded)
-    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
+    const s = buildingSprite(b.kind, tm.color, tm.shade, tm.light, lean, b.kind === 'turret' ? 1 : b.kind !== 'mortar' ? 0 : left <= 0 ? 2 : left < SHELL.every * 0.55 ? 1 : 0), bot = (b.ty + 2) * TS, pa = o.fx && o.fx.pulse.get(b.id);
     if (pa !== undefined) {                            // a payout: a little squash and stretch
       const k = Math.sin((pa / 0.4) * Math.PI);
       ctx.save(); ctx.translate(x0 + TS, bot); ctx.scale(1 + 0.07 * k, 1 - 0.1 * k); ctx.drawImage(s.c, -TS - s.ax, -s.ay); ctx.restore();
@@ -826,18 +840,9 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     }
     if (b.kind === 'armory') for (let k = 0; k < (b.level || 1); k++) { ctx.fillStyle = INK; ctx.fillRect(x0 + 11 + k * 4, bot - 22, 4, 4); ctx.fillStyle = '#ebc152'; ctx.fillRect(x0 + 12 + k * 4, bot - 21, 2, 2); }   // its level, in gold pips
     if (b.kind === 'outpost' && Math.floor(t * 8 + b.id) % 3) { ctx.fillStyle = tm.flame[1]; ctx.fillRect(x0 + 21 + (Math.floor(t * 9) % 3), bot - 9, 2, 2); ctx.fillStyle = tm.flame[2]; ctx.fillRect(x0 + 22, bot - 10, 1, 1); }   // the brazier
-    if (b.kind === 'turret') {                         // the ember flickers, and sparks drift up from it
-      const at = o.fx && o.fx.lobbed.get(b.id), X = x0 + TS, Y = bot - 44;
-      if (at !== undefined) {                            // it has just fired: burnt low, then it gathers again, sparks drawn in as it's about to
-        const a = t - at, k = clamp(a / BUILDINGS.turret.every, 0, 1), left = BUILDINGS.turret.every - a;
-        ctx.globalAlpha = 0.7 * (1 - k); disc(ctx, X, Y, 7, 7, '#4a2018'); ctx.globalAlpha = 1;
-        if (left < 0.7 && left > 0) {
-          const q = 1 - left / 0.7, r = 2 + Math.round(q * 3); ctx.globalAlpha = 0.25 * q; disc(ctx, X, Y, 12, 11, '#ffb347'); ctx.globalAlpha = 1; disc(ctx, X, Y, r, r, '#ffd463'); disc(ctx, X, Y, r - 1, r - 1, '#fff6d0');
-          for (let i = 0; i < 8; i++) { const p = (q * 1.6 + i / 8) % 1, w = i * 0.785 + q * 2, R = 15 * (1 - p); ctx.fillStyle = i & 1 ? '#ffd463' : tm.flame[1]; ctx.fillRect(Math.round(X + Math.cos(w) * R), Math.round(Y + Math.sin(w) * R), p < 0.6 ? 2 : 1, p < 0.6 ? 2 : 1); }
-        }
-      }
-      flames(ctx, x0 + TS, bot - 47, 6, 7, t, tm.flame, b.id);
-      const ph = (t * 0.8 + (b.id % 5) * 0.2) % 1; ctx.globalAlpha = 1 - ph; ctx.fillStyle = '#ffd463'; ctx.fillRect(Math.round(x0 + TS + Math.sin(ph * 7 + b.id) * 5), Math.round(bot - 52 - ph * 12), 1, 1); ctx.globalAlpha = 1;
+    if (b.kind === 'turret') {
+      const at = o.fx && o.fx.lobbed.get(b.id);
+      turretFire(ctx, x0 + TS, bot, at === undefined ? 1 : clamp((t - at) / BUILDINGS.turret.every, 0, 1), t, tm.flame, b.id);
     }
     if (b.kind === 'mortar' && left < 0.45) {          // a mortar: all but loaded, a shell hops from the pile into its mouth; then it catches, and burns down there until it's fired
       const [mx, my] = mortarMouth(lean), X = x0 + mx, Y = bot + my, lit = clamp(-left / 0.25, 0, 1);
