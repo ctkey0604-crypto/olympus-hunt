@@ -8,7 +8,7 @@ import { firstBlock, bodies } from '../shared/physics.js';
 import { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } from '../shared/combat.js';
 import { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } from '../shared/build.js';
 import { lerp, clamp, angDiff } from '../shared/util.js';
-import { mechSprite, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
+import { mechSprite, mechShift, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } from './art.js';
 import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, EARTH } from './parts.js';
@@ -997,14 +997,17 @@ function drawBlast(ctx, p, x, y, t, skin) {
 }
 // The Golem: the picture for the way it faces, its fire (lower as it burns down), cracks as it's beaten, and the crystal
 // glinting. Coming to life it rises out of the ground, then its eyes catch.
+// Which picture of its slam: up in the first part of the wind-up and held there (that's the warning), down fast at the end of it so the fists are in
+// the ground just as it hits, a moment there, and up again.
+const slamPose = (t, S) => { const q = t / S.windup, r = (t - S.windup) / S.recover; return q < 0.06 ? 0 : q < 0.42 ? 1 + Math.min(3, Math.floor((q - 0.06) / 0.09)) : q < 0.84 ? 5 : q < 0.92 ? 6 : q < 1 ? 7 : r < 0.5 ? 8 : r < 0.64 ? 9 : r < 0.78 ? 10 : r < 0.92 ? 11 : 0; };
 const MECH_WHITE = new Map(), MECH_VIEW = ['side', 'fdiag', 'front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag'];
 function drawMech(ctx, m, f, x, y, fx, o, tags) {
   const t = o.time, M = m.cfg.mech, tm = TEAMS[f.team], isMe = o.me && f.id === o.me.id, a = f.act, k = clamp(f.mech.hp / f.mech.max, 0, 1);
   const way = Math.round(f.aim / (Math.PI / 4)) & 7, view = MECH_VIEW[way], flip = way > 2 && way < 6;   // (one of eight: right, lower right, down, …)
-  const S = WEAPONS.slam, arms = a && a.type === 'swing' ? (a.t < S.windup ? (a.t > S.windup * 0.25 ? 'up' : 'rest') : a.t < S.windup + 0.4 ? 'slam' : 'rest') : 'rest';
+  const S = WEAPONS.slam, pose = a && a.type === 'swing' ? slamPose(a.t, S) : 0, { hx, hy, bx, by: bd } = mechShift(view, pose);
   const leg = f.moving && !(a && a.t > S.windup) ? [1, 0, 2, 0][Math.floor(t * 5 + f.id) % 4] : 0;
   const waking = f.mech.wakeT - m.time, up = clamp((M.wake - waking) / 1.2, 0.05, 1), lit = waking < 1.2 && !f.empty;   // (its eyes and its fire wake with someone in it)
-  const spr = dressed(mechSprite(view, arms, leg, tm.color, tm.shade, tm.light), 'golem', f.mech.skin || 0, tm); let img = spr.c;
+  const spr = dressed(mechSprite(view, pose, leg, tm.color, tm.shade, tm.light), 'golem', f.mech.skin || 0, tm); let img = spr.c;
   if ((fx.flashes.get(f.id) || 0) > 0) { img = MECH_WHITE.get(spr.c); if (!img) {                       // (half white: something this big, hit this often, would strobe the screen)
       img = document.createElement('canvas'); img.width = spr.c.width; img.height = spr.c.height;
       const g = img.getContext('2d'); g.drawImage(spr.c, 0, 0); g.globalCompositeOperation = 'source-atop'; g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, 0, img.width, img.height); MECH_WHITE.set(spr.c, img);
@@ -1026,17 +1029,18 @@ function drawMech(ctx, m, f, x, y, fx, o, tags) {
   }
   if (up >= 1) {
     const fl = tm.flame, eye = lit ? fl[2] : '#4a3a30';
+    const ex = x + hx * d, ey = feet + hy, mx = x + bx * d, my = feet + bd, held = pose > 6 && pose < 11;   // (held: its arms are across its chest)
     ctx.fillStyle = eye;
-    if (view === 'front') { ctx.fillRect(x - 4, feet - 47, 3, 1); ctx.fillRect(x + 1, feet - 47, 3, 1); if (lit) flames(ctx, x, feet - 25, 7, 3 + 6 * k, t, fl, f.id); }
-    else if (view === 'fdiag') { ctx.fillRect(flip ? x - 6 : x + 3, feet - 47, 3, 1); ctx.fillRect(flip ? x - 10 : x + 8, feet - 47, 2, 1); if (lit && arms !== 'slam') flames(ctx, x + 3 * d, feet - 25, 6, 3 + 6 * k, t, fl, f.id); }
-    else if (view === 'side') ctx.fillRect(flip ? x - 14 : x + 12, feet - 48, 2, 1);
+    if (view === 'front') { ctx.fillRect(ex - 4, ey - 47, 3, 1); ctx.fillRect(ex + 1, ey - 47, 3, 1); if (lit && !held) flames(ctx, mx, my - 25, 7, 3 + 6 * k, t, fl, f.id); }
+    else if (view === 'fdiag') { ctx.fillRect(flip ? ex - 6 : ex + 3, ey - 47, 3, 1); ctx.fillRect(flip ? ex - 10 : ex + 8, ey - 47, 2, 1); if (lit && !held) flames(ctx, mx + 3 * d, my - 25, 6, 3 + 6 * k, t, fl, f.id); }
+    else if (view === 'side') ctx.fillRect(flip ? ex - 14 : ex + 12, ey - 48, 2, 1);
     if (view !== 'front' && view !== 'fdiag') {            // the crystal: a glow that breathes, brighter glints
-      const gx = view === 'back' ? x : x - (view === 'side' ? 16 : 8) * d, gy = feet - 33, p = 0.5 + 0.5 * Math.sin(t * 4 + f.id);
+      const gx = view === 'back' ? mx : mx - (view === 'side' ? 16 : 8) * d, gy = my - 33, p = 0.5 + 0.5 * Math.sin(t * 4 + f.id);
       ctx.globalAlpha = 0.10 + 0.10 * p; ellipse(ctx, gx, gy, 11, 13, '#7fe9ff'); ctx.globalAlpha = 1;
       if (p > 0.8) { ctx.fillStyle = '#ffffff'; ctx.fillRect(gx - 3, gy - 4, 1, 3); ctx.fillRect(gx - 4, gy - 3, 3, 1); }
     }
-    if (k < 0.66) { pline(ctx, x - 7 * d, feet - 40, x - 4 * d, feet - 34, INK); pline(ctx, x - 4 * d, feet - 34, x - 7 * d, feet - 29, INK); }
-    if (k < 0.33) { pline(ctx, x + 7 * d, feet - 41, x + 5 * d, feet - 33, INK); pline(ctx, x + 5 * d, feet - 33, x + 8 * d, feet - 22, INK); }
+    if (k < 0.66 && !held) { pline(ctx, mx - 7 * d, my - 40, mx - 4 * d, my - 34, INK); pline(ctx, mx - 4 * d, my - 34, mx - 7 * d, my - 29, INK); }
+    if (k < 0.33 && !held) { pline(ctx, mx + 7 * d, my - 41, mx + 5 * d, my - 33, INK); pline(ctx, mx + 5 * d, my - 33, mx + 8 * d, my - 22, INK); }
   }
   if (m.time < f.slowT && Math.floor(t * 6 + f.id) % 3 === 0) { ctx.fillStyle = '#cfefff'; ctx.fillRect(Math.round(x - 12 + ((t * 13 + f.id) % 24)), Math.round(y - 34 + ((t * 7) % 30)), 1, 1); }
   if (a && a.type === 'swing' && !a.struck) {              // where its fists are coming down, for everyone: get out of there

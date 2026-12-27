@@ -581,7 +581,7 @@ function barrel(x, mid, bot, lean, col, shade, light, hot) {
 }
 // lean, hot: a Mortar's (the way it's aimed; how far it has loaded, 0 to 2: BORE).
 export function buildingSprite(kind, col, shade, light, lean = 0, hot = 0) {
-  if (kind === 'mech') return { c: mechSprite('front', 'rest', 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
+  if (kind === 'mech') return { c: mechSprite('front', 0, 0, col, shade, light).c, ax: 14, ay: 60 };   // (the build bar and the preview)
   return cached('bld' + kind + col + (lean || '') + (hot ? 'hot' + hot : ''), 40, 64, 4, 61, (x, sx, sy) => {
     const L = sx, R = sx + 32, B = sy, mid = sx + 16;
     ellipse(x, mid + 1, B, 17, 4, 'rgba(0,0,0,.3)');
@@ -688,94 +688,124 @@ function makeShadow(kind, v) {
 }
 
 // THE GOLEM: a giant of cut stone with the team's fire in its chest and its colours on its shoulders. Five views (front,
-// back, side facing right, and the two between: 'fdiag' to the lower right, 'bdiag' to the upper right), arms at rest, raised, or down in a slam, and three leg positions (standing, one, the other).
-// The crystal on its back is its weak spot, so it's drawn big and bright, and its tips show from the front too. Its feet
-// stand at 30, 56. The fire and the crystal's glow are drawn over it every frame (render.js).
+// back, side facing right, and the two between: 'fdiag' to the lower right, 'bdiag' to the upper right), three leg positions (standing, one, the
+// other), and its slam as MECH_SLAM pictures in a row. The crystal on its back is its weak spot, so it's drawn big and bright, and its tips show
+// from the front too. Its feet stand at 30, 56 (74 in the taller pictures of a slam). The fire and the crystal's glow are drawn over it every frame (render.js).
+//
+// Its arms are two solid pieces and a fist, on a shoulder and an elbow, and they are ALWAYS as long as they are: seen from the front they can look
+// shorter, never longer (Connor: "it just pops up with their arms having like an extra length on them"). What gets the fists to the ground is the
+// body: it crouches, leans in and hunches over them.
+// A pose: which way the upper arm and the forearm point (0 straight down, 90 ahead, 180 straight up), how far in the fists come together, how far the
+// body leans ahead, sinks at the knees, and how far its shoulders hunch below that.
+const POSE = [ // upper, fore, in, lean, sink, hunch
+  [4, 9, 0, 0, 0, 0],                                      // 0 at rest
+  [28, 84, 0, -1, 1, 0], [66, 128, 0, -2, 0, 0], [108, 160, 0, -2, 0, 0], [146, 182, 0, -3, -1, 0],   // 1 to 4 the fists go up
+  [170, 186, 0, -3, -1, 0],                                // 5 held up there
+  [118, 138, 0.1, 1, 0, 0], [78, 74, 0.2, 5, 3, 2],        // 6, 7 they come down
+  [36, 16, 0.32, 7, 6, 5],                                 // 8 in the ground
+  [30, 20, 0.2, 5, 4, 3], [20, 18, 0.1, 3, 2, 2], [10, 14, 0, 1, 1, 0],   // 9 to 11 it gets up
+];
+export const MECH_SLAM = POSE.length;
+export const MECH_ARM = [10, 11];                        // upper arm, forearm
+const AHEAD = { side: [1, 0], fdiag: [0.75, 0.4], front: [0, 0.5], bdiag: [0.75, -0.4], back: [0, -0.5] };   // where "ahead" goes on the screen
+// How far a pose moves its head and shoulders (hx, hy) and its body (bx, by) from where they are at rest.
+export function mechShift(view, pose) { const [, , , lean, sink, hunch] = POSE[pose], [fx, fy] = AHEAD[view]; return { hx: Math.round(fx * lean), hy: Math.round(fy * lean) + sink + hunch, bx: Math.round(fx * lean * 0.5), by: Math.round(fy * lean * 0.5) + sink }; }
+// One arm on the screen: shoulder, elbow, fist. s: which side of its body, -1 or 1 (0: seen from the side, nothing to bring together).
+export function mechArm(view, pose, s, sx, sy) {
+  const P = POSE[pose], [fx, fy] = AHEAD[view], out = [[sx, sy]];
+  for (const i of [0, 1]) {
+    const a = P[i] * Math.PI / 180; let X = Math.sin(a) * fx - s * P[2] * (view === 'side' ? 0 : 1) * (i ? 1.3 : 0.7), Y = Math.cos(a) + Math.sin(a) * fy; const n = Math.max(1, Math.hypot(X, Y)); X /= n; Y /= n;
+    const [px, py] = out[i]; out.push([px + X * MECH_ARM[i], py + Y * MECH_ARM[i]]);
+  }
+  return out;
+}
 export const MECH_AX = 30, MECH_AY = 56;
-export function mechSprite(view, arms, leg, col, shade, light) {
-  return cached('mech' + view + arms + leg + col, 60, 62, MECH_AX, MECH_AY, (x, cx, by) => {
-    const MID = '#a99d86', DARK = '#8f8470', HI = '#c9bea6', DEEP = '#6f6554';
+export function mechSprite(view, pose, leg, col, shade, light) {
+  const tall = pose > 0;                                   // (room for its fists over its head and out in front)
+  return cached('mech' + view + pose + '.' + leg + col, tall ? 76 : 60, tall ? 82 : 62, tall ? 38 : MECH_AX, tall ? 74 : MECH_AY, (x, cx, by) => {
+    const MID = '#a99d86', DARK = '#8f8470', HI = '#c9bea6', DEEP = '#6f6554', { hx, hy, bx, by: bd } = mechShift(view, pose);
     const slab = (l, t, r, b, fill = MID) => { box(x, l, t, r, b, fill); x.fillStyle = HI; x.fillRect(l, t, r - l, 1); x.fillRect(l, t, 1, b - t); x.fillStyle = fill === MID ? DARK : DEEP; x.fillRect(r - 2, t + 1, 2, b - t - 1); x.fillRect(l + 1, b - 2, r - l - 1, 2); };
     const crystal = (px, py, w, h) => {                   // a tall cut gem, light on its left
       for (let k = 0; k <= h; k++) { const q = Math.round(w * (k < h * 0.35 ? k / (h * 0.35) : 1 - (k - h * 0.35) / (h * 0.65))); x.fillStyle = INK; x.fillRect(px - q - 1, py + k - (k < h / 2 ? 1 : 0), q * 2 + 3, 2); }
       for (let k = 0; k <= h; k++) { const q = Math.round(w * (k < h * 0.35 ? k / (h * 0.35) : 1 - (k - h * 0.35) / (h * 0.65))); x.fillStyle = '#bdf6ff'; x.fillRect(px - q, py + k, q, 1); x.fillStyle = '#4cc9e8'; x.fillRect(px, py + k, q + 1, 1); }
       x.fillStyle = '#ffffff'; x.fillRect(px - 1, py + Math.round(h * 0.2), 1, Math.round(h * 0.3));
     };
-    const fist = (l, t) => { slab(l, t, l + 11, t + 10); x.fillStyle = INK; for (let k = 3; k < 10; k += 3) x.fillRect(l + k, t + 6, 1, 3); };
+    // An arm: a slab of stone from shoulder to elbow, another from elbow to wrist, turned whichever way they point, and the fist.
+    const bone = ([x0, y0], [x1, y1], ink) => {
+      const n = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / n, uy = (y1 - y0) / n, R = ink ? 5 : 4;
+      for (let Y = Math.floor(Math.min(y0, y1) - 6); Y <= Math.max(y0, y1) + 6; Y++) for (let X = Math.floor(Math.min(x0, x1) - 6); X <= Math.max(x0, x1) + 6; X++) {
+        const dx = X + 0.5 - x0, dy = Y + 0.5 - y0, along = dx * ux + dy * uy, off = dy * ux - dx * uy; if (Math.abs(off) > R || along < (ink ? -4 : -3) || along > n + (ink ? 4 : 3)) continue;
+        const lit = off * (ux - uy) * -0.71;               // how far this pixel is out towards the light, up on the left
+        x.fillStyle = ink ? INK : lit > 2.4 ? HI : lit < -2 ? DEEP : DARK; x.fillRect(X, Y, 1, 1);
+      }
+    };
+    const fist = (X, Y) => { const l = Math.round(X - 5.5), t = Math.round(Y - 5); slab(l, t, l + 11, t + 10); x.fillStyle = INK; for (let k = 3; k < 10; k += 3) x.fillRect(l + k, t + 6, 1, 3); };
+    const arm = (s, sx, sy) => { const [a, b, c] = mechArm(view, pose, s, cx + sx + hx, by + sy + hy); bone(a, b, true); bone(b, c, true); bone(a, b); bone(b, c); fist(c[0], c[1]); };
+    const pad = (l, t, w, h) => { l += cx + hx; t += by + hy; box(x, l, t, l + w, t + h, col); x.fillStyle = light; x.fillRect(l, t, w, 1); x.fillStyle = shade; x.fillRect(l, t + h - 2, w, 2); };   // a shoulder, in its team's colour
+    const Cx = cx + bx, By = by + bd, Hx = cx + hx, Hy = by + hy, top = Hy - 42, raised = pose > 0 && pose < 9;   // body, head, the top edge of its body (lower when it hunches)
     const up = [0, 3, 0][leg], up2 = [0, 0, 3][leg];
     if (view === 'side') {
       const fwd = [0, 4, -3][leg];
       slab(cx - 4 - fwd, by - 16 - up2, cx + 6 - fwd, by - up2, DARK);                                // the far leg
-      crystal(cx - 16, by - 45, 7, 26);
-      slab(cx + 3, by - 53, cx + 15, by - 41); x.fillStyle = INK; x.fillRect(cx + 9, by - 49, 6, 3);    // head, looking right
-      if (arms === 'up') slab(cx + 8, by - 52, cx + 15, by - 34, DARK);
-      else if (arms === 'slam') { slab(cx + 10, by - 34, cx + 24, by - 26, DARK); fist(cx + 17, by - 18); }
-      slab(cx - 12, by - 42, cx + 12, by - 14);
-      x.fillStyle = DARK; x.fillRect(cx - 9, by - 27, 7, 1); x.fillRect(cx + 5, by - 31, 1, 6);
-      box(x, cx - 12, by - 20, cx + 12, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 12, by - 17, 24, 1);
+      crystal(Cx - 16, By - 45, 7, 26);
+      if (raised) arm(0, 5, -38);                                                                      // (at rest its far arm is behind it)
+      slab(Hx + 3, Hy - 53, Hx + 15, Hy - 41); x.fillStyle = INK; x.fillRect(Hx + 9, Hy - 49, 6, 3);    // head, looking right
+      slab(Cx - 12, top, Cx + 12, By - 14);
+      x.fillStyle = DARK; x.fillRect(Cx - 9, By - 27, 7, 1); x.fillRect(Cx + 5, By - 31, 1, 6);
+      box(x, Cx - 12, By - 20, Cx + 12, By - 16, col); x.fillStyle = shade; x.fillRect(Cx - 12, By - 17, 24, 1);
       slab(cx - 7 + fwd, by - 16 - up, cx + 4 + fwd, by - up);                                         // the near leg
-      if (arms === 'up') { slab(cx + 1, by - 50, cx + 10, by - 36, DARK); fist(cx + 5, by - 54); }
-      else if (arms === 'slam') { slab(cx + 1, by - 37, cx + 17, by - 28, DARK); slab(cx + 12, by - 30, cx + 21, by - 12, DARK); fist(cx + 13, by - 13); }
-      else { slab(cx - 5, by - 37, cx + 5, by - 20, DARK); fist(cx - 5 - Math.round(fwd / 2), by - 22); }
-      box(x, cx - 9, by - 45, cx + 7, by - 36, col); x.fillStyle = light; x.fillRect(cx - 9, by - 45, 16, 1); x.fillStyle = shade; x.fillRect(cx - 9, by - 38, 16, 2);
+      arm(0, -Math.round(fwd / 3), -38);
+      pad(-9, -45, 16, 9);
       return;
     }
     if (view === 'fdiag') {                               // its front, turned to the right; one flank on the left
-      const f = [0, 2, -2][leg];
-      crystal(cx - 14, by - 51, 4, 16);                                                                // the crystal, over the near shoulder
-      if (arms === 'rest') { slab(cx + 11, by - 37, cx + 20, by - 21, DARK); fist(cx + 12, by - 25); }
-      else if (arms === 'up') { slab(cx + 11, by - 49, cx + 19, by - 34, DARK); fist(cx + 10, by - 55); }
+      const f = [0, 2, -2][leg], over = pose > 6 && pose < 11;                                         // (over: both arms are in front of it)
+      crystal(Cx - 14, By - 51, 4, 16);                                                                // the crystal, over the near shoulder
+      if (!over) arm(1, 15, -39);
       slab(cx + 1 + f, by - 18 - up2, cx + 11 + f, by - 2 - up2, DARK);                                // the far leg
-      slab(cx - 1, by - 53, cx + 11, by - 41);                                                         // head
-      slab(cx - 13, by - 42, cx + 14, by - 14);
-      x.fillStyle = DARK; x.fillRect(cx - 12, by - 41, 7, 26); x.fillStyle = DEEP; x.fillRect(cx - 5, by - 41, 1, 26); x.fillRect(cx - 11, by - 30, 5, 1); x.fillStyle = DARK; x.fillRect(cx + 8, by - 22, 5, 1);
-      box(x, cx - 13, by - 20, cx + 14, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 13, by - 17, 27, 1); x.fillRect(cx - 13, by - 20, 8, 4);
-      x.fillStyle = INK; x.fillRect(cx + 3, by - 48, 3, 3); x.fillRect(cx + 8, by - 48, 2, 3);
-      box(x, cx - 2, by - 36, cx + 9, by - 24, '#2a1e19'); x.fillStyle = DEEP; x.fillRect(cx - 2, by - 36, 11, 1);
+      slab(Hx - 1, Hy - 53, Hx + 11, Hy - 41);                                                         // head
+      slab(Cx - 13, top, Cx + 14, By - 14);
+      x.fillStyle = DARK; x.fillRect(Cx - 12, top + 1, 7, By - 15 - top); x.fillStyle = DEEP; x.fillRect(Cx - 5, top + 1, 1, By - 15 - top); x.fillRect(Cx - 11, By - 30, 5, 1); x.fillStyle = DARK; x.fillRect(Cx + 8, By - 22, 5, 1);
+      box(x, Cx - 13, By - 20, Cx + 14, By - 16, col); x.fillStyle = shade; x.fillRect(Cx - 13, By - 17, 27, 1); x.fillRect(Cx - 13, By - 20, 8, 4);
+      x.fillStyle = INK; x.fillRect(Hx + 3, Hy - 48, 3, 3); x.fillRect(Hx + 8, Hy - 48, 2, 3);
+      box(x, Cx - 2, Math.max(top + 3, By - 36), Cx + 9, By - 24, '#2a1e19'); x.fillStyle = DEEP; x.fillRect(Cx - 2, Math.max(top + 3, By - 36), 11, 1);
       slab(cx - 11 - f, by - 15 - up, cx - f, by + 1 - up);                                            // the near leg
-      box(x, cx + 8, by - 45, cx + 19, by - 37, col); x.fillStyle = light; x.fillRect(cx + 8, by - 45, 11, 1); x.fillStyle = shade; x.fillRect(cx + 8, by - 39, 11, 2);
-      if (arms === 'slam') { slab(cx + 11, by - 36, cx + 21, by - 14, DARK); fist(cx + 12, by - 14); slab(cx - 15, by - 37, cx - 2, by - 27, DARK); slab(cx - 6, by - 31, cx + 5, by - 9, DARK); fist(cx - 3, by - 9); }
-      else if (arms === 'up') { slab(cx - 18, by - 50, cx - 9, by - 35, DARK); fist(cx - 17, by - 54); }
-      else { slab(cx - 19, by - 37, cx - 9, by - 18, DARK); fist(cx - 20 + f, by - 20); }
-      box(x, cx - 21, by - 43, cx - 7, by - 34, col); x.fillStyle = light; x.fillRect(cx - 21, by - 43, 14, 1); x.fillStyle = shade; x.fillRect(cx - 21, by - 36, 14, 2);
+      if (over) arm(1, 15, -39);
+      pad(8, -45, 11, 8);
+      arm(-1, -14, -38);
+      pad(-21, -43, 14, 9);
       return;
     }
     if (view === 'bdiag') {                               // its back, turned to the right: the crystal in full; one flank on the right
       const f = [0, 2, -2][leg];
-      if (arms === 'slam') { fist(cx + 3, by - 38); slab(cx + 9, by - 41, cx + 21, by - 32, DARK); fist(cx + 16, by - 34); }
-      else if (arms === 'up') { slab(cx - 19, by - 50, cx - 11, by - 35, DARK); fist(cx - 19, by - 55); }
-      else { slab(cx - 20, by - 37, cx - 11, by - 21, DARK); fist(cx - 21, by - 25); }
+      arm(-1, -15, -39);
+      if (raised) arm(1, 15, -38);                                                                     // (out in front of it: behind, from here)
       slab(cx - 11 - f, by - 17 - up2, cx - 1 - f, by - 1 - up2, DARK);                                // the far leg
-      slab(cx + 1, by - 52, cx + 13, by - 42, DARK);                                                       // the back of its head
-      slab(cx - 14, by - 42, cx + 13, by - 14);
-      x.fillStyle = DARK; x.fillRect(cx + 3, by - 41, 9, 26); x.fillStyle = DEEP; x.fillRect(cx + 2, by - 41, 1, 26); x.fillRect(cx + 5, by - 28, 5, 1);
-      box(x, cx - 14, by - 20, cx + 13, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 14, by - 17, 27, 1); x.fillRect(cx + 2, by - 20, 11, 4);
+      slab(Hx + 1, Hy - 52, Hx + 13, Hy - 42, DARK);                                                       // the back of its head
+      slab(Cx - 14, top, Cx + 13, By - 14);
+      x.fillStyle = DARK; x.fillRect(Cx + 3, top + 1, 9, By - 15 - top); x.fillStyle = DEEP; x.fillRect(Cx + 2, top + 1, 1, By - 15 - top); x.fillRect(Cx + 5, By - 28, 5, 1);
+      box(x, Cx - 14, By - 20, Cx + 13, By - 16, col); x.fillStyle = shade; x.fillRect(Cx - 14, By - 17, 27, 1); x.fillRect(Cx + 2, By - 20, 11, 4);
       slab(cx + f, by - 15 - up, cx + 11 + f, by + 1 - up);                                            // the near leg
-      box(x, cx - 21, by - 45, cx - 10, by - 37, col); x.fillStyle = light; x.fillRect(cx - 21, by - 45, 11, 1); x.fillStyle = shade; x.fillRect(cx - 21, by - 39, 11, 2);
-      box(x, cx - 14, by - 40, cx, by - 20, DEEP); crystal(cx - 8, by - 46, 7, 27);
-      if (arms === 'up') { slab(cx + 10, by - 50, cx + 19, by - 35, DARK); fist(cx + 9, by - 54); }
-      else if (arms === 'rest') { slab(cx + 10, by - 37, cx + 20, by - 18, DARK); fist(cx + 10 + f, by - 20); }
-      box(x, cx + 7, by - 43, cx + 21, by - 34, col); x.fillStyle = light; x.fillRect(cx + 7, by - 43, 14, 1); x.fillStyle = shade; x.fillRect(cx + 7, by - 36, 14, 2);
+      pad(-21, -45, 11, 8);
+      box(x, Cx - 14, Math.max(top + 2, By - 40), Cx, By - 20, DEEP); crystal(Cx - 8, By - 46, 7, 27);
+      if (!raised) arm(1, 15, -38);
+      pad(7, -43, 14, 9);
       return;
     }
-    const back = view === 'back', A = arms === 'up' ? by - 54 : arms === 'slam' ? by - 14 : by - 24;
-    if (!back) { crystal(cx - 9, by - 50, 3, 10); crystal(cx + 9, by - 50, 3, 10); }                  // the crystal's tips, over its shoulders
+    const back = view === 'back';
+    if (!back) { crystal(Cx - 9, By - 50, 3, 10); crystal(Cx + 9, By - 50, 3, 10); }                  // the crystal's tips, over its shoulders
     slab(cx - 11, by - 16 - up, cx - 1, by - up); slab(cx + 1, by - 16 - up2, cx + 11, by - up2);
-    if (back && arms === 'slam') { fist(cx - 15, by - 26); fist(cx + 4, by - 26); }
-    if (!back) slab(cx - 6, by - 52, cx + 6, by - 41);
-    slab(cx - 14, by - 42, cx + 14, by - 14);
-    if (back) slab(cx - 5, by - 50, cx + 5, by - 42, DARK);
-    x.fillStyle = DARK; x.fillRect(cx - 13, by - 30, 6, 1); x.fillRect(cx + 7, by - 33, 6, 1); x.fillRect(cx - 9, by - 24, 1, 5);
-    box(x, cx - 14, by - 20, cx + 14, by - 16, col); x.fillStyle = shade; x.fillRect(cx - 14, by - 17, 28, 1);
+    if (back && raised) { arm(-1, -19, -38); arm(1, 19, -38); }
+    if (!back) slab(Hx - 6, Hy - 52, Hx + 6, Hy - 41);
+    slab(Cx - 14, top, Cx + 14, By - 14);
+    if (back) slab(Hx - 5, Hy - 50, Hx + 5, Hy - 42, DARK);
+    x.fillStyle = DARK; x.fillRect(Cx - 13, By - 30, 6, 1); x.fillRect(Cx + 7, By - 33, 6, 1); x.fillRect(Cx - 9, By - 24, 1, 5);
+    box(x, Cx - 14, By - 20, Cx + 14, By - 16, col); x.fillStyle = shade; x.fillRect(Cx - 14, By - 17, 28, 1);
     if (!back) {
-      x.fillStyle = INK; x.fillRect(cx - 4, by - 48, 3, 3); x.fillRect(cx + 1, by - 48, 3, 3);
-      box(x, cx - 6, by - 36, cx + 6, by - 24, '#2a1e19'); x.fillStyle = DEEP; x.fillRect(cx - 6, by - 36, 12, 1);
-    } else { box(x, cx - 8, by - 40, cx + 8, by - 20, DEEP); crystal(cx, by - 45, 8, 26); }
-    if (!(back && arms === 'slam')) for (const s of [-1, 1]) {
-      const l = s < 0 ? cx - 24 : cx + 14, in_ = arms === 'slam' ? -s * 8 : 0;
-      if (arms === 'up') slab(l + 1, by - 50, l + 9, by - 34, DARK); else slab(l + 1 + in_ / 2, by - 36, l + 9 + in_ / 2, A + 2, DARK);
-      fist(l - (s < 0 ? 1 : 0) + in_, A);
-    }
-    for (const s of [-1, 1]) { const l = s < 0 ? cx - 24 : cx + 12; box(x, l, by - 43, l + 12, by - 35, col); x.fillStyle = light; x.fillRect(l, by - 43, 12, 1); x.fillStyle = shade; x.fillRect(l, by - 37, 12, 2); }
+      x.fillStyle = INK; x.fillRect(Hx - 4, Hy - 48, 3, 3); x.fillRect(Hx + 1, Hy - 48, 3, 3);
+      box(x, Cx - 6, Math.max(top + 3, By - 36), Cx + 6, By - 24, '#2a1e19'); x.fillStyle = DEEP; x.fillRect(Cx - 6, Math.max(top + 3, By - 36), 12, 1);
+    } else { box(x, Cx - 8, Math.max(top + 2, By - 40), Cx + 8, By - 20, DEEP); crystal(Cx, By - 45, 8, 26); }
+    if (!(back && raised)) { arm(-1, -19, -38); arm(1, 19, -38); }
+    pad(-24, -43, 12, 8); pad(12, -43, 12, 8);
   });
 }

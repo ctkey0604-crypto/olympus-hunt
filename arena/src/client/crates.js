@@ -43,7 +43,7 @@ const TURN = [['front', false], ['fdiag', false], ['side', false], ['bdiag', fal
 export function drawSkin(x, k, i, t, w, h) {
   const tm = TEAMS[1], cx = w >> 1, by = h - 12, S = (s, X, Y) => x.drawImage(s.c, Math.round(X - s.ax), Math.round(Y - s.ay));
   x.globalAlpha = 1;
-  if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 'rest', 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
+  if (k === 'golem') { const v = ['front', 'fdiag', 'side', 'fdiag'][Math.floor(t / 1.1) % 4]; S(dressed(mechSprite(v, 0, 0, tm.color, tm.shade, tm.light), k, i, tm), cx, by); }
   else if (k === 'aura') { const F = bodyFrames(lookFrom(Settings.look || {}, null)).front.idle, X = cx >> 1, Y = (by - 2) >> 1, p = place(F, X, Y, false); x.save(); x.scale(2, 2); ellipse(x, X, Y, 6, 2, '#0005'); if (i) drawAura(x, i, X, Y, t, true); x.drawImage(F.n, Math.round(p.dx), Math.round(p.dy)); if (i) drawAura(x, i, X, Y, t, false); x.restore(); }
   else if (k === 'head') {                                      // on you, turning round
     const [v, flip] = TURN[Math.floor(t / 0.6) % 8], F = bodyFrames(lookFrom({ ...Settings.look, head: i }))[v].idle, X = Math.round(cx / 3), Y = Math.floor((h - 4) / 3), p = place(F, X, Y, flip);
