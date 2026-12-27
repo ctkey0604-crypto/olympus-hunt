@@ -30,7 +30,7 @@ Connor: "forcing it to be full screened. I want it to look like an actual game",
 - `itch/PAGE.md` and `tools/itch.mjs` (from another session the same day) are the earlier plan, bots only: not what's on itch.io. The page is up since 27 December: https://inspirapixel.itch.io/hearthenfell
 - Fixed on the way: a sign-in the server no longer takes left Friends on "Signing in…" for good; now it says to log in.
 
-## 0.16.4 (27 December 2026; went live inside 0.17.0): Turrets shoot only Golems, and every price looked at
+## 0.16.4 (built 27 December 2026 at ffe2f8b, never put live by itself: it went live inside 0.17.0): Turrets shoot only Golems, and every price looked at
 
 Connor: "the turret kind of makes the outpost kind of dumb ... it also hits players ... kind of annoying", "Make it Golem-only", "make sure the turrets have good particles and sound effects, because they're not going to go off very often", "look over all that [prices, materials] and see what needs to be changed".
 
