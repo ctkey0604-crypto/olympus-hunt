@@ -18,7 +18,7 @@ export const riseOf = (p, run) => (run ? (Math.cos(p * 2 * TAU + 2.2) > 0 ? 1 : 
 
 // The body on its legs. top: the picture's rows without the legs (any width, ox: where its middle is), its painted arms taken off if bare; step 0 to 7, or still (wide: braced for a
 // blow); run; rel: the way you walk against the way you face (0 ahead, half a turn: backwards). Gives { rows, ox, foot }: foot is the row the ground is at.
-export function strideBody(top, ox, view, { step = 0, run = false, rel = 0, still = false, wide = false, bare = true } = {}) {
+export function strideBody(top, ox, view, { step = 0, run = false, rel = 0, still = false, wide = false, bare = true, hand = null } = {}) {
   const V = VIEW[view], C = Math.max(9, ox + 2), W = C + Math.max(9, top[0].length - ox + 2), n = top.length, p = step / STEPS, ahead = Math.cos(rel), aside = Math.sin(rel), across = Math.abs(aside) > 0.5;
   const reach = (run ? 3.1 : 2.3) * (across ? 0.72 : 1), lift = run ? 1.9 : 1.15, stand = run ? 0.42 : 0.58, way = [V.f[0] * ahead + V.r[0] * aside, V.f[1] * ahead + V.r[1] * aside], F = [p, p + 0.5].map(q => (still ? [0, 0] : foot(q, reach, lift, stand)));
   const rise = still ? 0 : riseOf(p, run), base = n + 3, R = Array.from({ length: base + 2 }, () => Array(W).fill('.')), set = (x, y, c) => { if (y >= 0 && y < R.length && x >= 0 && x < W) R[y][x] = c; }, at = (x, z, h) => [C + x, base - h + z * DEEP];
@@ -32,7 +32,7 @@ export function strideBody(top, ox, view, { step = 0, run = false, rel = 0, stil
   // the body over them; the arms painted at its sides come off (hair over the shoulders stays)
   const y0 = base - 2 - n - rise, lean = run && !still ? Math.round(way[0] * 0.9) : 0;
   top.forEach((r, j) => [...r].forEach((c, x) => { if (c === '.') return; const q = x - ox; if (bare && j >= n - 6 && j <= n - 3 && /[sSaAt]/.test(c) && (q < -3 || q > 2)) return; set(x - ox + C + (j < n - 2 ? lean : 0), y0 + j, c); }));
-  return { rows: R.map(r => r.join('')), ox: C, foot: base, lean, rise };
+  return { rows: R.map(r => r.join('')), ox: C, foot: base, lean, rise, ...(hand ? { hand: [hand[0] - ox + C + lean, y0 + hand[1]] } : {}) };
 }
 
 // Where a shoulder is, from the spot between the feet (s: 1 right, -1 left): [x, y, how near the camera].

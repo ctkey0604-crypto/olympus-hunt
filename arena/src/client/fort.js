@@ -64,7 +64,6 @@ export function drawFort(people, now = performance.now() / 1000) {
   for (const [lx, ly, k] of S.lit) for (const [a, b, w, h] of PANES[k] || []) { x.fillStyle = '#ff9a3c'; x.fillRect(lx + a, ly + b, w, h); x.fillStyle = '#ffd463'; x.fillRect(lx + a + 1, ly + b, Math.max(1, w - 2), Math.max(1, h - 1)); }
   bonfire(x, fx, fy - 6, 1, t, TM.flame, 1); hearthFlag(x, fx + 16, fy - 35, t, TM.color, TM.shade, TM.light);
   for (const s of SPARKS) { const p = (t * 0.32 + s.p) % 1; x.globalAlpha = 1 - p; x.fillStyle = p < 0.4 ? '#ffd463' : '#ff7a2b'; x.fillRect(Math.round(fx + Math.sin(s.s + t * 1.4 + p * 5) * (3 + p * 14)), Math.round(fy - 18 - p * 62), 1, 1); }
-  x.globalAlpha = 1; for (const p of near) if (p.y > fy + 16) person(x, p, t);   // (in front of the fire: never behind its flames)
   // in the air: snow where it's snow, fireflies where it's green
   if (Land.snow) for (let i = 0; i < 46; i++) { const v = 9 + (i % 5) * 4; x.fillStyle = SNOW[i % 3]; x.globalAlpha = 0.75; x.fillRect(((i * 47.3 + Math.sin(t * 0.7 + i) * 6 + t * 4) % W + W) % W | 0, (i * 31.7 + t * v) % H | 0, 1, 1); }
   else if (!Land.desert) for (let i = 0; i < 9; i++) { const k = Math.sin(t * 1.3 + i * 2.1); if (k < 0.1) continue; x.globalAlpha = k; x.fillStyle = '#d8f06a'; x.fillRect(Math.round((i * 61 + 20) % W + Math.sin(t * 0.5 + i) * 9), Math.round(H * 0.42 + (i * 29) % (H * 0.5) + Math.cos(t * 0.7 + i * 3) * 6), 1, 1); }

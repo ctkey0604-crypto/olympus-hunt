@@ -46,13 +46,10 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
 
 **Next, in this order**
 
-1. **The bow upright whichever way you face** (Connor; an earlier session failed at it). A first draft is in `drawWeaponNow` (render.js), in its own commit. Looked at standing, eight ways:
-   upright everywhere, but **Connor says it doesn't look completely right yet**. Seen so far: drawn facing up, the arm and bow shoot over the head; drawn facing down, arm, bow and arrow
-   tangle in front of the chest. Not looked at while walking. Ask Connor what else looks off. Before and after pictures before it stays.
-   **With it, the way fighters move** (Connor: arms that swing walking and sprinting, a more realistic, more fluid gait, melee to match, "while not looking stupid"). Nothing is written yet. Why it's
-   stiff: the arms are painted on the body (`body.js`, the `_TOP` rows) and a stride has four leg pictures (`GAIT`). Plan: a small skeleton (hips, knees, shoulders, elbows) that makes
-   the picture rows, eight a stride, in all five views; the free arm swings against the legs, the weapon arm less, elbows bent in a sprint; then bow and melee poses on the same arms. Try it apart
-   from the game first and look at it. `walk_check` counts four pictures a stride and must change with it. No spray of bits off fighters.
+1. **The bow stays as it always was.** Two redesigns (upright; and after an online sprite set) were shown on 28 December, and Connor asked for the original back. Don't restyle it. (`drawArcher`, render.js.)
+   **How fighters move: done 28 December.** A small skeleton (`gait.js`): eight pictures a stride in five views and any way of walking under the aim, arms that swing, reach and strike in all
+   eight directions. The poses were checked against Puny Characters by Shade (OpenGameArt, CC0: studied, nothing copied). Look at them with `tools/looks/move_shots.mjs`.
+   **Weapon icons** (Connor: "basically, all the weapons are rough"): new ones, drawn large for the menus and the match.
 2. **Rework the sound effects** (Connor, 28 December). Nobody here can hear: measure, make a few versions of the ones that matter most (hits, swings, arrows, the Golem, building, steps), and
    let Connor pick by ear. Far ones stay quieter, duller and more open; birds stay far and calm.
 3. Done 28 December: "Menu" in a live match with three lines for its button, "Paused" only offline; login, chat, title and crate opening in the Fireside look; logging in works in the

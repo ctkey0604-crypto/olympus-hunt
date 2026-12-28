@@ -352,8 +352,8 @@ function frame(def, pal, view) {
   const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10] };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
-  // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide).
-  const strides = []; fr.go = (o) => { const i = o.still ? (o.wide ? 129 : 128) : (o.run ? 64 : 0) + o.rel * 8 + o.step; if (strides[i]) return strides[i]; const d = strideBody(def.rows.slice(0, -3), def.ox, view, { ...o, rel: o.rel * Math.PI / 4 }), g = frame(d, pal, view); g.lean = d.lean; g.rise = d.rise; return (strides[i] = g); };
+  // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide); painted: with the arms left on.
+  const strides = []; fr.go = (o) => { const i = o.still ? (o.wide ? 129 : 128) : (o.painted ? 256 : 0) + (o.run ? 64 : 0) + o.rel * 8 + o.step; if (strides[i]) return strides[i]; const d = strideBody(def.rows.slice(0, -3), def.ox, view, { ...o, bare: !o.painted, hand: def.hand, rel: (o.rel || 0) * Math.PI / 4 }), g = frame(d, pal, view); g.lean = d.lean; g.rise = d.rise; return (strides[i] = g); };
   // This body on legs that step their own way: how = which of GAIT, step = which picture of it, other = drawn the other way round.
   const on = [];
   fr.on = (how, step, other) => {

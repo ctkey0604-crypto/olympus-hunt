@@ -38,15 +38,14 @@ const open = async opt => {
 };
 { const p = await open({ viewport: { width: 1000, height: 600 } }), KEYS = [['KeyD'], ['KeyD', 'KeyS'], ['KeyS'], ['KeyS', 'KeyA'], ['KeyA'], ['KeyA', 'KeyW'], ['KeyW'], ['KeyW', 'KeyD']];
   const aimAt = async i => { const c = await p.evaluate(() => { const G = window.ARENA, w = document.querySelector('canvas').getBoundingClientRect(); return [w.width / 2, w.height / 2]; }); await p.mouse.move(c[0] + Math.cos(i * Math.PI / 4) * 200, c[1] + Math.sin(i * Math.PI / 4) * 200); await p.waitForTimeout(40); };   // (the page gets a moved mouse or finger with its next real frame)
-  // For each way to face: the way to walk that plays its sidestep forwards (facing east: toward you; facing you: to the right...).
-  const wrong = [], FWD = { 0: 2, 1: 7, 2: 0, 3: 5, 4: 2, 5: 7, 6: 0, 7: 5 };
+  // (gait.js works out each stride from the angle between the two, in eighths, mirrored when the view is: its eight pictures always run forwards, whatever way the feet go)
+  const wrong = [], FLIPPED = [3, 4, 5];
   for (let face = 0; face < 8; face++) { await aimAt(face); await p.mouse.down(); await p.mouse.up(); await p.evaluate(() => { window.HOME(); window.STEP(60); }); for (let go = 0; go < 8; go++) {
     await p.evaluate(() => window.HOME()); for (const k of KEYS[go]) await p.keyboard.down(k);
     const L = await p.evaluate(() => { window.STEP(14); return window.STEP(16, window.LOOK); }); for (const k of KEYS[go]) await p.keyboard.up(k);
-    const l = L[15], rel = Math.min((go - face + 8) % 8, (face - go + 8) % 8), way = rel < 2 ? 0 : rel === 2 ? 1 : 2, n = way === 1 ? 6 : 4;
+    const l = L[15], rel = Math.min((go - face + 8) % 8, (face - go + 8) % 8), way = rel < 2 ? 0 : rel === 2 ? 1 : 2, n = 8, turn = FLIPPED.includes(face) ? (face - go + 8) % 8 : (go - face + 8) % 8;
     let up = 0, down = 0; for (let i = 1; i < 16; i++) { const d = (L[i].step - L[i - 1].step + n) % n; if (d === 1) up++; else if (d === n - 1) down++; else if (d) up = down = 99; }
-    const fwd = way === 0 || (way === 1 && FWD[face] === go);
-    if (l.oct !== face || l.way !== way || (l.how >= 5) !== (way === 1) || (fwd ? up < 2 || down : down < 2 || up)) wrong.push(`walking ${go}, facing ${face}: shows ${l.oct}, way ${l.way}, steps ${l.how}, ${up} on ${down} back`);
+    if (l.oct !== face || l.way !== way || l.how % 8 !== turn || up < 2 || down) wrong.push(`walking ${go}, facing ${face}: shows ${l.oct}, way ${l.way}, steps ${l.how}, ${up} on ${down} back`);
   } }
   check(!wrong.length, `64 ways of walking one way and facing another: the body faces the aim; the legs walk, sidestep or walk backwards under it, the right foot first${wrong.length ? ': ' + wrong.length + ' wrong: ' + wrong.slice(0, +process.argv[2] || 3).join('; ') : ''}`);
   // The mouse held still for a quarter of a minute, then a step aside: you still face where it points. An attack key: keys alone.
