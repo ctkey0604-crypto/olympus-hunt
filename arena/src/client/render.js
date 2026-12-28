@@ -113,8 +113,8 @@ export function drawWeapon(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
   const n = ((Math.round(a * TURNS) % 72) + 72) % 72, key = (KIND[w] * 8 + r) * 144 + n * 2 + (edge > 0 ? 1 : 0); let c = HELD.get(key);
   if (!c) {
     if (HELD.size > 1200) HELD.clear();
-    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = w === 'scythe' ? 21 : 18, wide = w === 'scythe' ? 14 : w === 'axe' || w === 'bow' ? 10 : w === 'mace' ? 7 : 5;   // (no bigger than it has to be)
-    const W = Math.ceil(co * long + si * wide), H = Math.ceil(si * long + co * wide);
+    const co = Math.abs(Math.cos(n / TURNS)), si = Math.abs(Math.sin(n / TURNS)), long = w === 'scythe' ? 21 : 18, wide = w === 'scythe' ? 14 : w === 'axe' ? 10 : w === 'mace' ? 7 : 5;   // (no bigger than it has to be)
+    const W = w === 'bow' ? 9 : Math.ceil(co * long + si * wide), H = w === 'bow' ? 10 : Math.ceil(si * long + co * wide);
     c = mkCanvas(W * 2 + 1, H * 2 + 1); drawWeaponNow(c.getContext('2d'), w, r, W, H, n / TURNS, 0, 0, edge); HELD.set(key, c);
   }
   ctx.drawImage(c, Math.round(hx) - (c.width >> 1), Math.round(hy) - (c.height >> 1));
@@ -173,17 +173,17 @@ export function drawWeaponNow(ctx, w, r, hx, hy, a, ext, drawFrac, edge = 1) {
       break;
     }
     case 'bow': {
-      // A short hunting bow: about as tall as the fighter's chest, not the whole fighter.
-      const H = 5, pull = drawFrac * 3.5, arc = (k) => 2.5 * (1 - (k / H) ** 2);
-      const pts = [];
-      for (let k = -H; k <= H; k += 0.5) pts.push([hx + c * (1 + arc(k)) + px * k, hy + s * (1 + arc(k)) + py * k]);
+      // A short hunting bow, held upright whichever way you aim (Connor, 27 Dec: it used to turn with the aim like the hand of a clock, so facing up or down the screen it lay
+      // on its side). Its ends are always above and below the hand; the way you aim only says which way its belly faces, how much of its curve you see (never less than two
+      // thirds: straight on it would be a stick) and where the arrow goes. edge: the side it bulges to when you face the camera or away from it (the hand it's in).
+      const H = 5, pull = Math.max(0, drawFrac) * 3.5, hum = Math.min(0, drawFrac) * 3.5, L = Math.max(0.68, Math.abs(c)) * (Math.abs(c) > 0.42 ? Math.sign(c) : edge), arc = k => 2.5 * (1 - (k / H) ** 2) + 1, bent = 1 + pull * 0.09, pts = [];
+      for (let k = -H; k <= H; k += 0.5) pts.push([hx + L * arc(k) * bent, hy + k + s * (arc(k) - 1) * 0.3]);
       ctx.fillStyle = INK; for (const [X, Y] of pts) { ctx.fillRect(Math.round(X) - 1, Math.round(Y), 3, 1); ctx.fillRect(Math.round(X), Math.round(Y) - 1, 1, 3); }
       ctx.fillStyle = '#8a5a34'; for (const [X, Y] of pts) ctx.fillRect(Math.round(X), Math.round(Y), 1, 1);
-      const top = [hx + c * 1 + px * H, hy + s * 1 + py * H], bot = [hx + c * 1 - px * H, hy + s * 1 - py * H];
-      const sx = hx + c * (1 - pull), sy = hy + s * (1 - pull);
+      const rx = hx + L * 1.6, ry = hy + s * 0.5, back = pull ? 1.6 + pull : 0.6 - hum, sx = rx - c * back - L * pull * 0.45 * Math.abs(s), sy = ry - s * 0.8 * back, top = pts[0], bot = pts[pts.length - 1];
       pline(ctx, top[0], top[1], sx, sy, '#f3e9d4'); pline(ctx, bot[0], bot[1], sx, sy, '#f3e9d4');
-      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + c * 3.5), Math.round(hy + s * 3.5), 1, 1);
-      if (drawFrac > 0) { seg(ctx, sx, sy, a, 0, 9, '#c09a63', 1, false); seg(ctx, sx, sy, a, 8, 10, '#d5dbe5', 1, false); }
+      ctx.fillStyle = rc; ctx.fillRect(Math.round(hx + L * 3.5 * bent), Math.round(hy + s * 0.75), 1, 1);
+      if (drawFrac > 0) { const to = Math.atan2(ry - sy, rx - sx); seg(ctx, sx, sy, to, 0, 9, '#c09a63', 1, false); seg(ctx, sx, sy, to, 8, 10, '#d5dbe5', 1, false); }
       break;
     }
   }
@@ -1192,7 +1192,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux + (pose.hx || 0); p.hy += uy + (pose.hy || 0); pose.atX = p.hx - Math.round(x); pose.atY = p.hy - Math.round(y);
     const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow' && pose.w !== 'fists') glint(ctx, pose, p); };   // (carried: the blade faces where they aim)
+    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.w === 'bow' ? (pose.atX < 0 ? -1 : 1) : pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow' && pose.w !== 'fists') glint(ctx, pose, p); };   // (carried: the blade faces where they aim)
     if (behind) drawW();
     drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
     if (!behind) drawW();
