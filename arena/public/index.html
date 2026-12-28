@@ -7957,13 +7957,100 @@ function drawText(ctx, str, x, y, col, align = 'center', outline) {
 return { textSprite, drawText };
 })();
 
+// ---- client/auras.js ----
+const __client_auras_js = (() => {
+const { SKINS } = __shared_data_js;
+const { mkCanvas, h2 } = __client_art_js;
+// AURAS: what goes round the few who have one (only out of crates, Legendary and Mythic). Each has an idea of its own, and all follow the same rules: a soft ring
+// on the ground, a part that passes behind you and a part in front, nothing over your face or your weapon for long, and a few dozen little squares at most.
+//   under: the first call draws the ground and what's behind, the second what's in front. C: its colours, brightest to deepest.
+
+
+
+
+// The little shapes that fly with some skins: 1 the light colour, 2 the middle, 3 the deep one.
+const BITS = {
+  leaf: ['..11.', '.1221', '12231', '1231.', '31...'], petal: ['.11.', '1121', '1221', '.23.'], flake: ['1.1.1', '.111.', '11211', '.111.', '1.1.1'], flake2: ['.1.', '111', '.1.'],
+  star: ['..1..', '..1..', '11111', '.121.', '1...1'], star2: ['.1.', '111', '.1.'], heart: ['11.11', '12222', '12223', '.223.', '..3..'], heart2: ['1.1', '222', '.3.'],
+  bubble: ['.12.', '1..2', '2..2', '.22.'], bubble2: ['.12..', '1...2', '1...2', '2...2', '.222.'].slice(0, 5), bubble3: ['12', '22'], clover: ['.1.1.', '11211', '.232.', '11211', '.1.13'], note: ['..11', '..1.', '..1.', '221.', '22..'], note2: ['.1111', '.1..1', '.1..1', '22.22', '22.22'],
+  bat: ['2..1.1..2', '222222222', '.2.222.2.', '....2....'], bat2: ['...1.1...', '.2222222.', '222.2.222', '2.......2'], ghost: ['.111.', '13131', '11111', '11121', '1.1.1'], ghost2: ['.111.', '13131', '11111', '12111', '.1.1.'], butterfly: ['11.11', '12321', '.232.', '22.22'], butterfly2: ['.1.1.', '.131.', '.232.', '..2..'], tongue: ['.1.', '.2.', '122', '232', '333'], tongue2: ['..1', '.21', '.22', '223', '333'],
+}, BIT_PICS = new Map();
+const Face = { on: false, x: 0, y: 0 }, hides = (x, y) => Face.on && Math.abs(x - Face.x) < 5 && y > Face.y - 22 && y < Face.y - 10;   // (nothing passes over anybody's face)
+function drawBit(ctx, bit, x, y, C, turn = 0) {
+  if (hides(x, y)) return;
+  const key = bit + C[1] + C[2] + C[3] + (turn & 1); let c = BIT_PICS.get(key);
+  if (!c) { const G = BITS[bit]; c = mkCanvas(G[0].length, G.length); const g = c.getContext('2d'); G.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] !== '.') { g.fillStyle = C[+r[k]]; g.fillRect(turn & 1 ? r.length - 1 - k : k, j, 1, 1); } }); BIT_PICS.set(key, c); }
+  ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
+}
+
+// The ring on the ground: light that thins out from the middle in little squares, and marks on its edge that turn. Drawn once for each of its eight turns.
+const RINGS = new Map(), RX = 17, RY = 9, BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function ring(C, kind, f) {
+  const key = C[1] + C[2] + kind + f; let c = RINGS.get(key); if (c) return c; c = mkCanvas(RX * 2 + 1, RY * 2 + 1); const g = c.getContext('2d');
+  for (let y = -RY; y <= RY; y++) for (let x = -RX; x <= RX; x++) { const r = Math.hypot(x / RX, y / RY), a = Math.atan2(y / RY, x / RX), b = (BAYER[(y & 3) * 4 + (x & 3)] + 0.5) / 16; let col = null;
+    if (kind === 'swirl') { const s = Math.sin(a * 3 + r * 9 - f * 0.785); if (r < 0.95 && s * 0.5 + 0.5 > 0.35 + b * 0.5 + r * 0.1) col = r < 0.4 ? C[3] : C[2]; else if (r < 0.92 && b > r * 0.7) col = C[3]; }
+    else { if (r < 0.86 && (r - 0.15) * 1.15 + 0.12 < b * 0.9 && r > 0.1) col = C[2]; const e = Math.abs(r - 0.9) < 0.075, q = ((a / 6.2832 + f / 8 / (kind === 'marks' ? 6 : 12) + 1) * (kind === 'marks' ? 6 : 12)) % 1; if (e && q < (kind === 'marks' ? 0.55 : 0.4)) col = q < 0.12 || kind !== 'marks' && q < 0.2 ? C[0] : C[1]; }
+    if (col) { g.fillStyle = col; g.fillRect(x + RX, y + RY, 1, 1); } }
+  RINGS.set(key, c); return c;
+}
+const floor = (ctx, x, y, t, C, a0, kind = 'dots', turn = 5) => { ctx.globalAlpha = a0 * (0.5 + 0.1 * Math.sin(t * 2.2)); const c = ring(C, kind, Math.floor(t * turn) & 7); ctx.drawImage(c, Math.round(x) - RX, Math.round(y) - RY); ctx.globalAlpha = a0; };
+const dot = (ctx, x, y, col, s = 1) => { if (hides(x, y)) return; ctx.fillStyle = col; ctx.fillRect(Math.round(x - (s - 1) / 2), Math.round(y - (s - 1) / 2), s, s); };
+// Something going round you, k of n: where, and whether it's in front.
+const round = (k, n, t, speed, r, y, tilt = 0, flat = 0.36) => { const a = (k / n) * 6.2832 + t * speed; return [Math.cos(a) * r, y + Math.sin(a) * r * flat + Math.cos(a) * tilt, Math.sin(a) > 0, a]; };
+const each = (n, f) => { for (let k = 0; k < n; k++) f(k); }, life = (t, k, rate) => { const q = t * rate + k * 0.6180339; return [q % 1, Math.floor(q)]; };
+
+const DO = [null,
+  // Embers: little flames licking up round your feet, and sparks that curl away
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0); each(7, k => { const [X, Y, fr] = round(k, 7, t, 0.35, 12, 1); if (fr === under) return; g.globalAlpha = a0; drawBit(g, Math.floor(t * 9 + k * 1.7) % 2 ? 'tongue' : 'tongue2', x + X, y + Y - 2 - Math.floor(t * 7 + k) % 2, C, k); }); each(8, k => { const [q, n] = life(t, k, 0.7), a = h2(n, k) % 628 / 100, fr = Math.sin(a) > 0; if (fr === under) return; g.globalAlpha = a0 * Math.min(1, (1 - q) * 1.6); dot(g, x + Math.cos(a) * (9 - q * 3) + Math.sin(q * 7 + k) * 3, y + 1 - q * 34, C[q < 0.3 ? 0 : q < 0.6 ? 1 : q < 0.85 ? 2 : 3], q < 0.35 ? 2 : 1); }); },
+  // Fireflies: they wander, and each has its own slow blink
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 0.8); each(8, k => { const s = k * 2.399, X = Math.sin(t * (0.7 + k * 0.06) + s) * 15 + Math.sin(t * 1.9 + s * 3) * 3, z = Math.cos(t * (0.6 + k * 0.05) + s * 1.7), Y = -10 + Math.sin(t * 0.9 + s * 2.3) * 11 + z * 4; if (z > 0 === under) return; const b = Math.max(0, Math.sin(t * 2.1 + s * 5)); if (b < 0.15) { g.globalAlpha = a0 * 0.8; dot(g, x + X, y + Y, C[3]); return; } if (b > 0.5) { g.globalAlpha = a0 * 0.45 * b; g.fillStyle = C[1]; g.fillRect(Math.round(x + X) - 1, Math.round(y + Y), 3, 1); g.fillRect(Math.round(x + X), Math.round(y + Y) - 1, 1, 3); } g.globalAlpha = a0; dot(g, x + X, y + Y, C[b > 0.6 ? 0 : 1], b > 0.7 ? 2 : 1); }); },
+  // Falling leaves: a small whirlwind of them, down and round
+  (g, x, y, t, C, under, a0) => { if (under) { floor(g, x, y, t, C, a0 * 0.8); each(4, k => { const a = k * 1.7 + 0.4; g.globalAlpha = a0 * 0.8; dot(g, x + Math.cos(a) * 14, y + Math.sin(a) * 6, C[k & 1 ? 2 : 3], 2); }); } each(8, k => { const [q] = life(t, k, 0.34), a = q * 9.5 + k * 0.785, r = 8 + q * 7, fr = Math.sin(a) > 0; if (fr === under) return; g.globalAlpha = a0 * (q < 0.1 ? q * 10 : q > 0.88 ? (1 - q) * 8 : 1); drawBit(g, 'leaf', x + Math.cos(a) * r, y - 27 + q * 28 + Math.sin(a) * r * 0.3, C, Math.floor(a * 1.3 + k)); }); },
+  // Snowfall: big flakes and small ones, and frost on the ground
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 1.1, 'marks', 2); each(10, k => { const [q, n] = life(t, k, 0.38 + (k % 3) * 0.05), a = h2(n, k) % 628 / 100, fr = Math.sin(a) > 0; if (fr === under) return; const r = 6 + h2(k, n) % 9; g.globalAlpha = a0 * (q < 0.12 ? q * 8 : q > 0.85 ? (1 - q) * 6.6 : 1); const X = x + Math.cos(a) * r + Math.sin(q * 8 + k) * 2, Y = y - 28 + q * 30 + Math.sin(a) * 3; if (k % 3 === 0) drawBit(g, 'flake', X, Y, C); else if (k % 3 === 1) drawBit(g, 'flake2', X, Y, C); else dot(g, X, Y, C[1]); }); },
+  // Petals: two rings of them that cross, with a breath of scent behind each
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 0.8); each(8, k => { const w = k & 1 ? 1 : -1, [X, Y, fr, a] = round(k, 8, t, 1.05 * w, 15, -10 + Math.sin(t * 1.3 + k) * 2, 5 * w); if (fr === under) return; g.globalAlpha = a0 * 0.45; dot(g, x + Math.cos(a - 0.35 * w) * 15, y + Y - Math.cos(a) * 1.5, C[2]); g.globalAlpha = a0; drawBit(g, 'petal', x + X, y + Y, C, Math.floor(t * 3 + k)); }); },
+  // Lovestruck: hearts that swell as they rise, and pop
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0, 'marks', 3); each(7, k => { const [q, n] = life(t, k, 0.5), a = h2(n, k) % 628 / 100, fr = Math.sin(a) > 0; if (fr === under) return; const X = x + Math.cos(a) * 13 + Math.sin(q * 6 + k) * 2, Y = y + 2 - q * 29; if (q > 0.88) { g.globalAlpha = a0 * (1 - q) * 8; const r = 2 + (q - 0.88) * 26; each(5, j => dot(g, X + Math.cos(j * 1.257) * r, Y + Math.sin(j * 1.257) * r, C[1])); return; } g.globalAlpha = a0 * Math.min(1, q * 8); if (q < 0.14) dot(g, X, Y, C[1], 2); else drawBit(g, q < 0.38 ? 'heart2' : 'heart', X, Y, C); }); },
+  // Storm: sparks that jump from spot to spot round you
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 1.1, 'marks', 10); each(4, k => { const beat = Math.floor(t * 5 + k * 0.63), q = (t * 5 + k * 0.63) % 1, a = h2(beat, k) % 628 / 100, fr = Math.sin(a) > 0; if (fr === under || h2(k, beat) % 5 === 0) return; const b = a + 1 + (h2(beat, k + 9) % 10) / 10, y0 = -(h2(beat + 3, k) % 20) - 2, y1 = -(h2(beat + 7, k) % 22) - 1; let px = Math.cos(a) * 14, py = y0 + Math.sin(a) * 4; for (let j = 1; j <= 5; j++) { const e = j / 5, A = a + (b - a) * e, jit = j < 5 ? (h2(beat * 7 + j, k) % 7) - 3 : 0, nx = Math.cos(A) * 14 + jit * 0.5, ny = y0 + (y1 - y0) * e + Math.sin(A) * 4 + jit, n = Math.max(1, Math.round(Math.max(Math.abs(nx - px), Math.abs(ny - py)))); for (let i = 0; i < n; i++) { const X = x + px + (nx - px) * i / n, Y = y + py + (ny - py) * i / n; if ((i + j) % 2 === 0) { g.globalAlpha = a0 * 0.5 * (1 - q); dot(g, X, Y + 1, C[2]); } g.globalAlpha = a0 * Math.min(1, (1 - q) * 1.8); dot(g, X, Y, C[q < 0.35 ? 0 : 1]); } px = nx; py = ny; } g.globalAlpha = a0 * (1 - q); drawBit(g, 'star2', x + px, y + py, C); }); },
+  // Halo of stars: a tilted ring of them, joined by a line of light, twinkling in turn
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0); each(26, k => { const [X, Y, fr] = round(k, 26, t, 0.8, 16, -11, 4); if (fr === under) return; g.globalAlpha = a0 * 0.5; dot(g, x + X, y + Y, C[k % 2 ? 3 : 2]); }); each(7, k => { const [X, Y, fr] = round(k, 7, t, 0.8, 16, -11, 4); if (fr === under) return; const b = Math.sin(t * 5 + k * 2.2); g.globalAlpha = a0; drawBit(g, b > -0.3 ? 'star' : 'star2', x + X, y + Y, C); if (b > 0.85) { dot(g, x + X, y + Y - 4, C[0]); dot(g, x + X, y + Y + 3, C[0]); } }); },
+  // Void: everything near is drawn down into it
+  (g, x, y, t, C, under, a0) => { if (under) { floor(g, x, y, t, C, a0 * 1.6, 'swirl', 7); } each(14, k => { const [q, n] = life(t, k, 0.55), a = h2(n, k) % 628 / 100 + q * 5.5, r = 21 * (1 - q) + 3, fr = Math.sin(a) > 0; if (fr === under) return; const h = (h2(k, n) % 20) * (1 - q); for (let j = 0; j < 3; j++) { const A = a - j * 0.22, R = r + j * 1.3; g.globalAlpha = a0 * Math.min(1, q * 5) * (1 - j * 0.33); dot(g, x + Math.cos(A) * R, y + Math.sin(A) * R * 0.42 - h - j, C[j === 0 ? (q > 0.6 ? 0 : 1) : j === 1 ? 1 : 2], j === 0 && q < 0.5 ? 2 : 1); } }); },
+  // Bubbles: all sizes, wobbling up, and gone with a wink
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 0.8); each(8, k => { const [q, n] = life(t, k, 0.36 + (k % 4) * 0.05), a = h2(n, k) % 628 / 100, fr = Math.sin(a) > 0; if (fr === under) return; const X = x + Math.cos(a) * 13 + Math.sin(q * 9 + k * 2) * 2.5, Y = y + 2 - q * 31; if (q > 0.93) { g.globalAlpha = a0; each(4, j => dot(g, X + [0, 3, 0, -3][j], Y + [-3, 0, 3, 0][j], C[0])); return; } g.globalAlpha = a0 * Math.min(1, q * 7); drawBit(g, ['bubble', 'bubble2', 'bubble3', 'bubble'][k % 4], X, Y, C); }); },
+  // Butterflies: five that flutter where they like, never far
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 0.8); each(5, k => { const s = k * 1.9, w = t * (0.8 + k * 0.07), X = Math.sin(w + s) * 14 + Math.sin(w * 2.7 + s) * 4, z = Math.cos(w * 0.9 + s * 1.3), Y = -12 + Math.sin(w * 1.4 + s * 2) * 9 + Math.sin(t * 7 + s) * 1.5 + z * 3; if (z > 0 === under) return; g.globalAlpha = a0; drawBit(g, Math.floor(t * 9 + k * 1.3) % 2 ? 'butterfly' : 'butterfly2', x + X, y + Y, C, k); if ((Math.floor(t * 6) + k) % 5 === 0) { g.globalAlpha = a0 * 0.6; dot(g, x + X - Math.cos(w + s) * 4, y + Y + 3, C[1]); } }); },
+  // Melody: the lines of a tune winding round you, and its notes riding on them
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 0.8, 'marks', 4); const wave = a => -11 + Math.sin(a * 2 + t * 1.6) * 5; each(40, k => { const a = k / 40 * 6.2832, fr = Math.sin(a) > 0; if (fr === under) return; for (const d of [-2, 2]) { g.globalAlpha = a0 * 0.42; dot(g, x + Math.cos(a) * 15, y + wave(a) + Math.sin(a) * 5 + d, C[d < 0 ? 2 : 3]); } }); each(6, k => { const [, , fr, a] = round(k, 6, t, 0.9, 15, 0); if (fr === under) return; g.globalAlpha = a0; drawBit(g, k % 3 ? 'note' : 'note2', x + Math.cos(a) * 15, y + wave(a) + Math.sin(a) * 5 - 2, C); }); },
+  // Bat swarm: they wheel round you at every height
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0, 'swirl', 4); each(7, k => { const w = k & 1 ? 1 : -1, [X, Y, fr] = round(k, 7, t, (1.5 + (k % 3) * 0.25) * w, 15 + (k % 3) * 2, -3 - (k * 5) % 24 + Math.sin(t * 3 + k * 2) * 2); if (fr === under) return; g.globalAlpha = a0; drawBit(g, Math.floor(t * 10 + k * 1.4) % 2 ? 'bat' : 'bat2', x + X, y + Y, C); }); },
+  // Haunted: ghosts that fade in, drift by, and are gone; mist about your feet
+  (g, x, y, t, C, under, a0) => { if (under) floor(g, x, y, t, C, a0 * 1.2, 'swirl', 3); each(5, k => { const [q, n] = life(t, k, 0.28), w = h2(n, k) & 1 ? 1 : -1, a = h2(n, k) % 628 / 100 + q * 2.6 * w, fr = Math.sin(a) > 0; if (fr === under) return; const X = x + Math.cos(a) * 16, Y = y - 6 - (h2(k, n) % 14) + Math.sin(t * 3 + k) * 2 + Math.sin(a) * 4; g.globalAlpha = a0 * Math.sin(q * 3.1416); for (let j = 1; j < 4; j++) { g.globalAlpha = a0 * Math.sin(q * 3.1416) * (0.4 - j * 0.1); dot(g, X - Math.cos(a + 1.57) * j * 3 * w, Y + 2 - j * 0.5, C[2], 2); } g.globalAlpha = a0 * Math.sin(q * 3.1416); drawBit(g, Math.floor(t * 5 + k) % 2 ? 'ghost' : 'ghost2', X, Y, C, w > 0 ? 0 : 1); }); },
+  // Rainbow: a ribbon of every colour that chases its own tail
+  (g, x, y, t, C, under, a0, all) => { if (under) floor(g, x, y, t, all[Math.floor(t * 1.5) % all.length], a0); for (const h of [0, 1]) each(22, k => { const a = t * 1.9 + h * 3.1416 - k * 0.105, fr = Math.sin(a) > 0; if (fr === under) return; const X = x + Math.cos(a) * 16, Y = y - 11 + Math.sin(a) * 6 + Math.cos(a) * 5 * (h ? -1 : 1); all.forEach((c, i) => { if (i > 4) return; g.globalAlpha = a0 * (1 - k / 22) * 0.95; dot(g, X, Y + i - 2, c[2]); }); if (!k) { g.globalAlpha = a0; drawBit(g, 'star', X, Y, ['#ffffff', '#ffffff', '#fff6b0', '#ffd463']); } }); },
+];
+// (which of them shine by themselves: how strongly their light falls round them, on Windows)
+const AURA_GLOW = [0, 0.95, 0.7, 0, 0.35, 0.3, 0.6, 1, 0.9, 0.7, 0.25, 0.4, 0.6, 0, 0.7, 0.9];
+const auraLight = (i, t) => { const A = SKINS.aura[i], C = A.sets ? A.sets[Math.floor(t * 1.5) % A.sets.length] : A.cols, flick = i === 7 ? (h2(Math.floor(t * 11), 3) % 10 < 4 ? 1.5 : 0.75) : i === 1 ? 0.9 + 0.1 * Math.sin(t * 11) + 0.06 * Math.sin(t * 23) : 0.92 + 0.08 * Math.sin(t * 2.2); return { col: C[i === 9 ? 1 : 2], k: (AURA_GLOW[i] || 0) * flick }; };
+function drawAura(ctx, i, x, y, t, under) {
+  const A = SKINS.aura[i], a0 = ctx.globalAlpha; if (!A || !DO[i]) return; const kind = ctx.kind; if (kind !== undefined && AURA_GLOW[i] >= 0.3) ctx.kind = 7; Face.on = !under; Face.x = x; Face.y = y;   // (Windows, working out shapes: this shines by itself)
+  DO[i](ctx, x, y, t, A.sets ? A.sets[0] : A.cols, under, a0, A.sets); ctx.globalAlpha = a0; Face.on = false; if (kind !== undefined) ctx.kind = kind;
+}
+
+return { drawBit, AURA_GLOW, auraLight, drawAura };
+})();
+
 // ---- client/skins.js ----
 const __client_skins_js = (() => {
 const { SKINS, WEAPONS } = __shared_data_js;
+const { drawBit } = __client_auras_js;
 const { mkCanvas, pixelsOf, ellipse, pline, INK, OUTLINE, h2 } = __client_art_js;
 // SKINS on screen: what crates give you (the list: SKINS in shared/data.js). Golems and buildings are the same pictures with their
 // stone, wood and crystal in other colours (made once each, then kept); a team's own colours are never touched, so you always see whose it is.
 // Fireballs and spells are drawn from a few colours, hottest first, so a skin is another set of those.
+
 
 
 
@@ -7996,39 +8083,7 @@ function inPattern(S, x, y) {
     default: return h2(x, y) % S.every === 0;
   }
 }
-// The little shapes that fly with some skins: 1 the light colour, 2 the middle, 3 the deep one.
-const BITS = {
-  leaf: ['..11.', '.1221', '12231', '1231.', '31...'], petal: ['.11.', '1121', '1221', '.23.'], flake: ['1.1.1', '.111.', '11211', '.111.', '1.1.1'],
-  star: ['..1..', '..1..', '11111', '.121.', '1...1'], heart: ['11.11', '12222', '12223', '.223.', '..3..'],
-  bubble: ['.12.', '1..2', '2..2', '.22.'], clover: ['.1.1.', '11211', '.232.', '11211', '.1.13'], note: ['..11', '..1.', '..1.', '221.', '22..'],
-  bat: ['2..1.1..2', '222222222', '.2.222.2.', '....2....'], ghost: ['.111.', '13131', '11111', '11121', '1.1.1'], butterfly: ['11.11', '12321', '.232.', '22.22'],
-}, BIT_PICS = new Map();
 const bitOf = (kind, i) => (SKINS[kind][i] || {}).bit;
-function drawBit(ctx, bit, x, y, C, turn = 0) {
-  const key = bit + C[1] + C[2] + C[3] + (turn & 1); let c = BIT_PICS.get(key);
-  if (!c) { const G = BITS[bit]; c = mkCanvas(G[0].length, G.length); const g = c.getContext('2d'); G.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] !== '.') { g.fillStyle = C[+r[k]]; g.fillRect(turn & 1 ? r.length - 1 - k : k, j, 1, 1); } }); BIT_PICS.set(key, c); }
-  ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
-}
-// An aura: under says which half, the glow on the ground and what passes behind you, or what passes in front.
-const AURA_N = 7;
-function drawAura(ctx, i, x, y, t, under) {
-  const A = SKINS.aura[i], all = A.sets, a0 = ctx.globalAlpha; let C = all ? all[Math.floor(t * 0.8) % all.length] : A.cols;   // (several sets: one for each thing that goes round, the ground slowly through them all)
-  if (under) {
-    ctx.globalAlpha = a0 * (0.24 + 0.05 * Math.sin(t * 2.4)); ellipse(ctx, x, y, 14, 7, C[2]);
-    ctx.globalAlpha = a0 * 0.75; ctx.fillStyle = C[1]; for (let k = 0; k < 10; k++) { const a = k * 0.6283 + t * 0.7; ctx.fillRect(Math.round(x + Math.cos(a) * 13), Math.round(y + Math.sin(a) * 6), k % 2 ? 1 : 2, 1); }
-  }
-  for (let k = 0; k < AURA_N; k++) {
-    let X, Y, z = 1, front; if (all) C = all[k % all.length];
-    if (A.move === 'orbit') { const a = t * 1.7 + k * 0.8976; X = Math.cos(a) * 14; Y = -9 + Math.sin(a) * 5 + Math.sin(t * 2 + k * 2) * 4; front = Math.sin(a) > 0; }
-    else if (A.move === 'bolt') { if (k > 2) break; const q = (t * 1.4 + k * 0.37) % 1; front = k !== 1; if (q > 0.3 || front === under) continue;   // (a short crackle now here, now there: a line, not a flash)
-      const n = Math.floor(t * 1.4 + k * 0.37), px = ((h2(n, k) % 25) - 12); ctx.globalAlpha = a0 * (1 - q / 0.3); let bx = px; for (let j = 0; j < 8; j++) { const nx = bx + (h2(n * 9 + j, k) % 5) - 2; ctx.fillStyle = j % 3 ? C[1] : C[0]; ctx.fillRect(Math.round(x + Math.min(bx, nx)), Math.round(y - 23 + j * 3), Math.abs(nx - bx) + 1, 1); ctx.fillRect(Math.round(x + nx), Math.round(y - 23 + j * 3), 1, 3); bx = nx; } continue; }
-    else { const q = (t * (A.move === 'rise' ? 0.65 : 0.45) + k * 0.391) % 1, a = k * 2.4; X = Math.cos(a) * (9 + (k % 3) * 3) + Math.sin(q * 6 + k) * 2; Y = A.move === 'rise' ? 3 - q * 27 : -26 + q * 28; z = q < 0.15 ? q / 0.15 : q > 0.7 ? (1 - q) / 0.3 : 1; front = Math.sin(a) > 0; }
-    if (front === under) continue;
-    ctx.globalAlpha = a0 * z;
-    if (A.bit) drawBit(ctx, A.bit, x + X, y + Y, C, Math.floor(t * 3 + k)); else { ctx.fillStyle = C[3]; ctx.fillRect(Math.round(x + X) - 1, Math.round(y + Y) - 1, 3, 3); ctx.fillStyle = C[k % 2]; ctx.fillRect(Math.round(x + X) - (k % 2), Math.round(y + Y), 2, 2); }
-  }
-  ctx.globalAlpha = a0;
-}
 function repaint(src, S, tm) {
   const w = src.width, h = src.height, from = pixelsOf(src), c = mkCanvas(w, h), x = c.getContext('2d'), out = x.createImageData(w, h), D = out.data;
   const keep = new Set([INK, OUTLINE, tm.color, tm.shade, tm.light, ...tm.flame].map(k => rgb(k).join())), ramps = (S.bands || [S.cols]).map(c => c.map(rgb)), gem = S.gem.map(rgb), fleck = S.fleck && rgb(S.fleck);
@@ -8109,18 +8164,20 @@ function drawStreak(ctx, i, x, y, a, t) {
   ctx.globalAlpha = a0;
 }
 
-return { skinOf, fireCols, spellCols, dressed, bitOf, drawBit, drawAura, trailCols, swingEase, chopSide, drawSlash, slashTime, drawStreak };
+return { skinOf, fireCols, spellCols, dressed, bitOf, trailCols, swingEase, chopSide, drawSlash, slashTime, drawStreak };
 })();
 
 // ---- client/spells.js ----
 const __client_spells_js = (() => {
 const { SPELLS } = __shared_data_js;
 const { INK, ellipse } = __client_art_js;
-const { fireCols, spellCols, skinOf, bitOf, drawBit } = __client_skins_js;
+const { fireCols, spellCols, skinOf, bitOf } = __client_skins_js;
+const { drawBit } = __client_auras_js;
 const { bodyFrames, place } = __client_body_js;
 // HOW SPELLS LOOK. Each has its own way of starting, travelling and landing. Everything here goes by how far along the
 // spell is (0 to 1): a handful of shapes and pictures drawn once, not hundreds of particles, so a phone keeps up.
 //   fx.spells: { k: which, x, y, (tx, ty), life, max }
+
 
 
 
@@ -8171,7 +8228,8 @@ const dome = C => picture('dome' + C[2], 31, 33, g => {
     g.fillStyle = rim ? C[0] : line ? hexa(C[1], 0.6) : hexa(C[2], (0.1 + 0.22 * d).toFixed(2)); g.fillRect(x, y, 1, 1);
   }
 });
-function drawWard(ctx, x, y, t, left, struck, skin = 0) {
+function drawWard(ctx, x, y, t, left, struck, skin = 0) { const was = ctx.kind; if (was !== undefined) ctx.kind = 7; wardDome(ctx, x, y, t, left, struck, skin); if (was !== undefined) ctx.kind = was; }   // (Windows, working out shapes: it shines, softly)
+function wardDome(ctx, x, y, t, left, struck, skin = 0) {
   const since = SPELLS.ward.time - left, open = Math.min(1, since / 0.22), k = open < 1 ? 1.7 - 0.7 * outEase(open) : 1, w = Math.round(31 * k), h = Math.round(33 * k), Y = Math.round(y - 8);
   ctx.globalAlpha = struck ? 1 : left < 1 && Math.floor(t * 12) % 2 ? 0.25 : 0.62 + 0.12 * Math.sin(t * 5);
   ctx.drawImage(dome(spellCols(skin, 'ward', t)), Math.round(x - w / 2), Math.round(Y - h / 2), w, h);
@@ -8265,12 +8323,14 @@ const { bodyFrames, place, strideOf } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
-const { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak, swingEase, chopSide } = __client_skins_js;
+const { dressed, fireCols, spellCols, skinOf, drawSlash, drawStreak, swingEase, chopSide } = __client_skins_js;
+const { drawAura } = __client_auras_js;
 const { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } = __client_spells_js;
 const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -9000,6 +9060,7 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
 // Whose skins are in this match: looked up once a frame, by the fighter's number.
 const WORN = { fire: new Map(), trail: new Map() }, FLAMES = new Map();
+const wornSkin = (kind, id) => (WORN[kind] && WORN[kind].get(id)) || 0;
 function lookUpSkins(m) { for (const k in WORN) { WORN[k].clear(); for (const f of m.fighters) { const i = skinOf(f.look, k); if (i) WORN[k].set(f.id, i); } } }
 const fireSkin = id => WORN.fire.get(id) || 0;
 const flameCols = i => { if (!i) return FIRE_COLS; let c = FLAMES.get(i); if (!c) { const C = fireCols(i, 0.6); FLAMES.set(i, c = [C[4], C[2], C[1]]); } return c; };
@@ -9679,7 +9740,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
 }
 
 
-return { Extra, HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, turretFire, burnOf, newMechs, mechsKept, makeMechs, FLY, PIECES };
+return { Extra, HOP, createView, drawWeapon, drawWeaponNow, WOBBLE, FALL, LIE, FADE, CRUMBLE, GROW, crumbleFx, stepCrumble, drawWorld, wornSkin, turretFire, burnOf, newMechs, mechsKept, makeMechs, FLY, PIECES };
 })();
 
 // ---- client/terrain.js ----
@@ -12182,7 +12243,8 @@ const __client_crates_js = (() => {
 const { SKINS, SKIN_TIERS, TEAMS, WEAPONS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
 const { CRATE_LEVELS, CRATE_WINS } = __shared_progress_js;
 const { Records, saveRecords, Settings, saveSettings, daily, topLevel, myLevel } = __client_menus_js;
-const { dressed, drawAura, fireCols, spellCols, drawSlash, drawStreak, slashTime } = __client_skins_js;
+const { dressed, fireCols, spellCols, drawSlash, drawStreak, slashTime } = __client_skins_js;
+const { drawAura } = __client_auras_js;
 const { drawWeaponNow } = __client_render_js;
 const { mechSprite, mkCanvas, ellipse, INK } = __client_art_js;
 const { bodyFrames, place } = __client_body_js;
@@ -12191,6 +12253,7 @@ const { play, unlockAudio } = __client_audio_js;
 // CRATES: for levels (your highest: losing XP and climbing back gives none), wins and a day's challenges, and now and then one found in a match (shared/progress.js). Inside is a skin you don't have yet (SKINS in shared/data.js): never the same one twice, and never for money. The Crates
 // panel in the lobby is for opening them, and Customize has what came out; opening one fills the screen: three taps, each shaking it harder; then it
 // swells and hums, longer the better what's in it, and bursts.
+
 
 
 

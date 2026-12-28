@@ -2,6 +2,7 @@
 // stone, wood and crystal in other colours (made once each, then kept); a team's own colours are never touched, so you always see whose it is.
 // Fireballs and spells are drawn from a few colours, hottest first, so a skin is another set of those.
 import { SKINS, WEAPONS } from '../shared/data.js';
+import { drawBit } from './auras.js';
 import { mkCanvas, pixelsOf, ellipse, pline, INK, OUTLINE, h2 } from './art.js';
 
 const FIRE_PLAIN = ['#fff6d0', '#ffd463', '#ff9a3c', '#ff7a2b', '#d9493b', '#7a3326'];     // white-hot, then cooler and cooler
@@ -33,39 +34,7 @@ function inPattern(S, x, y) {
     default: return h2(x, y) % S.every === 0;
   }
 }
-// The little shapes that fly with some skins: 1 the light colour, 2 the middle, 3 the deep one.
-const BITS = {
-  leaf: ['..11.', '.1221', '12231', '1231.', '31...'], petal: ['.11.', '1121', '1221', '.23.'], flake: ['1.1.1', '.111.', '11211', '.111.', '1.1.1'],
-  star: ['..1..', '..1..', '11111', '.121.', '1...1'], heart: ['11.11', '12222', '12223', '.223.', '..3..'],
-  bubble: ['.12.', '1..2', '2..2', '.22.'], clover: ['.1.1.', '11211', '.232.', '11211', '.1.13'], note: ['..11', '..1.', '..1.', '221.', '22..'],
-  bat: ['2..1.1..2', '222222222', '.2.222.2.', '....2....'], ghost: ['.111.', '13131', '11111', '11121', '1.1.1'], butterfly: ['11.11', '12321', '.232.', '22.22'],
-}, BIT_PICS = new Map();
 export const bitOf = (kind, i) => (SKINS[kind][i] || {}).bit;
-export function drawBit(ctx, bit, x, y, C, turn = 0) {
-  const key = bit + C[1] + C[2] + C[3] + (turn & 1); let c = BIT_PICS.get(key);
-  if (!c) { const G = BITS[bit]; c = mkCanvas(G[0].length, G.length); const g = c.getContext('2d'); G.forEach((r, j) => { for (let k = 0; k < r.length; k++) if (r[k] !== '.') { g.fillStyle = C[+r[k]]; g.fillRect(turn & 1 ? r.length - 1 - k : k, j, 1, 1); } }); BIT_PICS.set(key, c); }
-  ctx.drawImage(c, Math.round(x - c.width / 2), Math.round(y - c.height / 2));
-}
-// An aura: under says which half, the glow on the ground and what passes behind you, or what passes in front.
-const AURA_N = 7;
-export function drawAura(ctx, i, x, y, t, under) {
-  const A = SKINS.aura[i], all = A.sets, a0 = ctx.globalAlpha; let C = all ? all[Math.floor(t * 0.8) % all.length] : A.cols;   // (several sets: one for each thing that goes round, the ground slowly through them all)
-  if (under) {
-    ctx.globalAlpha = a0 * (0.24 + 0.05 * Math.sin(t * 2.4)); ellipse(ctx, x, y, 14, 7, C[2]);
-    ctx.globalAlpha = a0 * 0.75; ctx.fillStyle = C[1]; for (let k = 0; k < 10; k++) { const a = k * 0.6283 + t * 0.7; ctx.fillRect(Math.round(x + Math.cos(a) * 13), Math.round(y + Math.sin(a) * 6), k % 2 ? 1 : 2, 1); }
-  }
-  for (let k = 0; k < AURA_N; k++) {
-    let X, Y, z = 1, front; if (all) C = all[k % all.length];
-    if (A.move === 'orbit') { const a = t * 1.7 + k * 0.8976; X = Math.cos(a) * 14; Y = -9 + Math.sin(a) * 5 + Math.sin(t * 2 + k * 2) * 4; front = Math.sin(a) > 0; }
-    else if (A.move === 'bolt') { if (k > 2) break; const q = (t * 1.4 + k * 0.37) % 1; front = k !== 1; if (q > 0.3 || front === under) continue;   // (a short crackle now here, now there: a line, not a flash)
-      const n = Math.floor(t * 1.4 + k * 0.37), px = ((h2(n, k) % 25) - 12); ctx.globalAlpha = a0 * (1 - q / 0.3); let bx = px; for (let j = 0; j < 8; j++) { const nx = bx + (h2(n * 9 + j, k) % 5) - 2; ctx.fillStyle = j % 3 ? C[1] : C[0]; ctx.fillRect(Math.round(x + Math.min(bx, nx)), Math.round(y - 23 + j * 3), Math.abs(nx - bx) + 1, 1); ctx.fillRect(Math.round(x + nx), Math.round(y - 23 + j * 3), 1, 3); bx = nx; } continue; }
-    else { const q = (t * (A.move === 'rise' ? 0.65 : 0.45) + k * 0.391) % 1, a = k * 2.4; X = Math.cos(a) * (9 + (k % 3) * 3) + Math.sin(q * 6 + k) * 2; Y = A.move === 'rise' ? 3 - q * 27 : -26 + q * 28; z = q < 0.15 ? q / 0.15 : q > 0.7 ? (1 - q) / 0.3 : 1; front = Math.sin(a) > 0; }
-    if (front === under) continue;
-    ctx.globalAlpha = a0 * z;
-    if (A.bit) drawBit(ctx, A.bit, x + X, y + Y, C, Math.floor(t * 3 + k)); else { ctx.fillStyle = C[3]; ctx.fillRect(Math.round(x + X) - 1, Math.round(y + Y) - 1, 3, 3); ctx.fillStyle = C[k % 2]; ctx.fillRect(Math.round(x + X) - (k % 2), Math.round(y + Y), 2, 2); }
-  }
-  ctx.globalAlpha = a0;
-}
 function repaint(src, S, tm) {
   const w = src.width, h = src.height, from = pixelsOf(src), c = mkCanvas(w, h), x = c.getContext('2d'), out = x.createImageData(w, h), D = out.data;
   const keep = new Set([INK, OUTLINE, tm.color, tm.shade, tm.light, ...tm.flame].map(k => rgb(k).join())), ramps = (S.bands || [S.cols]).map(c => c.map(rgb)), gem = S.gem.map(rgb), fleck = S.fleck && rgb(S.fleck);

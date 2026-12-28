@@ -10,7 +10,7 @@ const VERSION = JSON.parse(readFileSync(at('package.json'), 'utf8')).version, EX
 // ---- the program's own files, joined into one each ----
 const { bundle } = await import(pathToFileURL(at('build.mjs'))); const join1 = f => bundle(join(HERE, 'app', f)).replaceAll('import.meta.url', "''").replace("'use strict';\n", () => "'use strict';\nconst process = globalThis.process, Buffer = globalThis.Buffer, setImmediate = globalThis.setImmediate;\n");   // (the program keeps these to itself: main.js, where the game begins) writeFileSync(join(TMP, 'main.js'), join1('main.js')); writeFileSync(join(TMP, 'speaker.js'), join1('speaker.js'));
 // ---- the chip's programs, made ready now (so the game opens quicker) ----
-const S = await import(pathToFileURL(at('src', 'desktop', 'shaders.js'))); for (const f of ['SWAY', 'LIGHT', 'BLUR', 'BEAM', 'GRADE', 'SHOW']) fromWeb(S.FULL, S[f]); fromWeb(S.BITS_V, S.BITS_F); const { paintPrograms } = await import('./app/paint.js'); for (const [code, kind] of paintPrograms()) compile(code, kind);
+const S = await import(pathToFileURL(at('src', 'desktop', 'shaders.js'))); for (const f of ['SWAY', 'LIGHT', 'PUT', 'BLUR', 'BEAM', 'GRADE', 'SHOW']) fromWeb(S.FULL, S[f]); fromWeb(S.BITS_V, S.BITS_F); const { paintPrograms } = await import('./app/paint.js'); for (const [code, kind] of paintPrograms()) compile(code, kind);
 writeFileSync(join(TMP, 'chip.bin'), Buffer.concat([...Ready.map].flatMap(([k, v]) => { const h = Buffer.alloc(28); h.write(k, 'latin1'); h.writeUInt32LE(v.length, 24); return [h, v]; })));
 
 // ---- a copy of Node, made ours: no text window, no old signature, our icon and name ----

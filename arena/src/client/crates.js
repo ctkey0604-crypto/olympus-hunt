@@ -4,7 +4,8 @@
 import { SKINS, SKIN_TIERS, TEAMS, WEAPONS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
 import { CRATE_LEVELS, CRATE_WINS } from '../shared/progress.js';
 import { Records, saveRecords, Settings, saveSettings, daily, topLevel, myLevel } from './menus.js';
-import { dressed, drawAura, fireCols, spellCols, drawSlash, drawStreak, slashTime } from './skins.js';
+import { dressed, fireCols, spellCols, drawSlash, drawStreak, slashTime } from './skins.js';
+import { drawAura } from './auras.js';
 import { drawWeaponNow } from './render.js';
 import { mechSprite, mkCanvas, ellipse, INK } from './art.js';
 import { bodyFrames, place } from './body.js';

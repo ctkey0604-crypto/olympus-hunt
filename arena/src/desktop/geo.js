@@ -7,17 +7,18 @@
 //                    blue   what it is, times 32 (KIND)
 
 import { pixelsOf, mkCanvas } from '../client/art.js';
-import { TEAMS } from '../shared/data.js';
+import { TEAMS, SKINS } from '../shared/data.js';
 import { FIRE } from '../client/parts.js';
 
-export const KIND = { ground: 0, thing: 1, leaf: 2, water: 3, fighter: 4, fire: 5, hard: 6 };
+export const KIND = { ground: 0, thing: 1, leaf: 2, water: 3, fighter: 4, fire: 5, hard: 6, shine: 7 };   // (shine: it gives light, but softly: an aura)
 const rgbOf = h => { const n = parseInt(h.slice(1), 16); return n; };
 // Colours that give off light of their own: every flame, and the Golem's crystal.
-const LIT = new Set([...TEAMS.flatMap(t => t.flame), ...FIRE, '#ff8a2b', '#ffd463', '#ffe07a', '#fff6d0', '#ffe08a', '#4cc9e8', '#bdf6ff', '#7fe9ff'].map(rgbOf));
+const LIT = new Set([...TEAMS.flatMap(t => t.flame), ...FIRE, '#ff8a2b', '#ffd463', '#ffe07a', '#fff6d0', '#ffe08a', '#4cc9e8', '#bdf6ff', '#7fe9ff',
+  ...SKINS.golem.flatMap(s => [...(s.gem || []).slice(1), ...(['Molten', 'Starforged', 'Radioactive'].includes(s.name) && s.fleck && s.fleck !== '#ffffff' ? [s.fleck] : [])])].map(rgbOf));   // (and the crystal of every Golem skin)
 const FACE = (8 << 4) | 13;                              // an upright flat front: it looks down the screen, at you
 const hex = (r, g, b) => '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 
-const SHAPES = [0, 1, 2, 3, 4, 5, 6].map(() => new WeakMap());
+const SHAPES = [0, 1, 2, 3, 4, 5, 6, 7].map(() => new WeakMap());
 export const Made = { n: 0, ms: 0, waiting: 0 };         // (for the checks: how many shapes, and how long they held up the game)
 // A picture's shape, from its pixels: how far each one is from the picture's edge says how it bulges, and its light and dark marks (bark,
 // planks, stone) press in a little. (All of it inside one function: a helper thread runs a copy of it.)
@@ -37,7 +38,7 @@ function shapePixels(px, w, h, kind, litList) {
     let sx = (up(at(x - 1, y)) - up(at(x + 1, y))) * 0.5 * deep + (lit(x - 1, y) - lit(x + 1, y)) * 1.1, sy = (up(at(x, y - 1)) - up(at(x, y + 1))) * 0.5 * deep + (lit(x, y - 1) - lit(x, y + 1)) * 1.1;
     const n = Math.hypot(sx, sy, 1); sx /= n; sy /= n; const sz = 1 / n;
     // from the picture (which stands up, leaning back a little as you look down on it) to the ground: x across, y down the screen
-    D[o] = pk(sx, sz * 0.72 + sy * 0.55); D[o + 1] = Math.min(255, bottom - y); D[o + 2] = (lits.has((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]) ? 5 : kind) * 32; D[o + 3] = 255;
+    D[o] = pk(sx, sz * 0.72 + sy * 0.55); D[o + 1] = Math.min(255, bottom - y); D[o + 2] = (kind !== 7 && lits.has((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]) ? 5 : kind) * 32; D[o + 3] = 255;
   }
   return D;
 }
@@ -87,6 +88,6 @@ export class ShapeCtx {
     if (this.faint) return;
     const s = this.fillStyle; if (typeof s !== 'string' || s[0] !== '#') return;
     const fire = LIT.has(rgbOf(s)), up = this.turned ? 12 : Math.max(0, Math.min(255, Math.round(this.foot - (y + this.ty + h / 2))));
-    this.c.fillStyle = hex(FACE, up, (fire ? KIND.fire : this.kind) * 32); this.c.fillRect(x, y, w, h);
+    this.c.fillStyle = hex(FACE, up, (fire && this.kind !== KIND.shine ? KIND.fire : this.kind) * 32); this.c.fillRect(x, y, w, h);
   }
 }

@@ -14,7 +14,8 @@ import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
-import { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak, swingEase, chopSide } from './skins.js';
+import { dressed, fireCols, spellCols, skinOf, drawSlash, drawStreak, swingEase, chopSide } from './skins.js';
+import { drawAura } from './auras.js';
 import { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } from './spells.js';
 import { mechWait } from '../shared/mech.js';
 
@@ -730,6 +731,7 @@ function shadeNear(map, bx, by, bw, bh, growing) {
 const FIRE_COLS = ['#d9493b', '#ff8a2b', '#ffe07a'], FIRE_ART = new Map();
 // Whose skins are in this match: looked up once a frame, by the fighter's number.
 const WORN = { fire: new Map(), trail: new Map() }, FLAMES = new Map();
+export const wornSkin = (kind, id) => (WORN[kind] && WORN[kind].get(id)) || 0;
 function lookUpSkins(m) { for (const k in WORN) { WORN[k].clear(); for (const f of m.fighters) { const i = skinOf(f.look, k); if (i) WORN[k].set(f.id, i); } } }
 const fireSkin = id => WORN.fire.get(id) || 0;
 const flameCols = i => { if (!i) return FIRE_COLS; let c = FLAMES.get(i); if (!c) { const C = fireCols(i, 0.6); FLAMES.set(i, c = [C[4], C[2], C[1]]); } return c; };

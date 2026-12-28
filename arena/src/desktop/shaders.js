@@ -90,7 +90,7 @@ void main(){
   if (uOver == 1) { self = smoothstep(0.42, 0.72, sat) * smoothstep(0.55, 0.9, mx); self = max(self, smoothstep(0.93, 1.0, mx) * 0.9); if (raw.g > raw.r * 1.02 && raw.g > raw.b * 1.2 && mx < 0.7) self = 0.0; N = vec3(0, 0.35, 0); h = 12.0; }
   else if (g.a < 0.5 || kind == 0) { // bare ground: its own light and dark marks catch the light a little
     kind = 0; h = 0.0; ivec2 z = textureSize(uCol, 0) - 1; vec3 k = vec3(0.3, 0.59, 0.11); float a = dot(texelFetch(uCol, min(q + ivec2(1,0), z), 0).rgb - texelFetch(uCol, max(q - ivec2(1,0), ivec2(0)), 0).rgb, k), b = dot(texelFetch(uCol, min(q + ivec2(0,1), z), 0).rgb - texelFetch(uCol, max(q - ivec2(0,1), ivec2(0)), 0).rgb, k); N = vec3(-a, -b, 0.0) * 1.7; }
-  if (kind == 5) self = 1.0;
+  float soft = 1.0; if (kind == 5) self = 1.0; if (kind == 7) { kind = 4; self = 0.72; soft = 0.26; }      // (an aura shines, but never fogs whoever wears it)
   bool wet = kind == 3 && raw.b > raw.r * 1.05; float pool = 0.0;
   // rain gathers in the low places: puddles, more and wider the longer it's been raining
   if (kind == 0 && uWetK > 0.0) { float low = noise(w * vec2(0.026, 0.050) + 60.0) * 0.72 + noise(w * vec2(0.09, 0.16) + 11.0) * 0.28; pool = smoothstep(0.90 - 0.19 * uWetK, 0.925 - 0.19 * uWetK, low + (dith - 0.5) * 0.015); }
@@ -131,9 +131,13 @@ void main(){
   else if (uWetK > 0.0 && kind != 5) { col *= 1.0 - 0.10 * uWetK; col += uWetK * (uSky * 0.10 + uSun * 0.05 * day) * smoothstep(0.55, 0.95, dot(N, normalize(vec3(-0.3, -0.35, 0.9)))) * (kind == 4 ? 0.4 : 1.0); }
   col = mix(col, base * 1.22 + base * base * 0.42, self);
   oCol = vec4(col * c.a, c.a);
-  float hot = max(col.r, max(col.g, col.b)); oGlow = vec4((self * base * 1.25 + (wet ? shine * 0.5 : vec3(0)) + max(vec3(0), col - 0.85) * 0.35 * smoothstep(0.85, 1.6, hot)) * c.a, c.a);
+  float hot = max(col.r, max(col.g, col.b)); oGlow = vec4((self * soft * base * 1.25 + (wet ? shine * 0.5 : vec3(0)) + max(vec3(0), col - 0.85) * 0.35 * soft * smoothstep(0.85, 1.6, hot)) * c.a, c.a);
 }`;
 
+// (your own fighter has a picture of their own: what shines in it is added to the world's glow, where they stand)
+export const PUT = HEAD + `
+uniform sampler2D uTex; uniform ivec2 uOff; out vec4 o;
+void main(){ ivec2 q = ivec2(gl_FragCoord.xy) - uOff, z = textureSize(uTex, 0); o = q.x < 0 || q.y < 0 || q.x >= z.x || q.y >= z.y ? vec4(0) : vec4(texelFetch(uTex, q, 0).rgb, 0.0); }`;
 // 3. GLOW: what shines, spread out softly (twice smaller, across, then down)
 export const BLUR = HEAD + `
 in vec2 uv; uniform sampler2D uTex; uniform vec2 uStep; out vec4 o;

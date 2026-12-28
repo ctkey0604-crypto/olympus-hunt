@@ -2,12 +2,17 @@
 // spells, forges, Turrets, a Golem's fire. Then the footprint of everything solid, for shadows.
 
 import { T } from '../shared/map.js';
-import { TEAMS, RARITY, BUILDINGS } from '../shared/data.js';
+import { TEAMS, RARITY, BUILDINGS, SKINS } from '../shared/data.js';
 import { sizeOf, isBuilding } from '../shared/build.js';
 import { hiddenFrom } from '../shared/combat.js';
 import { lerp, clamp } from '../shared/util.js';
 import { h2 } from '../client/art.js';
+import { skinOf, fireCols, spellCols } from '../client/skins.js';
+import { auraLight } from '../client/auras.js';
+import { wornSkin } from '../client/render.js';
 
+// The colour a skin's fire or magic throws on the ground (0: the usual one)
+const fireOf = (i, t, usual) => (i ? rgb(fireCols(i, t)[2]) : usual), magicOf = (i, k, t, usual) => (i ? rgb(spellCols(i, k, t)[2]) : usual);
 export const MOST = 28;                                  // lights at once (the brightest near you win)
 const RGB = new Map();
 export function rgb(h) { let c = RGB.get(h); if (!c) { const n = parseInt(h.slice(1), 16); RGB.set(h, c = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => v ** 2.2)); } return c; }
@@ -32,22 +37,24 @@ export function findLights(m, fx, o, x0, y0, w, h, extra) {
     else if (isBuilding(b.kind) && b.kind !== 'mortar') add(x, y + 1, 9, 34, WARM, 0.4 * waver(t * 0.8, b.id));
   }
   for (const tm of m.teams) if (!tm.hearth) { const f = m.map.forts[tm.id]; add(f.x, f.y - 3, 4, 34, [0.8, 0.16, 0.05], 0.45 * waver(t * 0.6, tm.id)); }      // ashes
-  for (const fi of m.fires) { const k = clamp(fi.t / 0.8, 0, 1) * clamp((fi.max + 0.1 - fi.t) * 5, 0.3, 1); add(fi.x, fi.y, 9, fi.r * 3.6 + 26, WARM, (fi.hot ? 0.7 : 1.7) * k * waver(t * 1.4, fi.id)); }
+  for (const fi of m.fires) { const k = clamp(fi.t / 0.8, 0, 1) * clamp((fi.max + 0.1 - fi.t) * 5, 0.3, 1); add(fi.x, fi.y, 9, fi.r * 3.6 + 26, fireOf(wornSkin('fire', fi.owner), t, WARM), (fi.hot ? 0.7 : 1.7) * k * waver(t * 1.4, fi.id)); }
   if (fx.burn) for (const [id, q] of fx.burn) if (q.on > 0.05 && t - q.t < 0.2) add(q.x, q.y + 3, 12, q.big ? 74 : 46, WARM, q.on * (q.big ? 1.3 : 0.7) * waver(t * 1.4, id), q.big ? 1 : 0);
   for (const shots of [m.projectiles, o.extra]) if (shots) for (const p of shots) {
     if (p.hide || p.done || p.kind === 'arrow') continue; const x = lerp(p.px ?? p.x, p.x, o.alpha), y = lerp(p.py ?? p.y, p.y, o.alpha);
-    if (p.kind === 'fireball' || p.s === 'bolt' || p.s === 'cinder') add(x, y, p.s === 'cinder' ? 5 : 11, p.s === 'cinder' ? 30 : p.s === 'bolt' ? 120 : 86, HOT, (p.s === 'cinder' ? 0.7 : 1.7) * waver(t * 2, p.id || 1));
+    if (p.kind === 'fireball' || p.s === 'bolt' || p.s === 'cinder') add(x, y, p.s === 'cinder' ? 5 : 11, p.s === 'cinder' ? 30 : p.s === 'bolt' ? 120 : 86, fireOf(wornSkin('fire', p.owner), t, HOT), (p.s === 'cinder' ? 0.7 : 1.7) * waver(t * 2, p.id || 1));
     else if (p.kind === 'jar') add(x, y, 14, 26, WARM, 0.6);
     else if (p.kind === 'mortar' && p.x !== undefined) add(x, y, 60, 60, HOT, 0.8);
   }
   for (const q of fx.clash) { const k = q.life / q.max; add(q.x + Math.cos(q.a) * 7, q.y + Math.sin(q.a) * 5 + 5, 9, 40, HOT, 0.85 * k * k, 0); }                                  // steel on stone
-  for (const b of fx.booms) if (b.life <= b.max && b.r > 6) { const k = b.life / b.max; add(b.x, b.y + b.r * 0.4, 12, b.r * 5 + 24, b.arcane ? ARC : HOT, 2.6 * k * k, b.r > 11 ? 1 : 0); }
-  for (const s of fx.spells) { if (s.k === 'scorch') { add(s.x, s.y, 3, 46, [0.9, 0.2, 0.05], 0.7 * clamp(s.life / s.max, 0, 1) ** 2, 0); continue; } const k = clamp(s.life / s.max, 0, 1); add(s.x, s.y, 12, 80, s.k === 'mend' ? MEND : s.k === 'ward' ? HOLY : s.k === 'frost' ? ICE : s.k === 'fireball' ? HOT : ARC, 1.4 * k, 0); }
+  for (const b of fx.booms) if (b.life <= b.max && b.r > 6) { const k = b.life / b.max; add(b.x, b.y + b.r * 0.4, 12, b.r * 5 + 24, b.cols ? rgb(b.cols(t)[2]) : b.arcane ? ARC : HOT, 2.6 * k * k, b.r > 11 ? 1 : 0); }
+  for (const s of fx.spells) { if (s.k === 'scorch') { add(s.x, s.y, 3, 46, [0.9, 0.2, 0.05], 0.7 * clamp(s.life / s.max, 0, 1) ** 2, 0); continue; } const k = clamp(s.life / s.max, 0, 1); add(s.x, s.y, 12, 80, s.k === 'fireball' ? fireOf(s.skin, t, HOT) : magicOf(s.skin, s.k, t, s.k === 'mend' ? MEND : s.k === 'ward' ? HOLY : s.k === 'frost' ? ICE : ARC), 1.4 * k, 0); }
   for (const f of m.fighters) if (f.alive && !(o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) {     // (nobody hiding from you is ever given away by a light)
     const x = lerp(f.px, f.x, o.alpha), y = lerp(f.py, f.y, o.alpha);
     if (f.mech) add(x + Math.cos(f.aim) * 6, y, 26, 66, HEARTH[f.team], 0.9 * waver(t, f.id), 0);
-    else if (f.act && f.act.type === 'spell') add(x, y, 12, 48, ARC, 1.1, 0);
-    else if (m.time < f.wardT) add(x, y, 10, 34, ICE, 0.6, 0);
+    else if (f.act && f.act.type === 'spell') add(x, y, 12, 48, magicOf(skinOf(f.look, 'magic'), 'blink', t, ARC), 1.1, 0);
+    else if (m.time < f.wardT) add(x, y, 10, 38, magicOf(skinOf(f.look, 'magic'), 'ward', t, HOLY), 0.75, 0);
+    const au = f.mech ? 0 : skinOf(f.look, 'aura'); if (au) { const q = auraLight(au, t); add(x, y + 2, 11, 46, rgb(q.col), q.k * (f.inBush ? 0.4 : 1), 0); }
+    if (f.mech && f.mech.skin) { const g = SKINS.golem[f.mech.skin], b = Math.cos(f.aim) > 0 ? -1 : 1; if (g && g.gem) add(x + 12 * b, y, 30, 40, rgb(g.gem[2]), 0.55, 0); }
     if (fx.flashes.get(f.id) > 0) add(x, y + 3, 10, 34, [1, 0.86, 0.62], 1.1, 0);
   }
   for (const l of m.loot) if (l.item.k === 'weapon' && l.item.r >= 2) add(l.x, l.y + 1, 5, 24, rgb(RARITY[l.item.r].color), 0.55 + 0.15 * Math.sin(t * 3 + l.id), 0);

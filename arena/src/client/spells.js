@@ -3,7 +3,8 @@
 //   fx.spells: { k: which, x, y, (tx, ty), life, max }
 import { SPELLS } from '../shared/data.js';
 import { INK, ellipse } from './art.js';
-import { fireCols, spellCols, skinOf, bitOf, drawBit } from './skins.js';
+import { fireCols, spellCols, skinOf, bitOf } from './skins.js';
+import { drawBit } from './auras.js';
 import { bodyFrames, place } from './body.js';
 
 const TAU = Math.PI * 2;
@@ -51,7 +52,8 @@ const dome = C => picture('dome' + C[2], 31, 33, g => {
     g.fillStyle = rim ? C[0] : line ? hexa(C[1], 0.6) : hexa(C[2], (0.1 + 0.22 * d).toFixed(2)); g.fillRect(x, y, 1, 1);
   }
 });
-export function drawWard(ctx, x, y, t, left, struck, skin = 0) {
+export function drawWard(ctx, x, y, t, left, struck, skin = 0) { const was = ctx.kind; if (was !== undefined) ctx.kind = 7; wardDome(ctx, x, y, t, left, struck, skin); if (was !== undefined) ctx.kind = was; }   // (Windows, working out shapes: it shines, softly)
+function wardDome(ctx, x, y, t, left, struck, skin = 0) {
   const since = SPELLS.ward.time - left, open = Math.min(1, since / 0.22), k = open < 1 ? 1.7 - 0.7 * outEase(open) : 1, w = Math.round(31 * k), h = Math.round(33 * k), Y = Math.round(y - 8);
   ctx.globalAlpha = struck ? 1 : left < 1 && Math.floor(t * 12) % 2 ? 0.25 : 0.62 + 0.12 * Math.sin(t * 5);
   ctx.drawImage(dome(spellCols(skin, 'ward', t)), Math.round(x - w / 2), Math.round(Y - h / 2), w, h);

@@ -9,7 +9,7 @@ import { clamp, lerp } from '../shared/util.js';
 import { hiddenFrom } from '../shared/combat.js';
 import { ShapeCtx, KIND, Made } from './geo.js';
 import { findLights, drawFootprints, MARGIN, MOST } from './lights.js';
-import { FULL, SWAY, LIGHT, BLUR, BEAM, GRADE, SHOW, BITS_V, BITS_F } from './shaders.js';
+import { FULL, SWAY, LIGHT, PUT, BLUR, BEAM, GRADE, SHOW, BITS_V, BITS_F } from './shaders.js';
 import { Bits, feedBits, stepBits, clearBits } from './bits.js';
 import { lightOf } from './hours.js';
 import { Weather, stepWeather } from './weather.js';
@@ -53,12 +53,12 @@ Extra.make = V => {
   X.ui = uiC.getContext('2d'); X.over = overC.getContext('2d'); X.myUi = myUiC.getContext('2d'); const geo = new ShapeCtx(geoC), myGeo = new ShapeCtx(myGeoC);
   let S = null, F = null, lastSeed = null, queries = null;
   const start = () => {
-    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), light: K.program(FULL, LIGHT), blur: K.program(FULL, BLUR), beam: K.program(FULL, BEAM), grade: K.program(FULL, GRADE), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
+    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), light: K.program(FULL, LIGHT), put: K.program(FULL, PUT), blur: K.program(FULL, BLUR), beam: K.program(FULL, BEAM), grade: K.program(FULL, GRADE), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
     const quad = gl.createBuffer(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const dots = gl.createBuffer(), dao = gl.createVertexArray(); gl.bindVertexArray(dao); gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, Bits.out.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
     const Tx = {}; for (const n of ['col', 'geo', 'mineCol', 'mineGeo', 'overIn', 'ui', 'myUi', 'swayCol', 'swayGeo', 'world', 'mine', 'mineGlow', 'over', 'bits', 'done', 'mineDone']) Tx[n] = K.tex(false); for (const n of ['feet', 'glow', 'g1', 'g2', 'beam']) Tx[n] = K.tex(true);
     for (const n in Tx) K.size(Tx[n], 2, 2, ['world', 'mine', 'mineGlow', 'over', 'bits', 'glow', 'g1', 'g2'].includes(n));
-    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), done: K.onto(Tx.done), mineDone: K.onto(Tx.mineDone), beam: K.onto(Tx.beam), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
+    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), shine: K.onto(Tx.glow), done: K.onto(Tx.done), mineDone: K.onto(Tx.mineDone), beam: K.onto(Tx.beam), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
     K.size(S.none, 1, 1, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     const e = gl.getExtension('WEBGL_debug_renderer_info'); Gfx.chip = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; X.gl = gl;
@@ -133,6 +133,7 @@ Extra.make = V => {
     if (own) light(B.mine, MW, MH, Tx.mineCol, Tx.mineGeo, F.mx - MX, F.my - MY, false);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.bindFramebuffer(gl.FRAMEBUFFER, B.over); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]); light(B.over, w, h, Tx.overIn, S.none, x, y, true);
+    if (own) { u = use(P.put, B.shine, w, h, { uTex: Tx.mineGlow }); gl.uniform2i(u.uOff, Math.round(F.mx - MX - x), Math.round(F.my - MY - y)); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     // bits
     gl.bindFramebuffer(gl.FRAMEBUFFER, B.bits); gl.clearBufferfv(gl.COLOR, 0, [0, 0, 0, 0]);
     if (Bits.n) { gl.bindVertexArray(S.dao); gl.bindBuffer(gl.ARRAY_BUFFER, S.dots); gl.bufferSubData(gl.ARRAY_BUFFER, 0, Bits.out, 0, Bits.n * 8); u = use(P.bits, B.bits, w, h, {}); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); gl.uniform3f(u.uAmb, H.sky[0] + H.sun[0] * 0.5, H.sky[1] + H.sun[1] * 0.5, H.sky[2] + H.sun[2] * 0.5); gl.drawArrays(gl.POINTS, 0, Bits.n); gl.bindVertexArray(S.vao); }
