@@ -838,7 +838,7 @@ body.touch .bp{gap:1px;background:#120c10bf}body.touch .bp b{display:none}body.t
 #pHowto{position:absolute;left:39%;right:40px;top:40px;bottom:30px;overflow:auto;touch-action:pan-y;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;padding:14px 22px;background:#0d090cb0}
 :is(#howto,#pHowto) div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px;padding:6px 0;font-size:15px;line-height:1.35}:is(#howto,#pHowto) div b{font-weight:400;color:var(--gold)}:is(#howto,#pHowto) div span{color:var(--bone)}:is(#howto,#pHowto) p{font-size:14px;line-height:1.45;color:var(--bone-dim)}:is(#howto,#pHowto) kbd{font-size:18px;margin:0 2px}
 /* results: did you win, your match, what it earned; one press for the next */
-.res header{position:absolute;left:60px;top:44px}
+.res>header{position:absolute;left:60px;top:44px}
 #rTitle{display:block;font:700 66px/1 var(--ui);color:#e6d8c0}#rTitle.win{color:var(--gold)}
 #rSub{margin:9px 0 0;font-size:17px;color:var(--bone)}
 #rScores{display:flex;gap:26px;margin-top:20px}
@@ -850,7 +850,7 @@ body.touch .bp{gap:1px;background:#120c10bf}body.touch .bp b{display:none}body.t
 #rLines{list-style:none;margin:0;padding:0;display:grid;gap:5px;max-width:400px}#rLines li{display:flex;justify-content:space-between;gap:14px;font-size:15px;color:var(--bone);opacity:0;animation:lineIn .25s ease-out var(--d) forwards}#rLines li b{font:400 19px/1 var(--display)}#rLines .gold{color:var(--gold)}#rLines .bad{color:#ff9a7c}#rLines .total{padding-top:7px;font-size:17px;box-shadow:inset 0 2px 0 #6a5444}#rLines .total b{font-size:25px;color:var(--gold)}#rLines .total.down b{color:#ff9a7c}#rLines .keep{color:var(--bone-dim)}
 #rUnlocks{display:flex;flex-wrap:wrap;gap:12px 26px}.unlock{display:flex;align-items:center;gap:11px;font-size:17px;opacity:0;animation:lineIn .3s ease-out var(--d) forwards}.unlock canvas{width:48px;height:48px;image-rendering:pixelated}.unlock small{display:block;font-size:13.5px;color:var(--gold)}.unlock.cr small{color:#e0a468}.unlock .cratepic{width:44px;height:36px;background-size:100% 4px,100% 100%,100% 100%;background-position:0 10px,0 0,0 0}
 #rTeams{position:absolute;inset:0 0 96px;padding:56px 60px 0;background:#0d090cf5;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:40px;align-content:start;overflow:auto}#rTeams[hidden]{display:none}
-.res footer{position:absolute;left:60px;right:60px;bottom:32px;display:flex;align-items:center;gap:36px}.res footer .big{margin-left:auto;min-width:240px;justify-content:center;padding:11px 26px 15px;font-size:38px;line-height:1;color:#fff8e6!important;translate:none!important}.res footer .big::before{display:none}.res footer #rCrate{color:#e0a468}
+.res>footer{position:absolute;left:60px;right:60px;bottom:32px;display:flex;align-items:center;gap:36px}.res footer .big{margin-left:auto;min-width:240px;justify-content:center;padding:11px 26px 15px;font-size:38px;line-height:1;color:#fff8e6!important;translate:none!important}.res footer .big::before{display:none}.res footer #rCrate{color:#e0a468}
 /* Settings: the same words down the left, what they change beside them */
 #setBox{z-index:28;background:#0d090ceb;animation:fadeIn .14s ease-out}#setBox[hidden]{display:none}
 .set{position:absolute;inset:0}
@@ -876,7 +876,7 @@ body.touch .bp{gap:1px;background:#120c10bf}body.touch .bp b{display:none}body.t
 /* phones */
 @media (max-height:500px){
   .pause h2{left:max(24px,env(safe-area-inset-left));top:16px;font-size:28px}.pause .words{left:max(40px,env(safe-area-inset-left));top:58px;gap:0}.words button{font-size:17px;padding:7px 12px 7px 0}.pause .hint{left:max(24px,env(safe-area-inset-left));bottom:12px;font-size:12px;max-width:230px}#pHowto{top:10px;bottom:10px;right:12px;padding:8px 14px}:is(#howto,#pHowto) div{grid-template-columns:84px minmax(0,1fr);gap:10px;padding:4px 0;font-size:12.5px}:is(#howto,#pHowto) p{font-size:12px}
-  .res header{left:max(20px,env(safe-area-inset-left));top:12px}#rTitle{font-size:36px}#rSub{font-size:13px;margin-top:4px}#rScores{gap:15px;margin-top:9px}#rScores .tm i{width:15px;height:20px}#rScores .tm b{font-size:23px}
+  .res>header{left:max(20px,env(safe-area-inset-left));top:12px}#rTitle{font-size:36px}#rSub{font-size:13px;margin-top:4px}#rScores{gap:15px;margin-top:9px}#rScores .tm i{width:15px;height:20px}#rScores .tm b{font-size:23px}
   .res-left{left:max(20px,env(safe-area-inset-left));top:116px;width:auto;gap:8px}#rBest,#rMvp{font-size:13px}#rStats{gap:2px}#rStats span{font-size:12.5px;gap:7px}#rStats b{font-size:18px;min-width:34px}
   .res-xp{left:44%;right:max(16px,env(safe-area-inset-right));top:12px;gap:8px}.lvrow .lvb{min-width:25px;height:25px;font-size:20px}.lvrow b{font-size:15px}#rLines{gap:1px;max-width:none}#rLines li{font-size:12px}#rLines li b{font-size:15px}#rLines .total{font-size:13px;padding-top:3px}#rLines .total b{font-size:19px}.unlock{font-size:13px;gap:8px}.unlock canvas{width:32px;height:32px}.unlock small{font-size:11.5px}.unlock .cratepic{width:28px;height:23px;background-position:0 6px,0 0,0 0}
   #rTeams{padding:14px 16px 0;inset:0 0 58px;gap:16px}.res footer{left:max(24px,env(safe-area-inset-left));right:max(16px,env(safe-area-inset-right));bottom:10px;gap:20px}.res footer .big{min-width:150px;font-size:24px;padding:7px 18px 10px}

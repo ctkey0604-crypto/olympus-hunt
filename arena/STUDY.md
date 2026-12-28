@@ -53,10 +53,11 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
    stiff: the arms are painted on the body (`body.js`, the `_TOP` rows) and a stride has four leg pictures (`GAIT`). Plan: a small skeleton (hips, knees, shoulders, elbows) that makes
    the picture rows, eight a stride, in all five views; the free arm swings against the legs, the weapon arm less, elbows bent in a sprint; then bow and melee poses on the same arms. Try it apart
    from the game first and look at it. `walk_check` counts four pictures a stride and must change with it. No spray of bits off fighters.
-2. **No "pause" in a live match** (Connor): online it says "Menu", with a short note that the match goes on and you can be hit; "Paused" only offline, where it really stops. The two bars become
-   another icon, the same one offline. Look up what other online games use first (a gear or three lines is only a guess).
-3. **Logging in fails in the Windows program** (see the end of this file).
-4. Look at every new screen in the program itself (its page engine is our own), then a new .exe for Connor. The one they have is from before Fireside. They still have to say
+2. **Rework the sound effects** (Connor, 28 December). Nobody here can hear: measure, make a few versions of the ones that matter most (hits, swings, arrows, the Golem, building, steps), and
+   let Connor pick by ear. Far ones stay quieter, duller and more open; birds stay far and calm.
+3. Done 28 December: "Menu" in a live match with three lines for its button, "Paused" only offline; login, chat, title and crate opening in the Fireside look; logging in works in the
+   program (`windows/test/account_check.mjs`, against a pretend account server: never tried on the real one); every screen looked at in the program (`windows/test/screens.mjs`).
+4. A new .exe for Connor. The one they have is from before Fireside. They still have to say
    whether their overlay shows FPS, and whether birds, distance and wind are right now: nobody here can hear.
 5. The tutorial; light and weather for every land; ground warnings as bright at night as on the web; saves from the old Windows app; the rest of the list above.
 6. Every check. Since the match screen changed **none has been run**; `hud_check` still looks for `#clockBox`, and `touch_check`, `mech_play_check` and `settings_check` may need the new layout.
