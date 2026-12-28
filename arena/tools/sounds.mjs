@@ -1,0 +1,19 @@
+// Makes the page where Connor listens to the versions of each sound and picks: node tools/sounds.mjs [out.html]      (one file, works without internet)
+import { readFileSync, writeFileSync } from 'node:fs'; import { dirname, join } from 'node:path'; import { fileURLToPath } from 'node:url'; import { bundle } from '../build.mjs';
+const HERE = dirname(fileURLToPath(import.meta.url)), out = process.argv[2] || join(HERE, '..', 'dist', 'sounds.html'), font = readFileSync(join(HERE, '../src/page/fonts/pixelify-latin.woff2')).toString('base64');
+writeFileSync(out, `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hearthenfell sounds</title><style>
+@font-face{font-family:Pixelify;src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:400 700}
+:root{color-scheme:dark;--bone:#f3e9d4;--dim:#b8a68e;--gold:#ffd463;--line:#4a372b}*{box-sizing:border-box}
+body{margin:0;background:#17100d radial-gradient(1100px 500px at 50% -120px,#4a2414 0,#17100d 70%) no-repeat;color:var(--bone);font:17px/1.5 system-ui,sans-serif}main,header,footer{max-width:900px;margin:auto;padding:0 20px}
+h1{font:600 40px/1.1 Pixelify,system-ui;margin:36px 0 10px}h2{font:600 25px/1.2 Pixelify,system-ui;color:var(--gold);margin:34px 0 4px}header p{margin:0 0 8px;max-width:62ch}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;border-radius:4px}button:focus-visible,textarea:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.tools{display:flex;flex-wrap:wrap;gap:10px 26px;align-items:center;margin:16px 0 0}.big{font:600 20px/1 Pixelify,system-ui;padding:13px 18px;background:#b5502a;color:#fff8e8}.big:hover{background:#cc6034}.big.on{background:#e8874a}
+.text{color:var(--gold);text-decoration:underline;text-underline-offset:4px;padding:8px 0}
+.row{display:grid;grid-template-columns:minmax(150px,1fr) repeat(4,76px) 92px;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}.row p{margin:0}
+.cell{display:grid;gap:3px}.hear{font:700 19px/1 system-ui,sans-serif;height:44px;background:#3a281e}.hear:hover{background:#543826}.hear.on{background:#e8874a;color:#1b110c}.pick{font-size:14px;line-height:1.2;padding:5px 2px;color:var(--dim)}.pick:hover{color:var(--bone)}.pick.mine{color:#1b110c;background:var(--gold);font-weight:600}.none .pick{padding:12px 2px}
+footer{padding-bottom:60px}footer h2{margin-top:44px}textarea{width:100%;background:#0f0a08;color:var(--bone);border:1px solid var(--line);border-radius:4px;padding:10px;font:inherit}#out{font-size:14px;color:var(--dim)}label{display:block;margin:12px 0 4px}
+@media (max-width:640px){.row{grid-template-columns:repeat(4,1fr)}.row p{grid-column:1/-1}.none{grid-column:1/-1}.none .pick{padding:6px 2px;text-align:left}h1{font-size:32px}}
+</style></head><body><header><h1>Pick the sounds</h1><p>Press a number to listen, and press Pick under the one you like best. “Now” is how the game sounds today. All are equally loud. Headphones help.</p>
+<div class="tools"><button class="big" id="scene">Play a bit of a match with my picks</button><span>Heard from: <button class="text" id="far" aria-pressed="false">Right beside you</button></span><span id="count" role="status"></span></div></header>
+<main id="list"></main><footer><h2>Done?</h2><label for="note">Anything else about the sounds? (you can leave this empty)</label><textarea id="note" rows="2"></textarea><div class="tools"><button class="big" id="copy">Copy my picks</button><span id="copied" role="status"></span></div><label for="out">What gets copied</label><textarea id="out" rows="6" readonly></textarea></footer>
+<script>${bundle(join(HERE, 'sounds_page.js')).replace(/<\/script/g, '<\\/script')}</script></body></html>`); console.log('made', out);

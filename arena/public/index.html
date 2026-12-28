@@ -7441,7 +7441,7 @@ function framesOf(look) {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
-  const out = { arm: armsOf(pal), skin: [pal.s, pal.S] };
+  const out = { arm: armsOf(pal), skin: [pal.s, pal.S], hand: spritePixels(['S'], pal, CLEAR).px[4] };
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
     for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name);
@@ -7482,14 +7482,16 @@ const hipsOf = u => Math.sign(u);
 // A body leaning by ux, uy (chest and head; the hips a little, the feet not at all) with arms on it, as ONE picture: parts, under: [arm, shoulder, far, which] behind it, over: in front. Made once for each step of
 // a stride and kept with it (render.js, drawStanding). One drawing call where there would be six.
 const ROOM = 8, EDGE = 0xff0b0d14;
-function dress(F, fr, under, over, ux, uy) {
+// (apart: what goes over a weapon held in front is a picture of its own, top. dab: a far hand on the grip, just the hand: [x, y])
+function dress(F, fr, under, over, ux, uy, apart = false, dab = null) {
   const { P } = fr, w = P.w + ROOM * 2, h = P.h + ROOM * 2, px = new Uint32Array(w * h), q = place(fr, 0, 0, false), put = (S, x, y, from = 0, to = S.h) => { for (let j = from; j < to; j++) for (let i = 0; i < S.w; i++) { const v = S.px[j * S.w + i], a = v >>> 24; if (!a) continue; const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const n = Y * w + X, b = px[n]; if (a === 255 || !b) { px[n] = v; continue; } const k = a / 255, m = c => Math.round(((v >>> c) & 255) * k + ((b >>> c) & 255) * (1 - k)); px[n] = ((b & 0xff000000) | (m(16) << 16) | (m(8) << 8) | m(0)) >>> 0; } };
   const arm = ([A, B, far, k]) => { const p = F.arm(A.e, A.h, far); put(p.mix(k), ROOM - q.dx + Math.round(B[0]) + p.l, ROOM - q.dy + Math.round(B[1]) + p.t); }, [waist, seat] = waistOf(fr);
   const back = under.filter(a => a[3] !== 'e'), rims = under.filter(a => a[3] === 'e'); back.forEach(arm); const bare = back.length ? px.slice() : null; put(P, ROOM, ROOM, seat); put(P, ROOM + hipsOf(ux), ROOM + hipsOf(uy), waist, seat); put(P, ROOM + ux, ROOM + uy, 0, waist);
   if (bare) for (let n = w; n < px.length - w; n++) if (px[n] === EDGE && bare[n] === EDGE && ![n - 1, n + 1, n - w, n + w].some(q => px[q] === bare[q] && px[q] && px[q] !== EDGE)) px[n] = 0;   // (an arm behind the body: its dark edge only where some arm shows, or it doubled the body's own)
   if (rims.length) { const all = px.slice(); px.fill(0); rims.forEach(arm); for (let n = 0; n < px.length; n++) if (all[n]) px[n] = all[n]; }
-  over.forEach(arm);
-  const M = trim({ w, h, px }), out = { x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M)); lazy(out, 'f', () => pixelCanvas(M, true)); return out;
+  const keep = apart ? px.slice() : null; if (apart) px.fill(0); over.forEach(arm); if (dab) { const c = F.hand; for (let j = 0; j < 2; j++) for (let i = 0; i < 2; i++) { const n = (ROOM - q.dy + Math.round(dab[1]) - 1 + j) * w + ROOM - q.dx + Math.round(dab[0]) - 1 + i; if (!px[n]) px[n] = c; } }
+  let top = null; if (apart) { const K = trim({ w, h, px: px.slice() }); top = { x: q.dx - ROOM + K.x, xf: 1 + ROOM - q.dx - K.x - K.w, y: q.dy - ROOM + K.y }; lazy(top, 'n', () => pixelCanvas(K)); lazy(top, 'f', () => pixelCanvas(K, true)); px.set(keep); }
+  const M = trim({ w, h, px }), out = { top, x: q.dx - ROOM + M.x, xf: 1 + ROOM - q.dx - M.x - M.w, y: q.dy - ROOM + M.y }; lazy(out, 'n', () => pixelCanvas(M)); lazy(out, 'f', () => pixelCanvas(M, true)); return out;
 }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 function place(fr, x, y, flip) {
@@ -9142,12 +9144,16 @@ function drawArcher(ctx, F, f, pose, x, y, white) {
   if (!side) put(holding, A, top); if (!behind) bow(); if (!hidden) put(pull, B, top); return p;
 }
 // Two hands on a heavy weapon, carried and all the way through its blow: held across you, a hand at the end of the handle and one farther up. (HOLD: where, from the spot between your feet.)
-const BOTH = { axe: 2.8, mace: 2.2, scythe: 4, spear: 4.2 };  // (how far apart the hands are)
+const BOTH = { axe: 2.8, mace: 2.2, scythe: 4, spear: 4.2 }, NTH = { axe: 0, mace: 1, scythe: 2, spear: 3 }, FIFTEEN = Math.PI / 12;  // (how far apart the hands are)
 const HOLD = { side: [4, -5], front: [1.4, -4.2], fdiag: [2.9, -4.8], back: [1.8, -5.4], bdiag: [3.6, -5.2] };
 function drawHeavy(ctx, F, f, pose, st, x, y, white, o) {
   const X = Math.round(x), Y = Math.round(y), view = pose.dir, flip = pose.flip, fl = flip ? -1 : 1, V = VIEW[view], a = f.act, swing = a && a.type === 'swing', up = pose.up || 0, still = !pose.go, side = view === 'side', ux = (pose.ux || 0) * fl, uy = pose.uy || 0;
-  const fr = F[view].idle.go({ still, wide: still && !!swing, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip), ang = flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), gap = BOTH[pose.w];
-  const S = s => { const q = shoulderAt(view, s, fr.lean, fr.rise); return [(q[0] - fr.lean) * (view === 'front' ? 0.82 : 1) + fr.lean + ux, q[1] + uy]; }, W = S(V.arm), O = S(-V.arm), mid = fr.lean + ux, G = HOLD[view], bob = still ? 0 : Math.sin((st.walk || 0) * 6.2832) * (pose.run ? 0.8 : 0.5);
+  const fr = F[view].idle.go({ still, wide: still && !!swing, run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, flip), quiet = !up && !white, turn = flip ? Math.PI - pose.ang : pose.ang, ang = quiet ? Math.round(turn / FIFTEEN) * FIFTEEN : turn, ca = Math.cos(ang), sa = Math.sin(ang), gap = BOTH[pose.w];
+  const weapon = ext => { drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, ext, 0, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4) glint(ctx, pose, p); }, key = quiet ? 72 + ((((Math.round(turn / FIFTEEN) % 24) + 24) % 24) * 4 + NTH[pose.w]) * 18 + (ux + 2) * 3 + uy : 0;
+  // just carried: body and arms are ready-made pictures, one for each step and each fifteen degrees it's held at (a slow computer pays for every arm drawn by itself)
+  const worn = R => { p.hx = X + fl * R.M[0]; p.hy = Y + R.M[1]; pose.atX = p.hx - X; pose.atY = p.hy - Y; const q = R.pic, u = q.top; if (R.back) weapon(0); ctx.drawImage(flip ? q.f : q.n, X + (flip ? q.xf : q.x), Y + q.y); if (!R.back) { weapon(0); ctx.drawImage(flip ? u.f : u.n, X + (flip ? u.xf : u.x), Y + u.y); } return p; };
+  if (quiet && fr.dressed[key]) return worn(fr.dressed[key]);
+  const S = s => { const q = shoulderAt(view, s, fr.lean, fr.rise); return [(q[0] - fr.lean) * (view === 'front' ? 0.82 : 1) + fr.lean + ux, q[1] + uy]; }, W = S(V.arm), O = S(-V.arm), mid = fr.lean + ux, G = HOLD[view], bob = still ? 0 : Math.sin((pose.step + 0.5) / 8 * 6.2832) * (pose.run ? 0.8 : 0.5);
   // the hand nearer the head of it: carried, and in a blow (round the middle of the chest, a level one below the face)
   const thrust = pose.w === 'spear', low = view === 'front' ? 1.9 : 0.9, r = thrust ? clamp(2.6 + pose.ext * 0.34, 0.6, 5) : 4.4 + Math.hypot(pose.hx || 0, pose.hy || 0) * 0.5, ext = up ? Math.max(0, pose.ext) * 0.55 : 0;
   const carry = [mid + G[0] + bob * V.f[0] + ca * gap * 0.45, G[1] - fr.rise + uy + sa * gap * 0.45], blow = [mid + W[0] * 0.12 + ca * r, -7.2 - fr.rise + uy + sa * r * 0.88 + low * (1 - Math.abs(sa)) + (thrust && (view === 'front' || view === 'fdiag') ? 2.6 * Math.max(0, sa) : 0)], M = up ? lerp2(carry, blow, up) : carry, E = [M[0] - ca * (gap - ext), M[1] - sa * (gap - ext)];
@@ -9156,10 +9162,13 @@ function drawHeavy(ctx, F, f, pose, st, x, y, white, o) {
   const [wh, oh] = side || M[0] < E[0] ? [E, M] : [M, E], arm = reachArm(wh[0] - W[0], wh[1] - W[1], 1, 6.4), other = reachArm(oh[0] - O[0], oh[1] - O[1], 1, 6.4);
   const back = view === 'front' ? false : away(view) ? sa < 0.3 : sa < (view === 'side' ? -0.45 : -0.6), wBack = view === 'back' && back, oBack = side || (away(view) && back), top = white ? 'w' : 's', put = (A, at, far, k) => putArm(ctx, F, A, at, X, Y, flip, far, k);
   if (wBack) for (const [A, at] of [[arm, W], [other, O]]) A.e = [Math.sign(at[0] - mid) * 0.6, sa < -0.8 && up > 0.5 ? -1.8 : 2];   // (from behind, only the sleeves show, elbows out)
-  const weapon = () => { drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, ext, 0, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4) glint(ctx, pose, p); };
-  if (back) weapon(); put(other, O, side, oBack ? (white ? 'w' : 'b') : 'e'); put(arm, W, false, wBack ? (white ? 'w' : 'b') : 'e');
+  if (quiet) {
+    const under = [], over = []; for (const [A, at, far, hid] of [[other, O, side, oBack], [arm, W, false, wBack]]) { (hid ? under : over).push([A, at, far, hid ? 'b' : 's']); if (!hid) under.push([A, at, far, 'e']); }
+    return worn(fr.dressed[key] = { M, back, pic: dress(F, fr, under, over, ux, uy, !back, side && !back ? [O[0] + other.h[0], O[1] + other.h[1]] : null) });
+  }
+  if (back) weapon(ext); put(other, O, side, oBack ? (white ? 'w' : 'b') : 'e'); put(arm, W, false, wBack ? (white ? 'w' : 'b') : 'e');
   drawBody(ctx, white ? (flip ? fr.wf : fr.wn) : flip ? fr.f : fr.n, p.dx, p.dy, fr, ux * fl, uy);
-  if (!back) weapon(); if (!oBack) put(other, O, false, top); else if (side && !back) { ctx.fillStyle = white ? '#ffffff' : F.skin[1]; ctx.fillRect(Math.round(X + fl * (O[0] + other.h[0])) - 1, Math.round(Y + O[1] + other.h[1]) - 1, 2, 2); }
+  if (!back) weapon(ext); if (!oBack) put(other, O, false, top); else if (side && !back) { ctx.fillStyle = white ? '#ffffff' : F.skin[1]; ctx.fillRect(Math.round(X + fl * (O[0] + other.h[0])) - 1, Math.round(Y + O[1] + other.h[1]) - 1, 2, 2); }
   if (!wBack) put(arm, W, false, top); return p;
 }
 // A fighter on their feet: the body on its legs, and two arms from the shoulders to wherever the hands are: swinging as you go, round the grip of what you hold, all the way
@@ -9226,7 +9235,7 @@ function weight(m, f, st, pose, vx, vy, dt, t) {
 // the body in three slices: legs where they are, hips along a little, chest and head moved (three drawing calls while it leans, one while it doesn't)
 function drawBody(ctx, img, dx, dy, fr, ux, uy) {
   if (!ux && !uy) { ctx.drawImage(img, dx, dy); return; }
-  const w = img.width, h = img.height, [waist, seat] = waistOf(fr);
+  const w = img.width, h = img.height, [waist, seat] = waistOf(fr); if (ux === hipsOf(ux) && uy === hipsOf(uy)) { ctx.drawImage(img, 0, seat, w, h - seat, dx, dy + seat, w, h - seat); ctx.drawImage(img, 0, 0, w, seat, dx + ux, dy + uy, w, seat); return; }
   ctx.drawImage(img, 0, seat, w, h - seat, dx, dy + seat, w, h - seat); ctx.drawImage(img, 0, waist, w, seat - waist, dx + hipsOf(ux), dy + waist + hipsOf(uy), w, seat - waist); ctx.drawImage(img, 0, 0, w, waist, dx + ux, dy + uy, w, waist);
 }
 // A Golem's ball of fire: a boiling ball out of its chest, coming down to run low over the ground, flames streaming off it
@@ -11686,7 +11695,7 @@ function play(name, vol = 1, pan = 0, far = 0) {
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
   if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
-  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
+  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = OTHER.get(name) || TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
     src.connect(g); src.start(now + 0.005);
@@ -11705,6 +11714,7 @@ function play(name, vol = 1, pan = 0, far = 0) {
 // recording, two takes so a repeat isn't the same), and played back after that; how far, which side and the room are
 // still added each time, as before. Until its recording is ready a sound is built as before, so nothing is ever missing.
 const TAKES = new Map(), toRecord = [];
+const OTHER = new Map();                           // (name -> recordings played instead of the game's own: the page where Connor picks, tools/sounds.mjs)
 const LONG = {};                                         // (a sound found to run long: how long to record it)
 let recording = false;
 function record(name) {
@@ -11806,7 +11816,7 @@ function once(ac, name, now, vol, pan, far = 0.6) {
   if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = (0.5 + 1.4 * far) * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
 }
 
-return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, isMuted, noise, tone, string, pluck, hit, flute, SOUNDS, play, SOUND_TEST, recordAll, recordSound, ambience };
+return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, isMuted, noise, tone, string, pluck, hit, flute, SOUNDS, play, OTHER, SOUND_TEST, recordAll, recordSound, ambience };
 })();
 
 // ---- client/menus.js ----

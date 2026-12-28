@@ -32,8 +32,12 @@ async function start(opts, touch) {
     const G = window.ARENA, m = G.m, f = G.me, TS = m.map.tile, fo = m.map.forts[f.team];
     for (const g of m.fighters) if (g !== f) g.ctrl = 'off';
     f.hp = f.maxHp = 99999; f.wood = f.stone = 9999;
-    f.x = f.px = fo.x + 40; f.y = f.py = fo.y + 36;
-    return { tx: Math.floor(f.x / TS) + 3, ty: Math.floor(f.y / TS) };
+    // (clear ground from where you stand to six tiles east, nothing built and nobody on it: every match has its own map, and a rock there isn't a fault)
+    for (const g of m.fighters) if (g !== f) { g.x = g.px = 24; g.y = g.py = 24; }
+    const n = m.map.n, clear = (x, y) => { const v = m.map.tiles[y * n + x]; return (v === 0 || v === m.map.tiles[Math.floor((fo.y + 36) / TS) * n + Math.floor((fo.x + 40) / TS)] && v < 4) && !m.builds[y * n + x] && !m.chests.some(c => Math.abs(c.x / TS - x - 0.5) < 1.5 && Math.abs(c.y / TS - y - 0.5) < 1.5); };
+    let at = null; for (let r = 0; r < 9 && !at; r++) for (let j = -r; j <= r && !at; j++) for (let i = -r; i <= r && !at; i++) { const x = Math.floor((fo.x + 40) / TS) + i, y = Math.floor((fo.y + 36) / TS) + j; let ok = Math.hypot(x - fo.x / TS, y - fo.y / TS) > 2; for (let k = -1; k <= 6 && ok; k++) for (let q = -1; q <= 1 && ok; q++) ok = clear(x + k, y + q); if (ok) at = [x, y]; }
+    const [tx, ty] = at || [Math.floor((fo.x + 40) / TS), Math.floor((fo.y + 36) / TS)]; f.x = f.px = (tx + 0.5) * TS; f.y = f.py = (ty + 0.5) * TS;
+    return { tx: tx + 3, ty };
   });
   return { browser, page, errors, wall };
 }

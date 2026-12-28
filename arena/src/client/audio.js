@@ -344,7 +344,7 @@ export function play(name, vol = 1, pan = 0, far = 0) {
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
   if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
-  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
+  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = OTHER.get(name) || TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
     src.connect(g); src.start(now + 0.005);
@@ -363,6 +363,7 @@ export function play(name, vol = 1, pan = 0, far = 0) {
 // recording, two takes so a repeat isn't the same), and played back after that; how far, which side and the room are
 // still added each time, as before. Until its recording is ready a sound is built as before, so nothing is ever missing.
 const TAKES = new Map(), toRecord = [];
+export const OTHER = new Map();                           // (name -> recordings played instead of the game's own: the page where Connor picks, tools/sounds.mjs)
 const LONG = {};                                         // (a sound found to run long: how long to record it)
 let recording = false;
 function record(name) {
