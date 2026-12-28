@@ -13,7 +13,7 @@ const RGB = new Map();
 export function rgb(h) { let c = RGB.get(h); if (!c) { const n = parseInt(h.slice(1), 16); RGB.set(h, c = [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map(v => v ** 2.2)); } return c; }
 // A Hearth's light is warm whoever's it is, with its team's colour strong in it.
 const HEARTH = TEAMS.map(t => { const c = rgb(t.flame[1]), w = [1, 0.5, 0.2]; return c.map((v, i) => v * 0.8 + w[i] * 0.35); });
-const WARM = [1, 0.46, 0.14], HOT = [1, 0.6, 0.26], ICE = [0.35, 0.75, 1], MEND = [0.45, 1, 0.4], ARC = [0.62, 0.45, 1];
+const WARM = [1, 0.46, 0.14], HOT = [1, 0.6, 0.26], ICE = [0.35, 0.75, 1], MEND = [0.45, 1, 0.4], ARC = [0.62, 0.45, 1], HOLY = [1, 0.8, 0.36];
 // how a flame wavers: a few slow waves that never line up, and now and then a dip
 export const waver = (t, s) => 0.9 + 0.055 * Math.sin(t * 7.3 + s) + 0.04 * Math.sin(t * 12.7 + s * 2.1) + 0.03 * Math.sin(t * 23.1 + s * 3.7);
 
@@ -40,7 +40,7 @@ export function findLights(m, fx, o, x0, y0, w, h, extra) {
     else if (p.kind === 'mortar' && p.x !== undefined) add(x, y, 60, 60, HOT, 0.8);
   }
   for (const b of fx.booms) if (b.life <= b.max && b.r > 6) { const k = b.life / b.max; add(b.x, b.y + b.r * 0.4, 12, b.r * 5 + 24, b.arcane ? ARC : HOT, 2.6 * k * k, b.r > 11 ? 1 : 0); }
-  for (const s of fx.spells) { if (s.k === 'scorch') { add(s.x, s.y, 3, 46, [0.9, 0.2, 0.05], 0.7 * clamp(s.life / s.max, 0, 1) ** 2, 0); continue; } const k = clamp(s.life / s.max, 0, 1); add(s.x, s.y, 12, 80, s.k === 'heal' ? MEND : s.k === 'frost' ? ICE : s.k === 'fireball' ? HOT : ARC, 1.4 * k, 0); }
+  for (const s of fx.spells) { if (s.k === 'scorch') { add(s.x, s.y, 3, 46, [0.9, 0.2, 0.05], 0.7 * clamp(s.life / s.max, 0, 1) ** 2, 0); continue; } const k = clamp(s.life / s.max, 0, 1); add(s.x, s.y, 12, 80, s.k === 'mend' ? MEND : s.k === 'ward' ? HOLY : s.k === 'frost' ? ICE : s.k === 'fireball' ? HOT : ARC, 1.4 * k, 0); }
   for (const f of m.fighters) if (f.alive && !(o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) {     // (nobody hiding from you is ever given away by a light)
     const x = lerp(f.px, f.x, o.alpha), y = lerp(f.py, f.y, o.alpha);
     if (f.mech) add(x + Math.cos(f.aim) * 6, y, 26, 66, HEARTH[f.team], 0.9 * waver(t, f.id), 0);

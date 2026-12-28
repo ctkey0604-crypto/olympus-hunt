@@ -1,0 +1,47 @@
+// BIRDS, CRICKETS, OWLS, FROGS, WINGS: the sounds of the wild, worked out number by number (no recordings), so they're nobody else's. Each one fills
+// y (sr numbers a second) and never repeats exactly: who's singing, how high and how fast are drawn anew every time.
+
+const TAU = Math.PI * 2, R = Math.random, between = (a, b) => a + R() * (b - a);
+// One whistled note. path: how the pitch goes ([when 0..1, Hz], …); warble: how much it trembles, and how fast; breath: a little air in it.
+function whistle(y, sr, at, dur, vol, path, { warble = 0, rate = 28, breath = 0.03, soft = 0.25, over = 0.06 } = {}) {
+  const n = Math.floor(dur * sr), a = Math.floor(at * sr); let ph = R() * 6, lp = 0;
+  for (let i = 0; i < n && a + i < y.length; i++) {
+    const k = i / n; let j = 0; while (j < path.length - 2 && k > path[j + 1][0]) j++;
+    const p = path[j], q = path[j + 1], u = Math.min(1, Math.max(0, (k - p[0]) / (q[0] - p[0] || 1))), s = u * u * (3 - 2 * u), f = (p[1] + (q[1] - p[1]) * s) * (1 + warble * Math.sin(TAU * rate * i / sr));
+    ph += TAU * f / sr; const env = Math.min(1, k / soft, (1 - k) / soft), e = env * env * (3 - 2 * env); lp += ((R() * 2 - 1) - lp) * 0.6;
+    y[a + i] += (Math.sin(ph) + over * Math.sin(2 * ph) + lp * breath) * e * vol;
+  }
+}
+export const WILD = {
+  // a robin: short bright phrases, every one different, with a breath between
+  robin: { secs: 4.6, fill(y, sr) { let t = 0.05; const base = between(2300, 2900); while (t < 3.6) { const n = 2 + (R() * 3 | 0); for (let i = 0; i < n; i++) { const d = between(0.08, 0.2), f = base * between(0.85, 1.55), g = f * between(0.78, 1.25); whistle(y, sr, t, d, between(0.16, 0.3), [[0, f], [between(0.3, 0.6), (f + g) / 2 * between(0.94, 1.1)], [1, g]], { warble: R() < 0.35 ? 0.03 : 0.004, rate: between(24, 44) }); t += d + between(0.015, 0.05); } t += between(0.28, 0.6); } } },
+  // two long clear notes, the second lower
+  feebee: { secs: 1.6, fill(y, sr) { const f = between(3500, 4000); whistle(y, sr, 0.05, 0.42, 0.24, [[0, f * 1.01], [0.2, f], [1, f * 0.985]], { warble: 0.002, rate: 9, soft: 0.16 }); whistle(y, sr, 0.56, 0.2, 0.2, [[0, f * 0.845], [1, f * 0.84]], { soft: 0.2 }); whistle(y, sr, 0.8, 0.34, 0.22, [[0, f * 0.845], [1, f * 0.835]], { soft: 0.2 }); } },
+  // a finch: it starts slowly, runs faster and faster down, and ends with a flourish
+  finch: { secs: 2.6, fill(y, sr) { let t = 0.05, gap = 0.17, f = between(4300, 5000); for (let i = 0; i < 13; i++) { whistle(y, sr, t, 0.05, 0.1 + i * 0.011, [[0, f * 1.18], [1, f * 0.82]], { soft: 0.3 }); t += gap; gap = Math.max(0.062, gap * 0.87); f *= 0.963; } whistle(y, sr, t + 0.03, 0.17, 0.26, [[0, f * 0.9], [0.45, f * 1.6], [1, f * 0.95]], { warble: 0.02, rate: 40 }); } },
+  // sparrows talking: single chirps, a few of them, at different distances
+  sparrows: { secs: 3, fill(y, sr) { for (let b = 0; b < 3; b++) { const f = between(3000, 4200), v = between(0.07, 0.2); for (let t = between(0.02, 0.6); t < 2.7; t += between(0.24, 0.8)) whistle(y, sr, t, between(0.05, 0.085), v * between(0.7, 1), [[0, f * 0.8], [0.35, f * 1.28], [1, f * 0.78]], { over: 0.16, breath: 0.05 }); } } },
+  // a wood dove, low and round
+  dove: { secs: 3.4, fill(y, sr) { const f = between(460, 520); for (const [t, d, v, k] of [[0.05, 0.34, 0.2, 0.96], [0.46, 0.62, 0.34, 1.05], [1.22, 0.44, 0.24, 0.95], [1.78, 0.36, 0.22, 0.95], [2.24, 0.5, 0.2, 0.93]]) whistle(y, sr, t, d, v, [[0, f * k * 0.93], [0.3, f * k * 1.03], [1, f * k * 0.94]], { over: 0.1, breath: 0.1, soft: 0.3, warble: 0.006, rate: 17 }); } },
+  // wings: a small flock taking off all at once
+  wings: { secs: 1.1, fill(y, sr) { for (let b = 0; b < 4; b++) { const rate = between(15, 21), s = between(0, 0.13), v = between(0.12, 0.24); let lp = 0, hp = 0; for (let i = 0; i < y.length; i++) { const t = i / sr - s; if (t < 0) continue; const beat = Math.max(0, Math.sin(TAU * rate * t)) ** 3, w = R() * 2 - 1; lp += (w - lp) * (0.1 + 0.1 * beat); hp += (lp - hp) * 0.03; y[i] += (lp - hp) * beat * v * 3 * Math.exp(-t * 3.4); } } } },
+  // field crickets: three quick strokes and a rest, each cricket at its own pitch and pace. (Made to go round and round.)
+  crickets: { secs: 9, loop: true, fill(y, sr) { for (let c = 0; c < 6; c++) { const f = between(3900, 4900), per = between(0.44, 0.62), v = between(0.012, 0.05), st = Math.round(9 / per), p = 9 / st, off = R() * p, on = between(0.6, 1); for (let k = 0; k < st; k++) { if (R() > on) continue; for (let j = 0; j < 3; j++) { const at = Math.floor(((k * p + off + j * 0.034) % 9) * sr), n = Math.floor(0.021 * sr); for (let i = 0; i < n; i++) { const e = Math.sin(Math.PI * i / n); y[(at + i) % y.length] += Math.sin(TAU * f * i / sr) * e * e * v * (0.7 + j * 0.15); } } } } } },
+  // the long soft trill of tree crickets, swelling and sinking like the night breathing
+  trill: { secs: 10, loop: true, fill(y, sr) { for (let c = 0; c < 3; c++) { const f = between(2700, 3300), pulse = Math.round(between(38, 50) * 10) / 10, v = between(0.012, 0.026), a = 1 + (R() * 3 | 0), o = R() * 6; for (let i = 0; i < y.length; i++) { const t = i / sr, e = Math.max(0, Math.sin(TAU * pulse * t)); y[i] += Math.sin(TAU * f * t) * e * v * (0.55 + 0.45 * Math.sin(TAU * a * t / 10 + o)); } } } },
+  // an owl, far off: hoo, hoo-hoo … hooo
+  owl: { secs: 4.2, fill(y, sr) { const f = between(345, 395); for (const [t, d, v] of [[0.05, 0.26, 0.2], [0.62, 0.15, 0.24], [0.84, 0.36, 0.32], [1.62, 0.5, 0.3], [2.5, 0.44, 0.22]]) whistle(y, sr, t, d, v, [[0, f * 0.95], [0.25, f * 1.02], [1, f * 0.93]], { over: 0.14, breath: 0.09, soft: 0.28, warble: 0.008, rate: 13 }); } },
+  // a tawny owl: one long note, a pause, then a long shaking one
+  tawny: { secs: 5, fill(y, sr) { const f = between(760, 860); whistle(y, sr, 0.05, 0.75, 0.2, [[0, f * 0.9], [0.2, f * 1.05], [1, f * 0.86]], { over: 0.1, breath: 0.07, soft: 0.2 }); whistle(y, sr, 2.1, 0.12, 0.1, [[0, f * 0.9], [1, f * 0.92]], { breath: 0.08 }); whistle(y, sr, 2.45, 1.7, 0.22, [[0, f * 0.93], [0.25, f * 1.03], [1, f * 0.8]], { over: 0.1, breath: 0.07, soft: 0.14, warble: 0.022, rate: 11 }); } },
+  // frogs at a pond
+  frogs: { secs: 4.5, fill(y, sr) { for (let c = 0; c < 3; c++) { const f = between(900, 1500), v = between(0.07, 0.17); for (let t = between(0.05, 0.8); t < 3.9; t += between(0.5, 1.2)) for (const [o, d, k] of [[0, 0.13, 0.9], [0.17, 0.19, 1.12]]) { const n = Math.floor(d * sr), a = Math.floor((t + o) * sr); let ph = 0; for (let i = 0; i < n && a + i < y.length; i++) { const u = i / n; ph += TAU * f * k * (1 + 0.12 * u) / sr; const buzz = 0.5 + 0.5 * Math.sin(TAU * 62 * i / sr); y[a + i] += (Math.sin(ph) + 0.35 * Math.sin(ph * 2.02)) * buzz * buzz * Math.sin(Math.PI * u) * v; } } } } },
+  // wolves, a long way off over the snow
+  wolf: { secs: 5.4, fill(y, sr) { for (const [t, f, v] of [[0.05, between(370, 420), 0.2], [between(1.1, 1.7), between(450, 520), 0.11]]) whistle(y, sr, t, 3.4, v, [[0, f * 0.7], [0.14, f * 1.08], [0.6, f], [1, f * 0.72]], { over: 0.3, breath: 0.05, soft: 0.16, warble: 0.007, rate: 5.5 }); } },
+};
+const kept = new Map();
+// A sound as the browser plays it. A few of each are kept, so it isn't the same bird every time, and nothing is worked out twice.
+export function wildBuffer(ac, name) {
+  const W = WILD[name], sr = 32000, had = kept.get(name) || []; if (had.ac !== ac) { had.length = 0; had.ac = ac; kept.set(name, had); }
+  if (had.length >= (W.loop ? 1 : 3) && (W.loop || R() < 0.85)) return had[(R() * had.length) | 0];
+  const b = ac.createBuffer(1, Math.floor(W.secs * sr), sr); W.fill(b.getChannelData(0), sr); if (had.length >= 3) had[(R() * 3) | 0] = b; else had.push(b); return b;
+}

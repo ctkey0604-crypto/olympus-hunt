@@ -4,6 +4,8 @@
 // each play is a touch higher or lower than the last. Sounds far from the camera are quieter, duller, and come from
 // the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
 
+import { wildBuffer } from './wild.js';
+
 export const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
 const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
 let muted = false;                                      // Sound off: the effects and the sounds around you. The music has its own button (music.js)
@@ -400,7 +402,7 @@ function loop(make, secs) {
   s.buffer = buf; s.loop = true; s.loopEnd = (n - x) / sr; g.gain.value = 0; s.connect(g); if (p) { g.connect(p); p.connect(A.amb); } else g.connect(A.amb);
   s.start(); return { g, p, ac };
 }
-export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true }) {
+export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind = 1, birds = true, land = 'green', hour = 0, flew = null }) {
   if (!soundOn() || A.recording) return;
   const ac = A.ac, now = ac.currentTime, R = Math.random;
   if (!W.fire || W.fire.ac !== ac) {
@@ -428,14 +430,26 @@ export function ambience({ fire = 0, firePan = 0, water = 0, waterPan = 0, wind 
   }
   const set = (l, v, pan) => { l.g.gain.setTargetAtTime(v, now, 0.25); if (l.p && pan !== undefined) l.p.pan.setTargetAtTime(Math.max(-0.7, Math.min(0.7, pan)), now, 0.2); };
   set(W.fire, fire * fire * 0.5, firePan); set(W.wind, wind * 0.1); set(W.water, water * water * 0.22, waterPan);
-  if (birds && !muted && now > W.bird) {                                // a bird somewhere in the trees, now and then
-    if (W.bird) { const g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; g.gain.value = 0.35 + R() * 0.5; if (p) { p.pan.value = R() * 1.4 - 0.7; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); const s = ac.createGain(); s.gain.value = 0.7 * VOL.fx; g.connect(s); s.connect(A.room); setTimeout(() => { g.disconnect(); s.disconnect(); }, 5000); bird(g, now + 0.05); }
-    W.bird = now + 5 + R() * 13;
-  }
+  wild(ac, now, { birds, land, hour, water, waterPan, flew });
 }
-function bird(d, t) {
-  const R = Math.random, f = 2300 + R() * 1500, kind = Math.floor(R() * 3);
-  if (kind === 0) for (let i = 0, n = 3 + R() * 4; i < n; i++) tone(d, t + i * 0.13, 0.09, 0.045, 'sine', f * (1 + (i % 2) * 0.12), f * (0.86 + (i % 2) * 0.2), 0.015);
-  else if (kind === 1) { tone(d, t, 0.28, 0.045, 'sine', f * 0.8, f * 0.86, 0.05); tone(d, t + 0.36, 0.42, 0.045, 'sine', f * 0.64, f * 0.6, 0.05); }   // two calling notes
-  else for (let i = 0; i < 9; i++) tone(d, t + i * 0.055, 0.045, 0.02 + i * 0.003, 'sine', f * 1.1, f * 0.9, 0.01);                                       // a trill
+// The wild: birds by day, fewer toward dusk; crickets, an owl and frogs by night; wolves far off over the snow. They hush when a fight starts.
+function wild(ac, now, { birds, land, hour, water, waterPan, flew }) {
+  const R = Math.random, night = Math.max(0, Math.min(1, hour - 0.7)), day = Math.max(0, 1 - hour * 0.8);
+  if (land === 'green' && night > 0.02 && (!W.crickets || W.crickets.ac !== ac)) { W.crickets = wildLoop(ac, 'crickets', -0.35); W.trill = wildLoop(ac, 'trill', 0.4); }
+  if (W.crickets && W.crickets.ac === ac) { const v = land === 'green' ? night * (birds ? 1 : 0.45) : 0; W.crickets.g.gain.setTargetAtTime(v * 0.75, now, 0.9); W.trill.g.gain.setTargetAtTime(v * 0.5, now, 1.4); }
+  if (flew && flew.v > 0 && !muted) once(ac, 'wings', now, flew.v * 0.5, flew.pan);
+  if (!birds || muted) return;
+  if (now > (W.bird || 0)) {
+    if (W.bird && R() < day + 0.08 && land !== 'snow') once(ac, land === 'desert' ? (R() < 0.6 ? 'finch' : 'feebee') : ['robin', 'finch', 'sparrows', 'feebee', 'dove', 'robin', 'sparrows'][(R() * 7) | 0], now, 0.16 + R() * 0.3, R() * 1.5 - 0.75);
+    else if (W.bird && land === 'snow' && R() < 0.35) once(ac, night > 0.3 ? 'wolf' : 'feebee', now, 0.1 + R() * 0.12, R() * 1.5 - 0.75);
+    W.bird = now + (day > 0.4 ? 3 + R() * 8 : 9 + R() * 12);
+  }
+  if (now > (W.owl || 0)) { if (W.owl && night > 0.35 && land !== 'desert') once(ac, R() < 0.6 ? 'owl' : 'tawny', now, 0.14 + R() * 0.2, R() * 1.5 - 0.75); W.owl = now + 14 + R() * 22; }
+  if (now > (W.frog || 0)) { if (W.frog && night > 0.2 && water > 0.15 && land === 'green') once(ac, 'frogs', now, water * 0.4, waterPan); W.frog = now + 4 + R() * 5; }
+}
+function wildLoop(ac, name, pan) { const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null; s.buffer = wildBuffer(ac, name); s.loop = true; g.gain.value = 0; s.connect(g); if (p) { p.pan.value = pan; g.connect(p); p.connect(A.amb); } else g.connect(A.amb); s.start(); return { g, p, ac }; }
+// one call of something out there: from a side, and with some of the open air on it (the farther, the more)
+function once(ac, name, now, vol, pan) {
+  const s = ac.createBufferSource(), g = ac.createGain(), p = ac.createStereoPanner ? ac.createStereoPanner() : null, r = ac.createGain(); s.buffer = wildBuffer(ac, name); s.playbackRate.value = 0.96 + Math.random() * 0.08; g.gain.value = vol;
+  s.connect(g); if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = 0.8 * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
 }

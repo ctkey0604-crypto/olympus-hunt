@@ -14,24 +14,21 @@ export const KIND = { ground: 0, thing: 1, leaf: 2, water: 3, fighter: 4, fire: 
 const rgbOf = h => { const n = parseInt(h.slice(1), 16); return n; };
 // Colours that give off light of their own: every flame, and the Golem's crystal.
 const LIT = new Set([...TEAMS.flatMap(t => t.flame), ...FIRE, '#ff8a2b', '#ffd463', '#ffe07a', '#fff6d0', '#ffe08a', '#4cc9e8', '#bdf6ff', '#7fe9ff'].map(rgbOf));
-const clamp1 = v => (v < -1 ? -1 : v > 1 ? 1 : v);
-const pack = (nx, ny) => (Math.round((clamp1(nx) + 1) * 7.5) << 4) | Math.round((clamp1(ny) + 1) * 7.5);
-const FACE = pack(0, 0.72);                              // an upright flat front: it looks down the screen, at you
+const FACE = (8 << 4) | 13;                              // an upright flat front: it looks down the screen, at you
 const hex = (r, g, b) => '#' + ((1 << 24) | (r << 16) | (g << 8) | b).toString(16).slice(1);
 
-const SHAPES = [new WeakMap(), new WeakMap(), new WeakMap(), new WeakMap(), new WeakMap(), new WeakMap(), new WeakMap()];
-export const Made = { n: 0, ms: 0 };                     // (for the checks: how many shapes were worked out, and how long it took)
-// A picture's shape, worked out once: how far each pixel is from the picture's edge says how it bulges, and its light and dark
-// marks (bark, planks, stone) press in a little.
-function shapeOf(src, kind) {
-  const have = SHAPES[kind].get(src); if (have) return have;
-  const t0 = performance.now(), w = src.width, h = src.height, c = mkCanvas(w, h), g = c.getContext('2d'), px = pixelsOf(src), out = g.createImageData(w, h), D = out.data;
-  const far = new Float32Array(w * h), lum = new Float32Array(w * h); let bottom = 0;
+const SHAPES = [0, 1, 2, 3, 4, 5, 6].map(() => new WeakMap());
+export const Made = { n: 0, ms: 0, waiting: 0 };         // (for the checks: how many shapes, and how long they held up the game)
+// A picture's shape, from its pixels: how far each one is from the picture's edge says how it bulges, and its light and dark marks (bark,
+// planks, stone) press in a little. (All of it inside one function: a helper thread runs a copy of it.)
+function shapePixels(px, w, h, kind, litList) {
+  const lits = new Set(litList), D = new Uint8ClampedArray(w * h * 4), far = new Float32Array(w * h), lum = new Float32Array(w * h); let bottom = 0;
+  const c1 = v => (v < -1 ? -1 : v > 1 ? 1 : v), pk = (nx, ny) => (Math.round((c1(nx) + 1) * 7.5) << 4) | Math.round((c1(ny) + 1) * 7.5);
   for (let i = 0; i < w * h; i++) { const on = px[i * 4 + 3] > 100; far[i] = on ? 99 : 0; lum[i] = on ? (px[i * 4] * 0.3 + px[i * 4 + 1] * 0.59 + px[i * 4 + 2] * 0.11) / 255 : 0; if (on) bottom = Math.max(bottom, (i / w) | 0); }
   const at = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : far[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = y * w + x; if (far[i]) far[i] = Math.min(far[i], at(x - 1, y) + 1, at(x, y - 1) + 1, at(x - 1, y - 1) + 1.4, at(x + 1, y - 1) + 1.4); }
   for (let y = h - 1; y >= 0; y--) for (let x = w - 1; x >= 0; x--) { const i = y * w + x; if (far[i]) far[i] = Math.min(far[i], at(x + 1, y) + 1, at(x, y + 1) + 1, at(x + 1, y + 1) + 1.4, at(x - 1, y + 1) + 1.4); }
-  const R = kind === KIND.leaf ? 9 : kind === KIND.fighter ? 5 : kind === KIND.hard ? 7 : 3, deep = kind === KIND.leaf || kind === KIND.hard ? 1 : 0.7;
+  const R = kind === 2 ? 11 : kind === 4 ? 5 : kind === 6 ? 7 : 3, deep = kind === 2 || kind === 6 ? 1 : 0.7;
   const up = v => { const q = 1 - Math.min(v, R) / R; return R * Math.sqrt(1 - q * q); };
   const lit = (x, y) => (x < 0 || y < 0 || x >= w || y >= h ? 0 : lum[y * w + x]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
@@ -40,11 +37,30 @@ function shapeOf(src, kind) {
     let sx = (up(at(x - 1, y)) - up(at(x + 1, y))) * 0.5 * deep + (lit(x - 1, y) - lit(x + 1, y)) * 1.1, sy = (up(at(x, y - 1)) - up(at(x, y + 1))) * 0.5 * deep + (lit(x, y - 1) - lit(x, y + 1)) * 1.1;
     const n = Math.hypot(sx, sy, 1); sx /= n; sy /= n; const sz = 1 / n;
     // from the picture (which stands up, leaning back a little as you look down on it) to the ground: x across, y down the screen
-    const colour = (px[o] << 16) | (px[o + 1] << 8) | px[o + 2], fire = LIT.has(colour);
-    D[o] = pack(sx, sz * 0.72 + sy * 0.55); D[o + 1] = Math.min(255, bottom - y); D[o + 2] = (fire ? KIND.fire : kind) * 32; D[o + 3] = 255;
+    D[o] = pk(sx, sz * 0.72 + sy * 0.55); D[o + 1] = Math.min(255, bottom - y); D[o + 2] = (lits.has((px[o] << 16) | (px[o + 1] << 8) | px[o + 2]) ? 5 : kind) * 32; D[o + 3] = 255;
   }
-  g.putImageData(out, 0, 0); SHAPES[kind].set(src, c); Made.n++; Made.ms += performance.now() - t0;
-  return c;
+  return D;
+}
+// Reading a picture back from the graphics chip takes a few thousandths of a second, and a match has a thousand of them. So a helper thread does
+// it, and until its answer comes (a frame or two) a plain shape stands in: the outline, flat, facing you.
+let helper = null; const asked = new Map(); let nextAsk = 1;
+function startHelper() {
+  try {
+    const src = shapePixels.toString() + ';const LITS=' + JSON.stringify([...LIT]) + ';let c=null;onmessage=e=>{const{id,b,kind}=e.data,w=b.width,h=b.height;if(!c||c.width<w||c.height<h)c=new OffscreenCanvas(Math.max(w,c?c.width:64),Math.max(h,c?c.height:64));const x=c.getContext("2d",{willReadFrequently:true});x.clearRect(0,0,w,h);x.drawImage(b,0,0);b.close();const o=new ImageData(' + shapePixels.name + '(x.getImageData(0,0,w,h).data,w,h,kind,LITS),w,h);createImageBitmap(o).then(r=>postMessage({id,r},[r]))}';
+    helper = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    helper.onmessage = e => { const q = asked.get(e.data.id); asked.delete(e.data.id); Made.waiting = asked.size; if (!q) return; const g = q.c.getContext('2d'); g.globalCompositeOperation = 'copy'; g.drawImage(e.data.r, 0, 0); g.globalCompositeOperation = 'source-over'; e.data.r.close(); Made.n++; };
+    helper.onerror = () => { helper = false; };
+  } catch (e) { helper = false; }
+}
+function shapeOf(src, kind) {
+  const have = SHAPES[kind].get(src); if (have) return have;
+  if (helper === null) startHelper();
+  const t0 = performance.now(), w = src.width, h = src.height, c = mkCanvas(w, h), g = c.getContext('2d'); SHAPES[kind].set(src, c);
+  if (helper) {
+    g.drawImage(src, 0, 0); g.globalCompositeOperation = 'source-in'; const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, hex(FACE, Math.min(255, h - 2), kind * 32)); f.addColorStop(1, hex(FACE, 0, kind * 32)); g.fillStyle = f; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'source-over';
+    const id = nextAsk++; asked.set(id, { c }); Made.waiting = asked.size; createImageBitmap(src).then(b => helper.postMessage({ id, b, kind }, [b])).catch(() => asked.delete(id));
+  } else { g.putImageData(new ImageData(shapePixels(pixelsOf(src), w, h, kind, [...LIT]), w, h), 0, 0); Made.n++; }
+  Made.ms += performance.now() - t0; return c;
 }
 
 // The stand-in. foot: where on the map the thing being drawn stands (its bottom edge), so a plain square knows how high it is.

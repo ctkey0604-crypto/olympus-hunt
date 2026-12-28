@@ -2,6 +2,7 @@
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
 
+import { Birds, stepBirds } from './birds.js';
 import { Land, setLand, clearPrints, stepPrint } from './land.js';
 import { makeConfig } from '../shared/config.js';
 import { CRATE_FIND } from '../shared/progress.js';
@@ -460,7 +461,7 @@ function updateFx(dt) {
   const fx = G.fx;
   fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
   stepParts(fx.parts, dt);
-  if (G.m) { worldParts(fx.parts, G.m, { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }, dt); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
+  if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
   fx.nums = fx.nums.filter(n => (n.t += dt) < n.max);
   if (fx.hops.length) fx.hops = fx.hops.filter(h => G.time - h.t < HOP);
@@ -549,7 +550,8 @@ function around() {
     if (top > m.cfg.match.killsToWin * 0.85 || left < 60) d = Math.max(d, 0.35) + 0.1;            // the last stretch
   }
   setDanger(m.phase === 'over' ? 0 : d);
-  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: !Land.soft && d < 0.3 && m.phase !== 'over' });
+  const flew = Birds.flew && G.time - Birds.flew.t < 0.3 ? { v: near(Birds.flew.x, Birds.flew.y, 260), pan: side(Birds.flew.x) } : null; Birds.flew = null;
+  ambience({ fire, firePan, water, waterPan, wind: Land.soft ? 1.5 : 1, birds: d < 0.3 && m.phase !== 'over', land: Land.id, hour: V.hour, flew });
 }
 
 // ---------------- what happened → what you see and hear ----------------
@@ -1184,7 +1186,7 @@ function boot() {
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
   G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
-  window.ARENA = G; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
+  window.ARENA = G; window.HF_BIRDS = Birds; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }
 const away = goHome(carryOut);                          // (the file on itch.io: on to olympushunt.com, if it answers)
 if (away) away.then(gone => { if (!gone) boot(); }); else boot();

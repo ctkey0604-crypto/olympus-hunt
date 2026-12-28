@@ -8,7 +8,7 @@ import { T } from '../shared/map.js';
 import { clamp, lerp } from '../shared/util.js';
 import { ShapeCtx, KIND, Made } from './geo.js';
 import { findLights, drawFootprints, MARGIN, MOST } from './lights.js';
-import { FULL, SWAY, LIGHT, BLUR, SHOW, BITS_V, BITS_F } from './shaders.js';
+import { FULL, SWAY, LIGHT, BLUR, GRADE, SHOW, BITS_V, BITS_F } from './shaders.js';
 import { Bits, feedBits, stepBits, clearBits } from './bits.js';
 import { lightOf } from './hours.js';
 
@@ -17,9 +17,9 @@ const MW = 128, MH = 112, MX = 64, MY = 84;               // (your own fighter's
 export const STEPS = [
   { name: 'Off' },
   { name: 'Low', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
-  { name: 'Medium', fire: 10, sun: 10, wind: 1, bits: 0.35, blur: 1 },
-  { name: 'High', fire: 18, sun: 18, wind: 1, bits: 0.7, blur: 2 },
-  { name: 'Ultra', fire: 30, sun: 30, wind: 1, bits: 1, blur: 3 },
+  { name: 'Medium', fire: 10, sun: 10, wind: 1, grass: 0.6, bits: 0.35, blur: 1 },
+  { name: 'High', fire: 18, sun: 18, wind: 1, grass: 0.85, bits: 0.7, blur: 2 },
+  { name: 'Ultra', fire: 26, sun: 26, wind: 1, grass: 1, bits: 1, blur: 3 },
 ];
 export const Gfx = { level: 4, hour: null, ok: false, why: '', lost: 0, made: Made, bits: Bits };
 
@@ -51,12 +51,12 @@ Extra.make = V => {
   X.ui = uiC.getContext('2d'); X.over = overC.getContext('2d'); X.myUi = myUiC.getContext('2d'); const geo = new ShapeCtx(geoC), myGeo = new ShapeCtx(myGeoC);
   let S = null, F = null, lastSeed = null, queries = null;
   const start = () => {
-    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), light: K.program(FULL, LIGHT), blur: K.program(FULL, BLUR), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
+    const K = chip(c), { gl } = K, P = { sway: K.program(FULL, SWAY), light: K.program(FULL, LIGHT), blur: K.program(FULL, BLUR), grade: K.program(FULL, GRADE), show: K.program(FULL, SHOW), bits: K.program(BITS_V, BITS_F) };
     const quad = gl.createBuffer(), vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
     const dots = gl.createBuffer(), dao = gl.createVertexArray(); gl.bindVertexArray(dao); gl.bindBuffer(gl.ARRAY_BUFFER, dots); gl.bufferData(gl.ARRAY_BUFFER, Bits.out.byteLength, gl.DYNAMIC_DRAW); for (const i of [0, 1]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, i * 16); }
-    const Tx = {}; for (const n of ['col', 'geo', 'mineCol', 'mineGeo', 'overIn', 'ui', 'myUi', 'swayCol', 'swayGeo', 'world', 'mine', 'mineGlow', 'over', 'bits']) Tx[n] = K.tex(false); for (const n of ['feet', 'glow', 'g1', 'g2']) Tx[n] = K.tex(true);
+    const Tx = {}; for (const n of ['col', 'geo', 'mineCol', 'mineGeo', 'overIn', 'ui', 'myUi', 'swayCol', 'swayGeo', 'world', 'mine', 'mineGlow', 'over', 'bits', 'done', 'mineDone']) Tx[n] = K.tex(false); for (const n of ['feet', 'glow', 'g1', 'g2']) Tx[n] = K.tex(true);
     for (const n in Tx) K.size(Tx[n], 2, 2, ['world', 'mine', 'mineGlow', 'over', 'bits', 'glow', 'g1', 'g2'].includes(n));
-    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
+    S = { ...K, P, vao, dao, dots, Tx, B: { sway: K.onto(Tx.swayCol, Tx.swayGeo), world: K.onto(Tx.world, Tx.glow), mine: K.onto(Tx.mine, Tx.mineGlow), over: K.onto(Tx.over, Tx.glow), bits: K.onto(Tx.bits, Tx.glow), done: K.onto(Tx.done), mineDone: K.onto(Tx.mineDone), g1: K.onto(Tx.g1), g2: K.onto(Tx.g2) }, none: K.tex(false) };
     K.size(S.none, 1, 1, false);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
     const e = gl.getExtension('WEBGL_debug_renderer_info'); Gfx.chip = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; X.gl = gl;
@@ -69,7 +69,7 @@ Extra.make = V => {
   X.set = level => {
     Gfx.level = clamp(Math.round(level), 0, STEPS.length - 1);
     if (Gfx.level && !S) { try { start(); Gfx.ok = true; Gfx.why = ''; } catch (e) { S = null; fail(e); return; } }
-    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.visibility = V.mine.style.visibility = X.on ? 'hidden' : '';
+    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.visibility = V.mine.style.visibility = X.on ? 'hidden' : '';  if (!X.on) V.hour = 0;
   };
   const layer = (g, w, h, x, y) => { const k = g.canvas; if (k.width !== w || k.height !== h) { k.width = w; k.height = h; g.imageSmoothingEnabled = false; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); } g.setTransform(1, 0, 0, 1, x, y); g.globalAlpha = 1; };
 
@@ -98,17 +98,17 @@ Extra.make = V => {
     if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = STEPS[Gfx.level], land = m.map.land || 'green';
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
     const dw = Math.round(innerWidth * V.dpr), dh = Math.round(innerHeight * V.dpr); if (c.width !== dw || c.height !== dh) { c.width = dw; c.height = dh; }
-    feedBits(m, o.fx, x, y, w, h, F.dt, t, L.bits, hour, wind); stepBits(F.dt, t, wind);
+    V.hour = hour; feedBits(m, o.fx, x, y, w, h, F.dt, t, L.bits, hour, wind); stepBits(F.dt, t, wind);
     const lights = findLights(m, o.fx, o, x, y, w, h); drawFootprints(feetC, m, o, x, y, w, h, own);
     const q = queries.ext && queries.wait.length < 4 ? gl.createQuery() : null; if (q) { gl.beginQuery(queries.ext.TIME_ELAPSED_EXT, q); }
     gl.bindVertexArray(S.vao); gl.disable(gl.BLEND);
     upload(Tx.col, V.canvas); upload(Tx.geo, geoC); upload(Tx.overIn, overC); upload(Tx.ui, uiC); upload(Tx.feet, feetC); if (own) { upload(Tx.mineCol, V.mine); upload(Tx.mineGeo, myGeoC); upload(Tx.myUi, myUiC); }
-    for (const n of ['swayCol', 'swayGeo']) S.size(Tx[n], w, h, false); for (const n of ['world', 'glow', 'over', 'bits']) S.size(Tx[n], w, h, true); for (const n of ['mine', 'mineGlow']) S.size(Tx[n], MW, MH, true); const gw = Math.ceil(w / 2), gh = Math.ceil(h / 2); for (const n of ['g1', 'g2']) S.size(Tx[n], gw, gh, true);
+    for (const n of ['swayCol', 'swayGeo', 'done']) S.size(Tx[n], w, h, false); S.size(Tx.mineDone, MW, MH, false); for (const n of ['world', 'glow', 'over', 'bits']) S.size(Tx[n], w, h, true); for (const n of ['mine', 'mineGlow']) S.size(Tx[n], MW, MH, true); const gw = Math.ceil(w / 2), gh = Math.ceil(h / 2); for (const n of ['g1', 'g2']) S.size(Tx[n], gw, gh, true);
     // wind and heat
     let u, nf = 0; const heat = (fx, fy, up, wide) => { if (nf < 8 && fx > x - 20 && fx < x + w + 20 && fy > y - 10 && fy < y + h + 60) fires.set([fx, fy, up, wide], nf++ * 4); };
     if (L.wind) { for (const b of Object.values(m.builds)) if (b.kind === 'hearth') heat(b.tx * 16 + 8, b.ty * 16 + 4, 40, 9); for (const f of m.fires) heat(f.x, f.y - 4, 44, f.r); }
     let col = Tx.col, sh = Tx.geo;
-    if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
+    if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.uniform1f(u.uGrass, L.grass || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
     // light: the world, your fighter, what flies over them
     const light = (into, lw, lh, a, b, ax, ay, over) => {
       const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet });
@@ -125,10 +125,15 @@ Extra.make = V => {
     gl.disable(gl.BLEND);
     // glow
     let from = Tx.glow; for (let i = 0; i < L.blur; i++) for (const [into, dst, sx, sy] of [[B.g1, Tx.g1, 1, 0], [B.g2, Tx.g2, 0, 1]]) { u = use(P.blur, into, gw, gh, { uTex: from }); const k = 1 + i * 1.4; gl.uniform2f(u.uStep, (sx * k) / gw, (sy * k) / gh); gl.drawArrays(gl.TRIANGLES, 0, 3); from = dst; }
+    // the colours of the hour: the world, then your fighter
+    const grade = (into, gw2, gh2, src, ox, oy, part) => {
+      const u = use(P.grade, into, gw2, gh2, { uWorld: src, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits }); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); gl.uniform2i(u.uOff, ox, oy); gl.uniform1i(u.uPart, part); gl.uniform1f(u.uT, t);
+      gl.uniform1f(u.uMist, H.mist); gl.uniform3fv(u.uMistCol, H.mistCol); gl.uniform1f(u.uGlowK, H.glow); gl.uniform3fv(u.uLift, H.lift); gl.uniform3fv(u.uGain, H.gain); gl.uniform1f(u.uContrast, H.contrast); gl.uniform1f(u.uSatur, H.satur); gl.uniform1f(u.uEdge, H.edge); gl.uniform1f(u.uGrey, V.canvas.classList.contains('down') ? 1 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    };
+    grade(B.done, w, h, Tx.world, 0, 0, 0); if (own) grade(B.mineDone, MW, MH, Tx.mine, F.mx - MX - x, F.my - MY - y, 1);
     // and onto the screen
-    u = use(P.show, null, dw, dh, { uWorld: Tx.world, uMine: Tx.mine, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits, uUi: Tx.ui, uMyUi: Tx.myUi });
-    gl.uniform2f(u.uScreen, dw, dh); gl.uniform1f(u.uScale, V.scale); gl.uniform2f(u.uPut, V.canvas.atX || 0, V.canvas.atY || 0); gl.uniform2f(u.uPutMine, V.mine.atX || 0, V.mine.atY || 0); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uHave, own ? 1 : 0);
-    gl.uniform1f(u.uMist, H.mist); gl.uniform3fv(u.uMistCol, H.mistCol); gl.uniform1f(u.uGlowK, H.glow); gl.uniform3fv(u.uLift, H.lift); gl.uniform3fv(u.uGain, H.gain); gl.uniform1f(u.uContrast, H.contrast); gl.uniform1f(u.uSatur, H.satur); gl.uniform1f(u.uEdge, H.edge); gl.uniform1f(u.uGrey, V.canvas.classList.contains('down') ? 1 : 0);
+    u = use(P.show, null, dw, dh, { uWorld: Tx.done, uMine: Tx.mineDone, uUi: Tx.ui, uMyUi: Tx.myUi });
+    gl.uniform2f(u.uScreen, dw, dh); gl.uniform1f(u.uScale, V.scale); gl.uniform2f(u.uPut, V.canvas.atX || 0, V.canvas.atY || 0); gl.uniform2f(u.uPutMine, V.mine.atX || 0, V.mine.atY || 0); gl.uniform1f(u.uHave, own ? 1 : 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     if (q) { gl.endQuery(queries.ext.TIME_ELAPSED_EXT); queries.wait.push(q); }
     if (queries.wait.length && gl.getQueryParameter(queries.wait[0], gl.QUERY_RESULT_AVAILABLE)) { const r = queries.wait.shift(); if (!gl.getParameter(queries.ext.GPU_DISJOINT_EXT)) Gfx.gpuMs = gl.getQueryParameter(r, gl.QUERY_RESULT) / 1e6; gl.deleteQuery(r); }

@@ -2,6 +2,7 @@
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
 
+import { Birds, drawBird, birdShadow, birdDepth } from './birds.js';
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } from '../shared/data.js';
 import { firstBlock, bodies } from '../shared/physics.js';
@@ -33,7 +34,7 @@ const MW = 128, MH = 112, MX = 64, MY = 84;
 export const Extra = { make: null };                       // (the Windows version's own graphics hook in here: src/desktop/. On the web there's nothing)
 export const HOP = 0.26;                                  // seconds climbing into a Golem takes, to look at
 export function createView(canvas, mine, marks) {
-  const V = { canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
+  const V = { hour: 0, canvas, ctx: canvas.getContext('2d', { alpha: false }), mine, mctx: mine.getContext('2d'), marks, kctx: marks.getContext('2d'), marksKey: '', w: 480, h: 270, scale: 1, dpr: 1 };
   V.resize = () => {
     const dpr = window.devicePixelRatio || 1, cw = innerWidth, ch = innerHeight;
     const pw = Math.round(cw * dpr), ph = Math.round(ch * dpr);
@@ -487,6 +488,7 @@ export function drawWorld(V, m, cam, fx, o) {
       fighterShadow(ctx, map, f.mech ? wide : small, x, y, fx.grows);
     }
     for (const g of m.golems) if (inView(g.x, g.y)) fighterShadow(ctx, map, wide, g.x, g.y, fx.grows);
+    if (!o.lobby) { ctx.fillStyle = '#0c0a10'; for (const b of Birds.list) if (b.s !== 'land' || b.wait <= 0) { ctx.globalAlpha = 0.3 * clamp(1 - b.z / 160, 0.25, 1); birdShadow(ctx, b); } }
     if (own) { mc.globalAlpha = 0.3; fighterShadow(mc, map, own.mech ? wide : small, mx, my, fx.grows); mc.globalAlpha = 1; }
     ctx.globalAlpha = 1;
   }
@@ -514,6 +516,7 @@ export function drawWorld(V, m, cam, fx, o) {
     list.push({ y, k: 'f', o: f, x });
   }
   for (const g of m.golems) if (inView(g.x, g.y, 30, 50)) list.push({ y: g.y, k: 'f', o: g, x: g.x });   // (nobody in it: drawMech)
+  if (!o.lobby) for (const b of Birds.list) if (b.wait <= 0 || b.s !== 'land') list.push({ y: birdDepth(b), k: 'bird', o: b, x: b.x });
   list.sort((a, b) => a.y - b.y);
   const tags = [];                                     // names and bars, over everybody: { x, y, own, draw(ctx) }
   let past = false;                                    // (past your own fighter in the list: what comes now is in front of it)
@@ -570,6 +573,7 @@ function drawItem(ctx, m, e, fx, o, tags) {
   if (e.k === 'piece') { drawPiece(ctx, m, e.o, t, o, tags); return; }
   if (e.k === 'fall') { drawFall(ctx, map, e.o, viewer); return; }
   if (e.k === 'crumble') { drawCrumble(ctx, map, e.o); return; }
+  if (e.k === 'bird') { drawBird(ctx, e.o); return; }
   const h = h2(e.tx + map.seed, e.ty), bx = e.tx * TS + 8, by = (e.ty + 1) * TS, i = e.ty * map.n + e.tx;
   let s;
   if (e.k === T.TREE) s = treeSprite(h % 9);
