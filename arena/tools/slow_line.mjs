@@ -1,0 +1,9 @@
+// A slow, uneven internet connection made on this computer, for trying online play: node tools/slow_line.mjs [to 8789] [from 8790] [there and back 100] [uneven 60] [stall 180 every 4000]
+// Everything through it comes late by half of "there and back" plus a changing extra, in order, as over the real thing (a late piece holds up those behind it).
+import { createServer, connect } from 'node:net'; const [to = 8789, from = 8790, rtt = 100, uneven = 60, stall = 180, every = 4000] = process.argv.slice(2).map(Number);
+export function slowLine({ to, from, rtt, uneven, stall, every }) {
+  let hold = 0, next = performance.now() + every; const late = () => { const t = performance.now(); if (stall && t > next) { hold = t + stall * (0.6 + Math.random() * 0.8); next = t + every * (0.5 + Math.random()); } return Math.max(0, hold - t) + rtt / 2 - Math.log(1 - Math.random() * 0.98) * uneven / 2; };
+  const pass = (a, b) => { let last = 0; const q = [], flush = () => { while (q.length && q[0][0] <= performance.now() + 0.5) { const d = q.shift()[1]; if (b.writable) b.write(d); } if (q.length) setTimeout(flush, Math.max(1, q[0][0] - performance.now())); }; a.on('data', d => { last = Math.max(last, performance.now() + late()); q.push([last, d]); if (q.length === 1) setTimeout(flush, Math.max(1, last - performance.now())); }); a.on('end', () => setTimeout(() => b.end(), rtt)); a.on('error', () => b.destroy()); a.on('close', () => setTimeout(() => b.destroy(), rtt)); };
+  const s = createServer(a => { const b = connect(to, '127.0.0.1'); a.setNoDelay(true); b.setNoDelay(true); pass(a, b); pass(b, a); }); return new Promise(r => s.listen(from, '127.0.0.1', () => r(s)));
+}
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].replace(/\\/g, '/').split('/').pop())) { await slowLine({ to, from, rtt, uneven, stall, every }); console.log(`127.0.0.1:${from} is ${to}, slowly`); }

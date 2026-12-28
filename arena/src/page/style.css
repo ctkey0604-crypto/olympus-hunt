@@ -724,6 +724,10 @@ kbd{border:0;padding:0;color:var(--gold)}
 #target{font-size:15px;line-height:1;color:var(--bone)}
 #hRight{position:absolute;right:22px;top:20px;display:grid;justify-items:end;gap:14px}
 #mini{width:128px;height:128px;border-radius:50%;image-rendering:pixelated;background:#0b0806;box-shadow:0 0 0 2px var(--ink),0 0 0 5px #b97a34,0 0 0 7px var(--ink)}
+/* online, only when the internet is what's slow: three bars, the ones that are missing dark (poorLine, main.js) */
+#line{display:flex;align-items:flex-end;gap:3px;font-size:14px;line-height:1;color:var(--bone);white-space:nowrap}#line[hidden]{display:none}#line span{margin-left:5px;text-shadow:0 2px 0 #1a1210,0 0 3px #000,0 0 3px #000}
+#line i{width:5px;height:5px;background:#e8874a;box-shadow:0 0 0 1px var(--ink)}#line i:nth-child(2){height:9px}#line i:nth-child(3){height:13px;background:#4a3f38}#line[data-on="2"] i:nth-child(2),#line[data-on="3"] i{background:#4a3f38}#line[data-on="2"] i:nth-child(1){background:#ff7a5c}
+body.touch #line{font-size:11px}
 #pauseBtn{position:absolute;left:18px;top:14px;width:38px;height:38px;padding:0;display:flex;flex-direction:column;gap:5px;align-items:center;justify-content:center;pointer-events:auto;background:none;border:0}
 #pauseBtn i{width:25px;height:4px;background:var(--bone);box-shadow:0 0 0 2px var(--ink)}#pauseBtn:hover i{background:var(--gold)}
 /* you: a heart, your health, armor over it, stamina under it */

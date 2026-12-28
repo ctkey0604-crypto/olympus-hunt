@@ -12,7 +12,7 @@ export const HOURS = {
     { sky: v(0.15, 0.21, 0.40), sun: v(0.20, 0.29, 0.50), dir: v(-0.62, 0.30, 0.60), shade: 0.34, cloud: 0.35, mist: 0.36, mistCol: v(0.045, 0.075, 0.15), lift: v(0.010, 0.018, 0.055), gain: v(0.98, 1.0, 1.06), contrast: 1.08, satur: 1.08, edge: 0.32, glow: 0.55 },
   ],
   snow: [
-    { sky: v(0.46, 0.52, 0.64), sun: v(0.72, 0.60, 0.46), dir: v(-0.84, 0.20, 0.45), shade: 0.48, cloud: 0.4, mist: 0.10, mistCol: v(0.5, 0.56, 0.66), lift: v(0.0, 0.006, 0.02), gain: v(1.0, 1.0, 1.02), contrast: 1.08, satur: 1.05, edge: 0.18, glow: 0.5 },
+    { sky: v(0.54, 0.585, 0.665), sun: v(0.84, 0.72, 0.56), dir: v(-0.84, 0.20, 0.45), shade: 0.48, cloud: 0.4, mist: 0.10, mistCol: v(0.5, 0.56, 0.66), lift: v(0.0, 0.006, 0.02), gain: v(1.0, 1.0, 1.02), contrast: 1.08, satur: 1.05, edge: 0.18, glow: 0.5 },
     { sky: v(0.27, 0.32, 0.47), sun: v(0.80, 0.49, 0.32), dir: v(-0.90, 0.14, 0.32), shade: 0.40, cloud: 0.3, mist: 0.16, mistCol: v(0.34, 0.28, 0.38), lift: v(0.012, 0.008, 0.040), gain: v(1.03, 0.98, 1.02), contrast: 1.08, satur: 1.10, edge: 0.26, glow: 0.7 },
     { sky: v(0.16, 0.22, 0.38), sun: v(0.16, 0.23, 0.38), dir: v(-0.55, 0.30, 0.72), shade: 0.32, cloud: 0.25, mist: 0.18, mistCol: v(0.14, 0.19, 0.30), lift: v(0.008, 0.016, 0.045), gain: v(0.98, 1.0, 1.05), contrast: 1.08, satur: 1.06, edge: 0.32, glow: 0.85 },
   ],
