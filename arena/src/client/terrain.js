@@ -45,12 +45,16 @@ export function makeTerrain(map) {
   };
   // Nothing but its own ground for a tile each way: the jitter (3 pixels) can't change a pixel of it.
   const plain = (tx, ty) => { const g = groundOf(tx, ty); for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (groundOf(x, y) !== g) return false; return true; };
+  // The Windows version (bare): the woods' floor isn't their shadow any more, so it's only a hint darker than the grass, and its edge wanders instead of following the squares.
+  let api = null; const soft = new Set([GROUND_OF[T.GRASS], GROUND_OF[T.FOREST], GROUND_OF[T.MEADOW]]), blend = (a, b, k) => { let o = 0; for (let s = 0; s < 32; s += 8) o |= Math.round(((a >>> s) & 255) * (1 - k) + ((b >>> s) & 255) * k) << s; return o >>> 0; }, SOFT = GC.map((c, g) => (g === GROUND_OF[T.FOREST] ? c.map((v, i) => blend(GC[GROUND_OF[T.GRASS]][i], v, land === 'snow' ? 0.22 : land === 'desert' ? 0.4 : 0.55)) : c));
+  const wave = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), q = (p, r) => (hash(seed + s, p, r) & 255) / 255; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b - 0.5; };
   // Which ground a pixel shows, with the borders jittered in 2-pixel steps.
   const groundAt = (px, py) => {
     const own = groundOf(Math.floor(px / TS), Math.floor(py / TS));
     if (own === PLANKS) return PLANKS;
     const h = hash(seed, px >> 1, py >> 1), jx = ((h & 7) - 3.5) * 0.9, jy = (((h >> 3) & 7) - 3.5) * 0.9;
     const g = groundOf(Math.floor((px + jx) / TS), Math.floor((py + jy) / TS));
+    if (api.bare && soft.has(own) && soft.has(g)) { const far = groundOf(Math.floor((px + jx + wave(px * 0.055, py * 0.055, 71) * 26) / TS), Math.floor((py + jy + wave(px * 0.055, py * 0.055, 72) * 26) / TS)); if (soft.has(far)) return far; }
     return g === PLANKS ? own : g;
   };
 
@@ -72,14 +76,14 @@ export function makeTerrain(map) {
     const ty = Math.floor(y / TS), ye = Math.min(Y1, (ty + 1) * TS), ringR = map.agoraR - 10, hA = Math.imul((seed + 5) ^ 0x9e3779b9, 0x85ebca6b);
     for (let xs = X0; xs < X0 + W; xs = (Math.floor(xs / TS) + 1) * TS) {
       const tx = Math.floor(xs / TS), xe = Math.min(X0 + W, (tx + 1) * TS), own = groundOf(tx, ty), same = plain(tx, ty), light = (tx + ty) % 2 === 0;
-      const easy = same && own !== MARBLE && own !== PLANKS && own !== WATER && own !== SAND, [c0, c1, c2, c3] = GC[own];
+      const easy = same && own !== MARBLE && own !== PLANKS && own !== WATER && own !== SAND, GX = api.bare ? SOFT : GC, [c0, c1, c2, c3] = GX[own];
       for (let py = y; py < ye; py++) {
         const hB = hA ^ Math.imul(py + 0x165667b1, 0x27d4eb2f);
         let at = (py - Y0) * W + xs - X0;
         for (let px = xs; px < xe; px++) {
           let h = hB ^ Math.imul(px + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h = (h ^ (h >>> 12)) & 255;   // (hash(seed + 5, px, py), taken apart)
           if (easy) { buf[at++] = h < 22 ? c1 : h < 36 ? c2 : h < 40 ? c3 : c0; continue; }
-          const g = same ? own : groundAt(px, py), cols = GC[g];
+          const g = same ? own : groundAt(px, py), cols = GX[g];
           let col;
           if (g === MARBLE) {
             col = px % TS === 0 || py % TS === 0 ? C_GROUT : h < 30 ? cols[light ? 2 : 3] : cols[light ? 0 : 1];
@@ -144,7 +148,7 @@ export function makeTerrain(map) {
   // (A tree or rock growing back isn't painted in until it's grown: the screen draws its shadow growing with it.)
   let layer = null;
   const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
-  const api = { growing: null, bare: false };             // (bare: no painted shadows. The Windows version casts real ones.)
+  api = { growing: null, bare: false };             // (bare: no painted shadows. The Windows version casts real ones.)
   function shadows(x, ox, oy, ax, ay, bx2, by2) {
     if (api.bare) return;
     const L = layer || (layer = mkCanvas(CH, CH)), lx = L.getContext('2d');

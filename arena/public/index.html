@@ -4492,7 +4492,7 @@ function stepBirds(m, view, dt, viewer, booms, hour, t) {
   if (fled) { for (const b of B.list) if (b.s === 'ground' && Math.hypot(b.x - fled.x, b.y - fled.y) < 60) away(b, fled.x - fled.vx, fled.y - fled.vy); B.flew = { t, x: fled.x, y: fled.y }; }     // (one goes, they all go)
   if (B.list.length) B.list = B.list.filter(b => b.s !== 'fly' || (b.z < 190 && b.x > view.x - 40 && b.x < view.x + view.w + 40 && b.y - b.z > view.y - 60 && b.y - b.z < view.y + view.h + 40));
 }
-const birdDepth = b => b.y + (b.z > 26 ? b.z + 40 : 0);   // (up high they're over everything)
+const birdDepth = b => b.y + (b.z > 2 ? 600 : 0);   // (off the ground they're over everything and everybody: Connor, 28 Dec)
 function drawBird(ctx, b) {
   const pose = b.s === 'ground' ? (b.z > 0 ? 'stand' : b.pose || 'stand') : (b.f * 11 | 0) % 2 ? 'up' : 'down', s = sprite(b.kind, pose, b.flip);
   ctx.drawImage(s, Math.round(b.x - s.width / 2), Math.round(b.y - b.z - s.height + 1));
@@ -8570,7 +8570,7 @@ function drawWorld(V, m, cam, fx, o) {
     const fade = age > m.cfg.loot.despawn - 5 && l.t >= 0 ? (Math.floor(t * 6) % 2 ? 0.4 : 1) : 1;
     ctx.globalAlpha = 0.4 * fade; disc(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
     const bob = p >= 1 ? Math.round(Math.sin(t * 3 + l.id)) : 0;
-    ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob));
+    ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob)); if (X && fade === 1) X.item({ k: 'loot', y: l.y }, c => c.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob)));   // (it shines a little: never lost in the dark)
     if (rc && l.item.r >= 2) {                          // Rare and Legendary twinkle now and then
       const ph = (t * 0.8 + l.id * 0.37) % 1;
       if (ph < 0.18) {
@@ -8648,7 +8648,7 @@ function drawWorld(V, m, cam, fx, o) {
     // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
     const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
     const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k === 'f' && e.o.mech ? 'mech' : e.k] || REACH.other;
-    if (past) { if (dx < R[0] + 28 + big && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); if (X) X.cover(e, c => drawItem(c, m, e, fx, o, null)); } }
+    if (past) { if (dx < R[0] + 28 + big && (e.k === 'bird' ? Math.abs(e.o.y - e.o.z - my + 8) < 44 + big : e.y - R[1] < my + 20)) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); if (X) X.cover(e, c => drawItem(c, m, e, fx, o, null)); } }
     else if (dx < R[0] + 8 + big && my - e.y < 8 + big) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
   if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
@@ -9629,12 +9629,16 @@ function makeTerrain(map) {
   };
   // Nothing but its own ground for a tile each way: the jitter (3 pixels) can't change a pixel of it.
   const plain = (tx, ty) => { const g = groundOf(tx, ty); for (let y = ty - 1; y <= ty + 1; y++) for (let x = tx - 1; x <= tx + 1; x++) if (groundOf(x, y) !== g) return false; return true; };
+  // The Windows version (bare): the woods' floor isn't their shadow any more, so it's only a hint darker than the grass, and its edge wanders instead of following the squares.
+  let api = null; const soft = new Set([GROUND_OF[T.GRASS], GROUND_OF[T.FOREST], GROUND_OF[T.MEADOW]]), blend = (a, b, k) => { let o = 0; for (let s = 0; s < 32; s += 8) o |= Math.round(((a >>> s) & 255) * (1 - k) + ((b >>> s) & 255) * k) << s; return o >>> 0; }, SOFT = GC.map((c, g) => (g === GROUND_OF[T.FOREST] ? c.map((v, i) => blend(GC[GROUND_OF[T.GRASS]][i], v, land === 'snow' ? 0.22 : land === 'desert' ? 0.4 : 0.55)) : c));
+  const wave = (x, y, s) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v), q = (p, r) => (hash(seed + s, p, r) & 255) / 255; return (q(i, j) * (1 - a) + q(i + 1, j) * a) * (1 - b) + (q(i, j + 1) * (1 - a) + q(i + 1, j + 1) * a) * b - 0.5; };
   // Which ground a pixel shows, with the borders jittered in 2-pixel steps.
   const groundAt = (px, py) => {
     const own = groundOf(Math.floor(px / TS), Math.floor(py / TS));
     if (own === PLANKS) return PLANKS;
     const h = hash(seed, px >> 1, py >> 1), jx = ((h & 7) - 3.5) * 0.9, jy = (((h >> 3) & 7) - 3.5) * 0.9;
     const g = groundOf(Math.floor((px + jx) / TS), Math.floor((py + jy) / TS));
+    if (api.bare && soft.has(own) && soft.has(g)) { const far = groundOf(Math.floor((px + jx + wave(px * 0.055, py * 0.055, 71) * 26) / TS), Math.floor((py + jy + wave(px * 0.055, py * 0.055, 72) * 26) / TS)); if (soft.has(far)) return far; }
     return g === PLANKS ? own : g;
   };
 
@@ -9656,14 +9660,14 @@ function makeTerrain(map) {
     const ty = Math.floor(y / TS), ye = Math.min(Y1, (ty + 1) * TS), ringR = map.agoraR - 10, hA = Math.imul((seed + 5) ^ 0x9e3779b9, 0x85ebca6b);
     for (let xs = X0; xs < X0 + W; xs = (Math.floor(xs / TS) + 1) * TS) {
       const tx = Math.floor(xs / TS), xe = Math.min(X0 + W, (tx + 1) * TS), own = groundOf(tx, ty), same = plain(tx, ty), light = (tx + ty) % 2 === 0;
-      const easy = same && own !== MARBLE && own !== PLANKS && own !== WATER && own !== SAND, [c0, c1, c2, c3] = GC[own];
+      const easy = same && own !== MARBLE && own !== PLANKS && own !== WATER && own !== SAND, GX = api.bare ? SOFT : GC, [c0, c1, c2, c3] = GX[own];
       for (let py = y; py < ye; py++) {
         const hB = hA ^ Math.imul(py + 0x165667b1, 0x27d4eb2f);
         let at = (py - Y0) * W + xs - X0;
         for (let px = xs; px < xe; px++) {
           let h = hB ^ Math.imul(px + 0x632be5ab, 0xc2b2ae35); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h = (h ^ (h >>> 12)) & 255;   // (hash(seed + 5, px, py), taken apart)
           if (easy) { buf[at++] = h < 22 ? c1 : h < 36 ? c2 : h < 40 ? c3 : c0; continue; }
-          const g = same ? own : groundAt(px, py), cols = GC[g];
+          const g = same ? own : groundAt(px, py), cols = GX[g];
           let col;
           if (g === MARBLE) {
             col = px % TS === 0 || py % TS === 0 ? C_GROUT : h < 30 ? cols[light ? 2 : 3] : cols[light ? 0 : 1];
@@ -9728,7 +9732,7 @@ function makeTerrain(map) {
   // (A tree or rock growing back isn't painted in until it's grown: the screen draws its shadow growing with it.)
   let layer = null;
   const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
-  const api = { growing: null, bare: false };             // (bare: no painted shadows. The Windows version casts real ones.)
+  api = { growing: null, bare: false };             // (bare: no painted shadows. The Windows version casts real ones.)
   function shadows(x, ox, oy, ax, ay, bx2, by2) {
     if (api.bare) return;
     const L = layer || (layer = mkCanvas(CH, CH)), lx = L.getContext('2d');

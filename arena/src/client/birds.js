@@ -60,7 +60,7 @@ export function stepBirds(m, view, dt, viewer, booms, hour, t) {
   if (fled) { for (const b of B.list) if (b.s === 'ground' && Math.hypot(b.x - fled.x, b.y - fled.y) < 60) away(b, fled.x - fled.vx, fled.y - fled.vy); B.flew = { t, x: fled.x, y: fled.y }; }     // (one goes, they all go)
   if (B.list.length) B.list = B.list.filter(b => b.s !== 'fly' || (b.z < 190 && b.x > view.x - 40 && b.x < view.x + view.w + 40 && b.y - b.z > view.y - 60 && b.y - b.z < view.y + view.h + 40));
 }
-export const birdDepth = b => b.y + (b.z > 26 ? b.z + 40 : 0);   // (up high they're over everything)
+export const birdDepth = b => b.y + (b.z > 2 ? 600 : 0);   // (off the ground they're over everything and everybody: Connor, 28 Dec)
 export function drawBird(ctx, b) {
   const pose = b.s === 'ground' ? (b.z > 0 ? 'stand' : b.pose || 'stand') : (b.f * 11 | 0) % 2 ? 'up' : 'down', s = sprite(b.kind, pose, b.flip);
   ctx.drawImage(s, Math.round(b.x - s.width / 2), Math.round(b.y - b.z - s.height + 1));

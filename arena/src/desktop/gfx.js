@@ -90,8 +90,8 @@ Extra.make = V => {
     const map = m.map, TS = map.tile, g = geo.c; g.fillStyle = '#780060';                                      // water: flat, on the ground
     for (let ty = Math.max(0, Math.floor(y / TS)); ty <= Math.min(map.n - 1, Math.floor((y + h) / TS)); ty++) for (let tx = Math.max(0, Math.floor(x / TS)); tx <= Math.min(map.n - 1, Math.floor((x + w) / TS)); tx++) if (map.tiles[ty * map.n + tx] === T.WATER) g.fillRect(tx * TS - 2, ty * TS - 2, TS + 4, TS + 4);
   };
-  const kindOf = e => (e.k === 'f' ? KIND.fighter : LEAFY.has(e.k) || e.k === 'fall' ? KIND.leaf : HARD.has(e.k) || e.k === 'crumble' ? KIND.hard : KIND.thing);
-  const footOf = e => { const TS = F.m.map.tile; return e.k === 'piece' ? e.y - 1 : e.k === 'f' ? e.y : e.ty !== undefined ? (e.ty + 1) * TS - 2 : e.y; };
+  const kindOf = e => (e.k === 'f' ? KIND.fighter : e.k === 'loot' ? KIND.shine : LEAFY.has(e.k) || e.k === 'fall' ? KIND.leaf : HARD.has(e.k) || e.k === 'crumble' ? KIND.hard : KIND.thing);
+  const footOf = e => { const TS = F.m.map.tile; return e.k === 'bird' ? e.o.y : e.k === 'piece' ? e.y - 1 : e.k === 'f' ? e.y : e.ty !== undefined ? (e.ty + 1) * TS - 2 : e.y; };
   const shape = (g, e, draw) => { g.foot = footOf(e); g.kind = kindOf(e); g.globalAlpha = 1; draw(g); g.globalAlpha = 1; };
   X.item = (e, draw) => shape(geo, e, draw);
   X.own = (foot, draw) => { myGeo.globalCompositeOperation = 'source-over'; myGeo.foot = foot; myGeo.kind = KIND.fighter; draw(myGeo); };
@@ -100,7 +100,7 @@ Extra.make = V => {
   // ---- then the chip ----
   const upload = (x, src) => { const { gl } = S; gl.bindTexture(gl.TEXTURE_2D, x.t); if (x.w !== src.width || x.h !== src.height) { x.w = src.width; x.h = src.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); };
   const use = (P, into, w, h, texs) => { const { gl } = S; gl.useProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, w, h); Object.entries(texs).forEach(([n, t], i) => { if (!P.u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(P.u[n], i); }); gl.activeTexture(gl.TEXTURE0); return P.u; };
-  const fires = new Float32Array(32), pushes = new Float32Array(64), shocks = new Float32Array(16);
+  const prizes = new Float32Array(48), fires = new Float32Array(32), pushes = new Float32Array(64), shocks = new Float32Array(16);
   X.end = () => {
     if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = STEPS[Gfx.level], land = m.map.land || 'green';
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
@@ -122,12 +122,14 @@ Extra.make = V => {
       for (const f of m.fighters) if (f.alive && !f.inBush && !(o.viewer && hiddenFrom(m, f, o.viewer))) { const st = o.fx.pose.get(f.id); press(st && st.x !== undefined ? st.x : f.x, st && st.y !== undefined ? st.y : f.y, f.mech ? 17 : 9, f.rollT > 0 ? 2.6 : 1.7); }
     }
     if (!calm) for (const s of o.fx.shocks) if (ns < 4) { const k = 1 - s.life / s.max; shocks.set([s.x, s.y, s.r * (1 - (1 - k) * (1 - k)), 2.6 * (1 - k)], ns++ * 4); }
+    // chests and supply crates: always as bright as on the web, in any shade, at any hour
+    let nl = 0; const prize = (X, Y, s) => { if (nl < 12 && X > x - 20 && X < x + w + 20 && Y > y - 20 && Y < y + h + 20) prizes.set([X - s, Y - s * 1.6, X + s, Y + 5], nl++ * 4); }; for (const q of m.chests) if (!q.opened) prize(q.x, q.y, 9); for (const d of m.drops) if (d.state === 'crate') prize(d.x, d.y, 11);
     let col = Tx.col, sh = Tx.geo;
     if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.uniform1i(u.uPushes, np); gl.uniform4fv(u.uPush, pushes); gl.uniform1i(u.uShocks, ns); gl.uniform4fv(u.uShock, shocks); gl.uniform1f(u.uGrass, L.grass || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
     // light: the world, your fighter, what flies over them
     const light = (into, lw, lh, a, b, ax, ay, over) => {
       const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet, uMineGeo: own ? Tx.mineGeo : S.none });
-      const cast = !over && into === B.world ? L.rays || 0 : 0; gl.uniform1i(u.uRays, cast); gl.uniform1i(u.uCastSteps, L.far || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.uniform1f(u.uStride, L.stride || 1); gl.uniform1f(u.uFleck, L.fleck || 0); gl.uniform1f(u.uRim, over ? 0 : (L.rim || 0) * (0.45 + 0.55 * clamp(hour, 0, 1))); gl.uniform1f(u.uAo, over ? 0 : L.ao || 0); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0);
+      const cast = !over && into === B.world ? L.rays || 0 : 0; gl.uniform1i(u.uRays, cast); gl.uniform1i(u.uCastSteps, L.far || 0); gl.uniform1i(u.uPrizes, over ? 0 : nl); gl.uniform4fv(u.uPrize, prizes); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.uniform1f(u.uStride, L.stride || 1); gl.uniform1f(u.uFleck, L.fleck || 0); gl.uniform1f(u.uRim, over ? 0 : (L.rim || 0) * (0.45 + 0.55 * clamp(hour, 0, 1))); gl.uniform1f(u.uAo, over ? 0 : L.ao || 0); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0);
       gl.uniform2f(u.uAt, ax, ay); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); gl.uniform1f(u.uT, t); gl.uniform1f(u.uSoft, 0.5); gl.uniform1i(u.uN, lights.n); gl.uniform4fv(u.uPos, lights.pos); gl.uniform4fv(u.uLit, lights.col); gl.uniform1i(u.uSteps, L.fire); gl.uniform1i(u.uSunSteps, over ? 0 : L.sun); gl.uniform1i(u.uOver, over ? 1 : 0);
       gl.uniform3fv(u.uSky, H.sky); gl.uniform3fv(u.uSun, H.sun); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform3f(u.uShade, H.shade * 0.94, H.shade, H.shade * 1.1); gl.uniform1f(u.uCloud, H.cloud); gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uWetK, L.wet ? wx.wet : 0); gl.uniform1f(u.uBolt, wx.bolt); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
@@ -142,7 +144,7 @@ Extra.make = V => {
     gl.disable(gl.BLEND);
     // glow
     let from = Tx.glow; for (let i = 0; i < L.blur; i++) for (const [into, dst, sx, sy] of [[B.g1, Tx.g1, 1, 0], [B.g2, Tx.g2, 0, 1]]) { u = use(P.blur, into, gw, gh, { uTex: from }); const k = 1 + i * 1.4; gl.uniform2f(u.uStep, (sx * k) / gw, (sy * k) / gh); gl.drawArrays(gl.TRIANGLES, 0, 3); from = dst; }
-    const beam = L.beam ? clamp(1 - hour * 0.75, 0, 1) * (1 - grey) * L.beam : 0;
+    const beam = L.beam && land !== 'snow' ? clamp(1 - hour * 0.75, 0, 1) * (1 - grey) * L.beam * (land === 'desert' ? 0.35 : 0.85) : 0;   // (none over snow: on white they looked like shadows turned inside out)
     if (beam > 0.02) { S.size(Tx.beam, gw, gh, false); u = use(P.beam, B.beam, gw, gh, { uFeet: Tx.feet }); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform1f(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     // the colours of the hour: the world, then your fighter
     const grade = (into, gw2, gh2, src, ox, oy, part) => {

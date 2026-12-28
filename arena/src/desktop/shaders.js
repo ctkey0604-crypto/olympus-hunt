@@ -70,7 +70,7 @@ float reach(vec3 from, vec3 to, float skip, int steps, float jit){
 // goes toward the sun a pixel at a time and looks whether something's there: a tree's own crown and trunk, blown by the wind, a fighter in the middle of a swing. What can't be seen from here
 // (behind something, or off the picture) is taken from its footprint instead. 1: in the sun.
 // (Before 28 Dec it felt its way through the footprints in a few long steps, with a dot pattern to hide the gaps: speckled bands, people with wedges for shadows, and a second shadow painted on the ground.)
-uniform sampler2D uMineGeo; uniform vec3 uMineAt; uniform int uRays, uCastSteps; uniform float uStride, uFleck, uRim, uAo;
+uniform sampler2D uMineGeo; uniform vec3 uMineAt; uniform int uRays, uCastSteps; uniform float uStride, uFleck, uRim, uAo; uniform int uPrizes; uniform vec4 uPrize[12];
 float cast(vec2 w, vec3 d){
   for (int i = 0; i < uCastSteps; i++) {
     float t = 1.5 + float(i) * uStride; vec2 p = w + d.xy * t; float z = d.z * t; if (z > 62.0) break; vec2 at = floor(vec2(p.x, p.y - z)); ivec2 s = ivec2(at - uAt), n = textureSize(uGeo, 0); bool blind = s.x < 0 || s.y < 0 || s.x >= n.x || s.y >= n.y;
@@ -148,6 +148,7 @@ void main(){
   sum += fire * (kind == 4 ? 0.9 : 1.0);
   // nobody is ever harder to see than on the web: fighters keep a floor of light under them
   if (kind == 4) sum = max(sum, uShade * 1.12); else sum = max(sum, uShade * 0.62);
+  if (kind == 1) for (int i = 0; i < uPrizes; i++) { vec4 z = uPrize[i]; if (w.x >= z.x && w.x <= z.z && w.y >= z.y && w.y <= z.w) sum = max(sum, vec3(1.06, 1.02, 0.94)); }
   vec3 col = base * sum;
   if (wet) { vec3 deep = base * (uSky * 0.55 + uSun * 0.18 * day); float glint = step(0.905 + dith * 0.05, noise(vec2(w.x * 0.21 + uT * 0.32, w.y * 0.75 - uT * 0.21))) * day; col = deep + base * fire * 0.35 + shine + uSun * glint * 0.42 + uSky * 0.10 * step(0.72, noise(vec2(w.x * 0.1 - uT * 0.2, w.y * 0.55 + uT * 0.12))); }
   if (wet || pool > 0.0) {

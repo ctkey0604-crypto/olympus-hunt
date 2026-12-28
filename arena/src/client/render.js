@@ -449,7 +449,7 @@ export function drawWorld(V, m, cam, fx, o) {
     const fade = age > m.cfg.loot.despawn - 5 && l.t >= 0 ? (Math.floor(t * 6) % 2 ? 0.4 : 1) : 1;
     ctx.globalAlpha = 0.4 * fade; disc(ctx, x, l.y + 1, 5, 2, rc || '#000'); ctx.globalAlpha = fade;
     const bob = p >= 1 ? Math.round(Math.sin(t * 3 + l.id)) : 0;
-    ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob));
+    ctx.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob)); if (X && fade === 1) X.item({ k: 'loot', y: l.y }, c => c.drawImage(spr, Math.round(x - spr.width / 2), Math.round(y - spr.height - 1 + bob)));   // (it shines a little: never lost in the dark)
     if (rc && l.item.r >= 2) {                          // Rare and Legendary twinkle now and then
       const ph = (t * 0.8 + l.id * 0.37) % 1;
       if (ph < 0.18) {
@@ -527,7 +527,7 @@ export function drawWorld(V, m, cam, fx, o) {
     // (only what reaches the fighter: how far each kind goes to the side and up, a little more than it does)
     const ex = e.x !== undefined ? e.x : e.k === 'piece' ? e.tx * TS + sizeOf(e.o.kind) * 8 : e.tx !== undefined ? e.tx * TS + 8 : e.o.x !== undefined ? e.o.x : mx, dx = Math.abs(ex - mx);
     const R = REACH[e.k === 'piece' && sizeOf(e.o.kind) > 1 ? 'building' : e.k === 'f' && e.o.mech ? 'mech' : e.k] || REACH.other;
-    if (past) { if (dx < R[0] + 28 + big && e.y - R[1] < my + 20) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); if (X) X.cover(e, c => drawItem(c, m, e, fx, o, null)); } }
+    if (past) { if (dx < R[0] + 28 + big && (e.k === 'bird' ? Math.abs(e.o.y - e.o.z - my + 8) < 44 + big : e.y - R[1] < my + 20)) { mc.globalCompositeOperation = 'source-atop'; if (e.k === 'f') drawTrail(mc, e.o, fx); drawItem(mc, m, e, fx, o, null); if (X) X.cover(e, c => drawItem(c, m, e, fx, o, null)); } }
     else if (dx < R[0] + 8 + big && my - e.y < 8 + big) { mc.globalCompositeOperation = 'destination-out'; drawItem(mc, m, e, fx, o, null); }   // behind you: it stands on top of your shadow
   }
   if (!o.lobby) for (const tg of tags) {              // (behind the lobby: no names or bars, just the world)
