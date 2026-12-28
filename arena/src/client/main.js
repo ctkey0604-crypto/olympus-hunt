@@ -922,6 +922,7 @@ function setPause(on) {
   G.paused = on; $('pause').hidden = !on;
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
+  $('pTitle').textContent = G.online ? 'Menu' : 'Paused'; $('pNote').hidden = !G.online;   // (a live match can't be paused, so it doesn't say so: Connor, 27 Dec)
   if (on && G.online && G.play) rest(G.play, send);
   if (on) { $('pHowto').innerHTML = howtoHTML(Input.mode === 'touch' || matchMedia('(pointer: coarse)').matches); $('pHowto').hidden = true; $('pControls').classList.remove('on'); }
 }
@@ -1156,7 +1157,7 @@ function boot() {
   window.hfPause = () => { if (G.state === 'play' && !G.paused && $('results').hidden) setPause(true); };
   startTitle();
   pointers(); $('quitBtn').addEventListener('click', () => toApp('quit'));
-  const full = keepFull({ playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
+  const full = keepFull({ live: () => !!G.online, playing: () => G.state === 'play' && $('results').hidden, pause: () => setPause(true), resume: () => setPause(false), starting: () => document.body.classList.contains('starting') });   // (the itch.io version: full screen only)
   showStart(null, () => { if (full) full.look(); firstAccount(); }, cameBack);        // InspiraPixel, the title, "tap to start" (once, on opening)
   // The Windows app got a newer game, or the internet's back: the page loads again when you're on the title, or in the lobby with nothing
   // open and nobody waiting for you. (With no server, Friends and the account box only say so: those may be open.)

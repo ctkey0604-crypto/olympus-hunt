@@ -28,7 +28,7 @@ export function showStart(onStart, afterTitle, back) {
   const fit = () => {
     const s = Math.max(2, Math.min(ITCH ? 18 : 8, Math.floor(Math.min(innerWidth * 0.5, ITCH ? 1200 : 520) / 68)));
     brand.dataset.s = s;
-    const k = Math.max(3, Math.min(ITCH ? 20 : 8, Math.floor(Math.min(innerHeight * 0.26, innerWidth * 0.2) / 24)));
+    const k = Math.max(3, Math.min(ITCH ? 20 : 8, Math.floor(Math.min(innerHeight * 0.15, innerWidth * 0.12) / 24)));
     emb.style.width = 24 * k + 'px'; emb.style.height = emb.height * k + 'px';
     say();
   };

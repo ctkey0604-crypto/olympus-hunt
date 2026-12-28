@@ -99,7 +99,7 @@ export function keepFull(game) {
   let no = 0, given = false;
   const el = document.createElement('div');
   el.id = 'fsGate'; el.hidden = true; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-labelledby', 'fgTitle');
-  el.innerHTML = '<div><h2 id="fgTitle"></h2><p id="fgText"></p><button type="button" class="big" id="fgGo"></button><button type="button" class="word" id="fgMenu">Pause menu</button><button type="button" class="word" id="fgWin" hidden>Play in the window</button><p class="hint" id="fgTip">In a match, P opens the pause menu without leaving full screen.</p></div>';
+  el.innerHTML = '<div><h2 id="fgTitle"></h2><p id="fgText"></p><button type="button" class="big" id="fgGo"></button><button type="button" class="word" id="fgMenu">Menu</button><button type="button" class="word" id="fgWin" hidden>Play in the window</button><p class="hint" id="fgTip">In a match, P opens the menu without leaving full screen.</p></div>';
   document.body.appendChild(el);
   const $ = id => document.getElementById(id);
   const look = () => {
@@ -109,7 +109,7 @@ export function keepFull(game) {
     document.body.classList.toggle('gated', out);
     if (!out) { el.hidden = true; return; }
     const inMatch = game.playing(); if (inMatch) game.pause();
-    $('fgTitle').textContent = inMatch ? 'Paused' : 'Hearthenfell';
+    $('fgTitle').textContent = inMatch ? (game.live() ? 'The match goes on' : 'Paused') : 'Hearthenfell';
     $('fgText').textContent = 'Hearthenfell plays in full screen.';
     $('fgGo').textContent = inMatch ? 'Resume' : 'Back to the game';
     $('fgMenu').hidden = $('fgTip').hidden = !inMatch;

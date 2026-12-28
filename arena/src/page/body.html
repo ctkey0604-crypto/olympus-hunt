@@ -56,7 +56,7 @@
     <div id="weaponPick"></div>
     <div id="spawnPick"></div>
   </div>
-  <button type="button" id="pauseBtn" aria-label="Pause"><i></i><i></i></button>
+  <button type="button" id="pauseBtn" aria-label="Menu"><i></i><i></i><i></i></button>
   <button type="button" id="fsBtn" class="fsonly" aria-label="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
   <button type="button" id="chatBtn" aria-label="Chat" title="Chat (Enter)"><img data-ui="chat" alt=""></button>
   <div id="chatLog" aria-live="polite" hidden></div>
@@ -145,7 +145,7 @@
 
 <div id="pause" hidden>
   <div class="pause">
-    <h2>Paused</h2>
+    <h2 id="pTitle">Menu</h2><p id="pNote" hidden>The match goes on without you. You can still be hit.</p>
     <div class="words">
       <button type="button" id="pResume">Resume</button>
       <button type="button" id="pSettings">Settings</button>

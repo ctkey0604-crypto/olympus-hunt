@@ -200,7 +200,7 @@ export function howtoHTML(touch) {
     ['Shipment', `${K('call')} (costs coins)`],
     ['Scoreboard', `Hold ${K('board')}`],
     ['Chat', '<kbd>Enter</kbd>'],
-    ['Pause', `<kbd>Esc</kbd> · ${K('mute')} mutes`],
+    ['Menu', `<kbd>Esc</kbd> · ${K('mute')} mutes`],
   ];
   return rows.map(([a, b]) => `<div><b>${a}</b><span>${b}</span></div>`).join('') +
     `<p>Win on points: 1 a takedown, a few for wrecking a building, and a lot for putting out an enemy Hearth. For the first two minutes no Hearth can be hurt, so chop trees, wall in your Hearth and build an armory (weapons for your team), a lumber mill and a quarry. Weapons break when you fall. While your Hearth burns you come back somewhere in your territory (or at an outpost you pick: build one anywhere, even near an enemy fort, for a raid); if it's out, at the camp behind your fort until it lights again. Every match earns XP toward new looks.</p>`;
