@@ -952,6 +952,18 @@ body:has(#setBox:not([hidden])) .lobby,body:has(#setBox:not([hidden])) #spots,bo
 #guide i{width:150px;height:7px;background:#3a2c24;box-shadow:0 0 0 2px var(--ink);position:relative}#guide i::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:#ffb03c;transition:width .2s}
 #guide.tick b,#guide.done b{color:#b4d86a}#guide.done b{font-size:26px!important}
 body.touch #guide{top:calc(var(--top) + 42px);gap:5px}body.touch #guide b{font-size:16px!important}body.touch #guide i{width:110px;height:5px}
+/* the scoreboard has the screen to itself: only the scores stay, over it */
+#hud:has(#board:not([hidden])) #hBottom,#hud:has(#board:not([hidden])) #hLeft,#hud:has(#board:not([hidden])) #hRight,#hud:has(#board:not([hidden])) #pauseBtn,#hud:has(#board:not([hidden])) #fsBtn,#hud:has(#board:not([hidden])) #chatBtn,#hud:has(#board:not([hidden])) #chatLog,#hud:has(#board:not([hidden])) #prompt,#hud:has(#board:not([hidden])) #guide,#hud:has(#board:not([hidden])) #toasts,#hud:has(#board:not([hidden])) #buildBar{visibility:hidden}
+/* driving the Golem, or at a mortar: only what you can do there */
+#hud.mech :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip),#hud.gun :is(#slots,#itHerb,#itElixir,#itFire,#itBuild,#itShip){display:none!important}
+/* phones, the top left: menu, full screen, chat, then what you own (a row lower when it would reach the scores: fitMats) */
+#chatBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:none;border:0;cursor:pointer}#chatBtn img{width:18px;height:14px;image-rendering:pixelated;filter:drop-shadow(0 0 1px #000)}body.fs-ok #chatBtn{left:calc(var(--lft) + 84px)}body:not(.touch) #chatBtn{display:none}
+body.touch.mats-low #hLeft,body.touch.fs-ok.mats-low #hLeft{left:var(--lft);top:calc(var(--top) + 36px);height:20px;gap:9px}body.touch.mats-low .cnt b{font-size:16px}
+body.touch #guide{max-width:44vw}body.touch #guide b{text-align:center}
+body:not(.touch) #hLeft,body.fs-ok:not(.touch) #hLeft{left:auto;right:26px;top:auto;bottom:24px;height:auto}
+body:not(.touch) #hud:has(#armoryPick:not([hidden])) #toasts{bottom:204px}body.building:not(.touch) #chatLog{bottom:236px}
+body.touch.building #guide{display:none}body.touch #respawn{top:calc(var(--top) + 62px)}
+body:not(.touch) #chatLog{width:min(330px,calc(27vw / var(--z,1)))}
 
 </style>
 </head>
@@ -14380,6 +14392,7 @@ function useMatch(m) {
 function startTitle() {
   G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
+  newFaces(); newMechs();                            // (what only the match needed is let go of)
   G.m = null; G.viewer = null; G.byId = new Map(); G.terrain = null; G.fx = newFx(); $('lobbyBg').hidden = false; $('game').classList.add('lobbybg');   // (your fort, in the land you last played: fort.js)
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
   showRecords(); drawLocker(); drawCrates(); fortView($('menu').dataset.page === 'locker' ? 'look' : 'home');   // (a level up may have unlocked something)

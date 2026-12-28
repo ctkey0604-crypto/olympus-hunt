@@ -9,10 +9,11 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 let problems = 0; const fail = s => { problems++; console.log('PROBLEM:', s); };
 const b = await chromium.launch(); const page = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage();
 const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+await page.addInitScript(() => { if (!localStorage.getItem('arena.records.v2')) localStorage.setItem('arena.records.v2', '{"guide":99}'); });   // (not a first match: that one is the tutorial, played on your own)
 await page.goto(URL); await sleep(1000);
 for (let i = 0; i < 2 && await page.isVisible('#startScreen'); i++) { await page.click('#startScreen'); await sleep(800); }
 await page.click('#playBtn');
-const st = () => page.evaluate(() => { const G = window.ARENA; return { state: G.state, online: G.online, id: G.me && G.me.id, t: G.m.time, open: !!(G.net.ws && G.net.ws.readyState === 1) }; });
+const st = () => page.evaluate(() => { const G = window.ARENA; return { state: G.state, online: G.online, id: G.me && G.me.id, t: G.m ? G.m.time : 0, open: !!(G.net.ws && G.net.ws.readyState === 1) }; });
 for (let i = 0; i < 30 && !(await st()).online; i++) await sleep(500);
 const s0 = await st();
 if (!s0.online) fail('Play should start an online match: ' + JSON.stringify(s0));

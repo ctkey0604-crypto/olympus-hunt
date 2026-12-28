@@ -78,6 +78,7 @@ function useMatch(m) {
 function startTitle() {
   G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
+  newFaces(); newMechs();                            // (what only the match needed is let go of)
   G.m = null; G.viewer = null; G.byId = new Map(); G.terrain = null; G.fx = newFx(); $('lobbyBg').hidden = false; $('game').classList.add('lobbybg');   // (your fort, in the land you last played: fort.js)
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
   showRecords(); drawLocker(); drawCrates(); fortView($('menu').dataset.page === 'locker' ? 'look' : 'home');   // (a level up may have unlocked something)

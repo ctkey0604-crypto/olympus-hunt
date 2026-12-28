@@ -43,7 +43,7 @@ await A.say('<b>shit</b> & <img src=x>', 'enter'); await A.waitForTimeout(500);
 const want = ['Ann ready when you are', 'Bob one sec', 'Ann <b>****</b> & <img src=x>'];
 for (const [n, p] of [['Ann', A], ['Bob', B]]) ok(JSON.stringify(await p.lines()) === JSON.stringify(want), n + ' reads ' + JSON.stringify(await p.lines()));
 await A.pic('desktop'); await B.pic('phone');
-for (const [n, p] of [['computer', A], ['phone', B]]) ok(await p.evaluate(() => { const r = id => document.querySelector(id).getBoundingClientRect(), c = r('#partyChat'); return ['.lobby-play', '#meName', '#meLv', '.lobby-nav', '#levelCard'].every(q => { const o = r(q); return !o.width || o.right <= c.left || o.left >= c.right || o.bottom <= c.top || o.top >= c.bottom; }) && c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight; }), 'the chat covers nothing on the ' + n);
+for (const [n, p] of [['computer', A], ['phone', B]]) ok(await p.evaluate(() => { const r = id => document.querySelector(id).getBoundingClientRect(), c = r('#partyChat'); return ['.lobby-play', '#meName', '#meLv', '.lobby-nav', '.lobby-info'].every(q => { const o = r(q); return !o.width || o.right <= c.left || o.left >= c.right || o.bottom <= c.top || o.top >= c.bottom; }) && c.left >= 0 && c.right <= innerWidth && c.bottom <= innerHeight; }), 'the chat covers nothing on the ' + n);
 await A.evaluate(() => document.activeElement.blur());
 await A.heard(); await B.heard(); await A.click('#playBtn');
 await A.waitForFunction(() => document.getElementById('menu').hidden, null, { timeout: 20000 }); await A.waitForTimeout(800);

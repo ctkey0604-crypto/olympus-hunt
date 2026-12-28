@@ -57,7 +57,8 @@ const walk = await p.evaluate(async () => {
   me.x = me.px = 300; me.y = me.py = 500; me.hp = me.maxHp = 9999;
   const key = (t, c) => dispatchEvent(new KeyboardEvent(t, { code: c, bubbles: true })), rows = [];
   key('keydown', 'KeyD'); key('keydown', 'KeyS');
-  await new Promise(done => { let n = 0; const go = () => { if (n++ > 60) rows.push([V.canvas.atX + Math.floor(G.cam.x) * -V.scale, V.canvas.atY + Math.floor(G.cam.y) * -V.scale, V.mine.atX, V.mine.atY, G.last]); if (n < 260) requestAnimationFrame(go); else done(); }; requestAnimationFrame(go); });
+  await new Promise(done => { const t0 = G.last; const go = () => { if (G.last - t0 > 1.2) rows.push([V.canvas.atX + Math.floor(G.cam.x) * -V.scale, V.canvas.atY + Math.floor(G.cam.y) * -V.scale, V.mine.atX, V.mine.atY, G.last]); if (G.last - t0 < 3.6) requestAnimationFrame(go);   // (by the clock: screens differ)
+       else done(); }; requestAnimationFrame(go); });
   key('keyup', 'KeyD'); key('keyup', 'KeyS');
   return { rows, scale: V.scale, mine: !V.mine.hidden, css: [V.canvas, V.mine].map(c => { const r = c.getBoundingClientRect(); return [r.left * V.dpr, r.top * V.dpr]; }), at: [[V.canvas.atX, V.canvas.atY], [V.mine.atX, V.mine.atY]] };
 });

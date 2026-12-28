@@ -45,7 +45,7 @@ const DEVICES = [
 
 // The boxes that must stay apart. (Parents and their own children are never compared.)
 const PARTS = [
-  '#score .tm', '#clockBox', '#hLeft .cnt', '#pauseBtn', '#fsBtn', '#chatBtn', '#mini', '#perf', '#feed > div', '#guide',
+  '#score .tm', '#target', '#hLeft .cnt', '#pauseBtn', '#fsBtn', '#chatBtn', '#mini', '#perf', '#feed > div', '#guide',
   '#toasts > div', '#bars', '#slots .slot', '#pack .item', '#armoryPick', '#prompt', '#buildBar .bp', '#buildInfo', '#buildTip',
   '#touch button', '#stickBase', '#chatLog', '#pieceMenu',
 ];
@@ -176,7 +176,7 @@ async function run([tag, opts]) {
     if (b.width < 50) return ['the card did not open'];
     if (document.querySelectorAll('#weaponPick button').length < 7 || document.querySelectorAll('#spawnPick button').length < 3) out.push('nothing to pick on it');
     if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push(`off screen [${[b.left, b.top, b.right, b.bottom].map(Math.round)}]`);
-    for (const sel of ['#banner', '#mini', '#hLeft .cnt', '#score .tm', '#clockBox', '#touch button', '#bars', '#slots .slot', '#pauseBtn', '#chatBtn', '#feed > div', '#toasts > div', '#chatLog > p']) for (const el of document.querySelectorAll(sel)) {
+    for (const sel of ['#banner', '#mini', '#hLeft .cnt', '#score .tm', '#target', '#touch button', '#bars', '#slots .slot', '#pauseBtn', '#chatBtn', '#feed > div', '#toasts > div', '#chatLog > p']) for (const el of document.querySelectorAll(sel)) {
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
       const r = el.getBoundingClientRect(), w = Math.min(r.right, b.right) - Math.max(r.left, b.left), h = Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top);
       if (r.width > 2 && w > 1 && h > 1) out.push(`${sel}${el.id ? ' ' + el.id : ''} (${Math.round(w)}x${Math.round(h)})`);
@@ -195,7 +195,7 @@ async function run([tag, opts]) {
     const b = document.querySelector('#board').getBoundingClientRect(), out = [];
     if (b.width < 50) return ['the scoreboard did not open'];
     if (b.left < -1 || b.top < -1 || b.right > innerWidth + 1 || b.bottom > innerHeight + 1) out.push('off screen');
-    for (const sel of ['#guide', '#feed > div', '#toasts > div', '#chatLog', '#mini', '#hLeft .cnt', '#score .tm', '#clockBox', '#touch button', '#bars', '#slots .slot']) for (const el of document.querySelectorAll(sel)) {
+    for (const sel of ['#guide', '#feed > div', '#toasts > div', '#chatLog', '#mini', '#hLeft .cnt', '#pauseBtn', '#touch button', '#bars', '#slots .slot']) for (const el of document.querySelectorAll(sel)) {
       if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) || (sel === '#chatLog' && !el.textContent.trim())) continue;
       const r = el.getBoundingClientRect();
       if (r.width > 2 && Math.min(r.right, b.right) - Math.max(r.left, b.left) > 1 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 1) out.push(sel );
@@ -219,12 +219,12 @@ async function run([tag, opts]) {
   if (touch) await page.tap('#pauseBtn'); else await page.keyboard.press('Escape');
   await sleep(300);
   if (touch) await page.tap('#pControls'); else await page.click('#pControls');
-  await card('pause', '#pause .card', '#pause h2');
+  await card('pause', '#pause .pause', '#pTitle');
   if (touch) await page.tap('#pResume'); else await page.click('#pResume');
   await ev(() => { const G = window.ARENA; G.m.teams[G.me.team].kills += 100; G.m.teams[G.me.team].score += 100; });
   await page.waitForSelector('#results:not([hidden])', { timeout: 15000 }).catch(() => {});
   await sleep(2500);
-  await card('results', '#results .card', '#rTitle');
+  await card('results', '#results .res', '#rTitle');
   if (errors.length) { problems += errors.length; say(`  ✗ ${tag}: ${errors.length} error(s)\n    ` + errors.slice(0, 5).join('\n    ')); }
   await browser.close();
   console.log(lines.join('\n'));
