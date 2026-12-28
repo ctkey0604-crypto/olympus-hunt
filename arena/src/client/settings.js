@@ -50,8 +50,8 @@ export function closeSettings() { if (!settingsOpen()) return false; S.ask = nul
 const put = { fx: v => { if (v) setVolume('fx', v / 100); setMuted(!v); }, music: v => { if (v) setVolume('music', v / 100); setMusic(v > 0); }, gfx: (v, stop) => { S.box.gfx.set(stop, true); } };
 // box: { gfx: { steps, level(), set(n, byHand), auto(), setAuto(on) }, window: { isFull(), full(on), cap(), setCap(n) }, fullBtn(), look(), playtest(), opened(), closed(), fps() }
 export function initSettings(box) {
-  S.box = box; const el = $('setBox'), body = $('setBody'); $('setX').addEventListener('click', () => { play('click', 0.5); closeSettings(); }); el.addEventListener('click', e => { if (e.target === el) closeSettings(); });
-  $('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.ask = null; S.sure = false; S.note = ''; body.scrollTop = 0; play('click', 0.4); drawSettings(); });
+  S.box = box; const el = $('setBox'), body = $('setBody'); $('setX').addEventListener('click', () => { closeSettings(); }); el.addEventListener('click', e => { if (e.target === el) closeSettings(); });
+  $('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.ask = null; S.sure = false; S.note = ''; body.scrollTop = 0; drawSettings(); });
   // sliders: press anywhere on one and drag; or the arrow keys
   let held = null; const to = (sl, x) => { const r = sl.getBoundingClientRect(), n = +sl.dataset.stops, k = Math.max(0, Math.min(1, (x - r.left) / r.width)), stop = n ? Math.round(k * n) : 0, v = n ? stop / n * 100 : Math.round(k * 20) * 5; if (sl.dataset.at === String(v)) return; sl.dataset.at = v; put[sl.dataset.slide](v, stop); show(sl, v); };
   const show = (sl, v) => { sl.querySelector('i').style.width = v + '%'; sl.querySelector('b').style.left = v + '%'; const g = S.box.gfx, says = sl.dataset.slide === 'gfx' ? g.steps[g.level()].name : v ? v + '%' : 'Off'; sl.nextElementSibling.textContent = says; if (sl.dataset.slide === 'gfx') { const n = body.querySelector('.snote'); if (n) n.textContent = g.steps[g.level()].says; } };
@@ -70,6 +70,6 @@ export function initSettings(box) {
       case 'chat': setChatMode(v); break; case 'guide': resetGuide(); if (box.guide) box.guide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
       case 'wipe': if (!S.sure) { S.sure = true; quiet = true; break; } Cloud.off = true; try { for (const k of [...Array(localStorage.length)].map((_, i) => localStorage.key(i))) if (k && k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (err) { /* storage off: nothing saved */ } location.reload(); return;
       default: return;
-    } if (!quiet) play('click', 0.5); drawSettings();
+    } drawSettings();
   });
 }

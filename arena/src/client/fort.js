@@ -5,8 +5,7 @@
 
 import { treeSprite, rockSprite, palisadeTile, buildingSprite, hearthSprite, hearthFlag, ellipse, PANES } from './art.js';
 import { bonfire } from './parts.js';
-import { bodyFrames, place } from './body.js';
-import { drawAura } from './auras.js';
+import { liven, drawFolk } from './folk.js';
 import { Land, LAND_GROUNDS, SNOW } from './land.js';
 import { TEAMS } from '../shared/data.js';
 
@@ -16,7 +15,7 @@ const S = { key: '', still: null, front: null, lights: [], lit: [], last: 0, hs:
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], TM = TEAMS[0];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Where people stand, from the fire: you first, then your friends as they come.
-export const SEATS = [[-31, 9, 'fdiag', false], [44, -4, 'fdiag', true], [-54, -5, 'fdiag', false], [20, 22, 'back', false], [66, 13, 'side', true], [-10, 27, 'back', false]];
+export const SEATS = [[-31, 9, 'fdiag', false], [35, 8, 'fdiag', true], [-53, 15, 'side', false], [15, 25, 'back', false], [57, 16, 'side', true], [-11, 28, 'back', false]];
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 function build() {
@@ -53,19 +52,12 @@ function build() {
   S.hs = hearthSprite(TM.color); Fort.fresh = true;
 }
 const SPARKS = Array.from({ length: 16 }, (_, i) => ({ p: i / 16, s: (i * 2.7) % 6 }));
-// One person, feet at x, y.
-function person(x, p, t) {
-  const F = bodyFrames(p.look), set = F[p.dir] || F.front, fr = p.step ? (Math.floor(t * 6) % 2 ? set.walk : set.walk2 || set.idle) || set.idle : set.idle, img = p.flip ? fr.f : fr.n, q = place(fr, p.x, p.y, !!p.flip), b = Math.sin(t * 2.2 + p.x) > 0.3 && !p.step ? 1 : 0, hip = Math.max(4, fr.foot - 2);
-  if (p.aura) drawAura(x, p.aura, p.x, p.y, t, true);
-  x.drawImage(img, 0, hip, img.width, img.height - hip, q.dx, q.dy + hip, img.width, img.height - hip); x.drawImage(img, 0, 0, img.width, hip, q.dx, q.dy + b, img.width, hip);
-  if (p.aura) drawAura(x, p.aura, p.x, p.y, t, false);
-}
-// people: [{ look, aura, seat, dir?, flip?, step? }]
+// people: [{ id, look, aura, seat, dir?, flip? }] (folk.js gives them their lives)
 export function drawFort(people, now = performance.now() / 1000) {
   build(); if (now - S.last < 0.03 && !Fort.fresh) return; S.last = now; Fort.fresh = false;
   const { W, H, fx, fy } = Fort, c = $('lobbyBg'), x = c.getContext('2d'), t = calm() ? 1 : now; x.imageSmoothingEnabled = false;
   x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(S.still, 0, 0); x.drawImage(S.hs.c, fx - S.hs.ax, fy - S.hs.ay);
-  const all = people.map(p => { const [a, b, dir, flip] = SEATS[p.seat % SEATS.length]; return { dir, flip, ...p, x: fx + a, y: fy + b }; }).sort((a, b) => a.y - b.y);
+  const all = liven(people, SEATS, now, Math.max(W - fx, fx) + 14, calm()).map(p => ({ ...p, x: fx + p.x, y: fy + p.y })).sort((a, b) => a.y - b.y), person = (x, p, t) => drawFolk(x, p, p.x, p.y, t);
   for (const p of all) { const dx = p.x - fx, dy = (p.y - fy) * 1.3, L = Math.hypot(dx, dy) || 1; x.globalAlpha = 0.3; for (let i = 0; i < 12; i++) ellipse(x, Math.round(p.x + dx / L * i * 1.4), Math.round(p.y + dy / L * i * 0.8), Math.max(1, 5 - i * 0.2), 2, '#0b0d18'); x.globalAlpha = 1; if (p.y < fy + 2) person(x, p, t); }
   const near = all.filter(p => p.y >= fy + 2); for (const p of near) person(x, p, t);
   x.globalCompositeOperation = 'multiply'; x.drawImage(S.lights[[0, 1, 2, 1][Math.floor(t * 9) & 3]], 0, 0); x.globalCompositeOperation = 'source-over';

@@ -591,9 +591,9 @@ kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
 #menu.panel-open #shade{opacity:1;background:linear-gradient(90deg,#0d090c00 18%,#0d090ce6 42%,#0d090cf2)}
 #menu[data-page=crates] #shade,#menu[data-page=howto] #shade,#menu[data-page=playtest] #shade{background:#0d090cd9}
 #menu button{text-shadow:inherit}
-.lobby{position:absolute;inset:0;transition:opacity .5s ease .1s}
+.lobby{position:absolute;inset:0;pointer-events:none;transition:opacity .5s ease .1s}
 body.starting #menu .lobby,body.starting #spots{opacity:0;transition:none}
-.lobby>*{position:absolute}
+.lobby>*{position:absolute;pointer-events:auto}
 .lobby-brand{left:40px;top:30px}
 .logo{display:flex;align-items:center;gap:11px}
 #emblem{width:52px;height:52px;image-rendering:pixelated}
@@ -619,6 +619,7 @@ body.starting #menu .lobby,body.starting #spots{opacity:0;transition:none}
 /* names by the fire */
 #spots{position:absolute;left:0;top:0;transition:opacity .25s}
 #spots>*{position:absolute;translate:-50% 0;margin:0;padding:3px 6px;background:none;border:0;font-size:14px;font-weight:400;line-height:1;color:var(--bone);white-space:nowrap}
+#spots .came{animation:panelIn .5s ease-out 1.9s backwards}
 #spots i{font-style:normal;color:var(--gold)}
 #spots .add{color:var(--gold)}#spots .add::before{content:"+ "}#spots .add:hover{color:#fff3cf}
 #menu.panel-open #spots{opacity:0;pointer-events:none}
@@ -642,7 +643,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 /* ---- a page: its name, a way back, and what it's about ---- */
 .lobby-panel{inset:0;animation:panelIn .28s ease-out}.lobby-panel.closing{animation:panelFade .2s ease-out forwards;pointer-events:none}
 @keyframes panelIn{from{opacity:0}}@keyframes panelFade{to{opacity:0}}
-.panel-head{position:absolute;left:40px;top:30px;right:40px;display:flex;align-items:center;gap:22px;pointer-events:none}.panel-head>*{pointer-events:auto}
+.panel-head{position:absolute;left:40px;top:30px;right:40px;display:flex;align-items:center;gap:22px;pointer-events:none;z-index:2}.panel-head>*{pointer-events:auto}
 .panel-head b{font:700 34px/1 var(--ui);color:#f7ecd6}
 .goback{order:-1;background:none;border:0;padding:6px 10px 6px 0;font-size:18px;color:var(--bone-dim)}.goback::before{content:"‹ ";color:var(--gold)}.goback:hover{color:var(--gold)}
 .lobby-panel .tab{position:absolute;inset:92px 0 0;overflow:auto;padding:0 40px 30px;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;touch-action:pan-y}
@@ -6965,8 +6966,68 @@ function dodgeArrows(m, f, b, I) {
 return { botInputs, adaptSkill, sealJobs, doorFits, findSpot, golemSpot };
 })();
 
+// ---- client/gait.js ----
+const __client_gait_js = (() => {
+
+// HOW FIGHTERS MOVE: a small skeleton (hips, knees, shoulders, elbows) worked out in the round (x to the side of the screen, z toward the camera, h up) and set down in whole
+// pixels, for all five views and whatever way you walk under them. The body is drawn with its legs, eight pictures a stride (strideBody: rows of letters in, rows out); the arms
+// are apart, from the shoulder to wherever the hand is (swingArm, reachArm), so the same arm swings as you walk, goes with a blade through its blow and holds up a bow.
+// No screen, no canvas here: body.js makes the pictures, render.js puts them together.
+
+const STEPS = 8;                                      // pictures a stride (two steps)
+const TAU = Math.PI * 2;
+// each view: which way is ahead (f) and which way is your right hand (r), on the ground; arm: the hand that holds the weapon (1 right, -1 left: the one on the screen's right)
+const VIEW = { side: { f: [1, 0], r: [0, 1], arm: 1 }, front: { f: [0, 1], r: [-1, 0], arm: -1 }, back: { f: [0, -1], r: [1, 0], arm: 1 }, fdiag: { f: [0.72, 0.7], r: [-0.7, 0.72], arm: -1 }, bdiag: { f: [0.72, -0.7], r: [0.7, 0.72], arm: 1 } };
+const DEEP = 0.34, HIP = { side: 0.35, front: 2, back: 2, fdiag: 1.7, bdiag: 1.7 }, ACROSS = { side: 1.9, front: 3.9, back: 3.9, fdiag: 3.6, bdiag: 3.6 };
+const UPPER = 2.2, FORE = 2.3;                              // (the two halves of an arm, in pixels)
+const ARM = 4.5;
+
+// The foot through a stride (p: 0 the heel comes down ahead, then back along the ground, then lifted forward again): [how far ahead, how high].
+function foot(p, reach, lift, stand) { p = ((p % 1) + 1) % 1; if (p < stand) return [reach * (1 - 2 * p / stand), 0]; const q = (p - stand) / (1 - stand), e = q * q * (3 - 2 * q); return [reach * (2 * e - 1), lift * Math.sin(Math.PI * Math.min(1, q * 1.08))]; }
+// How much the body has risen, a pixel or none: over the standing leg when you walk, off the ground when you run.
+const riseOf = (p, run) => (run ? (Math.cos(p * 2 * TAU + 2.2) > 0 ? 1 : 0) : Math.cos(p * 2 * TAU + Math.PI) > 0.1 ? 1 : 0);
+
+// The body on its legs. top: the picture's rows without the legs (any width, ox: where its middle is), its painted arms taken off if bare; step 0 to 7, or still (wide: braced for a
+// blow); run; rel: the way you walk against the way you face (0 ahead, half a turn: backwards). Gives { rows, ox, foot }: foot is the row the ground is at.
+function strideBody(top, ox, view, { step = 0, run = false, rel = 0, still = false, wide = false, bare = true } = {}) {
+  const V = VIEW[view], C = Math.max(9, ox + 2), W = C + Math.max(9, top[0].length - ox + 2), n = top.length, p = step / STEPS, ahead = Math.cos(rel), aside = Math.sin(rel), across = Math.abs(aside) > 0.5;
+  const reach = (run ? 3.1 : 2.3) * (across ? 0.72 : 1), lift = run ? 1.9 : 1.15, stand = run ? 0.42 : 0.58, way = [V.f[0] * ahead + V.r[0] * aside, V.f[1] * ahead + V.r[1] * aside], F = [p, p + 0.5].map(q => (still ? [0, 0] : foot(q, reach, lift, stand)));
+  const rise = still ? 0 : riseOf(p, run), base = n + 3, R = Array.from({ length: base + 2 }, () => Array(W).fill('.')), set = (x, y, c) => { if (y >= 0 && y < R.length && x >= 0 && x < W) R[y][x] = c; }, at = (x, z, h) => [C + x, base - h + z * DEEP];
+  // legs: s -1 left, 1 right; the far one first, in shade
+  const legs = [1, -1].map((s, i) => { const lat = HIP[view] + (wide ? (view === 'side' ? 0 : 0.8) : 0), hx = V.r[0] * s * lat, hz = V.r[1] * s * lat, [d, up] = F[i], apart = still && view === 'side' ? s * (wide ? 2.7 : 1.7) : wide && view !== 'front' && view !== 'back' ? s * V.f[0] * -0.8 : 0; return { hx, fx: hx + way[0] * d + apart, fz: still ? 0 : hz + way[1] * d, up, z: hz + way[1] * d * 0.2 }; }).sort((a, b) => a.z - b.z);
+  legs.forEach((L, i) => {
+    const skin = i === 0 && view !== 'front' && view !== 'back' ? 'S' : 's', [hx, hy] = at(L.hx, 0, 3 + rise), [fx, fy] = at(L.fx, L.fz, L.up), foot0 = Math.round(fy), bend = L.up > 0.6 ? 0.7 : 0, y0 = Math.round(hy), m = Math.max(1, foot0 - y0);
+    for (let y = y0; y < foot0; y++) { const t = (y - y0) / m, x = Math.round(hx + (fx - hx) * t + way[0] * bend * Math.sin(Math.PI * t) - 1); set(x, y, skin); set(x + 1, y, t > 0.4 && skin === 's' ? 'S' : skin); }
+    const toe = Math.round(fx - 1 + (L.up > 0.6 ? -way[0] * 0.4 : 0)); set(toe, foot0, 'f'); set(toe + 1, foot0, 'f');
+  });
+  // the body over them; the arms painted at its sides come off (hair over the shoulders stays)
+  const y0 = base - 2 - n - rise, lean = run && !still ? Math.round(way[0] * 0.9) : 0;
+  top.forEach((r, j) => [...r].forEach((c, x) => { if (c === '.') return; const q = x - ox; if (bare && j >= n - 6 && j <= n - 3 && /[sSaAt]/.test(c) && (q < -3 || q > 2)) return; set(x - ox + C + (j < n - 2 ? lean : 0), y0 + j, c); }));
+  return { rows: R.map(r => r.join('')), ox: C, foot: base, lean, rise };
+}
+
+// Where a shoulder is, from the spot between the feet (s: 1 right, -1 left): [x, y, how near the camera].
+function shoulderAt(view, s, lean = 0, rise = 0) { const V = VIEW[view], lat = s * ACROSS[view]; return [V.r[0] * lat + lean, -(7.7 + rise) + V.r[1] * lat * DEEP, V.r[1] * lat]; }
+// An arm swinging as you go: { e, h } elbow and hand from the shoulder, z how far toward the camera the hand is. p: how far through the stride (0 to 1); amount: how much of it.
+function swingArm(view, s, { p = 0, run = false, rel = 0, still = false, holds = false, breath = 0 } = {}) {
+  const V = VIEW[view], ahead = Math.cos(rel), swing = still ? 0 : Math.cos((p + (s === 1 ? 0.5 : 0)) * TAU) * (Math.abs(ahead) > 0.3 ? Math.sign(ahead) : 0.4), amp = run ? (holds ? 0.5 : 1.05) : holds ? 0.3 : 0.72;
+  const th = swing * amp * (V.f[0] && V.f[1] ? 0.8 : 1) + (holds ? (run ? 0 : 0.08) : run && !still ? -0.12 : 0.05), bend = still ? (holds ? 0.4 : 0.12) : run ? (holds ? 0.95 : 1.6) : 0.28 + 0.35 * Math.max(0, swing) + (holds ? 0.12 : 0);
+  const ed = Math.sin(th) * UPPER, eh = Math.cos(th) * UPPER, hd = ed + Math.sin(th + bend) * FORE, hh = eh + Math.cos(th + bend) * FORE - breath; return { e: [V.f[0] * ed, eh + V.f[1] * ed * DEEP], h: [V.f[0] * hd, hh + V.f[1] * hd * DEEP], z: V.f[1] * hd };
+}
+// An arm reaching for a spot (from the shoulder): the elbow drops to where two bones put it. Farther than it can: straight at it.
+function reachArm(x, y, down = 1) { const d = Math.hypot(x, y) || 0.01, k = Math.min(d, ARM * 0.995), X = x / d * k, Y = y / d * k, a = (UPPER * UPPER - FORE * FORE + k * k) / (2 * k), h = Math.sqrt(Math.max(0, UPPER * UPPER - a * a)), nx = -Y / k, ny = X / k, side = ny * down >= 0 ? 1 : -1; return { e: [X * a / k + nx * h * side, Y * a / k + ny * h * side], h: [X, Y] }; }
+// The picture of an arm: rows of letters round the shoulder (at ox, oy): the sleeve, then the forearm and the hand. Elbow and hand in half pixels, so each is drawn once.
+function armRows(ex, ey, hx, hy, far) {
+  const O = 7, R = Array.from({ length: 15 }, () => Array(15).fill('.')), set = (x, y, c) => { if (x >= 0 && y >= 0 && x < 15 && y < 15) R[y][x] = c; }, line = (x0, y0, x1, y1, c, from) => { for (let i = 0; i <= 10; i++) { const t = from + (1 - from) * i / 10, x = Math.round(O + x0 + (x1 - x0) * t - 1), y = Math.round(O + y0 + (y1 - y0) * t - 0.5); set(x, y, c); set(x + 1, y, c); } };
+  line(0, 0, ex, ey, far ? 'A' : 'a', 0); line(ex, ey, hx, hy, far ? 'S' : 's', 0.3); return { rows: R.map(r => r.join('')), o: O };
+}
+
+return { STEPS, VIEW, ARM, riseOf, strideBody, shoulderAt, swingArm, reachArm, armRows };
+})();
+
 // ---- client/body.js ----
 const __client_body_js = (() => {
+const { strideBody, armRows } = __client_gait_js;
 const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePixels, pixelCanvas } = __client_art_js;
 // THE FIGHTERS' BODIES, frame by frame, in Olympus Hunt's text-grid style (one letter = one pixel, '.' = empty,
 // outline added automatically). Five views, eight ways to face: side (drawn facing right, flipped for left), front
@@ -6976,6 +7037,7 @@ const { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePi
 //
 // Letters: h/H hair, s/S skin, k eyes, a/A tunic (the team's colour), t belt and trim, f sandals.
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
+
 
 
 
@@ -7317,10 +7379,12 @@ function spare() {
 // One frame: its pixels are worked out now; its four pictures (n, f flipped, wn and wf white for a hit) are made the first
 // time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
 // each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
-function frame(def, pal) {
-  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.rows.length - 1, hand: def.hand };
+function frame(def, pal, view) {
+  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10] };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
+  // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide).
+  const strides = []; fr.go = (o) => { const i = o.still ? (o.wide ? 129 : 128) : (o.run ? 64 : 0) + o.rel * 8 + o.step; if (strides[i]) return strides[i]; const d = strideBody(def.rows.slice(0, -3), def.ox, view, { ...o, rel: o.rel * Math.PI / 4 }), g = frame(d, pal, view); g.lean = d.lean; g.rise = d.rise; return (strides[i] = g); };
   // This body on legs that step their own way: how = which of GAIT, step = which picture of it, other = drawn the other way round.
   const on = [];
   fr.on = (how, step, other) => {
@@ -7352,10 +7416,10 @@ function framesOf(look) {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
-  const out = {};
+  const out = { arm: armsOf(pal) };
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name);
   }
   // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
   lazy(out, 'ball', () => makeSprite(ROLL, pal));
@@ -7366,6 +7430,20 @@ function framesOf(look) {
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   CACHE.set(key, out); return out;
 }
+// An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin: its fill, its dark edge, and both in white for a hit. Kept by where the elbow and hand are, in half pixels,
+// and shared by everyone with the same sleeve and skin.
+const ARMS = new Map();
+function armsOf(pal) {
+  const who = pal.a + pal.A + pal.s + pal.S, P2 = { a: pal.a, A: pal.A, s: pal.s, S: pal.S };
+  return (e, h, far) => {
+    const q = v => Math.round(v * 2), key = who + [q(e[0]), q(e[1]), q(h[0]), q(h[1]), far ? 1 : 0].join(); let p = ARMS.get(key); if (p) return p; if (ARMS.size > 6000) ARMS.clear();
+    const { rows, o } = armRows(q(e[0]) / 2, q(e[1]) / 2, q(h[0]) / 2, q(h[1]) / 2, far), W = rows[0].length + 2, F = spritePixels(rows, P2, 'rgba(0,0,0,0)'), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', E = { w: W, h: rows.length + 2, px: new Uint32Array(W * (rows.length + 2)) };
+    for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) if (!on(i, j) && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) E.px[(j + 1) * W + i + 1] = 0xff0b0d14;
+    p = { o, w: W }; lazy(p, 'n', () => pixelCanvas(F)); lazy(p, 'f', () => pixelCanvas(F, true)); lazy(p, 'wn', () => pixelCanvas(F, false, true)); lazy(p, 'wf', () => pixelCanvas(F, true, true)); lazy(p, 'en', () => pixelCanvas(E)); lazy(p, 'ef', () => pixelCanvas(E, true)); ARMS.set(key, p); return p;
+  };
+}
+// Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: 'e' its dark edge, 'n' itself, 'w' white.
+function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(k === 'e' ? (flip ? s.ef : s.en) : k === 'w' ? (flip ? s.wf : s.wn) : flip ? s.f : s.n, flip ? X - i - s.w + 2 + s.o : X + i - s.o - 1, Y + Math.round(B[1]) - s.o - 1); }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 function place(fr, x, y, flip) {
   const top = y - fr.foot - 1;
@@ -7374,7 +7452,7 @@ function place(fr, x, y, flip) {
 }
 const FRAME_NAMES = ['idle', 'walk', 'walk2', 'wind', 'hit', 'hit2', 'over', 'runA', 'runB', 'pant'];
 
-return { strideOf, ROLL_STEPS, newFaces, makeFaces, looksKept, DIRS, bodyFrames, place, FRAME_NAMES };
+return { strideOf, ROLL_STEPS, newFaces, makeFaces, looksKept, DIRS, bodyFrames, putArm, place, FRAME_NAMES };
 })();
 
 // ---- client/parts.js ----
@@ -7995,13 +8073,14 @@ const __client_render_js = (() => {
 const { piecesOf } = __client_pieces_js;
 const { Birds, drawBird, birdShadow, birdDepth } = __client_birds_js;
 const { T } = __shared_map_js;
+const { VIEW, ARM, shoulderAt, swingArm, reachArm } = __client_gait_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } = __shared_data_js;
 const { firstBlock, bodies } = __shared_physics_js;
 const { hiddenFrom, weaponOf, spellOf, manning, blinkSpot, chargeOf } = __shared_combat_js;
 const { hearthSafe, sizeOf, isBuilding, claimOf, pieceAt } = __shared_build_js;
 const { lerp, clamp, angDiff } = __shared_util_js;
 const { mechSprite, mechShift, MECH_SLAM, dropSprites, spritesKept, solidCanvas, groundShadow, buildingSprite, mortarMouth, mortarFire, treeSprite, rockSprite, bushSprite, stumpSprite, pebblesSprite, fallenSprite, wallSprite, palisadeTile, battered, PANES, hearthFlag, doorTile, doorBlock, hearthSprite, tentSprite, CHESTS, CRATE_SPR, CRATE_OPEN, itemSprite, ellipse, pline, INK, ITEM_SPR, h2, pixelsOf, STARRY, mkCanvas, treeKind } = __client_art_js;
-const { bodyFrames, place, strideOf } = __client_body_js;
+const { bodyFrames, place, putArm } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
@@ -8012,6 +8091,7 @@ const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -8227,21 +8307,13 @@ const OCT = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true
 const OCT_STEP = Math.PI / 4;
 // The nearest eighth to an angle, staying with the last one until it's well into the next (no flicker in between).
 function eighth(was, a) { return was === undefined || was === null || Math.abs(angDiff(was * OCT_STEP, a)) > OCT_STEP / 2 + 0.14 ? ((Math.round(a / OCT_STEP) % 8) + 8) % 8 : was; }
-// The legs, by the way you walk against the way the body is drawn: ahead they walk, back they walk in reverse, and in
-// between they sidestep, hips still square to the body (body.js, GAIT). SIDESTEP: which way each view's sidestep is drawn, 1 to its
-// own right; the other way is the same steps in reverse. (st.walk: how far through the stride, 0 to 1, by the ground covered.)
-const SIDESTEP = { side: 1, front: -1, back: 1, fdiag: -1, bdiag: -1 };                 // (st.way: 0 ahead, 1 aside, 2 back)
+// The legs, by the way you walk against the way the body is drawn, in eighths of a turn: ahead they walk, back they walk in reverse, sideways they sidestep (gait.js works each out).
+// (st.walk: how far through the stride, 0 to 1, by the ground covered. st.way: 0 ahead, 1 aside, 2 back.)
 function stride(f, st, out) {
-  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.way = null; st.walk = 0.25; return out; }
-  const { dir, flip } = out, rel = angDiff(OCT.findIndex(o => o[0] === dir && o[1] === flip) * OCT_STEP, Math.atan2(f.my, f.mx)), off = Math.abs(rel);
-  const way = off < OCT_STEP * 1.5 ? 0 : off < OCT_STEP * 2.5 ? 1 : 2, edge = Math.min(Math.abs(off - OCT_STEP * 1.5), Math.abs(off - OCT_STEP * 2.5));
-  if (st.way === null || st.way === undefined || st.wayOf !== dir || edge > 0.12) st.way = way;             // (no flicker on the edge between two)
-  st.wayOf = dir;
-  const run = f.sprinting ? 1 : 0, straight = dir === 'front' || dir === 'back', aside = st.way === 1;
-  out.how = aside ? (dir === 'side' ? 5 : straight ? 6 + run : 8) : dir === 'side' ? run : straight ? 2 + run : 4;
-  const n = strideOf(out.how), i = Math.min(n - 1, Math.floor((st.walk || 0) * n)), rev = aside ? rel * SIDESTEP[dir] * (flip ? -1 : 1) < 0 : st.way === 2;
-  out.step = rev ? n - 1 - i : i; out.other = aside && dir === 'bdiag';
-  return out;
+  if (!f.moving || Math.hypot(f.mx, f.my) < 0.1) { st.way = null; st.rel = undefined; st.walk = 0.25; return out; }
+  const { dir, flip } = out, a = angDiff(OCT.findIndex(o => o[0] === dir && o[1] === flip) * OCT_STEP, Math.atan2(f.my, f.mx)) * (flip ? -1 : 1);
+  if (st.wayOf !== dir) st.rel = undefined; st.wayOf = dir; st.rel = eighth(st.rel, a); const off = Math.min(st.rel, 8 - st.rel); st.way = off < 2 ? 0 : off === 2 ? 1 : 2;
+  out.go = true; out.run = !!f.sprinting; out.rel = st.rel; out.step = Math.min(7, Math.floor((st.walk || 0) * 8)); out.how = (out.run ? 8 : 0) + st.rel; return out;
 }
 // Which body frame a fighter shows, and where its weapon points. st remembers the last facing.
 function poseOf(m, f, t, st) {
@@ -8253,8 +8325,8 @@ function poseOf(m, f, t, st) {
   if (a && (a.type === 'swing' || a.type === 'draw') && (dir === 'fdiag' || dir === 'bdiag')) {
     if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; }
   }
-  const sway = f.moving ? Math.sin((st.walk || 0) * 6.2832) * (f.sprinting ? 0.2 : 0.11) * (0.6 + 0.8 * (HEFT[W.w] || 0)) : Math.sin(t * 2 + f.id) * 0.04;   // (in time with your steps)
-  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, other: false };
+  const sway = f.moving ? Math.sin((st.walk || 0) * 6.2832) * (f.sprinting ? 0.26 : 0.13) * (0.6 + 0.8 * (HEFT[W.w] || 0)) : Math.sin(t * 2 + f.id) * 0.04;   // (in time with your steps)
+  const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, go: false, run: false, rel: 0 };
   // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
   // updates online), held to the rules' own count when they part (a pause, a late update).
   if (f.rollT > 0) {
@@ -8291,7 +8363,6 @@ function poseOf(m, f, t, st) {
   if (a && (a.type === 'use' || a.type === 'open')) { out.ang = Math.PI / 2 + (c < 0 ? 0.6 : -0.6); return stride(f, st, out); }
   if (f.exhausted && !f.moving) { out.frame = 'pant'; return out; }
   stride(f, st, out);
-  if (out.how === 1 && st.way === 0) out.frame = 'runA';         // (leaning into a run)
   return out;
 }
 
@@ -8997,6 +9068,38 @@ function nextPose(m, f, fx, o, x, y) {
   L.wx = L.vx; L.wy = L.vy; pose.ang = st.ang; recoil(f, st, pose, dt, o.time, H);
   return (st.pose = pose);
 }
+// Out of breath: bent over, hands on the knees (a picture of its own).
+function drawPant(ctx, F, pose, x, y, white) { const fr = F[pose.dir].pant, p = place(fr, Math.round(x), Math.round(y), pose.flip); ctx.drawImage(white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy); pose.atX = p.hx - Math.round(x); pose.atY = p.hy - Math.round(y); return p; }
+// A fighter on their feet: the body on its legs, and two arms from the shoulders to wherever the hands are: swinging as you go, round the grip of what you hold, all the way
+// through a blow, or one holding the bow up and the other drawing the string. What's behind goes first; a hand closes over its grip.
+const BOTH = new Set(['axe', 'mace', 'scythe', 'spear']);      // (swung with two hands)
+function drawStanding(ctx, F, f, pose, st, x, y, white, o) {
+  const X = Math.round(x), Y = Math.round(y), view = pose.dir, fl = pose.flip ? -1 : 1, a = f.act, swing = a && a.type === 'swing', draw = a && a.type === 'draw', busy = a && (a.type === 'use' || a.type === 'open'), still = !pose.go;
+  const fr = F[view].idle.go({ still, wide: still && !!(swing || draw), run: pose.run, rel: pose.rel, step: pose.step }), p = place(fr, X, Y, pose.flip), ux = pose.ux || 0, uy = pose.uy || 0, ang = pose.flip ? Math.PI - pose.ang : pose.ang, ca = Math.cos(ang), sa = Math.sin(ang), fists = pose.w === 'fists';
+  const s1 = VIEW[view].arm, S = s => { const q = shoulderAt(view, s, fr.lean, fr.rise); return [q[0] + ux * fl, q[1] + uy, q[2]]; }, W = S(s1), O = S(-s1), go = s => swingArm(view, s, { p: st.walk || 0, run: pose.run, rel: pose.rel * Math.PI / 4, still, holds: s === s1 && !fists });
+  // the hand that holds: where it is, from its shoulder (in the view's own left and right: flipped at the end)
+  let arm, other = null; const to = (r, d = 0.86) => reachArm(ca * r, sa * r * d);
+  if (swing) { const thrust = a.w === 'spear' || a.w === 'dagger' || fists; arm = thrust ? to(clamp((fists ? 2.6 : 2.4) + pose.ext * (fists ? 0.5 : 0.34), 0.8, ARM)) : to(clamp(ARM * 0.86 + Math.hypot(pose.hx || 0, pose.hy || 0), 1, ARM)); }
+  else if (draw) arm = reachArm(ca * ARM * 0.98, sa * ARM * (sa < 0 ? 0.62 : 0.5) - (Math.abs(ca) < 0.5 ? 0.6 : 0.2));   // (held out toward the shot, at the shoulder: never up over the head or down across the knees)
+  else if (busy) { arm = reachArm(view === 'side' ? 2.6 : -W[0] * 0.4, 2.6); other = reachArm(view === 'side' ? 3 : -O[0] * 0.4, 2.4); }
+  else arm = go(s1);
+  const hx = W[0] + arm.h[0], hy = W[1] + arm.h[1];
+  if (draw) { const pull = 1.2 + 3.3 * pose.draw; other = reachArm(hx - ca * pull - O[0] - (Math.abs(ca) < 0.5 ? s1 * 0.4 : 0), hy - sa * pull * 0.6 - O[1], -1); }
+  else if (swing && !fists && BOTH.has(a.w)) other = reachArm(hx - ca * 2.6 - O[0], hy - sa * 2.6 - O[1]);
+  else if (!other) other = go(-s1);
+  p.hx = X + fl * hx; p.hy = Y + hy; pose.atX = p.hx - X; pose.atY = p.hy - Y;
+  // which is behind the body: the far shoulder's arm side on; from behind you, what reaches ahead; and whatever points up the screen
+  const up = view === 'back' || view === 'bdiag', acts = swing || draw, wBack = acts ? up ? sa < 0.3 : sa < -0.45 && view !== 'front' : view === 'back' ? arm.z < -0.4 : view === 'bdiag' ? arm.z < -1.1 : W[2] < -1 && view === 'side', oBack = draw ? up || view === 'side' : swing && BOTH.has(a.w) && !fists ? wBack : view === 'side' ? O[2] < 0 : up ? (other.z ?? 0) < -0.4 : view === 'fdiag' ? false : (other.z ?? 0) < -0.4;
+  const put = (A, B, far, k) => putArm(ctx, F, A, B, X, Y, pose.flip, far, k || (white ? 'w' : 'n'));
+  const ease = A => { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * 0.42; put(...A, 'e'); ctx.globalAlpha = a0; put(...A); };
+  const weapon = () => { if (fists) return; drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, draw || !swing ? pose.ext : pose.ext * 0.55, pose.draw, pose.w === 'bow' ? (pose.atX < 0 ? -1 : 1) : pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow') glint(ctx, pose, p); };
+  const mine = [arm, W, wBack], theirs = [other, O, oBack];
+  if (oBack) { put(...theirs, 'e'); put(...theirs); } if (wBack) { put(...mine, 'e'); weapon(); put(...mine); }
+  if (!oBack) put(...theirs, 'e'); if (!wBack) put(...mine, 'e');
+  drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
+  if (!oBack) ease(theirs); if (!wBack) { weapon(); ease(mine); }
+  return p;
+}
 // What a blow does to the weapon that struck it. Wood and bodies hold the blade a moment; stone throws it back. A bowstring hums after the shot. (st.bite
 // and st.twang are set as it happens: main.js, onEvent.)
 function recoil(f, st, pose, dt, t, H) {
@@ -9208,14 +9311,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     ctx.drawImage(s, bx, by);
     topY = by - 1;
   } else {
-    const body = F[pose.dir][pose.frame] || F[pose.dir].idle, fr = pose.how >= 0 ? body.on(pose.how, pose.step, pose.other) : body;
-    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux + (pose.hx || 0); p.hy += uy + (pose.hy || 0); pose.atX = p.hx - Math.round(x); pose.atY = p.hy - Math.round(y);
-    const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
-    const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.w === 'bow' ? (pose.atX < 0 ? -1 : 1) : pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow' && pose.w !== 'fists') glint(ctx, pose, p); };   // (carried: the blade faces where they aim)
-    if (behind) drawW();
-    drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
-    if (!behind) drawW();
+    const p = pose.frame === 'pant' ? drawPant(ctx, F, pose, x, y, white) : drawStanding(ctx, F, f, pose, fx.pose.get(f.id), x, y, white, o);
     topY = p.dy - 2;
   }
   ctx.globalAlpha = 1;
@@ -11438,7 +11534,14 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   win:    (d, t) => { [[69, 0], [73, 0.16], [76, 0.32], [81, 0.48], [76, 0.72], [81, 0.88]].forEach(([n, at], i) => { flute(d, t + at, n, i === 5 ? 1.2 : 0.2, 0.18); pluck(d, t + at, n - 12, 0.4); }); [45, 52, 57, 61, 64].forEach((n, i) => pluck(d, t + 0.88 + i * 0.03, n, 0.4)); thud(d, t, 0.5, 80, 0.3); thud(d, t + 0.88, 0.7, 75, 0.4); },
   lose:   (d, t) => { [[72, 0], [71, 0.28], [69, 0.56], [64, 0.9]].forEach(([n, at], i) => flute(d, t + at, n, i === 3 ? 1.2 : 0.28, 0.15)); [45, 52, 57, 60].forEach((n, i) => pluck(d, t + 0.9 + i * 0.05, n, 0.35)); },
   // menus and chat
-  click:  (d, t) => { knock(d, t, 0.22, 700, 0.04); },
+  click:  (d, t) => { knock(d, t, 0.3, 560, 0.05); },
+  // (all of them wood and string, like the rest of the camp: a tap under the pointer; a choice; a page turned and a note up; back, a note down; cloth pulled on; and off you go)
+  menuOver: (d, t) => { knock(d, t, 0.1, 880, 0.025); },
+  menuTick: (d, t) => { knock(d, t, 0.34, 470, 0.06); pluck(d, t + 0.004, 76, 0.1, 'mute'); },
+  menuOpen: (d, t) => { knock(d, t, 0.32, 250, 0.08); air(d, t + 0.01, 0.16, 900, 2600, 0.16, 0.8); pluck(d, t + 0.02, 69, 0.2); pluck(d, t + 0.09, 76, 0.17); },
+  menuBack: (d, t) => { knock(d, t, 0.32, 210, 0.08); air(d, t, 0.13, 2300, 800, 0.15, 0.8); pluck(d, t + 0.02, 69, 0.17, 'mute'); pluck(d, t + 0.08, 64, 0.18); },
+  menuWear: (d, t) => { noise(d, t, 0.09, 0.2, 'bandpass', 1500, 3200, 0.7, 0.02); noise(d, t + 0.09, 0.1, 0.15, 'bandpass', 2400, 1100, 0.7, 0.02); knock(d, t + 0.13, 0.26, 340, 0.06); pluck(d, t + 0.14, 73, 0.16); },
+  menuGo: (d, t) => { thud(d, t, 0.55, 120, 0.16); knock(d, t, 0.4, 220, 0.09); flame(d, t + 0.02, 0.22, 0.4); chime(d, t + 0.03, [57, 64, 69, 76], 0.045, 0.24); },
   begin:  (d, t) => { flame(d, t, 0.45, 0.8); chime(d, t + 0.08, [57, 64, 69, 72, 76, 81], 0.08, 0.32); },   // the start screen: a fire catching, and a rising strum
   chatSend: (d, t) => { pluck(d, t, 81, 0.16, 'mute'); },
   partyJoin:  (d, t) => { knock(d, t, 0.3, 190, 0.09); pluck(d, t + 0.02, 64, 0.26); pluck(d, t + 0.11, 69, 0.26); pluck(d, t + 0.2, 76, 0.3); },   // a friend steps up to the fire: three notes up
@@ -11455,8 +11558,8 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
-const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
+const TUNED = new Set(['menuOpen', 'menuBack', 'menuWear', 'menuGo', 'partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const DRY = new Set(['click', 'menuOver', 'menuTick', 'menuOpen', 'menuBack', 'menuWear', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 
@@ -11907,12 +12010,77 @@ function showResults(m, me, prog, moment) {
 return { Settings, Dev, setDev, matchRules, Records, SaveHook, saveKeep, saveLoad, saveRecords, saveSettings, today, myLevel, topLevel, daily, cratesLeft, giveCrates, foundCrate, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, buildMenu, dailyHTML, showRecords, howtoHTML, teamTables, showResults };
 })();
 
+// ---- client/folk.js ----
+const __client_folk_js = (() => {
+const { bodyFrames, place, putArm } = __client_body_js;
+const { VIEW, shoulderAt, swingArm, reachArm } = __client_gait_js;
+const { drawAura } = __client_auras_js;
+// PEOPLE BY THE FIRE: you and your friends in the lobby, each with a small life of their own (Connor, 28 Dec: friends should look as alive as you do). They walk in from the edge of the
+// camp when they join and off again when they leave, take the next place when somebody goes, and in between breathe, warm their hands, look round, talk, stretch, wander a few steps
+// off and back. When someone new comes, the others wave. Same bodies, strides and arms as in a match (body.js, gait.js). No canvas of its own: fort.js asks who is where, and draws.
+
+
+
+
+
+const ROUND = [['side', false], ['fdiag', false], ['front', false], ['fdiag', true], ['side', true], ['bdiag', true], ['back', false], ['bdiag', false]];   // (eighths of a turn from facing right)
+const facing = (dx, dy) => ROUND[((Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) % 8) + 8) % 8], R = Math.random, some = (a, b) => a + R() * (b - a);
+const Life = new Map(); let seenAt = -99;
+const ACTS = [['warm', 3, 5.5, 5], ['look', 1.3, 2.6, 4], ['talk', 1.8, 3.4, 4], ['stroll', 2.6, 4.2, 2], ['stretch', 1.5, 1.9, 0.5], ['wave', 1.3, 1.7, 0.8]];
+function pick(q, alone, t) {
+  let list = ACTS.filter(a => a[0] !== q.act && !(alone && (a[0] === 'talk' || a[0] === 'wave'))), sum = list.reduce((s, a) => s + a[3], 0) * R(), a = list[0]; for (a of list) if ((sum -= a[3]) <= 0) break;
+  begin(q, a[0], t, some(a[1], a[2]));
+}
+function begin(q, act, t, secs) { q.act = act; q.from = t; q.until = t + secs; if (act === 'stroll') { const s = R() < 0.5 ? -1 : 1; q.off = [s * some(6, 12), some(-2, 5)]; } }
+// Everybody's place this moment. people: [{ id, look, aura, seat, dir?, flip? (held so: Customize) }]; seats: [x, y, dir, flip] from the fire; edge: how far off the picture's sides are.
+function liven(people, seats, t, edge, still) {
+  const fresh = still || t - seenAt > 1.5, dt = Math.min(0.1, Math.max(0, t - seenAt)); seenAt = t; if (fresh) Life.clear();
+  const here = new Set(people.map(p => p.id)); let came = null;
+  for (const p of people) { const [sx, sy] = seats[p.seat % seats.length]; let q = Life.get(p.id); if (!q || q.gone) { const was = q; q = { x: fresh ? sx : was ? was.x : Math.sign(sx) * edge, y: fresh ? sy : was ? was.y : sy + 16, walk: R(), act: '', from: t, until: t + some(0.4, 3), off: [0, 0], ph: R() * 6 }; Life.set(p.id, q); if (!fresh) came = q; } q.p = p; }
+  for (const [id, q] of Life) if (!here.has(id) && !q.gone) { q.gone = true; q.act = ''; }
+  if (came) for (const q of Life.values()) if (q !== came && !q.gone && !q.moving) { begin(q, 'wave', t + R() * 0.5, 2.2); q.at = came; }
+  const out = [], all = [...Life.values()].filter(q => !q.gone);
+  for (const [id, q] of Life) {
+    const p = q.p, [sx, sy, d0, f0] = seats[p.seat % seats.length], held = p.dir !== undefined, away = q.act === 'stroll' && t < q.until - 1.1, gx = q.gone ? Math.sign(sx) * (edge + 12) : held ? sx : sx + (away ? q.off[0] : 0), gy = q.gone ? sy + 18 : held ? sy : sy + (away ? q.off[1] : 0);
+    const dx = gx - q.x, dy = gy - q.y, far = Math.hypot(dx, dy), run = far > 46 || (q.run && far > 14), v = still ? 1e4 : run ? 66 : 27; q.run = run; q.moving = far > 0.6;
+    if (q.moving) { const s = Math.min(far, v * dt); q.x += dx / far * s; q.y += dy / far * s; q.walk = (q.walk + s / (run ? 38 : 30)) % 1; } else { q.x = gx; q.y = gy; if (q.gone) { Life.delete(id); continue; } }
+    if (!held && !q.moving && t > q.until) pick(q, all.length < 2, t);
+    let dir = d0, flip = f0; const other = all.length > 1 ? (q.act === 'wave' && q.at) || all[(all.indexOf(q) + 1 + Math.floor(q.ph)) % all.length] : null;
+    if (held) { dir = p.dir; flip = p.flip; } else if (q.moving) [dir, flip] = facing(dx, dy * 1.4);
+    else if (q.act === 'warm') [dir, flip] = facing(-q.x, -q.y * 1.1); else if (q.act === 'look') { const k = ROUND.findIndex(r => r[0] === d0 && r[1] === f0); [dir, flip] = ROUND[(k + (q.ph * 10 & 1 ? 1 : 7)) % 8]; }
+    else if (q.act === 'stretch') dir = 'front'; else if ((q.act === 'talk' || q.act === 'wave') && other && other !== q) [dir, flip] = facing(other.x - q.x, (other.y - q.y) * 1.3); else if (q.act === 'wave') dir = 'front';
+    out.push({ ...p, x: q.x, y: q.y, dir, flip, moving: q.moving, run: q.run, walk: q.walk, act: held || q.moving || t < q.from ? '' : q.act, k: Math.max(0, Math.min(1, (t - q.from) * 5, (q.until - t) * 5)), ph: q.ph });
+  }
+  return out;
+}
+// One of them, feet at X, Y.
+function drawFolk(x, p, X, Y, t) {
+  X = Math.round(X); Y = Math.round(Y); const F = bodyFrames(p.look), view = p.dir, V = VIEW[view], side = view === 'side', up = view === 'back' || view === 'bdiag', w = (s, sp = 1) => Math.sin(t * s + p.ph * sp);
+  const fr = F[view].idle.go({ still: !p.moving, run: p.run, rel: 0, step: Math.min(7, Math.floor(p.walk * 8)) }), q = place(fr, X, Y, p.flip), img = p.flip ? fr.f : fr.n, b = !p.moving && w(2.1) > 0.25 ? 1 : 0, hip = Math.max(4, fr.foot - 2);
+  const arms = [1, -1].map(s => {
+    const sh = shoulderAt(view, s, fr.lean, fr.rise), out = Math.sign(sh[0]) || s, rest = swingArm(view, s, { p: p.walk, run: p.run, still: !p.moving }); let to = null; sh[1] += b;
+    if (p.act === 'warm') to = [V.f[0] * 3.7 - (side ? 0 : out * 1.1) + w(5, s) * 0.35, 1 + V.f[1] * 1.3 + (s === 1 ? 0.5 : 0) + w(4.2, s) * 0.3];
+    else if (p.act === 'stretch') to = [out * (0.8 + w(3) * 0.2), -4.4];
+    else if (p.act === 'wave' && s === V.arm) to = [(side ? 3.2 : out * 1.8) + Math.sin(t * 11) * 1.1, side ? -2.9 : -3.7];
+    else if (p.act === 'talk' && s === V.arm) to = [V.f[0] * 2.6 + out * 0.8, 1.3 + V.f[1] * 0.5 + (w(3.1) > 0 ? -1.6 * Math.max(0, w(7)) : 0)];
+    const A = to ? reachArm(rest.h[0] + (to[0] - rest.h[0]) * p.k, rest.h[1] + (to[1] - rest.h[1]) * p.k, to[1] < -2 ? -1 : 1) : rest, z = side ? sh[2] : to ? V.f[1] : rest.z; return { A, sh, behind: z < (side ? 0 : -0.4) || (up && !!to && p.act !== 'stretch' && p.act !== 'wave') };
+  });
+  if (p.aura) drawAura(x, p.aura, X, Y, t, true);
+  const arm = (a, k, al = 1) => { x.globalAlpha = al; putArm(x, F, a.A, a.sh, X, Y, p.flip, a.behind, k); x.globalAlpha = 1; };
+  for (const a of arms) { if (a.behind) { arm(a, 'e'); arm(a, 'n'); } else arm(a, 'e'); }
+  x.drawImage(img, 0, hip, img.width, img.height - hip, q.dx, q.dy + hip, img.width, img.height - hip); x.drawImage(img, 0, 0, img.width, hip, q.dx, q.dy + b, img.width, hip);
+  for (const a of arms) if (!a.behind) { arm(a, 'e', 0.42); arm(a, 'n'); }
+  if (p.aura) drawAura(x, p.aura, X, Y, t, false);
+}
+
+return { liven, drawFolk };
+})();
+
 // ---- client/fort.js ----
 const __client_fort_js = (() => {
 const { treeSprite, rockSprite, palisadeTile, buildingSprite, hearthSprite, hearthFlag, ellipse, PANES } = __client_art_js;
 const { bonfire } = __client_parts_js;
-const { bodyFrames, place } = __client_body_js;
-const { drawAura } = __client_auras_js;
+const { liven, drawFolk } = __client_folk_js;
 const { Land, LAND_GROUNDS, SNOW } = __client_land_js;
 const { TEAMS } = __shared_data_js;
 // THE LOBBY'S PLACE: your own fort in the evening, you by the Hearth, room round the fire for friends (the Fireside look Connor and their brother picked, 27 Dec).
@@ -11926,14 +12094,13 @@ const { TEAMS } = __shared_data_js;
 
 
 
-
 const $ = id => document.getElementById(id);
 const Fort = { px: 0, W: 0, H: 0, fx: 0, fy: 0, view: 'home', at: { x: 0, y: 0, s: 1 } };
 const S = { key: '', still: null, front: null, lights: [], lit: [], last: 0, hs: null };
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], TM = TEAMS[0];
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Where people stand, from the fire: you first, then your friends as they come.
-const SEATS = [[-31, 9, 'fdiag', false], [44, -4, 'fdiag', true], [-54, -5, 'fdiag', false], [20, 22, 'back', false], [66, 13, 'side', true], [-10, 27, 'back', false]];
+const SEATS = [[-31, 9, 'fdiag', false], [35, 8, 'fdiag', true], [-53, 15, 'side', false], [15, 25, 'back', false], [57, 16, 'side', true], [-11, 28, 'back', false]];
 
 const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 function build() {
@@ -11970,19 +12137,12 @@ function build() {
   S.hs = hearthSprite(TM.color); Fort.fresh = true;
 }
 const SPARKS = Array.from({ length: 16 }, (_, i) => ({ p: i / 16, s: (i * 2.7) % 6 }));
-// One person, feet at x, y.
-function person(x, p, t) {
-  const F = bodyFrames(p.look), set = F[p.dir] || F.front, fr = p.step ? (Math.floor(t * 6) % 2 ? set.walk : set.walk2 || set.idle) || set.idle : set.idle, img = p.flip ? fr.f : fr.n, q = place(fr, p.x, p.y, !!p.flip), b = Math.sin(t * 2.2 + p.x) > 0.3 && !p.step ? 1 : 0, hip = Math.max(4, fr.foot - 2);
-  if (p.aura) drawAura(x, p.aura, p.x, p.y, t, true);
-  x.drawImage(img, 0, hip, img.width, img.height - hip, q.dx, q.dy + hip, img.width, img.height - hip); x.drawImage(img, 0, 0, img.width, hip, q.dx, q.dy + b, img.width, hip);
-  if (p.aura) drawAura(x, p.aura, p.x, p.y, t, false);
-}
-// people: [{ look, aura, seat, dir?, flip?, step? }]
+// people: [{ id, look, aura, seat, dir?, flip? }] (folk.js gives them their lives)
 function drawFort(people, now = performance.now() / 1000) {
   build(); if (now - S.last < 0.03 && !Fort.fresh) return; S.last = now; Fort.fresh = false;
   const { W, H, fx, fy } = Fort, c = $('lobbyBg'), x = c.getContext('2d'), t = calm() ? 1 : now; x.imageSmoothingEnabled = false;
   x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(S.still, 0, 0); x.drawImage(S.hs.c, fx - S.hs.ax, fy - S.hs.ay);
-  const all = people.map(p => { const [a, b, dir, flip] = SEATS[p.seat % SEATS.length]; return { dir, flip, ...p, x: fx + a, y: fy + b }; }).sort((a, b) => a.y - b.y);
+  const all = liven(people, SEATS, now, Math.max(W - fx, fx) + 14, calm()).map(p => ({ ...p, x: fx + p.x, y: fy + p.y })).sort((a, b) => a.y - b.y), person = (x, p, t) => drawFolk(x, p, p.x, p.y, t);
   for (const p of all) { const dx = p.x - fx, dy = (p.y - fy) * 1.3, L = Math.hypot(dx, dy) || 1; x.globalAlpha = 0.3; for (let i = 0; i < 12; i++) ellipse(x, Math.round(p.x + dx / L * i * 1.4), Math.round(p.y + dy / L * i * 0.8), Math.max(1, 5 - i * 0.2), 2, '#0b0d18'); x.globalAlpha = 1; if (p.y < fy + 2) person(x, p, t); }
   const near = all.filter(p => p.y >= fy + 2); for (const p of near) person(x, p, t);
   x.globalCompositeOperation = 'multiply'; x.drawImage(S.lights[[0, 1, 2, 1][Math.floor(t * 9) & 3]], 0, 0); x.globalCompositeOperation = 'source-over';
@@ -12189,7 +12349,7 @@ function burst(O) {
 function closeCrate(use) {
   const O = C.open; if (!O || !O.burstT) return;
   if (use) wear(O.e.k, O.e.i);
-  C.open = null; $('crateBox').hidden = true; play('click'); drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
+  C.open = null; $('crateBox').hidden = true; drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
 }
 // The moving pictures: only while one is on the screen.
 function run() { if (!C.raf) C.raf = requestAnimationFrame(step); }
@@ -13069,8 +13229,8 @@ function closeSettings() { if (!settingsOpen()) return false; S.ask = null; $('s
 const put = { fx: v => { if (v) setVolume('fx', v / 100); setMuted(!v); }, music: v => { if (v) setVolume('music', v / 100); setMusic(v > 0); }, gfx: (v, stop) => { S.box.gfx.set(stop, true); } };
 // box: { gfx: { steps, level(), set(n, byHand), auto(), setAuto(on) }, window: { isFull(), full(on), cap(), setCap(n) }, fullBtn(), look(), playtest(), opened(), closed(), fps() }
 function initSettings(box) {
-  S.box = box; const el = $('setBox'), body = $('setBody'); $('setX').addEventListener('click', () => { play('click', 0.5); closeSettings(); }); el.addEventListener('click', e => { if (e.target === el) closeSettings(); });
-  $('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.ask = null; S.sure = false; S.note = ''; body.scrollTop = 0; play('click', 0.4); drawSettings(); });
+  S.box = box; const el = $('setBox'), body = $('setBody'); $('setX').addEventListener('click', () => { closeSettings(); }); el.addEventListener('click', e => { if (e.target === el) closeSettings(); });
+  $('setTabs').addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (!b) return; S.tab = b.dataset.tab; S.ask = null; S.sure = false; S.note = ''; body.scrollTop = 0; drawSettings(); });
   // sliders: press anywhere on one and drag; or the arrow keys
   let held = null; const to = (sl, x) => { const r = sl.getBoundingClientRect(), n = +sl.dataset.stops, k = Math.max(0, Math.min(1, (x - r.left) / r.width)), stop = n ? Math.round(k * n) : 0, v = n ? stop / n * 100 : Math.round(k * 20) * 5; if (sl.dataset.at === String(v)) return; sl.dataset.at = v; put[sl.dataset.slide](v, stop); show(sl, v); };
   const show = (sl, v) => { sl.querySelector('i').style.width = v + '%'; sl.querySelector('b').style.left = v + '%'; const g = S.box.gfx, says = sl.dataset.slide === 'gfx' ? g.steps[g.level()].name : v ? v + '%' : 'Off'; sl.nextElementSibling.textContent = says; if (sl.dataset.slide === 'gfx') { const n = body.querySelector('.snote'); if (n) n.textContent = g.steps[g.level()].says; } };
@@ -13089,7 +13249,7 @@ function initSettings(box) {
       case 'chat': setChatMode(v); break; case 'guide': resetGuide(); if (box.guide) box.guide(); break; case 'look': box.look(); break; case 'playtest': box.playtest(); break;
       case 'wipe': if (!S.sure) { S.sure = true; quiet = true; break; } Cloud.off = true; try { for (const k of [...Array(localStorage.length)].map((_, i) => localStorage.key(i))) if (k && k.startsWith('arena.') && k !== 'arena.itch.v1') localStorage.removeItem(k); } catch (err) { /* storage off: nothing saved */ } location.reload(); return;
       default: return;
-    } if (!quiet) play('click', 0.5); drawSettings();
+    } drawSettings();
   });
 }
 
@@ -13132,7 +13292,7 @@ const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, s
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const L = { dir: 'fdiag', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
+const L = { dir: 'fdiag', turnT: 0, t: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
 const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag-', 'side-', 'fdiag-'];   // the turn on the stage: all the way round, an eighth at a time (-: the other side, the same picture flipped)
 
 const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
@@ -13219,13 +13379,13 @@ function showRoom() {
   partySounds(Net.room, away); showPartyChat(Net.room, away);
 }
 // Who's round the fire: you, and the friends in your party, in their own looks (made once each: lookFrom).
-let folk = [];
+let folk = [], known = new Set();
 function drawParty() {
   const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you).slice(0, SEATS.length - 1) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1, key = JSON.stringify([full, others.map(p => [p.pid, p.name, p.look, p.leader])]);
   if (key === L.partyKey) return; L.partyKey = key;
-  folk = others.map((p, i) => ({ name: p.name, leader: p.leader, look: lookFrom(Object.assign({}, DEFAULT_LOOK, p.look || {})), aura: (p.look || {}).aura | 0, seat: i + 1 }));
+  folk = others.map((p, i) => ({ name: p.name, leader: p.leader, look: lookFrom(Object.assign({}, DEFAULT_LOOK, p.look || {})), aura: (p.look || {}).aura | 0, seat: i + 1, id: 'p' + p.pid, isNew: !known.has(p.pid) })); known = new Set(others.map(p => p.pid));
   // names under feet; a free place by the fire asks for a friend (one place: the rest would only be clutter)
-  $('spots').innerHTML = folk.map(p => `<b data-seat="${p.seat}">${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</b>`).join('') + (full ? '' : `<button type="button" class="add" data-panel="friends" data-seat="${folk.length + 1}">Invite</button>`);
+  $('spots').innerHTML = folk.map(p => `<b data-seat="${p.seat}"${p.isNew ? ' class="came"' : ''}>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</b>`).join('') + (full ? '' : `<button type="button" class="add" data-panel="friends" data-seat="${folk.length + 1}">Invite</button>`);
   placeSpots();
 }
 let spotsFor = '';
@@ -13471,16 +13631,47 @@ let mine = '', me = null;
 function drawLobby(dt) {
   if (!L.settings) return; L.t += dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const c = Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {}), key = JSON.stringify(c); if (key !== mine) { mine = key; me = { look: lookFrom(c), aura: c.aura | 0, seat: 0 }; }
-  const close = Fort.view === 'look'; if (L.walkT > 0) L.walkT -= dt;
+  const c = Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {}), key = JSON.stringify(c); if (key !== mine) { mine = key; me = { look: lookFrom(c), aura: c.aura | 0, seat: 0, id: 'me' }; }
+  const close = Fort.view === 'look';
   if (L.turnT > 0) L.turnT -= dt; else if (close ? L.t > 2.6 : L.dir !== 'fdiag') { L.t = 0; L.dir = close ? VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length] : 'fdiag'; }
   const flip = L.dir.endsWith('-');
-  drawFort([{ ...me, dir: flip ? L.dir.slice(0, -1) : L.dir, flip, step: L.walkT > 0 }, ...folk]);
+  drawFort([close || L.turnT > 0 ? { ...me, dir: flip ? L.dir.slice(0, -1) : L.dir, flip } : me, ...folk]);
   if (spotsFor !== [innerWidth, innerHeight, Fort.view, Fort.px].join()) { aim(); placeSpots(); }
 }
 
 
 return { lookChoices, initLobby, showRoom, drawEmblem, nextTip, startOver, plainRules, playerName, anyNew, drawLocker, autoJoin, drawLobby, fortView };
+})();
+
+// ---- client/uisound.js ----
+const __client_uisound_js = (() => {
+const { play } = __client_audio_js;
+// WHAT THE MENUS SOUND LIKE: one place that listens for a press on any button and answers with a sound for what it does: a page opened or left, a choice made, something put on,
+// something that's not yours yet. And, with a mouse, the lightest tap of wood as the pointer comes onto a button. (28 Dec, Connor: there was no sound going through the menus.)
+// What a match's own buttons do (building, weapons) sounds elsewhere: main.js.
+
+
+
+const MENUS = '#menu,#results,#pause,#setBox,#account,#mmBox,#inviteBox,#crateBox', PRESS = 'button,[data-panel],[role=button],[role=tab],select', SILENT = '#crTap,#pResume,#pcForm button';
+const soundOf = b => {
+  if (b.matches('.goback,#acSkip,#crKeep,#mmCancel,#inviteNo,#rMenu,[data-net=leave],[data-net=no],[data-net=remove]')) return ['menuBack', 0.8];
+  if (b.matches('.locked')) return ['deny', 0.6];
+  if (b.matches('.tile,#lkRandom,#crUse')) return ['menuWear', 0.8];
+  if (b.matches('#playBtn,#rAgain,#inviteJoin,#rCrate')) return ['menuGo', 0.9];
+  if (b.dataset.panel && b.id !== 'panelClose' || b.matches('[data-account],#pSettings,#pControls,[data-net=party],[data-net=join],[data-net=invite],[data-net=yes]')) return ['menuOpen', 0.8];
+  return ['menuTick', 0.8];
+};
+const UiSaid = { n: 0, name: '', over: 0 };             // (tests: the last sound, how many so far, and how many for the pointer)
+function uiSounds() {
+  addEventListener('click', e => { const b = e.target.closest && e.target.closest(PRESS); if (!b || b.disabled || !b.closest(MENUS) || b.matches(SILENT)) return; const [name, vol] = soundOf(b); if (play(name, vol)) { UiSaid.n++; UiSaid.name = name; } }, true);
+  let on = null, at = 0;
+  addEventListener('pointermove', e => {
+    if (e.pointerType === 'touch' || e.buttons) return; const b = e.target.closest ? e.target.closest(PRESS) : null; if (b === on) return; on = b;
+    const now = performance.now(); if (!b || b.disabled || now - at < 45 || !b.closest(MENUS) || b.matches(SILENT)) return; at = now; if (play('menuOver', 0.5)) UiSaid.over++;
+  }, { passive: true });
+}
+
+return { UiSaid, uiSounds };
 })();
 
 // ---- client/start.js ----
@@ -14289,8 +14480,10 @@ const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } = __client_menus_js;
+const { drawFolk } = __client_folk_js;
 const { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } = __client_lobby_js;
 const { updateGuide, guideInputs, guideOn, Guide } = __client_guide_js;
+const { uiSounds, UiSaid } = __client_uisound_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
 const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
 const { bodies } = __shared_physics_js;
@@ -14315,6 +14508,8 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. In the lobby there's no match: your fort by the fire (fort.js).
+
+
 
 
 
@@ -14411,7 +14606,7 @@ function startMatch(local) {
 // server runs. No server answering: a match here with bots, straight away.
 function searchMatch() {
   if (finding()) return;
-  unlockAudio(); play('click');
+  unlockAudio();
   const box = $('mmBox'), t0 = performance.now();
   const say = (others) => { $('mmText').textContent = others ? `Found ${others} other ${others === 1 ? 'player' : 'players'}…` : 'Looking for other players…'; };
   box.hidden = false; say(0); nextTip(); $('playBtn').disabled = true;
@@ -14425,13 +14620,13 @@ function searchMatch() {
 }
 // Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
 function onlinePlay() {
-  unlockAudio(); play('click');
+  unlockAudio();
   if (Net.room.phase === 'match') send({ t: 'join' });
   else if (iLead()) send({ t: 'start', pt: matchRules() });
 }
 // A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
 function beginMatch(m, meId) {
-  setSong('match'); unlockAudio(); play('click');
+  setSong('match'); unlockAudio();
   useMatch(m);
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   G.say = []; Input.lag = 0;
@@ -15236,6 +15431,7 @@ function onEvent(e) {
 // ---------------- pause, rotate, wiring ----------------
 function setPause(on) {
   if (G.state !== 'play') return;
+  if (on !== G.paused) play(on ? 'menuOpen' : 'menuBack', 0.7);
   G.paused = on; $('pause').hidden = !on;
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
@@ -15254,7 +15450,6 @@ function toggleFs() {
     const p = req.call(el, { navigationUI: 'hide' });
     if (p && p.then) p.then(() => { try { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); } catch (e) { /* fine */ } }).catch(() => {});
   } catch (e) { /* not allowed here: nothing happens */ }
-  play('click', 0.5);
 }
 function fsLabels() {
   document.body.classList.toggle('fs-on', isFs());
@@ -15350,7 +15545,7 @@ function boot() {
     // sent into a match that had just ended (before you got in): look again, once, rather than leave you in the lobby
     if (!p && G.state === 'title' && G.mmGoAt && performance.now() - G.mmGoAt < 8000) { G.mmGoAt = 0; startMatch(); }
   };
-  $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); play('click', 0.5); });
+  $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); });
   Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
@@ -15436,7 +15631,7 @@ function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pControls').classList.toggle('on', !h.hidden); });
-  $('rAll').addEventListener('click', () => { const t = $('rTeams'); t.hidden = !t.hidden; $('rAll').classList.toggle('on', !t.hidden); play('click', 0.4); });
+  $('rAll').addEventListener('click', () => { const t = $('rTeams'); t.hidden = !t.hidden; $('rAll').classList.toggle('on', !t.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; leaveEarly(); startMatch(); });
   $('pMenu').addEventListener('click', () => dip(() => { const lost = leaveEarly(); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); if (lost) tell(`You left early, which counts as last place: −${lost} XP`, 'bad'); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
@@ -15485,12 +15680,12 @@ function boot() {
     place: startPlace, offline: () => Net.ok === false, answers: serverAnswers, away: fn => (starting() ? fn() : dip(() => { fn(); document.body.style.visibility = 'hidden'; })),   // (dark till the new page is there)
   });
   if (cameBack && cameBack.at === 'lobby') setTimeout(() => tell(cameBack.why === 'online' ? 'You’re back online' : cameBack.was === ARENA_VERSION ? 'The game was updated' : `Updated to version ${ARENA_VERSION}`), 700);
-  requestAnimationFrame(frame);
-  G.art = { bodyFrames, lookFrom };   // tests: draw any look
+  uiSounds(); requestAnimationFrame(frame);
+  G.art = { bodyFrames, lookFrom, drawFolk };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
-  G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
+  G.soundTest = SOUND_TEST; G.uiSaid = UiSaid;                           // tests: the recorded sounds
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
   window.ARENA = G; window.HF_BIRDS = Birds; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }

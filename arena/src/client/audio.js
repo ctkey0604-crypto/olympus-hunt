@@ -300,7 +300,14 @@ reveal3: (d, t) => { chime(d, t, [61, 64, 69, 73, 76, 81], 0.06, 0.38); flute(d,
   win:    (d, t) => { [[69, 0], [73, 0.16], [76, 0.32], [81, 0.48], [76, 0.72], [81, 0.88]].forEach(([n, at], i) => { flute(d, t + at, n, i === 5 ? 1.2 : 0.2, 0.18); pluck(d, t + at, n - 12, 0.4); }); [45, 52, 57, 61, 64].forEach((n, i) => pluck(d, t + 0.88 + i * 0.03, n, 0.4)); thud(d, t, 0.5, 80, 0.3); thud(d, t + 0.88, 0.7, 75, 0.4); },
   lose:   (d, t) => { [[72, 0], [71, 0.28], [69, 0.56], [64, 0.9]].forEach(([n, at], i) => flute(d, t + at, n, i === 3 ? 1.2 : 0.28, 0.15)); [45, 52, 57, 60].forEach((n, i) => pluck(d, t + 0.9 + i * 0.05, n, 0.35)); },
   // menus and chat
-  click:  (d, t) => { knock(d, t, 0.22, 700, 0.04); },
+  click:  (d, t) => { knock(d, t, 0.3, 560, 0.05); },
+  // (all of them wood and string, like the rest of the camp: a tap under the pointer; a choice; a page turned and a note up; back, a note down; cloth pulled on; and off you go)
+  menuOver: (d, t) => { knock(d, t, 0.1, 880, 0.025); },
+  menuTick: (d, t) => { knock(d, t, 0.34, 470, 0.06); pluck(d, t + 0.004, 76, 0.1, 'mute'); },
+  menuOpen: (d, t) => { knock(d, t, 0.32, 250, 0.08); air(d, t + 0.01, 0.16, 900, 2600, 0.16, 0.8); pluck(d, t + 0.02, 69, 0.2); pluck(d, t + 0.09, 76, 0.17); },
+  menuBack: (d, t) => { knock(d, t, 0.32, 210, 0.08); air(d, t, 0.13, 2300, 800, 0.15, 0.8); pluck(d, t + 0.02, 69, 0.17, 'mute'); pluck(d, t + 0.08, 64, 0.18); },
+  menuWear: (d, t) => { noise(d, t, 0.09, 0.2, 'bandpass', 1500, 3200, 0.7, 0.02); noise(d, t + 0.09, 0.1, 0.15, 'bandpass', 2400, 1100, 0.7, 0.02); knock(d, t + 0.13, 0.26, 340, 0.06); pluck(d, t + 0.14, 73, 0.16); },
+  menuGo: (d, t) => { thud(d, t, 0.55, 120, 0.16); knock(d, t, 0.4, 220, 0.09); flame(d, t + 0.02, 0.22, 0.4); chime(d, t + 0.03, [57, 64, 69, 76], 0.045, 0.24); },
   begin:  (d, t) => { flame(d, t, 0.45, 0.8); chime(d, t + 0.08, [57, 64, 69, 72, 76, 81], 0.08, 0.32); },   // the start screen: a fire catching, and a rising strum
   chatSend: (d, t) => { pluck(d, t, 81, 0.16, 'mute'); },
   partyJoin:  (d, t) => { knock(d, t, 0.3, 190, 0.09); pluck(d, t + 0.02, 64, 0.26); pluck(d, t + 0.11, 69, 0.26); pluck(d, t + 0.2, 76, 0.3); },   // a friend steps up to the fire: three notes up
@@ -317,8 +324,8 @@ function horn(d, t, n, dur, vol) {
   lp.connect(g); g.connect(d);
 }
 export const SOUNDS = Object.keys(SFX);
-const TUNED = new Set(['partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
-const DRY = new Set(['click', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
+const TUNED = new Set(['menuOpen', 'menuBack', 'menuWear', 'menuGo', 'partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
+const DRY = new Set(['click', 'menuOver', 'menuTick', 'menuOpen', 'menuBack', 'menuWear', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
 const lastAt = new Map();                                 // name -> when, and how loud: ten walls hit at once don't add up to a roar
 let busy = [];                                            // when each sound still going ends (no more than 28 at once)
 

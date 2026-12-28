@@ -166,7 +166,7 @@ function burst(O) {
 function closeCrate(use) {
   const O = C.open; if (!O || !O.burstT) return;
   if (use) wear(O.e.k, O.e.i);
-  C.open = null; $('crateBox').hidden = true; play('click'); drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
+  C.open = null; $('crateBox').hidden = true; drawCrates(); document.dispatchEvent(new CustomEvent('cratesleft'));
 }
 // The moving pictures: only while one is on the screen.
 function run() { if (!C.raf) C.raf = requestAnimationFrame(step); }

@@ -7,6 +7,7 @@
 // Letters: h/H hair, s/S skin, k eyes, a/A tunic (the team's colour), t belt and trim, f sandals.
 // Each frame also says where the body's middle is (ox, for lining frames up) and where the weapon hand is.
 
+import { strideBody, armRows } from './gait.js';
 import { PAL, makeSprite, flipCanvas, solidCanvas, rotCanvas, rotPixels, spritePixels, pixelCanvas } from './art.js';
 
 const LEGS = {
@@ -347,10 +348,12 @@ function spare() {
 // One frame: its pixels are worked out now; its four pictures (n, f flipped, wn and wf white for a hit) are made the first
 // time each is drawn. A fighter has about 70 frames: making all ~300 pictures at once stalled the game for a moment
 // each time someone new came on screen (about 60 ms on a slow laptop), and most are seldom or never drawn.
-function frame(def, pal) {
-  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.rows.length - 1, hand: def.hand };
+function frame(def, pal, view) {
+  const P = spritePixels(def.rows, pal), fr = { ox: def.ox, gw: Math.max(...def.rows.map(r => r.length)), foot: def.foot ?? def.rows.length - 1, hand: def.hand || [def.ox, 10] };
   lazy(fr, 'n', () => pixelCanvas(P)); lazy(fr, 'f', () => pixelCanvas(P, true));
   lazy(fr, 'wn', () => pixelCanvas(P, false, true)); lazy(fr, 'wf', () => pixelCanvas(P, true, true));
+  // This body without its painted arms, on the legs of a stride (gait.js): step 0 to 7, run, rel: which way it walks under itself, in eighths; still, or braced (wide).
+  const strides = []; fr.go = (o) => { const i = o.still ? (o.wide ? 129 : 128) : (o.run ? 64 : 0) + o.rel * 8 + o.step; if (strides[i]) return strides[i]; const d = strideBody(def.rows.slice(0, -3), def.ox, view, { ...o, rel: o.rel * Math.PI / 4 }), g = frame(d, pal, view); g.lean = d.lean; g.rise = d.rise; return (strides[i] = g); };
   // This body on legs that step their own way: how = which of GAIT, step = which picture of it, other = drawn the other way round.
   const on = [];
   fr.on = (how, step, other) => {
@@ -382,10 +385,10 @@ function framesOf(look) {
     h: look.hair[0], H: look.hair[1], s: look.skin[0], S: look.skin[1], a: look.tunic[0], A: look.tunic[1], t: look.trim || '#5a3a22', f: '#7a5232', k: look.eyes || '#1a1210',
     u: hp.u || own[0], U: hp.U || own[1], v: hp.v || own[0], V: own[1], q: hp.q || '#ffffff',
   });
-  const out = {};
+  const out = { arm: armsOf(pal) };
   for (const [name, D] of [['side', SIDE], ['front', FRONT], ['back', BACK], ['fdiag', FDIAG], ['bdiag', BDIAG]]) {
     out[name] = {};
-    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal);
+    for (const [k, def] of Object.entries(D)) out[name][k] = frame(styled(def, name, look.style, look.body, hat), pal, name);
   }
   // (the roll's turns, the fallen body and the white roll: made the first time they're drawn, like the frames)
   lazy(out, 'ball', () => makeSprite(ROLL, pal));
@@ -396,6 +399,20 @@ function framesOf(look) {
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   CACHE.set(key, out); return out;
 }
+// An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin: its fill, its dark edge, and both in white for a hit. Kept by where the elbow and hand are, in half pixels,
+// and shared by everyone with the same sleeve and skin.
+const ARMS = new Map();
+function armsOf(pal) {
+  const who = pal.a + pal.A + pal.s + pal.S, P2 = { a: pal.a, A: pal.A, s: pal.s, S: pal.S };
+  return (e, h, far) => {
+    const q = v => Math.round(v * 2), key = who + [q(e[0]), q(e[1]), q(h[0]), q(h[1]), far ? 1 : 0].join(); let p = ARMS.get(key); if (p) return p; if (ARMS.size > 6000) ARMS.clear();
+    const { rows, o } = armRows(q(e[0]) / 2, q(e[1]) / 2, q(h[0]) / 2, q(h[1]) / 2, far), W = rows[0].length + 2, F = spritePixels(rows, P2, 'rgba(0,0,0,0)'), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', E = { w: W, h: rows.length + 2, px: new Uint32Array(W * (rows.length + 2)) };
+    for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) if (!on(i, j) && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) E.px[(j + 1) * W + i + 1] = 0xff0b0d14;
+    p = { o, w: W }; lazy(p, 'n', () => pixelCanvas(F)); lazy(p, 'f', () => pixelCanvas(F, true)); lazy(p, 'wn', () => pixelCanvas(F, false, true)); lazy(p, 'wf', () => pixelCanvas(F, true, true)); lazy(p, 'en', () => pixelCanvas(E)); lazy(p, 'ef', () => pixelCanvas(E, true)); ARMS.set(key, p); return p;
+  };
+}
+// Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: 'e' its dark edge, 'n' itself, 'w' white.
+export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(k === 'e' ? (flip ? s.ef : s.en) : k === 'w' ? (flip ? s.wf : s.wn) : flip ? s.f : s.n, flip ? X - i - s.w + 2 + s.o : X + i - s.o - 1, Y + Math.round(B[1]) - s.o - 1); }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 export function place(fr, x, y, flip) {
   const top = y - fr.foot - 1;

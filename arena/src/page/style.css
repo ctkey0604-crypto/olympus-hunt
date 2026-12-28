@@ -570,9 +570,9 @@ kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
 #menu.panel-open #shade{opacity:1;background:linear-gradient(90deg,#0d090c00 18%,#0d090ce6 42%,#0d090cf2)}
 #menu[data-page=crates] #shade,#menu[data-page=howto] #shade,#menu[data-page=playtest] #shade{background:#0d090cd9}
 #menu button{text-shadow:inherit}
-.lobby{position:absolute;inset:0;transition:opacity .5s ease .1s}
+.lobby{position:absolute;inset:0;pointer-events:none;transition:opacity .5s ease .1s}
 body.starting #menu .lobby,body.starting #spots{opacity:0;transition:none}
-.lobby>*{position:absolute}
+.lobby>*{position:absolute;pointer-events:auto}
 .lobby-brand{left:40px;top:30px}
 .logo{display:flex;align-items:center;gap:11px}
 #emblem{width:52px;height:52px;image-rendering:pixelated}
@@ -598,6 +598,7 @@ body.starting #menu .lobby,body.starting #spots{opacity:0;transition:none}
 /* names by the fire */
 #spots{position:absolute;left:0;top:0;transition:opacity .25s}
 #spots>*{position:absolute;translate:-50% 0;margin:0;padding:3px 6px;background:none;border:0;font-size:14px;font-weight:400;line-height:1;color:var(--bone);white-space:nowrap}
+#spots .came{animation:panelIn .5s ease-out 1.9s backwards}
 #spots i{font-style:normal;color:var(--gold)}
 #spots .add{color:var(--gold)}#spots .add::before{content:"+ "}#spots .add:hover{color:#fff3cf}
 #menu.panel-open #spots{opacity:0;pointer-events:none}
@@ -621,7 +622,7 @@ button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
 /* ---- a page: its name, a way back, and what it's about ---- */
 .lobby-panel{inset:0;animation:panelIn .28s ease-out}.lobby-panel.closing{animation:panelFade .2s ease-out forwards;pointer-events:none}
 @keyframes panelIn{from{opacity:0}}@keyframes panelFade{to{opacity:0}}
-.panel-head{position:absolute;left:40px;top:30px;right:40px;display:flex;align-items:center;gap:22px;pointer-events:none}.panel-head>*{pointer-events:auto}
+.panel-head{position:absolute;left:40px;top:30px;right:40px;display:flex;align-items:center;gap:22px;pointer-events:none;z-index:2}.panel-head>*{pointer-events:auto}
 .panel-head b{font:700 34px/1 var(--ui);color:#f7ecd6}
 .goback{order:-1;background:none;border:0;padding:6px 10px 6px 0;font-size:18px;color:var(--bone-dim)}.goback::before{content:"‹ ";color:var(--gold)}.goback:hover{color:var(--gold)}
 .lobby-panel .tab{position:absolute;inset:92px 0 0;overflow:auto;padding:0 40px 30px;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;touch-action:pan-y}

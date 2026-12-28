@@ -20,8 +20,10 @@ import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
+import { drawFolk } from './folk.js';
 import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
 import { updateGuide, guideInputs, guideOn, Guide } from './guide.js';
+import { uiSounds, UiSaid } from './uisound.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { bodies } from '../shared/physics.js';
@@ -97,7 +99,7 @@ function startMatch(local) {
 // server runs. No server answering: a match here with bots, straight away.
 function searchMatch() {
   if (finding()) return;
-  unlockAudio(); play('click');
+  unlockAudio();
   const box = $('mmBox'), t0 = performance.now();
   const say = (others) => { $('mmText').textContent = others ? `Found ${others} other ${others === 1 ? 'player' : 'players'}…` : 'Looking for other players…'; };
   box.hidden = false; say(0); nextTip(); $('playBtn').disabled = true;
@@ -111,13 +113,13 @@ function searchMatch() {
 }
 // Online: the leader starts the room's match; anyone can step into one that's on. The server answers with the match.
 function onlinePlay() {
-  unlockAudio(); play('click');
+  unlockAudio();
   if (Net.room.phase === 'match') send({ t: 'join' });
   else if (iLead()) send({ t: 'start', pt: matchRules() });
 }
 // A match to play: made here (on your own, with bots), or sent by the server (online; me: your seat's id).
 function beginMatch(m, meId) {
-  setSong('match'); unlockAudio(); play('click');
+  setSong('match'); unlockAudio();
   useMatch(m);
   G.me = meId ? G.m.fighters.find(f => f.id === meId) : G.m.fighters.find(f => f.ctrl === 'human'); G.viewer = G.me;
   G.say = []; Input.lag = 0;
@@ -922,6 +924,7 @@ function onEvent(e) {
 // ---------------- pause, rotate, wiring ----------------
 function setPause(on) {
   if (G.state !== 'play') return;
+  if (on !== G.paused) play(on ? 'menuOpen' : 'menuBack', 0.7);
   G.paused = on; $('pause').hidden = !on;
   if (on) { closeChat(); const c = leaveEarly(true); $('pLeave').textContent = c ? `Leaving now counts as last place: −${c} XP.` : 'Leaving now earns no XP.'; $('pLeave').hidden = G.m.phase === 'over'; }
   $('pRestart').hidden = !!G.online;                 // online the match runs on for everyone: no restart, and you stand still
@@ -940,7 +943,6 @@ function toggleFs() {
     const p = req.call(el, { navigationUI: 'hide' });
     if (p && p.then) p.then(() => { try { const o = screen.orientation; if (o && o.lock && matchMedia('(pointer: coarse)').matches) o.lock('landscape').catch(() => {}); } catch (e) { /* fine */ } }).catch(() => {});
   } catch (e) { /* not allowed here: nothing happens */ }
-  play('click', 0.5);
 }
 function fsLabels() {
   document.body.classList.toggle('fs-on', isFs());
@@ -1036,7 +1038,7 @@ function boot() {
     // sent into a match that had just ended (before you got in): look again, once, rather than leave you in the lobby
     if (!p && G.state === 'title' && G.mmGoAt && performance.now() - G.mmGoAt < 8000) { G.mmGoAt = 0; startMatch(); }
   };
-  $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); play('click', 0.5); });
+  $('mmCancel').addEventListener('click', () => { cancelFind(); if (G.mmDone) G.mmDone(); });
   Net.on.key = msg => { if (G.rejoin) { G.rejoin = null; toast('Back in the match', 'gold'); } if (G.mmDone) G.mmDone(); G.online = true; $('menu').hidden = true; beginMatch(fromKeyframe(msg.k), msg.you); };
   Net.on.delta = d => {
     const m = G.m; if (!G.online || !m || G.state !== 'play') return;
@@ -1122,7 +1124,7 @@ function boot() {
   document.addEventListener('fullscreenchange', fsLabels); document.addEventListener('webkitfullscreenchange', fsLabels);
   fsLabels();
   $('pControls').addEventListener('click', () => { const h = $('pHowto'); h.hidden = !h.hidden; $('pControls').classList.toggle('on', !h.hidden); });
-  $('rAll').addEventListener('click', () => { const t = $('rTeams'); t.hidden = !t.hidden; $('rAll').classList.toggle('on', !t.hidden); play('click', 0.4); });
+  $('rAll').addEventListener('click', () => { const t = $('rTeams'); t.hidden = !t.hidden; $('rAll').classList.toggle('on', !t.hidden); });
   $('pRestart').addEventListener('click', () => { if (G.online) return; leaveEarly(); startMatch(); });
   $('pMenu').addEventListener('click', () => dip(() => { const lost = leaveEarly(); if (G.online) { if (G.rejoin || (Net.room && Net.room.auto)) toMyRoom(); else send({ t: 'out' }); G.online = false; } startTitle(); if (lost) tell(`You left early, which counts as last place: −${lost} XP`, 'bad'); }));   // (a matchmaker's match: back to your own lobby and party)
   $('rAgain').addEventListener('click', startMatch);
@@ -1171,12 +1173,12 @@ function boot() {
     place: startPlace, offline: () => Net.ok === false, answers: serverAnswers, away: fn => (starting() ? fn() : dip(() => { fn(); document.body.style.visibility = 'hidden'; })),   // (dark till the new page is there)
   });
   if (cameBack && cameBack.at === 'lobby') setTimeout(() => tell(cameBack.why === 'online' ? 'You’re back online' : cameBack.was === ARENA_VERSION ? 'The game was updated' : `Updated to version ${ARENA_VERSION}`), 700);
-  requestAnimationFrame(frame);
-  G.art = { bodyFrames, lookFrom };   // tests: draw any look
+  uiSounds(); requestAnimationFrame(frame);
+  G.art = { bodyFrames, lookFrom, drawFolk };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
-  G.soundTest = SOUND_TEST;                           // tests: the recorded sounds
+  G.soundTest = SOUND_TEST; G.uiSaid = UiSaid;                           // tests: the recorded sounds
   G.view = V; G.pace = Pace; G.perf = Perf;           // tests: the canvases, the frame pacing, the breakdown
   window.ARENA = G; window.HF_BIRDS = Birds; G.input = Input; G.net = Net; G.looksKept = looksKept; G.mechsKept = mechsKept;   // for tests and tinkering in the browser console
 }

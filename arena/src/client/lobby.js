@@ -18,7 +18,7 @@ import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, 
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const L = { dir: 'fdiag', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
+const L = { dir: 'fdiag', turnT: 0, t: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
 const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag-', 'side-', 'fdiag-'];   // the turn on the stage: all the way round, an eighth at a time (-: the other side, the same picture flipped)
 
 export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
@@ -105,13 +105,13 @@ export function showRoom() {
   partySounds(Net.room, away); showPartyChat(Net.room, away);
 }
 // Who's round the fire: you, and the friends in your party, in their own looks (made once each: lookFrom).
-let folk = [];
+let folk = [], known = new Set();
 function drawParty() {
   const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you).slice(0, SEATS.length - 1) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1, key = JSON.stringify([full, others.map(p => [p.pid, p.name, p.look, p.leader])]);
   if (key === L.partyKey) return; L.partyKey = key;
-  folk = others.map((p, i) => ({ name: p.name, leader: p.leader, look: lookFrom(Object.assign({}, DEFAULT_LOOK, p.look || {})), aura: (p.look || {}).aura | 0, seat: i + 1 }));
+  folk = others.map((p, i) => ({ name: p.name, leader: p.leader, look: lookFrom(Object.assign({}, DEFAULT_LOOK, p.look || {})), aura: (p.look || {}).aura | 0, seat: i + 1, id: 'p' + p.pid, isNew: !known.has(p.pid) })); known = new Set(others.map(p => p.pid));
   // names under feet; a free place by the fire asks for a friend (one place: the rest would only be clutter)
-  $('spots').innerHTML = folk.map(p => `<b data-seat="${p.seat}">${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</b>`).join('') + (full ? '' : `<button type="button" class="add" data-panel="friends" data-seat="${folk.length + 1}">Invite</button>`);
+  $('spots').innerHTML = folk.map(p => `<b data-seat="${p.seat}"${p.isNew ? ' class="came"' : ''}>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</b>`).join('') + (full ? '' : `<button type="button" class="add" data-panel="friends" data-seat="${folk.length + 1}">Invite</button>`);
   placeSpots();
 }
 let spotsFor = '';
@@ -357,11 +357,11 @@ let mine = '', me = null;
 export function drawLobby(dt) {
   if (!L.settings) return; L.t += dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const c = Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {}), key = JSON.stringify(c); if (key !== mine) { mine = key; me = { look: lookFrom(c), aura: c.aura | 0, seat: 0 }; }
-  const close = Fort.view === 'look'; if (L.walkT > 0) L.walkT -= dt;
+  const c = Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {}), key = JSON.stringify(c); if (key !== mine) { mine = key; me = { look: lookFrom(c), aura: c.aura | 0, seat: 0, id: 'me' }; }
+  const close = Fort.view === 'look';
   if (L.turnT > 0) L.turnT -= dt; else if (close ? L.t > 2.6 : L.dir !== 'fdiag') { L.t = 0; L.dir = close ? VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length] : 'fdiag'; }
   const flip = L.dir.endsWith('-');
-  drawFort([{ ...me, dir: flip ? L.dir.slice(0, -1) : L.dir, flip, step: L.walkT > 0 }, ...folk]);
+  drawFort([close || L.turnT > 0 ? { ...me, dir: flip ? L.dir.slice(0, -1) : L.dir, flip } : me, ...folk]);
   if (spotsFor !== [innerWidth, innerHeight, Fort.view, Fort.px].join()) { aim(); placeSpots(); }
 }
 export { fortView };
