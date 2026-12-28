@@ -220,55 +220,20 @@ body.touch #feed{position:fixed;left:var(--lft)}
 body.touch.building #slots{display:none}
 
 /* ---------------- menus ---------------- */
-#menu,#results,#pause,#rotate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;
+#results,#pause,#rotate{position:fixed;inset:0;display:grid;place-items:center;overflow:auto;
   padding:var(--top) max(14px,env(safe-area-inset-right)) var(--bot) max(14px,env(safe-area-inset-left))}
-#menu{background:linear-gradient(#130d0b55,#130d0bdd)}
-.lobby{position:relative;width:min(1100px,100%);height:min(100%,640px);min-height:min(100%,360px);display:grid;grid-template-rows:auto 1fr auto;gap:8px}
-.lobby-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-.lobby-brand{display:grid;gap:4px}
-#brand{height:clamp(12px,calc(var(--u)*2.6),22px);image-rendering:pixelated}
-.lobby-nav{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
-.lobby-nav button{background:#130d0bcc;border:0;border-radius:2px;padding:9px 12px;font-size:14px;color:var(--bone-dim);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
-.lobby-nav button.on{color:var(--bone);box-shadow:0 0 0 1px #000,inset 0 -3px 0 var(--clay)}
-.lobby-stage{display:grid;place-items:center;min-height:0}
-.party{display:flex;align-items:flex-end;gap:clamp(6px,2vw,28px)}
-#pieceMenu[hidden],.lobby-panel[hidden]{display:none}
-.pslot{display:grid;justify-items:center;gap:4px}
-.pslot.me canvas{width:clamp(150px,calc(var(--u)*30),260px);height:auto;aspect-ratio:1;image-rendering:pixelated}
-.pslot.me b{font-family:var(--display);font-weight:400;font-size:clamp(18px,calc(var(--u)*3.4),28px);color:var(--bone);text-shadow:0 2px 0 #000}
-.pslot.invite{width:clamp(80px,calc(var(--u)*15),130px);height:clamp(110px,calc(var(--u)*20),180px);margin-bottom:clamp(34px,calc(var(--u)*5),48px);background:#130d0b66;border:2px dashed var(--line);border-radius:8px;color:var(--bone-mute);font-size:12px;place-content:center}
-.pslot.invite i{font-style:normal;font-size:28px;line-height:1;color:var(--bone-dim)}
-.pslot.invite:hover{border-color:var(--bone-mute);color:var(--bone)}
-.lobby-play{display:grid;justify-items:end;gap:6px;text-align:right}
-.lobby-play .tag{max-width:40ch}
-.lobby-panel{position:absolute;right:0;top:52px;bottom:0;width:min(380px,92vw);background:#130d0bf2;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);padding:10px 14px 14px;overflow:auto;touch-action:pan-y;z-index:2}
-.panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
-.panel-head b{font-family:var(--display);font-weight:400;font-size:22px}
-#panelClose{background:none;border:0;color:var(--bone-dim);font-size:24px;line-height:1;padding:2px 8px}
-#locker{display:grid;gap:8px}
-.lk{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px;align-items:center;font-size:13px}
-.lk>span{color:var(--bone-dim)}
-.lkopts{display:flex;gap:4px;flex-wrap:wrap}
-.sw{width:26px;height:26px;border:0;border-radius:3px;background:linear-gradient(135deg,var(--c) 55%,var(--d) 55%);box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0004}
-.sw.on{box-shadow:0 0 0 2px #000,0 0 0 4px var(--gold)}
+
+#pieceMenu[hidden]{display:none}
+
 .word{background:var(--glaze-2);border:0;border-radius:2px;padding:6px 9px;font-size:13px;color:var(--bone);box-shadow:inset 0 0 0 1px var(--line)}
 .word.on{background:var(--clay);color:#fff8ec;box-shadow:inset 0 0 0 1px #000}
 .word:disabled{opacity:.45}
 #lkName{width:100%;max-width:180px;background:var(--glaze-2);border:0;border-radius:2px;padding:7px 9px;color:var(--bone);font:inherit;font-size:14px;box-shadow:inset 0 0 0 1px var(--line)}
-.lkfoot{display:grid;gap:6px;justify-items:start;margin-top:4px}
-#friends{font-size:13px;color:var(--bone-dim);line-height:1.45}
-#friends h3{margin:6px 0 2px;font-family:var(--display);font-weight:400;font-size:18px;color:var(--bone)}
-#friends p{margin:0 0 6px}
-.frbtns{display:flex;gap:6px;margin:6px 0}
-@media (max-height:500px){.lobby{gap:2px}.lobby-top h1{font-size:40px}.lobby-play .tag{display:none}.lobby-play{position:absolute;right:0;bottom:0}.pslot.me canvas{width:150px}.pslot.me b{font-size:17px}.pslot.invite{width:76px;height:96px;margin-bottom:28px}.lobby-panel{top:42px}}
+
 button.big{background:var(--clay);border:0;border-radius:2px;padding:12px 38px;font-family:var(--display);font-size:30px;line-height:1;color:#fff8ec;box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000;text-shadow:0 2px 0 var(--clay-lo)}
 button.big:hover{background:var(--clay-hi)}
 button.big:active{transform:translateY(3px);box-shadow:0 1px 0 var(--clay-lo),0 0 0 2px #000}
-#records{margin:0;color:var(--bone-mute);font-size:13px}
-.menu-side{background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);padding:12px 14px 14px;max-height:calc(100vh - 24px);overflow:auto;touch-action:pan-y}
-.tabs{display:flex;gap:4px;margin-bottom:10px}
-.tabs button{flex:1;background:var(--glaze-2);border:0;border-radius:2px;padding:9px 6px;font-size:14px;color:var(--bone-dim);box-shadow:inset 0 0 0 1px var(--line)}
-.tabs button.on{background:var(--glaze-3);color:var(--bone);box-shadow:inset 0 -3px 0 var(--clay)}
+
 .hint{margin:0 0 10px;font-size:13px;color:var(--bone-mute)}
 #ptRows{display:grid;gap:6px}
 .pt{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,2fr);gap:8px;align-items:center;font-size:14px}
@@ -295,7 +260,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 @keyframes turn{40%,100%{transform:rotate(-90deg)}}
 @media (max-height:430px){
   .tm{height:26px;min-width:48px}.tm b{font-size:19px}#clock{font-size:19px}.cnt b{font-size:17px}
-  .menu-side{padding:8px 10px 10px}.tabs button{padding:6px}
+  
   .card{padding:12px 16px}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
@@ -328,16 +293,7 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 #itBuild.hint::after,#tBuild.hint::after{content:'';position:absolute;inset:0;border-radius:inherit;box-shadow:0 0 0 2px #ebc152,0 0 12px #ebc152aa;pointer-events:none;will-change:opacity;animation:buildHint 1.1s ease-in-out infinite}
 #stickBase.live,#stickBase.live #stickKnob{will-change:transform}   /* under your thumb: moved without painting it again */
 #pieceMenu.below{transform:translate(-50%,0)}
-#menu.panel-open .party{transform:translateX(calc(-1 * min(190px,24vw)));transition:transform .25s}.party{transition:transform .25s}
-#modePick{display:flex;gap:4px}
-#modePick button{display:grid;gap:1px;min-width:74px;padding:6px 10px;background:#130d0bcc;border:0;border-radius:3px;color:var(--bone);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
-#modePick button b{font-family:var(--display);font-weight:400;font-size:17px;line-height:1}
-#modePick button small{font-size:10px;color:var(--bone-mute)}
-#modePick button.on{background:var(--glaze-3);box-shadow:0 0 0 1px #000,inset 0 0 0 2px var(--gold)}
-#modeNote{margin:0;font-size:12px;color:var(--bone-mute)}
-.party.many .pslot.invite{width:clamp(56px,calc(var(--u)*10),96px);height:clamp(90px,calc(var(--u)*16),150px)}
-@media (max-height:500px){#modePick button{min-width:58px;padding:4px 6px}#modePick button b{font-size:14px}.party.many .pslot.invite{width:52px;height:84px}}
-@media (max-height:500px){.lobby-stage{justify-items:start;padding-left:6vw}.party.many .pslot.invite{width:40px;height:64px;margin-bottom:26px}.party.many .pslot.invite span{display:none}.party{gap:6px}}
+
 #armoryPick{position:absolute;left:50%;bottom:calc(var(--bot) + 108px);transform:translateX(-50%);display:flex;gap:4px;pointer-events:auto}
 #armoryPick[hidden]{display:none}
 #armoryPick button{display:grid;justify-items:center;gap:2px;width:58px;padding:5px 2px 4px;background:#000c;border:0;border-radius:3px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:10px;color:var(--bone)}
@@ -347,114 +303,34 @@ button.small{margin-top:10px;background:none;border:0;color:var(--bone-mute);tex
 body.touch #armoryPick{bottom:calc(var(--bot) + 120px)}
 body.building #armoryPick{display:none}
 /* ---- the lobby, finished ---- */
-#menu{background:radial-gradient(ellipse at 50% 55%,#130d0b22 0,#130d0b88 55%,#0b0706ee 100%)}
-.logo{display:flex;align-items:center;gap:10px}
-#emblem{width:clamp(44px,calc(var(--u)*9),84px);height:auto;image-rendering:pixelated;filter:drop-shadow(0 3px 0 #000)}
-.logo .sub{margin:2px 0 0;font-size:13px;letter-spacing:.18em;text-transform:uppercase;color:var(--bone-mute)}
-.lobby-stage{position:relative;align-content:center;gap:4px}
-.lobby-stage::before{content:'';position:absolute;left:50%;bottom:8%;width:min(520px,70vw);height:42%;transform:translateX(-50%);background:radial-gradient(ellipse at 50% 70%,#ffd46322,transparent 70%);pointer-events:none}
-.squad{margin:0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--bone-mute)}
-.lobby-foot{display:flex;justify-content:space-between;align-items:flex-end;gap:12px}
-.lobby-info{display:grid;gap:6px;justify-items:start;max-width:min(420px,48vw)}
+
 .card{background:#130d0bd9;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);border-radius:4px;padding:8px 12px}
-#recordCard b{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);font-weight:500}
-#records{margin:2px 0 0;display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--bone-dim)}
-#records b{font-family:var(--display);font-weight:400;font-size:20px;color:var(--bone);margin-right:3px}
-#tip{margin:0;font-size:13px;color:var(--bone-dim);opacity:0;transition:opacity .6s}
-#tip.show{opacity:1}
-.ver{margin:0;font-size:11px;color:var(--bone-mute)}
-.lobby-play{display:grid;justify-items:stretch;gap:6px;text-align:center;min-width:250px}
-.lobby-play #modePick{justify-content:center}
-.lobby-play #modeNote{text-align:center}
+
 @keyframes playGlow{0%,100%{box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000,0 0 0 #ffd46300}50%{box-shadow:0 4px 0 var(--clay-lo),0 0 0 2px #000,0 0 18px #ffd46366}}
-#playBtn{font-size:36px;padding:12px 30px;animation:playGlow 2.4s ease-in-out infinite}
-@media (max-height:500px){.lobby-info{display:none}.lobby-play{min-width:0;padding:6px 8px;gap:4px}#playBtn{font-size:28px;padding:8px 20px}.logo .sub{display:none}#emblem{width:40px}.squad{display:none}}
-@media (max-height:500px){.lobby-nav button{padding:6px 8px;font-size:12px}.lobby-top h1{font-size:34px}.pslot.me canvas{width:124px}.pslot.me b{font-size:15px}.lobby-top{flex-wrap:nowrap}}
+
 /* ---- the lobby, more finished: a quiet backdrop, a stage, silhouettes, a bigger logo, icons ---- */
 #game{transition:filter .4s}
-#game.lobbybg{filter:none}
-.lobby-brand{gap:6px}
-.lobby-brand #brand{opacity:.7;margin-left:4px}
-.logo h1{font-size:clamp(44px,calc(var(--u)*10),84px);text-shadow:0 4px 0 #000,0 0 18px #0008}
-.lobby-top{flex-wrap:nowrap;align-items:flex-start}
-.lobby-nav{flex-wrap:nowrap}
-.lobby-foot{position:relative;z-index:2}
-.lobby-stage{z-index:1;overflow:visible}
-.logo .sub{color:var(--bone-dim);font-size:14px}
-#emblem{width:clamp(48px,calc(var(--u)*9),84px)}
-.lobby-stage{position:relative}
-#stage{position:absolute;left:50%;bottom:26px;width:calc(100% + 80px);max-width:92vw;height:auto;transform:translate(-50%,42%);image-rendering:pixelated;pointer-events:none;z-index:-1}
-.party{position:relative;z-index:1}
-.pslot.invite{background:none;border:0;width:auto;height:auto;margin-bottom:0;place-content:end;gap:2px}
-.pslot.invite canvas{width:clamp(96px,calc(var(--u)*18),170px);height:auto;aspect-ratio:1;image-rendering:pixelated;opacity:.85;transition:opacity .2s,transform .2s}
-.pslot.invite:hover canvas{opacity:1;transform:translateY(-3px)}
-.pslot.invite span{font-size:13px;color:var(--bone-dim);background:#130d0bcc;padding:3px 10px;border-radius:10px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line)}
-.pslot.invite span i{font-style:normal;color:var(--gold,#ebc152);font-weight:700}
-.party.many .pslot.invite canvas{width:clamp(84px,calc(var(--u)*15),150px)}
-.squad{position:relative;z-index:1;color:var(--bone-dim);font-size:13px}
-.lobby-nav button{display:inline-flex;align-items:center;gap:6px;font-size:14px;padding:9px 13px;background:#130d0be6;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line),inset 0 -3px 0 #0006}
-.lobby-nav button img{height:14px;width:auto;image-rendering:pixelated}
-.lobby-nav button:hover{color:var(--bone);background:#2a1e19}
+
 .card{box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 6px 18px #0007}
-@media (max-height:500px){.logo h1{font-size:38px}#emblem{width:40px}.lobby-brand #brand{display:none}.lobby-nav button img{display:none}.pslot.invite canvas{width:110px}.party.many .pslot.invite canvas{width:64px}.party.many .pslot.invite span{font-size:10px;padding:2px 5px}#stage{bottom:calc(12% + 6px)}}
-.logo>div{display:grid;gap:4px}
-.logo h1{line-height:.8;margin:0}
-.logo .sub{margin:0}
-#stage{width:calc(100% + 24px);transform:translate(-50%,40%);bottom:30px}
-.party.many .pslot.invite canvas{width:clamp(72px,calc(var(--u)*12),124px)}
-.party.many{gap:clamp(4px,1.2vw,16px)}
-.pslot.invite span{font-size:12px;padding:2px 8px}
-.lobby-brand #brand{margin:4px 0 0 2px;opacity:.65;height:clamp(10px,calc(var(--u)*2),16px)}
-.lobby-nav button{white-space:nowrap}
+
 /* the longer name (Hearthenfell): the title sizes itself to the room left beside the menu */
-.lobby-brand{min-width:0;flex:0 1 auto}
-.logo h1{white-space:nowrap;font-size:clamp(30px,min(5.2vw,calc(var(--u)*9)),80px)}
-@media (max-height:500px){.logo h1{font-size:clamp(22px,3.4vw,34px)}#emblem{width:32px}}
-.lobby-nav{flex-shrink:0}.lobby-nav button{flex-shrink:0}.lobby-nav button img{flex-shrink:0}
-.logo .sub{white-space:nowrap}
-.lobby-top.stacked{flex-wrap:wrap}.lobby-top.stacked .lobby-nav{order:2;margin-left:auto}
-@media (max-width:640px) and (max-height:500px){.lobby-nav button{font-size:10px;padding:5px 6px;letter-spacing:0}.lobby-nav{gap:2px}.lobby-play.card{transform:scale(.9);transform-origin:bottom right}}
+
 /* progress: your level, XP and today's challenges, down the left of the lobby */
-.lobby-side{position:absolute;left:0;top:clamp(120px,calc(var(--u)*24),190px);width:min(260px,26vw);display:grid;gap:10px;z-index:2}
-.lobby-side .card{padding:10px 12px;text-align:left}
+
 .lvrow{display:flex;gap:10px;align-items:center}
 .lvbadge{flex:none;display:grid;place-items:center;width:42px;height:42px;background:var(--glaze-3);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold),inset 0 -4px 0 #0006;font-family:var(--display);font-size:26px;color:var(--gold);text-shadow:0 2px 0 #000}
 .lvinfo{flex:1;display:grid;gap:3px;min-width:0}
-.lvinfo b,.lobby-side .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);font-weight:500}
+.lvinfo b{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);font-weight:500}
 .xpbar{height:8px;background:#0b0806;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);overflow:hidden}
 .xpbar i{display:block;height:100%;width:0;background:linear-gradient(#f5d77a,var(--gold) 50%,#a8842a);transition:width .5s}
 .lvinfo small{font-size:12px;color:var(--bone-dim)}
-#lvNext{margin:6px 0 0;font-size:12px;color:var(--bone-mute)}
-#lvNext b{color:var(--bone);font-weight:500}
-.lobby-side #records{margin:6px 0 0;gap:10px}
-.lobby-side #records b{font-size:17px}
-#daily{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:7px}
-#daily li{display:grid;gap:3px;font-size:13px;color:var(--bone)}
-#daily li i{display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}
-#daily li i::after{content:'';position:absolute;left:0;top:0;bottom:0;width:var(--p);background:var(--clay)}
-#daily li small{font-size:11px;color:var(--bone-mute)}
-#daily li.done span{color:var(--bone-mute);text-decoration:line-through}
-#daily li.done i::after{background:var(--olive)}
-#daily li.done small{color:var(--olive)}
-#daily .dcrate{display:flex;align-items:center;gap:8px;padding-top:7px;border-top:1px solid var(--line)}#daily .dcrate span{flex:1}#daily .dcrate .cratepic{height:24px;width:30px;zoom:.5}#daily .dcrate:not(.done) small{color:var(--gold)}#daily .dcrate.done span{text-decoration:none}
-#meLv{font-size:12px;color:var(--gold);letter-spacing:.08em;text-shadow:0 1px 0 #000;margin-top:-2px}
-@media (max-height:620px){#dailyCard{display:none}}
-@media (max-height:500px){.lobby-side{display:none}}
-@media (max-width:900px) and (min-height:501px){.lobby-side{display:none}}
+
 /* locked choices in Customize: dimmed, with the level they open at */
-.sw.locked{position:relative;filter:saturate(.35) brightness(.5);cursor:not-allowed;opacity:1}
-.sw.locked small{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;color:var(--bone);text-shadow:0 1px 0 #000;filter:none}
+
 .word.locked{opacity:1;color:var(--bone-mute);background:#0f0b09;cursor:not-allowed}
 .word.locked small{margin-left:5px;font-size:10px;color:var(--gold);opacity:.8}
 /* the party: you in the middle, friends either side (two equal columns), all on a dais sized to fit (lobby.js) */
-.party{display:grid;grid-template-columns:1fr auto 1fr;align-items:end;column-gap:clamp(4px,1.4vw,18px)}
-.pside{display:flex;align-items:flex-end;gap:clamp(2px,1vw,14px)}
-.pside.l{justify-content:flex-end}
-.pside.r{justify-content:flex-start}
-.pslot.me{position:relative;z-index:2}
-.pslot.invite{position:relative;z-index:1}
-#stage{left:0;top:0;bottom:auto;transform:none;max-width:none;width:auto}
-.lobby-side{width:min(240px,22vw)}
+
 /* ---- the end of a match: who won, who did what, and what you earned ---- */
 #results{background:#0b080699;backdrop-filter:blur(2px)}
 .res.card{width:min(980px,96vw);max-width:none;max-height:calc(100vh / var(--z,1) - 16px);overflow:auto;padding:16px 20px 18px;text-align:left;display:grid;gap:12px;animation:resIn .35s ease-out both}
@@ -478,7 +354,7 @@ body.building #armoryPick{display:none}
 .rteam li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rteam li small{color:var(--bone-mute);font-size:11px;white-space:nowrap}
 .rteam li.me{background:#ffffff12;color:var(--bone)}
-.rteam li.party span{color:var(--gold)}
+
 .rteam li .ic{width:10px;height:10px;vertical-align:-1px;image-rendering:pixelated}
 #rMvp{display:flex;gap:12px;align-items:center;background:var(--glaze-2);box-shadow:inset 0 0 0 1px var(--line);padding:6px 12px 6px 6px}
 #rMvp canvas{width:72px;height:72px;image-rendering:pixelated;flex:none;background:radial-gradient(ellipse at 50% 80%,#ebc15233,transparent 65%)}
@@ -548,7 +424,7 @@ body.building #armoryPick{display:none}
 #count .tname{font-size:clamp(48px,calc(var(--u)*10),96px)}
 #count .num{margin-top:2px;font-size:clamp(34px,calc(var(--u)*6),56px)}
 @media (max-height:500px){#count{top:2%}#count .intro{padding:4px 10px 6px;gap:0}#count .intro small{font-size:10px}#count .tname{font-size:38px}#count .goal{display:none}#count .num{font-size:28px}}
-#menu.panel-open .lobby-side{display:none}
+
 /* the scoreboard during a match (hold Tab, or tap the scores at the top) */
 #score{cursor:pointer;pointer-events:auto}
 #board{position:absolute;left:50%;top:calc(var(--top) + 52px);transform:translateX(-50%);width:min(860px,94vw);max-height:calc(100% - var(--top) - 150px);overflow:auto;background:#130d0bee;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line),0 14px 40px #000a;padding:10px 12px;display:grid;gap:8px;z-index:6;pointer-events:auto}
@@ -601,11 +477,11 @@ body.touch #guide{top:auto;bottom:calc(var(--bot) + 70px);left:calc(50% - 115px)
 body:not(.fs-ok) .fsonly{display:none!important}
 body.fs-on .ic-full,body:not(.fs-on) .ic-exit{display:none}
 #fsBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px}
-#fsBtn img,#lobbyFs img{width:16px;height:16px;image-rendering:pixelated}
+#fsBtn img{width:16px;height:16px;image-rendering:pixelated}
 body.fs-ok #hLeft{left:calc(var(--lft) + 88px)}
-#lobbyFs{padding:9px 11px}
+
 /* phones: the full screen icon in the lobby menu shows (other menu icons are hidden there to save room) */
-@media (max-height:500px){body:not(.fs-on) #lobbyFs .ic-full,body.fs-on #lobbyFs .ic-exit{display:block!important}#lobbyFs{padding:6px 8px}}
+
 /* phones: the first-match guide is a slim strip under the scores, out of the way; hidden while building */
 body.touch #guide{top:calc(var(--top) + 44px);bottom:auto;left:50%;transform:translateX(-50%);width:auto;max-width:min(420px,60vw);display:flex;align-items:center;gap:8px;padding:4px 10px 4px 12px}
 body.touch #guide small{white-space:nowrap}
@@ -626,74 +502,29 @@ details.about summary{cursor:pointer;color:var(--gold);font-size:13px}
 details.about h3{font-size:14px;color:var(--gold);margin:10px 0 2px}
 details.about p{font-size:12px;line-height:1.45;margin:4px 0;color:var(--bone-dim)}
 details.about b{color:var(--bone);font-weight:600}
-.squad:empty{display:none}
+
 body.building #toasts{bottom:calc(var(--bot) + 190px)}   /* above the build bar */
 body.touch.building #toasts{bottom:calc(var(--bot) + 150px)}
 /* Play with friends: the room code, the join box, who's in */
-.joinrow{display:flex;gap:6px;margin:8px 0}
-.joinrow input{width:110px;text-transform:uppercase;letter-spacing:.2em;font:inherit;font-size:16px;padding:6px 8px;background:#0d0907;color:var(--bone);border:0;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px}
-#friends .code{font-family:var(--display);font-weight:400;font-size:26px;letter-spacing:.12em;color:var(--gold)}
-.roomlist{list-style:none;margin:8px 0;padding:0;display:grid;gap:4px}
-.roomlist li{display:flex;gap:6px;align-items:center;padding:4px 8px;background:#0d0907aa;box-shadow:inset 0 0 0 1px var(--line);border-radius:2px}
-.roomlist i{font-style:normal;color:var(--gold);width:10px}
-.roomlist small{color:var(--bone-mute)}
-.pslot.friend span{color:var(--bone)}
-#playBtn:disabled{filter:grayscale(.7) brightness(.8);cursor:default;font-size:clamp(16px,2.4vw,22px)}
+
 /* friends: a dot for who's online, buttons at the end of each row; an invite at the top of the lobby */
-#friends .who{font-size:11px;color:var(--bone-mute);font-weight:400;margin-left:6px}
-#friends .cap{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--bone-mute);margin:10px 0 2px}
-.roomlist .sp{flex:1}
-.roomlist .word{padding:2px 8px;font-size:12px}
-.roomlist .word.x{padding:2px 7px;color:var(--bone-mute)}
-.roomlist .dot{width:8px;height:8px;border-radius:50%;background:#4a3a32;box-shadow:0 0 0 1px #000}
-.roomlist .dot.on{background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px #9bbb5588}
+
 a.word{text-decoration:none;display:inline-block}
 #inviteBox{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:6;display:flex;gap:10px;align-items:center;padding:8px 10px 8px 14px;background:#130d0bf0;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 6px 20px #000a;border-radius:3px;animation:guideIn .3s ease-out}
 #inviteBox b{color:var(--gold)}
-#frName{flex:1;width:auto;text-transform:none;letter-spacing:0;font-size:13px}
-.lobby-nav button.has-count{position:relative}
-.lobby-nav button.has-count::after{content:attr(data-count);position:absolute;top:-6px;right:-6px;min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--gold);color:#130d0b;font-size:11px;line-height:16px;font-weight:700;box-shadow:0 0 0 2px #000}
+
 #inviteBox{top:calc(max(14px,env(safe-area-inset-top)) + 72px)}   /* under the lobby menu, so its buttons stay free */
 @media (max-height:500px){#inviteBox{top:calc(max(8px,env(safe-area-inset-top)) + 48px)}}
 body.touch #feed div{max-width:34vw;overflow:hidden;text-overflow:ellipsis}   /* (left of the guide strip) */
 /* developer-only things (the Playtest panel): hidden unless developer mode is on */
 body:not(.dev) .devonly{display:none!important}
 /* a first visit: a short welcome in the lobby (in place of today's challenges, which wait for the first match) */
-#welcome p{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--bone-dim)}
-#welcome b{color:var(--bone)}
-#welcome .cap{color:var(--gold);letter-spacing:.12em;text-transform:uppercase;font-size:11px}
-#dailyCard.later{display:none}
-#ver{cursor:default}
 
 /* ---- LOBBY OPTION B (shown to Connor to pick; on with body.lookB): a calmer backdrop with firelight behind your
    party, a bigger fighter, one menu bar, progress in one card, the tip in a quiet strip ---- */
-body.lookB #game.lobbybg{filter:none;transform:none}   /* softened in the picture itself (soften in main.js): cheaper */
-body.lookB .lobby-stage::before{content:'';position:absolute;left:50%;top:54%;width:min(80vh,640px);aspect-ratio:1.5;transform:translate(-50%,-50%);background:radial-gradient(closest-side,#e8874a3a,#e8874a12 55%,transparent);pointer-events:none;z-index:-1}
-body.lookB .pslot.me canvas{width:clamp(190px,calc(var(--u)*40),320px)}
-body.lookB .pslot.me b{font-size:clamp(22px,calc(var(--u)*4),32px)}
-body.lookB .lobby-nav{background:#130d0bee;padding:4px;gap:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line);border-radius:3px;align-self:start}
-body.lookB .lobby-nav button{background:transparent;box-shadow:none;border-radius:2px}
-body.lookB .lobby-nav button:hover{background:#2a1e19}
-body.lookB .lobby-nav button.on{background:#2a1e19;box-shadow:inset 0 -3px 0 var(--clay)}
-body.lookB .lobby-side{gap:0}
-body.lookB #levelCard{border-bottom-left-radius:0;border-bottom-right-radius:0}
-body.lookB #dailyCard{border-top-left-radius:0;border-top-right-radius:0;box-shadow:0 0 0 2px #000,inset 0 1px 0 var(--line)}
-body.lookB #welcome{margin-bottom:10px;box-shadow:0 0 0 2px #000,inset 3px 0 0 var(--gold)}
-body.lookB #tip{background:#130d0bcc;padding:6px 12px;box-shadow:0 0 0 1px #000,inset 3px 0 0 var(--gold);border-radius:2px;max-width:420px}
-body.lookB .lobby-play.card{box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line),0 8px 24px #000a}
-body.lookB #ver{display:inline-block;margin-top:8px;padding:2px 8px;border-radius:2px;background:#ebc15222;color:var(--gold);box-shadow:inset 0 0 0 1px #ebc15266;letter-spacing:.06em}
-@media (max-height:500px){body.lookB .pslot.me canvas{width:150px}body.lookB .pslot.me b{font-size:17px}body.lookB .lobby-nav{padding:3px}}
-@media (max-height:500px){body.lookB .lobby-stage::before{left:24%;width:70vh}}
+   /* softened in the picture itself (soften in main.js): cheaper */
+
 /* "+ Invite friend" on the stage, beside your party: a round plus and a small label */
-.padd{display:grid;justify-items:center;gap:6px;align-self:end;margin-bottom:clamp(40px,calc(var(--u)*8),70px);background:none;border:0;padding:0;color:var(--bone-dim);font-size:12px;cursor:pointer}
-.padd i{position:relative;display:block;width:36px;height:36px;border-radius:50%;background:#130d0bcc;box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--line);transition:transform .15s,box-shadow .15s}
-.padd i::before,.padd i::after{content:'';position:absolute;left:50%;top:50%;background:var(--gold);transform:translate(-50%,-50%)}
-.padd i::before{width:14px;height:4px}
-.padd i::after{width:4px;height:14px}
-.padd span{background:#130d0bcc;padding:2px 9px;border-radius:9px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);white-space:nowrap}
-.padd:hover i{transform:translateY(-2px);box-shadow:0 0 0 2px #000,inset 0 0 0 2px var(--gold)}
-.padd:hover span{color:var(--bone)}
-@media (max-height:500px){.padd{margin-bottom:34px;font-size:10px}.padd i{width:28px;height:28px}}
 
 /* ---- chat: lines fade in the bottom-left corner; the chat box opens top-left (above where a phone's keyboard comes up) ---- */
 #chatBtn{position:absolute;left:calc(var(--lft) + 42px);top:var(--top);width:36px;height:32px;padding:0;display:grid;place-items:center;pointer-events:auto;background:var(--glaze-3);border:0;box-shadow:0 0 0 1px var(--line);border-radius:2px;cursor:pointer}
@@ -761,52 +592,15 @@ body.touch #perfBox button{pointer-events:auto;padding:8px 10px}
 body.touch #perfBox .device{display:none}
 body.touch:has(#perfBox:not([hidden])) #hud{z-index:3}
 body.touch:has(#perfBox:not([hidden])) #feed{visibility:hidden}
-#settingsPanel .lk{grid-template-columns:100px minmax(0,1fr)}
 
 /* ---- the lobby, finished (16 Dec): a meadow with your Hearth in front of you, your name or an invitation to pick one,
    your level as a button (on a phone it's where your progress is), the tip as a plain line, "made by InspiraPixel" ---- */
-#meName.pick{color:var(--gold);cursor:pointer;pointer-events:auto;text-decoration:underline dashed #ebc15288;text-decoration-thickness:2px;text-underline-offset:4px}
-#meName.pick:hover{text-decoration-color:var(--gold)}
-#meLv{font:inherit;font-size:12px;border:0;background:none;cursor:pointer;pointer-events:auto;padding:2px 8px;border-radius:2px;color:var(--gold)}
-#meLv:hover{background:#ebc15222}
-@media (max-height:500px),(max-width:900px){#meLv{background:#130d0bcc;box-shadow:inset 0 0 0 1px #ebc15266;margin-top:3px}#meLv::after{content:' · progress'; color:var(--bone-dim)}}
-#tab-progress .card{margin-bottom:10px;text-align:left}
-#tab-progress #dailyCard.later{display:block}
-body.lookB #tip{background:none;box-shadow:none;padding:0;max-width:440px;text-shadow:0 1px 0 #000}
-.madeby{display:flex;align-items:center;gap:10px;margin-top:6px}
-.madeby .ver{margin:0!important}
-.madeby span{font-size:11px;color:var(--bone-mute);letter-spacing:.04em}
-.madeby #brand{height:14px;width:auto;image-rendering:pixelated;opacity:.9;margin-left:-4px}
 
 /* ---- Customize, finished: name + dice, then sections; body, hair and headwear as little pictures of you ---- */
-#locker{display:grid;gap:10px}
-.lkname{display:flex;gap:6px;align-items:stretch}
-.lkname input{flex:1;min-width:0;font:inherit;font-size:16px;color:var(--bone);background:#0009;border:0;outline:0;padding:7px 10px;border-radius:2px;box-shadow:inset 0 0 0 1px var(--line)}
-.lkname input:focus{box-shadow:inset 0 0 0 1px var(--gold)}
-.lkname input::placeholder{color:var(--bone-mute)}
-#lkRandom{display:flex;align-items:center;gap:6px;white-space:nowrap}
-#lkRandom img{width:14px;height:14px;image-rendering:pixelated}
-.lksec{display:grid;gap:7px;padding:9px 10px 10px;background:#0f0b09;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
-.lksec h4{margin:0;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);display:flex;gap:8px;align-items:baseline}
-.lksec h4 small{letter-spacing:.04em;text-transform:none;color:var(--bone-dim);font-size:11px}
-.lktiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(62px,1fr));gap:5px}
-.tile{position:relative;display:grid;justify-items:center;gap:2px;padding:5px 3px 4px;border:0;border-radius:3px;cursor:pointer;background:var(--glaze-2);color:var(--bone-dim);font:inherit;font-size:11px;box-shadow:inset 0 0 0 1px var(--line)}
-.tile img{width:40px;height:auto;image-rendering:pixelated}
-.tile span{max-width:100%;line-height:1.15;text-align:center}
-.tile:hover{box-shadow:inset 0 0 0 1px var(--bone-mute);color:var(--bone)}
-.tile.on{background:#2a1e19;color:var(--bone);box-shadow:0 0 0 2px #000,0 0 0 3px var(--gold)}
-.tile.locked{cursor:not-allowed;background:#0b0806}
-.tile.locked img{filter:brightness(.62) saturate(.55)}
-.tile.locked span{color:var(--bone-mute)}
-.tile.locked em{position:absolute;top:3px;right:3px;font-style:normal;font-size:9.5px;color:var(--gold);background:#000d;padding:1px 4px;border-radius:2px;box-shadow:inset 0 0 0 1px #ebc15255}
-.lkhint{margin:2px 0 0;font-size:11.5px;line-height:1.45}
-#meCanvas{cursor:pointer;pointer-events:auto}
+
 /* names like what you're typing, under the Add a friend box */
-#frSug{display:grid;gap:2px;margin-top:4px;padding:4px;background:#0f0b09;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
-#frSug button{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left;font:inherit;font-size:13px;color:var(--bone);background:none;border:0;padding:6px 8px;border-radius:2px;cursor:pointer}
-#frSug button:hover,#frSug button:focus{background:#2a1e19;color:var(--gold);outline:0}
-#frSug small{font-size:10px;color:var(--bone-mute);letter-spacing:.06em;text-transform:uppercase}
-#lobbyBg{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}   /* the match behind the lobby, softened (soften in main.js) */
+
+   /* the match behind the lobby, softened (soften in main.js) */
 /* Play, online: finding whoever else is looking for a match right now */
 #mmBox{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:9;display:flex;align-items:center;gap:14px;padding:14px 16px;background:var(--glaze);color:var(--bone);font:14px/1.3 var(--ui);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold),0 10px 40px #000c;border-radius:3px}
 #mmBox b{display:block;font-family:var(--display);font-weight:400;font-size:20px;color:var(--gold)}
@@ -844,10 +638,9 @@ body.touch #guide{top:calc(var(--top) + 60px);max-width:min(400px,50vw)}
 @keyframes ssPulse{0%,100%{opacity:1}50%{opacity:.35}}
 #startScreen.leaving{background:transparent;pointer-events:none;transition:background .45s ease}
 #startScreen.leaving .ss-tap,#startScreen.leaving .sub,#startScreen.leaving .ss-foot{opacity:0;animation:none;transition:opacity .18s}
-body.flying .lobby-brand .logo h1,body.flying #emblem{visibility:hidden}
+
 /* behind the start, the lobby waits hidden, then fades in */
-#menu .lobby{transition:opacity .5s ease .1s}
-body.starting #menu .lobby{opacity:0;transition:none}
+
 @media (prefers-reduced-motion:reduce){.ss-title,.ss-studio,.ss-studio p{animation:none}.ss-tap{animation:none}}
 
 /* ---- screens arriving (client/fade.js): a dip through dark between screens, then each screen's parts slide in ---- */
@@ -863,17 +656,11 @@ body.starting #menu .lobby{opacity:0;transition:none}
 @keyframes popIn{from{opacity:0;scale:.96}}
 @keyframes toRight{to{opacity:0;translate:26px 0}}
 /* the lobby: menu from the top, your cards from the left, Play from the right, the tip from below */
-#menu:not([hidden]) .lobby-nav{animation:fromTop .42s cubic-bezier(.2,.8,.3,1) both}
-#menu:not([hidden]) .lobby-side{animation:fromLeft .45s .06s cubic-bezier(.2,.8,.3,1) both}
-#menu:not([hidden]) .lobby-play{animation:fromRight .45s .1s cubic-bezier(.2,.8,.3,1) both}
-#menu:not([hidden]) .lobby-info{animation:fromBottom .45s .14s cubic-bezier(.2,.8,.3,1) both}
-#menu:not([hidden]) .lobby-stage{animation:fadeIn .5s .04s ease-out both}
-body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #menu .lobby-play,body.starting #menu .lobby-info,body.starting #menu .lobby-stage{animation-play-state:paused}
+
 /* a side panel slides in from the right and back out; a different tab fades in */
-.lobby-panel:not([hidden]){animation:fromRight .24s cubic-bezier(.2,.8,.3,1)}
-.lobby-panel.closing{animation:panelFade .2s ease-out forwards;pointer-events:none}
+
 @keyframes panelFade{to{opacity:0}}
-.lobby-panel .tab:not([hidden]){animation:fromBottom .22s ease-out}
+
 /* a match: the scores drop in, your bars rise, the corners slide in */
 /* (backwards, not both: once in place they leave nothing behind. A finished slide that stays "on" makes its box the
    frame for anything fixed inside it: that's how the phone's kill feed ended up over the minimap.) */
@@ -886,60 +673,12 @@ body.starting #menu .lobby-nav,body.starting #menu .lobby-side,body.starting #me
 #pause:not([hidden]){animation:fadeIn .16s ease-out}
 #pause:not([hidden]) .card{animation:popIn .2s ease-out}
 @keyframes fadeIn{from{opacity:0}}
-@media (prefers-reduced-motion:reduce){#menu .lobby-nav,#menu .lobby-side,#menu .lobby-play,#menu .lobby-info,#menu .lobby-stage,.lobby-panel,.lobby-panel .tab,#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}
+@media (prefers-reduced-motion:reduce){#hud #score,#hud #hBottom,#hud #hLeft,#hud #hRight,#touch,#pause,#pause .card{animation:none!important}}
 
 /* ---- Customize, built round unlockables (drawLocker in client/lobby.js) ---- */
-.lobby-panel[data-open="locker"]{width:min(560px,94vw)}
-#menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(290px,27vw)))}
-#locker{display:grid;gap:10px}
-.lktabs button{grid-column:span 4}.lktabs button:nth-child(-n+4){grid-column:span 5}   /* four of clothes, then five out of crates */
-.lktabs{display:grid;grid-template-columns:repeat(20,1fr);gap:3px;padding:3px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow-x:auto;scrollbar-width:none}
-.lktabs::-webkit-scrollbar{display:none}
-.lktabs button{position:relative;flex:1 0 auto;display:flex;gap:5px;align-items:baseline;justify-content:center;padding:7px 10px;border:0;border-radius:2px;background:transparent;color:var(--bone-dim);font:inherit;font-size:13px;cursor:pointer;white-space:nowrap}
-.lktabs button small{font-size:10.5px;color:var(--bone-mute)}
-.lktabs button:hover{color:var(--bone);background:#ffffff08}
-.lktabs button.on{background:#2a1e19;color:var(--bone);box-shadow:inset 0 -2px 0 var(--clay,#d0682e),0 0 0 1px #000}
-.lktabs button.on small{color:var(--bone-dim)}
-.newdot{position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:1px;background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px var(--olive)}
-.lobby-nav button.hasnew{position:relative}
-.lobby-nav button.hasnew::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:1px;background:var(--olive);box-shadow:0 0 0 1px #000,0 0 6px var(--olive)}
-.lkpart{display:grid;gap:7px}
-.lkpart h4{margin:0;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;font-size:11px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
-.lkpart h4 small{letter-spacing:.02em;text-transform:none;font-size:11.5px;color:var(--bone-mute)}
-.lkpart h4 small b{color:var(--bone);font-weight:500}
-.lkgrid{display:grid;gap:6px}
-.lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(98px,1fr))}
-.lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
-.tile{position:relative;overflow:hidden;align-content:start;padding:7px 4px 8px;background:linear-gradient(#1d1510,#130d0b);box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--line);font-size:11.5px}
-.tile.pic img{width:auto;background:radial-gradient(circle at 50% 60%,#ffffff12,transparent 70%)}
-.tile.col{padding:8px 4px 7px}
-.tile .chip{display:block;width:30px;height:30px;border-radius:3px;background:linear-gradient(135deg,var(--c) 55%,var(--d) 55%);box-shadow:0 0 0 1px #000,inset 0 0 0 1px #0004}
-.tile:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 1px var(--bone-mute)}
-.tile.on{background:linear-gradient(#3a2a1a,#241912);color:var(--bone);box-shadow:0 0 0 2px #000,0 0 0 3px var(--gold),0 0 14px #ebc15233}
-.tile.on span{color:var(--gold)}
-.tile .eq{position:absolute;top:3px;left:3px;width:16px;height:16px;display:grid;place-items:center;font-size:11px;line-height:1;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
-.tile.locked{cursor:pointer;background:#0b0806}
-.tile.locked img,.tile.locked .chip{filter:brightness(.5) saturate(.4)}
-.tile.locked span{color:var(--bone-mute)}
-.tile.locked em{position:absolute;top:3px;right:3px;display:flex;gap:3px;align-items:center;font-style:normal;font-size:10px;color:var(--gold);background:#000d;padding:2px 4px;border-radius:2px;box-shadow:inset 0 0 0 1px #ebc15255}
-.tile.locked:hover{box-shadow:0 0 0 1px #000,inset 0 0 0 1px #ebc15266}
-.tile.trying{box-shadow:0 0 0 2px #000,0 0 0 3px var(--bone-dim)}
-.tile.trying img,.tile.trying .chip{filter:none}
-.lockic{display:inline-block;width:7px;height:6px;margin-top:3px;background:var(--gold);border-radius:1px;position:relative}
-.lockic::before{content:"";position:absolute;left:1px;top:-4px;width:3px;height:3px;border:1px solid var(--gold);border-bottom:0;border-radius:2px 2px 0 0}
-.tile strong{position:absolute;top:3px;right:3px;font-size:9.5px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;color:#10180a;background:var(--olive);padding:1px 4px;border-radius:2px;box-shadow:0 0 0 1px #000}
-.tile u{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--tier)}
-.tile.t1{--tier:#9bbb55}.tile.t2{--tier:#5b9bd5}.tile.t3{--tier:#ebc152}
-.tile.t3:not(.locked) img{filter:drop-shadow(0 0 4px #ebc15255)}
-.lkinfo{margin:0;padding:8px 10px;font-size:12.5px;line-height:1.4;color:var(--bone-dim);background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line)}
-.lkinfo b{color:var(--bone)}
-@media (max-height:500px){
-  .lobby-panel[data-open="locker"]{width:min(520px,64vw)}
-  #menu.panel-open.lk-open .party{transform:translateX(calc(-1 * min(110px,13vw)))}
-  .lkgrid.tiles{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
-  .lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
-  .lkhint{display:none}
-}
+
+   /* four of clothes, then five out of crates */
+
 /* Building on a phone: the build bar sits over the left thumb's move area, which caught taps meant for pieces on the
    left of the bar (pick Door, still build a wall). While building, the HUD (and so the bar) lies above the touch layer. */
 body.building #hud{z-index:3}
@@ -1063,7 +802,7 @@ body.touch #guide{display:grid;grid-template-columns:minmax(0,1fr) auto auto;col
 body.touch #guide small{grid-column:1/-1}
 @media (max-height:340px){body.touch #toasts div:nth-last-child(n+2){display:none}}   /* short phones: the newest message only */
 /* Phones: the party already stands at the left; sliding it further left for a panel pushed it off the screen */
-@media (max-height:500px){#menu.panel-open .party{transform:none}#menu.panel-open.lk-open .party{transform:translateX(-7vw)}}
+
 /* A phone held upright: the game plays sideways, so ask (the match pauses: see main.js) */
 #rotate{display:none;position:fixed;inset:0;z-index:40;place-items:center;background:#0b0706;color:var(--bone);text-align:center;padding:24px}
 #rotate b{display:block;font-family:var(--display);font-weight:400;font-size:34px;line-height:1.1;color:var(--gold);margin-bottom:10px}
@@ -1072,7 +811,7 @@ body.touch #guide small{grid-column:1/-1}
 @keyframes turnPhone{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
 @media (orientation:portrait) and (pointer:coarse) and (max-width:700px){#rotate{display:grid}}
 @media (prefers-reduced-motion:reduce){#rotate div::before{animation:none;transform:rotate(-90deg)}}
-.frforget{margin-top:14px;padding-top:10px;border-top:1px solid var(--line)}
+
 /* (Pause and results are zoomed with the HUD on big screens, and vh with them: / var(--z) keeps the whole card on the screen.) */
 #hud:has(#board:not([hidden])) :is(#guide,#feed,#toasts){visibility:hidden}   /* the scoreboard is never half over them */
 body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
@@ -1086,21 +825,10 @@ body.mats-low #hud:has(#board:not([hidden])) #hLeft .cnt{visibility:hidden}
 body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left third; the rest of the ground is for building (tap, drag) */
 
 /* crates (crates.js): the panel, and one being opened over everything */
-.lobby-panel[data-open="crates"]{width:min(560px,94vw)}
-#crates{display:grid;gap:12px;justify-items:center;text-align:center;padding:16px 0 10px}
-#crates canvas{width:120px;height:108px;image-rendering:pixelated}#crates b{font-family:var(--display);font-weight:400;font-size:26px;line-height:1;color:var(--bone)}
-#crates .big{min-width:160px;font-size:20px;padding:10px 26px}#crates small{font-size:12.5px;line-height:1.4;color:var(--bone-mute)}
-.crways{list-style:none;margin:4px 0 0;padding:0;display:grid;gap:9px;width:min(300px,100%);text-align:left}.crways li{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:baseline;font-size:14px;color:var(--bone)}
-.crways li i{grid-column:1/-1;display:block;height:5px;background:#0b0806;box-shadow:0 0 0 1px #000;position:relative}.crways li i::after{content:'';position:absolute;inset:0 auto 0 0;width:var(--p);background:var(--gold)}.crways li.done i::after{background:var(--olive)}#crates .crways li.done small{color:var(--olive)}
-.crshow{display:flex;align-items:center;gap:14px;background:#0b0806;border-radius:3px;box-shadow:inset 0 0 0 1px var(--line);overflow:hidden}
-.crshow canvas{width:300px;height:172px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}
-.crshow div{display:grid;gap:5px;justify-items:start;padding-right:10px}.crshow b{font-family:var(--display);font-weight:400;font-size:22px;line-height:1;color:var(--bone)}.crshow span{font-size:13px}.crshow small{font-size:12px;color:var(--bone-mute)}.crshow .word{min-height:40px;padding:8px 16px}
-.crgrid .tile img{height:76px;width:auto;image-rendering:pixelated}
-.lobby-nav button.hascrate{position:relative}
-.lobby-nav button.hascrate::after{content:attr(data-n);position:absolute;top:0;right:0;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;font-size:10.5px;line-height:15px;text-align:center;color:#1a1208;background:var(--gold);border-radius:2px;box-shadow:0 0 0 1px #000}
+
 .cratebtn:not([hidden]){background:#3a2a1a;color:var(--gold);box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--gold)}
 .unlock .cratepic{width:30px;height:24px;margin:6px}
-.cratepic{flex:none;background:linear-gradient(#5a3a22,#5a3a22) 0 7px/100% 2px no-repeat,linear-gradient(90deg,transparent 12px,#ebc152 12px 18px,transparent 18px),linear-gradient(#9c6a3e,#8a5a34);box-shadow:0 0 0 2px #000}
+
 #crateBox{position:fixed;inset:0;z-index:25;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--r) 20%,#120c09) 0,#0b0706f7 62%);touch-action:manipulation;-webkit-user-select:none;user-select:none}
 #crateBox[hidden]{display:none}
 #crTap{background:none;border:0;box-shadow:none;padding:0;cursor:pointer;outline-offset:-6px}
@@ -1109,9 +837,9 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crSay{margin:0;font-family:var(--display);font-size:26px;line-height:1;color:var(--bone)}#crSay:empty{display:none}
 #crName{display:grid;gap:4px;animation:popIn .3s ease-out}#crName[hidden]{display:none}#crName b{font-family:var(--display);font-weight:400;font-size:40px;line-height:.95;color:var(--bone)}#crName small{font-size:13px;letter-spacing:.1em;text-transform:uppercase;color:var(--r)}
 #crBtns{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center;animation:fadeIn .3s .15s both}#crBtns[hidden]{display:none}#crBtns button:not(.big){min-height:44px;padding:8px 16px;background:#2a1e14;color:var(--bone);border:0;border-radius:2px;box-shadow:0 0 0 2px #000,inset 0 0 0 1px var(--line)}#crBtns .big{font-size:24px;padding:10px 28px}
-@media (max-height:500px){#crates{gap:7px;padding:0}#crates canvas{width:60px;height:54px}.crways{gap:6px}.crways li{font-size:13px;gap:3px 10px}.crshow canvas{width:150px;height:86px}.lobby-nav button.hascrate::after{top:-5px;right:-3px}.crgrid .tile img{height:57px}
+@media (max-height:500px){
   #crFoot{height:104px;gap:7px}#crCanvas{width:min(760px,100vw,calc((100vh - 108px)*1.532))}#crName b{font-size:28px}#crName small{font-size:11px}#crBtns .big{font-size:19px;padding:8px 22px}}
-@media (max-width:460px){.crshow{flex-direction:column;align-items:stretch;padding-bottom:10px}.crshow canvas{align-self:center}.crshow div{padding:0 12px}}
+
 #crateBox.hit{animation:crHit .42s steps(12)}
 @keyframes crHit{0%{transform:translate(0,0)}10%{transform:translate(-9px,7px)}25%{transform:translate(8px,-6px)}40%{transform:translate(-6px,-4px)}58%{transform:translate(4px,4px)}76%{transform:translate(-2px,1px)}100%{transform:none}}
 #crName{animation:crSlam .28s cubic-bezier(.2,1.5,.5,1)}
@@ -1119,15 +847,14 @@ body.touch.building #moveZone{width:32%}   /* building: the stick keeps the left
 #crName em{font-style:normal;font-size:12px;color:var(--bone-mute)}
 #crName b{text-shadow:0 0 18px color-mix(in srgb,var(--r) 55%,transparent),0 3px 0 #000}#crName.t4 b{color:#ffe9a8}#crName.t5 b{color:#ffd7a8;animation:crMyth 1.6s ease-in-out infinite alternate}#crName.t4 small,#crName.t5 small{font-size:16px}
 @keyframes crMyth{from{color:#ffb0c0}to{color:#fff0b0}}
-.crgrid .tile.q4:not(.locked) img,.crgrid .tile.q5:not(.locked) img{filter:drop-shadow(0 0 5px var(--tier))}
-.crgrid .tile.q5 u{height:5px}
+
 @media (prefers-reduced-motion:reduce){#crName{animation:none}}
 @media (max-height:500px){#crName em{display:none}}
 #crateBox::after{content:"";position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
 #crateBox.hit::after{animation:crFlash .22s ease-out}
 @keyframes crFlash{from{opacity:.8}to{opacity:0}}
 .hint a{color:var(--gold)}
-.crgrid .tile small{display:block;font-size:10.5px;line-height:1;color:var(--tier);margin-top:2px}
+
 /* on snow: something dark behind the numbers that stand straight on the picture */
 body.pale #clockBox{background:#140d0bb8;padding:3px 8px 4px;border-radius:3px}
 body.pale #hLeft .cnt{background:#140d0bb8;padding:1px 7px 1px 5px;border-radius:3px}body.pale #hLeft{gap:5px}
@@ -1148,8 +875,7 @@ body.touch #guide.done{grid-template-columns:auto}body.touch #guide.done span{wh
 #pcIn:focus{box-shadow:0 0 0 1px var(--gold)}
 #pcIn::placeholder{color:var(--bone-mute)}
 #pcForm button{font:inherit;font-weight:600;border:0;border-radius:2px;background:var(--clay);color:#160e0b;padding:0 14px;cursor:pointer}
-#menu[hidden]~#partyChat{display:none}
-body.partychat #tip{display:none}
+
 @media (max-height:500px){#partyChat{left:max(12px,env(safe-area-inset-left));transform:none;bottom:max(8px,env(safe-area-inset-bottom));width:min(300px,30vw);font-size:12px;gap:4px}#pcLines{max-height:40px;padding:3px 7px}#pcIn{padding:4px 8px}#pcForm button{padding:0 10px}}
 /* a phone's keyboard covers the bottom half: while you type, the chat is at the top */
 @media (pointer:coarse){#partyChat:focus-within{padding:6px;background:#130d0b;box-shadow:0 0 0 2px #000,0 0 0 3px var(--line);left:50%;transform:translateX(-50%);top:max(8px,env(safe-area-inset-top));bottom:auto;width:min(460px,70vw);z-index:30}#partyChat:focus-within #pcLines{max-height:84px}#partyChat:focus-within #pcLines,#partyChat:focus-within #pcIn{background:#130d0b}}
@@ -1160,10 +886,7 @@ body:not(.touch) #hud.down #toasts{bottom:calc(var(--bot) + 84px)}
 body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)))}   /* (beside the card, not under its edge) */
 /* ---------------- the itch.io version (html.itch, src/client/itch.js): full screen only ---------------- */
 /* The lobby fills the screen, drawn --z times bigger (hud.js sizeHud); --u shrinks to match, so what's sized by the screen isn't scaled twice. */
-.itch #menu{padding:clamp(14px,3.2vh,56px) clamp(18px,3vw,84px)}
-.itch #menu{scrollbar-width:none}.itch #menu::-webkit-scrollbar{display:none}
-.itch .lobby{width:100%;max-width:calc(205vh / var(--z,1));height:100%;--u:calc(min(1vh,1.9vw) / var(--z,1))}
-.itch .lobby-side{width:260px;top:calc(var(--u)*21)}
+
 .itch .ss-title h1{font-size:clamp(44px,min(13vw,calc(var(--u)*17)),360px);text-shadow:0 .05em 0 #000,0 0 .3em #0009}
 .itch .ss-title .sub{font-size:clamp(12px,calc(var(--u)*2.2),46px)}
 .itch .ss-tap{font-size:clamp(16px,calc(var(--u)*3),64px)}
@@ -1181,16 +904,13 @@ body.touch #hud.down #feed>div{max-width:min(170px,calc(23vw - 16px - var(--lft)
 #pointer{position:fixed;left:0;top:0;z-index:2147483647;pointer-events:none;background-repeat:no-repeat;will-change:transform}
 #pointer[hidden]{display:none}
 body.gated #pause{visibility:hidden}   /* (the pause card waits behind it) */
-.itch #menu.panel-open~#partyChat{left:44%}   /* clear of the open panel */
-.itch #joinCode{width:112px}
-.codebox{display:flex;align-items:center;gap:12px;margin:8px 0 10px;padding:8px 12px;background:#0d0907;box-shadow:inset 0 0 0 1px var(--gold)}
-.codebox b{flex:1;font-family:var(--display);font-weight:400;font-size:34px;line-height:1;letter-spacing:.18em;color:var(--gold);user-select:text;-webkit-user-select:text}
+   /* clear of the open panel */
+
 @media (prefers-reduced-motion:reduce){#fsGate>div{animation:none}}
 
 /* ---- your InspiraPixel account (account.js) ---- */
 .going body{visibility:hidden}
-#acctBtn span{display:inline-block;max-width:104px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
-#acctBtn:not(.in) span{color:var(--gold)}
+
 button.inline{background:none;border:0;padding:0;color:var(--gold);text-decoration:underline;font:inherit}
 #account{position:fixed;inset:0;z-index:30;overflow:auto;display:grid;place-items:center;padding:12px;background:radial-gradient(ellipse at 50% 40%,#1d1411f2 0,#0b0706fa 70%);outline:0;touch-action:pan-y}
 #account[hidden]{display:none}
@@ -1271,6 +991,150 @@ kbd,.kcap{font-family:var(--display);font-weight:400;letter-spacing:.02em}
 kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
 .kcap{font-size:19px;line-height:1;padding:6px 8px 7px}.kcap.wait{font-size:16px}
 .item.key kbd{font-size:17px}.bp kbd{font-size:13px;padding:0 4px}#prompt kbd{font-size:18px}
+
+/* ================ FIRESIDE: the lobby and its pages (the look Connor and their brother picked, 27 Dec) ================
+   Hardly any boxes: words and pictures stand straight on your own fort in the evening (fort.js). Laid out for 1067 by 600 and drawn bigger with the screen (sizeHud).
+   Gold: what you're on, and what levels give. A little crate: what comes out of crates. Orange: the one thing to press. */
+:root{--ink:#120c10;--edge:0 var(--ow,2px) 0 var(--ink),0 calc(var(--ow,2px)*-1) 0 var(--ink),var(--ow,2px) 0 0 var(--ink),calc(var(--ow,2px)*-1) 0 0 var(--ink),var(--ow,2px) var(--ow,2px) 0 var(--ink),calc(var(--ow,2px)*-1) var(--ow,2px) 0 var(--ink),var(--ow,2px) calc(var(--ow,2px)*-1) 0 var(--ink),calc(var(--ow,2px)*-1) calc(var(--ow,2px)*-1) 0 var(--ink),0 calc(var(--ow,2px)*2) 0 var(--ink)}
+#menu{position:fixed;inset:0;overflow:hidden;color:var(--bone);text-shadow:var(--edge)}
+#lobbyBg{position:fixed;left:0;top:0;width:100vw;height:100vh;pointer-events:none;image-rendering:pixelated;transform-origin:0 0;transition:transform .55s cubic-bezier(.3,.7,.2,1)}
+#shade{position:absolute;inset:0;opacity:0;transition:opacity .35s ease-out}
+#menu.panel-open #shade{opacity:1;background:linear-gradient(90deg,#0d090c00 18%,#0d090ce6 42%,#0d090cf2)}
+#menu[data-page=crates] #shade,#menu[data-page=howto] #shade,#menu[data-page=playtest] #shade{background:#0d090cd9}
+#menu button{text-shadow:inherit}
+.lobby{position:absolute;inset:0;transition:opacity .5s ease .1s}
+body.starting #menu .lobby,body.starting #spots{opacity:0;transition:none}
+.lobby>*{position:absolute}
+.lobby-brand{left:40px;top:30px}
+.logo{display:flex;align-items:center;gap:11px}
+#emblem{width:52px;height:52px;image-rendering:pixelated}
+.logo h1{margin:0;font:700 42px/1 var(--ui);color:#f7ecd6;white-space:nowrap}
+/* the menu: words, a flame beside the one you're on */
+.lobby-nav{left:40px;top:112px;display:grid;justify-items:start;gap:2px}
+.lobby-nav button,.words button{position:relative;display:flex;align-items:center;gap:11px;padding:5px 12px 5px 0;background:none;border:0;font-size:21px;line-height:1.2;color:var(--bone);white-space:nowrap;transition:translate .12s}
+.lobby-nav button img{width:18px;height:18px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 2px 0 var(--ink))}
+.lobby-nav button:hover,.lobby-nav button:focus-visible,.words button:hover,.words button.on{color:var(--gold);translate:10px 0}
+.lobby-nav button::before,.words button::before{content:"";position:absolute;left:-21px;top:50%;width:14px;height:18px;margin-top:-10px;background:var(--flame) 0 0/100% 100%;image-rendering:pixelated;opacity:0}
+.lobby-nav button:hover::before,.lobby-nav button:focus-visible::before,.words button:hover::before,.words button.on::before{opacity:1}
+.lobby-nav button.hasnew::after,.lobby-nav button.hascrate::after,.lobby-nav button.has-count::after{content:"New";font:400 14px/1 var(--display);color:#1a1208;background:var(--gold);padding:1px 5px 2px;text-shadow:none}
+.lobby-nav button.hascrate::after{content:attr(data-n)}.lobby-nav button.has-count::after{content:attr(data-count)}
+/* you: name, level, account */
+.lobby-me{right:40px;top:32px;display:grid;justify-items:end;gap:3px}
+.lobby-me button{background:none;border:0;padding:0;font-size:14px;color:var(--bone-dim)}
+#menu #meName{font-size:20px;color:#f7ecd6}#menu #meName.pick{color:var(--gold)}
+#meLv{display:flex;align-items:center;gap:9px}
+.xpbar{display:block;width:100px;height:7px;background:var(--ink);box-shadow:0 0 0 2px var(--ink)}
+.xpbar i{display:block;height:100%;width:0;background:#ffb03c;transition:width .5s}
+.lobby-me button:hover{color:var(--gold)}
+#acctBtn span{display:inline-block;max-width:150px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;padding:4px}#acctBtn.in{display:none}
+/* names by the fire */
+#spots{position:absolute;left:0;top:0;transition:opacity .25s}
+#spots>*{position:absolute;translate:-50% 0;margin:0;padding:3px 6px;background:none;border:0;font-size:14px;font-weight:400;line-height:1;color:var(--bone);white-space:nowrap}
+#spots i{font-style:normal;color:var(--gold)}
+#spots .add{color:var(--gold)}#spots .add::before{content:"+ "}#spots .add:hover{color:#fff3cf}
+#menu.panel-open #spots{opacity:0;pointer-events:none}
+.lobby-info{left:40px;bottom:30px;display:grid;justify-items:start;gap:8px}
+#dayLine{background:none;border:0;padding:0;font-size:15px;color:var(--bone)}#dayLine b{font-weight:400;color:var(--gold)}#dayLine:hover{color:var(--gold)}
+.ver{margin:0;font-size:12px;color:var(--bone-dim);cursor:default}
+/* Play */
+.lobby-play{right:40px;bottom:34px;width:240px;display:grid;gap:10px}
+#modePick{display:flex;justify-content:space-between;padding:0 6px}
+#modePick button{background:none;border:0;padding:4px 4px 8px;color:var(--bone-dim);box-shadow:none}
+#modePick button b{font-size:18px;font-weight:400;line-height:1}
+#modePick button:hover{color:var(--bone)}#modePick button.on{color:#fff6dc;box-shadow:inset 0 -4px 0 #ffb03c}#modePick button:disabled{cursor:default}
+#modeNote{margin:0;font-size:13px;text-align:center;color:var(--bone-dim)}#modeNote:empty{display:none}
+button.big{border:0;border-radius:0;padding:8px 26px 11px;font:400 30px/1 var(--display);color:#fff8e6;background:linear-gradient(#f0862f 0 12%,#dd6a22 12% 80%,#a9441a 80%);box-shadow:0 0 0 3px #1c1210,0 3px 0 3px #1c1210;text-shadow:0 3px 0 #7c2f12!important}
+button.big:hover{background:linear-gradient(#ffa24e 0 12%,#ee7c30 12% 80%,#b94e20 80%)}
+button.big:active{translate:0 2px;box-shadow:0 0 0 3px #1c1210}
+#playBtn{width:100%;padding:10px 0 16px;font-size:51px;box-shadow:0 0 0 3px #1c1210,0 3px 0 3px #1c1210,0 0 34px #ff8a2b55}
+#playBtn:disabled{filter:grayscale(.6) brightness(.8);cursor:default;font-size:24px;padding:16px 8px 20px}
+#menu.panel-open :is(.lobby-brand,.lobby-nav,.lobby-me,.lobby-info,.lobby-play){opacity:0;pointer-events:none}
+:is(.lobby-brand,.lobby-nav,.lobby-me,.lobby-info,.lobby-play){transition:opacity .2s}
+/* ---- a page: its name, a way back, and what it's about ---- */
+.lobby-panel{inset:0;animation:panelIn .28s ease-out}.lobby-panel.closing{animation:panelFade .2s ease-out forwards;pointer-events:none}
+@keyframes panelIn{from{opacity:0}}@keyframes panelFade{to{opacity:0}}
+.panel-head{position:absolute;left:40px;top:30px;right:40px;display:flex;align-items:center;gap:22px;pointer-events:none}.panel-head>*{pointer-events:auto}
+.panel-head b{font:700 34px/1 var(--ui);color:#f7ecd6}
+.back{order:-1;background:none;border:0;padding:6px 10px 6px 0;font-size:18px;color:var(--bone-dim)}.back::before{content:"‹ ";color:var(--gold)}.back:hover{color:var(--gold)}
+.lobby-panel .tab{position:absolute;inset:92px 0 0;overflow:auto;padding:0 40px 30px;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;touch-action:pan-y}
+.word{background:#2a1c14cc;border:0;border-radius:0;padding:7px 13px 8px;font-size:15px;line-height:1.1;color:var(--bone);box-shadow:inset 0 0 0 2px #6a5038}
+.word:hover{color:var(--gold);box-shadow:inset 0 0 0 2px var(--gold)}.word.on{background:#c65a1e;color:#fff8e6;box-shadow:inset 0 2px 0 #f0862f,inset 0 -3px 0 #8c3614}.word.on:hover{background:#dd6a22}.word:disabled{opacity:.45}
+.hint{margin:0;font-size:14px;line-height:1.4;color:var(--bone-dim)}
+/* the two kinds of prize, told apart the same way everywhere: a gold badge with a level on it, or a little crate */
+.lvb{display:inline-grid;place-items:center;flex:none;min-width:22px;height:22px;padding:0 3px 1px;font:400 18px/1 var(--display);font-style:normal;color:#2a1808;background:linear-gradient(#ffe08a 0 18%,#ebb53c 18% 78%,#a8741c 78%);box-shadow:0 0 0 2px var(--ink);text-shadow:none}
+.lvb.far{color:#cbbfa8;background:linear-gradient(#5a5048 0 18%,#453c36 18% 78%,#2c2622 78%)}
+.cratepic{display:inline-block;flex:none;width:22px;height:18px;background:linear-gradient(#5a3a22,#5a3a22) 0 5px/100% 2px no-repeat,linear-gradient(90deg,transparent 8px,#ebc152 8px 14px,transparent 14px),linear-gradient(#b07a48,#8a5a34);box-shadow:0 0 0 2px var(--ink)}
+.sign{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin:0;font-size:19px;font-weight:400;line-height:1.1;color:var(--gold)}
+.sign.cr{color:#e0a468}.sign small{font-size:14px;color:var(--bone-dim)}
+/* ---- Customize: you by the fire at the left, what there is to wear, piece by piece ---- */
+#tab-locker{inset:0!important;padding:0!important;overflow:visible!important}
+#menu[data-page=locker] .panel-head{left:40px}
+.lkname{position:absolute;left:40px;bottom:34px;width:300px;display:flex;justify-content:center;gap:8px}
+#lkName{width:150px;background:#120c10b0;border:0;padding:7px 11px;font:inherit;font-size:17px;color:#f7ecd6;box-shadow:inset 0 -2px 0 #6a5038;text-shadow:none;outline:0}#lkName:focus{box-shadow:inset 0 -2px 0 var(--gold)}#lkName::placeholder{color:var(--bone-mute)}
+#lkRandom{display:flex;align-items:center;gap:7px;white-space:nowrap}#lkRandom img{width:14px;height:14px;image-rendering:pixelated}
+.lktabs{position:absolute;left:39%;top:96px;display:grid;gap:1px}
+.lktabs button{position:relative;background:none;border:0;padding:5px 8px 5px 0;text-align:left;font-size:18px;line-height:1.2;color:var(--bone-dim)}
+.lktabs button:nth-child(5){margin-top:18px}   /* (clothes, then what's round you) */
+.lktabs button:hover{color:var(--bone)}.lktabs button.on{color:var(--gold)}
+.lktabs button.on::before{content:"";position:absolute;left:-19px;top:6px;width:13px;height:17px;background:var(--flame) 0 0/100% 100%;image-rendering:pixelated}
+.newdot{display:inline-block;width:7px;height:7px;margin-left:7px;background:var(--olive);box-shadow:0 0 0 2px var(--ink);vertical-align:middle}
+.lkpage{position:absolute;left:51%;right:0;top:92px;bottom:0;overflow:auto;padding:4px 40px 34px 4px;display:grid;align-content:start;gap:20px;scrollbar-width:thin;scrollbar-color:#6a5444 #0000;touch-action:pan-y}
+.lkpart{display:grid;gap:11px}.lkpart h4:not(.sign){margin:0;font-size:16px;font-weight:400;color:var(--bone-dim)}
+.lkgrid{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}.lkgrid.colours{grid-template-columns:repeat(auto-fill,minmax(58px,1fr))}
+.tile{position:relative;display:grid;justify-items:center;align-content:start;gap:3px;padding:8px 3px 7px;background:#1a110fa8;border:0;border-radius:0;font-size:14px;line-height:1.1;color:var(--bone);text-shadow:none!important}
+.tile img{height:68px;width:auto;image-rendering:pixelated}.crgrid .tile img{height:76px}
+.tile span{max-width:100%;text-align:center}.tile small{font-size:13px;color:var(--bone-dim)}
+.tile .lvb,.tile .cratepic{position:absolute;left:5px;top:5px}.tile .lvb{min-width:19px;height:19px;font-size:16px}
+.tile .chip{display:block;width:34px;height:28px;background:linear-gradient(135deg,var(--c) 55%,var(--d) 55%);box-shadow:0 0 0 2px var(--ink)}
+.tile.col span{font-size:12px}
+.tile:hover{background:#2e1f18d0}.tile.on{background:linear-gradient(#5a3517e0,#2e1c10e0);box-shadow:inset 0 -4px 0 #ffb03c}.tile.on span{color:var(--gold)}
+.tile.locked img,.tile.locked .chip{filter:brightness(.45) saturate(.6)}.tile.locked span{color:var(--bone-mute)}.tile.locked small{color:var(--gold)}.tile.trying{box-shadow:inset 0 0 0 2px var(--bone-dim)}.tile.trying img,.tile.trying .chip{filter:none}
+.crgrid .tile small,.tile[data-ck] small{color:var(--tier)}
+.tile strong{position:absolute;right:4px;top:5px;padding:0 5px 1px;font-size:12px;font-weight:400;color:#10180a;background:var(--olive)}
+.crshow{display:flex;align-items:center;gap:16px}.crshow canvas{width:270px;height:155px;image-rendering:pixelated;flex:none;background:linear-gradient(#26331c,#3a4d26)}.crshow div{display:grid;gap:6px}.crshow b{font-size:22px;font-weight:400;line-height:1.05}.crshow span{font-size:15px}
+/* ---- Rewards: the road of levels over the crates ---- */
+#crates{display:grid;gap:30px}.rw{display:grid;gap:16px}
+#road{list-style:none;margin:0;padding:0;display:flex;align-items:flex-end;min-height:150px}
+#road li{position:relative;flex:.55 1 0;display:grid;justify-items:center;align-content:end;gap:7px;padding-bottom:30px}#road li.prize{flex:1.5 1 0}
+#road li button{background:none;border:0;padding:0;display:grid;justify-items:center;gap:3px;font-size:12.5px;line-height:1.05;color:var(--bone)}#road li button img{height:52px;width:auto;object-fit:contain;image-rendering:pixelated}#road li button span{min-height:27px;display:grid;align-items:end;text-align:center}
+#road li:not(.got) button img{filter:brightness(.5) saturate(.6)}#road li:not(.got) button{color:var(--bone-mute)}#road li button:hover{color:var(--gold)}#road li button:hover img{filter:none}
+#road li u{position:absolute;left:0;right:0;bottom:39px;height:6px;background:#3a2c24;box-shadow:0 2px 0 var(--ink),0 -2px 0 var(--ink)}#road li u::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p);background:#ffb03c}
+#road li>.lvb{position:relative;z-index:1}#road li>.cratepic{position:absolute;bottom:2px;width:20px;height:16px}
+#road li.next>.lvb::after{content:"";position:absolute;left:50%;bottom:27px;width:14px;height:18px;margin-left:-7px;background:var(--flame) 0 0/100% 100%;image-rendering:pixelated}#road li.next.prize>.lvb::after{display:none}#road li.next button{color:var(--gold)}
+.crbody{display:grid;grid-template-columns:270px minmax(0,1fr);gap:40px;align-items:start}
+.crnow{display:grid;justify-items:center;gap:9px}.crnow canvas{width:120px;height:108px;image-rendering:pixelated}.crnow b{font-size:20px;font-weight:400}.crnow .big{min-width:170px}
+.crhow{display:grid;gap:12px;max-width:560px}
+.crways,#daily{list-style:none;margin:0;padding:0;display:grid;align-content:start;gap:12px;font-size:16px}.crways li,#daily li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:baseline}.crways small,#daily small{font-size:14px;color:var(--bone-dim)}
+.crways li i{grid-column:1/-1;height:6px;position:relative;background:#3a2c24;box-shadow:0 0 0 2px var(--ink)}.crways li i::after{content:"";position:absolute;inset:0 auto 0 0;width:var(--p);background:#e0a468}
+#daily{gap:6px;font-size:14px;color:var(--bone-dim);padding-left:20px}.done span{color:var(--olive)}.done small{color:var(--olive)!important}
+/* ---- Friends ---- */
+#menu[data-page=friends] .lobby-panel .tab{left:48%}
+#friends{display:grid;gap:12px;font-size:16px;line-height:1.4;color:var(--bone)}#friends h3{margin:10px 0 0;font-size:22px;font-weight:400;line-height:1.1;color:var(--gold)}#friends p{margin:0;color:var(--bone-dim);font-size:15px}#friends .who{font-size:14px;color:var(--bone-dim)}#friends .cap{color:var(--bone)}
+.frbtns{display:flex;flex-wrap:wrap;gap:9px}.joinrow{display:flex;gap:9px}.joinrow input{flex:1;max-width:230px;background:#120c10b0;border:0;padding:8px 11px;font:inherit;font-size:16px;color:#f7ecd6;box-shadow:inset 0 -2px 0 #6a5038;outline:0;text-shadow:none}.joinrow input:focus{box-shadow:inset 0 -2px 0 var(--gold)}#joinCode{max-width:120px;letter-spacing:.2em;text-transform:uppercase}
+.codebox{display:flex;align-items:center;gap:18px}.codebox b{font:400 46px/1 var(--display);letter-spacing:.14em;color:var(--gold);user-select:text;-webkit-user-select:text}
+.roomlist{list-style:none;margin:0;padding:0;display:grid;gap:7px}.roomlist li{display:flex;align-items:center;gap:9px;min-height:32px}.roomlist i{font-style:normal;color:var(--gold)}.roomlist small{color:var(--bone-dim)}.roomlist .sp{flex:1}.roomlist .word{padding:4px 10px 5px;font-size:14px}.roomlist .dot{width:9px;height:9px;background:#5a4a40;box-shadow:0 0 0 2px var(--ink)}.roomlist .dot.on{background:var(--olive)}
+#frSug{display:grid;max-width:320px;background:#1a110fe6}#frSug button{display:flex;justify-content:space-between;background:none;border:0;padding:7px 11px;font-size:15px;text-align:left}#frSug button:hover{color:var(--gold)}#frSug small{color:var(--bone-dim)}.frforget{margin-top:16px}
+/* how to play, Playtest */
+#tab-howto,#tab-playtest{max-width:860px}
+/* ---- waiting for a match ---- */
+#tip{grid-column:1/-1;flex-basis:100%;margin:0;font-size:14px;line-height:1.35;color:var(--bone-dim)}#mmBox{flex-wrap:wrap;max-width:420px}
+/* ---- phones ---- */
+@media (max-height:500px){
+  .lobby-brand{left:max(16px,env(safe-area-inset-left));top:10px}#emblem{width:32px;height:32px}.logo h1{font-size:26px}
+  .lobby-nav{left:max(16px,env(safe-area-inset-left));top:54px;gap:0}.lobby-nav button{font-size:17px;padding:7px 12px 7px 0;gap:9px}.lobby-nav button img{width:15px;height:15px}
+  .lobby-me{right:max(16px,env(safe-area-inset-right));top:12px}.lobby-info{left:max(16px,env(safe-area-inset-left));bottom:10px;gap:4px}#dayLine{font-size:13px}.ver{font-size:11px}
+  .lobby-play{right:max(16px,env(safe-area-inset-right));bottom:16px;width:176px;gap:7px}#modePick button{padding:8px 4px 7px}#modePick button b{font-size:15px}#playBtn{font-size:36px;padding:7px 0 12px}#playBtn:disabled{font-size:16px}
+  .panel-head{left:max(16px,env(safe-area-inset-left))!important;top:10px;gap:14px}.panel-head b{font-size:22px}.back{font-size:16px;padding:8px 8px 8px 0}
+  .lobby-panel .tab{inset:48px 0 0;padding:0 max(16px,env(safe-area-inset-right)) 14px max(16px,env(safe-area-inset-left))}
+  .lkname{left:max(16px,env(safe-area-inset-left));bottom:12px;width:auto;gap:6px}#lkName{width:106px;font-size:16px;padding:5px 8px}#lkRandom{font-size:0;gap:0;padding:8px 10px}
+  .lktabs{left:34%;top:48px;gap:0}.lktabs button{font-size:14.5px;padding:6px 6px 6px 0}.lktabs button:nth-child(5){margin-top:4px}.lktabs button.on::before{left:-15px;top:7px;width:10px;height:13px}
+  .lkpage{left:47%;top:46px;padding:4px max(14px,env(safe-area-inset-right)) 14px 4px;gap:13px}.lkgrid{gap:6px;grid-template-columns:repeat(auto-fill,minmax(76px,1fr))}.tile{font-size:12px;padding:5px 2px}.tile img{height:51px}.crgrid .tile img{height:57px}.tile small{font-size:11.5px}.sign{font-size:16px}.sign small{font-size:12.5px}.crshow canvas{width:150px;height:86px}.crshow b{font-size:18px}
+  #crates{gap:12px}.rw{gap:8px}#road{min-height:112px}#road li{padding-bottom:24px;gap:4px}#road li button{font-size:10.5px}#road li button img{height:39px}#road li button span{min-height:22px}#road li u{bottom:32px;height:4px}#road .lvb{min-width:18px;height:18px;font-size:15px}#road li>.cratepic{width:16px;height:13px}#road li.next>.lvb::after{bottom:21px;width:11px;height:14px}
+  .crbody{grid-template-columns:150px minmax(0,1fr);gap:18px}.crnow{gap:5px}.crnow canvas{width:60px;height:54px}.crnow b{font-size:16px}.crnow .big{min-width:120px;font-size:22px}.crways{font-size:13px;gap:8px}.crways small,#daily small{font-size:12px}#daily{font-size:12.5px;gap:6px}
+  #menu[data-page=friends] .lobby-panel .tab{left:38%}#friends{gap:8px;font-size:14px}#friends h3{font-size:18px;margin:4px 0 0}#friends p{font-size:13px}#spots>*{font-size:12px}
+}
+@media (max-width:760px) and (min-height:501px){.lobby-me{top:84px}.lktabs{left:34%}}
+@media (prefers-reduced-motion:reduce){#lobbyBg,#shade,.lobby-panel{transition:none!important;animation:none!important}}
 
 </style>
 </head>
@@ -1362,62 +1226,41 @@ kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
 </div>
 
 <div id="menu">
+  <div id="shade" aria-hidden="true"></div>
+  <div id="spots"></div>
   <div class="lobby">
-    <header class="lobby-top">
-      <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthenfell</h1><p class="sub">colors v colors</p></div></div></div>
-      <nav class="lobby-nav">
-        <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
-        <button type="button" data-panel="crates"><img data-ui="crate" alt="">Crates</button>
-        <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
-        <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
-        <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
-        <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
-        <button type="button" id="acctBtn" data-account="login"><img data-ui="person" alt=""><span>Log in</span></button>
-        <button type="button" id="quitBtn">Quit</button>
-        <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
-      </nav>
-    </header>
-    <aside class="lobby-side">
-      <div class="card" id="welcome" hidden>
-        <b class="cap">Welcome to Hearthenfell</b>
-        <p>Three colors, three forts. Each team guards its <b>Hearth</b>.</p>
-        <p>Chop trees, wall in your Hearth, then raid the others and put their fire out. First to 100 points wins.</p>
-        <p class="hint">Press Play: your first match shows you how, one step at a time.</p>
-      </div>
-      <div class="card" id="levelCard">
-        <div class="lvrow"><span class="lvbadge" id="lvBadge">1</span><div class="lvinfo"><b>Level</b><div class="xpbar"><i id="lvFill"></i></div><small id="lvText"></small></div></div>
-        <p id="lvNext"></p>
-        <p id="records"></p>
-      </div>
-      <div class="card" id="dailyCard"><b class="cap">Today's challenges</b><ul id="daily"></ul></div>
-    </aside>
-    <section class="lobby-stage">
-      <p class="squad" id="squadName">Your six</p>
-      <div class="party" id="party">
-        <canvas id="stage" width="200" height="40" aria-hidden="true"></canvas>
-        <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b><button type="button" id="meLv" data-panel="progress">Level 1</button></div>
-      </div>
-    </section>
-    <footer class="lobby-foot">
-      <div class="lobby-info">
-        <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v0.17.3</p><span>made by</span><canvas id="brand" aria-label="InspiraPixel"></canvas></div>
-      </div>
-      <div class="lobby-play card">
-        <div id="modePick" role="radiogroup" aria-label="Team size"></div>
-        <p id="modeNote"></p>
-        <button type="button" id="playBtn" class="big">Play</button>
-      </div>
-    </footer>
-    <aside class="lobby-panel" id="lobbyPanel" hidden>
-      <div class="panel-head"><b id="panelTitle"></b><button type="button" id="panelClose" aria-label="Close">×</button></div>
+    <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><h1>Hearthenfell</h1></div></div>
+    <nav class="lobby-nav">
+      <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
+      <button type="button" data-panel="crates"><img data-ui="crate" alt="">Rewards</button>
+      <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
+      <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
+      <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
+      <button type="button" id="quitBtn"><img data-ui="exit" alt="">Quit</button>
+      <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""><span>Full screen</span></button>
+    </nav>
+    <div class="lobby-me">
+      <button type="button" id="meName" data-panel="locker">You</button>
+      <button type="button" id="meLv" data-panel="crates"><span id="lvText">Level 1</span><i class="xpbar"><i id="lvFill"></i></i></button>
+      <button type="button" id="acctBtn" data-account="login"><span>Log in</span></button>
+    </div>
+    <div class="lobby-info">
+      <button type="button" id="dayLine" data-panel="crates"></button>
+      <p class="ver" id="ver">Early access · v0.17.3</p>
+    </div>
+    <div class="lobby-play">
+      <div id="modePick" role="radiogroup" aria-label="Team size"></div>
+      <button type="button" id="playBtn" class="big">Play</button>
+      <p id="modeNote"></p>
+    </div>
+    <section class="lobby-panel" id="lobbyPanel" hidden>
+      <header class="panel-head"><button type="button" id="panelClose" class="back">Back</button><b id="panelTitle"></b></header>
       <div class="tab" id="tab-locker"><div id="locker"></div></div>
       <div class="tab" id="tab-crates" hidden><div id="crates"></div></div>
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
-      <div class="tab" id="tab-progress" hidden></div>
-    </aside>
+    </section>
   </div>
 </div>
 
@@ -1474,7 +1317,7 @@ kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
   <div id="pcLines" aria-live="polite"></div>
   <form id="pcForm" autocomplete="off"><input id="pcIn" type="text" enterkeyhint="send" spellcheck="false" aria-label="Say something to your party" placeholder="Message your party"><button type="submit">Send</button></form>
 </div>
-<div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
+<div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><p id="tip"></p><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
 <div id="account" role="dialog" aria-modal="true" aria-label="InspiraPixel account" tabindex="-1" hidden><div class="ac-in">
@@ -4738,7 +4581,15 @@ function mechSprite(view, pose, leg, col, shade, light) {
   });
 }
 
-return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, spritesKept, dropSprites, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, battered, doorBlock, palisadeSprite, doorSprite, hearthSprite, hearthFlag, mortarMouth, mortarFire, buildingSprite, PANES, removeIcon, tentSprite, groundShadow, MECH_SLAM, MECH_ARM, mechShift, mechArm, MECH_AX, mechSprite };
+// ---- small pictures of the Fireside look (style.css): a flame in a team's colors (out: only embers and smoke), and a heart ----
+const FLAME = ['....a....', '...aa....', '...aaa...', '..aaba.a.', '.aabbaaa.', '.abbbbaa.', 'aabbdbbaa', 'abbddbbba', 'abbdddbba', 'abbdddbba', '.abbdbba.', '..aaaaa..'], EMBERS = ['....s....', '...s.....', '....s....', '.....s...', '....ss...', '...s.....', '....s....', '.........', '..a...a..', '.aba.aba.', 'abbbabbba', '.aaaaaaa.'];
+const HEART = ['.rr...rr.', 'rppr.rrrr', 'rprrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '..rrrrr..', '...rrr...', '....r....'];
+const smallPic = (rows, cols) => 'url(' + makeSprite(rows, cols).toDataURL() + ')';
+const flameURL = (dark, mid, light) => smallPic(FLAME, { a: dark, b: mid, d: light });
+const embersURL = () => smallPic(EMBERS, { a: '#4a403a', b: '#8a4a30', s: '#8f8a84' });
+const heartURL = () => smallPic(HEART, { r: '#d9493b', p: '#ffb3a6' });
+
+return { OUTLINE, INK, PAL, h2, mkCanvas, pixelsOf, spritePixels, pixelCanvas, makeSprite, flipCanvas, solidCanvas, rotPixels, rotCanvas, ellipse, pline, CHESTS, CRATE_SPR, CRATE_OPEN, ITEM_SPR, SPELL_COL, STARRY, itemSprite, iconURL, treeKind, spritesKept, dropSprites, treeSprite, rockSprite, fallenSprite, stumpSprite, pebblesSprite, bushSprite, WALL_H, wallSprite, PAL_H, palisadeTile, doorTile, battered, doorBlock, palisadeSprite, doorSprite, hearthSprite, hearthFlag, mortarMouth, mortarFire, buildingSprite, PANES, removeIcon, tentSprite, groundShadow, MECH_SLAM, MECH_ARM, mechShift, mechArm, MECH_AX, mechSprite, flameURL, embersURL, heartURL };
 })();
 
 // ---- client/birds.js ----
@@ -4884,7 +4735,7 @@ const CHALLENGES = [
   { id: 'wreck', text: 'Wreck 3 enemy buildings', n: 3, stat: me => me.wrecked },
   { id: 'win', text: 'Win 2 matches', n: 2, stat: (me, m, won) => (won ? 1 : 0) },
   { id: 'damage', text: 'Deal 3000 damage', n: 3000, stat: me => Math.round(me.dmgDealt) },
-  { id: 'ships', text: 'Open 2 supply crates', n: 2, stat: me => me.ships },
+  { id: 'ships', text: 'Open 2 shipments', n: 2, stat: me => me.ships },
   { id: 'play', text: 'Play 3 matches', n: 3, stat: () => 1 },
 ];
 // The day's three, picked from the date (YYYY-MM-DD) so everyone gets the same ones.
@@ -11043,10 +10894,9 @@ function sizeHud() {
   screenW = innerWidth;
   const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3.6 : 1.6, innerHeight / 600, innerWidth / 1066));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
-  if (ITCH) {                                          // full screen: the lobby fills it, drawn bigger the bigger the screen
-    const lz = innerHeight <= 500 ? 1 : Math.max(1, Math.min(3.4, innerHeight / 640, innerWidth / 1160));
-    for (const el of [document.querySelector('.lobby'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); }
-  }
+  // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
+  { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
+    for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }
   for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
@@ -11243,7 +11093,7 @@ function updateHud(m, me, o) {
   if (dead) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
-    const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
+    const how = !k ? (d.w === 'crate' ? 'Flattened by a shipment' : d.w === 'fire' ? 'Burned' : 'You fell')
       : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
@@ -12058,33 +11908,22 @@ function drawWordmark(c, s = 2, upto = 99, dots = true, col = '#b9a78b') {
     ox += rows[0].length + 1;
   });
 }
-function drawBrand() { drawWordmark($('brand'), 2); }
-
 function buildMenu(onPlay) {
-  drawBrand();
-  // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', progress: 'Your progress', crates: 'Crates' };
+  // The lobby's pages: Customize, Rewards, Friends, How to play. One at a time, over the whole screen; the view of your fort moves with them (fort.js, lobby.js).
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', crates: 'Rewards' };
   let closing = 0;
   const open = name => {
     if (name === 'settings') { document.dispatchEvent(new CustomEvent('opensettings')); return; }
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
     clearTimeout(closing); panel.classList.remove('closing');
-    // Closing: it fades out just as it is, and only then is it emptied. (Its name went at once before, and with it its width: a wide menu shrank to half as it left.)
-    const cards = into => { for (const id of ['levelCard', 'dailyCard']) into.appendChild($(id)); }, side = document.querySelector('.lobby-side');
-    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); panel.dataset.open = ''; cards(side); }, 200); }
-    else { panel.hidden = false; panel.dataset.open = name; }
-    $('panelTitle').textContent = TITLES[name] || '';
-    for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
-    for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
-    $('menu').classList.toggle('panel-open', !same);
-    $('menu').classList.toggle('lk-open', !same && name === 'locker');   // Customize is wider
-    if (!same) document.dispatchEvent(new CustomEvent('panelopen', { detail: name }));
-    // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
-    // panel while it's open (on a phone the left side has no room, so this is where they're seen)
-    if (!same) cards(name === 'progress' ? $('tab-progress') : side);
+    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); panel.dataset.open = ''; }, 200); }   // (it fades out just as it is, and only then is it emptied)
+    else { panel.hidden = false; panel.dataset.open = name; $('panelTitle').textContent = TITLES[name] || ''; for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name; }
+    $('menu').classList.toggle('panel-open', !same); $('menu').dataset.page = same ? '' : name;
+    document.dispatchEvent(new CustomEvent('panelopen', { detail: same ? '' : name }));
   };
-  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
+  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });
   $('panelClose').addEventListener('click', () => { const p = $('lobbyPanel'); if (!p.hidden && !p.classList.contains('closing')) open(p.dataset.open); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden && !$('lobbyPanel').hidden && $('setBox').hidden && $('crateBox').hidden && $('account').hidden) { e.preventDefault(); if (/^(INPUT)$/.test((document.activeElement || {}).tagName || '')) document.activeElement.blur(); else $('panelClose').click(); } });
   const rows = $('ptRows');
   const drawPt = () => {
     rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {
@@ -12103,16 +11942,11 @@ function buildMenu(onPlay) {
   $('playBtn').addEventListener('click', onPlay);
   showRecords();
 }
+const dailyHTML = () => { const D = daily(); return D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><small>${D.done[i] ? 'Done' : `${D.prog[i]} of ${c.n}`}</small></li>`).join(''); };
 function showRecords() {
-  const r = Records, L = myLevel(), nx = nextUnlock(topLevel());
-  const fresh = !r.matches; $('welcome').hidden = !fresh; $('dailyCard').classList.toggle('later', fresh);   // a first visit: a welcome instead of challenges
-  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
-  $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
-  $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
-  $('lvText').textContent = `${L.into} / ${L.need} XP`;
-  $('lvNext').innerHTML = nx ? `Next: <b>${esc(nx.name)}</b> at level ${nx.level}` : 'Everything unlocked';
-  const D = daily();
-  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.min(100, Math.round((D.prog[i] / c.n) * 100))}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('') + (cratesLeft() || Records.daily.crate ? `<li class="dcrate${Records.daily.crate ? ' done' : ''}"><b class="cratepic" aria-hidden="true"></b><span>All three</span><small>${Records.daily.crate ? 'Done' : 'A crate'}</small></li>` : '');
+  const L = myLevel(), D = daily(), n = D.done.filter(Boolean).length;
+  $('lvText').textContent = 'Level ' + L.level; $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
+  $('dayLine').innerHTML = `Today’s challenges <b>${n === 3 ? 'done' : `${n} of 3`}</b>`; $('dayLine').hidden = !Records.matches;   // (they wait for your first match)
 }
 
 function howtoHTML(touch) {
@@ -12122,7 +11956,7 @@ function howtoHTML(touch) {
     ['Attack', 'Tap or hold the red button. Drag it to aim by hand'],
     ['Roll', 'Dodges anything for a moment. Costs stamina'],
     ['Build', 'Pick a piece, then tap the ground, or drag a line of walls. Hold one of your pieces to upgrade or remove it'],
-    ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
+    ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a shipment'],
     ['Firebomb', 'Tap to throw, or drag to aim. Burns wooden walls'],
     ['Spells', 'One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
     ['The Mortar', 'Get on, drag its button to aim, let go to fire. It hits anything where its shell lands, over walls, but not right beside it'],
@@ -12134,7 +11968,7 @@ function howtoHTML(touch) {
     ['Attack', `Click, or ${K('atk')}: it goes where you point. Hold to keep swinging or draw a bow`],
     ['Roll', `${K('roll')} or right click. Dodges anything for a moment. Costs stamina`],
     ['Build', `${K('build')}, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it`],
-    ['Open · take', `${K('use')}. Hold it on a supply crate. ${K('upgrade')} upgrades a weapon at your armory`],
+    ['Open · take', `${K('use')}. Hold it on a shipment. ${K('upgrade')} upgrades a weapon at your armory`],
     ['Heal · swap', `${K('heal')} · ${K('swap')}, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>`],
     ['Firebomb', `${K('fire')}. Burns wooden walls`],
     ['Spells', `${K('cast')}. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows`],
@@ -12238,14 +12072,116 @@ function showResults(m, me, prog) {
   anim = requestAnimationFrame(tick);
 }
 
-return { Settings, Dev, setDev, matchRules, Records, SaveHook, saveKeep, saveLoad, saveRecords, saveSettings, today, myLevel, topLevel, daily, cratesLeft, giveCrates, foundCrate, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, drawBrand, buildMenu, showRecords, howtoHTML, teamTables, showResults };
+return { Settings, Dev, setDev, matchRules, Records, SaveHook, saveKeep, saveLoad, saveRecords, saveSettings, today, myLevel, topLevel, daily, cratesLeft, giveCrates, foundCrate, unlocksBetween, nextUnlock, leaveCost, recordMatch, drawWordmark, buildMenu, dailyHTML, showRecords, howtoHTML, teamTables, showResults };
+})();
+
+// ---- client/fort.js ----
+const __client_fort_js = (() => {
+const { treeSprite, rockSprite, palisadeTile, buildingSprite, hearthSprite, hearthFlag, ellipse, PANES } = __client_art_js;
+const { bonfire } = __client_parts_js;
+const { bodyFrames, place } = __client_body_js;
+const { drawAura } = __client_auras_js;
+const { Land, LAND_GROUNDS, SNOW } = __client_land_js;
+const { TEAMS } = __shared_data_js;
+// THE LOBBY'S PLACE: your own fort in the evening, you by the Hearth, room round the fire for friends (the Fireside look Connor and their brother picked, 27 Dec).
+// Drawn with the game's own pictures, every pixel the same size. What stands still is drawn once; only the fire, its light and the people move, on a canvas about 300
+// pixels wide, 30 times a second at most. No match runs behind the lobby any more: on a cheap Chromebook that was most of the work.
+// The view: 'home', 'look' (close to you: Customize), 'friends' (closer to the fire), 'far' (Rewards: the fort steps back into the dark).
+
+
+
+
+
+
+
+
+const $ = id => document.getElementById(id);
+const Fort = { px: 0, W: 0, H: 0, fx: 0, fy: 0, view: 'home', at: { x: 0, y: 0, s: 1 } };
+const S = { key: '', still: null, front: null, lights: [], lit: [], last: 0, hs: null };
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5], TM = TEAMS[0];
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Where people stand, from the fire: you first, then your friends as they come.
+const SEATS = [[-31, 9, 'fdiag', false], [44, -4, 'fdiag', true], [-54, -5, 'fdiag', false], [20, 22, 'back', false], [66, 13, 'side', true], [-10, 27, 'back', false]];
+
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function build() {
+  const px = Math.max(2, Math.round(innerHeight / 168)), W = Math.ceil(innerWidth / px), H = Math.ceil(innerHeight / px), key = [px, W, H, Land.id].join(); if (key === S.key) return;
+  S.key = key; const fx = Math.round(W * 0.56), fy = Math.round(H * 0.67); Object.assign(Fort, { px, W, H, fx, fy });
+  const c = $('lobbyBg'); c.width = W; c.height = H; Object.assign(c.style, { width: W * px + 'px', height: H * px + 'px' });
+  let sd = 7; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, pic = (q, s, X, Y) => q.drawImage(s.c, Math.round(X) - s.ax, Math.round(Y) - s.ay), G = LAND_GROUNDS[Land.id];
+  const still = S.still = canvas(W, H), g = still.getContext('2d'), front = S.front = canvas(W, H), f = front.getContext('2d');
+  // the ground, trodden bare round the fire
+  g.fillStyle = G.grass[1]; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < W * H * 0.1; i++) { const X = (R() * W) | 0, Y = (R() * H) | 0; g.fillStyle = G.grass[(R() * 4) | 0]; g.fillRect(X, Y, 1 + (R() * 2 | 0), 1); }
+  for (let Y = Math.max(0, fy - 40); Y < H; Y++) for (let X = Math.max(0, fx - 96); X < Math.min(W, fx + 90); X++) { const d = Math.hypot((X - fx + 6) / 78, (Y - fy - 4) / 30) + (R() - 0.5) * 0.16; if (d < 1) { const n = R(); g.fillStyle = d < 0.86 ? (n < 0.08 ? G.dirt[3] : n > 0.93 ? G.dirt[2] : G.dirt[1]) : G.dirt[2]; g.fillRect(X, Y, 1, 1); } }
+  for (let i = 0; i < 90; i++) { const X = (R() * W) | 0, Y = (R() * H) | 0; if (Math.hypot((X - fx) / 90, (Y - fy) / 38) < 1) continue; g.fillStyle = G.forest[1]; g.fillRect(X, Y, 1, 2); g.fillRect(X + 2, Y - 1, 1, 3); if (i % 6 === 0 && Land.id === 'green') { g.fillStyle = ['#f0e4cc', '#ebc152', '#e88aa8'][i % 3]; g.fillRect(X + 1, Y - 2, 1, 1); } }
+  // the forest behind the wall, the wall, what's built inside it
+  const wall = Math.round(H * 0.36), trees = []; for (let X = -10; X < W + 16; X += 11 + R() * 9) trees.push([X, wall - 14 - R() * 9, (R() * 9) | 0], [X + 6, wall - 30 - R() * 10, (R() * 9) | 0]);
+  trees.sort((a, b) => a[1] - b[1]); for (const [X, Y, v] of trees) pic(g, treeSprite(v), X, Y);
+  for (let X = -4; X < W + 16; X += 16) { const s = palisadeTile(10, TM.color); g.drawImage(s.c, X - s.ax, wall - 16 - s.ay); }
+  g.globalAlpha = 0.28; g.fillStyle = '#0c1410'; g.fillRect(0, wall, W, 3); g.globalAlpha = 1;
+  const B = (k, X, Y, odds) => { pic(g, buildingSprite(k, TM.color, TM.shade, TM.light, 0, 0, odds), X, Y); return [Math.round(X), Math.round(Y), k]; };
+  S.lit = [B('armory', fx + 44, wall + 22, 1), B('mill', fx - 82, wall + 18, 1), B('tower', fx + 92, wall + 26, 2)]; pic(g, rockSprite(1), fx - 104, wall + 34);
+  for (const [X, Y, w] of [[fx - 52, fy - 13, 11], [fx + 44, fy - 12, 11]]) { ellipse(g, X + 1, Y + 2, w, 3, '#2a1d14'); for (const [a, b, q, h, col] of [[-w, -4, w * 2, 7, '#1c1512'], [1 - w, -3, w * 2 - 2, 5, '#6b4528'], [1 - w, -3, w * 2 - 2, 1, '#8a5a34'], [1 - w, -2, 2, 3, '#d8b98a']]) { g.fillStyle = col; g.fillRect(X + a, Y + b, q, h); } }
+  // near the edges, dark leaves close to you
+  for (const [X, Y, v] of [[-2, H + 6, 0], [16, H + 16, 5], [W + 2, H + 10, 6], [W - 20, H + 20, 2], [2, H * 0.62, 8]]) pic(f, treeSprite(v, false), X, Y); f.globalCompositeOperation = 'source-atop'; f.fillStyle = 'rgba(12,16,34,.72)'; f.fillRect(0, 0, W, H);
+  // the fire's light, three sizes of it to flicker between, in eight steps with a pixel pattern where they meet
+  S.lights = [0, 1, 2].map(k => {
+    const l = canvas(W, H), n = l.getContext('2d'), D = n.createImageData(W, H);
+    for (let Y = 0; Y < H; Y++) for (let X = 0; X < W; X++) {
+      const q = (BAYER[(Y & 3) * 4 + (X & 3)] / 16 - 0.5) * 0.13; let a = Math.max(0, 1 - Math.hypot(X - fx, (Y - fy) * 1.5) / (92 + k * 5)); a = Math.max(0, Math.min(1, Math.round((a * a * 1.25 + q) * 8) / 8));
+      for (const [lx, ly, kind] of S.lit) { const e = Math.hypot(X - lx - (kind === 'armory' ? 14 : 20), (Y - ly - 2) * 1.6) / 24; if (e < 1) a = Math.max(a, Math.round(((1 - e) * 0.45 + q) * 8) / 8); }
+      const i = (Y * W + X) * 4; D.data[i] = 92 + 163 * a; D.data[i + 1] = 98 + 118 * a; D.data[i + 2] = 158 - 6 * a; D.data[i + 3] = 255;
+    }
+    n.putImageData(D, 0, 0); return l;
+  });
+  S.hs = hearthSprite(TM.color); Fort.fresh = true;
+}
+const SPARKS = Array.from({ length: 16 }, (_, i) => ({ p: i / 16, s: (i * 2.7) % 6 }));
+// One person, feet at x, y.
+function person(x, p, t) {
+  const F = bodyFrames(p.look), set = F[p.dir] || F.front, fr = p.step ? (Math.floor(t * 6) % 2 ? set.walk : set.walk2 || set.idle) || set.idle : set.idle, img = p.flip ? fr.f : fr.n, q = place(fr, p.x, p.y, !!p.flip), b = Math.sin(t * 2.2 + p.x) > 0.3 && !p.step ? 1 : 0, hip = Math.max(4, fr.foot - 2);
+  if (p.aura) drawAura(x, p.aura, p.x, p.y, t, true);
+  x.drawImage(img, 0, hip, img.width, img.height - hip, q.dx, q.dy + hip, img.width, img.height - hip); x.drawImage(img, 0, 0, img.width, hip, q.dx, q.dy + b, img.width, hip);
+  if (p.aura) drawAura(x, p.aura, p.x, p.y, t, false);
+}
+// people: [{ look, aura, seat, dir?, flip?, step? }]
+function drawFort(people, now = performance.now() / 1000) {
+  build(); if (now - S.last < 0.03 && !Fort.fresh) return; S.last = now; Fort.fresh = false;
+  const { W, H, fx, fy } = Fort, c = $('lobbyBg'), x = c.getContext('2d'), t = calm() ? 1 : now; x.imageSmoothingEnabled = false;
+  x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.drawImage(S.still, 0, 0); x.drawImage(S.hs.c, fx - S.hs.ax, fy - S.hs.ay);
+  const all = people.map(p => { const [a, b, dir, flip] = SEATS[p.seat % SEATS.length]; return { dir, flip, ...p, x: fx + a, y: fy + b }; }).sort((a, b) => a.y - b.y);
+  for (const p of all) { const dx = p.x - fx, dy = (p.y - fy) * 1.3, L = Math.hypot(dx, dy) || 1; x.globalAlpha = 0.3; for (let i = 0; i < 12; i++) ellipse(x, Math.round(p.x + dx / L * i * 1.4), Math.round(p.y + dy / L * i * 0.8), Math.max(1, 5 - i * 0.2), 2, '#0b0d18'); x.globalAlpha = 1; if (p.y < fy + 2) person(x, p, t); }
+  const near = all.filter(p => p.y >= fy + 2); for (const p of near) person(x, p, t);
+  x.globalCompositeOperation = 'multiply'; x.drawImage(S.lights[[0, 1, 2, 1][Math.floor(t * 9) & 3]], 0, 0); x.globalCompositeOperation = 'source-over';
+  for (const [lx, ly, k] of S.lit) for (const [a, b, w, h] of PANES[k] || []) { x.fillStyle = '#ff9a3c'; x.fillRect(lx + a, ly + b, w, h); x.fillStyle = '#ffd463'; x.fillRect(lx + a + 1, ly + b, Math.max(1, w - 2), Math.max(1, h - 1)); }
+  bonfire(x, fx, fy - 6, 1, t, TM.flame, 1); hearthFlag(x, fx + 16, fy - 35, t, TM.color, TM.shade, TM.light);
+  for (const s of SPARKS) { const p = (t * 0.32 + s.p) % 1; x.globalAlpha = 1 - p; x.fillStyle = p < 0.4 ? '#ffd463' : '#ff7a2b'; x.fillRect(Math.round(fx + Math.sin(s.s + t * 1.4 + p * 5) * (3 + p * 14)), Math.round(fy - 18 - p * 62), 1, 1); }
+  x.globalAlpha = 1; for (const p of near) if (p.y > fy + 16) person(x, p, t);   // (in front of the fire: never behind its flames)
+  // in the air: snow where it's snow, fireflies where it's green
+  if (Land.snow) for (let i = 0; i < 46; i++) { const v = 9 + (i % 5) * 4; x.fillStyle = SNOW[i % 3]; x.globalAlpha = 0.75; x.fillRect(((i * 47.3 + Math.sin(t * 0.7 + i) * 6 + t * 4) % W + W) % W | 0, (i * 31.7 + t * v) % H | 0, 1, 1); }
+  else if (!Land.desert) for (let i = 0; i < 9; i++) { const k = Math.sin(t * 1.3 + i * 2.1); if (k < 0.1) continue; x.globalAlpha = k; x.fillStyle = '#d8f06a'; x.fillRect(Math.round((i * 61 + 20) % W + Math.sin(t * 0.5 + i) * 9), Math.round(H * 0.42 + (i * 29) % (H * 0.5) + Math.cos(t * 0.7 + i * 3) * 6), 1, 1); }
+  x.globalAlpha = 1; x.drawImage(S.front, 0, 0);
+}
+// The view: how much closer, and what goes where on the screen (shares of its width and height). The canvas is moved, not drawn anew.
+const VIEWS = { home: null, look: [2, 0, 9, 0.2, 0.76], friends: [1.35, 31, 9, 0.29, 0.72], far: [1.06, 31, 9, 0.5, 0.67] };
+function fortView(name) { Fort.view = VIEWS[name] === undefined ? 'home' : name; aim(); }
+function aim() {
+  if (!S.key) return; const c = $('lobbyBg'), v = VIEWS[Fort.view], small = innerHeight <= 500; if (!v) { c.style.transform = 'none'; Object.assign(Fort.at, { x: 0, y: 0, s: 1 }); return; }
+  const [s, ax, ay, tx, ty] = v, X = (Fort.fx - 31 + ax) * Fort.px, Y = (Fort.fy + ay) * Fort.px, lim = (d, n) => Math.min(0, Math.max(n * (1 - s), d)), x = Math.round(lim(innerWidth * tx - s * X, innerWidth)), y = Math.round(lim(innerHeight * (small ? ty + 0.04 : ty) - s * Y, innerHeight));
+  c.style.transform = `translate(${x}px, ${y}px) scale(${s})`; Object.assign(Fort.at, { x, y, s });
+}
+// Where a spot of the scene is on the screen (from the fire, in the scene's own pixels), in the view it's going to.
+const fortSpot = (dx, dy) => ({ x: (Fort.fx + dx) * Fort.px * Fort.at.s + Fort.at.x, y: (Fort.fy + dy) * Fort.px * Fort.at.s + Fort.at.y });
+
+return { Fort, SEATS, drawFort, fortView, aim, fortSpot };
 })();
 
 // ---- client/crates.js ----
 const __client_crates_js = (() => {
 const { SKINS, SKIN_TIERS, TEAMS, WEAPONS, DEFAULT_LOOK, lookFrom } = __shared_data_js;
 const { CRATE_LEVELS, CRATE_WINS } = __shared_progress_js;
-const { Records, saveRecords, Settings, saveSettings, daily, topLevel, myLevel } = __client_menus_js;
+const { Records, saveRecords, Settings, saveSettings, daily, dailyHTML, topLevel, myLevel } = __client_menus_js;
 const { dressed, fireCols, spellCols, drawSlash, drawStreak, slashTime } = __client_skins_js;
 const { drawAura } = __client_auras_js;
 const { drawWeaponNow } = __client_render_js;
@@ -12338,20 +12274,21 @@ function still(k, i) {                                            // one moment 
   const url = c.toDataURL(); PICS.set(key, url); return url;
 }
 
-// How to get the next one: how far along each way is.
+// How to get the next one: how far along each way is, with today's three challenges under theirs.
 function waysHTML() {
   const top = topLevel(), next = (Math.floor(top / CRATE_LEVELS) + 1) * CRATE_LEVELS, L = myLevel(), up = (L.level + L.into / L.need - next + CRATE_LEVELS) / CRATE_LEVELS;
   const w = Records.wins % CRATE_WINS, D = daily(), d = D.done.filter(Boolean).length;
   const row = (text, say, k) => `<li${k >= 1 ? ' class="done"' : ''}><span>${text}</span><small>${say}</small><i style="--p:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%"></i></li>`;
-  return `<ul class="crways">${row(`Reach level ${next}`, `Level ${L.level}`, up)}${row(`Win ${CRATE_WINS} matches`, `${w} / ${CRATE_WINS}`, w / CRATE_WINS)}${row('Today’s challenges', d === 3 ? 'Done' : `${d} / 3`, d / 3)}</ul><small>Supply crates and the big chests sometimes hide one.</small>`;
+  return `<ul class="crways">${row(`Reach level ${next}`, `Level ${L.level}`, up)}${row(`Win ${CRATE_WINS} matches`, `${w} of ${CRATE_WINS}`, w / CRATE_WINS)}${row('Finish today’s challenges', d === 3 ? 'Done' : `${d} of 3`, d / 3)}</ul><ul id="daily">${dailyHTML()}</ul>`;
 }
-// ---- the panel: the crate you have, and opening it. The skins themselves are in Customize (skinTab) ----
+// The sign over what crates hold, the same everywhere: a little crate. (Levels have theirs in lobby.js: levelSign.)
+const crateSign = k => { const n = SKINS[k].filter((v, i) => i && has(k, i)).length; return `<h4 class="sign cr"><i class="cratepic"></i>Crate finds<small>${n ? `${n} found` : 'None yet: they come out of crates'}</small></h4>`; };
+// ---- the Rewards page: what's sure (the road of levels, drawn in lobby.js) over what's a surprise (crates), and opening one. The skins themselves are in Customize ----
 function drawCrates() {
-  const el = $('crates'); if (!el) return;
-  const n = Records.crates || 0, more = left().length - n; badge();
-  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more > 0 ? 'No crates yet' : 'You have every skin'}</b>` +
-    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more > 0 ? waysHTML() : ''}`;
-  const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0);
+  const el = $('crates'); if (!el) return; const n = Records.crates || 0, more = left().length - n, L = myLevel(); badge();
+  el.innerHTML = `<section class="rw lv"><h3 class="sign lv"><i class="lvb">${L.level}</i>Level rewards<small>Yours for sure when you reach the level · ${L.into} of ${L.need} XP to level ${L.level + 1}</small></h3><ol id="road"></ol></section>` +
+    `<section class="rw cr"><h3 class="sign cr"><i class="cratepic"></i>Crates<small>A surprise inside, never one you already have</small></h3><div class="crbody"><div class="crnow"><canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more > 0 ? 'No crates yet' : 'You have every skin'}</b>${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}</div>${more > 0 ? `<div class="crhow">${waysHTML()}</div>` : ''}</div></section>`;
+  const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0); document.dispatchEvent(new CustomEvent('drawroad'));
 }
 // Customize's tabs for what comes out of crates: the one you wear, moving; under it the ones you have, the rarest first.
 const newSkin = k => SKINS[k].some((v, i) => i && has(k, i) && !(Records.skinsSeen || []).includes(keyOf(k, i)));
@@ -12360,13 +12297,13 @@ const newHead = () => newSkin('head');
 const skinTabs = () => Object.keys(KINDS).map(k => ({ id: k, name: KINDS[k], crate: true, fresh: newSkin(k) }));
 function skinTab(k) {
   const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0];
-  return `<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
-    `<div class="lkgrid tiles crgrid">${skinTiles(k)}</div>` + (SKINS[k].some((v, i) => i && has(k, i)) ? '' : '<p class="hint">Open crates to find more.</p>');
+  return `<section class="lkpart">${crateSign(k)}<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
+    `<div class="lkgrid tiles crgrid">${skinTiles(k)}</div></section>`;
 }
 // A tile for each one you have, the rarest first (bare: only those out of crates, among tiles that say less).
 function skinTiles(k, bare, pic = i => still(k, i)) {
   const W = worn(k), seen = Records.skinsSeen || [], yours = SKINS[k].map((v, i) => i).filter(i => has(k, i) && (i || !bare)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
-  return yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${pic(i)}" alt=""><span>${esc(v.name)}</span>${bare ? '' : `<small>${T.name}</small>`}${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('');
+  return yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${pic(i)}" alt=""><span>${esc(v.name)}</span><small>${T.name}</small>${nw ? '<strong>New</strong>' : ''}${i ? '<i class="cratepic" aria-hidden="true"></i>' : ''}</button>`; }).join('');
 }
 function skinsShown(k) {                                    // that tab is on the screen: what's new in it has been seen
   const now = SKINS[k].map((v, i) => i).filter(i => i && has(k, i)).map(i => keyOf(k, i)).filter(q => !(Records.skinsSeen || []).includes(q));
@@ -12479,7 +12416,7 @@ function initCrates() {
 // On the results screen: the crates you have, to open there and then.
 function resultCrates() { const n = Records.crates || 0, b = $('rCrate'); b.hidden = !n; b.textContent = n > 1 ? `Open a crate (${n})` : 'Open your crate'; }
 
-return { KINDS, pickSkin, wear, drawSkin, drawCrates, anyNewSkin, newHead, skinTabs, skinTab, skinTiles, skinsShown, openCrate, initCrates, resultCrates };
+return { KINDS, pickSkin, wear, drawSkin, crateSign, drawCrates, anyNewSkin, newHead, skinTabs, skinTab, skinTiles, skinsShown, openCrate, initCrates, resultCrates };
 })();
 
 // ---- client/music.js ----
@@ -13295,22 +13232,21 @@ return { settingsOpen, fpsMode, drawSettings, openSettings, closeSettings, initS
 
 // ---- client/lobby.js ----
 const __client_lobby_js = (() => {
-const { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear } = __client_crates_js;
+const { drawFort, fortView, fortSpot, aim, Fort, SEATS } = __client_fort_js;
+const { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear, crateSign } = __client_crates_js;
 const { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } = __shared_data_js;
-const { LEVEL_XP } = __shared_progress_js;
+const { CRATE_LEVELS } = __shared_progress_js;
 const { myLevel, topLevel, Dev } = __client_menus_js;
 const { drawSettings } = __client_settings_js;
 const { PLAYTEST } = __shared_config_js;
-const { bodyFrames, place } = __client_body_js;
-const { ellipse, INK, makeSprite, PAL } = __client_art_js;
+const { bodyFrames } = __client_body_js;
+const { ellipse, INK, makeSprite, PAL, flameURL } = __client_art_js;
 const { chatMode, setChatMode, showPartyChat, partySounds } = __client_chatbox_js;
-const { Land } = __client_land_js;
 const { ITCH, HOME, APP, SELF, GUEST, copyText } = __client_itch_js;
 const { Cloud, cloudLine, syncSave } = __client_cloud_js;
 const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } = __client_online_js;
-// THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
-// Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
-// now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+// THE LOBBY: your own fort in the evening (fort.js), you and your party round the fire; what you wear (Customize) and the Friends page. Your look and name are saved
+// on this device, and with your InspiraPixel account once you're signed in.
 
 
 
@@ -13328,19 +13264,18 @@ const { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, s
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
+const L = { dir: 'fdiag', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
 const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag-', 'side-', 'fdiag-'];   // the turn on the stage: all the way round, an eighth at a time (-: the other side, the same picture flipped)
 
 const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
 
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 function initLobby(settings, save) {
-  L.settings = settings; L.save = save;
+  L.settings = settings; L.save = save; document.documentElement.style.setProperty('--flame', flameURL('#c08a10', '#ffd23f', '#fff6c8'));   // (beside the word you're on: style.css)
   L.startOver = () => { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }; L.plainRules = () => { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); };   // (Settings' buttons)
-  document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
-  $('meCanvas').addEventListener('click', () => { L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; L.walkT = 0; });
+  $('shade').addEventListener('click', e => { if (Fort.view !== 'look' || e.clientX > innerWidth * 0.38) return; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; });   // (a click on you turns you round)
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
-  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
   $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); else if (e.key === 'Escape') hideSug(); });
   // As you type a name: the closest names of people who've played, to tap (it fills the box; then Add)
@@ -13386,6 +13321,8 @@ function initLobby(settings, save) {
       settings.look = Object.assign({}, settings.look || {}, c, { head: 0 }); save(); drawLocker();   // (the rest from crates stays on)
     }
   });
+  $('crates').addEventListener('click', e => { const b = e.target.closest('[data-road]'); if (!b) return; const [k, i] = b.dataset.road.split(':'); L.lkTab = CLOTHES.find(t => t.parts.some(p => p[0] === k)).id;   // (a prize on the road: over to Customize, trying it on)
+    document.querySelector('.lobby-nav [data-panel="locker"]').click(); if (unlockLevel(k, +i) > topLevel()) { L.tryOn = { k, i: +i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; } drawLocker(); });
   $('locker').addEventListener('input', e => {
     if (e.target.id !== 'lkName') return;
     settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
@@ -13394,17 +13331,16 @@ function initLobby(settings, save) {
 const hideSug = () => { const b = $('frSug'); if (b) { b.hidden = true; b.innerHTML = ''; } };
 const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
-const teams = () => (Dev.on && L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
 function drawModes() {
   const R = Net.room, lead = !R || iLead(), n = R ? R.size : teamSize();
-  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b></button>`).join('');
   if (R) {
     const host = R.people.find(p => p.leader);
-    $('modeNote').textContent = `Your party of ${R.people.length} · bots fill the rest`;
+    $('modeNote').textContent = `Your party of ${R.people.length}. Bots fill the rest`;
     $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
     $('playBtn').disabled = !lead && R.phase !== 'match';
   } else {
-    $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+    $('modeNote').textContent = '';
     $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
   }
 }
@@ -13414,127 +13350,20 @@ function showRoom() {
   const away = !!(Net.room && Net.room.auto) || (!Net.room && !!(Net.party || Net.ws));   // in a match, or between your party's room and one
   partySounds(Net.room, away); showPartyChat(Net.room, away);
 }
-// Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
-// size picker already says how many play on a team). With online play, friends who join stand either side of you
-// as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
+// Who's round the fire: you, and the friends in your party, in their own looks (made once each: lookFrom).
+let folk = [];
 function drawParty() {
-  const P = $('party'), me = P.querySelector('.me'), others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1;
-  // Swapping between Duos, Squads and Sixes changes nobody on the stage, so nothing on it is made anew (it made the ground jump: Connor, 25 Dec).
-  const key = JSON.stringify(others.map(p => [p.pid, p.name, p.look, p.leader])), was = P.querySelector('.padd');
-  if (was) was.style.visibility = full ? 'hidden' : '';
-  if (key === L.partyKey) return;
-  L.partyKey = key;
-  for (const el of [...P.querySelectorAll('.invite, .pside')]) el.remove();
-  const sideL = document.createElement('div'), sideR = document.createElement('div');   // two equal sides keep you centred
-  sideL.className = 'pside l'; sideR.className = 'pside r';
-  P.insertBefore(sideL, me); P.appendChild(sideR);
-  others.forEach((p, i) => {                         // friends in your room, in their own looks, either side of you
-    const el = document.createElement('div'); el.className = 'pslot invite friend';
-    el.innerHTML = `<canvas width="96" height="96"></canvas><span>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</span>`;
-    drawFriend(el.querySelector('canvas'), p.look);
-    (i % 2 ? sideL : sideR).appendChild(el);
-  });
-  // room for more: a small "+ Invite friend" beside your party (opens Friends)
-  if (others.length < Math.max(...PLAYTEST.teamSize.choices) - 1) {   // (a full party keeps its place free, unseen: the row stays put whichever mode is picked)
-    const add = document.createElement('button'); add.type = 'button'; add.className = 'padd'; add.dataset.panel = 'friends';
-    add.innerHTML = '<i aria-hidden="true"></i><span>Invite friend</span>';
-    if (was) add.style.marginLeft = was.style.marginLeft;
-    add.style.visibility = full ? 'hidden' : '';
-    sideR.appendChild(add);
-  }
-  P.classList.toggle('many', others.length > 3);
-  L.placeKey = '';
-  $('squadName').textContent = others.length ? 'Your party' : '';
+  const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you).slice(0, SEATS.length - 1) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1, key = JSON.stringify([full, others.map(p => [p.pid, p.name, p.look, p.leader])]);
+  if (key === L.partyKey) return; L.partyKey = key;
+  folk = others.map((p, i) => ({ name: p.name, leader: p.leader, look: lookFrom(Object.assign({}, DEFAULT_LOOK, p.look || {})), aura: (p.look || {}).aura | 0, seat: i + 1 }));
+  // names under feet; a free place by the fire asks for a friend (one place: the rest would only be clutter)
+  $('spots').innerHTML = folk.map(p => `<b data-seat="${p.seat}">${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</b>`).join('') + (full ? '' : `<button type="button" class="add" data-panel="friends" data-seat="${folk.length + 1}">Invite</button>`);
+  placeSpots();
 }
-// A friend on the stage, in their look.
-function drawFriend(cv, look) {
-  const fr = bodyFrames(lookFrom(Object.assign({}, DEFAULT_LOOK, look || {}))).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
-  x.clearRect(0, 0, 96, 96); x.imageSmoothingEnabled = false;
-  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
-  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
-}
-// The ground the party stands on: a patch of meadow with a worn, earthy middle where you stand, a few tufts and
-// flowers, and a dark rim, sized to the party (centred on you, wide enough that the friend at each end stands on it).
-// Your friends stand a little further back than you, in a half circle behind you.
-let stageKey = '';
-function drawStage(col, W, H) {
-  const c = $('stage'), sn = Land.snow, de = Land.desert, key = W + 'x' + H + Land.id; if (!c || stageKey === key) return;
-  // Another land behind the lobby: it spreads over the ground from under your feet, every spot the old one or the new one. (It faded one ground
-  // out over the other, so for three seconds you stood on two at once: Connor, 25 Dec.)
-  const was = stageKey && !stageKey.endsWith(Land.id) && c.width === W && c.height === H && !matchMedia('(prefers-reduced-motion: reduce)').matches ? c.getContext('2d').getImageData(0, 0, W, H) : null;
-  stageKey = key; c.width = W; c.height = H;
-  const x = c.getContext('2d'), side = 2, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
-  x.clearRect(0, 0, W, H);
-  x.globalAlpha = 0.35; ellipse(x, cx, cy + side + 1, rx, ry, '#000'); x.globalAlpha = 1;
-  ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#5a3d27');   // the earth under the turf
-  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, sn ? '#a6b6c8' : de ? '#b58f56' : '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, sn ? '#c0ccd9' : de ? '#cba86c' : '#4f8f3f');   // (snow, when what's behind the lobby is snow)
-  ellipse(x, cx, cy + 1, Math.round(rx * 0.42), Math.round(ry * 0.5), '#6f5236'); ellipse(x, cx, cy, Math.round(rx * 0.42) - 2, Math.round(ry * 0.5) - 1, '#86653f');   // worn earth
-  let sd = 11;
-  const rand = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
-  const inside = (px, py, k = 1) => ((px - cx) / (rx - 3)) ** 2 + ((py - cy) / (ry - 2)) ** 2 < k;
-  for (let i = 0; i < W * 0.9; i++) {                 // grass blades and lighter spots
-    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()), px = Math.round(cx + Math.cos(a) * (rx - 4) * r), py = Math.round(cy + Math.sin(a) * (ry - 2) * r);
-    if (inside(px, py, 0.18)) continue;
-    x.fillStyle = sn ? (i % 4 === 0 ? '#9dafc2' : i % 4 === 1 ? '#ffffff' : '#dce5ee') : de ? (i % 4 === 0 ? '#a07c47' : '#dfbf85') : i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
-    x.fillRect(px, py, 1, i % 4 === 0 ? 2 : 1);
-  }
-  const FL = sn ? ['#8d7f5e', '#ffffff', '#776a4f', '#ffffff'] : de ? ['#7d9348', '#8f6c49', '#e6d2a0', '#678038'] : ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
-  for (let i = 0; i < Math.round(W / 18); i++) {      // a few flowers
-    const a = rand() * Math.PI * 2, r = 0.45 + rand() * 0.5, px = Math.round(cx + Math.cos(a) * (rx - 5) * r), py = Math.round(cy + Math.sin(a) * (ry - 3) * r);
-    x.fillStyle = FL[i % FL.length]; x.fillRect(px, py, 1, 1);
-  }
-  if (was) spreadOver(x, was, x.getImageData(0, 0, W, H), key);
-}
-const SPREAD_AT = 500, SPREAD_FOR = 1500;            // ms: after the land behind has begun to change, and done before it has
-function spreadOver(x, was, now, key) {
-  const W = now.width, H = now.height, A = new Uint32Array(was.data.buffer), B = new Uint32Array(now.data.buffer), mix = x.createImageData(W, H), M = new Uint32Array(mix.data.buffer), at = new Float32Array(W * H), t0 = performance.now();
-  for (let y = 0, i = 0; y < H; y++) for (let px = 0; px < W; px++, i++) {   // when each spot changes: from the middle out, with a ragged edge
-    let n = Math.imul((px >> 1) * 374761393 + (y >> 1) * 668265263, 1274126177); n = ((n ^ (n >>> 13)) >>> 0) % 1000 / 1000;
-    at[i] = Math.min(1, Math.hypot((px - W / 2) / (W / 2), (y - H / 2) / (H / 2))) * 0.86 + n * 0.14;
-  }
-  x.putImageData(was, 0, 0);
-  const step = () => {
-    if (stageKey !== key) return;                    // (resized, or on to the next land)
-    const k = (performance.now() - t0 - SPREAD_AT) / SPREAD_FOR;
-    if (k >= 1) { x.putImageData(now, 0, 0); return; }
-    if (k > 0) { for (let i = 0; i < M.length; i++) M[i] = at[i] < k ? B[i] : A[i]; x.putImageData(mix, 0, 0); }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-const FEET = 82 / 96;                                // where the feet are, down a fighter's canvas
-function placeStage(col, again) {
-  const P = $('party'), c = $('stage'), hero = $('meCanvas');
-  if (!P || !c || !hero || $('menu').hidden) return;
-  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
-  if (key === L.placeKey) return;
-  L.placeKey = key;
-  const z = P.getBoundingClientRect().width / P.offsetWidth || 1;   // (the itch.io version draws the lobby bigger on big screens: measured in the lobby's own pixels)
-  const box = el => { const r = el.getBoundingClientRect(); return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z }; };
-  const pr = box(P), hr = box(hero);
-  if (!hr.width) return;
-  const cx = hr.left + hr.width / 2 - pr.left, feet = hr.top + hr.height * FEET - pr.top;
-  let half = hr.width * 0.36;
-  const slots = [...P.querySelectorAll('.invite')].map(el => {
-    const r = box(el.querySelector('canvas')), dy = +(el.dataset.dy || 0);
-    const mid = r.left + r.width / 2 - pr.left;
-    half = Math.max(half, Math.abs(mid - cx) + r.width * 0.24);
-    return { el, feet: r.top - dy + r.height * FEET - pr.top };
-  });
-  half = Math.round(Math.max(half + Math.max(10, hr.width * 0.04), hr.width * 0.6));   // a little room around you at least
-  const ry = Math.max(18, Math.round(Math.min(half * 0.2, hr.width * 0.24)));   // the ground's depth
-  const px = Math.max(2, Math.round(hr.width / 96 * 1.5));                       // one dais pixel, in screen pixels
-  const centre = feet - ry * 0.3;                     // you stand a little in front of the middle
-  for (const s of slots) { const dy = Math.round(centre - ry * 0.12 - s.feet); s.el.dataset.dy = dy; s.el.style.transform = `translateY(${dy}px)`; }
-  const W = Math.round((half * 2) / px), H = Math.round((ry * 2) / px) + 6;
-  drawStage(col, W, H);
-  Object.assign(c.style, { left: Math.round(cx - half) + 'px', top: Math.round(centre - ry) + 'px', width: W * px + 'px', height: H * px + 'px' });
-  // the Invite friend button: just past the ground's right edge (an empty spot, off the grass)
-  const pa = P.querySelector('.padd');
-  if (pa) {
-    const m0 = parseFloat(pa.style.marginLeft) || 0, base = box(pa).left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
-    if (want !== m0) { pa.style.marginLeft = want + 'px'; if (!again) { L.placeKey = ''; placeStage(col, true); } }   // (moving it moves the row: measure the ground's place again, now, not at the next look)
-  }
+let spotsFor = '';
+function placeSpots() {
+  const z = parseFloat($('menu').style.getPropertyValue('--z')) || 1; spotsFor = [innerWidth, innerHeight, Fort.view, Fort.px].join();
+  for (const el of $('spots').children) { const [dx, dy] = SEATS[+el.dataset.seat], p = fortSpot(dx, el.className === 'add' ? dy - 26 : dy + 5); el.style.left = Math.round(p.x / z) + 'px'; el.style.top = Math.round(p.y / z) + 'px'; }
 }
 // Little pixel pictures for the menu buttons.
 const UI_ICONS = {
@@ -13571,7 +13400,7 @@ function drawEmblem(c = $('emblem'), t = 0) {
   }
   x.globalAlpha = 1;
 }
-// Tips along the bottom, one at a time.
+// Tips, one at a time, while you wait for a match.
 const TIPS = [
   'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
   'In build mode, walk along your walls pressing 1 (or tapping Place): the walls carry on and close up by themselves.',
@@ -13591,12 +13420,7 @@ const TIPS = [
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);
-function nextTip() {
-  const el = $('tip'); if (!el) return;
-  el.classList.remove('show'); void el.offsetWidth;
-  el.textContent = 'Tip: ' + TIPS[tipI++ % TIPS.length]; el.classList.add('show');
-  setTimeout(nextTip, 7000);
-}
+function nextTip() { const el = $('tip'); if (el) el.textContent = TIPS[tipI++ % TIPS.length]; }
 // Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
 const showName = () => {
   const n = (L.settings.name || '').trim() || Acct.name, el = $('meName');
@@ -13610,9 +13434,9 @@ const playerName = () => (L.settings.name || '').trim() || Acct.name || GUEST;  
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
 function portrait(c, k, i, s = 3) {                   // your fighter from the waist up, with choice i of k, s screen pixels a pixel
-  const look = lookFrom(Object.assign({}, c, { [k]: i }, k === 'hat' ? { head: 0 } : {})), key = s + JSON.stringify(look);
+  const look = lookFrom(Object.assign({}, c, { [k]: i }, k === 'hat' ? { head: 0 } : k === 'style' || k === 'hair' ? { hat: 0, head: 0 } : {})), all = k === 'outfit' || k === 'body', key = s + k + JSON.stringify(look);   // (hair without the hat over it, clothes with the legs)
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
-  const fr = bodyFrames(look).front.idle, img = fr.n, h = Math.max(8, img.height - 9);   // head and shoulders
+  const fr = bodyFrames(look).front.idle, img = fr.n, h = all ? img.height : Math.max(8, img.height - 9);   // head and shoulders, or all of you
   const cv = document.createElement('canvas'); cv.width = (img.width + 2) * s; cv.height = (h + 1) * s;
   const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
   x.drawImage(img, 0, 0, img.width, h, s, s, img.width * s, h * s);
@@ -13630,40 +13454,45 @@ const CLOTHES = [
 ];
 const allTabs = () => [...CLOTHES, ...skinTabs()];
 const tabNow = () => { const T = allTabs(); return T.find(t => t.id === L.lkTab) || T[0]; };
-const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);                 // Common (open from the start), Fine, Rare, Legendary
 const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
 const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
+// The sign over what levels give, the same everywhere: a gold badge. (Crates have theirs in crates.js: crateSign.)
+const levelSign = says => `<h4 class="sign lv"><i class="lvb">${myLevel().level}</i>Level rewards<small>${says}</small></h4>`;
+// The road of level rewards, on the Rewards page: every level that gives something, what it is, and a crate at every third.
+function drawRoad() {
+  const el = $('road'); if (!el) return; const lvNow = topLevel(), M = myLevel(), c = lookChoices(), at = M.level + M.into / M.need, last = Math.max(...UNLOCKABLE.map(u => u.lv));
+  el.innerHTML = Array.from({ length: last - 1 }, (_, n) => {
+    const lv = n + 2, U = UNLOCKABLE.filter(u => u.lv === lv), crate = lv % CRATE_LEVELS === 0, got = lv <= lvNow, next = lv === Math.floor(at) + 1, k = Math.max(0, Math.min(1, at - lv + 1));
+    return `<li class="${got ? 'got' : ''}${next ? ' next' : ''}${U.length ? ' prize' : ''}">${U.map(u => `<button type="button" data-road="${u.k}:${u.i}" aria-label="${esc(pieceName(u.k, u.i))}, level ${lv}"><img src="${portrait(c, u.k, u.i, 3)}" alt=""><span>${esc(pieceName(u.k, u.i))}</span></button>`).join('')}<u style="--p:${Math.round(k * 100)}%"></u><i class="lvb${got ? '' : ' far'}">${lv}</i>${crate ? '<i class="cratepic" title="and a crate"></i>' : ''}</li>`;
+  }).join('');
+}
+document.addEventListener('drawroad', drawRoad);
 const seenKey = (k, i) => k + ':' + i;
 const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= topLevel() && !(L.settings.seen || []).includes(seenKey(k, i)); };
 const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
 function drawLocker() {
   const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
   const tab = tabNow();
+  // Every piece says how you get it: a level's badge (gold once it's yours), or nothing for what everybody has from the start.
   const tile = (k, i, kind) => {
-    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i && !(k === 'hat' && c.head), trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
+    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i && !(k === 'hat' && c.head), trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, nw = !lock && isNew(k, i);
     const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
     const pic = kind === 'tiles' ? `<img src="${portrait(c, k, i, ps)}" alt="">` : `<i class="chip" style="--c:${col[0]};--d:${col[1]}"></i>`;
-    return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''} t${tier}" data-k="${k}" data-i="${i}"` +
-      ` aria-label="${esc(name)}${on ? ', wearing' : ''}${lock ? `, unlocks at level ${lock}` : ''}" title="${esc(name)}${lock ? ` · level ${lock}` : ''}">` +
-      `${pic}<span>${esc(name)}</span>${on ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${lock ? `<em><i class="lockic" aria-hidden="true"></i>Lv ${lock}</em>` : ''}${nw ? '<strong>New</strong>' : ''}${tier ? '<u aria-hidden="true"></u>' : ''}</button>`;
+    return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''}" data-k="${k}" data-i="${i}"` +
+      ` aria-label="${esc(name)}${on ? ', wearing' : ''}${lock ? `, yours at level ${lock}` : ''}">` +
+      `${pic}${lv > 1 ? `<i class="lvb${lock ? ' far' : ''}">${lv}</i>` : ''}<span>${esc(name)}</span>${lock ? `<small>Reach level ${lock}</small>` : ''}${nw ? '<strong>New</strong>' : ''}</button>`;
   };
   const part = ([k, kind, label]) => {
-    return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}` +
-      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}${k === 'hat' ? skinTiles('head', true, i => portrait(c, 'head', i, ps)) : ''}</div></section>`;
+    const all = CUSTOM[k].options.map((o, i) => i), won = all.filter(i => unlockLevel(k, i) > 1).sort((a, b) => unlockLevel(k, a) - unlockLevel(k, b)), start = all.filter(i => unlockLevel(k, i) <= 1), grid = l => `<div class="lkgrid ${kind}">${l.map(i => tile(k, i, kind)).join('')}</div>`;
+    return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}${grid(start)}</section>` + (won.length ? `<section class="lkpart">${levelSign(`${won.filter(i => unlockLevel(k, i) <= lvNow).length} of ${won.length}`)}${grid(won)}</section>` : '') + (k === 'hat' ? `<section class="lkpart">${crateSign('head')}${skinTiles('head', true, i => portrait(c, 'head', i, ps)) ? `<div class="lkgrid tiles">${skinTiles('head', true, i => portrait(c, 'head', i, ps))}</div>` : ''}</section>` : '');
   };
-  // what a tapped locked piece is, while you try it on
-  let info = '';
-  if (L.tryOn) {
-    const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
-    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv}</p>`;
-  }
   $('locker').innerHTML =
-    (tab.crate ? '' : `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>`) +
+    `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you have"><img data-ui="dice" alt="">Surprise me</button></div>` +
     `<div class="lktabs" role="tablist">${allTabs().map(t => {
       const nw = t.crate ? t.fresh : (t.id === 'hat' && newHead()) || t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
       return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
-    }).join('')}</div>` +
-    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s color, with your outfit on the trim.</p>' : ''));
+    }).join('')}</div><div class="lkpage">` +
+    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s color, with your outfit on the trim.</p>' : '')) + '</div>';
   drawUiIcons();
   if (lockerOpen()) markSeen();
   const navB = document.querySelector('.lobby-nav [data-panel="locker"]');
@@ -13679,7 +13508,7 @@ function markSeen() {
   for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
   if (changed) { L.settings.seen = [...seen]; L.save(); }
 }
-document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
+document.addEventListener('panelopen', e => { fortView({ locker: 'look', friends: 'friends', crates: 'far', howto: 'far', playtest: 'far' }[e.detail] || 'home'); L.t = 0; if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
 // The Friends panel: your party, your friends list, and what to do when there's no server behind the page.
 function drawFriends() {
   const el = $('friends'), R = Net.room;
@@ -13768,52 +13597,22 @@ async function autoJoin() {
   return false;
 }
 
-// The title fits the room left beside the menu buttons: if "Hearthenfell" would run under them (a narrow window, such
-// as the game beside a chat on a Chromebook), it shrinks; if even small it can't fit, the buttons move under it.
-let titleFor = '';
-function fitTitle() {
-  const h1 = document.querySelector('.logo h1'), nav = document.querySelector('.lobby-nav'), top = document.querySelector('.lobby-top');
-  if (!h1 || !nav || !top || !top.offsetWidth) return;
-  const key = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
-  if (key === titleFor) return;
-  titleFor = key;
-  h1.style.fontSize = ''; top.classList.remove('stacked');
-  // the menu's own full width (it gets squeezed while the title is too big), so the room is what's really left
-  const T = top.getBoundingClientRect(), z = T.width / top.offsetWidth || 1, navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
-  const room = (T.right - h1.getBoundingClientRect().left) / z - navW - 24, w = h1.scrollWidth;   // (z: the itch.io version draws the lobby bigger on big screens)
-  if (w > room) {
-    const size = Math.floor((parseFloat(getComputedStyle(h1).fontSize) * room) / w);
-    if (size >= 20) h1.style.fontSize = size + 'px';
-    else top.classList.add('stacked');
-  }
-  const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
-  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round((nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top) / z + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
-  titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
-}
 
-// Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
+// Every frame while the lobby shows: you, by the fire, now and then looking round; turning when you're picking clothes.
+let mine = '', me = null;
 function drawLobby(dt) {
-  const cv = $('meCanvas'); if (!cv || !L.settings) return;
-  fitTitle();
-  L.t += dt;
-  if (L.turnT > 0) L.turnT -= dt;
-  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
-  if (L.walkT > 0) L.walkT -= dt;
+  if (!L.settings) return; L.t += dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
-  placeStage(look.outfit[0]);
-  const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
-  const fr = set[name] || set.idle, x = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
-  // the stage: a soft glow in your outfit colour
-  x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
-  const k = 3, img = flip ? fr.f : fr.n, gw = img.width, gh = img.height;
-  const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
-  x.drawImage(img, Math.round(W / 2 + place(fr, 0, 0, flip).dx * k), H - 14 - gh * k + bob, gw * k, gh * k);
+  const c = Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {}), key = JSON.stringify(c); if (key !== mine) { mine = key; me = { look: lookFrom(c), aura: c.aura | 0, seat: 0 }; }
+  const close = Fort.view === 'look'; if (L.walkT > 0) L.walkT -= dt;
+  if (L.turnT > 0) L.turnT -= dt; else if (close ? L.t > 2.6 : L.dir !== 'fdiag') { L.t = 0; L.dir = close ? VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length] : 'fdiag'; }
+  const flip = L.dir.endsWith('-');
+  drawFort([{ ...me, dir: flip ? L.dir.slice(0, -1) : L.dir, flip, step: L.walkT > 0 }, ...folk]);
+  if (spotsFor !== [innerWidth, innerHeight, Fort.view, Fort.px].join()) { aim(); placeSpots(); }
 }
 
-return { lookChoices, initLobby, showRoom, drawEmblem, startOver, plainRules, playerName, anyNew, drawLocker, autoJoin, drawLobby };
+
+return { lookChoices, initLobby, showRoom, drawEmblem, nextTip, startOver, plainRules, playerName, anyNew, drawLocker, autoJoin, drawLobby, fortView };
 })();
 
 // ---- client/start.js ----
@@ -14616,13 +14415,13 @@ const { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom 
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
 const { mechCheck } = __shared_mech_js;
 const { clamp, lerp } = __shared_util_js;
-const { T, LANDS } = __shared_map_js;
+const { T } = __shared_map_js;
 const { createView, drawWorld, makeMechs, newMechs, mechsKept, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } = __client_render_js;
 const { makeTerrain } = __client_terrain_js;
 const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = __client_input_js;
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } = __client_menus_js;
-const { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } = __client_lobby_js;
+const { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } = __client_lobby_js;
 const { updateGuide } = __client_guide_js;
 const { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } = __client_audio_js;
 const { burst: burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B: Budget, isWood, WOOD, STONE, EARTH, FIRE } = __client_parts_js;
@@ -14647,7 +14446,7 @@ const { Perf, clock, took, frameStart, frameEnd, showPerf, initPerf } = __client
 const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat, partyLine } = __client_chatbox_js;
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
-// sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+// sparks, sounds and feed lines, move the camera, draw. In the lobby there's no match: your fort by the fire (fort.js).
 
 
 
@@ -14709,28 +14508,25 @@ function wakeTurrets(m, fx, dt) {
 const newFx = () => ({ hops: [], slashes: [], clash: [], shocks: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
-  paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
+  paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false,
   rotateOk: false, miniT: 0, alpha: 1, ghost: null, deathCamT: 0,
 };
 const F = id => G.byId.get(id);
 const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing it again, even the same, makes the browser work the page's styles out again)
 
 // ---------------- starting, ending ----------------
-function useMatch(m, behind = false) {            // (behind: the match behind the lobby)
+function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind); newMechs();
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(); newMechs();
   setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
   G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }), true);
-  G.m.phase = 'live'; G.m.countdown = 0;
-  G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; G.fadeT = undefined; G.nextM = null;
-  snapCam();
+  G.m = null; G.viewer = null; G.byId = new Map(); G.terrain = null; G.fx = newFx(); $('lobbyBg').hidden = false; $('game').classList.add('lobbybg');   // (your fort, in the land you last played: fort.js)
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
-  showRecords(); drawLocker(); drawCrates();   // (a level up may have unlocked something)
+  showRecords(); drawLocker(); drawCrates(); fortView($('menu').dataset.page === 'locker' ? 'look' : 'home');   // (a level up may have unlocked something)
   if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
 }
@@ -14748,7 +14544,7 @@ function searchMatch() {
   unlockAudio(); play('click');
   const box = $('mmBox'), t0 = performance.now();
   const say = (others) => { $('mmText').textContent = others ? `Found ${others} other ${others === 1 ? 'player' : 'players'}…` : 'Looking for other players…'; };
-  box.hidden = false; say(0); $('playBtn').disabled = true;
+  box.hidden = false; say(0); nextTip(); $('playBtn').disabled = true;
   const done = () => { box.hidden = true; $('playBtn').disabled = false; };
   G.mmDone = done;
   findMatch(matchRules().teamSize || 6, {
@@ -14850,7 +14646,8 @@ function frameBody(ts) {
   const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
   const m = G.m;
-  if (m) {
+  if (!m) drawLobby(dt);                                 // the lobby: your fort, you and your party by the fire
+  else {
     const step = 1 / m.cfg.tickRate, running = !G.paused;
     const playing = G.state === 'play';
     if (running) {
@@ -14879,10 +14676,8 @@ function frameBody(ts) {
     }
     G.alpha = G.online && G.play ? 0 : running ? clamp(G.acc / step, 0, 1) : 1;
     if (G.online && G.play) { const t = clock(); show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); took('net', t); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
-    if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
-    if (!$('menu').hidden) drawLobby(dt);              // your fighter on show in the lobby
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
@@ -14903,10 +14698,10 @@ function frameBody(ts) {
     const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || Input.aimInfo.toss || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
-    // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
+    // Behind the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
-    const behind = !playing || !$('results').hidden;
-    const skip = behind && G.time - (G.bgT ?? -1) < (fading() < 1 && Budget.k > 0.6 ? 0.03 : 0.064), tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
+    const behind = !$('results').hidden;
+    const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
     if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
@@ -14914,7 +14709,7 @@ function frameBody(ts) {
     took('draw', tDraw);
     if (behind && !skip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
-    $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
+    $('game').classList.toggle('lobbybg', behind);   // softened behind the results
     if (playing) {
       const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
@@ -14981,8 +14776,7 @@ function watchWhileDown() {
     G.viewer.px = G.viewer.x; G.viewer.py = G.viewer.y;
   }
 }
-// Behind the title: follow whoever's interesting, start a new match when this one ends.
-// The match behind the lobby, softened: shrunk to a small picture, then stretched smoothly over a separate canvas the
+// The match behind the results, softened: shrunk to a small picture, then stretched smoothly over a separate canvas the
 // size of the screen (that blurs it; done on the game's own low-resolution canvas the blur came out in blocks), then
 // darkened towards the edges. Only when the match behind is redrawn (15 times a second): a CSS blur on the canvas cost
 // a cheap machine about half its frames, every frame.
@@ -15000,11 +14794,10 @@ function soften(V) {
   if ('filter' in qx) qx.filter = 'none';
   hx.drawImage(q, 0, 0, h.width, h.height);
   const bg = $('lobbyBg');
-  if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; G.vig = null; }
+  if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; bg.style.cssText = ''; G.vig = null; }
   const x = bg.getContext('2d');
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  const f = fading(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, e = f * f * (3 - 2 * f), big = (p, k) => { const z = still ? 1 : k; x.drawImage(p, W / 2 * (1 - z), H / 2 * (1 - z), W * z, H * z); };
-  if (f < 1) { big(h, 1 + 0.14 * (1 - e)); x.globalAlpha = 1 - e; big(G.softOld, 1 + 0.18 * e); x.globalAlpha = 1; } else x.drawImage(h, 0, 0, W, H);   // (one land melting into the next)
+  x.drawImage(h, 0, 0, W, H);
   x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, W, H);
   if (!G.vig) {                                        // darker towards the edges, so you and the menus at the sides read well
     const g = x.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.2, W / 2, H * 0.55, Math.max(W, H) * 0.72);
@@ -15013,30 +14806,6 @@ function soften(V) {
   x.fillStyle = G.vig; x.fillRect(0, 0, W, H);
   bg.hidden = false;
 }
-// Every so often the lobby moves on to the next land: the old one swells a little and melts away over the new one, which settles into place.
-// Both are the small softened pictures (soften), so the fade costs two more stretched pictures and only while it lasts.
-const LAND_FOR = 16, MELT = 2.8;
-function nextLand() {
-  if (!G.nextM) {                                      // (its map is made half a second ahead: two short pauses, not a long one)
-    const land = LANDS[(LANDS.indexOf(Land.id) + 1) % LANDS.length]; G.nextM = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ land }) }); G.landAt = G.time + 0.5; return;
-  }
-  if (G.softH) { const o = G.softOld || (G.softOld = document.createElement('canvas')); o.width = G.softH.width; o.height = G.softH.height; o.getContext('2d').drawImage(G.softH, 0, 0); G.fadeT = G.time; }
-  useMatch(G.nextM, true); G.nextM = null; G.m.phase = 'live'; G.m.countdown = 0;
-  G.viewer = G.m.fighters[(Math.random() * G.m.fighters.length) | 0]; G.titleSwitch = G.time + 14; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; snapCam();
-}
-const fading = () => (G.state === 'title' && G.fadeT !== undefined && G.time - G.fadeT < MELT ? (G.time - G.fadeT) / MELT : 1);
-function titleDirector() {
-  const m = G.m;
-  if (G.time > G.landAt && !$('menu').hidden && !document.hidden) { nextLand(); return; }
-  if (m.phase === 'over') { if (!G.titleOverAt) G.titleOverAt = G.time + 4; else if (G.time > G.titleOverAt) { const keep = !$('menu').hidden; startTitle(); $('menu').hidden = !keep; } return; }
-  if (!G.viewer || !G.viewer.alive || G.time > G.titleSwitch) {
-    const alive = m.fighters.filter(f => f.alive && f.bot && f.bot.role === 'fighter');
-    alive.sort((a, b) => b.kills - a.kills);
-    G.viewer = alive[Math.floor(Math.random() * Math.min(4, alive.length))] || m.fighters[0];
-    G.titleSwitch = G.time + 14;
-  }
-}
-
 // ---------------- camera ----------------
 // The spot you're aiming a mortar at, and then of your shell until it has burst: the view stays on it, you see it land.
 function lobAt(v) {
@@ -15180,8 +14949,8 @@ function footsteps() {
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
 // dangerous it is for the music (only from what you can see: it never gives away someone hiding).
 function around() {
-  const m = G.m, map = m.map, TS = map.tile;
-  if (G.state !== 'play') { ambience({ fire: 0.5, wind: 0.5, birds: false }); setDanger(0); return; }
+  const m = G.m; if (G.state !== 'play' || !m) { ambience({ fire: 0.6, wind: Land.soft ? 0.9 : 0.5, birds: false, land: Land.id, hour: 1 }); setDanger(0); return; }   // (the lobby: the fire beside you, and the evening)
+  const map = m.map, TS = map.tile;
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
   let fire = 0, firePan = 0, water = 0, waterPan = 0;
   const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
@@ -15275,7 +15044,7 @@ function onEvent(e) {
       sfx('cannon', g.x, g.y, 0.6, 0.12);
       const cl = isMe(e.id) || (k && isMe(k.id)) ? 'me' : '';
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
-      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
+      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a shipment' : 'fell'}`, cl);
       if (k && isMe(k.id)) { toast(`You took down ${g.name}`, 'gold'); buzz([15, 40, 30]); }
       callouts(g, k);
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
@@ -15559,8 +15328,8 @@ function onEvent(e) {
       if (quiet()) break;
       const f = F(e.id);
       play('launch', 0.7);
-      if (isMe(e.id)) toast('A supply crate is on its way. Don’t stand under it!', 'gold');
-      else feed(`${dot(f.team)}<span style="color:#ebc152">A supply crate is coming in</span>`);
+      if (isMe(e.id)) toast('Your shipment is on its way. Don’t stand under it!', 'gold');
+      else feed(`${dot(f.team)}<span style="color:#ebc152">A shipment is coming in</span>`);
       break;
     }
     case 'crateLand': {

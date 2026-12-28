@@ -20,10 +20,9 @@ export function sizeHud() {
   screenW = innerWidth;
   const z = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3.6 : 1.6, innerHeight / 600, innerWidth / 1066));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
-  if (ITCH) {                                          // full screen: the lobby fills it, drawn bigger the bigger the screen
-    const lz = innerHeight <= 500 ? 1 : Math.max(1, Math.min(3.4, innerHeight / 640, innerWidth / 1160));
-    for (const el of [document.querySelector('.lobby'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); }
-  }
+  // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
+  { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
+    for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }
   for (const id of ['account', 'setBox']) { const el = $(id), az = innerHeight <= 500 ? 1 : Math.max(1, Math.min(ITCH ? 3 : 1.6, innerHeight / 720, innerWidth / 900)); if (el) { el.firstElementChild.style.zoom = az; el.style.setProperty('--z', az); } }
   return z;
 }
@@ -220,7 +219,7 @@ export function updateHud(m, me, o) {
   if (dead) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
-    const how = !k ? (d.w === 'crate' ? 'Flattened by a supply crate' : d.w === 'fire' ? 'Burned' : 'You fell')
+    const how = !k ? (d.w === 'crate' ? 'Flattened by a shipment' : d.w === 'fire' ? 'Burned' : 'You fell')
       : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);

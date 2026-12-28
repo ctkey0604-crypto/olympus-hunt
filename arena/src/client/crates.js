@@ -3,7 +3,7 @@
 // swells and hums, longer the better what's in it, and bursts.
 import { SKINS, SKIN_TIERS, TEAMS, WEAPONS, DEFAULT_LOOK, lookFrom } from '../shared/data.js';
 import { CRATE_LEVELS, CRATE_WINS } from '../shared/progress.js';
-import { Records, saveRecords, Settings, saveSettings, daily, topLevel, myLevel } from './menus.js';
+import { Records, saveRecords, Settings, saveSettings, daily, dailyHTML, topLevel, myLevel } from './menus.js';
 import { dressed, fireCols, spellCols, drawSlash, drawStreak, slashTime } from './skins.js';
 import { drawAura } from './auras.js';
 import { drawWeaponNow } from './render.js';
@@ -83,20 +83,21 @@ function still(k, i) {                                            // one moment 
   const url = c.toDataURL(); PICS.set(key, url); return url;
 }
 
-// How to get the next one: how far along each way is.
+// How to get the next one: how far along each way is, with today's three challenges under theirs.
 function waysHTML() {
   const top = topLevel(), next = (Math.floor(top / CRATE_LEVELS) + 1) * CRATE_LEVELS, L = myLevel(), up = (L.level + L.into / L.need - next + CRATE_LEVELS) / CRATE_LEVELS;
   const w = Records.wins % CRATE_WINS, D = daily(), d = D.done.filter(Boolean).length;
   const row = (text, say, k) => `<li${k >= 1 ? ' class="done"' : ''}><span>${text}</span><small>${say}</small><i style="--p:${Math.round(Math.max(0, Math.min(1, k)) * 100)}%"></i></li>`;
-  return `<ul class="crways">${row(`Reach level ${next}`, `Level ${L.level}`, up)}${row(`Win ${CRATE_WINS} matches`, `${w} / ${CRATE_WINS}`, w / CRATE_WINS)}${row('Today’s challenges', d === 3 ? 'Done' : `${d} / 3`, d / 3)}</ul><small>Supply crates and the big chests sometimes hide one.</small>`;
+  return `<ul class="crways">${row(`Reach level ${next}`, `Level ${L.level}`, up)}${row(`Win ${CRATE_WINS} matches`, `${w} of ${CRATE_WINS}`, w / CRATE_WINS)}${row('Finish today’s challenges', d === 3 ? 'Done' : `${d} of 3`, d / 3)}</ul><ul id="daily">${dailyHTML()}</ul>`;
 }
-// ---- the panel: the crate you have, and opening it. The skins themselves are in Customize (skinTab) ----
+// The sign over what crates hold, the same everywhere: a little crate. (Levels have theirs in lobby.js: levelSign.)
+export const crateSign = k => { const n = SKINS[k].filter((v, i) => i && has(k, i)).length; return `<h4 class="sign cr"><i class="cratepic"></i>Crate finds<small>${n ? `${n} found` : 'None yet: they come out of crates'}</small></h4>`; };
+// ---- the Rewards page: what's sure (the road of levels, drawn in lobby.js) over what's a surprise (crates), and opening one. The skins themselves are in Customize ----
 export function drawCrates() {
-  const el = $('crates'); if (!el) return;
-  const n = Records.crates || 0, more = left().length - n; badge();
-  el.innerHTML = `<canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more > 0 ? 'No crates yet' : 'You have every skin'}</b>` +
-    `${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}${more > 0 ? waysHTML() : ''}`;
-  const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0);
+  const el = $('crates'); if (!el) return; const n = Records.crates || 0, more = left().length - n, L = myLevel(); badge();
+  el.innerHTML = `<section class="rw lv"><h3 class="sign lv"><i class="lvb">${L.level}</i>Level rewards<small>Yours for sure when you reach the level · ${L.into} of ${L.need} XP to level ${L.level + 1}</small></h3><ol id="road"></ol></section>` +
+    `<section class="rw cr"><h3 class="sign cr"><i class="cratepic"></i>Crates<small>A surprise inside, never one you already have</small></h3><div class="crbody"><div class="crnow"><canvas id="crMini" width="40" height="36" aria-hidden="true"></canvas><b>${n ? `${n} crate${n > 1 ? 's' : ''}` : more > 0 ? 'No crates yet' : 'You have every skin'}</b>${n ? '<button type="button" class="big" id="crOpen">Open</button>' : ''}</div>${more > 0 ? `<div class="crhow">${waysHTML()}</div>` : ''}</div></section>`;
+  const x = $('crMini').getContext('2d'); if (!n) x.globalAlpha = 0.35; crateArt(x, 20, 33, 0, 0); document.dispatchEvent(new CustomEvent('drawroad'));
 }
 // Customize's tabs for what comes out of crates: the one you wear, moving; under it the ones you have, the rarest first.
 const newSkin = k => SKINS[k].some((v, i) => i && has(k, i) && !(Records.skinsSeen || []).includes(keyOf(k, i)));
@@ -105,13 +106,13 @@ export const newHead = () => newSkin('head');
 export const skinTabs = () => Object.keys(KINDS).map(k => ({ id: k, name: KINDS[k], crate: true, fresh: newSkin(k) }));
 export function skinTab(k) {
   const W = worn(k), s = SKINS[k][W], T0 = SKIN_TIERS[s.tier || 0];
-  return `<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
-    `<div class="lkgrid tiles crgrid">${skinTiles(k)}</div>` + (SKINS[k].some((v, i) => i && has(k, i)) ? '' : '<p class="hint">Open crates to find more.</p>');
+  return `<section class="lkpart">${crateSign(k)}<div class="crshow"><canvas id="crView" data-kind="${k}" width="150" height="86"></canvas><div><b>${esc(s.name)}</b><span style="color:${T0.color}">${T0.name}</span></div></div>` +
+    `<div class="lkgrid tiles crgrid">${skinTiles(k)}</div></section>`;
 }
 // A tile for each one you have, the rarest first (bare: only those out of crates, among tiles that say less).
 export function skinTiles(k, bare, pic = i => still(k, i)) {
   const W = worn(k), seen = Records.skinsSeen || [], yours = SKINS[k].map((v, i) => i).filter(i => has(k, i) && (i || !bare)).sort((a, b) => (SKINS[k][b].tier || 0) - (SKINS[k][a].tier || 0) || a - b);
-  return yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${pic(i)}" alt=""><span>${esc(v.name)}</span>${bare ? '' : `<small>${T.name}</small>`}${i === W ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${nw ? '<strong>New</strong>' : ''}${v.tier ? '<u aria-hidden="true"></u>' : ''}</button>`; }).join('');
+  return yours.map(i => { const v = SKINS[k][i], T = SKIN_TIERS[v.tier || 0], nw = i && !seen.includes(keyOf(k, i)); return `<button type="button" style="--tier:${T.color}" class="tile pic q${v.tier || 0}${i === W ? ' on' : ''}" data-ck="${k}" data-ci="${i}" aria-label="${esc(v.name)}, ${T.name}${i === W ? ', in use' : ''}"><img src="${pic(i)}" alt=""><span>${esc(v.name)}</span><small>${T.name}</small>${nw ? '<strong>New</strong>' : ''}${i ? '<i class="cratepic" aria-hidden="true"></i>' : ''}</button>`; }).join('');
 }
 export function skinsShown(k) {                                    // that tab is on the screen: what's new in it has been seen
   const now = SKINS[k].map((v, i) => i).filter(i => i && has(k, i)).map(i => keyOf(k, i)).filter(q => !(Records.skinsSeen || []).includes(q));

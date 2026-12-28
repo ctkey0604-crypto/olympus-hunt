@@ -1,36 +1,34 @@
-// THE LOBBY: your fighter on show in the middle of the title screen (with room for friends beside you), the
-// Customize panel where you make your look, and the Friends panel. Your look and name are saved on this device for
-// now; once online play arrives they go with your InspiraPixel account (see PLAN.md, "Online play").
+// THE LOBBY: your own fort in the evening (fort.js), you and your party round the fire; what you wear (Customize) and the Friends page. Your look and name are saved
+// on this device, and with your InspiraPixel account once you're signed in.
 
-import { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear } from './crates.js';
+import { drawFort, fortView, fortSpot, aim, Fort, SEATS } from './fort.js';
+import { skinTabs, skinTab, skinTiles, skinsShown, anyNewSkin, newHead, wear, crateSign } from './crates.js';
 import { CUSTOM, DEFAULT_LOOK, lookFrom, unlockLevel, UNLOCKS, RARITY } from '../shared/data.js';
-import { LEVEL_XP } from '../shared/progress.js';
+import { CRATE_LEVELS } from '../shared/progress.js';
 import { myLevel, topLevel, Dev } from './menus.js';
 import { drawSettings } from './settings.js';
 import { PLAYTEST } from '../shared/config.js';
-import { bodyFrames, place } from './body.js';
-import { ellipse, INK, makeSprite, PAL } from './art.js';
+import { bodyFrames } from './body.js';
+import { ellipse, INK, makeSprite, PAL, flameURL } from './art.js';
 import { chatMode, setChatMode, showPartyChat, partySounds } from './chatbox.js';
-import { Land } from './land.js';
 import { ITCH, HOME, APP, SELF, GUEST, copyText } from './itch.js';
 import { Cloud, cloudLine, syncSave } from './cloud.js';
 import { Net, Acct, checkOnline, newRoomCode, joinRoom, leaveRoom, send, iLead, signedIn, startAccount, searchNames, addFriend, answerFriend, removeFriend, inviteFriend, forgetProfile } from './online.js';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const L = { dir: 'front', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
+const L = { dir: 'fdiag', turnT: 0, t: 0, walkT: 0, settings: null, save: null, lkTab: 'hat', tryOn: null };
 const VIEWS = ['front', 'fdiag', 'side', 'bdiag', 'back', 'bdiag-', 'side-', 'fdiag-'];   // the turn on the stage: all the way round, an eighth at a time (-: the other side, the same picture flipped)
 
 export const lookChoices = () => Object.assign({}, DEFAULT_LOOK, L.settings.look || {});
 
 // settings: the saved settings object (gets .look and .name); save(): writes it.
 export function initLobby(settings, save) {
-  L.settings = settings; L.save = save;
+  L.settings = settings; L.save = save; document.documentElement.style.setProperty('--flame', flameURL('#c08a10', '#ffd23f', '#fff6c8'));   // (beside the word you're on: style.css)
   L.startOver = () => { settings.look = null; settings.name = ''; save(); drawLocker(); showName(); }; L.plainRules = () => { settings.pt = {}; save(); if (settings.redrawPlaytest) settings.redrawPlaytest(); drawModes(); drawParty(); };   // (Settings' buttons)
-  document.body.classList.add('lookB');            // the finished lobby look Connor picked (16 Dec): calm backdrop, firelight, one menu bar
-  $('meCanvas').addEventListener('click', () => { L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; L.walkT = 0; });
+  $('shade').addEventListener('click', e => { if (Fort.view !== 'look' || e.clientX > innerWidth * 0.38) return; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.turnT = 6; });   // (a click on you turns you round)
   $('meName').addEventListener('click', () => { if ($('meName').classList.contains('pick')) setTimeout(() => { const i = $('lkName'); if (i) i.focus(); }, 60); });
-  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); nextTip(); drawUiIcons();
+  drawLocker(); drawFriends(); showName(); drawModes(); drawParty(); drawEmblem(); drawSettings(); drawUiIcons();
   $('friends').addEventListener('click', e => { const b = e.target.closest('[data-net]'); if (b) netAction(b.dataset.net, b.dataset.name); });
   $('friends').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'frName') { hideSug(); netAction('add'); } else if (e.key === 'Enter' && e.target.id === 'joinCode') netAction('join'); else if (e.key === 'Escape') hideSug(); });
   // As you type a name: the closest names of people who've played, to tap (it fills the box; then Add)
@@ -76,6 +74,8 @@ export function initLobby(settings, save) {
       settings.look = Object.assign({}, settings.look || {}, c, { head: 0 }); save(); drawLocker();   // (the rest from crates stays on)
     }
   });
+  $('crates').addEventListener('click', e => { const b = e.target.closest('[data-road]'); if (!b) return; const [k, i] = b.dataset.road.split(':'); L.lkTab = CLOTHES.find(t => t.parts.some(p => p[0] === k)).id;   // (a prize on the road: over to Customize, trying it on)
+    document.querySelector('.lobby-nav [data-panel="locker"]').click(); if (unlockLevel(k, +i) > topLevel()) { L.tryOn = { k, i: +i, until: performance.now() + 4500 }; L.dir = 'front'; L.turnT = 5; } drawLocker(); });
   $('locker').addEventListener('input', e => {
     if (e.target.id !== 'lkName') return;
     settings.name = e.target.value.replace(/[^\p{L}\p{N} _.-]/gu, '').slice(0, 12); save(); showName();
@@ -84,17 +84,16 @@ export function initLobby(settings, save) {
 const hideSug = () => { const b = $('frSug'); if (b) { b.hidden = true; b.innerHTML = ''; } };
 const MODES = { 2: 'Duos', 4: 'Squads', 6: 'Sixes' };
 const teamSize = () => (L.settings.pt.teamSize !== undefined ? L.settings.pt.teamSize : PLAYTEST.teamSize.def);
-const teams = () => (Dev.on && L.settings.pt.teams !== undefined ? L.settings.pt.teams : PLAYTEST.teams.def);
 function drawModes() {
   const R = Net.room, lead = !R || iLead(), n = R ? R.size : teamSize();
-  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b><small>${c} a team</small></button>`).join('');
+  $('modePick').innerHTML = PLAYTEST.teamSize.choices.map(c => `<button type="button" role="radio" aria-checked="${c === n}" class="${c === n ? 'on' : ''}" data-n="${c}" ${lead ? '' : 'disabled'}><b>${MODES[c] || c}</b></button>`).join('');
   if (R) {
     const host = R.people.find(p => p.leader);
-    $('modeNote').textContent = `Your party of ${R.people.length} · bots fill the rest`;
+    $('modeNote').textContent = `Your party of ${R.people.length}. Bots fill the rest`;
     $('playBtn').textContent = R.phase === 'match' ? 'Join the match' : lead ? 'Play' : `Waiting for ${host ? host.name : 'the leader'}`;
     $('playBtn').disabled = !lead && R.phase !== 'match';
   } else {
-    $('modeNote').textContent = `${teams()} teams of ${n} · bots fill the empty seats`;
+    $('modeNote').textContent = '';
     $('playBtn').textContent = 'Play'; $('playBtn').disabled = false;
   }
 }
@@ -104,127 +103,20 @@ export function showRoom() {
   const away = !!(Net.room && Net.room.auto) || (!Net.room && !!(Net.party || Net.ws));   // in a match, or between your party's room and one
   partySounds(Net.room, away); showPartyChat(Net.room, away);
 }
-// Your party on the stage: just you for now (no empty "Invite" silhouettes: they cluttered the lobby, and the team
-// size picker already says how many play on a team). With online play, friends who join stand either side of you
-// as .pslot.invite elements in the two .pside columns, and placeStage sizes the stage to fit them.
+// Who's round the fire: you, and the friends in your party, in their own looks (made once each: lookFrom).
+let folk = [];
 function drawParty() {
-  const P = $('party'), me = P.querySelector('.me'), others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1;
-  // Swapping between Duos, Squads and Sixes changes nobody on the stage, so nothing on it is made anew (it made the ground jump: Connor, 25 Dec).
-  const key = JSON.stringify(others.map(p => [p.pid, p.name, p.look, p.leader])), was = P.querySelector('.padd');
-  if (was) was.style.visibility = full ? 'hidden' : '';
-  if (key === L.partyKey) return;
-  L.partyKey = key;
-  for (const el of [...P.querySelectorAll('.invite, .pside')]) el.remove();
-  const sideL = document.createElement('div'), sideR = document.createElement('div');   // two equal sides keep you centred
-  sideL.className = 'pside l'; sideR.className = 'pside r';
-  P.insertBefore(sideL, me); P.appendChild(sideR);
-  others.forEach((p, i) => {                         // friends in your room, in their own looks, either side of you
-    const el = document.createElement('div'); el.className = 'pslot invite friend';
-    el.innerHTML = `<canvas width="96" height="96"></canvas><span>${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</span>`;
-    drawFriend(el.querySelector('canvas'), p.look);
-    (i % 2 ? sideL : sideR).appendChild(el);
-  });
-  // room for more: a small "+ Invite friend" beside your party (opens Friends)
-  if (others.length < Math.max(...PLAYTEST.teamSize.choices) - 1) {   // (a full party keeps its place free, unseen: the row stays put whichever mode is picked)
-    const add = document.createElement('button'); add.type = 'button'; add.className = 'padd'; add.dataset.panel = 'friends';
-    add.innerHTML = '<i aria-hidden="true"></i><span>Invite friend</span>';
-    if (was) add.style.marginLeft = was.style.marginLeft;
-    add.style.visibility = full ? 'hidden' : '';
-    sideR.appendChild(add);
-  }
-  P.classList.toggle('many', others.length > 3);
-  L.placeKey = '';
-  $('squadName').textContent = others.length ? 'Your party' : '';
+  const others = Net.room ? Net.room.people.filter(p => p.pid !== Net.you).slice(0, SEATS.length - 1) : [], full = others.length >= (Net.room ? Net.room.size : teamSize()) - 1, key = JSON.stringify([full, others.map(p => [p.pid, p.name, p.look, p.leader])]);
+  if (key === L.partyKey) return; L.partyKey = key;
+  folk = others.map((p, i) => ({ name: p.name, leader: p.leader, look: lookFrom(Object.assign({}, DEFAULT_LOOK, p.look || {})), aura: (p.look || {}).aura | 0, seat: i + 1 }));
+  // names under feet; a free place by the fire asks for a friend (one place: the rest would only be clutter)
+  $('spots').innerHTML = folk.map(p => `<b data-seat="${p.seat}">${p.leader ? '<i>♦</i> ' : ''}${esc(p.name)}</b>`).join('') + (full ? '' : `<button type="button" class="add" data-panel="friends" data-seat="${folk.length + 1}">Invite</button>`);
+  placeSpots();
 }
-// A friend on the stage, in their look.
-function drawFriend(cv, look) {
-  const fr = bodyFrames(lookFrom(Object.assign({}, DEFAULT_LOOK, look || {}))).front.idle, x = cv.getContext('2d'), k = 3, img = fr.n;
-  x.clearRect(0, 0, 96, 96); x.imageSmoothingEnabled = false;
-  x.globalAlpha = 0.5; ellipse(x, 48, 82, 14, 4, '#000'); x.globalAlpha = 1;
-  x.drawImage(img, Math.round(48 - fr.ox * k - k), 82 - img.height * k, img.width * k, img.height * k);
-}
-// The ground the party stands on: a patch of meadow with a worn, earthy middle where you stand, a few tufts and
-// flowers, and a dark rim, sized to the party (centred on you, wide enough that the friend at each end stands on it).
-// Your friends stand a little further back than you, in a half circle behind you.
-let stageKey = '';
-function drawStage(col, W, H) {
-  const c = $('stage'), sn = Land.snow, de = Land.desert, key = W + 'x' + H + Land.id; if (!c || stageKey === key) return;
-  // Another land behind the lobby: it spreads over the ground from under your feet, every spot the old one or the new one. (It faded one ground
-  // out over the other, so for three seconds you stood on two at once: Connor, 25 Dec.)
-  const was = stageKey && !stageKey.endsWith(Land.id) && c.width === W && c.height === H && !matchMedia('(prefers-reduced-motion: reduce)').matches ? c.getContext('2d').getImageData(0, 0, W, H) : null;
-  stageKey = key; c.width = W; c.height = H;
-  const x = c.getContext('2d'), side = 2, cx = W / 2, cy = (H - side - 2) / 2, rx = W / 2 - 1, ry = cy - 1;
-  x.clearRect(0, 0, W, H);
-  x.globalAlpha = 0.35; ellipse(x, cx, cy + side + 1, rx, ry, '#000'); x.globalAlpha = 1;
-  ellipse(x, cx, cy + side, rx, ry, INK); ellipse(x, cx, cy + side, rx - 1, ry - 1, '#5a3d27');   // the earth under the turf
-  ellipse(x, cx, cy, rx, ry, INK); ellipse(x, cx, cy, rx - 1, ry - 1, sn ? '#a6b6c8' : de ? '#b58f56' : '#3f7a36'); ellipse(x, cx, cy - 1, rx - 4, ry - 2, sn ? '#c0ccd9' : de ? '#cba86c' : '#4f8f3f');   // (snow, when what's behind the lobby is snow)
-  ellipse(x, cx, cy + 1, Math.round(rx * 0.42), Math.round(ry * 0.5), '#6f5236'); ellipse(x, cx, cy, Math.round(rx * 0.42) - 2, Math.round(ry * 0.5) - 1, '#86653f');   // worn earth
-  let sd = 11;
-  const rand = () => (sd = (sd * 9301 + 49297) % 233280) / 233280;
-  const inside = (px, py, k = 1) => ((px - cx) / (rx - 3)) ** 2 + ((py - cy) / (ry - 2)) ** 2 < k;
-  for (let i = 0; i < W * 0.9; i++) {                 // grass blades and lighter spots
-    const a = rand() * Math.PI * 2, r = Math.sqrt(rand()), px = Math.round(cx + Math.cos(a) * (rx - 4) * r), py = Math.round(cy + Math.sin(a) * (ry - 2) * r);
-    if (inside(px, py, 0.18)) continue;
-    x.fillStyle = sn ? (i % 4 === 0 ? '#9dafc2' : i % 4 === 1 ? '#ffffff' : '#dce5ee') : de ? (i % 4 === 0 ? '#a07c47' : '#dfbf85') : i % 4 === 0 ? '#2f5e2a' : i % 4 === 1 ? '#6aa64e' : '#5c9a47';
-    x.fillRect(px, py, 1, i % 4 === 0 ? 2 : 1);
-  }
-  const FL = sn ? ['#8d7f5e', '#ffffff', '#776a4f', '#ffffff'] : de ? ['#7d9348', '#8f6c49', '#e6d2a0', '#678038'] : ['#f0e4cc', '#ebc152', '#e88aa8', '#9fb8ff'];
-  for (let i = 0; i < Math.round(W / 18); i++) {      // a few flowers
-    const a = rand() * Math.PI * 2, r = 0.45 + rand() * 0.5, px = Math.round(cx + Math.cos(a) * (rx - 5) * r), py = Math.round(cy + Math.sin(a) * (ry - 3) * r);
-    x.fillStyle = FL[i % FL.length]; x.fillRect(px, py, 1, 1);
-  }
-  if (was) spreadOver(x, was, x.getImageData(0, 0, W, H), key);
-}
-const SPREAD_AT = 500, SPREAD_FOR = 1500;            // ms: after the land behind has begun to change, and done before it has
-function spreadOver(x, was, now, key) {
-  const W = now.width, H = now.height, A = new Uint32Array(was.data.buffer), B = new Uint32Array(now.data.buffer), mix = x.createImageData(W, H), M = new Uint32Array(mix.data.buffer), at = new Float32Array(W * H), t0 = performance.now();
-  for (let y = 0, i = 0; y < H; y++) for (let px = 0; px < W; px++, i++) {   // when each spot changes: from the middle out, with a ragged edge
-    let n = Math.imul((px >> 1) * 374761393 + (y >> 1) * 668265263, 1274126177); n = ((n ^ (n >>> 13)) >>> 0) % 1000 / 1000;
-    at[i] = Math.min(1, Math.hypot((px - W / 2) / (W / 2), (y - H / 2) / (H / 2))) * 0.86 + n * 0.14;
-  }
-  x.putImageData(was, 0, 0);
-  const step = () => {
-    if (stageKey !== key) return;                    // (resized, or on to the next land)
-    const k = (performance.now() - t0 - SPREAD_AT) / SPREAD_FOR;
-    if (k >= 1) { x.putImageData(now, 0, 0); return; }
-    if (k > 0) { for (let i = 0; i < M.length; i++) M[i] = at[i] < k ? B[i] : A[i]; x.putImageData(mix, 0, 0); }
-    requestAnimationFrame(step);
-  };
-  requestAnimationFrame(step);
-}
-const FEET = 82 / 96;                                // where the feet are, down a fighter's canvas
-function placeStage(col, again) {
-  const P = $('party'), c = $('stage'), hero = $('meCanvas');
-  if (!P || !c || !hero || $('menu').hidden) return;
-  const key = innerWidth + 'x' + innerHeight + ':' + P.querySelectorAll('.invite').length + ':' + col + ':' + Land.id + ':' + Math.floor(performance.now() / 1000);
-  if (key === L.placeKey) return;
-  L.placeKey = key;
-  const z = P.getBoundingClientRect().width / P.offsetWidth || 1;   // (the itch.io version draws the lobby bigger on big screens: measured in the lobby's own pixels)
-  const box = el => { const r = el.getBoundingClientRect(); return { left: r.left / z, top: r.top / z, width: r.width / z, height: r.height / z }; };
-  const pr = box(P), hr = box(hero);
-  if (!hr.width) return;
-  const cx = hr.left + hr.width / 2 - pr.left, feet = hr.top + hr.height * FEET - pr.top;
-  let half = hr.width * 0.36;
-  const slots = [...P.querySelectorAll('.invite')].map(el => {
-    const r = box(el.querySelector('canvas')), dy = +(el.dataset.dy || 0);
-    const mid = r.left + r.width / 2 - pr.left;
-    half = Math.max(half, Math.abs(mid - cx) + r.width * 0.24);
-    return { el, feet: r.top - dy + r.height * FEET - pr.top };
-  });
-  half = Math.round(Math.max(half + Math.max(10, hr.width * 0.04), hr.width * 0.6));   // a little room around you at least
-  const ry = Math.max(18, Math.round(Math.min(half * 0.2, hr.width * 0.24)));   // the ground's depth
-  const px = Math.max(2, Math.round(hr.width / 96 * 1.5));                       // one dais pixel, in screen pixels
-  const centre = feet - ry * 0.3;                     // you stand a little in front of the middle
-  for (const s of slots) { const dy = Math.round(centre - ry * 0.12 - s.feet); s.el.dataset.dy = dy; s.el.style.transform = `translateY(${dy}px)`; }
-  const W = Math.round((half * 2) / px), H = Math.round((ry * 2) / px) + 6;
-  drawStage(col, W, H);
-  Object.assign(c.style, { left: Math.round(cx - half) + 'px', top: Math.round(centre - ry) + 'px', width: W * px + 'px', height: H * px + 'px' });
-  // the Invite friend button: just past the ground's right edge (an empty spot, off the grass)
-  const pa = P.querySelector('.padd');
-  if (pa) {
-    const m0 = parseFloat(pa.style.marginLeft) || 0, base = box(pa).left - m0, want = Math.max(0, Math.round(pr.left + cx + half + 8 - base));
-    if (want !== m0) { pa.style.marginLeft = want + 'px'; if (!again) { L.placeKey = ''; placeStage(col, true); } }   // (moving it moves the row: measure the ground's place again, now, not at the next look)
-  }
+let spotsFor = '';
+function placeSpots() {
+  const z = parseFloat($('menu').style.getPropertyValue('--z')) || 1; spotsFor = [innerWidth, innerHeight, Fort.view, Fort.px].join();
+  for (const el of $('spots').children) { const [dx, dy] = SEATS[+el.dataset.seat], p = fortSpot(dx, el.className === 'add' ? dy - 26 : dy + 5); el.style.left = Math.round(p.x / z) + 'px'; el.style.top = Math.round(p.y / z) + 'px'; }
 }
 // Little pixel pictures for the menu buttons.
 const UI_ICONS = {
@@ -261,7 +153,7 @@ export function drawEmblem(c = $('emblem'), t = 0) {
   }
   x.globalAlpha = 1;
 }
-// Tips along the bottom, one at a time.
+// Tips, one at a time, while you wait for a match.
 const TIPS = [
   'Punch trees for wood in the first two minutes: nobody can hurt a Hearth yet.',
   'In build mode, walk along your walls pressing 1 (or tapping Place): the walls carry on and close up by themselves.',
@@ -281,12 +173,7 @@ const TIPS = [
   'Turrets are the answer to a Golem. One slows an attack down; two stop most of them.',
 ];
 let tipI = Math.floor(Math.random() * TIPS.length);
-function nextTip() {
-  const el = $('tip'); if (!el) return;
-  el.classList.remove('show'); void el.offsetWidth;
-  el.textContent = 'Tip: ' + TIPS[tipI++ % TIPS.length]; el.classList.add('show');
-  setTimeout(nextTip, 7000);
-}
+export function nextTip() { const el = $('tip'); if (el) el.textContent = TIPS[tipI++ % TIPS.length]; }
 // Your name under your fighter; with none yet (not signed in, none picked), an invitation to pick one (opens Customize).
 const showName = () => {
   const n = (L.settings.name || '').trim() || Acct.name, el = $('meName');
@@ -300,9 +187,9 @@ export const playerName = () => (L.settings.name || '').trim() || Acct.name || G
 // Customize's pictures: you, head and shoulders, wearing one choice (cached).
 const PORTRAITS = new Map();
 function portrait(c, k, i, s = 3) {                   // your fighter from the waist up, with choice i of k, s screen pixels a pixel
-  const look = lookFrom(Object.assign({}, c, { [k]: i }, k === 'hat' ? { head: 0 } : {})), key = s + JSON.stringify(look);
+  const look = lookFrom(Object.assign({}, c, { [k]: i }, k === 'hat' ? { head: 0 } : k === 'style' || k === 'hair' ? { hat: 0, head: 0 } : {})), all = k === 'outfit' || k === 'body', key = s + k + JSON.stringify(look);   // (hair without the hat over it, clothes with the legs)
   if (PORTRAITS.has(key)) return PORTRAITS.get(key);
-  const fr = bodyFrames(look).front.idle, img = fr.n, h = Math.max(8, img.height - 9);   // head and shoulders
+  const fr = bodyFrames(look).front.idle, img = fr.n, h = all ? img.height : Math.max(8, img.height - 9);   // head and shoulders, or all of you
   const cv = document.createElement('canvas'); cv.width = (img.width + 2) * s; cv.height = (h + 1) * s;
   const x = cv.getContext('2d'); x.imageSmoothingEnabled = false;
   x.drawImage(img, 0, 0, img.width, h, s, s, img.width * s, h * s);
@@ -320,40 +207,45 @@ const CLOTHES = [
 ];
 const allTabs = () => [...CLOTHES, ...skinTabs()];
 const tabNow = () => { const T = allTabs(); return T.find(t => t.id === L.lkTab) || T[0]; };
-const tierOf = lv => (lv >= 13 ? 3 : lv >= 6 ? 2 : lv >= 2 ? 1 : 0);                 // Common (open from the start), Fine, Rare, Legendary
 const pieceName = (k, i) => (CUSTOM[k].names ? CUSTOM[k].names[i] : `${CUSTOM[k].name} ${i + 1}`);
 const UNLOCKABLE = Object.entries(UNLOCKS).flatMap(([k, lvs]) => lvs.map((lv, i) => ({ k, i, lv })).filter(u => u.lv > 1));
+// The sign over what levels give, the same everywhere: a gold badge. (Crates have theirs in crates.js: crateSign.)
+const levelSign = says => `<h4 class="sign lv"><i class="lvb">${myLevel().level}</i>Level rewards<small>${says}</small></h4>`;
+// The road of level rewards, on the Rewards page: every level that gives something, what it is, and a crate at every third.
+function drawRoad() {
+  const el = $('road'); if (!el) return; const lvNow = topLevel(), M = myLevel(), c = lookChoices(), at = M.level + M.into / M.need, last = Math.max(...UNLOCKABLE.map(u => u.lv));
+  el.innerHTML = Array.from({ length: last - 1 }, (_, n) => {
+    const lv = n + 2, U = UNLOCKABLE.filter(u => u.lv === lv), crate = lv % CRATE_LEVELS === 0, got = lv <= lvNow, next = lv === Math.floor(at) + 1, k = Math.max(0, Math.min(1, at - lv + 1));
+    return `<li class="${got ? 'got' : ''}${next ? ' next' : ''}${U.length ? ' prize' : ''}">${U.map(u => `<button type="button" data-road="${u.k}:${u.i}" aria-label="${esc(pieceName(u.k, u.i))}, level ${lv}"><img src="${portrait(c, u.k, u.i, 3)}" alt=""><span>${esc(pieceName(u.k, u.i))}</span></button>`).join('')}<u style="--p:${Math.round(k * 100)}%"></u><i class="lvb${got ? '' : ' far'}">${lv}</i>${crate ? '<i class="cratepic" title="and a crate"></i>' : ''}</li>`;
+  }).join('');
+}
+document.addEventListener('drawroad', drawRoad);
 const seenKey = (k, i) => k + ':' + i;
 const isNew = (k, i) => { const lv = unlockLevel(k, i); return lv > 1 && lv <= topLevel() && !(L.settings.seen || []).includes(seenKey(k, i)); };
 export const anyNew = () => UNLOCKABLE.some(u => isNew(u.k, u.i));
 export function drawLocker() {
   const c = lookChoices(), lvNow = topLevel(), ps = matchMedia('(max-height: 500px)').matches ? 3 : 4;   // (whole-pixel pictures: 4x, 3x on a phone)
   const tab = tabNow();
+  // Every piece says how you get it: a level's badge (gold once it's yours), or nothing for what everybody has from the start.
   const tile = (k, i, kind) => {
-    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i && !(k === 'hat' && c.head), trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, tier = tierOf(lv), nw = !lock && isNew(k, i);
+    const lv = unlockLevel(k, i), lock = lv > lvNow ? lv : 0, on = c[k] === i && !(k === 'hat' && c.head), trying = L.tryOn && L.tryOn.k === k && L.tryOn.i === i, nw = !lock && isNew(k, i);
     const o = CUSTOM[k].options[i], col = Array.isArray(o) ? o : [o, o], name = pieceName(k, i);
     const pic = kind === 'tiles' ? `<img src="${portrait(c, k, i, ps)}" alt="">` : `<i class="chip" style="--c:${col[0]};--d:${col[1]}"></i>`;
-    return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''} t${tier}" data-k="${k}" data-i="${i}"` +
-      ` aria-label="${esc(name)}${on ? ', wearing' : ''}${lock ? `, unlocks at level ${lock}` : ''}" title="${esc(name)}${lock ? ` · level ${lock}` : ''}">` +
-      `${pic}<span>${esc(name)}</span>${on ? '<b class="eq" aria-hidden="true">✓</b>' : ''}${lock ? `<em><i class="lockic" aria-hidden="true"></i>Lv ${lock}</em>` : ''}${nw ? '<strong>New</strong>' : ''}${tier ? '<u aria-hidden="true"></u>' : ''}</button>`;
+    return `<button type="button" class="tile ${kind === 'tiles' ? 'pic' : 'col'}${on ? ' on' : ''}${lock ? ' locked' : ''}${trying ? ' trying' : ''}${nw ? ' new' : ''}" data-k="${k}" data-i="${i}"` +
+      ` aria-label="${esc(name)}${on ? ', wearing' : ''}${lock ? `, yours at level ${lock}` : ''}">` +
+      `${pic}${lv > 1 ? `<i class="lvb${lock ? ' far' : ''}">${lv}</i>` : ''}<span>${esc(name)}</span>${lock ? `<small>Reach level ${lock}</small>` : ''}${nw ? '<strong>New</strong>' : ''}</button>`;
   };
   const part = ([k, kind, label]) => {
-    return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}` +
-      `<div class="lkgrid ${kind}">${CUSTOM[k].options.map((o, i) => tile(k, i, kind)).join('')}${k === 'hat' ? skinTiles('head', true, i => portrait(c, 'head', i, ps)) : ''}</div></section>`;
+    const all = CUSTOM[k].options.map((o, i) => i), won = all.filter(i => unlockLevel(k, i) > 1).sort((a, b) => unlockLevel(k, a) - unlockLevel(k, b)), start = all.filter(i => unlockLevel(k, i) <= 1), grid = l => `<div class="lkgrid ${kind}">${l.map(i => tile(k, i, kind)).join('')}</div>`;
+    return `<section class="lkpart">${label ? `<h4>${esc(label)}</h4>` : ''}${grid(start)}</section>` + (won.length ? `<section class="lkpart">${levelSign(`${won.filter(i => unlockLevel(k, i) <= lvNow).length} of ${won.length}`)}${grid(won)}</section>` : '') + (k === 'hat' ? `<section class="lkpart">${crateSign('head')}${skinTiles('head', true, i => portrait(c, 'head', i, ps)) ? `<div class="lkgrid tiles">${skinTiles('head', true, i => portrait(c, 'head', i, ps))}</div>` : ''}</section>` : '');
   };
-  // what a tapped locked piece is, while you try it on
-  let info = '';
-  if (L.tryOn) {
-    const { k, i } = L.tryOn, lv = unlockLevel(k, i), R = RARITY[tierOf(lv)];
-    info = `<p class="lkinfo"><b>${esc(pieceName(k, i))}</b> <span style="color:${R.color}">${R.name}</span> · unlocks at level ${lv}</p>`;
-  }
   $('locker').innerHTML =
-    (tab.crate ? '' : `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you've unlocked"><img data-ui="dice" alt="">Surprise me</button></div>`) +
+    `<div class="lkname"><input id="lkName" type="text" maxlength="12" placeholder="${esc(Acct.name || 'Your name')}" value="${esc(L.settings.name || '')}" autocomplete="off" spellcheck="false" aria-label="Your name"><button type="button" id="lkRandom" class="word" title="A random look from what you have"><img data-ui="dice" alt="">Surprise me</button></div>` +
     `<div class="lktabs" role="tablist">${allTabs().map(t => {
       const nw = t.crate ? t.fresh : (t.id === 'hat' && newHead()) || t.parts.some(([k]) => CUSTOM[k].options.some((o, i) => isNew(k, i)));
       return `<button type="button" role="tab" aria-selected="${t.id === tab.id}" class="${t.id === tab.id ? 'on' : ''}" data-tab="${t.id}">${esc(t.name)}${nw ? '<i class="newdot" aria-label="new"></i>' : ''}</button>`;
-    }).join('')}</div>` +
-    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + info + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s color, with your outfit on the trim.</p>' : ''));
+    }).join('')}</div><div class="lkpage">` +
+    (tab.crate ? skinTab(tab.id) : tab.parts.map(part).join('') + (tab.id === 'outfit' ? '<p class="hint lkhint">In a match you wear your team’s color, with your outfit on the trim.</p>' : '')) + '</div>';
   drawUiIcons();
   if (lockerOpen()) markSeen();
   const navB = document.querySelector('.lobby-nav [data-panel="locker"]');
@@ -369,7 +261,7 @@ function markSeen() {
   for (const [k] of tab.parts) CUSTOM[k].options.forEach((o, i) => { if (isNew(k, i)) { seen.add(seenKey(k, i)); changed = true; } });
   if (changed) { L.settings.seen = [...seen]; L.save(); }
 }
-document.addEventListener('panelopen', e => { if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
+document.addEventListener('panelopen', e => { fortView({ locker: 'look', friends: 'friends', crates: 'far', howto: 'far', playtest: 'far' }[e.detail] || 'home'); L.t = 0; if (e.detail === 'locker') { L.tryOn = null; drawLocker(); } });
 // The Friends panel: your party, your friends list, and what to do when there's no server behind the page.
 function drawFriends() {
   const el = $('friends'), R = Net.room;
@@ -458,47 +350,17 @@ export async function autoJoin() {
   return false;
 }
 
-// The title fits the room left beside the menu buttons: if "Hearthenfell" would run under them (a narrow window, such
-// as the game beside a chat on a Chromebook), it shrinks; if even small it can't fit, the buttons move under it.
-let titleFor = '';
-function fitTitle() {
-  const h1 = document.querySelector('.logo h1'), nav = document.querySelector('.lobby-nav'), top = document.querySelector('.lobby-top');
-  if (!h1 || !nav || !top || !top.offsetWidth) return;
-  const key = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
-  if (key === titleFor) return;
-  titleFor = key;
-  h1.style.fontSize = ''; top.classList.remove('stacked');
-  // the menu's own full width (it gets squeezed while the title is too big), so the room is what's really left
-  const T = top.getBoundingClientRect(), z = T.width / top.offsetWidth || 1, navW = Math.max(nav.scrollWidth, nav.offsetWidth) + 4;
-  const room = (T.right - h1.getBoundingClientRect().left) / z - navW - 24, w = h1.scrollWidth;   // (z: the itch.io version draws the lobby bigger on big screens)
-  if (w > room) {
-    const size = Math.floor((parseFloat(getComputedStyle(h1).fontSize) * room) / w);
-    if (size >= 20) h1.style.fontSize = size + 'px';
-    else top.classList.add('stacked');
-  }
-  const panel = $('lobbyPanel'), stacked = top.classList.contains('stacked');   // a side panel opens under the menu, wherever it is
-  if (panel) panel.style.top = stacked && nav.offsetParent === panel.offsetParent ? nav.offsetTop + nav.offsetHeight + 6 + 'px' : stacked ? Math.round((nav.getBoundingClientRect().bottom - top.parentElement.getBoundingClientRect().top) / z + 6) + 'px' : '';   // (offsets ignore the menu's slide-in)
-  titleFor = [innerWidth, innerHeight, document.fonts ? document.fonts.status : '', nav.scrollWidth].join('|');
-}
 
-// Every frame while the lobby shows: your fighter, idling on a little stage, now and then turning or taking a step.
+// Every frame while the lobby shows: you, by the fire, now and then looking round; turning when you're picking clothes.
+let mine = '', me = null;
 export function drawLobby(dt) {
-  const cv = $('meCanvas'); if (!cv || !L.settings) return;
-  fitTitle();
-  L.t += dt;
-  if (L.turnT > 0) L.turnT -= dt;
-  else if (L.t > 4) { L.t = 0; L.dir = VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length]; L.walkT = 1.2; }   // a slow turn every few seconds
-  if (L.walkT > 0) L.walkT -= dt;
+  if (!L.settings) return; L.t += dt;
   if (L.tryOn && performance.now() > L.tryOn.until) { L.tryOn = null; if (!$('lobbyPanel').hidden) drawLocker(); }
-  const look = lookFrom(Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {})), F = bodyFrames(look), flip = L.dir.endsWith('-'), set = F[flip ? L.dir.slice(0, -1) : L.dir];
-  placeStage(look.outfit[0]);
-  const name = L.walkT > 0 ? (Math.floor(L.walkT * 6) % 2 ? 'walk' : (set.walk2 ? 'walk2' : 'idle')) : 'idle';
-  const fr = set[name] || set.idle, x = cv.getContext('2d');
-  const W = cv.width, H = cv.height;
-  x.clearRect(0, 0, W, H); x.imageSmoothingEnabled = false;
-  // the stage: a soft glow in your outfit colour
-  x.globalAlpha = 0.5; ellipse(x, W / 2, H - 14, 14, 4, '#000'); x.globalAlpha = 1;
-  const k = 3, img = flip ? fr.f : fr.n, gw = img.width, gh = img.height;
-  const bob = name === 'idle' ? Math.round(Math.sin(performance.now() / 500)) * 0 : 0;
-  x.drawImage(img, Math.round(W / 2 + place(fr, 0, 0, flip).dx * k), H - 14 - gh * k + bob, gw * k, gh * k);
+  const c = Object.assign(lookChoices(), L.tryOn ? { [L.tryOn.k]: L.tryOn.i, ...(L.tryOn.k === 'hat' ? { head: 0 } : {}) } : {}), key = JSON.stringify(c); if (key !== mine) { mine = key; me = { look: lookFrom(c), aura: c.aura | 0, seat: 0 }; }
+  const close = Fort.view === 'look'; if (L.walkT > 0) L.walkT -= dt;
+  if (L.turnT > 0) L.turnT -= dt; else if (close ? L.t > 2.6 : L.dir !== 'fdiag') { L.t = 0; L.dir = close ? VIEWS[(VIEWS.indexOf(L.dir) + 1) % VIEWS.length] : 'fdiag'; }
+  const flip = L.dir.endsWith('-');
+  drawFort([{ ...me, dir: flip ? L.dir.slice(0, -1) : L.dir, flip, step: L.walkT > 0 }, ...folk]);
+  if (spotsFor !== [innerWidth, innerHeight, Fort.view, Fort.px].join()) { aim(); placeSpots(); }
 }
+export { fortView };

@@ -130,33 +130,22 @@ export function drawWordmark(c, s = 2, upto = 99, dots = true, col = '#b9a78b') 
     ox += rows[0].length + 1;
   });
 }
-export function drawBrand() { drawWordmark($('brand'), 2); }
-
 export function buildMenu(onPlay) {
-  drawBrand();
-  // The lobby's panels: Customize, Friends, Playtest, How to play. One at a time, over the right side.
-  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', progress: 'Your progress', crates: 'Crates' };
+  // The lobby's pages: Customize, Rewards, Friends, How to play. One at a time, over the whole screen; the view of your fort moves with them (fort.js, lobby.js).
+  const TITLES = { locker: 'Customize', friends: 'Friends', playtest: 'Playtest', howto: 'How to play', crates: 'Rewards' };
   let closing = 0;
   const open = name => {
     if (name === 'settings') { document.dispatchEvent(new CustomEvent('opensettings')); return; }
     const panel = $('lobbyPanel'), same = !panel.hidden && !panel.classList.contains('closing') && panel.dataset.open === name;
     clearTimeout(closing); panel.classList.remove('closing');
-    // Closing: it fades out just as it is, and only then is it emptied. (Its name went at once before, and with it its width: a wide menu shrank to half as it left.)
-    const cards = into => { for (const id of ['levelCard', 'dailyCard']) into.appendChild($(id)); }, side = document.querySelector('.lobby-side');
-    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); panel.dataset.open = ''; cards(side); }, 200); }
-    else { panel.hidden = false; panel.dataset.open = name; }
-    $('panelTitle').textContent = TITLES[name] || '';
-    for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name;
-    for (const b of document.querySelectorAll('.lobby-nav button')) b.classList.toggle('on', !same && b.dataset.panel === name);
-    $('menu').classList.toggle('panel-open', !same);
-    $('menu').classList.toggle('lk-open', !same && name === 'locker');   // Customize is wider
-    if (!same) document.dispatchEvent(new CustomEvent('panelopen', { detail: name }));
-    // Your progress (level, next unlock, today's challenges): the same cards as the lobby's left side, moved into the
-    // panel while it's open (on a phone the left side has no room, so this is where they're seen)
-    if (!same) cards(name === 'progress' ? $('tab-progress') : side);
+    if (same) { panel.classList.add('closing'); closing = setTimeout(() => { panel.hidden = true; panel.classList.remove('closing'); panel.dataset.open = ''; }, 200); }   // (it fades out just as it is, and only then is it emptied)
+    else { panel.hidden = false; panel.dataset.open = name; $('panelTitle').textContent = TITLES[name] || ''; for (const t of document.querySelectorAll('.lobby-panel .tab')) t.hidden = t.id !== 'tab-' + name; }
+    $('menu').classList.toggle('panel-open', !same); $('menu').dataset.page = same ? '' : name;
+    document.dispatchEvent(new CustomEvent('panelopen', { detail: same ? '' : name }));
   };
-  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });   // (Invite slots come and go)
+  $('menu').addEventListener('click', e => { const b = e.target.closest('[data-panel]'); if (b) open(b.dataset.panel); });
   $('panelClose').addEventListener('click', () => { const p = $('lobbyPanel'); if (!p.hidden && !p.classList.contains('closing')) open(p.dataset.open); });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && !$('menu').hidden && !$('lobbyPanel').hidden && $('setBox').hidden && $('crateBox').hidden && $('account').hidden) { e.preventDefault(); if (/^(INPUT)$/.test((document.activeElement || {}).tagName || '')) document.activeElement.blur(); else $('panelClose').click(); } });
   const rows = $('ptRows');
   const drawPt = () => {
     rows.innerHTML = Object.entries(PLAYTEST).map(([k, p]) => {
@@ -175,16 +164,11 @@ export function buildMenu(onPlay) {
   $('playBtn').addEventListener('click', onPlay);
   showRecords();
 }
+export const dailyHTML = () => { const D = daily(); return D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><small>${D.done[i] ? 'Done' : `${D.prog[i]} of ${c.n}`}</small></li>`).join(''); };
 export function showRecords() {
-  const r = Records, L = myLevel(), nx = nextUnlock(topLevel());
-  const fresh = !r.matches; $('welcome').hidden = !fresh; $('dailyCard').classList.toggle('later', fresh);   // a first visit: a welcome instead of challenges
-  $('records').innerHTML = r.matches ? `<span><b>${r.matches}</b> match${r.matches > 1 ? 'es' : ''}</span><span><b>${r.wins}</b> win${r.wins === 1 ? '' : 's'}</span><span><b>${r.kills}</b> kills</span>` : 'Your first match awaits.';
-  $('lvBadge').textContent = L.level; $('meLv').textContent = 'Level ' + L.level;
-  $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
-  $('lvText').textContent = `${L.into} / ${L.need} XP`;
-  $('lvNext').innerHTML = nx ? `Next: <b>${esc(nx.name)}</b> at level ${nx.level}` : 'Everything unlocked';
-  const D = daily();
-  $('daily').innerHTML = D.list.map((c, i) => `<li class="${D.done[i] ? 'done' : ''}"><span>${esc(c.text)}</span><i style="--p:${Math.min(100, Math.round((D.prog[i] / c.n) * 100))}%"></i><small>${D.done[i] ? 'Done' : `${D.prog[i]} / ${c.n}`} · ${CHALLENGE_XP} XP</small></li>`).join('') + (cratesLeft() || Records.daily.crate ? `<li class="dcrate${Records.daily.crate ? ' done' : ''}"><b class="cratepic" aria-hidden="true"></b><span>All three</span><small>${Records.daily.crate ? 'Done' : 'A crate'}</small></li>` : '');
+  const L = myLevel(), D = daily(), n = D.done.filter(Boolean).length;
+  $('lvText').textContent = 'Level ' + L.level; $('lvFill').style.width = Math.round((L.into / L.need) * 100) + '%';
+  $('dayLine').innerHTML = `Today’s challenges <b>${n === 3 ? 'done' : `${n} of 3`}</b>`; $('dayLine').hidden = !Records.matches;   // (they wait for your first match)
 }
 
 export function howtoHTML(touch) {
@@ -194,7 +178,7 @@ export function howtoHTML(touch) {
     ['Attack', 'Tap or hold the red button. Drag it to aim by hand'],
     ['Roll', 'Dodges anything for a moment. Costs stamina'],
     ['Build', 'Pick a piece, then tap the ground, or drag a line of walls. Hold one of your pieces to upgrade or remove it'],
-    ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a supply crate'],
+    ['Open · take', 'The button that shows up near chests, weapons and your armory. Hold it on a shipment'],
     ['Firebomb', 'Tap to throw, or drag to aim. Burns wooden walls'],
     ['Spells', 'One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows'],
     ['The Mortar', 'Get on, drag its button to aim, let go to fire. It hits anything where its shell lands, over walls, but not right beside it'],
@@ -206,7 +190,7 @@ export function howtoHTML(touch) {
     ['Attack', `Click, or ${K('atk')}: it goes where you point. Hold to keep swinging or draw a bow`],
     ['Roll', `${K('roll')} or right click. Dodges anything for a moment. Costs stamina`],
     ['Build', `${K('build')}, then <kbd>1</kbd>-<kbd>9</kbd>, <kbd>0</kbd> or <kbd>-</kbd> for a piece. Click to place, drag for a line, or press its number again. Right-click one of yours to upgrade or remove it`],
-    ['Open · take', `${K('use')}. Hold it on a supply crate. ${K('upgrade')} upgrades a weapon at your armory`],
+    ['Open · take', `${K('use')}. Hold it on a shipment. ${K('upgrade')} upgrades a weapon at your armory`],
     ['Heal · swap', `${K('heal')} · ${K('swap')}, the mouse wheel, or <kbd>1</kbd> <kbd>2</kbd>`],
     ['Firebomb', `${K('fire')}. Burns wooden walls`],
     ['Spells', `${K('cast')}. One use each: Mending heals, Fireball smashes stone, Blink jumps you through walls, Ward halves damage, Frost slows`],

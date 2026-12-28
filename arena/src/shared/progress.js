@@ -61,7 +61,7 @@ export const CHALLENGES = [
   { id: 'wreck', text: 'Wreck 3 enemy buildings', n: 3, stat: me => me.wrecked },
   { id: 'win', text: 'Win 2 matches', n: 2, stat: (me, m, won) => (won ? 1 : 0) },
   { id: 'damage', text: 'Deal 3000 damage', n: 3000, stat: me => Math.round(me.dmgDealt) },
-  { id: 'ships', text: 'Open 2 supply crates', n: 2, stat: me => me.ships },
+  { id: 'ships', text: 'Open 2 shipments', n: 2, stat: me => me.ships },
   { id: 'play', text: 'Play 3 matches', n: 3, stat: () => 1 },
 ];
 // The day's three, picked from the date (YYYY-MM-DD) so everyone gets the same ones.

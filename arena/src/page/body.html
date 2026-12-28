@@ -85,62 +85,41 @@
 </div>
 
 <div id="menu">
+  <div id="shade" aria-hidden="true"></div>
+  <div id="spots"></div>
   <div class="lobby">
-    <header class="lobby-top">
-      <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><div><h1>Hearthenfell</h1><p class="sub">colors v colors</p></div></div></div>
-      <nav class="lobby-nav">
-        <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
-        <button type="button" data-panel="crates"><img data-ui="crate" alt="">Crates</button>
-        <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
-        <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
-        <button type="button" data-panel="howto"><img data-ui="book" alt="">How to play</button>
-        <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
-        <button type="button" id="acctBtn" data-account="login"><img data-ui="person" alt=""><span>Log in</span></button>
-        <button type="button" id="quitBtn">Quit</button>
-        <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen" title="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""></button>
-      </nav>
-    </header>
-    <aside class="lobby-side">
-      <div class="card" id="welcome" hidden>
-        <b class="cap">Welcome to Hearthenfell</b>
-        <p>Three colors, three forts. Each team guards its <b>Hearth</b>.</p>
-        <p>Chop trees, wall in your Hearth, then raid the others and put their fire out. First to 100 points wins.</p>
-        <p class="hint">Press Play: your first match shows you how, one step at a time.</p>
-      </div>
-      <div class="card" id="levelCard">
-        <div class="lvrow"><span class="lvbadge" id="lvBadge">1</span><div class="lvinfo"><b>Level</b><div class="xpbar"><i id="lvFill"></i></div><small id="lvText"></small></div></div>
-        <p id="lvNext"></p>
-        <p id="records"></p>
-      </div>
-      <div class="card" id="dailyCard"><b class="cap">Today's challenges</b><ul id="daily"></ul></div>
-    </aside>
-    <section class="lobby-stage">
-      <p class="squad" id="squadName">Your six</p>
-      <div class="party" id="party">
-        <canvas id="stage" width="200" height="40" aria-hidden="true"></canvas>
-        <div class="pslot me"><canvas id="meCanvas" width="96" height="96"></canvas><b id="meName">You</b><button type="button" id="meLv" data-panel="progress">Level 1</button></div>
-      </div>
-    </section>
-    <footer class="lobby-foot">
-      <div class="lobby-info">
-        <p id="tip"></p>
-        <div class="madeby"><p class="ver" id="ver">Early access · v{{VERSION}}</p><span>made by</span><canvas id="brand" aria-label="InspiraPixel"></canvas></div>
-      </div>
-      <div class="lobby-play card">
-        <div id="modePick" role="radiogroup" aria-label="Team size"></div>
-        <p id="modeNote"></p>
-        <button type="button" id="playBtn" class="big">Play</button>
-      </div>
-    </footer>
-    <aside class="lobby-panel" id="lobbyPanel" hidden>
-      <div class="panel-head"><b id="panelTitle"></b><button type="button" id="panelClose" aria-label="Close">×</button></div>
+    <div class="lobby-brand"><div class="logo"><canvas id="emblem" width="24" height="24" aria-hidden="true"></canvas><h1>Hearthenfell</h1></div></div>
+    <nav class="lobby-nav">
+      <button type="button" data-panel="locker"><img data-ui="shirt" alt="">Customize</button>
+      <button type="button" data-panel="crates"><img data-ui="crate" alt="">Rewards</button>
+      <button type="button" data-panel="friends"><img data-ui="friends" alt="">Friends</button>
+      <button type="button" data-panel="settings"><img data-ui="gear" alt="">Settings</button>
+      <button type="button" data-panel="playtest" class="devonly"><img data-ui="flask" alt="">Playtest</button>
+      <button type="button" id="quitBtn"><img data-ui="exit" alt="">Quit</button>
+      <button type="button" id="lobbyFs" class="fsonly" aria-label="Full screen"><img class="ic-full" data-ui="full" alt=""><img class="ic-exit" data-ui="exit" alt=""><span>Full screen</span></button>
+    </nav>
+    <div class="lobby-me">
+      <button type="button" id="meName" data-panel="locker">You</button>
+      <button type="button" id="meLv" data-panel="crates"><span id="lvText">Level 1</span><i class="xpbar"><i id="lvFill"></i></i></button>
+      <button type="button" id="acctBtn" data-account="login"><span>Log in</span></button>
+    </div>
+    <div class="lobby-info">
+      <button type="button" id="dayLine" data-panel="crates"></button>
+      <p class="ver" id="ver">Early access · v{{VERSION}}</p>
+    </div>
+    <div class="lobby-play">
+      <div id="modePick" role="radiogroup" aria-label="Team size"></div>
+      <button type="button" id="playBtn" class="big">Play</button>
+      <p id="modeNote"></p>
+    </div>
+    <section class="lobby-panel" id="lobbyPanel" hidden>
+      <header class="panel-head"><button type="button" id="panelClose" class="back">Back</button><b id="panelTitle"></b></header>
       <div class="tab" id="tab-locker"><div id="locker"></div></div>
       <div class="tab" id="tab-crates" hidden><div id="crates"></div></div>
       <div class="tab" id="tab-friends" hidden><div id="friends"></div></div>
       <div class="tab" id="tab-playtest" hidden><p class="hint">Change the match to find what's fun. Saved on this device.</p><div id="ptRows"></div><button type="button" id="ptReset" class="small">Back to normal</button></div>
       <div class="tab" id="tab-howto" hidden><div id="howto"></div></div>
-      <div class="tab" id="tab-progress" hidden></div>
-    </aside>
+    </section>
   </div>
 </div>
 
@@ -197,7 +176,7 @@
   <div id="pcLines" aria-live="polite"></div>
   <form id="pcForm" autocomplete="off"><input id="pcIn" type="text" enterkeyhint="send" spellcheck="false" aria-label="Say something to your party" placeholder="Message your party"><button type="submit">Send</button></form>
 </div>
-<div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><button type="button" class="word" id="mmCancel">Cancel</button></div>
+<div id="mmBox" role="status" hidden><i class="spin" aria-hidden="true"></i><div><b>Finding a match</b><span id="mmText"></span></div><p id="tip"></p><button type="button" class="word" id="mmCancel">Cancel</button></div>
 <div id="inviteBox" hidden><span id="inviteText"></span><button type="button" class="word on" id="inviteJoin">Join</button><button type="button" class="word" id="inviteNo">Not now</button></div>
 
 <div id="account" role="dialog" aria-modal="true" aria-label="InspiraPixel account" tabindex="-1" hidden><div class="ac-in">

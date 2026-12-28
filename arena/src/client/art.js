@@ -908,3 +908,11 @@ export function mechSprite(view, pose, leg, col, shade, light) {
     pad(-24, -43, 12, 8); pad(12, -43, 12, 8);
   });
 }
+
+// ---- small pictures of the Fireside look (style.css): a flame in a team's colors (out: only embers and smoke), and a heart ----
+const FLAME = ['....a....', '...aa....', '...aaa...', '..aaba.a.', '.aabbaaa.', '.abbbbaa.', 'aabbdbbaa', 'abbddbbba', 'abbdddbba', 'abbdddbba', '.abbdbba.', '..aaaaa..'], EMBERS = ['....s....', '...s.....', '....s....', '.....s...', '....ss...', '...s.....', '....s....', '.........', '..a...a..', '.aba.aba.', 'abbbabbba', '.aaaaaaa.'];
+const HEART = ['.rr...rr.', 'rppr.rrrr', 'rprrrrrrr', 'rrrrrrrrr', '.rrrrrrr.', '..rrrrr..', '...rrr...', '....r....'];
+const smallPic = (rows, cols) => 'url(' + makeSprite(rows, cols).toDataURL() + ')';
+export const flameURL = (dark, mid, light) => smallPic(FLAME, { a: dark, b: mid, d: light });
+export const embersURL = () => smallPic(EMBERS, { a: '#4a403a', b: '#8a4a30', s: '#8f8a84' });
+export const heartURL = () => smallPic(HEART, { r: '#d9493b', p: '#ffb3a6' });

@@ -1,6 +1,6 @@
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
-// sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
+// sparks, sounds and feed lines, move the camera, draw. In the lobby there's no match: your fort by the fire (fort.js).
 
 import { piecesOf, Tick } from './pieces.js';
 import { Birds, stepBirds } from './birds.js';
@@ -14,13 +14,13 @@ import { WEAPONS, RARITY, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, lookFrom
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
 import { mechCheck } from '../shared/mech.js';
 import { clamp, lerp } from '../shared/util.js';
-import { T, LANDS } from '../shared/map.js';
+import { T } from '../shared/map.js';
 import { createView, drawWorld, makeMechs, newMechs, mechsKept, WOBBLE, FALL, LIE, FADE, GROW, FLY, crumbleFx, stepCrumble, HOP } from './render.js';
 import { makeTerrain } from './terrain.js';
 import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } from './input.js';
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
-import { initLobby, drawLobby, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
+import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
 import { updateGuide } from './guide.js';
 import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './audio.js';
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
@@ -62,28 +62,25 @@ function wakeTurrets(m, fx, dt) {
 const newFx = () => ({ hops: [], slashes: [], clash: [], shocks: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
-  paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
+  paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false,
   rotateOk: false, miniT: 0, alpha: 1, ghost: null, deathCamT: 0,
 };
 const F = id => G.byId.get(id);
 const hide = (el, v) => { if (el.hidden !== v) el.hidden = v; };   // (writing it again, even the same, makes the browser work the page's styles out again)
 
 // ---------------- starting, ending ----------------
-function useMatch(m, behind = false) {            // (behind: the match behind the lobby)
+function useMatch(m) {
   G.m = m; G.byId = new Map(m.fighters.map(f => [f.id, f]));
-  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(behind); newMechs();
+  G.fx = newFx(); G.acc = 0; G.hitstop = 0; G.mini = null; newFaces(); newMechs();
   setLand(m.map); clearPrints();
   G.terrain = makeTerrain(m.map); G.terrain.growing = G.fx.grows;   // (what's growing back keeps its shadow off the ground till it's grown)
 }
 function startTitle() {
   G.online = false; G.rejoin = null;
   G.state = 'title'; G.paused = false; Input.enabled = false; G.me = null; G.ghost = null; setBuild(false);
-  useMatch(createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({}) }), true);
-  G.m.phase = 'live'; G.m.countdown = 0;
-  G.viewer = G.m.fighters[0]; G.titleSwitch = 0; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; G.fadeT = undefined; G.nextM = null;
-  snapCam();
+  G.m = null; G.viewer = null; G.byId = new Map(); G.terrain = null; G.fx = newFx(); $('lobbyBg').hidden = false; $('game').classList.add('lobbybg');   // (your fort, in the land you last played: fort.js)
   $('hud').hidden = true; $('touch').hidden = true; $('results').hidden = true; $('pause').hidden = true; $('menu').hidden = false; closeChat();
-  showRecords(); drawLocker(); drawCrates();   // (a level up may have unlocked something)
+  showRecords(); drawLocker(); drawCrates(); fortView($('menu').dataset.page === 'locker' ? 'look' : 'home');   // (a level up may have unlocked something)
   if (G.showNote) G.showNote();   // notices from friends that came during the match
   setSong('lobby');
 }
@@ -101,7 +98,7 @@ function searchMatch() {
   unlockAudio(); play('click');
   const box = $('mmBox'), t0 = performance.now();
   const say = (others) => { $('mmText').textContent = others ? `Found ${others} other ${others === 1 ? 'player' : 'players'}…` : 'Looking for other players…'; };
-  box.hidden = false; say(0); $('playBtn').disabled = true;
+  box.hidden = false; say(0); nextTip(); $('playBtn').disabled = true;
   const done = () => { box.hidden = true; $('playBtn').disabled = false; };
   G.mmDone = done;
   findMatch(matchRules().teamSize || 6, {
@@ -203,7 +200,8 @@ function frameBody(ts) {
   const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
   const m = G.m;
-  if (m) {
+  if (!m) drawLobby(dt);                                 // the lobby: your fort, you and your party by the fire
+  else {
     const step = 1 / m.cfg.tickRate, running = !G.paused;
     const playing = G.state === 'play';
     if (running) {
@@ -232,10 +230,8 @@ function frameBody(ts) {
     }
     G.alpha = G.online && G.play ? 0 : running ? clamp(G.acc / step, 0, 1) : 1;
     if (G.online && G.play) { const t = clock(); show(G.play, now, real, running ? clamp(G.acc / step, 0, 1) : 1); took('net', t); Input.lag = viewLag(G.play, Net.ping); }   // (online: where everyone is right now)
-    if (G.state === 'title') titleDirector();
     if (playing) watchWhileDown();
     updateFx(dt);
-    if (!$('menu').hidden) drawLobby(dt);              // your fighter on show in the lobby
     // the building preview
     G.ghost = null;
     if (playing && Input.build.on && G.me.alive && m.phase === 'live') {
@@ -256,10 +252,10 @@ function frameBody(ts) {
     const sx = (Math.random() - 0.5) * 2 * shk, sy = (Math.random() - 0.5) * 2 * shk;
     G.shake *= Math.exp(-dt * 14); if (G.shake < 0.2) G.shake = 0;
     const aimLine = playing && G.me.alive && (Input.mode === 'mouse' || Input.aimInfo.dragging || Input.aimInfo.toss || (G.me.act && G.me.act.type === 'draw')) ? Input.aimInfo : null;
-    // Behind the lobby and the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
+    // Behind the results the match is blurred and dark: 15 pictures a second is plenty there (a quarter
     // of the work, which a cheap Chromebook feels).
-    const behind = !playing || !$('results').hidden;
-    const skip = behind && G.time - (G.bgT ?? -1) < (fading() < 1 && Budget.k > 0.6 ? 0.03 : 0.064), tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
+    const behind = !$('results').hidden;
+    const skip = behind && G.time - (G.bgT ?? -1) < 0.064, tDraw = clock();   // (by the clock: a 120 Hz screen gets no more)
     if (behind && !skip) G.bgT = G.time;
     const lob = !!(aimLine && aimLine.toss && aimLine.toss.spot && Input.toss.dragged); if (lob !== G.lob) { G.lob = lob; $('touch').classList.toggle('lob', lob); $('hud').classList.toggle('lob', lob); }   // (aiming a mortar on a phone: the other buttons and the rest fade, so the ring shows through)
     if (aimLine && aimLine.toss && aimLine.toss.spot) { const me = G.me, at = mortarSpot(m, me, toWorld); if (at) aimLine.toss.spot = at; }
@@ -267,7 +263,7 @@ function frameBody(ts) {
     took('draw', tDraw);
     if (behind && !skip) soften(V);
     else if (!behind && !$('lobbyBg').hidden) $('lobbyBg').hidden = true;
-    $('game').classList.toggle('lobbybg', !$('menu').hidden || !$('results').hidden);   // softened behind the lobby and the results
+    $('game').classList.toggle('lobbybg', behind);   // softened behind the results
     if (playing) {
       const tHud = clock();
       // frames a second (counted over half a second) and, online, the ping
@@ -334,8 +330,7 @@ function watchWhileDown() {
     G.viewer.px = G.viewer.x; G.viewer.py = G.viewer.y;
   }
 }
-// Behind the title: follow whoever's interesting, start a new match when this one ends.
-// The match behind the lobby, softened: shrunk to a small picture, then stretched smoothly over a separate canvas the
+// The match behind the results, softened: shrunk to a small picture, then stretched smoothly over a separate canvas the
 // size of the screen (that blurs it; done on the game's own low-resolution canvas the blur came out in blocks), then
 // darkened towards the edges. Only when the match behind is redrawn (15 times a second): a CSS blur on the canvas cost
 // a cheap machine about half its frames, every frame.
@@ -353,11 +348,10 @@ function soften(V) {
   if ('filter' in qx) qx.filter = 'none';
   hx.drawImage(q, 0, 0, h.width, h.height);
   const bg = $('lobbyBg');
-  if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; G.vig = null; }
+  if (bg.width !== W || bg.height !== H) { bg.width = W; bg.height = H; bg.style.cssText = ''; G.vig = null; }
   const x = bg.getContext('2d');
   x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high';
-  const f = fading(), still = matchMedia('(prefers-reduced-motion: reduce)').matches, e = f * f * (3 - 2 * f), big = (p, k) => { const z = still ? 1 : k; x.drawImage(p, W / 2 * (1 - z), H / 2 * (1 - z), W * z, H * z); };
-  if (f < 1) { big(h, 1 + 0.14 * (1 - e)); x.globalAlpha = 1 - e; big(G.softOld, 1 + 0.18 * e); x.globalAlpha = 1; } else x.drawImage(h, 0, 0, W, H);   // (one land melting into the next)
+  x.drawImage(h, 0, 0, W, H);
   x.fillStyle = 'rgba(14,10,8,0.36)'; x.fillRect(0, 0, W, H);
   if (!G.vig) {                                        // darker towards the edges, so you and the menus at the sides read well
     const g = x.createRadialGradient(W / 2, H * 0.55, Math.min(W, H) * 0.2, W / 2, H * 0.55, Math.max(W, H) * 0.72);
@@ -366,30 +360,6 @@ function soften(V) {
   x.fillStyle = G.vig; x.fillRect(0, 0, W, H);
   bg.hidden = false;
 }
-// Every so often the lobby moves on to the next land: the old one swells a little and melts away over the new one, which settles into place.
-// Both are the small softened pictures (soften), so the fade costs two more stretched pictures and only while it lasts.
-const LAND_FOR = 16, MELT = 2.8;
-function nextLand() {
-  if (!G.nextM) {                                      // (its map is made half a second ahead: two short pauses, not a long one)
-    const land = LANDS[(LANDS.indexOf(Land.id) + 1) % LANDS.length]; G.nextM = createMatch({ seed: (Math.random() * 2 ** 31) | 0, cfg: makeConfig({ land }) }); G.landAt = G.time + 0.5; return;
-  }
-  if (G.softH) { const o = G.softOld || (G.softOld = document.createElement('canvas')); o.width = G.softH.width; o.height = G.softH.height; o.getContext('2d').drawImage(G.softH, 0, 0); G.fadeT = G.time; }
-  useMatch(G.nextM, true); G.nextM = null; G.m.phase = 'live'; G.m.countdown = 0;
-  G.viewer = G.m.fighters[(Math.random() * G.m.fighters.length) | 0]; G.titleSwitch = G.time + 14; G.titleOverAt = 0; G.landAt = G.time + LAND_FOR; snapCam();
-}
-const fading = () => (G.state === 'title' && G.fadeT !== undefined && G.time - G.fadeT < MELT ? (G.time - G.fadeT) / MELT : 1);
-function titleDirector() {
-  const m = G.m;
-  if (G.time > G.landAt && !$('menu').hidden && !document.hidden) { nextLand(); return; }
-  if (m.phase === 'over') { if (!G.titleOverAt) G.titleOverAt = G.time + 4; else if (G.time > G.titleOverAt) { const keep = !$('menu').hidden; startTitle(); $('menu').hidden = !keep; } return; }
-  if (!G.viewer || !G.viewer.alive || G.time > G.titleSwitch) {
-    const alive = m.fighters.filter(f => f.alive && f.bot && f.bot.role === 'fighter');
-    alive.sort((a, b) => b.kills - a.kills);
-    G.viewer = alive[Math.floor(Math.random() * Math.min(4, alive.length))] || m.fighters[0];
-    G.titleSwitch = G.time + 14;
-  }
-}
-
 // ---------------- camera ----------------
 // The spot you're aiming a mortar at, and then of your shell until it has burst: the view stays on it, you see it land.
 function lobAt(v) {
@@ -533,8 +503,8 @@ function footsteps() {
 // Four times a second: what's around you, for the ears. The nearest fire, a pond, birds when it's calm, and how
 // dangerous it is for the music (only from what you can see: it never gives away someone hiding).
 function around() {
-  const m = G.m, map = m.map, TS = map.tile;
-  if (G.state !== 'play') { ambience({ fire: 0.5, wind: 0.5, birds: false }); setDanger(0); return; }
+  const m = G.m; if (G.state !== 'play' || !m) { ambience({ fire: 0.6, wind: Land.soft ? 0.9 : 0.5, birds: false, land: Land.id, hour: 1 }); setDanger(0); return; }   // (the lobby: the fire beside you, and the evening)
+  const map = m.map, TS = map.tile;
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
   let fire = 0, firePan = 0, water = 0, waterPan = 0;
   const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
@@ -628,7 +598,7 @@ function onEvent(e) {
       sfx('cannon', g.x, g.y, 0.6, 0.12);
       const cl = isMe(e.id) || (k && isMe(k.id)) ? 'me' : '';
       if (k) feed(`${dot(k.team)}${esc(k.name)}${wIcon(e.w)}${dot(g.team)}${esc(g.name)}`, cl);
-      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a supply crate' : 'fell'}`, cl);
+      else feed(`${dot(g.team)}${esc(g.name)} ${e.w === 'crate' ? 'was flattened by a shipment' : 'fell'}`, cl);
       if (k && isMe(k.id)) { toast(`You took down ${g.name}`, 'gold'); buzz([15, 40, 30]); }
       callouts(g, k);
       if (isMe(e.id)) {                                  // your fall: a jolt, the world greys, the camera stays on whoever got you
@@ -912,8 +882,8 @@ function onEvent(e) {
       if (quiet()) break;
       const f = F(e.id);
       play('launch', 0.7);
-      if (isMe(e.id)) toast('A supply crate is on its way. Don’t stand under it!', 'gold');
-      else feed(`${dot(f.team)}<span style="color:#ebc152">A supply crate is coming in</span>`);
+      if (isMe(e.id)) toast('Your shipment is on its way. Don’t stand under it!', 'gold');
+      else feed(`${dot(f.team)}<span style="color:#ebc152">A shipment is coming in</span>`);
       break;
     }
     case 'crateLand': {
