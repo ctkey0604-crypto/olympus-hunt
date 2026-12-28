@@ -44,6 +44,16 @@ Made in the real game (`tools/looks/`): **Fireside** (hardly any boxes), **Timbe
 screen, scoreboard, results, pause, Settings. Scores heat up toward 100, no line under the flames. Far sounds are quieter, duller and more open; birds only after 9 calm seconds
 and far off; trees and grass sway slowly and little. Photographed in a browser at 1920, 1366 and phone size (Friends only without a server, Settings not photographed yet), **not looked at in the Windows program yet**. Photos: `tools/looks/lobby_shots.mjs`, `match_shots.mjs`, `bow_shots.mjs`.
 
+**Done later on 28 December** (in Connor's copy, not live)
+
+- **The walk** (`gait.js`, `body.js`): the chest was pushed ahead twice while belt and hips stayed behind, the "duck" with its "butt sticking out". The whole body leans now and the hips go along with every lean
+  (`hipsOf`); strides are longer and slower (`STRIDE`: 40 px walking, 54 running); feet nearer the middle; up a pixel half the time; arms closer in, two pixels thick whichever way they lie. A step is heard as the foot comes down.
+- **Two hands** (`drawHeavy`, render.js): axe, mace, scythe and spear are carried and swung with both. **The bow** (`drawArcher`) hasn't moved: one arm holds it, the other draws the string and lets go. Look with `tools/looks/fighters.mjs`.
+- Snow by day as bright as on the web; chests, crates and birds checked in all three lands by day, at dusk and at night (`staged_shots.mjs`).
+- **Lag online**: the program draws as evenly online as off, also at 4K and over a poor line. What Connor feels is a slow, uneven connection. A sign under the map says so when it happens (`poorLine`, main.js).
+- **New sounds** (`foley.js`): 26 of them, three versions each, NOT in the game yet. Connor listens on `play/Pick-the-sounds.html` and picks. Then: put the picks into `SFX` (audio.js), four takes each (`take`),
+  made in spare moments (a take is 1 to 20 ms on a fast PC), throw the other versions out, and take `OTHER` away.
+
 **Next, in this order**
 
 1. **The bow stays as it always was.** Two redesigns (upright; and after an online sprite set) were shown on 28 December, and Connor asked for the original back. Don't restyle it. (`drawArcher`, render.js.)
@@ -53,7 +63,7 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
    **Shadows and Ultra in the Windows program: done 28 December.** The sun's shadows are cast by what's really drawn (`cast`, shaders.js), not felt out through footprints; painted ground shadows go off with
    it (`setBare`, terrain.js); High adds soft edges, Ultra thick grass, flowers, stronger sunbeams and a golden edge. On this PC's card Ultra takes about 2.4 ms a picture; **not tried on a laptop's built-in chip**
    (it turns itself down there if it must). Look with `tools/looks/light_shots.mjs`. Fires' shadows still use the footprints.
-2. **Rework the sound effects** (Connor, 28 December). Nobody here can hear: measure, make a few versions of the ones that matter most (hits, swings, arrows, the Golem, building, steps), and
+2. **The sound effects: waiting for Connor's picks** (above). First asked for as: "If you have to rework sound effects, then do it" (Connor,
    let Connor pick by ear. Far ones stay quieter, duller and more open; birds stay far and calm.
 3. Done 28 December: "Menu" in a live match with three lines for its button, "Paused" only offline; login, chat, title and crate opening in the Fireside look; logging in works in the
    program (`windows/test/account_check.mjs`, against a pretend account server: never tried on the real one); every screen looked at in the program (`windows/test/screens.mjs`).

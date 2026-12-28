@@ -30,7 +30,7 @@ console.error = note; process.on('uncaughtException', note); process.on('unhandl
 
 const title = 'Hearthenfell';
 if (!opt('test', '') && !args.includes('--again') && !alone('Hearthenfell.InspiraPixel.Program')) { bringUp(title); process.exit(0); }   // (already open: that one comes to the front)
-const [sw, sh] = opt('size', '0x0').split('x').map(Number), W = openWindow(title, sw ? { full: false, w: sw, h: sh, bare: !!opt('test', '') } : {});
+const [sw, sh] = opt('size', '0x0').split('x').map(Number), W = openWindow(title, sw ? { full: false, w: sw, h: sh, bare: !!opt('test', ''), scale: opt('test', '') ? +opt('scale', 0) : 0 } : {});   // (scale: a check says how large the menus are, or they'd be as this computer's screen has them)
 const C = openChip(), S = openScreen(C, W.hwnd, W.w || 1, W.h || 1);
 try { const kept = path.join(folder, 'bin', 'chip.bin'); if (sea.isSea()) unpack(asset('chip')); else if (fs.existsSync(kept)) unpack(fs.readFileSync(kept)); } catch (e) { /* they're made again */ }
 function unpack(b) { let p = 0; while (p < b.length) { const k = b.toString('latin1', p, p + 24), n = b.readUInt32LE(p + 24); const m = Buffer.from(new ArrayBuffer(n)); b.copy(m, 0, p + 28, p + 28 + n); Ready.map.set(k, m); p += 28 + n; } }

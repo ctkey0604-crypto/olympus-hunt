@@ -30,6 +30,12 @@ Connor: "I want a full-on Windows program", "make sure my PC actually reads it a
 | Check | What it's for |
 |---|---|
 | `node windows/test/together_check.mjs` (needs the local server on 8789) | the program and a browser in one party and one match |
+| `node windows/test/online_smooth.mjs [the .exe]` (local server on 8789; about 70 s, nothing beside it) | the time between the program's pictures against bots, online, and online over a poor line made by `tools/slow_line.mjs` |
+| `node windows/test/line_shot.mjs <folder> [the .exe]` (local server on 8789) | the sign for a poor internet connection shows over a poor line and stays away over a good one |
+| `node tools/looks/staged_shots.mjs <folder> <land> [level] [the .exe]` | chests, crates and birds easy to see by day, at dusk and at night, against the plain picture; whether the ground flickers as you walk |
+| `node test/sounds_page_check.mjs` | the page where Connor picks sounds (`tools/sounds.mjs`): all versions play, none silent or cut off, picks are kept and copied |
+
+The program's checks say how large the menus are (`--scale`, 1 unless `HF_SCALE` is set): without it they failed on a 4K screen at 300%.
 | `node windows/test/keepup_check.mjs [exe] [title\|match\|broken]` | it updates on the title, waits out a match, drops a broken page, opens offline |
 | `node windows/test/settings_check.mjs [exe]` | the Settings screen, by clicking through it in the program |
 
