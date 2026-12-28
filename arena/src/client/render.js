@@ -2,6 +2,7 @@
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
 
+import { piecesOf } from './pieces.js';
 import { Birds, drawBird, birdShadow, birdDepth } from './birds.js';
 import { T } from '../shared/map.js';
 import { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } from '../shared/data.js';
@@ -788,12 +789,14 @@ function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return
 // Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall or door next to it.
 // (Up and down, a wooden run only joins more wood: against stone it ends in a post of its own instead of drawing
 // its log tops over the stone's face or leaving a gap above it.)
-function joinMask(map, tx, ty) {
-  const k = (x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
-  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; };
-  const blockDoor = (x, y) => k(x, y) === 3 && (k(x, y - 1) === 2 || k(x, y + 1) === 2);   // a door between stones is drawn as a block, like them
-  const wood = (x, y) => { const v = k(x, y); return v === 1 || (v === 3 && !blockDoor(x, y)); };
-  return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
+const kindAt = (map, x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
+const woodAt = (map, x, y) => { const v = kindAt(map, x, y); return v === 1 || (v === 3 && kindAt(map, x, y - 1) !== 2 && kindAt(map, x, y + 1) !== 2); };   // (a door between stones is drawn as a block, like them)
+function joinMask(map, tx, ty) { const r = kindAt(map, tx + 1, ty), l = kindAt(map, tx - 1, ty); return (woodAt(map, tx, ty - 1) ? 1 : 0) | (r >= 1 && r <= 3 ? 2 : 0) | (woodAt(map, tx, ty + 1) ? 4 : 0) | (l >= 1 && l <= 3 ? 8 : 0); }
+// Walls remember their picture: looked up again only when something about them changed (their neighbours, how battered or burnt they are, the land).
+const Walls = new Map(); let wallsLand = '', wallsSeed = 0;
+function wallPic(m, b, v, stone, mask, hurt, char, col) {
+  if (wallsLand !== Land.id || wallsSeed !== m.seed) { Walls.clear(); wallsLand = Land.id; wallsSeed = m.seed; } const sig = mask | (stone ? 16 : 0) | (hurt << 5) | (char << 8) | (b.team << 11); let k = Walls.get(b.id); if (k && k.sig === sig) return k.s;
+  const s = stone ? wallSprite(mask, v % 8, col) : palisadeTile(mask, col), r = hurt || (char && !stone) ? battered(s, hurt, v, !stone, stone ? 0 : char, !!(mask & 1)) : s; if (r !== s || !(hurt || (char && !stone))) { if (!k) Walls.set(b.id, k = {}); k.sig = sig; k.s = r; } return r;
 }
 // A turret's fire, k of the way from a shot (0) to the next (1). The shot takes all of it: coals are left glowing in the bowl, an ember grows out
 // of them and rises, and only as it's ready does the flame stand up on it, sparks drawn in. (Connor: "still a bright little fire on top of it while it dims")
@@ -851,6 +854,11 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
+  if (b.kind === 'wall' || b.kind === 'stone') {           // (most of what stands on a late map: kept quick)
+    const X = b.tx, Y = b.ty, st = b.kind === 'stone', join = st ? (kindAt(map, X, Y - 1) === 2 ? 1 : 0) | (kindAt(map, X + 1, Y) === 2 ? 2 : 0) | (kindAt(map, X, Y + 1) === 2 ? 4 : 0) | (kindAt(map, X - 1, Y) === 2 ? 8 : 0) : joinMask(map, X, Y);
+    const burn = burnOf(m, b, cx, by - 6, t, o), s = wallPic(m, b, v, st, join, hurtOf(b), burn ? Math.round(burn.k * 3) : 0, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, (st ? by : b.ty * TS) - s.ay); if (burn && burn.on > 0 && !st) wallFire(ctx, cx, by, 1, burn, t, b.id);
+    if (t - b.hitT < 3) tag(tags, cx, by - 32, c => bar(c, cx, by - 32, 14, b.hp / b.maxHp, tm.light)); return;
+  }
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
@@ -893,12 +901,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     return;
   }
   const hurt = b.kind === 'hearth' ? 0 : hurtOf(b), burn = b.kind === 'hearth' ? null : burnOf(m, b, x0 + TS / 2, by - 6, t, o), char = burn ? Math.round(burn.k * 3) : 0, worn = (s, wood, through) => (hurt || (char && wood) ? battered(s, hurt, v, wood, wood ? char : 0, through) : s);
-  if (b.kind === 'wall') { const s = worn(palisadeTile(mask, tm.color), true, !!(mask & 1)); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
-  else if (b.kind === 'stone') {
-    const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
-    const s = worn(wallSprite(mask, v % 8, tm.color), false, !!(mask & 1));
-    ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
-  } else if (b.kind === 'door') {
+  if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
     const wallish = (x, y) => { const v = map.sKind[y * map.n + x]; return v >= 1 && v <= 3; };   // a door turns along its wall, stone included
     const turn = (wallish(b.tx, b.ty - 1) ? 1 : 0) | (wallish(b.tx + 1, b.ty) ? 2 : 0) | (wallish(b.tx, b.ty + 1) ? 4 : 0) | (wallish(b.tx - 1, b.ty) ? 8 : 0);
@@ -1394,7 +1397,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
   if (me && m.phase !== 'over') {
     for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
     for (const g of m.golems) if (g.by === me.id && !me.mech) mark(g.x, g.y - 20, '#ebc152', 'GOLEM');   // yours, standing there waiting for you
-    const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
+    const hearth = piecesOf(m).find(b => b.kind === 'hearth' && b.team === me.team);
     if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
   }
   V.show(V.marks, used.length > 0);

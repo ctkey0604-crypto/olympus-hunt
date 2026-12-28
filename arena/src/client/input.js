@@ -17,6 +17,7 @@
 //   being left alone (you can't walk, point and click all at once on a trackpad: `aimHelp`); two fingers sliding swap once, not twenty times;
 //   a palm brushing the pad doesn't take auto-aim away; and it goes between fingers, keys and pad by itself.
 
+import { piecesOf } from './pieces.js';
 import { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } from '../shared/data.js';
 import { hiddenFrom, weaponOf, spellOf, mortarReach } from '../shared/combat.js';
 import { buildCheck, sizeOf, pieceAt, replaces } from '../shared/build.js';
@@ -387,7 +388,7 @@ export function tossAim(m, me, act, view) {
   }
   if (best !== null) return best;
   const TS = m.map.tile, reach = jar ? F.throw + 6 : 170;
-  for (const b of Object.values(m.builds)) {
+  for (const b of piecesOf(m)) {
     if (b.team === me.team) continue;
     const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h, d = Math.hypot(x - me.x, y - me.y) - h;
     const turn = Math.abs(((Math.atan2(y - me.y, x - me.x) - Input.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI);

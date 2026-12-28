@@ -1524,6 +1524,17 @@ kbd{font-size:1.12em;line-height:1.05;padding:0 .4em}
 'use strict';
 const ARENA_VERSION = "0.17.3";
 const ARENA_ITCH = false;
+// ---- client/pieces.js ----
+const __client_pieces_js = (() => {
+
+// The list of everything built, made once a frame and shared. (It was made afresh ten times a frame, and a late match has 150 pieces.)
+const Tick = { n: 0 };                              // (main.js: one more every frame)
+const kept = { m: null, n: -1, list: [] };
+function piecesOf(m) { if (kept.m !== m || kept.n !== Tick.n) { kept.m = m; kept.n = Tick.n; kept.list = Object.values(m.builds); } return kept.list; }
+
+return { Tick, piecesOf };
+})();
+
 // ---- shared/rng.js ----
 const __shared_rng_js = (() => {
 
@@ -7700,6 +7711,7 @@ return { strideOf, ROLL_STEPS, newFaces, makeFaces, looksKept, DIRS, bodyFrames,
 
 // ---- client/parts.js ----
 const __client_parts_js = (() => {
+const { piecesOf } = __client_pieces_js;
 const { Land, SNOW } = __client_land_js;
 const { T } = __shared_map_js;
 const { PIECES, TEAMS } = __shared_data_js;
@@ -7715,6 +7727,7 @@ const { sizeOf } = __shared_build_js;
 //   star    the flash where a blow lands
 //   (none)  a plain bit that flies and falls
 // How many there may be depends on the device, and on how smoothly the game is running (setBudget).
+
 
 
 
@@ -7884,7 +7897,7 @@ function bonfire(ctx, cx, y, k, t, cols, seed = 0) { ctx.drawImage(bonPic(cols, 
 function worldParts(P, m, view, dt) {
   const seen = (x, y, pad = 20) => x > view.x - pad && x < view.x + view.w + pad && y > view.y - pad && y < view.y + view.h + pad;
   const often = rate => R() < rate * dt, TS = m.map.tile;
-  for (const b of Object.values(m.builds)) {
+  for (const b of piecesOf(m)) {
     const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h * 2;
     if (!seen(x, y)) continue;
     if (b.kind === 'hearth') { const fl = TEAMS[b.team].flame; if (often(6)) embers(P, x, y, 14, 1, [fl[1], fl[2], fl[2]], 9, 30); if (often(2.6)) smoke(P, x, y, 24, 1, 5); }
@@ -8311,6 +8324,7 @@ return { drawComet, drawGather, drawWard, drawSpellGround, drawSpell };
 
 // ---- client/render.js ----
 const __client_render_js = (() => {
+const { piecesOf } = __client_pieces_js;
 const { Birds, drawBird, birdShadow, birdDepth } = __client_birds_js;
 const { T } = __shared_map_js;
 const { WEAPONS, RARITY, TEAMS, PIECES, SPELLS, BUILDINGS } = __shared_data_js;
@@ -8330,6 +8344,7 @@ const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
 // doors, Hearths, chests, fighters) sorted top to bottom so people walk behind things, then arrows, fire and sparks,
 // incoming supply crates, the building preview, and markers at the screen's edge.
+
 
 
 
@@ -9117,12 +9132,14 @@ function progressOf(m, id) { const f = m.fighters.find(g => g.id === id); return
 // Which neighbours a wall joins (1 north, 2 east, 4 south, 8 west): any wall or door next to it.
 // (Up and down, a wooden run only joins more wood: against stone it ends in a post of its own instead of drawing
 // its log tops over the stone's face or leaving a gap above it.)
-function joinMask(map, tx, ty) {
-  const k = (x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
-  const j = (x, y) => { const v = k(x, y); return v >= 1 && v <= 3; };
-  const blockDoor = (x, y) => k(x, y) === 3 && (k(x, y - 1) === 2 || k(x, y + 1) === 2);   // a door between stones is drawn as a block, like them
-  const wood = (x, y) => { const v = k(x, y); return v === 1 || (v === 3 && !blockDoor(x, y)); };
-  return (wood(tx, ty - 1) ? 1 : 0) | (j(tx + 1, ty) ? 2 : 0) | (wood(tx, ty + 1) ? 4 : 0) | (j(tx - 1, ty) ? 8 : 0);
+const kindAt = (map, x, y) => (x < 0 || y < 0 || x >= map.n || y >= map.n ? 0 : map.sKind[y * map.n + x]);
+const woodAt = (map, x, y) => { const v = kindAt(map, x, y); return v === 1 || (v === 3 && kindAt(map, x, y - 1) !== 2 && kindAt(map, x, y + 1) !== 2); };   // (a door between stones is drawn as a block, like them)
+function joinMask(map, tx, ty) { const r = kindAt(map, tx + 1, ty), l = kindAt(map, tx - 1, ty); return (woodAt(map, tx, ty - 1) ? 1 : 0) | (r >= 1 && r <= 3 ? 2 : 0) | (woodAt(map, tx, ty + 1) ? 4 : 0) | (l >= 1 && l <= 3 ? 8 : 0); }
+// Walls remember their picture: looked up again only when something about them changed (their neighbours, how battered or burnt they are, the land).
+const Walls = new Map(); let wallsLand = '', wallsSeed = 0;
+function wallPic(m, b, v, stone, mask, hurt, char, col) {
+  if (wallsLand !== Land.id || wallsSeed !== m.seed) { Walls.clear(); wallsLand = Land.id; wallsSeed = m.seed; } const sig = mask | (stone ? 16 : 0) | (hurt << 5) | (char << 8) | (b.team << 11); let k = Walls.get(b.id); if (k && k.sig === sig) return k.s;
+  const s = stone ? wallSprite(mask, v % 8, col) : palisadeTile(mask, col), r = hurt || (char && !stone) ? battered(s, hurt, v, !stone, stone ? 0 : char, !!(mask & 1)) : s; if (r !== s || !(hurt || (char && !stone))) { if (!k) Walls.set(b.id, k = {}); k.sig = sig; k.s = r; } return r;
 }
 // A turret's fire, k of the way from a shot (0) to the next (1). The shot takes all of it: coals are left glowing in the bowl, an ember grows out
 // of them and rises, and only as it's ready does the flame stand up on it, sparks drawn in. (Connor: "still a bright little fire on top of it while it dims")
@@ -9180,6 +9197,11 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
   const map = m.map, TS = map.tile, tm = TEAMS[b.team], x0 = b.tx * TS, by = (b.ty + 1) * TS, cx = x0 + TS / 2;
   const shake = t - b.hitT < 0.15 ? (Math.floor(t * 60) % 2 ? 1 : -1) : 0;
   const v = h2(b.tx, b.ty);
+  if (b.kind === 'wall' || b.kind === 'stone') {           // (most of what stands on a late map: kept quick)
+    const X = b.tx, Y = b.ty, st = b.kind === 'stone', join = st ? (kindAt(map, X, Y - 1) === 2 ? 1 : 0) | (kindAt(map, X + 1, Y) === 2 ? 2 : 0) | (kindAt(map, X, Y + 1) === 2 ? 4 : 0) | (kindAt(map, X - 1, Y) === 2 ? 8 : 0) : joinMask(map, X, Y);
+    const burn = burnOf(m, b, cx, by - 6, t, o), s = wallPic(m, b, v, st, join, hurtOf(b), burn ? Math.round(burn.k * 3) : 0, tm.color); ctx.drawImage(s.c, x0 - s.ax + shake, (st ? by : b.ty * TS) - s.ay); if (burn && burn.on > 0 && !st) wallFire(ctx, cx, by, 1, burn, t, b.id);
+    if (t - b.hitT < 3) tag(tags, cx, by - 32, c => bar(c, cx, by - 32, 14, b.hp / b.maxHp, tm.light)); return;
+  }
   const stoneish = (x, y) => map.sKind[y * map.n + x] === 2;
   const y0 = b.ty * TS, mask = joinMask(map, b.tx, b.ty);
   if (isBuilding(b.kind)) {
@@ -9222,12 +9244,7 @@ function drawPieceNow(ctx, m, b, t, o, tags) {
     return;
   }
   const hurt = b.kind === 'hearth' ? 0 : hurtOf(b), burn = b.kind === 'hearth' ? null : burnOf(m, b, x0 + TS / 2, by - 6, t, o), char = burn ? Math.round(burn.k * 3) : 0, worn = (s, wood, through) => (hurt || (char && wood) ? battered(s, hurt, v, wood, wood ? char : 0, through) : s);
-  if (b.kind === 'wall') { const s = worn(palisadeTile(mask, tm.color), true, !!(mask & 1)); ctx.drawImage(s.c, x0 - s.ax + shake, y0 - s.ay); }
-  else if (b.kind === 'stone') {
-    const mask = (stoneish(b.tx, b.ty - 1) ? 1 : 0) | (stoneish(b.tx + 1, b.ty) ? 2 : 0) | (stoneish(b.tx, b.ty + 1) ? 4 : 0) | (stoneish(b.tx - 1, b.ty) ? 8 : 0);
-    const s = worn(wallSprite(mask, v % 8, tm.color), false, !!(mask & 1));
-    ctx.drawImage(s.c, x0 - s.ax + shake, by - s.ay);
-  } else if (b.kind === 'door') {
+  if (b.kind === 'door') {
     const open = m.fighters.some(f => f.alive && f.team === b.team && Math.abs(f.x - cx) < 14 && Math.abs(f.y - (by - 8)) < 14);
     const wallish = (x, y) => { const v = map.sKind[y * map.n + x]; return v >= 1 && v <= 3; };   // a door turns along its wall, stone included
     const turn = (wallish(b.tx, b.ty - 1) ? 1 : 0) | (wallish(b.tx + 1, b.ty) ? 2 : 0) | (wallish(b.tx, b.ty + 1) ? 4 : 0) | (wallish(b.tx - 1, b.ty) ? 8 : 0);
@@ -9723,7 +9740,7 @@ function edgeMarkers(V, m, camX, camY, me, t) {
   if (me && m.phase !== 'over') {
     for (const d of m.drops) if (d.state !== 'open' && d.team === me.team && Math.floor(t * 3) % 4 !== 0) mark(d.x, d.y, '#ebc152', Math.round(Math.hypot(d.x - me.x, d.y - me.y) / 16) + '');   // your team's crates only: the rest is clutter
     for (const g of m.golems) if (g.by === me.id && !me.mech) mark(g.x, g.y - 20, '#ebc152', 'GOLEM');   // yours, standing there waiting for you
-    const hearth = Object.values(m.builds).find(b => b.kind === 'hearth' && b.team === me.team);
+    const hearth = piecesOf(m).find(b => b.kind === 'hearth' && b.team === me.team);
     if (hearth && m.time - hearth.hitT < 4 && Math.floor(t * 4) % 2) { const f = m.map.forts[me.team]; mark(f.x, f.y, '#d9493b', 'HEARTH'); }
   }
   V.show(V.marks, used.length > 0);
@@ -10174,6 +10191,7 @@ return { KEY_NAMES, Keys, keysOf, keyChanged, setKey, plainKeys, capOf, cap };
 
 // ---- client/input.js ----
 const __client_input_js = (() => {
+const { piecesOf } = __client_pieces_js;
 const { WEAPONS, BUILD_MENU, BUILDINGS, SPELLS } = __shared_data_js;
 const { hiddenFrom, weaponOf, spellOf, mortarReach } = __shared_combat_js;
 const { buildCheck, sizeOf, pieceAt, replaces } = __shared_build_js;
@@ -10201,6 +10219,7 @@ const { Keys, keysOf } = __client_keys_js;
 // Chromebook (keys and a trackpad, maybe a screen you can touch): a click near an enemy is helped onto them, more so when the pointer is
 //   being left alone (you can't walk, point and click all at once on a trackpad: `aimHelp`); two fingers sliding swap once, not twenty times;
 //   a palm brushing the pad doesn't take auto-aim away; and it goes between fingers, keys and pad by itself.
+
 
 
 
@@ -10572,7 +10591,7 @@ function tossAim(m, me, act, view) {
   }
   if (best !== null) return best;
   const TS = m.map.tile, reach = jar ? F.throw + 6 : 170;
-  for (const b of Object.values(m.builds)) {
+  for (const b of piecesOf(m)) {
     if (b.team === me.team) continue;
     const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h, d = Math.hypot(x - me.x, y - me.y) - h;
     const turn = Math.abs(((Math.atan2(y - me.y, x - me.x) - Input.face + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
@@ -11012,6 +11031,7 @@ return { APP, SELF, toApp, ITCH, HOME, goHome, carried, cameBack, news, partyCod
 
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
+const { piecesOf } = __client_pieces_js;
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } = __shared_data_js;
 const { weaponOf, spellOf } = __shared_combat_js;
 const { useTarget, shipCost, ownDrop, timeLeft } = __shared_match_js;
@@ -11029,7 +11049,8 @@ const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeI
 
 
 
-const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
+
+const armory = (m, team) => piecesOf(m).find(b => b.team === team && b.kind === 'armory');
 
 
 const $ = id => document.getElementById(id);
@@ -11252,7 +11273,7 @@ function updateHud(m, me, o) {
       $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
-    const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
+    const outs = piecesOf(m).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
     const dir = b => { const a = Math.atan2(b.ty - fo.ty, b.tx - fo.tx), k = Math.round(a / (Math.PI / 4) + 8) % 8; return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][k]; };
     const key = outs.map(b => b.id).join(',') + ':' + (o.spawn || 0);
     if (cache.spawnPick !== key) {
@@ -11337,8 +11358,8 @@ function drawMini(m, me, t) {
   x.imageSmoothingEnabled = false;
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
-  for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
-  for (const b of Object.values(m.builds)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff8a2b'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
+  for (const b of piecesOf(m)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
+  for (const b of piecesOf(m)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff8a2b'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;
@@ -12770,6 +12791,7 @@ return { Chat, chatMode, initChat, openChat, closeChat, resetChat, chatEvent, in
 
 // ---- client/guide.js ----
 const __client_guide_js = (() => {
+const { piecesOf } = __client_pieces_js;
 const { Records, saveRecords } = __client_menus_js;
 const { play } = __client_audio_js;
 const { cap } = __client_keys_js;
@@ -12781,8 +12803,9 @@ const { cap } = __client_keys_js;
 
 
 
+
 const $ = id => document.getElementById(id);
-const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
+const hasArmory = (m, team) => piecesOf(m).some(b => b.team === team && b.kind === 'armory');
 // Each step: what to do, how far along you are (val), and the goal.
 const STEPS = [
   { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },
@@ -14599,6 +14622,7 @@ return { newPace, pace, frameTime };
 
 // ---- client/main.js ----
 const __client_main_js = (() => {
+const { piecesOf, Tick } = __client_pieces_js;
 const { Birds, stepBirds } = __client_birds_js;
 const { Land, setLand, clearPrints, stepPrint } = __client_land_js;
 const { makeConfig } = __shared_config_js;
@@ -14684,6 +14708,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 
 
 
+
 const $ = id => document.getElementById(id);
 const V = createView($('game'), $('gameMe'), $('gameMarks')), Pace = newPace();
 // Turrets wake when an enemy Golem comes near (a little before it is in range): their fire stands up and you hear them turn to it. Looked at four times a second.
@@ -14692,7 +14717,7 @@ function wakeTurrets(m, fx, dt) {
   if ((wakeT -= dt) > 0) return; wakeT = 0.25;
   const L = bodies(m).filter(g => g.mech && g.alive); if (!L.length && !fx.wakes.size) return;
   const near = new Set();
-  if (L.length) for (const b of Object.values(m.builds)) if (b.kind === 'turret') {
+  if (L.length) for (const b of piecesOf(m)) if (b.kind === 'turret') {
     const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile; if (!L.some(g => g.team !== b.team && Math.hypot(g.x - x, g.y - y) < WAKE)) continue;
     near.add(b.id); const w = fx.wakes.get(b.id); if (w) { w.last = G.time; continue; }
     fx.wakes.set(b.id, { at: G.time, last: G.time }); sfx('turretWake', x, y, 0.9); embers(fx.parts, x, y + 16, 44, 8, TEAMS[b.team].flame, 12, 50); fx.rings.push({ x, y: y - 27, r0: 5, r1: 22, life: 0.4, max: 0.4, col: '#ffb347' });
@@ -14838,6 +14863,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
+  Tick.n++;
   const t0 = performance.now();
   const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
@@ -14920,7 +14946,7 @@ function frameBody(ts) {
         if (Perf.on) showPerf({ pace: Pace, view: V, online: G.online, ping: p, behind: G.online && G.play ? (G.play.delay / 60) * 1000 : 0, version: ARENA_VERSION });
       }
       // (the numbers and bars: about 30 times a second is as good as 60 or 120)
-      if (G.time - (G.hudT || 0) > 0.024 || G.hudUp !== G.me.alive) { G.hudT = G.time; G.hudUp = G.me.alive; updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 }); }
+      if (G.time - (G.hudT || 0) > 0.024 || G.hudUp !== G.me.alive) { G.hudT = G.time; G.hudUp = G.me.alive; updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && piecesOf(m).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 }); }
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
       if (sel) {
@@ -15177,7 +15203,7 @@ function around() {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
   let fire = 0, firePan = 0, water = 0, waterPan = 0;
   const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
-  for (const b of Object.values(m.builds)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
+  for (const b of piecesOf(m)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
   for (const f of m.fires) { const v = Math.min(1, near(f.x, f.y, 240) * 1.3); if (v > fire) { fire = v; firePan = side(f.x); } }
   const tx = Math.floor(cx / TS), ty = Math.floor(cy / TS);
   for (let y = ty - 8; y <= ty + 8; y += 2) for (let x = tx - 8; x <= tx + 8; x += 2) if (x >= 0 && y >= 0 && x < map.n && y < map.n && map.tiles[y * map.n + x] === T.WATER) { const v = near((x + 0.5) * TS, (y + 0.5) * TS, 130); if (v > water) { water = v; waterPan = side((x + 0.5) * TS); } }

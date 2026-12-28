@@ -1,6 +1,7 @@
 // WHAT GIVES LIGHT, AND WHAT STANDS IN ITS WAY (Windows). Every frame, from the match itself: Hearths, firebombs, fireballs, bursts,
 // spells, forges, Turrets, a Golem's fire. Then the footprint of everything solid, for shadows.
 
+import { piecesOf } from '../client/pieces.js';
 import { T } from '../shared/map.js';
 import { TEAMS, RARITY, BUILDINGS, SKINS } from '../shared/data.js';
 import { sizeOf, isBuilding } from '../shared/build.js';
@@ -27,7 +28,7 @@ export function findLights(m, fx, o, x0, y0, w, h, extra) {
   all.length = 0; const t = o.time, TS = m.map.tile, cx = x0 + w / 2, cy = y0 + h / 2;
   // x, y on the ground; up: how high it burns; r: how far it reaches; k: how strong; shade: does it throw shadows?
   const add = (x, y, up, r, col, k, shade = 1) => { if (k <= 0.01 || x + r < x0 || x - r > x0 + w || y + r < y0 || y - r > y0 + h) return; all.push({ x, y, up, r, col, k, shade, s: k * r - Math.hypot(x - cx, (y - cy) * 1.4) * 0.35 }); };
-  for (const b of Object.values(m.builds)) {
+  for (const b of piecesOf(m)) {
     const sz = sizeOf(b.kind) * TS, x = b.tx * TS + sz / 2, y = b.ty * TS + sz;
     if (b.kind === 'hearth') { const k = 0.4 + 0.6 * (b.hp / b.maxHp), hit = t - b.hitT < 0.25 ? 0.5 : 0, v = waver(t, b.id); add(x + Math.sin(t * 9 + b.id) * 0.6, y - 6, 13 + 4 * k, 78 + 74 * k, HEARTH[b.team], (1.0 + 0.75 * k) * v - hit); }
     else if (b.kind === 'armory') add(x + 1, y + 1, 7, 44, WARM, 0.75 * waver(t, b.id));

@@ -1,6 +1,7 @@
 // EMBERS, SPARKS, SNOW, SAND, POLLEN, FIREFLIES (Windows): thousands of them, each kind with a way of moving of its own, on top of the game's own
 // particles. They're only air: nothing here ever covers a fighter for long, and none is bigger than two picture pixels.
 
+import { piecesOf } from '../client/pieces.js';
 import { T } from '../shared/map.js';
 import { TEAMS } from '../shared/data.js';
 import { sizeOf } from '../shared/build.js';
@@ -21,7 +22,7 @@ export function clearBits() { Bits.n = 0; }
 export function feedBits(m, fx, x0, y0, w, h, dt, t, much, hour, wind) {
   const often = n => { const v = n * dt * much; return Math.floor(v) + (R() < v % 1 ? 1 : 0); }, near = (x, y, p = 30) => x > x0 - p && x < x0 + w + p && y > y0 - p && y < y0 + h + p, TS = m.map.tile, land = m.map.land, area = (w * h) / 130000;
   Bits.cap = Math.round(300 + 3600 * much);
-  for (const b of Object.values(m.builds)) {
+  for (const b of piecesOf(m)) {
     const s = sizeOf(b.kind) * TS, x = b.tx * TS + s / 2, y = b.ty * TS + s; if (!near(x, y)) continue;
     if (b.kind === 'hearth') { const k = 0.4 + 0.6 * b.hp / b.maxHp; for (let i = often(20 * k); i > 0; i--) put(K.ember, x + (R() - 0.5) * 9, y - 6, 8 + R() * 8, (R() - 0.5) * 10, (R() - 0.5) * 4, 20 + R() * 34, 1.2 + R() * 1.9, R() < 0.16 ? 2 : 1, b.team); if (hour > 0.8 && land !== 'snow') for (let i = often(1.1 * Math.min(1, (hour - 0.8) * 1.5)); i > 0; i--) put(K.moth, x + (R() - 0.5) * 70, y + (R() - 0.5) * 34, 18 + R() * 18, x, y - 6, 0, 5 + R() * 6, 1); for (let i = often(1.4); i > 0; i--) put(K.ash, x, y - 6, 20, (R() - 0.5) * 8, 0, 16 + R() * 12, 3 + R() * 2); }
     else if (b.kind === 'armory') { for (let i = often(3.2); i > 0; i--) put(K.ember, x + 9, y - 6, 34, (R() - 0.5) * 6, 0, 14 + R() * 16, 0.9 + R(), 1); }

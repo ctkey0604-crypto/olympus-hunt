@@ -100,7 +100,7 @@ window.LOOKS = {};
     #lkWhy{left:50%;top:${K(204)};translate:-50% 0;font-size:${K(26)};color:#ffe6a6;${outline('#1c1512')}}`; }, cloths: [['#d9493b', '#a8322a', '#ee7160'], ['#3f78d1', '#2b5aa5', '#6fa0ee'], ['#e0ad35', '#b5842a', '#f3cf6e']] };
 
   window.wearLook = (id, where) => { const L = LOOKS[id]; let st = document.getElementById('lookCss'); if (!st) { st = document.createElement('style'); st.id = 'lookCss'; document.head.append(st); } st.textContent = L.css() + '#hud>.lk,.lobby>.lk{position:absolute}';
-    if (where === 'lobby') { const me = extra('lkMe', 'Connor<small>Level 7<i></i></small>', '.lobby'); me.className = 'lk'; extra('lkDay', "Today's challenges <b>1 of 3</b>", '.lobby').className = 'lk'; extra('lkSpots', '', '.lobby').className = 'lk'; document.querySelector('.lobby-nav [data-panel=locker]').classList.add('hot'); }
+    if (where === 'lobby') { const me = extra('lkMe', 'Player<small>Level 7<i></i></small>', '.lobby'); me.className = 'lk'; extra('lkDay', "Today's challenges <b>1 of 3</b>", '.lobby').className = 'lk'; extra('lkSpots', '', '.lobby').className = 'lk'; document.querySelector('.lobby-nav [data-panel=locker]').classList.add('hot'); }
     else { extra('lkHeart', '').className = 'lk'; document.querySelectorAll('.tm').forEach((e, i) => { const n = +e.querySelector('b').textContent; e.style.setProperty('--fl', flames[i]); e.style.setProperty('--n', n); e.style.setProperty('--p', n + '%'); if (L.cloths) e.style.setProperty('--cloth', lookArt.cloth(...L.cloths[i], 28, 45, 6)); }); }
     return L; };
 }

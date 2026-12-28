@@ -2,12 +2,13 @@
 // armory, a weapon, a takedown), each ticked off as it happens. Once all are done it doesn't show again (Settings
 // can bring it back). Where you got to is saved with your records.
 
+import { piecesOf } from './pieces.js';
 import { Records, saveRecords } from './menus.js';
 import { play } from './audio.js';
 import { cap } from './keys.js';
 
 const $ = id => document.getElementById(id);
-const hasArmory = (m, team) => Object.values(m.builds).some(b => b.team === team && b.kind === 'armory');
+const hasArmory = (m, team) => piecesOf(m).some(b => b.team === team && b.kind === 'armory');
 // Each step: what to do, how far along you are (val), and the goal.
 const STEPS = [
   { text: () => 'Punch trees for wood', goal: 20, val: (m, me) => me.wood + me.built * 20 },

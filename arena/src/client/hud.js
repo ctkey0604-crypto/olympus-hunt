@@ -2,13 +2,14 @@
 // the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
+import { piecesOf } from './pieces.js';
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } from '../shared/data.js';
 import { weaponOf, spellOf } from '../shared/combat.js';
 import { useTarget, shipCost, ownDrop, timeLeft } from '../shared/match.js';
 import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 import { ITCH } from './itch.js';
 import { cap } from './keys.js';
-const armory = (m, team) => Object.values(m.builds).find(b => b.team === team && b.kind === 'armory');
+const armory = (m, team) => piecesOf(m).find(b => b.team === team && b.kind === 'armory');
 import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf } from './art.js';
 
 const $ = id => document.getElementById(id);
@@ -231,7 +232,7 @@ export function updateHud(m, me, o) {
       $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
-    const outs = Object.values(m.builds).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
+    const outs = piecesOf(m).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
     const dir = b => { const a = Math.atan2(b.ty - fo.ty, b.tx - fo.tx), k = Math.round(a / (Math.PI / 4) + 8) % 8; return ['east', 'south-east', 'south', 'south-west', 'west', 'north-west', 'north', 'north-east'][k]; };
     const key = outs.map(b => b.id).join(',') + ':' + (o.spawn || 0);
     if (cache.spawnPick !== key) {
@@ -316,8 +317,8 @@ export function drawMini(m, me, t) {
   x.imageSmoothingEnabled = false;
   x.fillStyle = '#0b0806'; x.fillRect(0, 0, S, S);
   if (miniImg) x.drawImage(miniImg, 0, 0, S, S);
-  for (const b of Object.values(m.builds)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
-  for (const b of Object.values(m.builds)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff8a2b'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
+  for (const b of piecesOf(m)) { const sz = (PIECES[b.kind].size || 1) * map.tile * k; x.fillStyle = b.kind === 'hearth' ? '#ffd463' : PIECES[b.kind].size ? TEAMS[b.team].light : TEAMS[b.team].shade; x.fillRect(Math.floor(b.tx * map.tile * k), Math.floor(b.ty * map.tile * k), Math.max(1, Math.ceil(sz)), Math.max(1, Math.ceil(sz))); }
+  for (const b of piecesOf(m)) if (b.kind === 'mortar' && b.team !== me.team && m.time < (b.ready || 0) && Math.floor(t * 5) % 2) { x.fillStyle = '#ff8a2b'; x.fillRect(Math.floor((b.tx + 1) * map.tile * k) - 3, Math.floor((b.ty + 1) * map.tile * k) - 3, 7, 7); }   // an enemy mortar that has just fired: where it's coming from
   for (const f of map.forts) {                              // each fort: a ring in its colour, your own brighter
     const tm = TEAMS[f.team];
     x.strokeStyle = f.team === me.team ? tm.light : tm.color; x.lineWidth = f.team === me.team ? 2 : 1;

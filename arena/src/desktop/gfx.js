@@ -3,6 +3,7 @@
 // It only ever changes how things look. The camera, what's in view and who can be seen are the game's, the same as on the web.
 //   If the chip isn't there or gives up, the canvas goes away and today's picture is right behind it.
 
+import { piecesOf } from '../client/pieces.js';
 import { Extra } from '../client/render.js';
 import { T } from '../shared/map.js';
 import { clamp, lerp } from '../shared/util.js';
@@ -114,7 +115,7 @@ Extra.make = V => {
     for (const n of ['swayCol', 'swayGeo', 'done']) S.size(Tx[n], w, h, false); S.size(Tx.mineDone, MW, MH, false); for (const n of ['world', 'glow', 'over', 'bits']) S.size(Tx[n], w, h, true); for (const n of ['mine', 'mineGlow']) S.size(Tx[n], MW, MH, true); const gw = Math.ceil(w / 2), gh = Math.ceil(h / 2); for (const n of ['g1', 'g2']) S.size(Tx[n], gw, gh, true);
     // wind and heat
     let u, nf = 0; const heat = (fx, fy, up, wide) => { if (nf < 8 && fx > x - 20 && fx < x + w + 20 && fy > y - 10 && fy < y + h + 60) fires.set([fx, fy, up, wide], nf++ * 4); };
-    if (L.wind) { for (const b of Object.values(m.builds)) if (b.kind === 'hearth') heat(b.tx * 16 + 8, b.ty * 16 + 4, 40, 9); for (const f of m.fires) heat(f.x, f.y - 4, 44, f.r); }
+    if (L.wind) { for (const b of piecesOf(m)) if (b.kind === 'hearth') heat(b.tx * 16 + 8, b.ty * 16 + 4, 40, 9); for (const f of m.fires) heat(f.x, f.y - 4, 44, f.r); }
     let np = 0, ns = 0; const press = (X, Y, r, k) => { if (np < 16 && k > 0.05 && X > x - r && X < x + w + r && Y > y - r && Y < y + h + r) pushes.set([X, Y, r, k], np++ * 4); };
     if (L.grass) {       // what bends the grass: blasts, swings, then everyone's feet (only those you can see: it never gives anybody away)
       for (const b of o.fx.booms) if (b.life <= b.max && b.r > 6) press(b.x, b.y + 4, b.r * 2.4, 3 * b.life / b.max); for (const s of o.fx.slashes) press(s.x, s.y, 24 + (s.pow || 0) * 10, 2.2 * Math.max(0, 1 - s.age / 0.18));

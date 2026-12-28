@@ -2,6 +2,7 @@
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. Behind the title screen a bot-only match plays on its own.
 
+import { piecesOf, Tick } from './pieces.js';
 import { Birds, stepBirds } from './birds.js';
 import { Land, setLand, clearPrints, stepPrint } from './land.js';
 import { makeConfig } from '../shared/config.js';
@@ -51,7 +52,7 @@ function wakeTurrets(m, fx, dt) {
   if ((wakeT -= dt) > 0) return; wakeT = 0.25;
   const L = bodies(m).filter(g => g.mech && g.alive); if (!L.length && !fx.wakes.size) return;
   const near = new Set();
-  if (L.length) for (const b of Object.values(m.builds)) if (b.kind === 'turret') {
+  if (L.length) for (const b of piecesOf(m)) if (b.kind === 'turret') {
     const x = (b.tx + 1) * m.map.tile, y = (b.ty + 1) * m.map.tile; if (!L.some(g => g.team !== b.team && Math.hypot(g.x - x, g.y - y) < WAKE)) continue;
     near.add(b.id); const w = fx.wakes.get(b.id); if (w) { w.last = G.time; continue; }
     fx.wakes.set(b.id, { at: G.time, last: G.time }); sfx('turretWake', x, y, 0.9); embers(fx.parts, x, y + 16, 44, 8, TEAMS[b.team].flame, 12, 50); fx.rings.push({ x, y: y - 27, r0: 5, r1: 22, life: 0.4, max: 0.4, col: '#ffb347' });
@@ -197,6 +198,7 @@ function frame(ts) {
   requestAnimationFrame(frame);
 }
 function frameBody(ts) {
+  Tick.n++;
   const t0 = performance.now();
   const now = ts / 1000, real = Math.max(0, now - (G.last || now)), dt = Math.min(0.1, real);
   G.last = now; G.time += dt;
@@ -279,7 +281,7 @@ function frameBody(ts) {
         if (Perf.on) showPerf({ pace: Pace, view: V, online: G.online, ping: p, behind: G.online && G.play ? (G.play.delay / 60) * 1000 : 0, version: ARENA_VERSION });
       }
       // (the numbers and bars: about 30 times a second is as good as 60 or 120)
-      if (G.time - (G.hudT || 0) > 0.024 || G.hudUp !== G.me.alive) { G.hudT = G.time; G.hudUp = G.me.alive; updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && Object.values(m.builds).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 }); }
+      if (G.time - (G.hudT || 0) > 0.024 || G.hudUp !== G.me.alive) { G.hudT = G.time; G.hudUp = G.me.alive; updateHud(m, G.me, { touch: Input.mode === 'touch', building: Input.build.on, piece: Input.build.piece, ghost: G.ghost, death: G.death, pick: Input.pick, sel: Input.build.sel, spawn: Input.spawn && piecesOf(m).some(b => b.id === Input.spawn && b.kind === 'outpost') ? Input.spawn : 0 }); }
       $('game').classList.toggle('down', !G.me.alive && m.phase === 'live');   // the world greys while you're down
       const sel = Input.build.on ? Input.build.sel : null, TS = m.map.tile;
       if (sel) {
@@ -536,7 +538,7 @@ function around() {
   const cx = G.cam.x + V.w / 2, cy = G.cam.y + V.h / 2;
   let fire = 0, firePan = 0, water = 0, waterPan = 0;
   const near = (x, y, far) => Math.max(0, 1 - Math.hypot(x - cx, y - cy) / far), side = x => (x - cx) / (V.w * 0.6);
-  for (const b of Object.values(m.builds)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
+  for (const b of piecesOf(m)) if (b.kind === 'hearth') { const x = (b.tx + 0.5) * TS, v = near(x, (b.ty + 0.5) * TS, 190); if (v > fire) { fire = v; firePan = side(x); } }
   for (const f of m.fires) { const v = Math.min(1, near(f.x, f.y, 240) * 1.3); if (v > fire) { fire = v; firePan = side(f.x); } }
   const tx = Math.floor(cx / TS), ty = Math.floor(cy / TS);
   for (let y = ty - 8; y <= ty + 8; y += 2) for (let x = tx - 8; x <= tx + 8; x += 2) if (x >= 0 && y >= 0 && x < map.n && y < map.n && map.tiles[y * map.n + x] === T.WATER) { const v = near((x + 0.5) * TS, (y + 0.5) * TS, 130); if (v > water) { water = v; waterPan = side((x + 0.5) * TS); } }

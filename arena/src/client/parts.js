@@ -10,6 +10,7 @@
 //   (none)  a plain bit that flies and falls
 // How many there may be depends on the device, and on how smoothly the game is running (setBudget).
 
+import { piecesOf } from './pieces.js';
 import { Land, SNOW } from './land.js';
 import { T } from '../shared/map.js';
 import { PIECES, TEAMS } from '../shared/data.js';
@@ -178,7 +179,7 @@ export function bonfire(ctx, cx, y, k, t, cols, seed = 0) { ctx.drawImage(bonPic
 export function worldParts(P, m, view, dt) {
   const seen = (x, y, pad = 20) => x > view.x - pad && x < view.x + view.w + pad && y > view.y - pad && y < view.y + view.h + pad;
   const often = rate => R() < rate * dt, TS = m.map.tile;
-  for (const b of Object.values(m.builds)) {
+  for (const b of piecesOf(m)) {
     const h = (sizeOf(b.kind) * TS) / 2, x = b.tx * TS + h, y = b.ty * TS + h * 2;
     if (!seen(x, y)) continue;
     if (b.kind === 'hearth') { const fl = TEAMS[b.team].flame; if (often(6)) embers(P, x, y, 14, 1, [fl[1], fl[2], fl[2]], 9, 30); if (often(2.6)) smoke(P, x, y, 24, 1, 5); }
