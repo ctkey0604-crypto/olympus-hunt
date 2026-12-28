@@ -6,7 +6,7 @@ that's old. Computers come first now, and phones must keep working.
 
 Connor makes this game and doesn't code. Use plain words, keep messages short, and show pictures.
 
-This repo is public. Never write anything private in it (emails, passwords, keys, player data, details of his computer).
+This repo is public. Never write anything private in it (emails, passwords, keys, player data, details of anyone’s computer).
 
 ## The job
 
@@ -18,7 +18,7 @@ This repo is public. Never write anything private in it (emails, passwords, keys
    building, gathering, bots, maps, animation, sound, wording, the reasons to play again. The mechanics are open to change too.
 
 It's in free early access on itch.io, and Connor is aiming for Steam quality. A paid Steam version of the Windows game is a
-hope for later, not decided. Most of his players are on school Chromebooks, so the web version stays free and has to play
+hope for later, not decided. Most of the players are on school Chromebooks, so the web version stays free and has to play
 well on a small screen, a trackpad and a slow processor.
 
 Be honest and picky. Don't call something good to be nice.
@@ -55,7 +55,8 @@ Be honest and picky. Don't call something good to be nice.
   to become the desktop page too (then a new download goes on itch.io).
 - If the graphics chip fails or the effects crash, fall back to today's drawing by itself. A broken page reaches every open
   Windows game within 20 minutes.
-- Graphics settings on Windows (low, medium, high, picked for the PC the first time), smooth at 60, 144 and more frames a
+- **A graphics slider in Settings on Windows** (Connor asked for it): players move it themselves, from plain and fast to
+  everything on, and see the change at once. The game picks a good place for the PC the first time. Smooth at 60, 144 and more frames a
   second, right at 1366x768, 1920x1080, 2560x1440, 4K and ultrawide.
 - **Better looking, never an advantage.** Same camera distance, same things visible. Darkness, fog, smoke and weather may
   not hide or show an enemy differently from the web version.
