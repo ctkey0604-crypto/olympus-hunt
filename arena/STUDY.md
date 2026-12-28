@@ -50,7 +50,7 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
   (`hipsOf`); strides are longer and slower (`STRIDE`: 40 px walking, 54 running); feet nearer the middle; up a pixel half the time; arms closer in, two pixels thick whichever way they lie. A step is heard as the foot comes down.
 - **Two hands** (`drawHeavy`, render.js): axe, mace, scythe and spear are carried and swung with both. **The bow** (`drawArcher`) hasn't moved: one arm holds it, the other draws the string and lets go. Look with `tools/looks/fighters.mjs`.
 - Snow by day as bright as on the web; chests, crates and birds checked in all three lands by day, at dusk and at night (`staged_shots.mjs`).
-- **Lag online**: the program draws as evenly online as off, also at 4K and over a poor line. What Connor feels is a slow, uneven connection. A sign under the map says so when it happens (`poorLine`, main.js).
+- **Lag online**: the program draws as evenly online as off, also at 4K and over a poor line, so lag comes from the connection. A sign under the map says so when it happens (`poorLine`, main.js).
 - **New sounds** (`foley.js`): 26 of them, three versions each, NOT in the game yet. Connor listens on `play/Pick-the-sounds.html` and picks. Then: put the picks into `SFX` (audio.js), four takes each (`take`),
   made in spare moments (a take is 1 to 20 ms on a fast PC), throw the other versions out, and take `OTHER` away.
 
