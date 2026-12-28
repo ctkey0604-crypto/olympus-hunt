@@ -16,7 +16,7 @@ in vec2 p; out vec2 uv; void main(){ uv = p * 0.5 + 0.5; gl_Position = vec4(p, 0
 // 1. WIND AND HEAT: the picture and its shapes, with leaves swayed and the air over fires shimmering. (A pixel asks: which of my neighbours is
 // blown here just now?)
 export const SWAY = HEAD + `
-uniform sampler2D uCol, uGeo; uniform vec2 uAt; uniform float uT, uWind, uGrass; uniform int uFires, uLand; uniform vec4 uFire[8];
+uniform sampler2D uCol, uGeo; uniform vec2 uAt; uniform float uT, uWind, uGrass; uniform int uFires, uLand, uPushes, uShocks; uniform vec4 uFire[8]; uniform vec4 uPush[16]; uniform vec4 uShock[4];
 layout(location=0) out vec4 oCol; layout(location=1) out vec4 oGeo;
 vec4 geo(ivec2 q){ return texelFetch(uGeo, q, 0); }
 int push(ivec2 q, vec4 g){ if (int(g.b * 255.0 / 32.0 + 0.5) != 2) return 0; float h = g.g * 255.0; vec2 w = vec2(q) + uAt; float foot = w.y + h;
@@ -32,7 +32,8 @@ void cover(ivec2 q, ivec2 z, vec3 here, inout vec4 col, inout vec4 g){
     vec2 id = at + vec2(float(i), float(j)); float r = hash(id + 3.1), r2 = hash(id * 1.7 + 9.2); vec2 b = id * cell + floor(vec2(r * 7.0, r2 * 5.0)); float up = b.y - w.y; if (up < 0.0 || up > 6.0 || b.y < best) continue;
     float thick = smoothstep(0.34, 0.72, noise(b * 0.021 + 4.0)) * (uLand == 0 ? 0.62 : uLand == 1 ? 0.07 : 0.10) + (uLand == 0 ? 0.05 : 0.0); float r3 = hash(id * 2.3 + 1.7); if (r3 > thick * uGrass) continue;
     vec3 root; if (!grows(ivec2(b - uAt), z, root)) continue;
-    float gust = noise(vec2(b.x * 0.013 - uT * 0.75, b.y * 0.02)); float lean = floor((sin(uT * 2.3 + b.x * 0.16 + b.y * 0.1) * 0.35 + gust * 1.5 - 0.35) * uWind * up * 0.42 + 0.5); float x = w.x - b.x - lean; float tall = 3.0 + floor(r2 * 3.0);
+    float gust = noise(vec2(b.x * 0.013 - uT * 0.75, b.y * 0.02)); float bend = 0.0; for (int k = 0; k < uPushes; k++) { vec4 s = uPush[k]; vec2 d = (b - s.xy) * vec2(1.0, 1.5); float far = length(d); if (far < s.z) bend += (d.x < 0.0 ? -1.0 : 1.0) * (1.0 - far / s.z) * s.w; }      // (grass gives way to feet, swings and blasts)
+    bend = clamp(bend, -3.0, 3.0); float lean = floor(((sin(uT * 2.3 + b.x * 0.16 + b.y * 0.1) * 0.35 + gust * 1.5 - 0.35) * uWind + bend * 1.5) * up * 0.42 + 0.5); float x = w.x - b.x - lean; float tall = max(2.0, 3.0 + floor(r2 * 3.0) - floor(abs(bend)));
     bool flower = uLand == 0 && r > 0.74 && noise(b * 0.017 + 31.0) > 0.62; bool on = false; float tip = up / tall;
     if (abs(x) < 0.5 && up <= tall) on = true; if (abs(x + 1.0 + floor(up * 0.4)) < 0.5 && up <= tall - 1.0 && up > 0.0) on = true; if (abs(x - 1.0 - floor(up * 0.4)) < 0.5 && up <= tall - 2.0 + floor(r3 * 30.0 - floor(r3 * 30.0) + 0.5) && up > 0.0) on = true;
     if (flower) { vec3 pet = hash(id * 5.1) < 0.45 ? vec3(0.95, 0.93, 0.86) : hash(id * 5.1) < 0.75 ? vec3(0.72, 0.60, 0.92) : vec3(0.96, 0.78, 0.42); vec2 d = vec2(x, up - tall); if (abs(d.x) + abs(d.y) < 1.5) { col = vec4(abs(d.x) + abs(d.y) < 0.5 ? vec3(0.93, 0.68, 0.24) : pet, 1.0); g = vec4(136.0 / 255.0, up / 255.0, 32.0 / 255.0, 1.0); best = b.y; continue; } if (up > tall || abs(x) > 0.5) on = false; }
@@ -43,6 +44,7 @@ void cover(ivec2 q, ivec2 z, vec3 here, inout vec4 col, inout vec4 g){
 void main(){
   ivec2 z = textureSize(uCol, 0), q = ivec2(gl_FragCoord.xy); vec2 w = vec2(q) + uAt; ivec2 from = q;
   for (int i = 0; i < uFires; i++) { vec4 f = uFire[i]; vec2 d = w - f.xy; float up = -d.y; if (up > 4.0 && up < f.z && abs(d.x) < f.w * (0.5 + up / f.z)) { float k = (1.0 - up / f.z) * (1.0 - abs(d.x) / (f.w * 1.5)); float s = sin(up * 0.55 - uT * 9.0 + float(i)) + 0.5 * sin(up * 1.1 - uT * 14.0); from.x += int(round(s * k * 0.95)); } }
+  for (int i = 0; i < uShocks; i++) { vec4 s = uShock[i]; vec2 d = (w - s.xy) * vec2(1.0, 1.35); float far = length(d), e = 1.0 - abs(far - s.z) / 6.0; if (e > 0.0 && far > 1.0 && int(geo(clamp(q, ivec2(0), z - 1)).b * 255.0 / 32.0 + 0.5) != 4) from -= ivec2(round(d / far * e * s.w)); }      // a heavy blow runs out through the ground (never through a fighter)
   from = clamp(from, ivec2(0), z - 1);
   vec4 g = geo(from); ivec2 best = from; bool found = false;
   if (uWind > 0.0) { for (int i = 1; i <= 3 && !found; i++) for (int s = -1; s <= 1; s += 2) { ivec2 a = from - ivec2(i * s, 0); if (a.x < 0 || a.x >= z.x) continue; vec4 h = geo(a); if (push(a, h) == i * s && (h.g >= g.g || int(g.b * 255.0 / 32.0 + 0.5) == 0)) { best = a; found = true; break; } } }

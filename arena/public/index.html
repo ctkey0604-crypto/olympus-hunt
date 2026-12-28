@@ -8002,27 +8002,36 @@ function repaint(src, S, tm) {
 // The sweep behind a swing (s: where, which way, with what, how old). In the weapon's rarity's colour, or in your trail's: a light edge and two
 // deeper colours inward, and with some of them little shapes that ride the end of the blade and stay hanging a moment.
 const trailCols = (i, k = 0) => { const T = SKINS.trail[i]; return T.sets ? T.sets[k % T.sets.length] : T.cols; };
-function drawSlash(ctx, s) {
-  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, pow = s.pow || 0, k = Math.min(1, s.age / (0.14 + pow * 0.1)), a0 = ctx.globalAlpha;
+// It's a crescent: full and sharp at the blade, thinning out and breaking up behind it, and it keeps pace with the blade (swingEase). Each picture of it
+// is drawn once and kept, so a swing costs one drawing call a frame (it used to be some 160 little boxes).
+const SWEEPS = new Map(), SWEEP_N = 7, SWEEP_T = 0.18, SWEEP_AIMS = 48, SPECK = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+const swingEase = (w, p) => (w === 'axe' || w === 'mace' ? Math.pow(p, 1.5) : 1 - (1 - p) * (1 - p));      // (heavy ones gather speed into the blow, light ones are quick at once)
+// An axe or a mace comes down from whichever end of its sweep is nearer overhead (1: clockwise, -1: the other way round).
+const chopSide = (aim, arc) => { const off = a => { const d = a + Math.PI / 2; return Math.abs(d - Math.round(d / 6.2831853) * 6.2831853); }; return off(aim - arc / 2) <= off(aim + arc / 2) ? 1 : -1; };
+const sweepLong = lv => SWEEP_T + lv * 0.1, sweepNum = lv => (lv ? 11 : SWEEP_N);
+function sweepPic(w, n, side, f, pow, sets, key) {
+  let c = SWEEPS.get(key); if (c) return c; if (SWEEPS.size > 500) SWEEPS.clear();
+  const D = WEAPONS[w], thrust = w === 'spear' || w === 'dagger' || w === 'fists', RR = D.reach + pow * 2 + (thrust ? 2 : 0), aim = (n / SWEEP_AIMS) * 6.2832, W2 = Math.ceil(RR) + 2, H2 = Math.ceil(RR * (thrust ? 1 : 0.85)) + 2, ca = Math.cos(aim), sa = Math.sin(aim);
+  c = mkCanvas(W2 * 2 + 1, H2 * 2 + 1); const g = c.getContext('2d'), k = (f + 0.5) / sweepNum(pow), T = (f + 0.35) / sweepNum(pow) * sweepLong(pow), inner = (D.tip || 0.55) - pow * 0.15;
+  const lead = thrust ? Math.min(1, 0.45 + k * 2.2) : swingEase(w, Math.min(1, T / D.active)), tail = Math.max(0, (k - 0.16) * (thrust ? 1.1 : 1.2)), thin = k > 0.5 ? 1 - (k - 0.5) * 1.5 : 1;
+  for (let y = -H2; y <= H2; y++) for (let x = -W2; x <= W2; x++) {
+    const sp = (SPECK[(y & 3) * 4 + (x & 3)] + 0.5) / 16; let p, depth, wide;                                       // p: how far along the sweep this spot is
+    if (thrust) { const r0 = D.reach * 0.35; p = (x * ca + y * sa - r0) / (RR - r0); if (p > lead || p < tail) continue; const u = (p - tail) / Math.max(0.01, lead - tail); wide = (w === 'fists' ? 3.6 : 3.2) * thin * Math.pow(u, 0.6) * Math.min(1, (lead - p) * (RR - r0) / 5 + 0.25); depth = Math.abs(-x * sa + y * ca); if (depth > wide || sp > u * 1.5 + 0.3 - k * 0.5) continue; g.fillStyle = sets[0][depth < 0.8 ? 0 : depth < 1.8 ? 1 : 2]; }
+    else {
+      const Y = y / 0.85, r = Math.hypot(x, Y); if (r > RR + 0.4 || r < RR * inner * 0.85) continue; let q = Math.atan2(Y, x) - aim; q -= Math.round(q / 6.28318) * 6.28318; p = (q * side) / D.arc + 0.5; if (p > lead || p < tail) continue;
+      const u = (p - tail) / Math.max(0.01, lead - tail); wide = Math.max(1.2, (1 - inner) * RR * thin * (0.10 + 0.90 * Math.pow(u, 0.8))); depth = RR - r; if (depth > wide || sp > 0.38 + u * 1.25 - k * 0.55 - (depth / wide) * 0.35) continue;
+      const C = sets[Math.min(sets.length - 1, Math.floor(p * sets.length))]; g.fillStyle = C[depth < 1.3 ? 0 : depth < wide * 0.5 ? 1 : 2];
+    }
+    g.fillRect(x + W2, y + H2, 1, 1);
+  }
+  SWEEPS.set(key, c); return c;
+}
+function drawSlash(ctx, s, see = 0.92) {       // (see: how solid it is. Windows draws it over your weapon, so there it lets the blade show.)
+  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, pow = s.pow || 0, lv = Math.round(pow * 2) / 2, k = s.age / sweepLong(lv), a0 = ctx.globalAlpha;
   const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
   if (k < 1) {
-    ctx.globalAlpha = a0 * (1 - k);
-    if (thrust) {
-      const r0 = D.reach * 0.35, r1 = D.reach + 2;
-      for (let i = -1; i <= 1; i++) {
-        const px = -Math.sin(s.aim) * i * 2, py = Math.cos(s.aim) * i * 2, C = skin ? trailCols(skin, i + 1 + (s.turn || 0)) : null;
-        pline(ctx, s.x + Math.cos(s.aim) * (r0 + k * 6) + px, s.y - 7 + Math.sin(s.aim) * (r0 + k * 6) + py, s.x + Math.cos(s.aim) * r1 + px, s.y - 7 + Math.sin(s.aim) * r1 + py, i === 0 ? (C ? C[1] : '#ffffff') : C ? C[2] : s.col);
-      }
-    } else {
-      const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3), many = skin && T.sets ? T.sets.length : 1;
-      for (let i = 0; i <= n * sweep; i++) {
-        const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n, C = skin ? trailCols(skin, Math.floor((i / (n + 1)) * many)) : null;
-        for (let r = D.reach * ((D.tip || 0.55) - pow * 0.15); r <= D.reach + pow * 2; r += 2) {   // (a charged mace: a fuller sweep)
-          ctx.fillStyle = C ? C[r > D.reach + pow * 2 - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach + pow * 2 - 3 ? '#ffffff' : s.col;
-          ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
-        }
-      }
-    }
+    const n = ((Math.round(s.aim / 6.2832 * SWEEP_AIMS) % SWEEP_AIMS) + SWEEP_AIMS) % SWEEP_AIMS, f = Math.floor(k * sweepNum(lv)), side = s.side < 0 ? -1 : 1, sets = skin ? (T.sets || [T.cols]) : [['#ffffff', '#f3f0ea', s.col]];
+    const c = sweepPic(s.w, n, side, f, lv, sets, s.w + n + (thrust ? 't' : side > 0 ? 'r' : 'l') + f + '|' + lv + '|' + (skin || s.col)); ctx.globalAlpha = a0 * (see - 0.3 * k); ctx.drawImage(c, Math.round(s.x) - (c.width >> 1), Math.round(s.y) - (thrust ? 7 : 6) - (c.height >> 1));
   }
   // A charged mace throws short streaks off the end of its sweep, in the trail's own colours (pow: how far it was charged).
   if (pow > 0.3 && !thrust) for (let i = 0, n = Math.round(4 + pow * 5); i < n; i++) {
@@ -8038,7 +8047,7 @@ function drawSlash(ctx, s) {
   }
   ctx.globalAlpha = a0;
 }
-const slashTime = (skin, pow = 0) => Math.max((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14, pow ? 0.14 + pow * 0.14 : 0);
+const slashTime = (skin, pow = 0) => Math.max((SKINS.trail[skin || 0] || {}).bit ? 0.42 : SWEEP_T, pow ? SWEEP_T + pow * 0.14 : 0);
 // The streak behind an arrow in flight: x, y its middle, a the way it's going.
 function drawStreak(ctx, i, x, y, a, t) {
   const T = SKINS.trail[i], ca = Math.cos(a), sa = Math.sin(a), a0 = ctx.globalAlpha; if (!T || !T.tier) return;
@@ -8047,7 +8056,7 @@ function drawStreak(ctx, i, x, y, a, t) {
   ctx.globalAlpha = a0;
 }
 
-return { skinOf, fireCols, spellCols, dressed, bitOf, drawBit, drawAura, trailCols, drawSlash, slashTime, drawStreak };
+return { skinOf, fireCols, spellCols, dressed, bitOf, drawBit, drawAura, trailCols, swingEase, chopSide, drawSlash, slashTime, drawStreak };
 })();
 
 // ---- client/spells.js ----
@@ -8203,7 +8212,7 @@ const { bodyFrames, place, strideOf } = __client_body_js;
 const { Land, drawPrints, drawAir } = __client_land_js;
 const { B: Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } = __client_parts_js;
 const { drawText, textSprite } = __client_font_js;
-const { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak } = __client_skins_js;
+const { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak, swingEase, chopSide } = __client_skins_js;
 const { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } = __client_spells_js;
 const { mechWait } = __shared_mech_js;
 // DRAWING THE WORLD, every frame. Order: ground, things lying flat, then everything that stands up (trees, walls,
@@ -8413,6 +8422,8 @@ function carryAngle(w, aim, dir, flip) {
   return aim;
 }
 // How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
+// (HEFT: how much its weight tells: how far it drags behind you as you set off and stop, swings with your steps, and overshoots.)
+const HEFT = { dagger: 0.2, sword: 0.45, spear: 0.6, axe: 1, mace: 1, scythe: 0.95, bow: 0.3, fists: 0 };
 const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, mace: 110, scythe: 110, bow: 230, fists: 300 };
 // Eight ways to face, by where you aim: east, south-east, south... (screen y points down). Each is a view and whether
 // it's flipped (the views are drawn turned to the right).
@@ -8446,7 +8457,7 @@ function poseOf(m, f, t, st) {
   if (a && (a.type === 'swing' || a.type === 'draw') && (dir === 'fdiag' || dir === 'bdiag')) {
     if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; }
   }
-  const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
+  const sway = f.moving ? Math.sin((st.walk || 0) * 6.2832) * (f.sprinting ? 0.2 : 0.11) * (0.6 + 0.8 * (HEFT[W.w] || 0)) : Math.sin(t * 2 + f.id) * 0.04;   // (in time with your steps)
   const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, other: false };
   // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
   // updates online), held to the rules' own count when they part (a pause, a late update).
@@ -8466,17 +8477,17 @@ function poseOf(m, f, t, st) {
     // The axe always chops from up high: it starts at whichever end of its sweep is nearer overhead and comes down
     // and across (swinging up from the hip looked like a scoop). Its blade leads, from the wind-up on.
     const over = a.w === 'axe' || a.w === 'mace', back = a.w === 'mace' ? 0.55 : 0;   // (back: the mace goes up further than its blow is wide)
-    if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
+    if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = chopSide(aim0, S.arc); }
     out.edge = side;
     if (a.t < S.windup) {
-      const p = S.charge ? Math.min(1, a.t / (S.windup - S.charge.lash)) : a.t / S.windup, up = chargeOf(a);   // (a mace is all the way up while it charges, drawn further back, and trembles once it's full)
+      const p0 = S.charge ? Math.min(1, a.t / (S.windup - S.charge.lash)) : a.t / S.windup, p = 1 - Math.pow(1 - p0, 2.2), up = chargeOf(a);   // (a mace is all the way up while it charges, drawn further back, and trembles once it's full)
       out.frame = over ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
       if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = over ? f.aim - side * (S.arc / 2 + (0.45 + back) * p + up * 0.3 + (up >= 1 && !a.off ? Math.sin(t * 42) * 0.05 : 0)) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
     } else {
-      const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
-      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
+      const p = clamp((a.t - S.windup) / S.active, 0, 1), e = swingEase(a.w, p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
+      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : over || a.w === 'scythe' ? 130 : 240;   // the strike itself: exact
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
-      else out.ang = a.aim - side * (S.arc / 2 + back * (1 - e)) + side * S.arc * e - side * S.arc * 0.3 * rec;
+      else { out.ang = a.aim - side * (S.arc / 2 + back * (1 - e)) + side * S.arc * e + side * (over ? 0.16 : 0.42) * (1 - Math.exp(-rec * 9)); const far = (a.w === 'scythe' ? 3 : 2) * Math.sin(Math.PI * Math.min(1, 0.15 + p * 0.6)) * Math.max(0, 1 - rec * 2.5); out.hx = Math.cos(out.ang) * far; out.hy = Math.sin(out.ang) * far; }   // (it carries on past the blow, and the arm reaches out with it)
     }
     return stride(f, st, out);
   }
@@ -8872,7 +8883,7 @@ function drawOver(ctx, m, fx, o, see) {
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, flameCols(fireSkin(fi.owner)), i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
-  for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
+  for (const s of fx.slashes) { const st = s.id !== undefined && s.age < 0.12 ? fx.pose.get(s.id) : null; if (st && st.x !== undefined) { s.x = st.x; s.y = st.y; } if (see(s.x, s.y, 60)) drawSlash(ctx, s, o.lit ? 0.66 : 0.92); }   // (it goes with whoever swings)
   drawParts(ctx, fx.parts, see);
   for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
     const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
@@ -9146,6 +9157,9 @@ function ring() {
 }
 // How a fighter stands this frame. The weapon hangs on a damped spring from the hand: it follows the target angle with a
 // little weight and overshoot. (Once a frame: this moves it on.)
+// Sun on a blade, as it turns through the light (the Windows version).
+const SHINE = { dagger: [4, 7], sword: [4, 10], spear: [10, 13], axe: [12, 14], mace: [11, 14], scythe: [13, 15] };
+function glint(ctx, pose, p) { const v = Math.pow(Math.abs(Math.cos(pose.ang * 1.5 - 0.6)), 26); if (v < 0.25) return; const [r0, r1] = SHINE[pose.w], c = Math.cos(pose.ang), s = Math.sin(pose.ang), a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * v; ctx.fillStyle = '#ffffff'; for (let r = r0; r <= r1; r++) ctx.fillRect(Math.round(p.hx + c * (r + pose.ext)), Math.round(p.hy + s * (r + pose.ext)), 1, 1); ctx.globalAlpha = a0; }
 const TURN = 24;                                         // how quickly the body follows the aim (higher: quicker)
 function nextPose(m, f, fx, o, x, y) {
   let st = fx.pose.get(f.id);
@@ -9164,14 +9178,28 @@ function nextPose(m, f, fx, o, x, y) {
   st.x = x; st.y = y;
   const pose = poseOf(m, f, o.time, st); weight(m, f, st, pose, vx, vy, dt, o.time);
   st.dir = pose.dir; st.flip = pose.flip;
+  const H = HEFT[pose.w] || 0, L = st.lean; if (st.held !== pose.w) { if (st.held !== undefined && st.ang !== null) { st.ang = pose.ang + (pose.flip ? -1 : 1) * 1.3; st.vel = 0; } st.held = pose.w; }   // (a weapon just taken out comes up from the hip)
   if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
   else {
-    const k = pose.k, damp = 2 * Math.sqrt(k) * 0.72, diff = angDiff(st.ang, pose.ang);
+    const k = pose.k, damp = 2 * Math.sqrt(k) * (0.84 - 0.34 * H), diff = angDiff(st.ang, pose.ang);
+    st.vel += (Math.sin(st.ang) * (L.vx - (L.wx || 0)) - Math.cos(st.ang) * (L.vy - (L.wy || 0))) * 0.07 * H;      // (its far end stays behind when you set off, and swings on when you stop)
     st.vel += (k * diff - damp * st.vel) * dt; st.ang += st.vel * dt;
     if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
   }
-  pose.ang = st.ang;
+  L.wx = L.vx; L.wy = L.vy; pose.ang = st.ang; recoil(f, st, pose, dt, o.time, H);
   return (st.pose = pose);
+}
+// What a blow does to the weapon that struck it. Wood and bodies hold the blade a moment; stone throws it back. A bowstring hums after the shot. (st.bite
+// and st.twang are set as it happens: main.js, onEvent.)
+function recoil(f, st, pose, dt, t, H) {
+  const a = f.act, S = a && a.type === 'swing' ? WEAPONS[a.w] : null, thrust = S && (a.w === 'spear' || a.w === 'dagger' || a.w === 'fists');
+  if (st.bite && !S) st.bite = 0;
+  if (st.bite && a.t >= S.windup + S.active * 0.35) { st.hard = st.bite > 1; st.bite = 0; if (thrust) st.jab = 0.16; else { st.hold = st.hard ? 0.035 : 0.045 + 0.035 * H; st.holdA = pose.ang; } }
+  if (st.jab > 0) { st.jab -= dt; pose.ext -= (st.hard ? 5 : 2.5) * Math.max(0, st.jab / 0.16); pose.ang += Math.sin(t * 95) * (st.hard ? 0.09 : 0.03) * Math.max(0, st.jab / 0.16); if (Math.abs(pose.ext) < 0.4) pose.ext = 0; }
+  if (st.hold > 0) { st.hold -= dt; st.kick = angDiff(pose.ang, st.holdA) + Math.sin(t * 110) * 0.03; st.kickV = st.hard ? -(pose.edge || 1) * (11 - 3 * H) : 0; }
+  else if (st.kick || st.kickV) { st.kickV += (-300 * st.kick - 15.6 * st.kickV) * dt; st.kick += st.kickV * dt; if (Math.abs(st.kick) < 0.01 && Math.abs(st.kickV) < 0.2) st.kick = st.kickV = 0; }
+  if (st.kick) pose.ang += clamp(st.kick, -2.4, 2.4);
+  if (st.twang > 0) { st.twang -= dt; if (pose.w === 'bow' && !pose.draw) { const q = Math.max(0, st.twang / 0.28); pose.draw = -0.02 - Math.abs(Math.sin(t * 75)) * 0.4 * q; pose.ang -= (pose.flip ? -1 : 1) * 0.18 * q * q; } }
 }
 // A body with some weight to it: the chest and head move a pixel or two on the hips. They lean into a run and lag behind a sudden turn, draw back before a
 // blow and go through with it, rock away from a hit, dip on landing out of a roll, and breathe. (Only a look: where you are and what you hit never move.)
@@ -9373,10 +9401,10 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     topY = by - 1;
   } else {
     const body = F[pose.dir][pose.frame] || F[pose.dir].idle, fr = pose.how >= 0 ? body.on(pose.how, pose.step, pose.other) : body;
-    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux; p.hy += uy;
+    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux + (pose.hx || 0); p.hy += uy + (pose.hy || 0);
     const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); };   // (carried: the blade faces where they aim)
+    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow' && pose.w !== 'fists') glint(ctx, pose, p); };   // (carried: the blade faces where they aim)
     if (behind) drawW();
     drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
     if (!behind) drawW();
@@ -14394,7 +14422,7 @@ const { bodies } = __shared_physics_js;
 const { setSong, setMusic, isMusicOn, setDanger } = __client_music_js;
 const { iconURL, SPELL_COL, STARRY, mortarMouth } = __client_art_js;
 const { initCrates, drawCrates, resultCrates } = __client_crates_js;
-const { fireCols, spellCols, skinOf, slashTime } = __client_skins_js;
+const { fireCols, spellCols, skinOf, slashTime, chopSide } = __client_skins_js;
 const { bodyFrames, newFaces, makeFaces, looksKept } = __client_body_js;
 const { showStart, starting, startPlace } = __client_start_js;
 const { dip, dipping, reveal } = __client_fade_js;
@@ -14465,7 +14493,7 @@ function wakeTurrets(m, fx, dt) {
   }
   for (const [id, w] of fx.wakes) if (!near.has(id) && G.time - w.last > 2) fx.wakes.delete(id);   // (not on and off at the edge of it)
 }
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], clash: [], shocks: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -14868,7 +14896,7 @@ function lookForCrate(chance, e) {
 function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
-  fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
+  fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max); if (fx.clash.length) fx.clash = fx.clash.filter(q => (q.life -= dt) > 0); if (fx.shocks.length) fx.shocks = fx.shocks.filter(q => (q.life -= dt) > 0);
   stepParts(fx.parts, dt);
   if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
@@ -14972,6 +15000,9 @@ function where(x, y) {
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
 const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+// A blow lands: what it does to the weapon (render.js, recoil. 1: held in wood or a body, 2: thrown back by stone), and steel on stone (light and sparks on Windows).
+const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
+const clash = (f, x, y) => { if (f && where(x, y)[0] > 0.05 && !G.fx.clash.some(q => q.by === f.id && q.life > q.max - 0.1)) G.fx.clash.push({ by: f.id, x, y, a: Math.atan2(f.y - y, f.x - x), life: 0.16, max: 0.16 }); };
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -14987,9 +15018,9 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, pow: e.pow || 0, max: slashTime(skinOf(f.look, 'trail'), e.pow), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
+      fx.slashes.push({ id: e.id, x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.w === 'axe' || e.w === 'mace' ? chopSide(e.aim, WEAPONS[e.w].arc) : e.side ? -1 : 1, age: 0, pow: e.pow || 0, max: slashTime(skinOf(f.look, 'trail'), e.pow), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(e.pow > 0.3 ? 'whoosh' : WEAPONS[e.w].sfx, f.x, f.y, e.pow > 0.3 ? 0.7 + e.pow * 0.3 : 0.9);   // (a mace let go: a whoosh, bigger the longer it was held)
-      if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
+      if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.shocks.push({ x, y, r: 70, life: 0.4, max: 0.4 }); fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
     }
     case 'hit': {
@@ -15006,6 +15037,7 @@ function onEvent(e) {
         }
       }
       if (src && isMe(src.id)) G.hitAt = G.m.time;
+      if (src && e.cause === 'melee') { bite(src.id, e.mech && !e.back ? 2 : 1); if (e.mech && !e.back) clash(src, g.x, g.y); }
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, e.back ? '#7fe9ff' : isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.mech) {                                      // a Golem: stone from the front, its crystal ringing from behind
         if (e.back && where(g.x, g.y)[0] > 0.05) sparks(fx.parts, g.x - Math.cos(g.aim) * 10, g.y - Math.sin(g.aim) * 8, 26, 6, 0, 7, 110, ['#bdf6ff', '#4cc9e8', '#ffffff']);
@@ -15062,14 +15094,14 @@ function onEvent(e) {
       break;
     }
     case 'smash':                                         // the mace lands: a ring on the ground as wide as its splash, wider and brighter from a full charge
-      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.full ? 32 : 26, life: 0.28, max: 0.28, col: e.full ? '#ffd463' : '#d8ccb4' });
+      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.full ? 32 : 26, life: 0.28, max: 0.28, col: e.full ? '#ffd463' : '#d8ccb4' }), fx.shocks.push({ x: e.x, y: e.y + 3, r: e.full ? 56 : 40, life: 0.32, max: 0.32 });
       sfx('smash', e.x, e.y, e.full ? 1 : 0.6);
       break;
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'charged': { const f = F(e.id); sfx('charged', f.x, f.y, isMe(e.id) ? 0.8 : 0.5); if (isMe(e.id)) buzz(12); break; }   // a mace all the way up
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
-    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
+    case 'shoot': { const f = e.id ? F(e.id) : e, held = e.id && fx.pose.get(e.id); if (held) held.twang = 0.28; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
     case 'charge': if (e.s === 'fireball') { sfx('fireGather', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.6 : 0); break; } sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
@@ -15204,6 +15236,7 @@ function onEvent(e) {
         chips(fx.parts, e.x, e.y, 7, 5, e.res === 'wood' ? WOOD : STONE, dir, 2.2, 60);
         if (e.res !== 'wood') { sparks(fx.parts, e.x, e.y, 7, 3, dir, 2.6, 110); dust(fx.parts, e.x, e.y, 1, 10, STONE, 2); }
       }
+      bite(e.id, e.res === 'wood' ? 1 : 2); if (e.res !== 'wood') clash(F(e.id), e.x, e.y);
       if (e.tx !== undefined) { const g = F(e.id); fx.wobble.set(e.ty * G.m.map.n + e.tx, { a: 0, dir: g && g.x > (e.tx + 0.5) * G.m.map.tile ? -1 : 1 }); }
       if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) leaves(fx.parts, e.x, e.y + 3, 28, 2);   // a few leaves shaken loose
       sfx(e.res === 'wood' ? 'chop' : 'pick', e.x, e.y, 0.8);
@@ -15269,6 +15302,7 @@ function onEvent(e) {
         else if (e.kind === 'hearth') { sparks(fx.parts, e.x, e.y, 8, 6, dir, 3, 120, TEAMS[e.team].flame); embers(fx.parts, e.x, e.y, 10, 5, TEAMS[e.team].flame, 12, 46); }
         else { chips(fx.parts, e.x, e.y, 9, 4, wood ? WOOD : STONE, dir, 2.4, 60); if (!wood) sparks(fx.parts, e.x, e.y, 9, 2, dir, 2.4, 110); }
       }
+      if (e.cause === 'melee' && by) { bite(e.by, wood || e.kind === 'hearth' ? 1 : 2); if (!wood && e.kind !== 'hearth') clash(by, e.x, e.y); }
       if (e.cause === 'melee') sfx(e.kind === 'hearth' ? 'fireHit' : wood ? 'woodHit' : 'stoneHit', e.x, e.y, e.kind === 'hearth' ? 0.8 : 0.6);
       break;
     }

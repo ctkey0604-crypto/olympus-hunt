@@ -40,6 +40,7 @@ export function findLights(m, fx, o, x0, y0, w, h, extra) {
     else if (p.kind === 'jar') add(x, y, 14, 26, WARM, 0.6);
     else if (p.kind === 'mortar' && p.x !== undefined) add(x, y, 60, 60, HOT, 0.8);
   }
+  for (const q of fx.clash) { const k = q.life / q.max; add(q.x + Math.cos(q.a) * 7, q.y + Math.sin(q.a) * 5 + 5, 9, 40, HOT, 0.85 * k * k, 0); }                                  // steel on stone
   for (const b of fx.booms) if (b.life <= b.max && b.r > 6) { const k = b.life / b.max; add(b.x, b.y + b.r * 0.4, 12, b.r * 5 + 24, b.arcane ? ARC : HOT, 2.6 * k * k, b.r > 11 ? 1 : 0); }
   for (const s of fx.spells) { if (s.k === 'scorch') { add(s.x, s.y, 3, 46, [0.9, 0.2, 0.05], 0.7 * clamp(s.life / s.max, 0, 1) ** 2, 0); continue; } const k = clamp(s.life / s.max, 0, 1); add(s.x, s.y, 12, 80, s.k === 'mend' ? MEND : s.k === 'ward' ? HOLY : s.k === 'frost' ? ICE : s.k === 'fireball' ? HOT : ARC, 1.4 * k, 0); }
   for (const f of m.fighters) if (f.alive && !(o.viewer && f !== o.viewer && hiddenFrom(m, f, o.viewer))) {     // (nobody hiding from you is ever given away by a light)

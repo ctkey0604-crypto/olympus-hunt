@@ -14,7 +14,7 @@ import { bodyFrames, place, strideOf } from './body.js';
 import { Land, drawPrints, drawAir } from './land.js';
 import { B as Budget, drawParts, motes, dust, smoke, flames, bonfire, EARTH } from './parts.js';
 import { drawText, textSprite } from './font.js';
-import { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak } from './skins.js';
+import { dressed, drawAura, fireCols, spellCols, skinOf, drawSlash, drawStreak, swingEase, chopSide } from './skins.js';
 import { drawComet, drawGather, drawWard, drawSpellGround, drawSpell } from './spells.js';
 import { mechWait } from '../shared/mech.js';
 
@@ -205,6 +205,8 @@ function carryAngle(w, aim, dir, flip) {
   return aim;
 }
 // How stiff each weapon's "spring" to the hand is: heavy ones lag and swing more, light ones snap round.
+// (HEFT: how much its weight tells: how far it drags behind you as you set off and stop, swings with your steps, and overshoots.)
+const HEFT = { dagger: 0.2, sword: 0.45, spear: 0.6, axe: 1, mace: 1, scythe: 0.95, bow: 0.3, fists: 0 };
 const STIFF = { sword: 210, dagger: 340, spear: 150, axe: 95, mace: 110, scythe: 110, bow: 230, fists: 300 };
 // Eight ways to face, by where you aim: east, south-east, south... (screen y points down). Each is a view and whether
 // it's flipped (the views are drawn turned to the right).
@@ -238,7 +240,7 @@ function poseOf(m, f, t, st) {
   if (a && (a.type === 'swing' || a.type === 'draw') && (dir === 'fdiag' || dir === 'bdiag')) {
     if (Math.abs(s) > 0.8) { dir = s > 0 ? 'front' : 'back'; flip = false; } else { dir = 'side'; flip = c < 0; }
   }
-  const sway = f.moving ? Math.sin(t * (f.sprinting ? 16 : 10) + f.id) * (f.sprinting ? 0.22 : 0.12) : Math.sin(t * 2 + f.id) * 0.04;
+  const sway = f.moving ? Math.sin((st.walk || 0) * 6.2832) * (f.sprinting ? 0.2 : 0.11) * (0.6 + 0.8 * (HEFT[W.w] || 0)) : Math.sin(t * 2 + f.id) * 0.04;   // (in time with your steps)
   const out = { dir, flip, frame: 'idle', w: W.w, r: W.r, ang: carryAngle(W.w, look, dir, flip) + sway, ext: 0, draw: 0, roll: -1, k: STIFF[W.w] || 200, edge: 0, how: -1, step: 0, other: false };
   // A roll: how far through it (0 to 1), on the screen's own clock so it's smooth between rules ticks (and between
   // updates online), held to the rules' own count when they part (a pause, a late update).
@@ -258,17 +260,17 @@ function poseOf(m, f, t, st) {
     // The axe always chops from up high: it starts at whichever end of its sweep is nearer overhead and comes down
     // and across (swinging up from the hip looked like a scoop). Its blade leads, from the wind-up on.
     const over = a.w === 'axe' || a.w === 'mace', back = a.w === 'mace' ? 0.55 : 0;   // (back: the mace goes up further than its blow is wide)
-    if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = Math.abs(angDiff(aim0 - S.arc / 2, -DOWN)) <= Math.abs(angDiff(aim0 + S.arc / 2, -DOWN)) ? 1 : -1; }
+    if (over) { const aim0 = a.t < S.windup ? f.aim : a.aim; side = chopSide(aim0, S.arc); }
     out.edge = side;
     if (a.t < S.windup) {
-      const p = S.charge ? Math.min(1, a.t / (S.windup - S.charge.lash)) : a.t / S.windup, up = chargeOf(a);   // (a mace is all the way up while it charges, drawn further back, and trembles once it's full)
+      const p0 = S.charge ? Math.min(1, a.t / (S.windup - S.charge.lash)) : a.t / S.windup, p = 1 - Math.pow(1 - p0, 2.2), up = chargeOf(a);   // (a mace is all the way up while it charges, drawn further back, and trembles once it's full)
       out.frame = over ? 'over' : 'wind'; out.k = 700;                       // winding up: follows quickly
       if (thrust) { out.ang = f.aim; out.ext = -4 * p; } else out.ang = over ? f.aim - side * (S.arc / 2 + (0.45 + back) * p + up * 0.3 + (up >= 1 && !a.off ? Math.sin(t * 42) * 0.05 : 0)) : f.aim - side * (S.arc / 2 + 0.4) * p;   // (the axe: raised and drawn back)
     } else {
-      const p = clamp((a.t - S.windup) / S.active, 0, 1), e = 1 - (1 - p) * (1 - p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
-      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : 260;   // the strike itself: exact
+      const p = clamp((a.t - S.windup) / S.active, 0, 1), e = swingEase(a.w, p), rec = clamp((a.t - S.windup - S.active) / S.recover, 0, 1);
+      out.frame = rec < 0.6 ? (a.side ? 'hit2' : 'hit') : 'idle'; out.k = rec < 0.5 ? 0 : over || a.w === 'scythe' ? 130 : 240;   // the strike itself: exact
       if (thrust) { out.ang = a.aim; out.ext = (a.w === 'spear' ? 7 : 6) * e * (1 - rec); }
-      else out.ang = a.aim - side * (S.arc / 2 + back * (1 - e)) + side * S.arc * e - side * S.arc * 0.3 * rec;
+      else { out.ang = a.aim - side * (S.arc / 2 + back * (1 - e)) + side * S.arc * e + side * (over ? 0.16 : 0.42) * (1 - Math.exp(-rec * 9)); const far = (a.w === 'scythe' ? 3 : 2) * Math.sin(Math.PI * Math.min(1, 0.15 + p * 0.6)) * Math.max(0, 1 - rec * 2.5); out.hx = Math.cos(out.ang) * far; out.hy = Math.sin(out.ang) * far; }   // (it carries on past the blow, and the arm reaches out with it)
     }
     return stride(f, st, out);
   }
@@ -664,7 +666,7 @@ function drawOver(ctx, m, fx, o, see) {
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, flameCols(fireSkin(fi.owner)), i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
-  for (const s of fx.slashes) if (see(s.x, s.y, 60)) drawSlash(ctx, s);
+  for (const s of fx.slashes) { const st = s.id !== undefined && s.age < 0.12 ? fx.pose.get(s.id) : null; if (st && st.x !== undefined) { s.x = st.x; s.y = st.y; } if (see(s.x, s.y, 60)) drawSlash(ctx, s, o.lit ? 0.66 : 0.92); }   // (it goes with whoever swings)
   drawParts(ctx, fx.parts, see);
   for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
     const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
@@ -938,6 +940,9 @@ function ring() {
 }
 // How a fighter stands this frame. The weapon hangs on a damped spring from the hand: it follows the target angle with a
 // little weight and overshoot. (Once a frame: this moves it on.)
+// Sun on a blade, as it turns through the light (the Windows version).
+const SHINE = { dagger: [4, 7], sword: [4, 10], spear: [10, 13], axe: [12, 14], mace: [11, 14], scythe: [13, 15] };
+function glint(ctx, pose, p) { const v = Math.pow(Math.abs(Math.cos(pose.ang * 1.5 - 0.6)), 26); if (v < 0.25) return; const [r0, r1] = SHINE[pose.w], c = Math.cos(pose.ang), s = Math.sin(pose.ang), a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * v; ctx.fillStyle = '#ffffff'; for (let r = r0; r <= r1; r++) ctx.fillRect(Math.round(p.hx + c * (r + pose.ext)), Math.round(p.hy + s * (r + pose.ext)), 1, 1); ctx.globalAlpha = a0; }
 const TURN = 24;                                         // how quickly the body follows the aim (higher: quicker)
 function nextPose(m, f, fx, o, x, y) {
   let st = fx.pose.get(f.id);
@@ -956,14 +961,28 @@ function nextPose(m, f, fx, o, x, y) {
   st.x = x; st.y = y;
   const pose = poseOf(m, f, o.time, st); weight(m, f, st, pose, vx, vy, dt, o.time);
   st.dir = pose.dir; st.flip = pose.flip;
+  const H = HEFT[pose.w] || 0, L = st.lean; if (st.held !== pose.w) { if (st.held !== undefined && st.ang !== null) { st.ang = pose.ang + (pose.flip ? -1 : 1) * 1.3; st.vel = 0; } st.held = pose.w; }   // (a weapon just taken out comes up from the hip)
   if (st.ang === null || pose.k === 0 || pose.roll >= 0) { st.ang = pose.ang; st.vel = 0; }
   else {
-    const k = pose.k, damp = 2 * Math.sqrt(k) * 0.72, diff = angDiff(st.ang, pose.ang);
+    const k = pose.k, damp = 2 * Math.sqrt(k) * (0.84 - 0.34 * H), diff = angDiff(st.ang, pose.ang);
+    st.vel += (Math.sin(st.ang) * (L.vx - (L.wx || 0)) - Math.cos(st.ang) * (L.vy - (L.wy || 0))) * 0.07 * H;      // (its far end stays behind when you set off, and swings on when you stop)
     st.vel += (k * diff - damp * st.vel) * dt; st.ang += st.vel * dt;
     if (Math.abs(diff) > 2.6) { st.ang = pose.ang - Math.sign(diff) * 2.6; }        // never trails more than a turn behind
   }
-  pose.ang = st.ang;
+  L.wx = L.vx; L.wy = L.vy; pose.ang = st.ang; recoil(f, st, pose, dt, o.time, H);
   return (st.pose = pose);
+}
+// What a blow does to the weapon that struck it. Wood and bodies hold the blade a moment; stone throws it back. A bowstring hums after the shot. (st.bite
+// and st.twang are set as it happens: main.js, onEvent.)
+function recoil(f, st, pose, dt, t, H) {
+  const a = f.act, S = a && a.type === 'swing' ? WEAPONS[a.w] : null, thrust = S && (a.w === 'spear' || a.w === 'dagger' || a.w === 'fists');
+  if (st.bite && !S) st.bite = 0;
+  if (st.bite && a.t >= S.windup + S.active * 0.35) { st.hard = st.bite > 1; st.bite = 0; if (thrust) st.jab = 0.16; else { st.hold = st.hard ? 0.035 : 0.045 + 0.035 * H; st.holdA = pose.ang; } }
+  if (st.jab > 0) { st.jab -= dt; pose.ext -= (st.hard ? 5 : 2.5) * Math.max(0, st.jab / 0.16); pose.ang += Math.sin(t * 95) * (st.hard ? 0.09 : 0.03) * Math.max(0, st.jab / 0.16); if (Math.abs(pose.ext) < 0.4) pose.ext = 0; }
+  if (st.hold > 0) { st.hold -= dt; st.kick = angDiff(pose.ang, st.holdA) + Math.sin(t * 110) * 0.03; st.kickV = st.hard ? -(pose.edge || 1) * (11 - 3 * H) : 0; }
+  else if (st.kick || st.kickV) { st.kickV += (-300 * st.kick - 15.6 * st.kickV) * dt; st.kick += st.kickV * dt; if (Math.abs(st.kick) < 0.01 && Math.abs(st.kickV) < 0.2) st.kick = st.kickV = 0; }
+  if (st.kick) pose.ang += clamp(st.kick, -2.4, 2.4);
+  if (st.twang > 0) { st.twang -= dt; if (pose.w === 'bow' && !pose.draw) { const q = Math.max(0, st.twang / 0.28); pose.draw = -0.02 - Math.abs(Math.sin(t * 75)) * 0.4 * q; pose.ang -= (pose.flip ? -1 : 1) * 0.18 * q * q; } }
 }
 // A body with some weight to it: the chest and head move a pixel or two on the hips. They lean into a run and lag behind a sudden turn, draw back before a
 // blow and go through with it, rock away from a hit, dip on landing out of a roll, and breathe. (Only a look: where you are and what you hit never move.)
@@ -1165,10 +1184,10 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     topY = by - 1;
   } else {
     const body = F[pose.dir][pose.frame] || F[pose.dir].idle, fr = pose.how >= 0 ? body.on(pose.how, pose.step, pose.other) : body;
-    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux; p.hy += uy;
+    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux + (pose.hx || 0); p.hy += uy + (pose.hy || 0);
     const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
-    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); };   // (carried: the blade faces where they aim)
+    const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow' && pose.w !== 'fists') glint(ctx, pose, p); };   // (carried: the blade faces where they aim)
     if (behind) drawW();
     drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
     if (!behind) drawW();

@@ -27,7 +27,7 @@ import { bodies } from '../shared/physics.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
 import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
-import { fireCols, spellCols, skinOf, slashTime } from './skins.js';
+import { fireCols, spellCols, skinOf, slashTime, chopSide } from './skins.js';
 import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
 import { showStart, starting, startPlace } from './start.js';
 import { dip, dipping, reveal } from './fade.js';
@@ -56,7 +56,7 @@ function wakeTurrets(m, fx, dt) {
   }
   for (const [id, w] of fx.wakes) if (!near.has(id) && G.time - w.last > 2) fx.wakes.delete(id);   // (not on and off at the edge of it)
 }
-const newFx = () => ({ hops: [], slashes: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
+const newFx = () => ({ hops: [], slashes: [], clash: [], shocks: [], parts: [], rings: [], booms: [], spells: [], nums: [], corpses: [], flashes: new Map(), trails: new Map(), pose: new Map(), wobble: new Map(), grows: new Map(), pulse: new Map(), born: new Map(), falls: [], crumbles: [], whistled: new Set(), lobbed: new Map(), wakes: new Map(), burn: new Map(), flash: 0, hurt: 0 });
 const G = {
   state: 'title', m: null, me: null, viewer: null, byId: new Map(), terrain: null, cam: { x: 0, y: 0 }, shake: 0, hitstop: 0,
   paused: false, acc: 0, last: 0, time: 0, fx: newFx(), resultsAt: 0, recorded: false, titleSwitch: 0, titleOverAt: 0,
@@ -459,7 +459,7 @@ function lookForCrate(chance, e) {
 function num(x, y, text, col) { G.fx.nums.push({ x: x + (Math.random() - 0.5) * 6, y, dx: (Math.random() - 0.5) * 12, text: String(text), col, t: 0, max: 0.8 }); }
 function updateFx(dt) {
   const fx = G.fx;
-  fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max);
+  fx.slashes = fx.slashes.filter(s => (s.age += dt) < s.max); if (fx.clash.length) fx.clash = fx.clash.filter(q => (q.life -= dt) > 0); if (fx.shocks.length) fx.shocks = fx.shocks.filter(q => (q.life -= dt) > 0);
   stepParts(fx.parts, dt);
   if (G.m) { const view = { x: G.cam.x, y: G.cam.y, w: V.w, h: V.h }; worldParts(fx.parts, G.m, view, dt); if (G.state === 'play' && !G.paused) stepBirds(G.m, view, dt, G.viewer, fx.booms, V.hour, G.time); footsteps(); if (Land.soft && !G.paused) prints(); whistles(); if (G.time - (G.airT || 0) > 0.25) { G.airT = G.time; around(); } }
   fx.rings = fx.rings.filter(r => (r.life -= dt) > 0); if (fx.booms.length) fx.booms = fx.booms.filter(b => (b.life -= dt) > 0); if (fx.spells.length) fx.spells = fx.spells.filter(b => (b.life -= dt) > 0);
@@ -563,6 +563,9 @@ function where(x, y) {
 }
 const sfx = (name, x, y, vol = 1, min = 0) => { if (quiet()) return; const [v, p] = where(x, y); play(name, Math.max(min, v) * vol, p); };
 const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+// A blow lands: what it does to the weapon (render.js, recoil. 1: held in wood or a body, 2: thrown back by stone), and steel on stone (light and sparks on Windows).
+const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
+const clash = (f, x, y) => { if (f && where(x, y)[0] > 0.05 && !G.fx.clash.some(q => q.by === f.id && q.life > q.max - 0.1)) G.fx.clash.push({ by: f.id, x, y, a: Math.atan2(f.y - y, f.x - x), life: 0.16, max: 0.16 }); };
 const dot = team => `<i style="--c:${TEAMS[team].color}"></i>`;
 function onEvent(e) {
   const fx = G.fx, me = G.me, isMe = id => me && id === me.id;
@@ -578,9 +581,9 @@ function onEvent(e) {
     }
     case 'swing': {
       const f = F(e.id), w = f.act ? f.act.r : 0;
-      fx.slashes.push({ x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.side ? -1 : 1, age: 0, pow: e.pow || 0, max: slashTime(skinOf(f.look, 'trail'), e.pow), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
+      fx.slashes.push({ id: e.id, x: f.x, y: f.y, aim: e.aim, w: e.w, side: e.w === 'axe' || e.w === 'mace' ? chopSide(e.aim, WEAPONS[e.w].arc) : e.side ? -1 : 1, age: 0, pow: e.pow || 0, max: slashTime(skinOf(f.look, 'trail'), e.pow), skin: skinOf(f.look, 'trail'), col: (RARITY[w] || RARITY[0]).color });   // (online they may be on to something else already)
       sfx(e.pow > 0.3 ? 'whoosh' : WEAPONS[e.w].sfx, f.x, f.y, e.pow > 0.3 ? 0.7 + e.pow * 0.3 : 0.9);   // (a mace let go: a whoosh, bigger the longer it was held)
-      if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
+      if (e.w === 'slam') { const x = f.x + Math.cos(e.aim) * 24, y = f.y + Math.sin(e.aim) * 22, [v] = where(x, y); if (v > 0.05) { fx.shocks.push({ x, y, r: 70, life: 0.4, max: 0.4 }); fx.rings.push({ x, y, r0: 4, r1: 34, life: 0.35, max: 0.35, col: '#f0e4cc' }); dust(fx.parts, x, y, 9, 60, EARTH, 6); chips(fx.parts, x, y, 3, 8, STONE, 0, 7, 80); } G.shake = Math.max(G.shake, v * 4); }
       break;
     }
     case 'hit': {
@@ -597,6 +600,7 @@ function onEvent(e) {
         }
       }
       if (src && isMe(src.id)) G.hitAt = G.m.time;
+      if (src && e.cause === 'melee') { bite(src.id, e.mech && !e.back ? 2 : 1); if (e.mech && !e.back) clash(src, g.x, g.y); }
       if ((src && isMe(src.id)) || isMe(g.id) || e.cause === 'crate') num(g.x, g.y, e.amount, e.back ? '#7fe9ff' : isMe(g.id) ? '#ff8a6c' : armorHit ? '#c9d6e3' : '#ffffff');
       if (e.mech) {                                      // a Golem: stone from the front, its crystal ringing from behind
         if (e.back && where(g.x, g.y)[0] > 0.05) sparks(fx.parts, g.x - Math.cos(g.aim) * 10, g.y - Math.sin(g.aim) * 8, 26, 6, 0, 7, 110, ['#bdf6ff', '#4cc9e8', '#ffffff']);
@@ -653,14 +657,14 @@ function onEvent(e) {
       break;
     }
     case 'smash':                                         // the mace lands: a ring on the ground as wide as its splash, wider and brighter from a full charge
-      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.full ? 32 : 26, life: 0.28, max: 0.28, col: e.full ? '#ffd463' : '#d8ccb4' });
+      if (where(e.x, e.y)[0] > 0.05) fx.rings.push({ x: e.x, y: e.y + 3, r0: 6, r1: e.full ? 32 : 26, life: 0.28, max: 0.28, col: e.full ? '#ffd463' : '#d8ccb4' }), fx.shocks.push({ x: e.x, y: e.y + 3, r: e.full ? 56 : 40, life: 0.32, max: 0.32 });
       sfx('smash', e.x, e.y, e.full ? 1 : 0.6);
       break;
     case 'exhausted': if (isMe(e.id)) { play('pant', 0.8); toast('Out of breath!', 'bad'); } break;
     case 'dodge': { const f = F(e.id); if (where(f.x, f.y)[0] > 0.2) num(f.x, f.y - 4, 'DODGE', isMe(e.id) ? '#ffffff' : '#9fc8ef'); sfx('dodge', f.x, f.y, isMe(e.id) ? 1 : 0.7); break; }
     case 'charged': { const f = F(e.id); sfx('charged', f.x, f.y, isMe(e.id) ? 0.8 : 0.5); if (isMe(e.id)) buzz(12); break; }   // a mace all the way up
     case 'draw': if (isMe(e.id)) play('draw', 0.7); break;
-    case 'shoot': { const f = e.id ? F(e.id) : e; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
+    case 'shoot': { const f = e.id ? F(e.id) : e, held = e.id && fx.pose.get(e.id); if (held) held.twang = 0.28; sfx('bow', f.x, f.y, 0.5 + e.frac * 0.5); if (e.tower && where(e.x, e.y)[0] > 0.1) burst(e.x, e.y - 2, 5, ['#fff0b0', '#d5dbe5'], 30, 2); break; }
     case 'throw': { const f = F(e.id); sfx('swing', f.x, f.y, 0.7); break; }
     case 'raise': sfx('golemRaise', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.5 : 0); break;   // a Golem's fists going up
     case 'charge': if (e.s === 'fireball') { sfx('fireGather', F(e.id).x, F(e.id).y, 0.9, isMe(e.id) ? 0.6 : 0); break; } sfx('golemCharge', F(e.id).x, F(e.id).y, 1, isMe(e.id) ? 0.7 : 0); if (isMe(e.id)) buzz(25); break;   // a Golem's chest filling with fire (drawMech shows it)
@@ -795,6 +799,7 @@ function onEvent(e) {
         chips(fx.parts, e.x, e.y, 7, 5, e.res === 'wood' ? WOOD : STONE, dir, 2.2, 60);
         if (e.res !== 'wood') { sparks(fx.parts, e.x, e.y, 7, 3, dir, 2.6, 110); dust(fx.parts, e.x, e.y, 1, 10, STONE, 2); }
       }
+      bite(e.id, e.res === 'wood' ? 1 : 2); if (e.res !== 'wood') clash(F(e.id), e.x, e.y);
       if (e.tx !== undefined) { const g = F(e.id); fx.wobble.set(e.ty * G.m.map.n + e.tx, { a: 0, dir: g && g.x > (e.tx + 0.5) * G.m.map.tile ? -1 : 1 }); }
       if (e.res === 'wood' && where(e.x, e.y)[0] > 0.2) leaves(fx.parts, e.x, e.y + 3, 28, 2);   // a few leaves shaken loose
       sfx(e.res === 'wood' ? 'chop' : 'pick', e.x, e.y, 0.8);
@@ -860,6 +865,7 @@ function onEvent(e) {
         else if (e.kind === 'hearth') { sparks(fx.parts, e.x, e.y, 8, 6, dir, 3, 120, TEAMS[e.team].flame); embers(fx.parts, e.x, e.y, 10, 5, TEAMS[e.team].flame, 12, 46); }
         else { chips(fx.parts, e.x, e.y, 9, 4, wood ? WOOD : STONE, dir, 2.4, 60); if (!wood) sparks(fx.parts, e.x, e.y, 9, 2, dir, 2.4, 110); }
       }
+      if (e.cause === 'melee' && by) { bite(e.by, wood || e.kind === 'hearth' ? 1 : 2); if (!wood && e.kind !== 'hearth') clash(by, e.x, e.y); }
       if (e.cause === 'melee') sfx(e.kind === 'hearth' ? 'fireHit' : wood ? 'woodHit' : 'stoneHit', e.x, e.y, e.kind === 'hearth' ? 0.8 : 0.6);
       break;
     }

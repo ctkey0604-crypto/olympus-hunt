@@ -6,6 +6,7 @@
 import { Extra } from '../client/render.js';
 import { T } from '../shared/map.js';
 import { clamp, lerp } from '../shared/util.js';
+import { hiddenFrom } from '../shared/combat.js';
 import { ShapeCtx, KIND, Made } from './geo.js';
 import { findLights, drawFootprints, MARGIN, MOST } from './lights.js';
 import { FULL, SWAY, LIGHT, BLUR, BEAM, GRADE, SHOW, BITS_V, BITS_F } from './shaders.js';
@@ -63,14 +64,14 @@ Extra.make = V => {
     const e = gl.getExtension('WEBGL_debug_renderer_info'); Gfx.chip = e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : ''; X.gl = gl;
     queries = { ext: gl.getExtension('EXT_disjoint_timer_query_webgl2'), wait: [], ms: 0 };
   };
-  const fail = e => { Gfx.ok = false; Gfx.why = String(e && e.message || e); X.on = false; c.style.display = 'none'; V.canvas.style.visibility = V.mine.style.visibility = ''; console.warn('Hearthenfell: the plain drawing, because: ' + Gfx.why); };
+  const fail = e => { Gfx.ok = false; Gfx.why = String(e && e.message || e); X.on = false; c.style.display = 'none'; V.canvas.style.opacity = V.mine.style.opacity = ''; console.warn('Hearthenfell: the plain drawing, because: ' + Gfx.why); };
   c.addEventListener('webglcontextlost', e => { e.preventDefault(); Gfx.lost++; S = null; fail('the graphics chip was lost'); });
   c.addEventListener('webglcontextrestored', () => { if (Gfx.lost < 3) X.set(Gfx.level); });
   // The slider moved (or the game began).
   X.set = level => {
     Gfx.level = clamp(Math.round(level), 0, STEPS.length - 1);
     if (Gfx.level && !S) { try { start(); Gfx.ok = true; Gfx.why = ''; } catch (e) { S = null; fail(e); return; } }
-    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.visibility = V.mine.style.visibility = X.on ? 'hidden' : '';  if (!X.on) V.hour = 0;
+    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.opacity = V.mine.style.opacity = X.on ? '0' : '';  if (!X.on) V.hour = 0;       // (see-through, not 'hidden': a hidden picture gets no mouse, and then you can't attack)
   };
   const layer = (g, w, h, x, y) => { const k = g.canvas; if (k.width !== w || k.height !== h) { k.width = w; k.height = h; g.imageSmoothingEnabled = false; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); } g.setTransform(1, 0, 0, 1, x, y); g.globalAlpha = 1; };
 
@@ -94,7 +95,7 @@ Extra.make = V => {
   // ---- then the chip ----
   const upload = (x, src) => { const { gl } = S; gl.bindTexture(gl.TEXTURE_2D, x.t); if (x.w !== src.width || x.h !== src.height) { x.w = src.width; x.h = src.height; gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, src); } else gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, src); };
   const use = (P, into, w, h, texs) => { const { gl } = S; gl.useProgram(P.p); gl.bindFramebuffer(gl.FRAMEBUFFER, into); gl.viewport(0, 0, w, h); Object.entries(texs).forEach(([n, t], i) => { if (!P.u[n]) return; gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t.t); gl.uniform1i(P.u[n], i); }); gl.activeTexture(gl.TEXTURE0); return P.u; };
-  const fires = new Float32Array(32);
+  const fires = new Float32Array(32), pushes = new Float32Array(64), shocks = new Float32Array(16);
   X.end = () => {
     if (!F || !S) return; if (S.gl.isContextLost()) return; const { gl, P, Tx, B } = S, { m, x, y, w, h, o, own, t } = F, L = STEPS[Gfx.level], land = m.map.land || 'green';
     const live = m.phase === 'countdown' ? 0 : Math.max(0, m.time - m.liveT), hour = Gfx.hour !== null ? Gfx.hour : clamp(live / 270, 0, 1) * 1 + clamp((live - 270) / 420, 0, 1), H = lightOf(land, hour), wind = 0.5 + 0.5 * Math.sin(t * 0.13) * Math.sin(t * 0.31 + 1);
@@ -110,8 +111,14 @@ Extra.make = V => {
     // wind and heat
     let u, nf = 0; const heat = (fx, fy, up, wide) => { if (nf < 8 && fx > x - 20 && fx < x + w + 20 && fy > y - 10 && fy < y + h + 60) fires.set([fx, fy, up, wide], nf++ * 4); };
     if (L.wind) { for (const b of Object.values(m.builds)) if (b.kind === 'hearth') heat(b.tx * 16 + 8, b.ty * 16 + 4, 40, 9); for (const f of m.fires) heat(f.x, f.y - 4, 44, f.r); }
+    let np = 0, ns = 0; const press = (X, Y, r, k) => { if (np < 16 && k > 0.05 && X > x - r && X < x + w + r && Y > y - r && Y < y + h + r) pushes.set([X, Y, r, k], np++ * 4); };
+    if (L.grass) {       // what bends the grass: blasts, swings, then everyone's feet (only those you can see: it never gives anybody away)
+      for (const b of o.fx.booms) if (b.life <= b.max && b.r > 6) press(b.x, b.y + 4, b.r * 2.4, 3 * b.life / b.max); for (const s of o.fx.slashes) press(s.x, s.y, 24 + (s.pow || 0) * 10, 2.2 * Math.max(0, 1 - s.age / 0.18));
+      for (const f of m.fighters) if (f.alive && !f.inBush && !(o.viewer && hiddenFrom(m, f, o.viewer))) { const st = o.fx.pose.get(f.id); press(st && st.x !== undefined ? st.x : f.x, st && st.y !== undefined ? st.y : f.y, f.mech ? 17 : 9, f.rollT > 0 ? 2.6 : 1.7); }
+    }
+    if (!calm) for (const s of o.fx.shocks) if (ns < 4) { const k = 1 - s.life / s.max; shocks.set([s.x, s.y, s.r * (1 - (1 - k) * (1 - k)), 2.6 * (1 - k)], ns++ * 4); }
     let col = Tx.col, sh = Tx.geo;
-    if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.uniform1f(u.uGrass, L.grass || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
+    if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.uniform1i(u.uPushes, np); gl.uniform4fv(u.uPush, pushes); gl.uniform1i(u.uShocks, ns); gl.uniform4fv(u.uShock, shocks); gl.uniform1f(u.uGrass, L.grass || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
     // light: the world, your fighter, what flies over them
     const light = (into, lw, lh, a, b, ax, ay, over) => {
       const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet });

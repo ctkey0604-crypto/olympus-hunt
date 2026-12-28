@@ -29,7 +29,7 @@ export function feedBits(m, fx, x0, y0, w, h, dt, t, much, hour, wind) {
   }
   for (const f of m.fires) if (near(f.x, f.y)) for (let i = often(f.hot ? 14 : 46); i > 0; i--) { const a = R() * 6.28, d = f.r * Math.sqrt(R()); put(K.ember, f.x + Math.cos(a) * d, f.y + Math.sin(a) * d * 0.55, 4 + R() * 6, (R() - 0.5) * 16, (R() - 0.5) * 6, 26 + R() * 44, 0.8 + R() * 1.5, R() < 0.2 ? 2 : 1); }
   for (const b of fx.booms) if (!seen.has(b)) { seen.add(b); if (!near(b.x, b.y, 60) || b.life > b.max) { if (b.life > b.max) seen.delete(b); continue; } for (let i = Math.round(b.r * 3.2 * much); i > 0; i--) { const a = R() * 6.28, v = 40 + R() * 150; put(R() < 0.6 ? K.spark : K.ember, b.x, b.y + 6, 6 + R() * 8, Math.cos(a) * v, Math.sin(a) * v * 0.6, 40 + R() * 130, 0.5 + R() * 1.1, R() < 0.35 ? 2 : 1); } }
-  for (const s of fx.slashes) if (!seen.has(s)) seen.add(s);
+  for (const q of fx.clash) if (!seen.has(q)) { seen.add(q); for (let i = Math.round(4 + 8 * much); i > 0; i--) { const a = q.a + (R() - 0.5) * 2.2, v = 40 + R() * 120; put(K.spark, q.x + Math.cos(q.a) * 6, q.y + Math.sin(q.a) * 5 + 5, 7 + R() * 5, Math.cos(a) * v, Math.sin(a) * v * 0.6, 20 + R() * 90, 0.25 + R() * 0.6, 1); } }      // sparks that fly off, fall and bounce
   // the air of each land
   if (land === 'snow') { for (let i = often(150 * area); i > 0; i--) put(K.snow, x0 + R() * (w + 120) - 20, y0 + R() * (h + 60), 90 + R() * 60, -14 - R() * 16 - wind * 10, 0, -22 - R() * 20, 6, R() < 0.3 ? 2 : 1); }
   else if (land === 'desert') { for (let i = often(60 * area * (0.6 + wind * 0.8)); i > 0; i--) put(K.sand, x0 + R() * w - 40, y0 + R() * h, 1 + R() * 14, 60 + R() * 90, -3 + R() * 6, 0, 1.2 + R() * 1.4, 1); }

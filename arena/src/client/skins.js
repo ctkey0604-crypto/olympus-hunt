@@ -91,27 +91,36 @@ function repaint(src, S, tm) {
 // The sweep behind a swing (s: where, which way, with what, how old). In the weapon's rarity's colour, or in your trail's: a light edge and two
 // deeper colours inward, and with some of them little shapes that ride the end of the blade and stay hanging a moment.
 export const trailCols = (i, k = 0) => { const T = SKINS.trail[i]; return T.sets ? T.sets[k % T.sets.length] : T.cols; };
-export function drawSlash(ctx, s) {
-  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, pow = s.pow || 0, k = Math.min(1, s.age / (0.14 + pow * 0.1)), a0 = ctx.globalAlpha;
+// It's a crescent: full and sharp at the blade, thinning out and breaking up behind it, and it keeps pace with the blade (swingEase). Each picture of it
+// is drawn once and kept, so a swing costs one drawing call a frame (it used to be some 160 little boxes).
+const SWEEPS = new Map(), SWEEP_N = 7, SWEEP_T = 0.18, SWEEP_AIMS = 48, SPECK = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+export const swingEase = (w, p) => (w === 'axe' || w === 'mace' ? Math.pow(p, 1.5) : 1 - (1 - p) * (1 - p));      // (heavy ones gather speed into the blow, light ones are quick at once)
+// An axe or a mace comes down from whichever end of its sweep is nearer overhead (1: clockwise, -1: the other way round).
+export const chopSide = (aim, arc) => { const off = a => { const d = a + Math.PI / 2; return Math.abs(d - Math.round(d / 6.2831853) * 6.2831853); }; return off(aim - arc / 2) <= off(aim + arc / 2) ? 1 : -1; };
+const sweepLong = lv => SWEEP_T + lv * 0.1, sweepNum = lv => (lv ? 11 : SWEEP_N);
+function sweepPic(w, n, side, f, pow, sets, key) {
+  let c = SWEEPS.get(key); if (c) return c; if (SWEEPS.size > 500) SWEEPS.clear();
+  const D = WEAPONS[w], thrust = w === 'spear' || w === 'dagger' || w === 'fists', RR = D.reach + pow * 2 + (thrust ? 2 : 0), aim = (n / SWEEP_AIMS) * 6.2832, W2 = Math.ceil(RR) + 2, H2 = Math.ceil(RR * (thrust ? 1 : 0.85)) + 2, ca = Math.cos(aim), sa = Math.sin(aim);
+  c = mkCanvas(W2 * 2 + 1, H2 * 2 + 1); const g = c.getContext('2d'), k = (f + 0.5) / sweepNum(pow), T = (f + 0.35) / sweepNum(pow) * sweepLong(pow), inner = (D.tip || 0.55) - pow * 0.15;
+  const lead = thrust ? Math.min(1, 0.45 + k * 2.2) : swingEase(w, Math.min(1, T / D.active)), tail = Math.max(0, (k - 0.16) * (thrust ? 1.1 : 1.2)), thin = k > 0.5 ? 1 - (k - 0.5) * 1.5 : 1;
+  for (let y = -H2; y <= H2; y++) for (let x = -W2; x <= W2; x++) {
+    const sp = (SPECK[(y & 3) * 4 + (x & 3)] + 0.5) / 16; let p, depth, wide;                                       // p: how far along the sweep this spot is
+    if (thrust) { const r0 = D.reach * 0.35; p = (x * ca + y * sa - r0) / (RR - r0); if (p > lead || p < tail) continue; const u = (p - tail) / Math.max(0.01, lead - tail); wide = (w === 'fists' ? 3.6 : 3.2) * thin * Math.pow(u, 0.6) * Math.min(1, (lead - p) * (RR - r0) / 5 + 0.25); depth = Math.abs(-x * sa + y * ca); if (depth > wide || sp > u * 1.5 + 0.3 - k * 0.5) continue; g.fillStyle = sets[0][depth < 0.8 ? 0 : depth < 1.8 ? 1 : 2]; }
+    else {
+      const Y = y / 0.85, r = Math.hypot(x, Y); if (r > RR + 0.4 || r < RR * inner * 0.85) continue; let q = Math.atan2(Y, x) - aim; q -= Math.round(q / 6.28318) * 6.28318; p = (q * side) / D.arc + 0.5; if (p > lead || p < tail) continue;
+      const u = (p - tail) / Math.max(0.01, lead - tail); wide = Math.max(1.2, (1 - inner) * RR * thin * (0.10 + 0.90 * Math.pow(u, 0.8))); depth = RR - r; if (depth > wide || sp > 0.38 + u * 1.25 - k * 0.55 - (depth / wide) * 0.35) continue;
+      const C = sets[Math.min(sets.length - 1, Math.floor(p * sets.length))]; g.fillStyle = C[depth < 1.3 ? 0 : depth < wide * 0.5 ? 1 : 2];
+    }
+    g.fillRect(x + W2, y + H2, 1, 1);
+  }
+  SWEEPS.set(key, c); return c;
+}
+export function drawSlash(ctx, s, see = 0.92) {       // (see: how solid it is. Windows draws it over your weapon, so there it lets the blade show.)
+  const D = WEAPONS[s.w], T = SKINS.trail[s.skin || 0], skin = T && T.tier ? s.skin : 0, pow = s.pow || 0, lv = Math.round(pow * 2) / 2, k = s.age / sweepLong(lv), a0 = ctx.globalAlpha;
   const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
   if (k < 1) {
-    ctx.globalAlpha = a0 * (1 - k);
-    if (thrust) {
-      const r0 = D.reach * 0.35, r1 = D.reach + 2;
-      for (let i = -1; i <= 1; i++) {
-        const px = -Math.sin(s.aim) * i * 2, py = Math.cos(s.aim) * i * 2, C = skin ? trailCols(skin, i + 1 + (s.turn || 0)) : null;
-        pline(ctx, s.x + Math.cos(s.aim) * (r0 + k * 6) + px, s.y - 7 + Math.sin(s.aim) * (r0 + k * 6) + py, s.x + Math.cos(s.aim) * r1 + px, s.y - 7 + Math.sin(s.aim) * r1 + py, i === 0 ? (C ? C[1] : '#ffffff') : C ? C[2] : s.col);
-      }
-    } else {
-      const n = Math.ceil(D.arc * 12), sweep = Math.min(1, k * 3), many = skin && T.sets ? T.sets.length : 1;
-      for (let i = 0; i <= n * sweep; i++) {
-        const an = s.aim - (s.side * D.arc) / 2 + (s.side * (D.arc * i)) / n, C = skin ? trailCols(skin, Math.floor((i / (n + 1)) * many)) : null;
-        for (let r = D.reach * ((D.tip || 0.55) - pow * 0.15); r <= D.reach + pow * 2; r += 2) {   // (a charged mace: a fuller sweep)
-          ctx.fillStyle = C ? C[r > D.reach + pow * 2 - 3 ? 0 : r > D.reach * 0.78 ? 1 : 2] : r > D.reach + pow * 2 - 3 ? '#ffffff' : s.col;
-          ctx.fillRect(Math.round(s.x + Math.cos(an) * r), Math.round(s.y - 6 + Math.sin(an) * r * 0.85), 1, 1);
-        }
-      }
-    }
+    const n = ((Math.round(s.aim / 6.2832 * SWEEP_AIMS) % SWEEP_AIMS) + SWEEP_AIMS) % SWEEP_AIMS, f = Math.floor(k * sweepNum(lv)), side = s.side < 0 ? -1 : 1, sets = skin ? (T.sets || [T.cols]) : [['#ffffff', '#f3f0ea', s.col]];
+    const c = sweepPic(s.w, n, side, f, lv, sets, s.w + n + (thrust ? 't' : side > 0 ? 'r' : 'l') + f + '|' + lv + '|' + (skin || s.col)); ctx.globalAlpha = a0 * (see - 0.3 * k); ctx.drawImage(c, Math.round(s.x) - (c.width >> 1), Math.round(s.y) - (thrust ? 7 : 6) - (c.height >> 1));
   }
   // A charged mace throws short streaks off the end of its sweep, in the trail's own colours (pow: how far it was charged).
   if (pow > 0.3 && !thrust) for (let i = 0, n = Math.round(4 + pow * 5); i < n; i++) {
@@ -127,7 +136,7 @@ export function drawSlash(ctx, s) {
   }
   ctx.globalAlpha = a0;
 }
-export const slashTime = (skin, pow = 0) => Math.max((SKINS.trail[skin || 0] || {}).bit ? 0.42 : 0.14, pow ? 0.14 + pow * 0.14 : 0);
+export const slashTime = (skin, pow = 0) => Math.max((SKINS.trail[skin || 0] || {}).bit ? 0.42 : SWEEP_T, pow ? SWEEP_T + pow * 0.14 : 0);
 // The streak behind an arrow in flight: x, y its middle, a the way it's going.
 export function drawStreak(ctx, i, x, y, a, t) {
   const T = SKINS.trail[i], ca = Math.cos(a), sa = Math.sin(a), a0 = ctx.globalAlpha; if (!T || !T.tier) return;
