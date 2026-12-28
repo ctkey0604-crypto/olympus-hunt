@@ -2,7 +2,6 @@
 // the card while you're down (who got you, the countdown, your pick for when you're back), the minimap, the kill feed, banners and the "use" prompt.
 // It only touches the page when a value actually changes.
 
-import { weaponURL, BIG, ICON } from './icons.js';
 import { piecesOf } from './pieces.js';
 import { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } from '../shared/data.js';
 import { weaponOf, spellOf } from '../shared/combat.js';
@@ -11,7 +10,7 @@ import { buildCheck, countOf, sizeOf, pieceAt } from '../shared/build.js';
 import { ITCH } from './itch.js';
 import { cap } from './keys.js';
 const armory = (m, team) => piecesOf(m).find(b => b.team === team && b.kind === 'armory');
-import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf, flameURL, embersURL, heartURL } from './art.js';
+import { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeIcon, pixelsOf, flameURL, embersURL, heartURL, weaponURL, ARMS_LIST, ICON } from './art.js';
 
 const $ = id => document.getElementById(id);
 // The HUD's size: as designed on a phone held sideways, a step bigger on a laptop or Chromebook and more on a big
@@ -21,8 +20,8 @@ export function sizeHud() {
   screenW = innerWidth;
   const z = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
-  // the weapons' pictures: always a whole number of screen pixels to each of theirs, so they stay sharp (icons.js): in your hand, the other one, the Armory's choice, the attack button
-  { const root = document.documentElement.style, d = devicePixelRatio || 1, q = parseFloat(getComputedStyle($('hud')).zoom) || 1, touch = document.body.classList.contains('touch'), w = (n, want, zoom) => root.setProperty(n, ICON * Math.max(1, Math.round((want * zoom * d) / ICON)) / (zoom * d) + 'px'); w('--w1', touch ? 38 : 54, q); w('--w2', touch ? 26 : 32, q); w('--w3', touch ? 28 : 42, q); w('--w4', 34, 1); }
+  // the weapons' pictures: always a whole number of screen pixels to each of theirs, so they stay sharp (art.js, weaponURL): in your hand, the other one, the Armory's choice, the attack button
+  { const root = document.documentElement.style, d = devicePixelRatio || 1, q = parseFloat(getComputedStyle($('hud')).zoom) || 1, touch = document.body.classList.contains('touch'), w = (n, want, zoom) => root.setProperty(n, ICON * Math.max(1, Math.round((want * zoom * d) / ICON)) / (zoom * d) + 'px'); w('--w1', touch ? 42 : 66, q); w('--w2', touch ? 28 : 40, q); w('--w3', touch ? 30 : 46, q); w('--w4', 38, 1); w('--w5', touch ? 16 : 19, q); }
   // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
   { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
     for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }
@@ -160,7 +159,7 @@ export function updateHud(m, me, o) {
   // phones: what you carry shows on its button (no row of items there)
   if (o.touch) {
     const hh = me.items.herb, he = me.items.elixir;
-    const ic = (k, label) => `<img class="bi${BIG.includes(k) ? ' wp' : ''}" src="${BIG.includes(k) ? weaponURL(k) : iconURL(k)}" alt=""><small>${label}</small>`, other = me.weapons[me.slot ^ 1];
+    const ic = (k, label) => `<img class="bi${ARMS_LIST.includes(k) ? ' wp' : ''}" src="${ARMS_LIST.includes(k) ? weaponURL(k) : iconURL(k)}" alt=""><small>${label}</small>`, other = me.weapons[me.slot ^ 1];
     set('tRoll', 'html', ic('roll', 'Roll')); cls('tRoll', 'off', me.exhausted || me.stamina <= 0);
     set('tSwap', 'html', ic(other ? other.w : 'fists', 'Swap'));   // what you'd swap to
     set('tBuild', 'html', o.building ? 'Done' : ic('build', 'Build'));

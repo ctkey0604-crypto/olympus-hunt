@@ -21,7 +21,6 @@ import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } f
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
 import { drawFolk } from './folk.js';
-import { BIG, weaponURL } from './icons.js';
 import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
 import { updateGuide, guideInputs, guideOn, Guide } from './guide.js';
 import { uiSounds, UiSaid } from './uisound.js';
@@ -29,7 +28,7 @@ import { play, unlockAudio, setMuted, isMuted, ambience, SOUND_TEST } from './au
 import { burst as burstIn, chips, sparks, dust, smoke, embers, leaves, motes, star, stepParts, worldParts, setBudget, B as Budget, isWood, WOOD, STONE, EARTH, FIRE } from './parts.js';
 import { bodies } from '../shared/physics.js';
 import { setSong, setMusic, isMusicOn, setDanger } from './music.js';
-import { iconURL, SPELL_COL, STARRY, mortarMouth } from './art.js';
+import { iconURL, SPELL_COL, STARRY, mortarMouth, weaponURL, ARMS_LIST } from './art.js';
 import { initCrates, drawCrates, resultCrates } from './crates.js';
 import { fireCols, spellCols, skinOf, slashTime, chopSide } from './skins.js';
 import { bodyFrames, newFaces, makeFaces, looksKept } from './body.js';
@@ -1175,7 +1174,7 @@ function boot() {
   });
   if (cameBack && cameBack.at === 'lobby') setTimeout(() => tell(cameBack.why === 'online' ? 'You’re back online' : cameBack.was === ARENA_VERSION ? 'The game was updated' : `Updated to version ${ARENA_VERSION}`), 700);
   uiSounds(); requestAnimationFrame(frame);
-  G.art = { bodyFrames, lookFrom, drawFolk, BIG, weaponURL, iconURL };   // tests: draw any look
+  G.art = { bodyFrames, lookFrom, drawFolk, BIG: ARMS_LIST, weaponURL, iconURL };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages

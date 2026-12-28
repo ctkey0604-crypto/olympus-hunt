@@ -49,9 +49,8 @@ export function drawFolk(x, p, X, Y, t) {
     const A = to ? reachArm(rest.h[0] + (to[0] - rest.h[0]) * p.k, rest.h[1] + (to[1] - rest.h[1]) * p.k, to[1] < -2 ? -1 : 1) : rest, z = side ? sh[2] : to ? V.f[1] : rest.z; return { A, sh, behind: z < (side ? 0 : -0.4) || (up && !!to && p.act !== 'stretch' && p.act !== 'wave') };
   });
   if (p.aura) drawAura(x, p.aura, X, Y, t, true);
-  const arm = (a, k, al = 1) => { x.globalAlpha = al; putArm(x, F, a.A, a.sh, X, Y, p.flip, a.behind, k); x.globalAlpha = 1; };
-  for (const a of arms) { if (a.behind) { arm(a, 'e'); arm(a, 'n'); } else arm(a, 'e'); }
+  for (const a of arms) putArm(x, F, a.A, a.sh, X, Y, p.flip, a.behind, a.behind ? 'b' : 'e');
   x.drawImage(img, 0, hip, img.width, img.height - hip, q.dx, q.dy + hip, img.width, img.height - hip); x.drawImage(img, 0, 0, img.width, hip, q.dx, q.dy + b, img.width, hip);
-  for (const a of arms) if (!a.behind) { arm(a, 'e', 0.42); arm(a, 'n'); }
+  for (const a of arms) if (!a.behind) putArm(x, F, a.A, a.sh, X, Y, p.flip, false, 's');
   if (p.aura) drawAura(x, p.aura, X, Y, t, false);
 }

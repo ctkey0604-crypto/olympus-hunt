@@ -182,6 +182,15 @@ export function iconURL(k) {
   return (URLS[k] = c.toDataURL());
 }
 
+// The weapons for the menus and the match screen: the very same little pictures, each in the middle of a square of ICON pixels, so that one size fits them all. They're shown at a whole number
+// of screen pixels to each of theirs, with hard edges (hud.js, sizeHud). (28 Dec: finer ones were tried; Connor wanted these, bigger and not blurry. Don't redraw them.)
+export const ICON = 12;
+export const ARMS_LIST = ['fists', 'dagger', 'sword', 'spear', 'axe', 'mace', 'scythe', 'bow'];
+export function weaponURL(k) {
+  const key = 'w:' + k; if (URLS[key]) return URLS[key]; const s = ITEM_SPR[k], c = document.createElement('canvas'); c.width = c.height = ICON;
+  c.getContext('2d').drawImage(s, Math.floor((ICON - s.width) / 2), Math.floor((ICON - s.height) / 2)); return (URLS[key] = c.toDataURL());
+}
+
 /* ---------------------------------- THE WORLD'S TALL THINGS ---------------------------------- */
 // In the snow most trees are pines, the rest bare birches (kind 1); each keeps its number, so its shadow, its stump and its fallen log match.
 export const treeKind = v => (Land.snow ? (v % 3 === 1 ? 1 : 2) : Land.desert ? (v % 3 === 2 ? 2 : 1) : v % 3);   // (the desert: palms, and a cactus for each two of them)

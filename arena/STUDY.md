@@ -49,7 +49,7 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
 1. **The bow stays as it always was.** Two redesigns (upright; and after an online sprite set) were shown on 28 December, and Connor asked for the original back. Don't restyle it. (`drawArcher`, render.js.)
    **How fighters move: done 28 December.** A small skeleton (`gait.js`): eight pictures a stride in five views and any way of walking under the aim, arms that swing, reach and strike in all
    eight directions. The poses were checked against Puny Characters by Shade (OpenGameArt, CC0: studied, nothing copied). Look at them with `tools/looks/move_shots.mjs`.
-   **Weapon icons** (Connor: "basically, all the weapons are rough"): new ones, drawn large for the menus and the match.
+   **Weapon icons: the original drawings**, bigger and sharp (`weaponURL`, art.js). They had gone blurry when the Fireside styles lost `image-rendering`; finer ones were tried and turned down. `test/blur_check.mjs` looks for blur on every screen.
 2. **Rework the sound effects** (Connor, 28 December). Nobody here can hear: measure, make a few versions of the ones that matter most (hits, swings, arrows, the Golem, building, steps), and
    let Connor pick by ear. Far ones stay quieter, duller and more open; birds stay far and calm.
 3. Done 28 December: "Menu" in a live match with three lines for its button, "Paused" only offline; login, chat, title and crate opening in the Fireside look; logging in works in the

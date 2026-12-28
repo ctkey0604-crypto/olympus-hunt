@@ -399,20 +399,20 @@ function framesOf(look) {
   lazy(out, 'ghost', () => solidCanvas(out.ball, look.tunic[0]));
   CACHE.set(key, out); return out;
 }
-// An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin: its fill, its dark edge, and both in white for a hit. Kept by where the elbow and hand are, in half pixels,
-// and shared by everyone with the same sleeve and skin.
-const ARMS = new Map();
+// An arm from the shoulder to the hand (gait.js), in this look's sleeve and skin, kept by where the elbow and hand are, in half pixels, and shared by everyone with the same sleeve and
+// skin. Its pictures: b with its dark edge, s with that edge faint (over the body), e the edge alone (under it); then the same flipped (…f) and in white for a hit (w…).
+// (Asked for four times a fighter, every frame: the key is a number, and an arm is one picture, not an edge and a filling. As text and in three goes it cost a Chromebook a third of a frame.)
+const ARMS = new Map(), CLEAR = 'rgba(0,0,0,0)';
 function armsOf(pal) {
-  const who = pal.a + pal.A + pal.s + pal.S, P2 = { a: pal.a, A: pal.A, s: pal.s, S: pal.S };
+  const who = pal.a + pal.A + pal.s + pal.S, P2 = { a: pal.a, A: pal.A, s: pal.s, S: pal.S }; let kept = ARMS.get(who); if (!kept) { if (ARMS.size > 90) ARMS.clear(); ARMS.set(who, kept = new Map()); }
   return (e, h, far) => {
-    const q = v => Math.round(v * 2), key = who + [q(e[0]), q(e[1]), q(h[0]), q(h[1]), far ? 1 : 0].join(); let p = ARMS.get(key); if (p) return p; if (ARMS.size > 6000) ARMS.clear();
-    const { rows, o } = armRows(q(e[0]) / 2, q(e[1]) / 2, q(h[0]) / 2, q(h[1]) / 2, far), W = rows[0].length + 2, F = spritePixels(rows, P2, 'rgba(0,0,0,0)'), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', E = { w: W, h: rows.length + 2, px: new Uint32Array(W * (rows.length + 2)) };
-    for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) if (!on(i, j) && (on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1))) E.px[(j + 1) * W + i + 1] = 0xff0b0d14;
-    p = { o, w: W }; lazy(p, 'n', () => pixelCanvas(F)); lazy(p, 'f', () => pixelCanvas(F, true)); lazy(p, 'wn', () => pixelCanvas(F, false, true)); lazy(p, 'wf', () => pixelCanvas(F, true, true)); lazy(p, 'en', () => pixelCanvas(E)); lazy(p, 'ef', () => pixelCanvas(E, true)); ARMS.set(key, p); return p;
+    const ex = Math.round(e[0] * 2), ey = Math.round(e[1] * 2), hx = Math.round(h[0] * 2), hy = Math.round(h[1] * 2), key = ((((ex + 32) * 64 + ey + 32) * 64 + hx + 32) * 64 + hy + 32) * 2 + (far ? 1 : 0); let p = kept.get(key); if (p) return p; if (kept.size > 1500) kept.clear();
+    const { rows, o } = armRows(ex / 2, ey / 2, hx / 2, hy / 2, far), w = rows[0].length + 2, F = spritePixels(rows, P2, CLEAR), on = (i, j) => rows[j] && rows[j][i] && rows[j][i] !== '.', mix = (edge, fill) => { const M = { w, h: rows.length + 2, px: new Uint32Array(w * (rows.length + 2)) }; for (let j = -1; j <= rows.length; j++) for (let i = -1; i <= rows[0].length; i++) { const q = (j + 1) * w + i + 1; M.px[q] = on(i, j) ? (fill ? F.px[q] : 0) : on(i - 1, j) || on(i + 1, j) || on(i, j - 1) || on(i, j + 1) ? edge : 0; } return M; };
+    p = { o, w }; const add = (n, edge, fill, white) => { lazy(p, n, () => pixelCanvas(mix(edge, fill), false, white)); lazy(p, n + 'f', () => pixelCanvas(mix(edge, fill), true, white)); }; add('b', 0xff0b0d14, true, false); add('s', 0x6b0b0d14, true, false); add('e', 0xff0b0d14, false, false); add('w', 0, true, true); kept.set(key, p); return p;
   };
 }
-// Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: 'e' its dark edge, 'n' itself, 'w' white.
-export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(k === 'e' ? (flip ? s.ef : s.en) : k === 'w' ? (flip ? s.wf : s.wn) : flip ? s.f : s.n, flip ? X - i - s.w + 2 + s.o : X + i - s.o - 1, Y + Math.round(B[1]) - s.o - 1); }
+// Draws an arm (gait.js: elbow and hand from the shoulder B) for a fighter standing at X, Y. k: which of its pictures.
+export function putArm(ctx, F, A, B, X, Y, flip, far, k) { const s = F.arm(A.e, A.h, far), i = Math.round(B[0]); ctx.drawImage(s[flip ? k + 'f' : k], flip ? X - i - s.w + 2 + s.o : X + i - s.o - 1, Y + Math.round(B[1]) - s.o - 1); }
 // Where to draw a frame so the feet land on (x, y), and where its weapon hand ends up.
 export function place(fr, x, y, flip) {
   const top = y - fr.foot - 1;

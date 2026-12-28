@@ -1004,14 +1004,12 @@ function drawStanding(ctx, F, f, pose, st, x, y, white, o) {
   p.hx = X + fl * hx; p.hy = Y + hy; pose.atX = p.hx - X; pose.atY = p.hy - Y;
   // which is behind the body: the far shoulder's arm side on; from behind you, what reaches ahead; and whatever points up the screen
   const up = view === 'back' || view === 'bdiag', acts = swing, wBack = acts ? up ? sa < 0.3 : sa < -0.45 && view !== 'front' : view === 'back' ? arm.z < -0.4 : view === 'bdiag' ? arm.z < -1.1 : W[2] < -1 && view === 'side', oBack = swing && BOTH.has(a.w) && !fists ? wBack : view === 'side' ? O[2] < 0 : up ? (other.z ?? 0) < -0.4 : view === 'fdiag' ? false : (other.z ?? 0) < -0.4;
-  const put = (A, B, far, k) => putArm(ctx, F, A, B, X, Y, pose.flip, far, k || (white ? 'w' : 'n'));
-  const ease = A => { const a0 = ctx.globalAlpha; ctx.globalAlpha = a0 * 0.42; put(...A, 'e'); ctx.globalAlpha = a0; put(...A); };
   const weapon = () => { if (fists) return; drawWeapon(ctx, pose.w, pose.r, p.hx, p.hy, pose.ang, !swing ? pose.ext : Math.max(0, pose.ext) * 0.55, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4) glint(ctx, pose, p); };
-  const mine = [arm, W, wBack], theirs = [other, O, oBack];
-  if (oBack) { put(...theirs, 'e'); put(...theirs); } if (mine[2]) { put(...mine, 'e'); weapon(); put(...mine); }
-  if (!oBack) put(...theirs, 'e'); if (!mine[2]) put(...mine, 'e');
+  const flip = pose.flip, over = white ? 'w' : 's';
+  putArm(ctx, F, other, O, X, Y, flip, oBack, oBack ? (white ? 'w' : 'b') : 'e');
+  if (wBack) { if (!fists) { putArm(ctx, F, arm, W, X, Y, flip, true, 'e'); weapon(); } putArm(ctx, F, arm, W, X, Y, flip, true, white ? 'w' : fists ? 'b' : 's'); } else putArm(ctx, F, arm, W, X, Y, flip, false, 'e');
   drawBody(ctx, white ? (pose.flip ? fr.wf : fr.wn) : pose.flip ? fr.f : fr.n, p.dx, p.dy, fr.foot + 1, ux, uy);
-  if (!oBack) ease(theirs); if (!mine[2]) { weapon(); ease(mine); }
+  if (!oBack) putArm(ctx, F, other, O, X, Y, flip, false, over); if (!wBack) { weapon(); putArm(ctx, F, arm, W, X, Y, flip, false, over); }
   return p;
 }
 // What a blow does to the weapon that struck it. Wood and bodies hold the blade a moment; stone throws it back. A bowstring hums after the shot. (st.bite

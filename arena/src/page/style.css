@@ -739,9 +739,9 @@ kbd{border:0;padding:0;color:var(--gold)}
 /* what's in your hands, and what a key does */
 #hBottom{position:absolute;left:0;right:0;bottom:0;height:0}
 #slots{position:absolute;right:50%;bottom:18px;margin-right:-38px;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:9px;pointer-events:auto}
-.slot{display:grid;place-items:center;width:38px;height:38px;padding:0;background:none;border:0;opacity:.85}
+.slot{display:grid;place-items:center;width:42px;height:42px;padding:0;background:none;border:0;opacity:.85}
 .slot img{width:var(--w2,32px);height:var(--w2,32px);image-rendering:pixelated;object-fit:contain;filter:drop-shadow(0 0 2px #000) drop-shadow(0 2px 0 #000)}
-.slot.on{order:-1;width:64px;height:64px;opacity:1;background:radial-gradient(#0d090799 40%,#0000 70%)}.slot.on img{width:var(--w1,54px);height:var(--w1,54px)}
+.slot.on{order:-1;width:70px;height:70px;opacity:1;background:radial-gradient(#0d090799 40%,#0000 70%)}.slot.on img{width:var(--w1,54px);height:var(--w1,54px)}
 .slot span{display:none}
 #pack{position:absolute;left:50%;margin-left:56px;bottom:20px;display:flex;align-items:flex-end;gap:14px;pointer-events:auto}
 .item{position:relative;display:grid;justify-items:center;gap:1px;padding:0;background:none;border:0}
@@ -945,7 +945,7 @@ body:not(.touch) #hud:has(#armoryPick:not([hidden])) #toasts{bottom:204px}body.b
 body.touch.building #guide{display:none}body.touch #respawn{top:calc(var(--top) + 62px)}
 body:not(.touch) #chatLog{width:min(330px,calc(27vw / var(--z,1)))}
 
-/* the weapons' pictures where they're small (takedowns, the way you fell, a phone's buttons): 34 pixels shrunk smoothly, never blown up */
-img.wp{image-rendering:auto!important}#feed img.wp{width:21px;height:21px;vertical-align:-5px}#respawnText img.wp{width:26px;height:26px;vertical-align:-6px}
-#touch .bi.wp{height:26px;margin-top:-3px}
-:is(#weaponPick,#armoryPick) button img{width:var(--w3,42px)!important;height:var(--w3,42px)!important;image-rendering:pixelated}
+/* the weapons' pictures: hard edges, whole pixels (sizes: hud.js, sizeHud) */
+img.wp{image-rendering:pixelated;width:var(--w5,19px);height:var(--w5,19px)}#feed img.wp{width:var(--w5,19px);height:var(--w5,19px);vertical-align:-5px}#respawnText img.wp{vertical-align:-5px}
+#touch .bi.wp{width:var(--w4,38px);height:var(--w4,38px);margin-top:-8px}
+:is(#weaponPick,#armoryPick) button img{width:var(--w3,46px)!important;height:var(--w3,46px)!important;image-rendering:pixelated}
