@@ -16,7 +16,7 @@
 //   - export only with: export function / export const / export class / export { a, b }
 //   - no "export let" (another file would never see it change: use an object instead), no default exports.
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'; import { brotliCompressSync, constants } from 'node:zlib'; import { createHash } from 'node:crypto';
 import { dirname, resolve, relative, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -108,6 +108,10 @@ writeFileSync(join(HERE, 'dist', 'artifact.html'), page.replace('LINKS\n', ''));
 const desk = bundle(join(SRC, 'desktop', 'main.js')), deskPage = page.replace('LINKS\n', '').replace(js, () => desk);   // the Windows version
 mkdirSync(join(HERE, 'dist', 'desktop'), { recursive: true });
 writeFileSync(join(HERE, 'dist', 'desktop', 'index.html'), deskPage);
+// ... and where the Windows program finds the newest one, on the site (windows/app/update.js): packed small, with a note of which it is.
+mkdirSync(join(HERE, 'public', 'windows'), { recursive: true });
+const packed = brotliCompressSync(Buffer.from(deskPage), { params: { [constants.BROTLI_PARAM_QUALITY]: 9, [constants.BROTLI_PARAM_LGWIN]: 22 } }), sha = createHash('sha256').update(packed).digest('hex'), noteAt = join(HERE, 'public', 'windows', 'latest.json'); let was = {}; try { was = JSON.parse(readFileSync(noteAt, 'utf8')); } catch (e) { /* the first one */ }
+if (was.sha !== sha) { writeFileSync(join(HERE, 'public', 'windows', 'game.bin'), packed); writeFileSync(noteAt, JSON.stringify({ version: VERSION, sha, bytes: packed.length, at: Math.floor(Date.now() / 1000) }) + '\n'); }
 // The itch.io version: full screen only, online over the live server (src/client/itch.js). Zip dist/itch and upload it.
 mkdirSync(join(HERE, 'dist', 'itch'), { recursive: true });
 writeFileSync(join(HERE, 'dist', 'itch', 'index.html'), page.replace('LINKS\n', '').replace('<html lang="en">', '<html lang="en" class="itch">').replace('const ARENA_ITCH = false;', 'const ARENA_ITCH = true;'));
