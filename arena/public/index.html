@@ -8031,7 +8031,8 @@ function drawSlash(ctx, s, see = 0.92) {       // (see: how solid it is. Windows
   const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
   if (k < 1) {
     const n = ((Math.round(s.aim / 6.2832 * SWEEP_AIMS) % SWEEP_AIMS) + SWEEP_AIMS) % SWEEP_AIMS, f = Math.floor(k * sweepNum(lv)), side = s.side < 0 ? -1 : 1, sets = skin ? (T.sets || [T.cols]) : [['#ffffff', '#f3f0ea', s.col]];
-    const c = sweepPic(s.w, n, side, f, lv, sets, s.w + n + (thrust ? 't' : side > 0 ? 'r' : 'l') + f + '|' + lv + '|' + (skin || s.col)); ctx.globalAlpha = a0 * (see - 0.3 * k); ctx.drawImage(c, Math.round(s.x) - (c.width >> 1), Math.round(s.y) - (thrust ? 7 : 6) - (c.height >> 1));
+    const c = sweepPic(s.w, n, side, f, lv, sets, s.w + n + (thrust ? 't' : side > 0 ? 'r' : 'l') + f + '|' + lv + '|' + (skin || s.col)); ctx.globalAlpha = a0 * (see - 0.3 * k); const X = thrust && s.ox !== undefined ? s.ox : 0, Y = thrust && s.ox !== undefined ? s.oy : 0;      // (a thrust goes out along the weapon, from the hand)
+    ctx.drawImage(c, Math.round(s.x + X) - (c.width >> 1), Math.round(s.y + Y) - (thrust ? 7 : 6) - (c.height >> 1));
   }
   // A charged mace throws short streaks off the end of its sweep, in the trail's own colours (pow: how far it was charged).
   if (pow > 0.3 && !thrust) for (let i = 0, n = Math.round(4 + pow * 5); i < n; i++) {
@@ -8883,7 +8884,7 @@ function drawOver(ctx, m, fx, o, see) {
     for (const [x, y, i] of F.at) if (see(x, y, 14)) flames(ctx, x, y + 2, 7 - (i % 3), (8 + (i * 5) % 6) * k, t + i, flameCols(fireSkin(fi.owner)), i * 3 + fi.id);
   }
   // ---- swing trails, sparks, numbers ----
-  for (const s of fx.slashes) { const st = s.id !== undefined && s.age < 0.12 ? fx.pose.get(s.id) : null; if (st && st.x !== undefined) { s.x = st.x; s.y = st.y; } if (see(s.x, s.y, 60)) drawSlash(ctx, s, o.lit ? 0.66 : 0.92); }   // (it goes with whoever swings)
+  for (const s of fx.slashes) { const st = s.id !== undefined && s.age < 0.12 ? fx.pose.get(s.id) : null; if (st && st.x !== undefined) { s.x = st.x; s.y = st.y; const P = st.pose; if (P && P.atX !== undefined) { const c = Math.cos(s.aim), n = Math.sin(s.aim), off = (P.atY + 7) * c - P.atX * n; s.ox = -n * off; s.oy = c * off; } } if (see(s.x, s.y, 60)) drawSlash(ctx, s, o.lit ? 0.66 : 0.92); }   // (it goes with whoever swings)
   drawParts(ctx, fx.parts, see);
   for (const b of fx.booms) if (b.life <= b.max && see(b.x, b.y, b.r + 8)) {     // (longer to live than it lasts: not yet)
     const c = boomPic(b.r, Math.min(BOOM_N - 1, Math.floor((1 - b.life / b.max) * BOOM_N)), b.arcane, b.cols && b.cols(t)); ctx.drawImage(c, Math.round(b.x) - (c.width >> 1), Math.round(b.y) - (c.height >> 1)); }
@@ -9401,7 +9402,7 @@ function drawFighter(ctx, m, f, x, y, fx, o, tags) {
     topY = by - 1;
   } else {
     const body = F[pose.dir][pose.frame] || F[pose.dir].idle, fr = pose.how >= 0 ? body.on(pose.how, pose.step, pose.other) : body;
-    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux + (pose.hx || 0); p.hy += uy + (pose.hy || 0);
+    const p = place(fr, Math.round(x), Math.round(y), pose.flip), ux = pose.ux || 0, uy = pose.uy || 0; p.hx += ux + (pose.hx || 0); p.hy += uy + (pose.hy || 0); pose.atX = p.hx - Math.round(x); pose.atY = p.hy - Math.round(y);
     const behind = pose.dir === 'back' || ((pose.dir === 'side' || pose.dir === 'fdiag') && Math.sin(pose.ang) < -0.35) || (pose.dir === 'bdiag' && Math.sin(pose.ang) < 0.3);   // (turned away: the weapon is behind you unless it points down at the camera)
     const reach = pose.k && pose.frame !== 'hit' && pose.frame !== 'hit2' ? 1.2 : 0;   // the hand drifts a little toward where the weapon points
     const drawW = () => { if (pose.w !== 'fists') drawWeapon(ctx, pose.w, pose.r, p.hx + Math.cos(pose.ang) * reach, p.hy + Math.sin(pose.ang) * reach, pose.ang, pose.ext, pose.draw, pose.edge || (Math.sin(f.aim - pose.ang) < 0 ? -1 : 1)); if (o.lit && o.hour < 1.4 && pose.w !== 'bow' && pose.w !== 'fists') glint(ctx, pose, p); };   // (carried: the blade faces where they aim)

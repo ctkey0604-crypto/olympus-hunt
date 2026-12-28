@@ -120,7 +120,8 @@ export function drawSlash(ctx, s, see = 0.92) {       // (see: how solid it is. 
   const thrust = s.w === 'spear' || s.w === 'dagger' || s.w === 'fists';
   if (k < 1) {
     const n = ((Math.round(s.aim / 6.2832 * SWEEP_AIMS) % SWEEP_AIMS) + SWEEP_AIMS) % SWEEP_AIMS, f = Math.floor(k * sweepNum(lv)), side = s.side < 0 ? -1 : 1, sets = skin ? (T.sets || [T.cols]) : [['#ffffff', '#f3f0ea', s.col]];
-    const c = sweepPic(s.w, n, side, f, lv, sets, s.w + n + (thrust ? 't' : side > 0 ? 'r' : 'l') + f + '|' + lv + '|' + (skin || s.col)); ctx.globalAlpha = a0 * (see - 0.3 * k); ctx.drawImage(c, Math.round(s.x) - (c.width >> 1), Math.round(s.y) - (thrust ? 7 : 6) - (c.height >> 1));
+    const c = sweepPic(s.w, n, side, f, lv, sets, s.w + n + (thrust ? 't' : side > 0 ? 'r' : 'l') + f + '|' + lv + '|' + (skin || s.col)); ctx.globalAlpha = a0 * (see - 0.3 * k); const X = thrust && s.ox !== undefined ? s.ox : 0, Y = thrust && s.ox !== undefined ? s.oy : 0;      // (a thrust goes out along the weapon, from the hand)
+    ctx.drawImage(c, Math.round(s.x + X) - (c.width >> 1), Math.round(s.y + Y) - (thrust ? 7 : 6) - (c.height >> 1));
   }
   // A charged mace throws short streaks off the end of its sweep, in the trail's own colours (pow: how far it was charged).
   if (pow > 0.3 && !thrust) for (let i = 0, n = Math.round(4 + pow * 5); i < n; i++) {
