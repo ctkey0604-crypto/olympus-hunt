@@ -30,7 +30,7 @@ the red corners round an enemy are gone except on phones.
 6. **Every fort is the same.** The three forts are always the same triangle and bots build nearly the same rectangle. *Fix:* a few fort shapes for bots, more variety in where things lie on the map.
 7. **Bows hardly matter** (3 to 7% of takedowns), and about half of all wood and stone is never spent. *Fix:* balance both with the simulator.
 8. **Customize, Settings, Friends, pause, results and the scoreboard** are the same dark box with small buttons. *Fix:* each gets its own layout in the look Connor picks. Results show your best moment, what you earned and Play again; the scoreboard says in words what its numbers mean.
-9. **Nobody has listened to the sounds.** *Fix:* Connor listens and picks.
+9. **Nobody has listened to the sounds.** Connor was given a page to pick them by ear and answered: "Just pick it yourself" (28 December). *Fix:* done by measuring; change any that Connor doesn't like in play.
 10. **Small things:** long tips, old test pictures in the project (the spelling is American everywhere now).
 
 ## The looks
@@ -51,8 +51,11 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
 - **Two hands** (`drawHeavy`, render.js): axe, mace, scythe and spear are carried and swung with both. **The bow** (`drawArcher`) hasn't moved: one arm holds it, the other draws the string and lets go. Look with `tools/looks/fighters.mjs`.
 - Snow by day as bright as on the web; chests, crates and birds checked in all three lands by day, at dusk and at night (`staged_shots.mjs`).
 - **Lag online**: the program draws as evenly online as off, also at 4K and over a poor line, so lag comes from the connection. A sign under the map says so when it happens (`poorLine`, main.js).
-- **New sounds** (`foley.js`): 26 of them, three versions each, NOT in the game yet. Connor listens on `play/Pick-the-sounds.html` and picks. Then: put the picks into `SFX` (audio.js), four takes each (`take`),
-  made in spare moments (a take is 1 to 20 ms on a fast PC), throw the other versions out, and take `OTHER` away.
+- **New sounds** (`foley.js`): 26 of them (blows, footsteps, the bow, wood and stone, the Golem), in the game since Connor said "Just pick it yourself". One of three versions each, picked by measuring: what a school
+  laptop's little speakers still play, how easy it is to tell apart from the sounds around it, how sharp it gets when heard over and over, and whether it's loudest as the blow lands. The bow and armor are the versions
+  that ring least (Connor once heard a guitar in one and a bell in the other). Heavy: axe and mace, punch, armor breaking, a wooden wall hit, building with stone, a rock crumbling, the Golem, steps on grass, snow and sand.
+  Crisp: the bow, armor, a stone wall hit, a wooden wall breaking, steps on stone. Natural: the rest. The other versions and the page to hear them on (`tools/sounds.mjs`) are in commit `505585d`.
+  Four takes of each are worked out in small steps between pictures (`making`, `bitByBit`), the longest step 10 ms on a computer six times slower than this one. As loud as the old ones.
 
 **Next, in this order**
 
@@ -63,8 +66,8 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
    **Shadows and Ultra in the Windows program: done 28 December.** The sun's shadows are cast by what's really drawn (`cast`, shaders.js), not felt out through footprints; painted ground shadows go off with
    it (`setBare`, terrain.js); High adds soft edges, Ultra thick grass, flowers, stronger sunbeams and a golden edge. On this PC's card Ultra takes about 2.4 ms a picture; **not tried on a laptop's built-in chip**
    (it turns itself down there if it must). Look with `tools/looks/light_shots.mjs`. Fires' shadows still use the footprints.
-2. **The sound effects: waiting for Connor's picks** (above). First asked for as: "If you have to rework sound effects, then do it" (Connor,
-   let Connor pick by ear. Far ones stay quieter, duller and more open; birds stay far and calm.
+2. **The sound effects: done 28 December** (above); waiting to hear how they are in play. First asked for as: "If you have to rework sound effects, then do it" (Connor).
+   Far ones stay quieter, duller and more open; birds stay far and calm.
 3. Done 28 December: "Menu" in a live match with three lines for its button, "Paused" only offline; login, chat, title and crate opening in the Fireside look; logging in works in the
    program (`windows/test/account_check.mjs`, against a pretend account server: never tried on the real one); every screen looked at in the program (`windows/test/screens.mjs`).
 4. A new .exe for Connor. The one they have is from before Fireside. They still have to say

@@ -11346,14 +11346,118 @@ function wildBuffer(ac, name) {
 return { WILD, wildBuffer };
 })();
 
+// ---- client/foley.js ----
+const __client_foley_js = (() => {
+
+// WHAT GETS STRUCK, swung or walked on, worked out sample by sample instead of put together from a few pure tones (audio.js). What real recordings of blows have, and those hadn't (measured on
+// free ones, nothing copied): dozens of uneven pitches ringing at once and dying each at its own speed, full loudness within a few thousandths of a second, and a handful of small knocks
+// after the blow as things settle. Each is worked out four times, in spare moments (audio.js, record), and then only played back, so it costs a slow computer nothing more.
+// Picked by measuring from three versions of each (28 December 2026; the others are in commit 505585d): Connor said to pick them, and nobody here can hear.
+
+const SR = 32000, R = Math.random, some = (a, b) => a + R() * (b - a), buf = secs => new Float32Array(Math.ceil(SR * secs));
+
+// ---- the materials ----  (y: what's added to; at: when, in seconds)
+// All of it is put off in small steps till there's time for them (making, below): a big sound worked out in one go would hold up a school laptop for five pictures. bit: fn(i) for i from 0 to n, so many a step.
+let todo = []; const bit = (n, many, fn) => { for (let a = 0; a < n; a += many) todo.push(() => { for (let i = a, z = Math.min(n, a + many); i < z; i++) fn(i); }); };
+// Something struck: n uneven pitches from lo to hi Hz. ring: how long a pitch of 1,000 Hz sounds (its own 1/e time); fade: how much sooner the higher ones stop. body: where it's
+// strongest [Hz, how wide in octaves, ...how much]; hard: how sharp the blow (seconds to full loudness).
+function struck(y, at, vol, { n = 42, lo = 180, hi = 7000, ring = 0.03, fade = 0.55, body = [[900, 1.2, 1], [3200, 1, 0.9]], hard = 0.002, bend = 0 }) {
+  const i0 = Math.floor(at * SR), rise = Math.max(1, hard * SR);
+  bit(n, bend ? 2 : 10, k => {
+    const f = lo * (hi / lo) ** ((k + R()) / n); let a = 0.05; for (const [c, w, v] of body) a += v * Math.exp(-(((Math.log2(f / c)) / w) ** 2));
+    a *= vol * some(0.35, 1) / Math.sqrt(n) * 1.6; const tau = ring * (f / 1000) ** -fade * some(0.6, 1.5) * SR, len = Math.min(y.length - i0, Math.ceil(tau * 7)), w = 2 * Math.PI * f / SR;
+    if (bend) { let ph = R() * 6.28; for (let i = 0; i < len; i++) { ph += w * (1 + bend * Math.exp(-i / (0.012 * SR))); y[i0 + i] += Math.sin(ph) * a * Math.exp(-i / tau) * Math.min(1, i / rise); } return; }
+    // (a turning pair of numbers instead of a sine each time: ten times quicker)
+    let c = Math.cos(6.28 * k * 0.37), s = Math.sin(6.28 * k * 0.37), e = a; const cw = Math.cos(w), sw = Math.sin(w), d = Math.exp(-1 / tau);
+    for (let i = 0; i < len; i++) { y[i0 + i] += s * e * (i < rise ? i / rise : 1); const q = c * cw - s * sw; s = s * cw + c * sw; c = q; e *= d; }
+  });
+}
+// The crack of the blow itself, or a brush over something rough: noise between lo and hi Hz, up in `rise` seconds and gone in `tau`; hiEnd: how dull it has become by the end.
+function rough(y, at, vol, { lo = 400, hi = 6000, rise = 0.001, tau = 0.012, len = tau * 7, hiEnd = hi * 0.5 }) {
+  const i0 = Math.floor(at * SR), n = Math.min(y.length - i0, Math.ceil((rise + len) * SR)), up = Math.max(1, rise * SR), kl = 1 - Math.exp(-6.28 * lo / SR); let a = 0, b = 0, l = 0;
+  bit(n, 1500, i => { const f = hi + (hiEnd - hi) * i / n, k = 1 - Math.exp(-6.28 * f / SR); a += (R() * 2 - 1 - a) * k; b += (a - b) * k; l += (b - l) * kl; y[i0 + i] += (b - l) * vol * 1.7 * (i < up ? i / up : Math.exp(-(i - up) / (tau * SR))); });
+}
+// Weight: a low note that drops as it lands.
+function weight(y, at, vol, f0, f1, tau, rise = 0.003) { const i0 = Math.floor(at * SR), n = Math.min(y.length - i0, Math.ceil(tau * 7 * SR)); let ph = 0; bit(n, 1500, i => { ph += 6.2832 * (f1 + (f0 - f1) * Math.exp(-i / (tau * 0.45 * SR))) / SR; y[i0 + i] += Math.sin(ph) * vol * Math.exp(-i / (tau * SR)) * Math.min(1, i / (rise * SR)); }); }
+// What settles after a blow: small knocks, farther and farther apart and fainter. each(when, how loud): one of them.
+function settle(at, count, gap, first, each) { let t = at; for (let i = 0; i < count; i++) { t += gap * some(0.5, 1.5) * (1 + i * 0.12); each(t, first * (1 - i / (count + 1)) * some(0.4, 1)); } }
+// Something passing through the air: a band of noise that rises and falls in pitch as it goes by. (peak: when it's nearest, 0 to 1; q: how much of a whistle)
+function past(y, at, vol, { len = 0.2, f0 = 500, f1 = 1800, f2 = 700, peak = 0.45, q = 1.6, flutter = 0 }) {
+  const i0 = Math.floor(at * SR), n = Math.min(y.length - i0, Math.ceil(len * SR)); let lo = 0, bp = 0;
+  bit(n, 1000, i => { const k = i / n, f = k < peak ? f0 * (f1 / f0) ** (k / peak) : f1 * (f2 / f1) ** ((k - peak) / (1 - peak)), g = 2 * Math.sin(Math.PI * Math.min(f, SR / 7) / SR), e = k < peak ? (k / peak) ** 2.2 : (1 - (k - peak) / (1 - peak)) ** 1.7;
+    const x = R() * 2 - 1, hp = x - lo - bp / q; bp += g * hp; lo += g * bp; y[i0 + i] += bp * vol * e / Math.sqrt(q) * (flutter ? 1 - flutter * (0.5 + 0.5 * Math.sin(6.28 * 38 * i / SR)) : 1); });
+}
+// Grains: a surface giving under a foot, or bits running down: many tiny clicks. shape(k): how thick they come through it (0 to 1).
+function grains(y, at, vol, { len = 0.08, n = 40, lo = 1500, hi = 7000, tau = 0.0012, shape = k => 1 - k }) { for (let j = 0; j < n; j++) { const k = R(), a = shape(k) * some(0.2, 1); if (a > 0.02) rough(y, at + k * len, vol * a, { lo, hi: hi * some(0.6, 1), rise: 0.0003, tau: tau * some(0.5, 1.8) }); } }
+// A little too much for the loudspeaker, as a loud blow is for a microphone: rounds the top off and thickens it.
+const drive = (y, k) => { const top = Math.tanh(k); bit(y.length, 4000, i => { y[i] = Math.tanh(y[i] * k) / top; }); };
+
+// what each thing is made of
+const WOOD = { lo: 170, hi: 9500, ring: 0.022, fade: 0.32, body: [[420, 0.8, 0.8], [1100, 0.9, 0.8], [3600, 1, 1.2], [5600, 0.7, 0.7]] }, PLANK = { ...WOOD, lo: 240, ring: 0.026, body: [[620, 0.7, 0.9], [1700, 0.8, 0.9], [4200, 1, 1.15]] }, TWIG = { n: 16, lo: 900, hi: 8000, ring: 0.008, body: [[2600, 1.2, 1]] };
+const ROCK = { n: 36, lo: 500, hi: 10000, ring: 0.011, fade: 0.4, body: [[1500, 0.8, 0.8], [4200, 1, 1]], hard: 0.0008 }, PEBBLE = { n: 12, lo: 1400, hi: 9500, ring: 0.006, fade: 0.3, body: [[3600, 1, 1]], hard: 0.0004 };
+const STEEL = { n: 46, lo: 620, hi: 13000, ring: 0.16, fade: 0.55, body: [[1900, 0.9, 0.7], [5200, 1.1, 1]], hard: 0.0012 }, PLATE = { n: 40, lo: 320, hi: 9000, ring: 0.034, fade: 0.35, body: [[900, 0.9, 1], [2800, 1, 0.8]], hard: 0.0012 };
+
+// ---- the sounds ----  (how loud: the loudest twentieth of a second, next to the rest of audio.js; and how it's made. k: under 1 heavier and lower, over 1 lighter and crisper)
+const at = (m, k) => ({ ...m, lo: m.lo * k, hi: m.hi * Math.sqrt(k), body: m.body.map(([f, w, a]) => [f * k, w, a]) });
+const FOLEY = {
+  // blades and fists through the air
+  swing: [0.0469, () => { const y = buf(0.32); past(y, 0, 1, { len: 0.21, f0: 420, f1: 1700, f2: 600, q: 1.5 }); return y; }],
+  heavy: [0.0506, () => { const y = buf(0.5); past(y, 0, 1, { len: 0.42, f0: 110, f1: 520, f2: 150, peak: 0.55, q: 1, flutter: 0.35 }); weight(y, 0.04, 0.25, 70.2, 50, 0.09, 0.05); return y; }],
+  punch: [0.0405, () => { const y = buf(0.2); past(y, 0, 1, { len: 0.12, f0: 234, f1: 858, f2: 380, peak: 0.5, q: 0.9 }); return y; }],
+  // landing on somebody: cloth and leather over weight
+  hit: [0.1167, () => { const y = buf(0.32); weight(y, 0, 0.55, 210, 85, 0.036); rough(y, 0, 1.2, { lo: 350, hi: 2600, tau: 0.018, hiEnd: 500 }); struck(y, 0, 0.6, { ...PLANK, n: 34, ring: 0.011 }); settle(0.02, 4, 0.024, 0.25, (t, a) => rough(y, t, a, { lo: 500, hi: 3000, tau: 0.007 })); drive(y, 1.7); return y; }],
+  hitMe: [0.1842, () => { const y = buf(0.45); weight(y, 0, 0.8, 170, 60, 0.06); rough(y, 0, 1, { lo: 200, hi: 1700, tau: 0.03, hiEnd: 300 }); struck(y, 0.002, 0.35, { ...WOOD, n: 34, ring: 0.014 }); settle(0.03, 4, 0.035, 0.22, (t, a) => rough(y, t, a, { lo: 300, hi: 2200, tau: 0.012 })); drive(y, 2.2); return y; }],
+  // a hard clank that's over at once, not a bell (Connor)
+  armor: [0.1265, () => { const y = buf(0.55), k = 1.22; struck(y, 0, 1, at({ ...PLATE, ring: 0.026 }, k)); rough(y, 0, 0.7, { lo: 900, hi: 8000, tau: 0.006 }); weight(y, 0, 0.5, 170 * k, 80, 0.04); settle(0.03, 6, 0.032, 0.3, (t, a) => struck(y, t, a, { ...at(PLATE, k * some(1.1, 1.6)), n: 14, ring: 0.014 })); drive(y, 1.8); return y; }],
+  shatter: [0.1881, () => { const y = buf(0.9), k = 0.78; struck(y, 0, 1, at({ ...PLATE, ring: 0.06 }, k)); struck(y, 0.03, 0.7, at({ ...STEEL, n: 30, ring: 0.06 }, k)); rough(y, 0, 0.9, { lo: 500, hi: 8000, tau: 0.03 }); weight(y, 0, 0.7, 150 * k, 60, 0.07); settle(0.06, 10, 0.045, 0.45, (t, a) => struck(y, t, a, { ...at(PLATE, k * some(1, 2)), n: 14, ring: 0.026 })); drive(y, 1.8); return y; }],
+  // the bow: the string's slap on the wood, the limbs' short hum, the arrow leaving. (Never a note that rings on: it sounded like a guitar once)
+  bow: [0.1014, () => { const y = buf(0.42), k = 1.22; struck(y, 0, 0.8, { ...at(PLANK, k), n: 26, ring: 0.014 }); rough(y, 0, 0.8, { lo: 900, hi: 7500, tau: 0.007 }); struck(y, 0.002, 0.35, { n: 9, lo: 105 * k, hi: 760 * k, ring: 0.03, fade: 0.4, body: [[170 * k, 0.9, 1]], bend: 0.12 }); past(y, 0.012, 0.7, { len: 0.2, f0: 3600, f1: 3000, f2: 1000, peak: 0.12, q: 1.4 }); settle(0.03, 3, 0.03, 0.14, (t, a) => struck(y, t, a, { ...TWIG, n: 9 })); return y; }],
+  thunk: [0.0693, () => { const y = buf(0.4); struck(y, 0, 1, { ...WOOD, ring: 0.02 }); rough(y, 0, 0.8, { lo: 700, hi: 6500, tau: 0.005 }); for (let i = 0; i < 6; i++) struck(y, 0.022 + i * 0.021, 0.16 * (1 - i / 7), { ...TWIG, n: 7, lo: 500, hi: 2600 }); drive(y, 1.5); return y; }],   // (and the shaft shivers)
+  // wood
+  chop: [0.1261, () => { const y = buf(0.45); struck(y, 0, 1, WOOD); rough(y, 0, 0.9, { lo: 600, hi: 7000, tau: 0.009 }); weight(y, 0, 0.45, 165, 80, 0.035); settle(0.028, 7, 0.022, 0.2, (t, a) => struck(y, t, a, TWIG)); drive(y, 1.8); return y; }],
+  woodHit: [0.1186, () => { const y = buf(0.5), k = 0.78; struck(y, 0, 1, at(PLANK, k)); struck(y, 0.006, 0.5, at({ ...WOOD, ring: 0.03 }, k * 0.8)); rough(y, 0, 0.9, { lo: 500, hi: 6000, tau: 0.009 }); weight(y, 0, 0.85, 140 * k, 70 * k, 0.05); settle(0.03, 7, 0.024, 0.2, (t, a) => struck(y, t, a, { ...at(PLANK, some(1, 1.8)), n: 14, ring: 0.01 })); drive(y, 1.8); return y; }],
+  place: [0.1152, () => { const y = buf(0.5); struck(y, 0, 1, PLANK); weight(y, 0, 0.4, 130, 75, 0.04); struck(y, some(0.075, 0.095), 0.65, at(PLANK, 1.25)); rough(y, 0, 0.5, { lo: 500, hi: 5000, tau: 0.008 }); settle(0.12, 4, 0.03, 0.18, (t, a) => struck(y, t, a, { ...TWIG, n: 10 })); return y; }],
+  splinter: [0.1701, () => { const y = buf(0.85), k = 1.22; for (let i = 0; i < 4; i++) { const t = i * some(0.012, 0.03); struck(y, t, 1 - i * 0.18, at({ ...WOOD, ring: 0.03 }, k * some(0.8, 1.5))); rough(y, t, 0.9 - i * 0.15, { lo: 700, hi: 9000, tau: 0.008 }); } weight(y, 0, 0.3, 130 * k, 55, 0.07); grains(y, 0.02, 0.5, { len: 0.22, n: 60, lo: 900, hi: 7000, tau: 0.002 }); settle(0.09, 11, 0.045, 0.45, (t, a) => struck(y, t, a, { ...at(PLANK, some(0.9, 2)), n: 14, ring: 0.014 })); drive(y, 1.9); return y; }],
+  timber: [0.2192, () => { const y = buf(1.25), T = 0.03; for (let i = 0; i < 6; i++) rough(y, i * 0.02 * some(0.6, 1.4), 0.5, { lo: 900, hi: 7000, tau: 0.004 }); past(y, 0, 0.6, { len: 0.8, f0: 900, f1: 2400, f2: 500, peak: 0.2, q: 0.7 }); weight(y, T, 1, 105, 42, 0.13); struck(y, T, 0.8, at({ ...WOOD, ring: 0.05 }, 0.7)); rough(y, T, 0.7, { lo: 80, hi: 2200, tau: 0.09, hiEnd: 300 }); grains(y, T, 0.55, { len: 0.7, n: 90, lo: 1100, hi: 7500, tau: 0.002, shape: q => (1 - q) ** 1.5 }); settle(T + 0.05, 9, 0.06, 0.4, (t, a) => struck(y, t, a, { ...at(WOOD, some(1, 2.2)), n: 16, ring: 0.014 })); drive(y, 1.8); return y; }],
+  // stone
+  pick: [0.0971, () => { const y = buf(0.5); struck(y, 0, 1, ROCK); rough(y, 0, 1, { lo: 1200, hi: 11000, tau: 0.004 }); struck(y, 0, 0.28, { ...at(STEEL, 1.3), n: 26, ring: 0.055 }); weight(y, 0, 0.3, 180, 90, 0.025); settle(0.025, 7, 0.024, 0.2, (t, a) => struck(y, t, a, PEBBLE)); drive(y, 1.8); return y; }],
+  stoneHit: [0.0844, () => { const y = buf(0.5), k = 1.22; struck(y, 0, 1, at({ ...ROCK, ring: 0.014 }, k * 0.8)); rough(y, 0, 0.9, { lo: 500, hi: 8000, tau: 0.009 }); weight(y, 0, 0.25, 150 * k, 70, 0.04); grains(y, 0.012, 0.35, { len: 0.12, n: 26, lo: 1500, hi: 8000 }); settle(0.03, 7, 0.026, 0.2, (t, a) => struck(y, t, a, PEBBLE)); drive(y, 1.9); return y; }],
+  placeStone: [0.1125, () => { const y = buf(0.55), k = 0.78; struck(y, 0, 0.9, at(ROCK, k * 0.65)); weight(y, 0, 1.2, 120 * k, 60, 0.05); rough(y, 0.02, 0.35, { lo: 700, hi: 4200, rise: 0.02, tau: 0.05 }); struck(y, some(0.08, 0.11), 0.4, at(ROCK, k * 0.8)); settle(0.12, 4, 0.03, 0.16, (t, a) => struck(y, t, a, PEBBLE)); drive(y, 1.5); return y; }],
+  crumble: [0.1477, () => { const y = buf(1.1), k = 0.78; weight(y, 0, 1.3, 110 * k, 48, 0.1); rough(y, 0, 0.7, { lo: 100, hi: 3500, tau: 0.12, hiEnd: 300 }); for (let i = 0; i < 16; i++) { const t = 0.6 * R() ** 1.8; struck(y, t, 0.75 * (1 - t), at({ ...ROCK, n: 20 }, k * some(0.5, 1.5))); } grains(y, 0.01, 0.5, { len: 0.75, n: 150, lo: 1200, hi: 8000, shape: q => (1 - q) ** 1.4 }); drive(y, 1.9); return y; }],
+  // feet: the heel, then the ball of the foot, on whatever it is
+  stepGrass: [0.0275, () => { const y = buf(0.22); weight(y, 0, 0.55, 110, 60, 0.022); grains(y, 0, 0.5, { len: 0.1, n: 46, lo: 1000, hi: 4500, tau: 0.0016, shape: q => Math.sin(Math.PI * Math.min(1, q * 1.25)) }); rough(y, 0.004, 0.22, { lo: 1200, hi: 5200, rise: 0.018, tau: 0.026 }); return y; }],
+  stepDirt: [0.0264, () => { const y = buf(0.2); weight(y, 0, 0.6, 125, 62, 0.024); rough(y, 0, 0.45, { lo: 200, hi: 1900, rise: 0.004, tau: 0.018 }); grains(y, 0.012, 0.4, { len: 0.075, n: 20, lo: 900, hi: 4500, tau: 0.0014 }); return y; }],
+  stepStone: [0.0219, () => { const y = buf(0.2); struck(y, 0, 0.8, { ...at(ROCK, 0.915), n: 20, ring: 0.007 }); weight(y, 0, 0.15, 150, 85, 0.016); struck(y, some(0.045, 0.06), 0.4, { ...ROCK, n: 14, ring: 0.005 }); rough(y, 0.012, 0.25, { lo: 1500, hi: 6500, rise: 0.012, tau: 0.018 }); return y; }],
+  stepSnow: [0.0214, () => { const y = buf(0.28); weight(y, 0, 0.5, 100, 60, 0.03); grains(y, 0, 0.6, { len: 0.15, n: 90, lo: 600, hi: 3600, tau: 0.0022, shape: q => Math.sin(Math.PI * Math.min(1, 0.12 + q * 1.05)) ** 1.3 }); return y; }],
+  stepSand: [0.0216, () => { const y = buf(0.26); weight(y, 0, 0.5, 95, 55, 0.026); rough(y, 0, 0.4, { lo: 900, hi: 2800, rise: 0.03, tau: 0.04 }); grains(y, 0.02, 0.22, { len: 0.13, n: 40, lo: 2200, hi: 8000, tau: 0.0009 }); return y; }],
+  // the Golem: tons of stone
+  slam: [0.3031, () => { const y = buf(1.5), k = 0.78; weight(y, 0, 1.7, 95 * k, 33 * k, 0.2); weight(y, 0, 0.7, 240 * k, 90 * k, 0.07); rough(y, 0, 1, { lo: 60, hi: 3200, tau: 0.13, hiEnd: 180 }); struck(y, 0, 0.9, at({ ...ROCK, ring: 0.03 }, k * 0.5)); for (let i = 0; i < 18; i++) { const t = 0.02 + 0.75 * R() ** 1.7; struck(y, t, 0.6 * (1 - t), at({ ...ROCK, n: 18 }, k * some(0.4, 1.3))); } grains(y, 0.03, 0.5, { len: 0.95, n: 170, lo: 900, hi: 7000, shape: q => (1 - q) ** 1.6 }); drive(y, 2.4); return y; }],
+  mechStep: [0.1656, () => { const y = buf(0.6), k = 0.78; weight(y, 0.02, 1.5, 100 * k, 42 * k, 0.09); struck(y, 0.02, 0.55, at({ ...ROCK, ring: 0.02 }, k * 0.5)); rough(y, 0, 0.35, { lo: 300, hi: 1900, rise: 0.02, tau: 0.06 }); settle(0.05, 6, 0.045, 0.25, (t, a) => struck(y, t, a, at(PEBBLE, 0.7))); drive(y, 2); return y; }],
+  golemHit: [0.1378, () => { const y = buf(0.5), k = 0.78; struck(y, 0, 1, at({ ...ROCK, ring: 0.018 }, k * 0.6)); rough(y, 0, 0.8, { lo: 700, hi: 9000, tau: 0.005 }); struck(y, 0, 0.25, { ...at(STEEL, k), n: 22, ring: 0.05 }); weight(y, 0, 0.5, 150 * k, 80, 0.03); settle(0.03, 6, 0.03, 0.25, (t, a) => struck(y, t, a, PEBBLE)); drive(y, 1.9); return y; }],
+};
+// How loud the loudest twentieth of a second is. (The lowest tones count less: ears hear them less.)
+const loudest = (y, sr = SR) => { const n = Math.floor(sr * 0.05); let s = 0, m = 0, l = 0; const z = new Float32Array(y.length), kl = 1 - Math.exp(-6.28 * 180 / sr); for (let i = 0; i < y.length; i++) { l += (y[i] - l) * kl; z[i] = y[i] - l * 0.75; } for (let i = 0; i < z.length; i++) { s += z[i] * z[i]; if (i >= n) s -= z[i - n] * z[i - n]; m = Math.max(m, s); } return Math.sqrt(m / n); };
+// Ready to play: only as long as it can be heard, no click at the end, and as loud as it should be. making: a step at a time; made: all at once.
+function* making(name) {
+  todo = []; const [level, make] = FOLEY[name], y = make(), steps = todo; for (const f of steps) { f(); yield; }
+  let peak = 0; for (const q of y) peak = Math.max(peak, Math.abs(q)); let end = y.length; while (end > 100 && Math.abs(y[end - 1]) < peak * 0.0008) end--; yield;
+  const out = y.subarray(0, end), k = Math.min(level / (loudest(out) || 1), 1.6 / (peak || 1)); yield; for (let i = 0; i < end; i++) out[i] *= k * Math.min(1, (end - i) / (SR * 0.012)); return { y: out, sr: SR };
+}
+function made(name) { const g = making(name); for (;;) { const r = g.next(); if (r.done) return r.value; } }
+
+return { FOLEY, loudest, making, made };
+})();
+
 // ---- client/audio.js ----
 const __client_audio_js = (() => {
 const { wildBuffer } = __client_wild_js;
+const { FOLEY, made, making } = __client_foley_js;
 // SOUND, made from scratch in code (no files). One style throughout, a warm fireside: plucked strings and a wooden
 // flute for anything with a tune (music.js, chimes, the win), and wood, stone, steel, earth and fire for the rest.
 // Every sound is built from a few materials (knock, stone, steel, thud, air, ...), and no two are quite the same:
 // each play is a touch higher or lower than the last. Sounds far from the camera are quieter, duller, and come from
 // the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
+
 
 
 
@@ -11521,50 +11625,26 @@ function flute(d, t, n, dur, vol) {
 const chime = (d, t, notes, gap, vol) => notes.forEach((n, i) => pluck(d, t + i * gap, n, vol));
 const swell = (d, t, dur, n) => { tone(d, t, dur, 0.26, 'triangle', 92, 300 + n * 90, dur * 0.75); tone(d, t, dur, 0.12, 'sine', 184, 600 + n * 180, dur * 0.8); noise(d, t, dur, 0.34, 'bandpass', 350, 2600 + n * 600, 0.9, dur * 0.9); const k = Math.round(dur / 0.1); for (let i = 1; i < k; i++) knock(d, t + dur * (1 - (1 - i / k) ** 1.4), 0.16 + 0.42 * (i / k), 190 + i * 14, 0.05); for (let i = 0; i < n; i++) { chime(d, t + i * 0.32 + 0.01, [[69, 73, 76, 81, 88][i]], 0, 0.36 + i * 0.05); glass(d, t + i * 0.32 + 0.01, 0.08 + i * 0.03, [69, 73, 76, 81, 88][i] + 12, 0.35); } };
 
-// ---- every sound in the game ----  (d: where it goes; t: when)
+// ---- every sound in the game ----  (d: where it goes; t: when. Blows, footsteps, the bow, wood and stone giving way: foley.js, added below)
 const SFX = {
   // fighting
-  swing:  (d, t) => { air(d, t, 0.8, 650, 2000, 0.16); },
   thrust: (d, t) => { air(d, t, 0.9, 1400, 3000, 0.12, 1.4); },
-  heavy:  (d, t) => { air(d, t, 0.7, 300, 1000, 0.26, 0.8); tone(d, t, 0.24, 0.16, 'sine', 90, 55, 0.06); },
   reap:   (d, t) => { air(d, t, 0.85, 500, 2400, 0.24, 1.1); },                                                              // the scythe: one long sweep
   smash:  (d, t) => { thud(d, t, 0.9, 85, 0.2); plate(d, t, 0.35, 0.7); noise(d, t, 0.12, 0.4, 'lowpass', 900, 200); },       // the mace landing
   whoosh: (d, t) => { air(d, t, 1, 220, 1500, 0.34, 0.7); air(d, t + 0.05, 0.5, 700, 2600, 0.2, 1); tone(d, t, 0.3, 0.2, 'sine', 80, 45, 0.08); },   // a charged mace coming round
   charged: (d, t) => { plate(d, t, 0.22, 1.3); tone(d, t, 0.14, 0.1, 'triangle', 330, 440); },                                 // a mace all the way up
-  punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
-  hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
-  hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
-  armor:  (d, t) => { plate(d, t, 0.8, 1); thud(d, t, 0.45, 150, 0.09); },
-  shatter:(d, t) => { plate(d, t, 1, 0.8); plate(d, t + 0.045, 0.7, 1.15); noise(d, t, 0.16, 0.5, 'bandpass', 1500, 500, 0.7); thud(d, t, 0.6, 120, 0.16); for (const [at, f, v] of [[0.13, 1.3, 0.34], [0.21, 1.1, 0.26], [0.27, 1.5, 0.18]]) plate(d, t + at, v, f); },   // (it gives, and pieces of it drop)
-  // the string's snap against the bow (noise, no note), a thump that drops too fast to be one, and the arrow's air leaving
-  bow:    (d, t) => { noise(d, t, 0.022, 1.3, 'bandpass', 2100, 1300, 0.7); noise(d, t + 0.002, 0.05, 0.5, 'lowpass', 900, 260, 0.7); tone(d, t, 0.055, 0.6, 'sine', 190, 85, 0.002); air(d, t + 0.012, 0.6, 3400, 1300, 0.17, 1.1); },
   draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
-  thunk:  (d, t) => { knock(d, t, 0.4, 330, 0.07); tone(d, t + 0.01, 0.22, 0.09, 'triangle', 190, 180); },
   dash:   (d, t) => air(d, t, 0.4, 900, 2400, 0.16, 0.9),
   dodge:  (d, t) => { air(d, t, 0.4, 2600, 5200, 0.12, 1.2); pluck(d, t, 88, 0.12, 'mute'); },
   roll:   (d, t) => { noise(d, t, 0.24, 0.35, 'lowpass', 500, 180, 0.7, 0.04); noise(d, t + 0.07, 0.14, 0.16, 'bandpass', 1700, 700, 0.7, 0.03); thud(d, t + 0.13, 0.22, 90, 0.1); },
   pant:   (d, t) => { noise(d, t, 0.26, 0.4, 'bandpass', 1000, 700, 1.6, 0.08); noise(d, t + 0.38, 0.28, 0.32, 'bandpass', 800, 600, 1.6, 0.08); },
   cannon: (d, t) => { thud(d, t, 0.8, 95, 0.4); noise(d, t, 0.45, 0.4, 'lowpass', 700, 90); },              // someone falls
   // feet
-  stepGrass: (d, t) => { noise(d, t, 0.07, 0.3, 'bandpass', 2300, 1300, 0.6, 0.015); tone(d, t, 0.05, 0.12, 'sine', 95, 60); },
-  stepSand:  (d, t) => { noise(d, t, 0.09, 0.26, 'bandpass', 2100, 1100, 0.7, 0.02); noise(d, t + 0.05, 0.08, 0.14, 'bandpass', 3000, 1800, 0.6, 0.02); },   // a soft slide
-  stepSnow:  (d, t) => { noise(d, t, 0.05, 0.3, 'bandpass', 3400, 2300, 1.1, 0.012); noise(d, t + 0.035, 0.07, 0.24, 'bandpass', 1500, 900, 0.9, 0.012); },   // a crunch, then it packs down
-  stepDirt:  (d, t) => { noise(d, t, 0.05, 0.32, 'lowpass', 900, 350, 0.7, 0.006); tone(d, t, 0.05, 0.2, 'sine', 105, 60); },
-  stepStone: (d, t) => { noise(d, t, 0.03, 0.3, 'bandpass', 2600, 1700, 1.2); tone(d, t, 0.03, 0.16, 'sine', 210, 120); },
   stepWater: (d, t) => { noise(d, t, 0.14, 0.32, 'bandpass', 900, 2000, 1.4, 0.02); tone(d, t + 0.03, 0.07, 0.07, 'sine', 500, 900); },
   // the land
-  chop:   (d, t) => { knock(d, t, 0.75, 240, 0.1); noise(d, t, 0.06, 0.35, 'bandpass', 1500, 700, 1); },
-  pick:   (d, t) => { stone(d, t, 0.6, 980); steel(d, t, 0.14, 2100, 0.2); },
   creak:  (d, t) => { for (let i = 0; i < 9; i++) { const at = t + i * 0.055 * (1.25 - i * 0.05); tone(d, at, 0.05, 0.07 + i * 0.012, 'sawtooth', 105 + i * 11, 95 + i * 10, 0.004); noise(d, at, 0.03, 0.1, 'bandpass', 700 + i * 60, 600, 5); } },
-  timber: (d, t) => { thud(d, t, 1, 85, 0.35); noise(d, t, 0.5, 0.55, 'lowpass', 1100, 180); noise(d, t + 0.02, 0.55, 0.3, 'bandpass', 3000, 1400, 0.6, 0.03); bits(d, t + 0.12, 0.2, 4, 500, 0.07); },
-  crumble:(d, t) => { thud(d, t, 0.7, 90, 0.25); noise(d, t, 0.55, 0.45, 'lowpass', 1300, 160); bits(d, t + 0.05, 0.35, 7, 620, 0.055); },
   // building and breaking
-  place:  (d, t) => { knock(d, t, 0.6, 300, 0.1); knock(d, t + 0.09, 0.42, 380, 0.08); thud(d, t, 0.35, 100, 0.1); },
-  placeStone: (d, t) => { stone(d, t, 0.6, 620); thud(d, t, 0.55, 85, 0.16); noise(d, t + 0.05, 0.16, 0.14, 'bandpass', 1500, 800, 1); },
-  woodHit:  (d, t) => { knock(d, t, 0.7, 210, 0.11); noise(d, t, 0.05, 0.3, 'bandpass', 1900, 900, 1); },
-  stoneHit: (d, t) => { stone(d, t, 0.6, 760); },
   fireHit:  (d, t) => { flame(d, t, 0.4, 0.28); thud(d, t, 0.45, 100, 0.14); noise(d, t, 0.03, 0.4, 'highpass', 3000); },   // a Hearth struck
-  splinter: (d, t) => { knock(d, t, 0.8, 170, 0.16); noise(d, t, 0.3, 0.55, 'bandpass', 1500, 450, 0.6); bits(d, t + 0.05, 0.35, 6, 480, 0.045); },
   ignite: (d, t) => { flame(d, t, 0.8, 0.7); bits(d, t + 0.05, 0.12, 4, 1500, 0.09); steel(d, t, 0.12, 2600, 0.12); },
   crackle:(d, t) => { bits(d, t, 0.14, 3, 1500, 0.04); },
   // a turret: a Golem comes near and it wakes, stone turning on stone under a rising fire and its crystals lighting; its fire drawn in, humming in the crystals; let go, a cough of flame and the rush of it leaving; and the burst, with stones thrown about
@@ -11579,8 +11659,6 @@ const SFX = {
 // (each one the same three things: its weight, stone grinding on stone, and the crystal's cold ring. A phone's speaker plays
   // nothing under about 200 Hz, so the weight has a body above that too: see boom)
   golemRaise: (d, t) => { grind(d, t, 0.5, 0.42, 260, 520); tone(d, t, 0.5, 0.26, 'triangle', 62, 150, 0.3); air(d, t + 0.2, 0.4, 240, 900, 0.34, 0.8); },   // its fists going up: heard before they land
-  slam:   (d, t) => { boom(d, t, 0.9, 60, 0.55); noise(d, t + 0.012, 0.5, 0.45, 'lowpass', 1600, 110); stone(d, t + 0.006, 0.85, 460); stone(d, t + 0.04, 0.6, 640); noise(d, t, 0.22, 0.5, 'bandpass', 1500, 420, 0.7); bits(d, t + 0.09, 0.32, 8, 400, 0.055); glass(d, t + 0.01, 0.1, 74, 0.5); },
-  mechStep: (d, t) => { grind(d, t, 0.2, 0.1, 340, 260); boom(d, t + 0.07, 0.8, 62, 0.24); stone(d, t + 0.08, 0.26, 380); noise(d, t + 0.08, 0.16, 0.3, 'lowpass', 900, 160); glass(d, t + 0.08, 0.035, 81, 0.25); },
   mechUp: (d, t) => {                                      // stones roll together, and the crystal lights
     grind(d, t, 0.45, 1.15, 220, 420); noise(d, t, 1.3, 0.35, 'lowpass', 240, 800, 0.7, 0.9);
     [0.12, 0.36, 0.56, 0.72, 0.85, 0.96].forEach((at, i) => { stone(d, t + at, 0.3 + i * 0.07, 340 + i * 50); thud(d, t + at, 0.25 + i * 0.08, 90, 0.12); });
@@ -11591,7 +11669,6 @@ const SFX = {
     noise(d, t, 0.12, 0.3, 'bandpass', 700, 1400, 0.8); stone(d, t + 0.2, 0.55, 520); thud(d, t + 0.2, 0.4, 110, 0.12); glass(d, t + 0.26, 0.2, 74, 0.8); glass(d, t + 0.32, 0.16, 81, 0.9);
     boom(d, t + 0.4, 1, 56, 0.7); flame(d, t + 0.4, 0.9, 1.1); horn(d, t + 0.43, 33, 1.3, 0.3); horn(d, t + 0.45, 40, 1.15, 0.13);
   },
-  golemHit: (d, t) => { stone(d, t, 0.85, 560); thud(d, t, 0.22, 140, 0.1); bits(d, t + 0.03, 0.14, 3, 700, 0.04); },     // its stone: not much gets through
   crystal: (d, t) => { noise(d, t, 0.03, 0.8, 'highpass', 3600); glass(d, t, 0.42, 86, 0.65); glass(d, t + 0.02, 0.26, 93, 0.45); bits(d, t + 0.05, 0.2, 5, 2600, 0.045); thud(d, t, 0.5, 150, 0.14); },   // and its crystal: this is the place
   mechDown: (d, t) => {                                    // the crystal bursts, the light runs out of it, and it comes down in pieces
     noise(d, t, 0.05, 0.7, 'highpass', 3000); [93, 88, 81, 74].forEach((n, i) => glass(d, t + i * 0.05, 0.22, n, 0.9)); bits(d, t + 0.05, 0.3, 9, 2500, 0.05);
@@ -11674,6 +11751,7 @@ function horn(d, t, n, dur, vol) {
   for (const c of [-6, 5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + dur * 1.6); }
   lp.connect(g); g.connect(d);
 }
+for (const n in FOLEY) SFX[n] = (d, t) => { const s = A.ac.createBufferSource(); s.buffer = foley(n); s.connect(d); s.start(t); };
 const SOUNDS = Object.keys(SFX);
 const TUNED = new Set(['menuOpen', 'menuBack', 'menuWear', 'menuGo', 'partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'menuOver', 'menuTick', 'menuOpen', 'menuBack', 'menuWear', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
@@ -11695,7 +11773,7 @@ function play(name, vol = 1, pan = 0, far = 0) {
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
   if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
-  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = OTHER.get(name) || TAKES.get(name);
+  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
     src.connect(g); src.start(now + 0.005);
@@ -11713,21 +11791,24 @@ function play(name, vol = 1, pan = 0, far = 0) {
 // each time: many times a second in a fight, on a phone too. So each is recorded once, off to the side (an offline
 // recording, two takes so a repeat isn't the same), and played back after that; how far, which side and the room are
 // still added each time, as before. Until its recording is ready a sound is built as before, so nothing is ever missing.
+// (foley.js's are worked out here instead, four of each and one at a time: you hear those most, over and over.)
 const TAKES = new Map(), toRecord = [];
-const OTHER = new Map();                           // (name -> recordings played instead of the game's own: the page where Connor picks, tools/sounds.mjs)
 const LONG = {};                                         // (a sound found to run long: how long to record it)
 let recording = false;
+const full = name => (TAKES.get(name) || []).length >= (FOLEY[name] ? 4 : 1), spare = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 8));
+function foley(name, { y, sr } = made(name)) { const b = A.ac.createBuffer(1, y.length, sr); b.copyToChannel(y, 0); if (!full(name)) TAKES.set(name, [...(TAKES.get(name) || []), b]); return b; }
 function record(name) {
-  if (A.recording || TAKES.has(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
+  if (A.recording || full(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
   toRecord.push(name); nextRecording();
 }
+const bitByBit = g => new Promise((ok, no) => { const go = d => { const t = performance.now(); try { for (;;) { const r = g.next(); if (r.done) return ok(r.value); if (performance.now() - t > 4 || (d && d.timeRemaining() < 2)) break; } } catch (e) { return no(e); } spare(go); }; spare(go); });   // (only while there's time to spare before the next picture)
 async function nextRecording() {
   if (recording || !toRecord.length || !A.ac) return;
   recording = true;
   const name = toRecord.shift();
-  try { TAKES.set(name, [await take(name), await take(name)]); } catch (e) { /* this browser can't: built each time, as before */ }
+  try { if (FOLEY[name]) while (!full(name)) foley(name, await bitByBit(making(name))); else TAKES.set(name, [await take(name), await take(name)]); } catch (e) { /* this browser can't: built each time, as before */ }
   recording = false;
-  if (toRecord.length) (typeof requestIdleCallback === 'function' ? requestIdleCallback : setTimeout)(nextRecording);
+  if (toRecord.length) spare(nextRecording);
 }
 async function take(name) {
   const live = A.ac, sr = live.sampleRate, secs = LONG[name] || 0.9, off = new OfflineAudioContext(1, Math.ceil(sr * secs), sr);
@@ -11745,7 +11826,7 @@ async function take(name) {
 }
 const SOUND_TEST = { TAKES, LONG };                // (tests: how long each recording is)
 // Records every sound in the background, one at a time in spare moments, once sound is on (unlockAudio).
-function recordAll() { for (const n of Object.keys(SFX)) record(n); }
+function recordAll() { for (const n of [...Object.keys(FOLEY), ...Object.keys(SFX)]) record(n); }   // (foley.js's first: those take a moment to work out)
 
 // One sound at a set time, for a recording (tools/record_music.mjs).
 function recordSound(name, t) { vary = 1; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); }
@@ -11816,7 +11897,7 @@ function once(ac, name, now, vol, pan, far = 0.6) {
   if (p) { p.pan.value = Math.max(-0.8, Math.min(0.8, pan)); g.connect(p); p.connect(A.amb); } else g.connect(A.amb); r.gain.value = (0.5 + 1.4 * far) * VOL.fx; g.connect(r); r.connect(A.room); s.onended = () => { g.disconnect(); r.disconnect(); }; s.start(now + 0.03);
 }
 
-return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, isMuted, noise, tone, string, pluck, hit, flute, SOUNDS, play, OTHER, SOUND_TEST, recordAll, recordSound, ambience };
+return { A, volume, setVolume, wire, onSound, unlockAudio, soundOn, setMuted, isMuted, noise, tone, string, pluck, hit, flute, SOUNDS, play, SOUND_TEST, recordAll, recordSound, ambience };
 })();
 
 // ---- client/menus.js ----

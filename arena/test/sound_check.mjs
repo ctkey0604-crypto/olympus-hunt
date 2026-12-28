@@ -17,6 +17,16 @@ for (const m of src['main.js'].match(/const STEP = \{[^}]*\}/)[0].matchAll(/'(\w
 const lost = [...want].filter(n => !have.has(n) && !/^(hearth|wood|stone|quarry|armory|tower|wall|door|fireball|mend|frost|blink|melee)$/.test(n));
 check(want.size > 30 && !lost.length, `${want.size} sounds asked for, all of them exist${lost.length ? ': not ' + lost.join(', ') : ''}`);
 
+// ---- blows, footsteps, the bow, wood and stone (foley.js): none silent, cut off or louder than meant, and neither the bow nor armor keeps ringing (Connor heard a guitar in one and a bell in the other) ----
+const { FOLEY, made, loudest } = await import('../src/client/foley.js'), odd = [], ringing = [];
+for (const n in FOLEY) for (let i = 0; i < 6; i++) {
+  const { y, sr } = made(n), loud = loudest(y, sr) / FOLEY[n][0], part = (a, b) => { let e = 0; for (let j = Math.floor(a * sr); j < Math.min(y.length, b * sr); j++) e += y[j] * y[j]; return e / ((b - a) * sr); };
+  if (!(loud > 0.8 && loud < 1.02) || y.some(q => !(Math.abs(q) <= 1.61)) || Math.abs(y[y.length - 1]) > 0.01) odd.push(n);
+  if ((n === 'bow' || n === 'armor') && part(0.2, 0.25) > part(0, 0.05) * 0.01) ringing.push(n);
+}
+check(!odd.length, `${Object.keys(FOLEY).length} sounds from foley.js: none silent, cut off or louder than meant${odd.length ? ': not ' + odd.join(', ') : ''}`);
+check(!ringing.length, `the bow and armor are over in a fifth of a second${ringing.length ? ': not ' + ringing.join(', ') : ''}`);
+
 // ---- a real match, measured where it leaves for the speakers (the real ones: each sound is also recorded in the background,
 // in a context of its own; --disable-audio-output plays to nowhere, for a computer without a sound card) ----
 const b = await chromium.launch({ args: ['--disable-audio-output', '--autoplay-policy=no-user-gesture-required'] }), p = await (await b.newContext({ viewport: { width: 1280, height: 720 } })).newPage(), errs = [];
@@ -68,6 +78,7 @@ await p.evaluate(() => {                                  // four enemies in you
 });
 await p.waitForTimeout(2500);
 const danger = await loud(6); check(danger > calm * 1.05, `more of it with enemies close (${danger.toFixed(4)} against ${calm.toFixed(4)})`);
+const kept = await p.evaluate(L => L.map(n => [n, (window.ARENA.soundTest.TAKES.get(n) || []).length]), Object.keys(FOLEY)), few = kept.filter(q => q[1] < 4); check(!few.length, `each of those ready four times over${few.length ? ': not ' + few.join(' ') : ''}`);
 const [t0, t1] = await tune; check(t0 > 0.002 && t1 > t0 * 1.2, `the same passage of the music is fuller in a fight (${t1.toFixed(4)} against ${t0.toFixed(4)})`);
 await p.evaluate(() => { Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); });
 await p.waitForTimeout(500); check(await p.evaluate(() => EAR.context.state) === 'suspended', 'quiet in a hidden tab');

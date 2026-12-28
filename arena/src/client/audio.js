@@ -5,6 +5,7 @@
 // the left or right. Everything goes through one gentle limiter, so a big fight never crackles.
 
 import { wildBuffer } from './wild.js';
+import { FOLEY, made, making } from './foley.js';
 
 export const A = { ac: null, master: null, fx: null, music: null, amb: null, room: null, noiseBuf: null };   // the graph (music.js uses it too)
 const VOL = { fx: 1, music: 1 };                        // Settings: how loud the effects and the music are (0..1)
@@ -170,50 +171,26 @@ export function flute(d, t, n, dur, vol) {
 const chime = (d, t, notes, gap, vol) => notes.forEach((n, i) => pluck(d, t + i * gap, n, vol));
 const swell = (d, t, dur, n) => { tone(d, t, dur, 0.26, 'triangle', 92, 300 + n * 90, dur * 0.75); tone(d, t, dur, 0.12, 'sine', 184, 600 + n * 180, dur * 0.8); noise(d, t, dur, 0.34, 'bandpass', 350, 2600 + n * 600, 0.9, dur * 0.9); const k = Math.round(dur / 0.1); for (let i = 1; i < k; i++) knock(d, t + dur * (1 - (1 - i / k) ** 1.4), 0.16 + 0.42 * (i / k), 190 + i * 14, 0.05); for (let i = 0; i < n; i++) { chime(d, t + i * 0.32 + 0.01, [[69, 73, 76, 81, 88][i]], 0, 0.36 + i * 0.05); glass(d, t + i * 0.32 + 0.01, 0.08 + i * 0.03, [69, 73, 76, 81, 88][i] + 12, 0.35); } };
 
-// ---- every sound in the game ----  (d: where it goes; t: when)
+// ---- every sound in the game ----  (d: where it goes; t: when. Blows, footsteps, the bow, wood and stone giving way: foley.js, added below)
 const SFX = {
   // fighting
-  swing:  (d, t) => { air(d, t, 0.8, 650, 2000, 0.16); },
   thrust: (d, t) => { air(d, t, 0.9, 1400, 3000, 0.12, 1.4); },
-  heavy:  (d, t) => { air(d, t, 0.7, 300, 1000, 0.26, 0.8); tone(d, t, 0.24, 0.16, 'sine', 90, 55, 0.06); },
   reap:   (d, t) => { air(d, t, 0.85, 500, 2400, 0.24, 1.1); },                                                              // the scythe: one long sweep
   smash:  (d, t) => { thud(d, t, 0.9, 85, 0.2); plate(d, t, 0.35, 0.7); noise(d, t, 0.12, 0.4, 'lowpass', 900, 200); },       // the mace landing
   whoosh: (d, t) => { air(d, t, 1, 220, 1500, 0.34, 0.7); air(d, t + 0.05, 0.5, 700, 2600, 0.2, 1); tone(d, t, 0.3, 0.2, 'sine', 80, 45, 0.08); },   // a charged mace coming round
   charged: (d, t) => { plate(d, t, 0.22, 1.3); tone(d, t, 0.14, 0.1, 'triangle', 330, 440); },                                 // a mace all the way up
-  punch:  (d, t) => { air(d, t, 0.8, 450, 1100, 0.11, 0.8); },
-  hit:    (d, t) => { thud(d, t, 0.6, 150, 0.12); noise(d, t, 0.07, 0.5, 'bandpass', 1300, 500, 0.7); },
-  hitMe:  (d, t) => { thud(d, t, 0.9, 110, 0.2); noise(d, t, 0.1, 0.5, 'lowpass', 1500, 300); tone(d, t, 0.12, 0.12, 'sawtooth', 160, 80); },
-  armor:  (d, t) => { plate(d, t, 0.8, 1); thud(d, t, 0.45, 150, 0.09); },
-  shatter:(d, t) => { plate(d, t, 1, 0.8); plate(d, t + 0.045, 0.7, 1.15); noise(d, t, 0.16, 0.5, 'bandpass', 1500, 500, 0.7); thud(d, t, 0.6, 120, 0.16); for (const [at, f, v] of [[0.13, 1.3, 0.34], [0.21, 1.1, 0.26], [0.27, 1.5, 0.18]]) plate(d, t + at, v, f); },   // (it gives, and pieces of it drop)
-  // the string's snap against the bow (noise, no note), a thump that drops too fast to be one, and the arrow's air leaving
-  bow:    (d, t) => { noise(d, t, 0.022, 1.3, 'bandpass', 2100, 1300, 0.7); noise(d, t + 0.002, 0.05, 0.5, 'lowpass', 900, 260, 0.7); tone(d, t, 0.055, 0.6, 'sine', 190, 85, 0.002); air(d, t + 0.012, 0.6, 3400, 1300, 0.17, 1.1); },
   draw:   (d, t) => { for (let i = 0; i < 5; i++) noise(d, t + i * 0.055, 0.035, 0.4 + i * 0.08, 'bandpass', 700 + i * 110, 600, 6); },
-  thunk:  (d, t) => { knock(d, t, 0.4, 330, 0.07); tone(d, t + 0.01, 0.22, 0.09, 'triangle', 190, 180); },
   dash:   (d, t) => air(d, t, 0.4, 900, 2400, 0.16, 0.9),
   dodge:  (d, t) => { air(d, t, 0.4, 2600, 5200, 0.12, 1.2); pluck(d, t, 88, 0.12, 'mute'); },
   roll:   (d, t) => { noise(d, t, 0.24, 0.35, 'lowpass', 500, 180, 0.7, 0.04); noise(d, t + 0.07, 0.14, 0.16, 'bandpass', 1700, 700, 0.7, 0.03); thud(d, t + 0.13, 0.22, 90, 0.1); },
   pant:   (d, t) => { noise(d, t, 0.26, 0.4, 'bandpass', 1000, 700, 1.6, 0.08); noise(d, t + 0.38, 0.28, 0.32, 'bandpass', 800, 600, 1.6, 0.08); },
   cannon: (d, t) => { thud(d, t, 0.8, 95, 0.4); noise(d, t, 0.45, 0.4, 'lowpass', 700, 90); },              // someone falls
   // feet
-  stepGrass: (d, t) => { noise(d, t, 0.07, 0.3, 'bandpass', 2300, 1300, 0.6, 0.015); tone(d, t, 0.05, 0.12, 'sine', 95, 60); },
-  stepSand:  (d, t) => { noise(d, t, 0.09, 0.26, 'bandpass', 2100, 1100, 0.7, 0.02); noise(d, t + 0.05, 0.08, 0.14, 'bandpass', 3000, 1800, 0.6, 0.02); },   // a soft slide
-  stepSnow:  (d, t) => { noise(d, t, 0.05, 0.3, 'bandpass', 3400, 2300, 1.1, 0.012); noise(d, t + 0.035, 0.07, 0.24, 'bandpass', 1500, 900, 0.9, 0.012); },   // a crunch, then it packs down
-  stepDirt:  (d, t) => { noise(d, t, 0.05, 0.32, 'lowpass', 900, 350, 0.7, 0.006); tone(d, t, 0.05, 0.2, 'sine', 105, 60); },
-  stepStone: (d, t) => { noise(d, t, 0.03, 0.3, 'bandpass', 2600, 1700, 1.2); tone(d, t, 0.03, 0.16, 'sine', 210, 120); },
   stepWater: (d, t) => { noise(d, t, 0.14, 0.32, 'bandpass', 900, 2000, 1.4, 0.02); tone(d, t + 0.03, 0.07, 0.07, 'sine', 500, 900); },
   // the land
-  chop:   (d, t) => { knock(d, t, 0.75, 240, 0.1); noise(d, t, 0.06, 0.35, 'bandpass', 1500, 700, 1); },
-  pick:   (d, t) => { stone(d, t, 0.6, 980); steel(d, t, 0.14, 2100, 0.2); },
   creak:  (d, t) => { for (let i = 0; i < 9; i++) { const at = t + i * 0.055 * (1.25 - i * 0.05); tone(d, at, 0.05, 0.07 + i * 0.012, 'sawtooth', 105 + i * 11, 95 + i * 10, 0.004); noise(d, at, 0.03, 0.1, 'bandpass', 700 + i * 60, 600, 5); } },
-  timber: (d, t) => { thud(d, t, 1, 85, 0.35); noise(d, t, 0.5, 0.55, 'lowpass', 1100, 180); noise(d, t + 0.02, 0.55, 0.3, 'bandpass', 3000, 1400, 0.6, 0.03); bits(d, t + 0.12, 0.2, 4, 500, 0.07); },
-  crumble:(d, t) => { thud(d, t, 0.7, 90, 0.25); noise(d, t, 0.55, 0.45, 'lowpass', 1300, 160); bits(d, t + 0.05, 0.35, 7, 620, 0.055); },
   // building and breaking
-  place:  (d, t) => { knock(d, t, 0.6, 300, 0.1); knock(d, t + 0.09, 0.42, 380, 0.08); thud(d, t, 0.35, 100, 0.1); },
-  placeStone: (d, t) => { stone(d, t, 0.6, 620); thud(d, t, 0.55, 85, 0.16); noise(d, t + 0.05, 0.16, 0.14, 'bandpass', 1500, 800, 1); },
-  woodHit:  (d, t) => { knock(d, t, 0.7, 210, 0.11); noise(d, t, 0.05, 0.3, 'bandpass', 1900, 900, 1); },
-  stoneHit: (d, t) => { stone(d, t, 0.6, 760); },
   fireHit:  (d, t) => { flame(d, t, 0.4, 0.28); thud(d, t, 0.45, 100, 0.14); noise(d, t, 0.03, 0.4, 'highpass', 3000); },   // a Hearth struck
-  splinter: (d, t) => { knock(d, t, 0.8, 170, 0.16); noise(d, t, 0.3, 0.55, 'bandpass', 1500, 450, 0.6); bits(d, t + 0.05, 0.35, 6, 480, 0.045); },
   ignite: (d, t) => { flame(d, t, 0.8, 0.7); bits(d, t + 0.05, 0.12, 4, 1500, 0.09); steel(d, t, 0.12, 2600, 0.12); },
   crackle:(d, t) => { bits(d, t, 0.14, 3, 1500, 0.04); },
   // a turret: a Golem comes near and it wakes, stone turning on stone under a rising fire and its crystals lighting; its fire drawn in, humming in the crystals; let go, a cough of flame and the rush of it leaving; and the burst, with stones thrown about
@@ -228,8 +205,6 @@ const SFX = {
 // (each one the same three things: its weight, stone grinding on stone, and the crystal's cold ring. A phone's speaker plays
   // nothing under about 200 Hz, so the weight has a body above that too: see boom)
   golemRaise: (d, t) => { grind(d, t, 0.5, 0.42, 260, 520); tone(d, t, 0.5, 0.26, 'triangle', 62, 150, 0.3); air(d, t + 0.2, 0.4, 240, 900, 0.34, 0.8); },   // its fists going up: heard before they land
-  slam:   (d, t) => { boom(d, t, 0.9, 60, 0.55); noise(d, t + 0.012, 0.5, 0.45, 'lowpass', 1600, 110); stone(d, t + 0.006, 0.85, 460); stone(d, t + 0.04, 0.6, 640); noise(d, t, 0.22, 0.5, 'bandpass', 1500, 420, 0.7); bits(d, t + 0.09, 0.32, 8, 400, 0.055); glass(d, t + 0.01, 0.1, 74, 0.5); },
-  mechStep: (d, t) => { grind(d, t, 0.2, 0.1, 340, 260); boom(d, t + 0.07, 0.8, 62, 0.24); stone(d, t + 0.08, 0.26, 380); noise(d, t + 0.08, 0.16, 0.3, 'lowpass', 900, 160); glass(d, t + 0.08, 0.035, 81, 0.25); },
   mechUp: (d, t) => {                                      // stones roll together, and the crystal lights
     grind(d, t, 0.45, 1.15, 220, 420); noise(d, t, 1.3, 0.35, 'lowpass', 240, 800, 0.7, 0.9);
     [0.12, 0.36, 0.56, 0.72, 0.85, 0.96].forEach((at, i) => { stone(d, t + at, 0.3 + i * 0.07, 340 + i * 50); thud(d, t + at, 0.25 + i * 0.08, 90, 0.12); });
@@ -240,7 +215,6 @@ const SFX = {
     noise(d, t, 0.12, 0.3, 'bandpass', 700, 1400, 0.8); stone(d, t + 0.2, 0.55, 520); thud(d, t + 0.2, 0.4, 110, 0.12); glass(d, t + 0.26, 0.2, 74, 0.8); glass(d, t + 0.32, 0.16, 81, 0.9);
     boom(d, t + 0.4, 1, 56, 0.7); flame(d, t + 0.4, 0.9, 1.1); horn(d, t + 0.43, 33, 1.3, 0.3); horn(d, t + 0.45, 40, 1.15, 0.13);
   },
-  golemHit: (d, t) => { stone(d, t, 0.85, 560); thud(d, t, 0.22, 140, 0.1); bits(d, t + 0.03, 0.14, 3, 700, 0.04); },     // its stone: not much gets through
   crystal: (d, t) => { noise(d, t, 0.03, 0.8, 'highpass', 3600); glass(d, t, 0.42, 86, 0.65); glass(d, t + 0.02, 0.26, 93, 0.45); bits(d, t + 0.05, 0.2, 5, 2600, 0.045); thud(d, t, 0.5, 150, 0.14); },   // and its crystal: this is the place
   mechDown: (d, t) => {                                    // the crystal bursts, the light runs out of it, and it comes down in pieces
     noise(d, t, 0.05, 0.7, 'highpass', 3000); [93, 88, 81, 74].forEach((n, i) => glass(d, t + i * 0.05, 0.22, n, 0.9)); bits(d, t + 0.05, 0.3, 9, 2500, 0.05);
@@ -323,6 +297,7 @@ function horn(d, t, n, dur, vol) {
   for (const c of [-6, 5]) { const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.detune.value = c; o.connect(lp); o.start(t); o.stop(t + dur * 1.6); }
   lp.connect(g); g.connect(d);
 }
+for (const n in FOLEY) SFX[n] = (d, t) => { const s = A.ac.createBufferSource(); s.buffer = foley(n); s.connect(d); s.start(t); };
 export const SOUNDS = Object.keys(SFX);
 const TUNED = new Set(['menuOpen', 'menuBack', 'menuWear', 'menuGo', 'partyJoin', 'partyLeave', 'pickup', 'favor', 'reveal1', 'reveal2', 'reveal3', 'reveal4', 'reveal5', 'heal', 'spell', 'mending', 'wardUp', 'respawn', 'streak', 'levelup', 'start', 'fog', 'feast', 'win', 'lose', 'begin', 'hearthUp', 'crate', 'chest', 'count', 'chatSend', 'chatGet']);   // these keep their notes in tune
 const DRY = new Set(['click', 'menuOver', 'menuTick', 'menuOpen', 'menuBack', 'menuWear', 'deny', 'chatSend', 'chatGet', 'stepGrass', 'stepSnow', 'stepSand', 'stepDirt', 'stepStone', 'stepWater', 'draw', 'count']);
@@ -344,7 +319,7 @@ export function play(name, vol = 1, pan = 0, far = 0) {
   if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-0.85, Math.min(0.85, pan)); head.connect(p); head = p; }
   head.connect(A.fx);
   if (!DRY.has(name)) { const s = ac.createGain(); s.gain.value = (0.12 + 1.1 * far) * VOL.fx; head.connect(s); s.connect(A.room); setTimeout(() => s.disconnect(), 4000); }
-  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = OTHER.get(name) || TAKES.get(name);
+  const v = TUNED.has(name) ? 1 : 0.93 + Math.random() * 0.14, takes = TAKES.get(name);
   if (takes) {                                           // recorded already: one part plays it back, a touch higher or lower
     const src = ac.createBufferSource(); src.buffer = takes[(Math.random() * takes.length) | 0]; src.playbackRate.value = v;
     src.connect(g); src.start(now + 0.005);
@@ -362,21 +337,24 @@ export function play(name, vol = 1, pan = 0, far = 0) {
 // each time: many times a second in a fight, on a phone too. So each is recorded once, off to the side (an offline
 // recording, two takes so a repeat isn't the same), and played back after that; how far, which side and the room are
 // still added each time, as before. Until its recording is ready a sound is built as before, so nothing is ever missing.
+// (foley.js's are worked out here instead, four of each and one at a time: you hear those most, over and over.)
 const TAKES = new Map(), toRecord = [];
-export const OTHER = new Map();                           // (name -> recordings played instead of the game's own: the page where Connor picks, tools/sounds.mjs)
 const LONG = {};                                         // (a sound found to run long: how long to record it)
 let recording = false;
+const full = name => (TAKES.get(name) || []).length >= (FOLEY[name] ? 4 : 1), spare = fn => (typeof requestIdleCallback === 'function' ? requestIdleCallback(fn, { timeout: 400 }) : setTimeout(fn, 8));
+function foley(name, { y, sr } = made(name)) { const b = A.ac.createBuffer(1, y.length, sr); b.copyToChannel(y, 0); if (!full(name)) TAKES.set(name, [...(TAKES.get(name) || []), b]); return b; }
 function record(name) {
-  if (A.recording || TAKES.has(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
+  if (A.recording || full(name) || toRecord.includes(name) || typeof OfflineAudioContext === 'undefined') return;
   toRecord.push(name); nextRecording();
 }
+const bitByBit = g => new Promise((ok, no) => { const go = d => { const t = performance.now(); try { for (;;) { const r = g.next(); if (r.done) return ok(r.value); if (performance.now() - t > 4 || (d && d.timeRemaining() < 2)) break; } } catch (e) { return no(e); } spare(go); }; spare(go); });   // (only while there's time to spare before the next picture)
 async function nextRecording() {
   if (recording || !toRecord.length || !A.ac) return;
   recording = true;
   const name = toRecord.shift();
-  try { TAKES.set(name, [await take(name), await take(name)]); } catch (e) { /* this browser can't: built each time, as before */ }
+  try { if (FOLEY[name]) while (!full(name)) foley(name, await bitByBit(making(name))); else TAKES.set(name, [await take(name), await take(name)]); } catch (e) { /* this browser can't: built each time, as before */ }
   recording = false;
-  if (toRecord.length) (typeof requestIdleCallback === 'function' ? requestIdleCallback : setTimeout)(nextRecording);
+  if (toRecord.length) spare(nextRecording);
 }
 async function take(name) {
   const live = A.ac, sr = live.sampleRate, secs = LONG[name] || 0.9, off = new OfflineAudioContext(1, Math.ceil(sr * secs), sr);
@@ -394,7 +372,7 @@ async function take(name) {
 }
 export const SOUND_TEST = { TAKES, LONG };                // (tests: how long each recording is)
 // Records every sound in the background, one at a time in spare moments, once sound is on (unlockAudio).
-export function recordAll() { for (const n of Object.keys(SFX)) record(n); }
+export function recordAll() { for (const n of [...Object.keys(FOLEY), ...Object.keys(SFX)]) record(n); }   // (foley.js's first: those take a moment to work out)
 
 // One sound at a set time, for a recording (tools/record_music.mjs).
 export function recordSound(name, t) { vary = 1; const g = A.ac.createGain(), s = A.ac.createGain(); s.gain.value = DRY.has(name) ? 0 : 0.14; g.connect(A.fx); g.connect(s); s.connect(A.room); SFX[name](g, t); }
