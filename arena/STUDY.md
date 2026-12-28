@@ -50,6 +50,9 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
    **How fighters move: done 28 December.** A small skeleton (`gait.js`): eight pictures a stride in five views and any way of walking under the aim, arms that swing, reach and strike in all
    eight directions. The poses were checked against Puny Characters by Shade (OpenGameArt, CC0: studied, nothing copied). Look at them with `tools/looks/move_shots.mjs`.
    **Weapon icons: the original drawings**, bigger and sharp (`weaponURL`, art.js). They had gone blurry when the Fireside styles lost `image-rendering`; finer ones were tried and turned down. `test/blur_check.mjs` looks for blur on every screen.
+   **Shadows and Ultra in the Windows program: done 28 December.** The sun's shadows are cast by what's really drawn (`cast`, shaders.js), not felt out through footprints; painted ground shadows go off with
+   it (`setBare`, terrain.js); High adds soft edges, Ultra thick grass, flowers, stronger sunbeams and a golden edge. On this PC's card Ultra takes about 2.4 ms a picture; **not tried on a laptop's built-in chip**
+   (it turns itself down there if it must). Look with `tools/looks/light_shots.mjs`. Fires' shadows still use the footprints.
 2. **Rework the sound effects** (Connor, 28 December). Nobody here can hear: measure, make a few versions of the ones that matter most (hits, swings, arrows, the Golem, building, steps), and
    let Connor pick by ear. Far ones stay quieter, duller and more open; birds stay far and calm.
 3. Done 28 December: "Menu" in a live match with three lines for its button, "Paused" only offline; login, chat, title and crate opening in the Fireside look; logging in works in the

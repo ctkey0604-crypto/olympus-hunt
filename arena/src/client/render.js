@@ -377,7 +377,7 @@ export function drawWorld(V, m, cam, fx, o) {
   }
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = Land.snow ? '#4a5a6c' : Land.desert ? '#5c4a2a' : '#1a2a12'; ctx.fillRect(0, 0, W, H);
-  o.terrain.draw(ctx, camX, camY, W, H);
+  o.terrain.setBare(!!(X && X.shades)); o.terrain.draw(ctx, camX, camY, W, H);
   ctx.setTransform(1, 0, 0, 1, -camX, -camY);
   if (X) X.begin(m, cam, camX, camY, W, H, o, own, mx, my);
   const inView = (x, y, pad = 30, up = pad) => x > camX - pad && x < camX + W + pad && y > camY - up && y < camY + H + up + 20;
@@ -466,7 +466,7 @@ export function drawWorld(V, m, cam, fx, o) {
   // when a tree falls or grows back), so only the fighters' are drawn each frame (groundShadow in art.js) ----
   {
     const small = groundShadow('fighter', 0), wide = groundShadow('mech', 0);
-    ctx.globalAlpha = 0.3;
+    ctx.globalAlpha = X && X.shades ? 0.16 : 0.3;          // (the Windows version casts real shadows: this stays as the dark spot under your feet)
     for (const [i, g] of fx.grows) {                     // a tree or rock growing back: its shadow grows with it
       const v = map.tiles[i];
       if (v !== T.TREE && v !== T.ROCK) continue;

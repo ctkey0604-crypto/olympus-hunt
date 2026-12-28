@@ -144,8 +144,9 @@ export function makeTerrain(map) {
   // (A tree or rock growing back isn't painted in until it's grown: the screen draws its shadow growing with it.)
   let layer = null;
   const SHADOW_OF = { [T.TREE]: 'tree', [T.ROCK]: 'rock', [T.STUMP]: 'stump', [T.BUSH]: 'bush' };
-  const api = { growing: null };
+  const api = { growing: null, bare: false };             // (bare: no painted shadows. The Windows version casts real ones.)
   function shadows(x, ox, oy, ax, ay, bx2, by2) {
+    if (api.bare) return;
     const L = layer || (layer = mkCanvas(CH, CH)), lx = L.getContext('2d');
     lx.clearRect(ax, ay, bx2 - ax, by2 - ay);
     let any = false;
@@ -222,6 +223,8 @@ export function makeTerrain(map) {
         paintArea(c, ox, oy, Math.max(0, X0 - ox), Math.max(0, Y0 - oy), Math.min(CH, X1 - ox), Math.min(CH, Y1 - oy));
       }
     },
+    // Painted shadows on or off: the ground is painted anew, a square at a time as it's needed.
+    setBare(on) { if (api.bare === on) return; api.bare = on; for (const k of chunks.keys()) { const [cx, cy] = k.split(',').map(Number); if (!order.some(o => o[0] === cx && o[1] === cy)) order.push([cx, cy]); } chunks.clear(); job = null; },
     // Repaints one tile of a minimap made above (a tree fell, a rock broke, one grew back).
     miniTile(c, tx, ty) { const x = c.getContext('2d'); x.fillStyle = MINI_COLORS[map.tiles[ty * n + tx]] || '#000'; x.fillRect(tx, ty, 1, 1); },
   });

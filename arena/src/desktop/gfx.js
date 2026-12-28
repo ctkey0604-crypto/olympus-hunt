@@ -20,9 +20,9 @@ const MW = 128, MH = 112, MX = 64, MY = 84;               // (your own fighter's
 export const STEPS = [
   { name: 'Plain', says: 'The picture the web version has.' },
   { name: 'Low', says: 'Light, glow and the time of day.', fire: 0, sun: 0, wind: 0, bits: 0.12, blur: 1 },
-  { name: 'Medium', says: 'Adds shadows, grass and trees that move, rain and puddles.', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1 },
-  { name: 'High', says: 'Adds sunbeams, and finer shadows and glow.', fire: 18, sun: 18, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2 },
-  { name: 'Ultra', says: 'Everything, as fine as it gets.', fire: 26, sun: 26, wind: 1, grass: 1, wet: 1, beam: 1, bits: 1, blur: 3 },
+  { name: 'Medium', says: 'Adds real shadows, grass and trees that move, rain and puddles.', fire: 10, sun: 10, wind: 1, grass: 0.6, wet: 1, beam: 0, bits: 0.35, blur: 1, rays: 1, far: 56, stride: 2 },
+  { name: 'High', says: 'Adds sunbeams, soft shadows and light on every edge.', fire: 22, sun: 20, wind: 1, grass: 0.85, wet: 1, beam: 1, bits: 0.7, blur: 2, rays: 3, far: 96, stride: 1.25, ao: 0.32, rim: 0.35 },
+  { name: 'Ultra', says: 'Thick grass and flowers, sun through the leaves, the softest light.', fire: 40, sun: 34, wind: 1, grass: 1.55, wet: 1, beam: 1.8, bits: 1.7, blur: 5, rays: 7, far: 132, stride: 1, ao: 0.42, rim: 1.15, fleck: 1.8 },
 ];
 export const Gfx = { level: 3, hour: null, ok: false, why: '', lost: 0, made: Made, bits: Bits, weather: Weather };
 
@@ -72,7 +72,7 @@ Extra.make = V => {
   X.set = level => {
     Gfx.level = clamp(Math.round(level), 0, STEPS.length - 1);
     if (Gfx.level && !S) { try { start(); Gfx.ok = true; Gfx.why = ''; } catch (e) { S = null; fail(e); return; } }
-    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.opacity = V.mine.style.opacity = X.on ? '0' : '';  if (!X.on) V.hour = 0;       // (see-through, not 'hidden': a hidden picture gets no mouse, and then you can't attack)
+    X.on = Gfx.level > 0 && !!S; c.style.display = X.on ? 'block' : 'none'; V.canvas.style.opacity = V.mine.style.opacity = X.on ? '0' : '';  if (!X.on) V.hour = 0; X.shades = X.on && !!STEPS[Gfx.level].rays;       // (see-through, not 'hidden': a hidden picture gets no mouse, and then you can't attack)
   };
   const layer = (g, w, h, x, y) => { const k = g.canvas; if (k.width !== w || k.height !== h) { k.width = w; k.height = h; g.imageSmoothingEnabled = false; } else { g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); } g.setTransform(1, 0, 0, 1, x, y); g.globalAlpha = 1; };
 
@@ -108,7 +108,7 @@ Extra.make = V => {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, wx = stepWeather(m, live, F.dt, calm), grey = Math.max(wx.rain, wx.wet * 0.35), dim = 1 - 0.62 * grey;      // (under rain clouds the sun goes, and everything cools)
     H.sun = H.sun.map(v => v * dim); H.sky = H.sky.map((v, i) => v * (1 + grey * [0.02, 0.07, 0.14][i])); H.cloud *= 1 - grey; H.mist *= 1 - 0.8 * grey; H.satur *= 1 - 0.10 * grey; V.weather = wx; if (V.noFlash) wx.bolt = 0;
     V.hour = hour; feedBits(m, o.fx, x, y, w, h, F.dt, t, L.bits, hour, wind); stepBits(F.dt, t, wind);
-    const lights = findLights(m, o.fx, o, x, y, w, h); drawFootprints(feetC, m, o, x, y, w, h, own);
+    const lights = findLights(m, o.fx, o, x, y, w, h); const ex = x & ~1, ey = y & ~1; drawFootprints(feetC, m, o, ex, ey, w + 2, h + 2, own);   // (always from an even spot: they're half size, and from an odd one their edges crept as you walked)
     const q = queries.ext && queries.wait.length < 4 ? gl.createQuery() : null; if (q) { gl.beginQuery(queries.ext.TIME_ELAPSED_EXT, q); }
     gl.bindVertexArray(S.vao); gl.disable(gl.BLEND);
     upload(Tx.col, V.canvas); upload(Tx.geo, geoC); upload(Tx.overIn, overC); upload(Tx.ui, uiC); upload(Tx.feet, feetC); if (own) { upload(Tx.mineCol, V.mine); upload(Tx.mineGeo, myGeoC); upload(Tx.myUi, myUiC); }
@@ -126,8 +126,9 @@ Extra.make = V => {
     if (L.wind) { u = use(P.sway, B.sway, w, h, { uCol: Tx.col, uGeo: Tx.geo }); gl.uniform2f(u.uAt, x, y); gl.uniform1f(u.uT, t); gl.uniform1f(u.uWind, 0.35 + 0.75 * wind); gl.uniform1i(u.uFires, nf); gl.uniform4fv(u.uFire, fires); gl.uniform1i(u.uPushes, np); gl.uniform4fv(u.uPush, pushes); gl.uniform1i(u.uShocks, ns); gl.uniform4fv(u.uShock, shocks); gl.uniform1f(u.uGrass, L.grass || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.drawArrays(gl.TRIANGLES, 0, 3); col = Tx.swayCol; sh = Tx.swayGeo; }
     // light: the world, your fighter, what flies over them
     const light = (into, lw, lh, a, b, ax, ay, over) => {
-      const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet });
-      gl.uniform2f(u.uAt, ax, ay); gl.uniform2f(u.uFeetAt, x - MARGIN, y - MARGIN); gl.uniform1f(u.uT, t); gl.uniform1f(u.uSoft, 0.5); gl.uniform1i(u.uN, lights.n); gl.uniform4fv(u.uPos, lights.pos); gl.uniform4fv(u.uLit, lights.col); gl.uniform1i(u.uSteps, L.fire); gl.uniform1i(u.uSunSteps, over ? 0 : L.sun); gl.uniform1i(u.uOver, over ? 1 : 0);
+      const u = use(P.light, into, lw, lh, { uCol: a, uGeo: b, uFeet: Tx.feet, uMineGeo: own ? Tx.mineGeo : S.none });
+      const cast = !over && into === B.world ? L.rays || 0 : 0; gl.uniform1i(u.uRays, cast); gl.uniform1i(u.uCastSteps, L.far || 0); gl.uniform1i(u.uLand, land === 'snow' ? 1 : land === 'desert' ? 2 : 0); gl.uniform1f(u.uStride, L.stride || 1); gl.uniform1f(u.uFleck, L.fleck || 0); gl.uniform1f(u.uRim, over ? 0 : (L.rim || 0) * (0.45 + 0.55 * clamp(hour, 0, 1))); gl.uniform1f(u.uAo, over ? 0 : L.ao || 0); gl.uniform3f(u.uMineAt, own ? Math.round(F.mx - MX) : 0, own ? Math.round(F.my - MY) : 0, own ? 1 : 0);
+      gl.uniform2f(u.uAt, ax, ay); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); gl.uniform1f(u.uT, t); gl.uniform1f(u.uSoft, 0.5); gl.uniform1i(u.uN, lights.n); gl.uniform4fv(u.uPos, lights.pos); gl.uniform4fv(u.uLit, lights.col); gl.uniform1i(u.uSteps, L.fire); gl.uniform1i(u.uSunSteps, over ? 0 : L.sun); gl.uniform1i(u.uOver, over ? 1 : 0);
       gl.uniform3fv(u.uSky, H.sky); gl.uniform3fv(u.uSun, H.sun); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform3f(u.uShade, H.shade * 0.94, H.shade, H.shade * 1.1); gl.uniform1f(u.uCloud, H.cloud); gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uWetK, L.wet ? wx.wet : 0); gl.uniform1f(u.uBolt, wx.bolt); gl.drawArrays(gl.TRIANGLES, 0, 3);
     };
     light(B.world, w, h, col, sh, x, y, false);
@@ -142,7 +143,7 @@ Extra.make = V => {
     // glow
     let from = Tx.glow; for (let i = 0; i < L.blur; i++) for (const [into, dst, sx, sy] of [[B.g1, Tx.g1, 1, 0], [B.g2, Tx.g2, 0, 1]]) { u = use(P.blur, into, gw, gh, { uTex: from }); const k = 1 + i * 1.4; gl.uniform2f(u.uStep, (sx * k) / gw, (sy * k) / gh); gl.drawArrays(gl.TRIANGLES, 0, 3); from = dst; }
     const beam = L.beam ? clamp(1 - hour * 0.75, 0, 1) * (1 - grey) * L.beam : 0;
-    if (beam > 0.02) { S.size(Tx.beam, gw, gh, false); u = use(P.beam, B.beam, gw, gh, { uFeet: Tx.feet }); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uFeetAt, x - MARGIN, y - MARGIN); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform1f(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
+    if (beam > 0.02) { S.size(Tx.beam, gw, gh, false); u = use(P.beam, B.beam, gw, gh, { uFeet: Tx.feet }); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uFeetAt, ex - MARGIN, ey - MARGIN); const n = Math.hypot(...H.dir); gl.uniform3f(u.uSunDir, H.dir[0] / n, H.dir[1] / n, H.dir[2] / n); gl.uniform1f(u.uT, t); gl.drawArrays(gl.TRIANGLES, 0, 3); }
     // the colours of the hour: the world, then your fighter
     const grade = (into, gw2, gh2, src, ox, oy, part) => {
       const u = use(P.grade, into, gw2, gh2, { uWorld: src, uOverT: Tx.over, uGlow: Tx.g2, uBits: Tx.bits, uBeam: Tx.beam, uGeo: sh }); gl.uniform1f(u.uRain, wx.rain); gl.uniform1f(u.uFog, wx.fog); gl.uniform1f(u.uBeamK, beam); gl.uniform3fv(u.uBeamCol, H.sun); gl.uniform3f(u.uRainCol, H.sky[0] * 1.2 + wx.bolt * 0.4, H.sky[1] * 1.25 + wx.bolt * 0.45, H.sky[2] * 1.2 + wx.bolt * 0.5); gl.uniform2f(u.uAt, x, y); gl.uniform2f(u.uSize, w, h); gl.uniform2i(u.uOff, ox, oy); gl.uniform1i(u.uPart, part); gl.uniform1f(u.uT, t);

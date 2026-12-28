@@ -34,7 +34,7 @@ void cover(ivec2 q, ivec2 z, vec3 here, inout vec4 col, inout vec4 g){
     vec3 root; if (!grows(ivec2(b - uAt), z, root)) continue;
     float gust = noise(vec2(b.x * 0.010 - uT * 0.24, b.y * 0.016)); float bend = 0.0; for (int k = 0; k < uPushes; k++) { vec4 s = uPush[k]; vec2 d = (b - s.xy) * vec2(1.0, 1.5); float far = length(d); if (far < s.z) bend += (d.x < 0.0 ? -1.0 : 1.0) * (1.0 - far / s.z) * s.w; }      // (grass gives way to feet, swings and blasts)
     bend = clamp(bend, -3.0, 3.0); float lean = floor(((sin(uT * 0.9 + b.x * 0.05 + b.y * 0.04) * 0.3 + gust * 0.9 - 0.2) * uWind + bend * 1.5) * up * 0.42 + 0.5); float x = w.x - b.x - lean; float tall = max(2.0, 3.0 + floor(r2 * 3.0) - floor(abs(bend)));
-    bool flower = uLand == 0 && r > 0.74 && noise(b * 0.017 + 31.0) > 0.62; bool on = false; float tip = up / tall;
+    bool flower = uLand == 0 && hash(id * 4.31 + 2.7) > 0.74 - 0.30 * max(0.0, uGrass - 1.0) && noise(b * 0.017 + 31.0) > 0.62 - 0.12 * max(0.0, uGrass - 1.0); bool on = false; float tip = up / tall;
     if (abs(x) < 0.5 && up <= tall) on = true; if (abs(x + 1.0 + floor(up * 0.4)) < 0.5 && up <= tall - 1.0 && up > 0.0) on = true; if (abs(x - 1.0 - floor(up * 0.4)) < 0.5 && up <= tall - 2.0 + floor(r3 * 30.0 - floor(r3 * 30.0) + 0.5) && up > 0.0) on = true;
     if (flower) { vec3 pet = hash(id * 5.1) < 0.45 ? vec3(0.95, 0.93, 0.86) : hash(id * 5.1) < 0.75 ? vec3(0.72, 0.60, 0.92) : vec3(0.96, 0.78, 0.42); vec2 d = vec2(x, up - tall); if (abs(d.x) + abs(d.y) < 1.5) { col = vec4(abs(d.x) + abs(d.y) < 0.5 ? vec3(0.93, 0.68, 0.24) : pet, 1.0); g = vec4(136.0 / 255.0, up / 255.0, 32.0 / 255.0, 1.0); best = b.y; continue; } if (up > tall || abs(x) > 0.5) on = false; }
     if (!on) continue; best = b.y; vec3 tone = uLand == 0 ? mix(root * vec3(0.62, 0.70, 0.62), root * vec3(1.26, 1.22, 0.98), clamp(tip, 0.0, 1.0)) : uLand == 1 ? mix(vec3(0.42, 0.40, 0.42), vec3(0.62, 0.55, 0.46), tip) : mix(vec3(0.55, 0.42, 0.24), vec3(0.80, 0.68, 0.38), tip);
@@ -66,6 +66,31 @@ float reach(vec3 from, vec3 to, float skip, int steps, float jit){
   for (int i = 0; i < steps; i++) { float s = (skip + (far - skip - 2.0) * (float(i) + jit) / float(steps)) / far; vec3 p = from + d * s; vec4 f = feet(p.xy); float a = smoothstep(-1.5, 2.5, f.r - p.z) * step(1.5, f.r); block += a * (0.55 + 0.45 * uSoft); if (block > 1.2) break; }
   return 1.0 - clamp(block, 0.0, 1.0);
 }
+// THE SUN'S SHADOWS ON THE GROUND, cast by what's really drawn. Everything on the picture knows how high each of its pixels is and where it stands (uGeo), so from a spot on the ground this
+// goes toward the sun a pixel at a time and looks whether something's there: a tree's own crown and trunk, blown by the wind, a fighter in the middle of a swing. What can't be seen from here
+// (behind something, or off the picture) is taken from its footprint instead. 1: in the sun.
+// (Before 28 Dec it felt its way through the footprints in a few long steps, with a dot pattern to hide the gaps: speckled bands, people with wedges for shadows, and a second shadow painted on the ground.)
+uniform sampler2D uMineGeo; uniform vec3 uMineAt; uniform int uRays, uCastSteps; uniform float uStride, uFleck, uRim, uAo;
+float cast(vec2 w, vec3 d){
+  for (int i = 0; i < uCastSteps; i++) {
+    float t = 1.5 + float(i) * uStride; vec2 p = w + d.xy * t; float z = d.z * t; if (z > 62.0) break; vec2 at = floor(vec2(p.x, p.y - z)); ivec2 s = ivec2(at - uAt), n = textureSize(uGeo, 0); bool blind = s.x < 0 || s.y < 0 || s.x >= n.x || s.y >= n.y;
+    if (!blind) {
+      vec4 g = texelFetch(uGeo, s, 0); int k = int(g.b * 255.0 / 32.0 + 0.5);
+      if (g.a > 0.5 && (k == 1 || k == 2 || k == 4 || k == 6)) { float off = at.y + g.g * 255.0 - p.y + 0.5, thick = k == 2 ? (z > 13.0 ? 2.4 : 0.9) : k == 4 ? 1.0 : 1.7; if (abs(off) <= thick) { if (k != 2 || z <= 13.0) return 0.0; return uFleck > 0.0 && noise(vec2(w.x * 0.30 + sin(uT * 0.9 + w.y * 0.05) * 0.5, w.y * 0.42 + uT * 0.12)) > 0.80 - 0.10 * uFleck ? 0.62 : 0.0; } if (off > thick) blind = true; }
+    }
+    if (uMineAt.z > 0.5) { ivec2 m = ivec2(at - uMineAt.xy), mn = textureSize(uMineGeo, 0); if (m.x >= 0 && m.y >= 0 && m.x < mn.x && m.y < mn.y) { vec4 g = texelFetch(uMineGeo, m, 0); if (g.a > 0.5 && g.b > 0.4 && g.b < 0.6 && abs(at.y + g.g * 255.0 - p.y + 0.5) <= 1.0) return 0.0; } }
+    if (blind) { vec4 f = feet(p); if (f.r > z + 1.0 && f.r > 2.0) return 0.0; if (f.b > 5.0 && z > f.g + 1.0 && z < f.b - 2.0) return 0.0; }
+  }
+  return 1.0;
+}
+// the sun isn't a point: from a few places on it, so that the farther a shadow falls the softer its edge
+float sunOn(vec2 w){
+  vec2 f = normalize(uSunDir.xy); float up = min(uSunDir.z / length(uSunDir.xy), 1.2), sum = 0.0; up = max(up, 0.36);
+  for (int r = 0; r < uRays; r++) { float a = uRays > 1 ? (float(r) / float(uRays - 1) - 0.5) * 2.0 : 0.0, b = uRays > 3 ? (float((r * 2) % uRays) / float(uRays - 1) - 0.5) * 2.0 : 0.0; sum += cast(w, vec3(normalize(f + vec2(-f.y, f.x) * a * 0.050), up + b * 0.045)); }
+  return sum / float(uRays);
+}
+// where a thing meets the ground it's a little darker, all round
+float corner(vec2 w){ float s = 0.0; for (int i = 0; i < 8; i++) { float a = float(i) * 0.7854; vec2 o = vec2(cos(a), sin(a) * 0.7); vec4 n = feet(w + o * 2.5), f = feet(w + o * 5.5); s += step(6.0, n.r) * 0.6 + step(6.0, f.r) * 0.4; } return s / 8.0; }
 float sunny(vec3 from, float skip, float jit){
   float open = 1.0; vec3 d = uSunDir; float len = 66.0;
   for (int i = 0; i < uSunSteps; i++) { float t = skip + len * (float(i) + jit) / float(uSunSteps); vec3 p = from + vec3(d.xy, d.z) * t; vec4 f = feet(p.xy); float a = smoothstep(-1.0, 2.0, f.r - p.z) * step(1.5, f.r), b = step(4.0, f.b) * smoothstep(-2.0, 2.0, p.z - f.g) * smoothstep(-2.0, 3.0, f.b - p.z); open = min(open, 1.0 - max(a, b * 0.86)); }
@@ -102,9 +127,11 @@ void main(){
   float ao = kind == 0 ? 1.0 : mix(0.82, 1.0, smoothstep(0.0, 9.0, h));
   vec3 sky = uSky * (0.80 + 0.20 * N.z) * ao; vec3 sum = sky;
   // the sun (or the moon)
-  float sun = uSunSteps > 0 ? sunny(P, kind == 0 ? 2.0 : 10.0, dith) : 1.0; float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
+  bool flat0 = kind == 0 || wet; float sun = uRays > 0 && flat0 ? sunOn(w + 0.5) : uSunSteps > 0 ? sunny(P, flat0 ? 2.0 : 10.0, uRays > 0 ? 0.5 : dith) : 1.0; if (uAo > 0.0 && flat0) sum *= 1.0 - uAo * corner(w + 0.5); float face = max(0.0, dot(N, normalize(uSunDir))); if (kind == 0) face = mix(face, normalize(uSunDir).z, 0.6);
   if (kind == 2) { sun = mix(sun, 1.0, 0.30 * smoothstep(16.0, 44.0, h)); face = face * 1.25 + 0.10; }
   float day = sun * (1.0 - cloud); sum += uSun * face * day; sum += uBolt * vec3(0.75, 0.85, 1.1) * (0.35 + 0.65 * max(0.0, dot(N, normalize(vec3(0.45, -0.2, 0.7)))));
+  // the edge that looks at the sun catches it: gold round a crown at dusk
+  if (uRim > 0.0 && kind != 0 && !wet && uOver == 0 && mx > 0.16) { int sx = uSunDir.x < 0.0 ? -1 : 1; ivec2 zz = textureSize(uGeo, 0); float own_ = float(q.y) + h, edge = 0.0; for (int i = 0; i < 3; i++) { ivec2 a = q + (i == 0 ? ivec2(sx * 2, 0) : i == 1 ? ivec2(sx * 2, -1) : ivec2(0, -2)); if (a.x < 0 || a.y < 0 || a.x >= zz.x || a.y >= zz.y) continue; vec4 n = texelFetch(uGeo, a, 0); if (n.a < 0.5 || n.b < 0.06 || float(a.y) + n.g * 255.0 < own_ - 5.0) edge += i == 0 ? 0.6 : 0.3; } sum += uSun * min(edge, 1.0) * uRim * sun * (1.0 - cloud) * (kind == 2 ? 0.8 : 1.0); }
   // every fire
   vec3 fire = vec3(0), shine = vec3(0);
   for (int i = 0; i < uN; i++) {
@@ -117,6 +144,7 @@ void main(){
     if (wet && d.y < 2.0) { float wob = (noise(vec2(w.y * 0.5 - uT * 2.2, l.x)) - 0.5) * 7.0; float s = exp(-abs(d.x + wob) * 0.42) * max(0.0, 1.0 + d.y / (R * 0.9)); shine += uLit[i].rgb * step(dith * 0.9, s) * s * 0.55; }
     fire += uLit[i].rgb * fall * diff * mix(0.06, 1.0, open);
   }
+  if (uLand == 1 && fire.r > fire.b) fire *= vec3(1.0, 1.0 + 0.55 * smoothstep(0.0, 0.5, fire.r - fire.b), 0.62);      // (on blue-white snow a red fire's light came out pink: there it's a warm orange)
   sum += fire * (kind == 4 ? 0.9 : 1.0);
   // nobody is ever harder to see than on the web: fighters keep a floor of light under them
   if (kind == 4) sum = max(sum, uShade * 1.12); else sum = max(sum, uShade * 0.62);
