@@ -452,7 +452,7 @@ body.touch.building #toasts div{max-width:min(420px,calc(75vw - var(--gr) - var(
 #tShip .bi{height:17px}
 #touch #tShip .bi+small{color:var(--gold)}
 #touch .tb.off{opacity:.45}
-#tAtkLabel img{width:30px;height:30px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 0 #0009)}
+#tAtkLabel img{width:var(--w4,34px);height:var(--w4,34px);object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 0 #0009)}
 /* aiming a firebomb or a spell: gold while it will go, red when letting go here calls it off */
 #touch .tb.aim{background:#8f6c1ce6;box-shadow:inset 0 0 0 3px #ffd463!important}
 #touch .tb.cancel{background:#7f2618e6;box-shadow:inset 0 0 0 3px #ff8a6c!important}
@@ -761,8 +761,8 @@ kbd{border:0;padding:0;color:var(--gold)}
 #hBottom{position:absolute;left:0;right:0;bottom:0;height:0}
 #slots{position:absolute;right:50%;bottom:18px;margin-right:-38px;display:flex;flex-direction:row-reverse;align-items:flex-end;gap:9px;pointer-events:auto}
 .slot{display:grid;place-items:center;width:38px;height:38px;padding:0;background:none;border:0;opacity:.85}
-.slot img{width:32px;height:32px;object-fit:contain;filter:drop-shadow(0 0 2px #000) drop-shadow(0 2px 0 #000)}
-.slot.on{order:-1;width:64px;height:64px;opacity:1;background:radial-gradient(#0d090799 40%,#0000 70%)}.slot.on img{width:54px;height:54px}
+.slot img{width:var(--w2,32px);height:var(--w2,32px);image-rendering:pixelated;object-fit:contain;filter:drop-shadow(0 0 2px #000) drop-shadow(0 2px 0 #000)}
+.slot.on{order:-1;width:64px;height:64px;opacity:1;background:radial-gradient(#0d090799 40%,#0000 70%)}.slot.on img{width:var(--w1,54px);height:var(--w1,54px)}
 .slot span{display:none}
 #pack{position:absolute;left:50%;margin-left:56px;bottom:20px;display:flex;align-items:flex-end;gap:14px;pointer-events:auto}
 .item{position:relative;display:grid;justify-items:center;gap:1px;padding:0;background:none;border:0}
@@ -821,7 +821,7 @@ body.touch #hRight{right:var(--rgt);top:var(--top)}body.touch #mini{width:92px;h
 body.touch #hLeft{right:auto;bottom:auto;left:calc(var(--lft) + 88px);top:var(--top);height:32px;gap:11px;align-items:center}body.touch.fs-ok #hLeft{left:calc(var(--lft) + 130px)}body.touch .cnt img{width:15px;height:15px}body.touch .cnt b{font-size:18px}
 body.touch #hBottom{left:calc(50% - 40px);right:auto;bottom:var(--bot);height:auto;translate:-50% 0;display:flex;align-items:flex-end;gap:10px}
 body.touch #bars{position:relative;left:auto;bottom:auto;width:150px;margin-left:22px}body.touch #heart{left:-22px;bottom:1px;width:18px;height:16px}body.touch .bar{height:14px}body.touch .bar.armor{height:6px}body.touch .bar.stam{height:4px}body.touch .bar span{font-size:16px}
-body.touch #slots{position:static;margin:0;gap:4px}body.touch .slot{width:32px;height:32px}body.touch .slot img{width:26px;height:26px}body.touch .slot.on{width:42px;height:42px}body.touch .slot.on img{width:36px;height:36px}
+body.touch #slots{position:static;margin:0;gap:4px}body.touch .slot{width:32px;height:32px}body.touch .slot.on{width:42px;height:42px}
 body.touch #itShip{display:none}body.touch #pauseBtn{left:var(--lft);top:var(--top);width:36px;height:32px}body.touch #pauseBtn i{width:19px;height:3px}
 body.touch :is(#fsBtn,#chatBtn){background:none;box-shadow:none}body:not(.touch) :is(#fsBtn,#chatBtn){display:none}
 body.touch #feed{font-size:11px;gap:3px}body.touch #toasts div{font-size:13px}body.touch #bannerSub{font-size:13px}
@@ -965,6 +965,11 @@ body:not(.touch) #hLeft,body.fs-ok:not(.touch) #hLeft{left:auto;right:26px;top:a
 body:not(.touch) #hud:has(#armoryPick:not([hidden])) #toasts{bottom:204px}body.building:not(.touch) #chatLog{bottom:236px}
 body.touch.building #guide{display:none}body.touch #respawn{top:calc(var(--top) + 62px)}
 body:not(.touch) #chatLog{width:min(330px,calc(27vw / var(--z,1)))}
+
+/* the weapons' pictures where they're small (takedowns, the way you fell, a phone's buttons): 34 pixels shrunk smoothly, never blown up */
+img.wp{image-rendering:auto!important}#feed img.wp{width:21px;height:21px;vertical-align:-5px}#respawnText img.wp{width:26px;height:26px;vertical-align:-6px}
+#touch .bi.wp{height:26px;margin-top:-3px}
+:is(#weaponPick,#armoryPick) button img{width:var(--w3,42px)!important;height:var(--w3,42px)!important;image-rendering:pixelated}
 
 </style>
 </head>
@@ -10618,6 +10623,79 @@ function sample(m, me, toWorld) {
 return { Input, setBuild, bindInput, atMortar, mortarSpot, autoSpot, autoAim, tossAim, buildLocking, buildLock, nextSpot, buildTile, sample, BUILD_MENU };
 })();
 
+// ---- client/icons.js ----
+const __client_icons_js = (() => {
+const { makeSprite } = __client_art_js;
+// THE WEAPONS' PICTURES for the menus and the match screen: drawn for it (Connor, 28 Dec), twice as fine as the ones that lie on the ground. Every one lies from the bottom
+// left to the top right, lit from the top left. Worked out as shapes along that slant: s how far along it (0 to 31), d how far across (minus: the lit side). Proportions and
+// shading were studied in the Dungeon Crawl tiles (CC0, OpenGameArt); nothing is copied.
+// What lies on the ground in a match keeps its small sprite (art.js): there it has to match the size of everybody's pixels.
+
+
+
+const PALS = { 1: '#fbfdff', 2: '#d3dce8', 3: '#98a6ba', 4: '#5f6c84', 5: '#3d475c', a: '#fff0b4', b: '#ebc152', c: '#b88628', d: '#74501a', e: '#e0a865', f: '#a87040', g: '#754a28', h: '#4a2d1a',
+  r: '#ff8a62', R: '#d9493b', q: '#8f2a22', s: '#ffdcbd', t: '#efbb95', u: '#cf9270', v: '#99614a', w: '#f3e9d4', W: '#c9b893', l: '#9b6a42', L: '#6d452a', m: '#45291a' };
+const steel = (d, hw) => (d < -hw * 0.42 ? '1' : d < 0 ? '2' : d < hw * 0.5 ? '3' : '4');
+const wood = d => (d < -0.4 ? 'e' : d < 0.6 ? 'f' : 'g');
+const wrap = (s, d) => (Math.floor(s + d * 0.5) % 3 === 0 ? 'm' : d < -0.3 ? 'l' : 'L');
+const ball = (s, d, s0, r, pal) => { const y = s - s0, q = Math.hypot(y, d) / r; if (q > 1) return ''; const k = (d * 0.75 - y * 0.35) / r; return k < -0.42 ? pal[0] : k < 0.1 ? pal[1] : k < 0.55 ? pal[2] : pal[3]; };
+const GOLD = ['a', 'b', 'c', 'd'], IRON = ['1', '2', '3', '4'];
+// a cross guard: w to each side, its ends turned toward the blade
+const guard = (s, d, at, w, thick = 1.15) => { const bend = (Math.abs(d) / w) ** 2 * 1.5, y = s - at - bend; return Math.abs(d) <= w && Math.abs(y) <= thick ? (Math.abs(d) > w - 1.1 ? 'a' : y > thick * 0.2 ? 'b' : d < 0 ? 'b' : 'c') : ''; };
+const DRAW = {
+  sword(s, d) {
+    const hw = s > 26 ? (30.2 - s) * 0.66 : 2.75; if (s >= 11 && s < 30.2 && Math.abs(d) <= hw) return s < 25 && d > -0.5 && d < 0.55 ? '4' : steel(d, hw);
+    if (Math.hypot(s - 10.2, d) < 1.05) return d < 0 ? 'r' : 'R'; const g = guard(s, d, 10, 6.2); if (g) return g; if (s >= 4.2 && s < 9.4 && Math.abs(d) <= 1.45) return wrap(s, d); return ball(s, d, 3, 2.2, GOLD);
+  },
+  dagger(s, d) {
+    const hw = s < 17 ? 2.3 + (s - 13) * 0.16 : 2.95 * Math.sqrt(Math.max(0, (27.5 - s) / 10.5)); if (s >= 13 && s < 27.5 && Math.abs(d) <= hw) return Math.abs(d - 0.1) < 0.55 && s < 23 ? '4' : steel(d, hw);
+    const g = guard(s, d, 12, 4.6, 1.05); if (g) return g; if (s >= 6 && s < 11.4 && Math.abs(d) <= 1.6) return wrap(s, d); return ball(s, d, 4.9, 2.1, GOLD);
+  },
+  spear(s, d) {
+    const hw = s < 23.5 ? (s - 20) * 0.95 : (31.4 - s) * 0.43; if (s >= 20.6 && s < 31.4 && Math.abs(d) <= hw) return Math.abs(d) < 0.5 ? (s < 29 ? '4' : '2') : steel(d, hw);
+    if (s >= 17.2 && s < 21.2 && Math.abs(d) <= 1.7) return Math.floor(s * 1.01) % 2 ? (d < 0 ? 'r' : 'R') : d < 0 ? 'R' : 'q'; if (s >= 16 && s < 17.4 && Math.abs(d) <= 1.6) return d < 0 ? 'a' : 'c';
+    if (s >= 2.4 && s < 17 && Math.abs(d) <= 1.1) return wood(d); return s >= 0.6 && s < 2.6 && Math.abs(d) <= 1.4 ? (d < 0 ? 'b' : 'd') : '';
+  },
+  axe(s, d) {
+    // the blade on the shaded side, narrow at the wood and wide at its curved edge; a short beak behind it
+    const y = s - 18.6, half = 2.3 + Math.max(0, d - 1) ** 1.5 * 0.27, edge = 10.4 - (y / 6.6) ** 2 * 3.4; if (d > 0.9 && d < edge && Math.abs(y) <= half) return d > edge - 1.5 ? '1' : d > edge - 2.7 ? '2' : y > half - 1.4 ? '2' : d < 2.4 ? '5' : y < -half + 1.3 ? '5' : '4';
+    if (d < -0.9 && d > -5.4 && Math.abs(y) <= (5.6 + d) * 0.5) return y > 0.4 ? '2' : '4'; if (s >= 15.8 && s < 21.6 && Math.abs(d) <= 1.6) return d < -0.4 ? 'b' : 'c';
+    if (s >= 3 && s < 8.4 && Math.abs(d) <= 1.45) return wrap(s, d); if (s >= 25.2 && s < 27 && Math.abs(d) <= 1.5) return d < 0 ? 'b' : 'd'; if (s >= 1.4 && s < 26 && Math.abs(d) <= 1.2) return wood(d); return '';
+  },
+  mace(s, d) {
+    const r = Math.hypot(s - 20.6, d), a = Math.atan2(d, s - 20.6), near = Math.abs(((a / (Math.PI / 4)) % 1 + 1.5) % 1 - 0.5) * (Math.PI / 4) * r; if (r > 4.8 && r < 7.6 && near < (7.8 - r) * 0.52) return r > 6.5 ? '1' : d < 0 ? '2' : '3';
+    if (r <= 5.6) { for (const [y, x] of [[0, 0], [2.7, -2.2], [-2.7, 2.2], [2.4, 2.6], [-2.4, -2.6]]) { const q = Math.hypot(s - 20.6 - y, d - x); if (q < 1) return d - x < 0 ? '1' : '2'; } return ball(s, d, 20.6, 5.7, ['2', '3', '4', '5']); }
+    if (s >= 13 && s < 15.4 && Math.abs(d) <= 2) return d < -0.6 ? 'a' : d < 0.7 ? 'b' : 'c'; if (s >= 4 && s < 10 && Math.abs(d) <= 1.5) return wrap(s, d); if (s >= 4 && s < 16 && Math.abs(d) <= 1.15) return wood(d); return ball(s, d, 2.9, 2, GOLD);
+  },
+  scythe(s, d, x, y) {
+    // the blade: between two arcs, from the head of the handle back over the top to its point
+    const out = Math.hypot((x - 15.5) / 14.6, (y - 14.6) / 12.4), inn = Math.hypot((x - 16.8) / 13.4, (y - 17.4) / 11.4); if (y < 13.6 && x < 27.5 && out <= 1 && inn >= 1) return inn < 1.085 ? '1' : inn < 1.17 ? '2' : out > 0.95 ? '5' : '4';
+    if (s >= 24.4 && s < 28 && Math.abs(d) <= 1.9) return d < 0 ? 'b' : 'c'; if (s >= 9 && s < 14 && Math.abs(d) <= 1.5) return wrap(s, d); return s >= 0.8 && s < 29 && Math.abs(d) <= 1.25 ? wood(d) : '';
+  },
+  bow(s, d) {
+    // the bow across the slant, its belly toward the top right; an arrow on the string
+    const k = Math.abs(d), limb = 23.4 - (k / 13) ** 2 * 8.4 + (k > 10.6 ? (k - 10.6) * 0.75 : 0), y = s - limb, th = k < 2.6 ? 1.75 : 1.5 - k * 0.045;
+    if (Math.abs(d) < 0.74 && s >= 7.5 && s < 27) return 'e'; if (s >= 26.4 && s < 31 && k <= (31 - s) * 0.56) return d < 0 ? '1' : '3'; if (s >= 4.6 && s < 10 && k <= 2 && k >= 0.5 && s + k * 0.9 < 10.6 && s - k > 3.4) return d < 0 ? 'r' : 'q';
+    if (k <= 13.2 && Math.abs(y) <= th) return k < 2.6 ? (Math.floor(d + 20) % 2 ? 'l' : 'm') : k > 11.8 ? 'a' : y > th * 0.15 ? 'e' : y > -th * 0.5 ? 'f' : 'g'; return k <= 12.6 && Math.abs(s - 15.4) < 0.72 ? 'w' : '';
+  },
+};
+// The fist, knuckles up, by hand: four fingers curled in, the thumb over them, a leather wrap round the wrist.
+const FIST = [
+  '......................', '......................',
+  '......sss..sss........', '..sss.sttusttt.sss....', '.ssttusttusttustttu...', '.stttusttusttusttuu...', '.sttuusttusttusttuu...', '.sttuuvttuvttuvttuuu..',
+  '.sttuuvttuvttuvttuuv..', '.ttuuvvtuuvtuuvtuuvv..', '..vvvvvvvvvvvvvvvttuv.', '.sssssssssttvvvvvttuv.', 'ssttttttttttuuvtttuuv.', 'stttttttttttuuvtttuuv.', '.utttttttuuuvvtttuuuv.',
+  '..uuuuuvvvvtttttttuuv.', '...vvtttttttttttuuuv..', '....vuutttttttuuuvv...', '....eeeeffffffffgg....', '....mmmmmmmmmmmmmm....', '....lllLLLLLLLLLmm....', '....mmmmmmmmmmmmmm....'];
+// Set down on a coarser grid than they're thought out on: N pixels, so that in your hand each is as big on the screen as the game's own (Connor, 28 Dec: match the art, not too many pixels).
+const N = 22, rowsOf = (k, n = N) => (k === 'fists' && n < 32 ? FIST : Array.from({ length: n }, (_, j) => Array.from({ length: n }, (_, i) => { const x = (i + 0.5) * 32 / n - 0.5, y = (j + 0.5) * 32 / n - 0.5; return DRAW[k]((x + 31 - y) / 2, (x - 31 + y) / 2, x, y) || '.'; }).join('')));
+const ICON = N + 2;                                    // (how wide they are, with the dark line round them)
+const BIG = Object.keys(DRAW).concat('fists');
+const iconPixels = k => [rowsOf(k), PALS];            // (for tools/looks/icon_sheet.mjs)
+const KEPT = {};
+function weaponURL(k) { return KEPT[k] || (KEPT[k] = makeSprite(rowsOf(k), PALS).toDataURL()); }
+
+return { ICON, BIG, iconPixels, weaponURL };
+})();
+
 // ---- client/itch.js ----
 const __client_itch_js = (() => {
 
@@ -10791,6 +10869,7 @@ return { APP, SELF, toApp, ITCH, HOME, goHome, carried, cameBack, news, partyCod
 
 // ---- client/hud.js ----
 const __client_hud_js = (() => {
+const { weaponURL, BIG, ICON } = __client_icons_js;
 const { piecesOf } = __client_pieces_js;
 const { WEAPONS, RARITY, ITEMS, TEAMS, PIECES, BUILD_MENU, BUILDINGS, SPELLS, OLD_FOR } = __shared_data_js;
 const { weaponOf, spellOf } = __shared_combat_js;
@@ -10810,6 +10889,7 @@ const { iconURL, palisadeSprite, wallSprite, doorSprite, buildingSprite, removeI
 
 
 
+
 const armory = (m, team) => piecesOf(m).find(b => b.team === team && b.kind === 'armory');
 
 
@@ -10821,6 +10901,8 @@ function sizeHud() {
   screenW = innerWidth;
   const z = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000));
   for (const id of ['hud', 'pause', 'results']) { const el = $(id); if (el) { el.style.zoom = z; el.style.setProperty('--z', z); } }
+  // the weapons' pictures: always a whole number of screen pixels to each of theirs, so they stay sharp (icons.js): in your hand, the other one, the Armory's choice, the attack button
+  { const root = document.documentElement.style, d = devicePixelRatio || 1, q = parseFloat(getComputedStyle($('hud')).zoom) || 1, touch = document.body.classList.contains('touch'), w = (n, want, zoom) => root.setProperty(n, ICON * Math.max(1, Math.round((want * zoom * d) / ICON)) / (zoom * d) + 'px'); w('--w1', touch ? 38 : 54, q); w('--w2', touch ? 26 : 32, q); w('--w3', touch ? 28 : 42, q); w('--w4', 34, 1); }
   // the lobby and what lies over it: laid out for 1067 by 600, drawn bigger the bigger the screen (a phone: as it is)
   { const lz = innerHeight <= 500 ? 1 : Math.max(0.8, Math.min(4, innerHeight / 600, innerWidth / 1000)), root = document.documentElement; root.style.setProperty('--ow', Math.max(1, Math.round(1.6 * lz)) / lz + 'px');   // (--ow: how thick the dark edge round words is, in whole screen pixels)
     for (const el of [document.querySelector('.lobby'), $('spots'), $('mmBox'), $('lobbyMsg'), $('partyChat'), $('inviteBox')]) if (el) { el.style.zoom = lz; el.style.setProperty('--z', lz); } $('menu').style.setProperty('--z', lz); }
@@ -10942,7 +11024,7 @@ function updateHud(m, me, o) {
     const key = w ? w.w + w.r : 'none';
     if (cache[id + 'w'] !== key) {
       cache[id + 'w'] = key;
-      el.querySelector('img').src = iconURL(w ? w.w : 'fists');
+      el.querySelector('img').src = weaponURL(w ? w.w : 'fists');
       el.querySelector('span').textContent = w ? WEAPONS[w.w].name : 'Fists';   // (just the weapon: its colour says how rare; the full name fits nowhere small)
       el.title = w ? weaponName(w) : 'Fists';
       el.className = 'slot' + (w ? ' r' + w.r : ' empty');
@@ -10958,7 +11040,7 @@ function updateHud(m, me, o) {
   // phones: what you carry shows on its button (no row of items there)
   if (o.touch) {
     const hh = me.items.herb, he = me.items.elixir;
-    const ic = (k, label) => `<img class="bi" src="${iconURL(k)}" alt=""><small>${label}</small>`, other = me.weapons[me.slot ^ 1];
+    const ic = (k, label) => `<img class="bi${BIG.includes(k) ? ' wp' : ''}" src="${BIG.includes(k) ? weaponURL(k) : iconURL(k)}" alt=""><small>${label}</small>`, other = me.weapons[me.slot ^ 1];
     set('tRoll', 'html', ic('roll', 'Roll')); cls('tRoll', 'off', me.exhausted || me.stamina <= 0);
     set('tSwap', 'html', ic(other ? other.w : 'fists', 'Swap'));   // what you'd swap to
     set('tBuild', 'html', o.building ? 'Done' : ic('build', 'Build'));
@@ -11011,7 +11093,7 @@ function updateHud(m, me, o) {
     }
   }
   const inHand = weaponOf(me);
-  set('tAtkLabel', 'html', o.building ? 'Place' : `<img src="${iconURL(inHand ? inHand.w : 'fists')}" alt="">`);   // what a tap swings
+  set('tAtkLabel', 'html', o.building ? 'Place' : `<img src="${weaponURL(inHand ? inHand.w : 'fists')}" alt="">`);   // what a tap swings
   const hint = m.phase === 'live' && me.alive && !ME && !o.building && me.built === 0 && m.time - m.liveT < m.cfg.match.safeTime;   // nudge: go build
   cls('itBuild', 'hint', hint); cls('tBuild', 'hint', hint);
 
@@ -11022,7 +11104,7 @@ function updateHud(m, me, o) {
     // The card, kept short: who got you and with what, and when you're back.
     const tm = m.teams[me.team], d = o.death || {}, k = d.by ? m.fighters.find(f => f.id === d.by) : null;
     const how = !k ? (d.w === 'crate' ? 'Flattened by a shipment' : d.w === 'fire' ? 'Burned' : 'You fell')
-      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic" src="${iconURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
+      : `Taken down by <b style="color:${TEAMS[k.team].light}">${esc(k.name)}</b>${d.w && WEAPONS[d.w] ? ` <img class="ic wp" src="${weaponURL(d.w)}" alt="with ${WEAPONS[d.w].name.toLowerCase()}">` : d.w === 'fire' ? ' with fire' : d.w === 'mortar' ? ' with a mortar' : d.w === 'fireball' ? ' with a Fireball' : d.w === 'blink' ? ', blinking in' : ''}`;
     const lost = d.coins ? ` <i class="spill">-${d.coins} <img class="ic" src="${iconURL('coins')}" alt="coins"></i>` : '';   // (all that spills: the rest of what you had just breaks)
     set('respawnText', 'html', `<em class="how">${how}${lost}</em><span class="back">Back in ${Math.max(1, Math.ceil(me.respawnT))}</span>${tm.hearth || o.spawn ? '' : '<small>at the camp: your Hearth is out</small>'}`);
     // what the armory gives you when you're back (and when you take one there)
@@ -11030,7 +11112,7 @@ function updateHud(m, me, o) {
     if (cache.weaponPick !== wkey) {
       cache.weaponPick = wkey;
       const r = a ? BUILDINGS.armory.levels[(a.level || 1) - 1].r : 0;
-      $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
+      $('weaponPick').innerHTML = a ? weaponsIn(m).map(w => `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}"><img src="${weaponURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`).join('') : '';
     }
     // where to come back: the Hearth or one of your outposts
     const outs = piecesOf(m).filter(b => b.team === me.team && b.kind === 'outpost'), fo = m.map.forts[me.team];
@@ -11079,7 +11161,7 @@ function updateHud(m, me, o) {
       cache.armoryPick = key;
       $('armoryPick').innerHTML = weaponsIn(m).map(w => {
         const has = me.weapons.some(x => x && x.w === w && x.r >= r);
-        return `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}${has ? ' has' : ''}" style="--r:${RARITY[r].color}"><img src="${iconURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`;
+        return `<button type="button" data-w="${w}" class="${o.pick === w ? 'on' : ''}${has ? ' has' : ''}" style="--r:${RARITY[r].color}"><img src="${weaponURL(w)}" alt=""><span>${WEAPONS[w].name}</span></button>`;
       }).join('');
     }
   }
@@ -14484,6 +14566,7 @@ const { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } = 
 const { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } = __client_hud_js;
 const { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } = __client_menus_js;
 const { drawFolk } = __client_folk_js;
+const { BIG, weaponURL } = __client_icons_js;
 const { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } = __client_lobby_js;
 const { updateGuide, guideInputs, guideOn, Guide } = __client_guide_js;
 const { uiSounds, UiSaid } = __client_uisound_js;
@@ -14511,6 +14594,7 @@ const { initChat, chatEvent, openChat, closeChat, resetChat, Chat, initPartyChat
 // STARTS EVERYTHING AND RUNS THE LOOP.
 // Every frame: run the rules in fixed 1/60 s steps (your buttons + every bot's), turn what happened (events) into
 // sparks, sounds and feed lines, move the camera, draw. In the lobby there's no match: your fort by the fire (fort.js).
+
 
 
 
@@ -15055,7 +15139,7 @@ const sfx = (name, x, y, vol = 1, min = 0) => {
   if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), far = clamp((d - 34) / (V.w * 0.92), 0, 1);
   play(name, Math.max(min, (1 - far) ** 2.2) * vol, clamp((x - v.x) / (V.w * 0.55), -1, 1), far);
 };
-const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img class="wp" src="${weaponURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 // A blow lands: what it does to the weapon (render.js, recoil. 1: held in wood or a body, 2: thrown back by stone), and steel on stone (light and sparks on Windows).
 const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
 const clash = (f, x, y) => { if (f && where(x, y)[0] > 0.05 && !G.fx.clash.some(q => q.by === f.id && q.life > q.max - 0.1)) G.fx.clash.push({ by: f.id, x, y, a: Math.atan2(f.y - y, f.x - x), life: 0.16, max: 0.16 }); };
@@ -15684,7 +15768,7 @@ function boot() {
   });
   if (cameBack && cameBack.at === 'lobby') setTimeout(() => tell(cameBack.why === 'online' ? 'You’re back online' : cameBack.was === ARENA_VERSION ? 'The game was updated' : `Updated to version ${ARENA_VERSION}`), 700);
   uiSounds(); requestAnimationFrame(frame);
-  G.art = { bodyFrames, lookFrom, drawFolk };   // tests: draw any look
+  G.art = { bodyFrames, lookFrom, drawFolk, BIG, weaponURL, iconURL };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages

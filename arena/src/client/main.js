@@ -21,6 +21,7 @@ import { Input, bindInput, sample, setBuild, buildTile, mortarSpot, atMortar } f
 import { sizeHud, initHud, updateHud, updatePieceMenu, drawMini, setMiniMap, feed, toast, banner, bump, itemName, esc, fmtTime } from './hud.js';
 import { buildMenu, Settings, saveSettings, matchRules, myLevel, Dev, setDev, howtoHTML, showResults, recordMatch, leaveCost, giveCrates, foundCrate, saveRecords, showRecords, teamTables } from './menus.js';
 import { drawFolk } from './folk.js';
+import { BIG, weaponURL } from './icons.js';
 import { initLobby, drawLobby, fortView, nextTip, lookChoices, playerName, drawLocker, showRoom, autoJoin, startOver, plainRules } from './lobby.js';
 import { updateGuide, guideInputs, guideOn, Guide } from './guide.js';
 import { uiSounds, UiSaid } from './uisound.js';
@@ -545,7 +546,7 @@ const sfx = (name, x, y, vol = 1, min = 0) => {
   if (quiet()) return; const v = G.viewer && G.viewer.alive && !G.viewer.fixed ? G.viewer : { x: G.cam.x + V.w / 2, y: G.cam.y + V.h / 2 }, d = Math.hypot(x - v.x, y - v.y), far = clamp((d - 34) / (V.w * 0.92), 0, 1);
   play(name, Math.max(min, (1 - far) ** 2.2) * vol, clamp((x - v.x) / (V.w * 0.55), -1, 1), far);
 };
-const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img src="${iconURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
+const wIcon = w => (w === 'mortar' ? `<img src="${iconURL('mortar')}" alt="mortar">` : WEAPONS[w] ? `<img class="wp" src="${weaponURL(w)}" alt="${w}">` : w === 'fire' || w === 'bolt' || w === 'ember' ? `<img src="${iconURL('fire')}" alt="fire">` : '');
 // A blow lands: what it does to the weapon (render.js, recoil. 1: held in wood or a body, 2: thrown back by stone), and steel on stone (light and sparks on Windows).
 const bite = (id, how) => { const st = G.fx.pose.get(id); if (st) st.bite = how; };
 const clash = (f, x, y) => { if (f && where(x, y)[0] > 0.05 && !G.fx.clash.some(q => q.by === f.id && q.life > q.max - 0.1)) G.fx.clash.push({ by: f.id, x, y, a: Math.atan2(f.y - y, f.x - x), life: 0.16, max: 0.16 }); };
@@ -1174,7 +1175,7 @@ function boot() {
   });
   if (cameBack && cameBack.at === 'lobby') setTimeout(() => tell(cameBack.why === 'online' ? 'You’re back online' : cameBack.was === ARENA_VERSION ? 'The game was updated' : `Updated to version ${ARENA_VERSION}`), 700);
   uiSounds(); requestAnimationFrame(frame);
-  G.art = { bodyFrames, lookFrom, drawFolk };   // tests: draw any look
+  G.art = { bodyFrames, lookFrom, drawFolk, BIG, weaponURL, iconURL };   // tests: draw any look
   G.toScreen = (x, y) => ({ x: ((x - G.cam.x) * V.scale) / V.dpr, y: ((y - G.cam.y) * V.scale) / V.dpr });   // tests: where a map point is on screen
   G.hurtMe = n => hurt(G.m, G.me, n, null, 'test');   // tests: lets the browser check die on purpose
   G.feed = feed; G.toast = toast;                     // tests: fill the kill feed and the messages
