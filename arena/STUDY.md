@@ -46,8 +46,13 @@ and far off; trees and grass sway slowly and little. Photographed in a browser a
 
 **Next, in this order**
 
-1. **The bow upright whichever way you face** (Connor; an earlier session failed at it). A first draft is in `drawWeaponNow` (render.js), in its own commit. **Nobody has looked at it.** Run
-   `bow_shots.mjs` on the old page and the new, look at all eight ways carried, half drawn and drawn, and walking; show Connor before and after pictures before it stays.
+1. **The bow upright whichever way you face** (Connor; an earlier session failed at it). A first draft is in `drawWeaponNow` (render.js), in its own commit. Looked at standing, eight ways:
+   upright everywhere, but **Connor says it doesn't look completely right yet**. Seen so far: drawn facing up, the arm and bow shoot over the head; drawn facing down, arm, bow and arrow
+   tangle in front of the chest. Not looked at while walking. Ask Connor what else looks off. Before and after pictures before it stays.
+   **With it, the way fighters move** (Connor: arms that swing walking and sprinting, a more realistic, more fluid gait, melee to match, "while not looking stupid"). Nothing is written yet. Why it's
+   stiff: the arms are painted on the body (`body.js`, the `_TOP` rows) and a stride has four leg pictures (`GAIT`). Plan: a small skeleton (hips, knees, shoulders, elbows) that makes
+   the picture rows, eight a stride, in all five views; the free arm swings against the legs, the weapon arm less, elbows bent in a sprint; then bow and melee poses on the same arms. Try it apart
+   from the game first and look at it. `walk_check` counts four pictures a stride and must change with it. No spray of bits off fighters.
 2. **No "pause" in a live match** (Connor): online it says "Menu", with a short note that the match goes on and you can be hit; "Paused" only offline, where it really stops. The two bars become
    another icon, the same one offline. Look up what other online games use first (a gear or three lines is only a guess).
 3. **Logging in fails in the Windows program** (see the end of this file).
